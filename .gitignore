@@ -1,0 +1,16 @@
+# Ignore the mujoco menagerie dataset and the local virtual environment
+assets/mujoco_menagerie/
+optenv/
+
+# Python bytecode
+__pycache__/
+*.py[cod]
+
+# macOS
+.DS_Store
+
+# Editor
+.vscode/
+
+# Workspace settings
+*.code-workspace

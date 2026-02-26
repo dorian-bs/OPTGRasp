@@ -1,0 +1,78 @@
+import mujoco
+import numpy as np
+import os
+from src.sensor_models import IdealSensor, ModeledDataSensor
+
+class PinchTaskEnv:
+    def __init__(self, xml_string, sensor_config):
+        """
+        sensor_config is a dictionary
+        Example: {"tactile_left_tip": "N1", "tactile_right_tip": "G1", "torque_left_j1": "ideal"}
+        """
+        self.model = mujoco.MjModel.from_xml_string(xml_string)
+        self.data = mujoco.MjData(self.model)
+        
+        # We extract just the keys (the names) to use in our MuJoCo loops later
+        self.active_sensors = list(sensor_config.keys()) 
+        
+        self.sensor_processors = {}
+        
+        for s_name, s_type in sensor_config.items():
+            
+            # If the optimizer chose 'ideal' (or if it's a torque sensor)
+            if s_type.lower() == "ideal":
+                self.sensor_processors[s_name] = IdealSensor()
+                
+            else:
+                # Dynamically construct the file path based on the input!
+                mat_path = f"data/sensor_{s_type}.mat"
+                
+                # A quick safety check to ensure the file actually exists
+                if not os.path.exists(mat_path):
+                    raise FileNotFoundError(f"Missing data file: {mat_path}. Please add it to the data/ folder.")
+                    
+                self.sensor_processors[s_name] = ModeledDataSensor(mat_path)
+
+    def reset(self):
+        mujoco.mj_resetData(self.model, self.data)
+        mujoco.mj_forward(self.model, self.data)
+        return self._get_observations()
+
+    def step(self, action=None):
+        """
+        Applies control, steps physics, and calculates the Information Gain (Fitness).
+        action: array of motor commands [left_j1, left_j2, right_j1, right_j2]
+        """
+        if action is not None:
+            self.data.ctrl[:] = action
+        mujoco.mj_step(self.model, self.data)
+        
+        obs = self._get_observations()
+        fitness = self._compute_fitness(obs)
+        
+        return obs, fitness
+
+    def _get_observations(self):
+        """Extracts data from MuJoCo and applies the Sim2Real MATLAB filters."""
+        obs = {}
+        for name in self.active_sensors:
+            sensor_id = mujoco.mj_name2id(self.model, mujoco.mjtObj.mjOBJ_SENSOR, name)
+            adr = self.model.sensor_adr[sensor_id]
+            dim = self.model.sensor_dim[sensor_id]
+            
+            raw_val = self.data.sensordata[adr:adr+dim].copy()
+            
+            # Apply our MATLAB-based noise/saturation filter
+            if dim == 1:
+                obs[name] = self.sensor_processors[name].read(raw_val[0])
+            else:
+                obs[name] = raw_val # Keep Torque 3D arrays as ideal for now
+                
+        return obs
+
+    def _compute_fitness(self, obs):
+        """
+        Calculates something i guess
+        """
+        fitness = 0
+        return fitness

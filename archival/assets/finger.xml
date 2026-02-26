@@ -1,0 +1,59 @@
+<mujoco model="two_dof_finger">
+    <!-- Use degrees for joint limits instead of radians for readability -->
+    <compiler angle="degree"/>
+
+    <!-- Set basic global properties (gravity and a slightly soft contact model) -->
+    <option gravity="0 0 -9.81" timestep="0.002"/>
+
+    <worldbody>
+
+        <!-- ========================================== -->
+        <!-- FIXED BASE -->
+        <!-- Since this body has no <joint> connecting it to the worldbody, it is completely fixed in space -->
+        <!-- ========================================== -->
+        <body name="base" pos="0 0 0.05">
+            <!-- Visual/Collision block for the base -->
+            <geom type="box" size="0.05 0.05 0.05" rgba="0.2 0.2 0.2 1"/>
+
+            <!-- ========================================== -->
+            <!-- FIRST SEGMENT (PROXIMAL LINK) -->
+            <!-- ========================================== -->
+            <!-- We attach the first finger segment to the top of the base (z=0.05) -->
+            <body name="proximal_link" pos="0 0 0.05">
+                
+                <!-- 1st Degree of Freedom: A hinge joint rotating around the Y-axis -->
+                <!-- Damping makes it behave like a real physical joint with slight friction -->
+                <joint name="joint_1" type="hinge" axis="0 1 0" range="-90 90" damping="0.1"/>
+                
+                <!-- The physical segment. "fromto" is an easy way to draw a cylinder from point A to point B -->
+                <geom name="proximal_geom" type="capsule" fromto="0 0 0 0 0 0.1" size="0.02" rgba="0.8 0.2 0.2 1"/>
+
+                <!-- ========================================== -->
+                <!-- SECOND SEGMENT (DISTAL LINK) -->
+                <!-- ========================================== -->
+                <!-- Attached at the top of the first segment (z=0.1) -->
+                <body name="distal_link" pos="0 0 0.1">
+                    
+                    <!-- 2nd Degree of Freedom -->
+                    <joint name="joint_2" type="hinge" axis="0 1 0" range="-90 90" damping="0.1"/>
+                    
+                    <!-- The physical segment (slightly thinner than the first one) -->
+                    <geom name="distal_geom" type="capsule" fromto="0 0 0 0 0 0.1" size="0.015" rgba="0.2 0.8 0.2 1"/>
+
+                    <!-- THIS IS CRITICAL FOR YOUR PROJECT -->
+                    <!-- A 'site' is a massless point. It is required to attach touch sensors! -->
+                    <site name="fingertip_sensor_site" pos="0 0 0.1" size="0.005" type="sphere" rgba="1 1 0 1"/>
+                    
+                </body>
+            </body>
+        </body>
+    </worldbody>
+
+    <!-- Actuators allow you to control the joints via Python -->
+    <actuator>
+        <!-- Position actuators act like standard robotic servos (PD controllers) -->
+        <position name="servo_1" joint="joint_1" kp="10"/>
+        <position name="servo_2" joint="joint_2" kp="5"/>
+    </actuator>
+
+</mujoco>
