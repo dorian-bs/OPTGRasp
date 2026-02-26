@@ -14,3 +14,11 @@ __pycache__/
 
 # Workspace settings
 *.code-workspace
+
+# MuJoCo logs (ignore common log/text filenames produced by MuJoCo)
+# Examples: mjlog.txt, mujoco_log.txt, mujoco<suffix>.txt
+mujoco*.txt
+mjlog*.txt
+mujoco_log.txt
+# Also ignore generic log files
+*.log

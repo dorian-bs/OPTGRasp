@@ -1,0 +1,85 @@
+<mujoco model="lifting_pincer_benchmark">
+    <compiler angle="degree"/>
+    <option gravity="0 0 -9.81" timestep="0.002"/>
+
+    <worldbody>
+        <light pos="0 0 1.5" dir="0 0 -1" directional="true"/>
+        <geom name="floor" type="plane" size="1 1 0.1" rgba="0.9 0.9 0.9 1" friction="1 0.1 0.1"/>
+
+        <!-- ========================================== -->
+        <!-- TARGET BOX (Sitting on the floor)          -->
+        <!-- ========================================== -->
+        <body name="target_cube" pos="0 0 0.015">
+            <freejoint name="cube_joint"/>
+            <geom name="cube_geom" type="box" size="0.015 0.015 0.015" mass="0.05" rgba="0.2 0.6 0.8 1" friction="1 0.5 0.01"/>
+        </body>
+
+        <!-- ========================================== -->
+        <!-- THE ROBOT: SLIDING BASE                    -->
+        <!-- ========================================== -->
+        <!-- Starting height is 25cm in the air -->
+        <body name="base" pos="0 0 0.26">
+            <!-- This slide joint allows the whole gripper to move Up and Down -->
+            <joint name="lift_joint" type="slide" axis="0 0 1" range="-0.15 0.1" damping="5"/>
+            <geom type="box" size="0.06 0.02 0.02" rgba="0.3 0.3 0.3 1"/>
+
+            <!-- ========================================== -->
+            <!-- LEFT FINGER (Pointing Down)                -->
+            <!-- ========================================== -->
+            <body name="left_proximal" pos="-0.05 0 -0.02">
+                <joint name="left_j1" type="hinge" axis="0 1 0" range="-10 45" damping="0.05"/>
+                <site name="site_torque_left_j1" pos="0 0 0" size="0.002" rgba="1 0 0 1"/>
+                
+                <geom name="left_prox_geom" type="capsule" fromto="0 0 0 0 0 -0.1" size="0.015" rgba="0.8 0.2 0.2 1"/>
+
+                <body name="left_distal" pos="0 0 -0.1">
+                    <joint name="left_j2" type="hinge" axis="0 1 0" range="-10 90" damping="0.05"/>
+                    <site name="site_torque_left_j2" pos="0 0 0" size="0.002" rgba="1 0 0 1"/>
+                    
+                    <!-- Simulating the Soft N1 Fingertip -->
+                    <geom name="left_dist_geom" type="capsule" fromto="0 0 0 0 0 -0.08" size="0.0125" rgba="0.4 0.8 0.9 1" solref="0.02 1" solimp="0.9 0.95 0.001 0.5 2" friction="1 0.5 0.0001"/>
+                    <site name="site_touch_left" pos="0.01 0 -0.08" size="0.0125" type="sphere" rgba="1 1 0 1"/>
+                </body>
+            </body>
+
+            <!-- ========================================== -->
+            <!-- RIGHT FINGER (Pointing Down)               -->
+            <!-- ========================================== -->
+            <body name="right_proximal" pos="0.05 0 -0.02">
+                <joint name="right_j1" type="hinge" axis="0 1 0" range="-45 10" damping="0.05"/>
+                <site name="site_torque_right_j1" pos="0 0 0" size="0.002" rgba="1 0 0 1"/>
+
+                <geom name="right_prox_geom" type="capsule" fromto="0 0 0 0 0 -0.1" size="0.015" rgba="0.2 0.8 0.2 1"/>
+
+                <body name="right_distal" pos="0 0 -0.1">
+                    <joint name="right_j2" type="hinge" axis="0 1 0" range="-90 10" damping="0.05"/>
+                    <site name="site_torque_right_j2" pos="0 0 0" size="0.002" rgba="1 0 0 1"/>
+
+                    <!-- Simulating the Soft N1 Fingertip -->
+                    <geom name="right_dist_geom" type="capsule" fromto="0 0 0 0 0 -0.08" size="0.0125" rgba="0.4 0.8 0.9 1" solref="0.02 1" solimp="0.9 0.95 0.001 0.5 2" friction="1 0.5 0.0001"/>
+                    <site name="site_touch_right" pos="-0.01 0 -0.08" size="0.0125" type="sphere" rgba="1 1 0 1"/>
+                </body>
+            </body>
+        </body>
+    </worldbody>
+
+    <!-- ACTUATORS -->
+    <actuator>
+        <!-- The new Lift motor -->
+        <position name="cmd_lift" joint="lift_joint" kp="100"/>
+        
+        <!-- The Finger motors (kp increased slightly for firm grip) -->
+        <position name="cmd_left_j1" joint="left_j1" kp="5"/>
+        <position name="cmd_left_j2" joint="left_j2" kp="5"/>
+        <position name="cmd_right_j1" joint="right_j1" kp="5"/>
+        <position name="cmd_right_j2" joint="right_j2" kp="5"/>
+    </actuator>
+
+    <!-- SENSORS -->
+    <sensor>
+        <touch name="tactile_left_tip" site="site_touch_left"/>
+        <touch name="tactile_right_tip" site="site_touch_right"/>
+        <torque name="torque_left_j1" site="site_torque_left_j1"/>
+        <torque name="torque_right_j1" site="site_torque_right_j1"/>
+    </sensor>
+</mujoco>

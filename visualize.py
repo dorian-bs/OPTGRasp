@@ -22,7 +22,7 @@ TEST_CONFIG = {
     "torque_right_j1": "ideal"
 }
 
-xml_string = generate_active_xml('assets/pincer.xml', list(TEST_CONFIG.keys()))
+xml_string = generate_active_xml('assets/pincer/pincer.xml', list(TEST_CONFIG.keys()))
 env = PinchTaskEnv(xml_string, TEST_CONFIG)
 env.reset()
 
@@ -115,7 +115,7 @@ ax2.legend()
 plt.tight_layout()
 
 # Save the plot silently to disk
-image_filename = "simulation_results.png"
+image_filename = "plot/simulation_results.png"
 plt.savefig(image_filename)
 print(f"Saved graph to '{image_filename}'.")
 
