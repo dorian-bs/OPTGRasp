@@ -28,6 +28,10 @@ history_time = []
 history_tactile_left, history_tactile_right = [], []
 history_torque_left, history_torque_right = [], []
 
+last_log_time = 0.0
+log_interval = 0.05  # 50ms (20Hz)
+last_t = 0.0
+
 print("Launching Benchmark... Press ESC to close.")
 with viewer.launch_passive(env.model, env.data) as v:
     
@@ -85,10 +89,12 @@ with viewer.launch_passive(env.model, env.data) as v:
         # ==========================================
         # LOGGING AND GRAPHING
         # ==========================================
-        if int(t * 1000) % 50 == 0:  # 20Hz logging
-            print(f"Time: {t:>5.2f}s | State: [{status}] | Tactile Left: {float(obs.get('tactile_left_tip', 0)):>6.1f}")
+        if t - last_log_time >= log_interval:
+            last_log_time = t  # Reset the tracker
             
-            history_time.append(t)
+            print(f"Time: {t:>5.2f}s | State: [{status}] | Tactile Left: {float(obs.get('tactile_left_tip', 0)):>6.1f}")
+
+            history_time.append(t) 
             history_tactile_left.append(float(obs.get("tactile_left_tip", 0)))
             history_tactile_right.append(float(obs.get("tactile_right_tip", 0)))
             
