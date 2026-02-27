@@ -9,34 +9,63 @@ import matplotlib
 matplotlib.use('Agg') 
 import matplotlib.pyplot as plt
 
-# Import your rigorous Sim2Real model
 from src.sensor_models import ModeledDataSensor
+
+# # ==========================================
+# # 1. SETUP AND LOAD MATLAB DATA
+# # ==========================================
+# # Target the specific 'normal' force experiment for N1
+
+# MAT_FILE = 'data/sensor_N1_normal.mat' 
+# print(f"Loading empirical data from {MAT_FILE}...")
+
+# mat_data = sio.loadmat(MAT_FILE)
+
+# # Extract the exact data without the arange hack!
+# real_forces = mat_data['forces'].flatten()
+# real_measurements = mat_data['measurements']
+# real_times = mat_data['times'].flatten()  # Now it works perfectly!
+
+# if real_measurements.ndim > 1:
+#     real_measurements = real_measurements[:, 0]
+# else:
+#     real_measurements = real_measurements.flatten()
+
+# # Ensure time starts at 0
+# real_times = real_times - real_times[0]
+# MAX_TIME = real_times[-1]
+
+# # Initialize our Sim2Real Sensor model using the same file
+# sim2real_sensor = ModeledDataSensor(MAT_FILE, channel_idx=0)
 
 # ==========================================
 # 1. SETUP AND LOAD MATLAB DATA
 # ==========================================
-# Target the specific 'normal' force experiment for N1
-MAT_FILE = 'data/sensor_N1_normal.mat' 
+MAT_FILE = 'data/sensor_N1.mat'
 print(f"Loading empirical data from {MAT_FILE}...")
 
 mat_data = sio.loadmat(MAT_FILE)
 
-# Extract the exact data without the arange hack!
+# Extract forces and measurements (These DO exist)
 real_forces = mat_data['forces'].flatten()
 real_measurements = mat_data['measurements']
-real_times = mat_data['times'].flatten()  # Now it works perfectly!
 
 if real_measurements.ndim > 1:
     real_measurements = real_measurements[:, 0]
 else:
     real_measurements = real_measurements.flatten()
 
-# Ensure time starts at 0
-real_times = real_times - real_times[0]
+sample_rate = 20.0  # Hz
+time_step = 1.0 / sample_rate
+num_samples = len(real_forces)
+
+# Generate an artificial time array: [0.00, 0.02, 0.04, ... ]
+real_times = np.arange(0, num_samples) * time_step
 MAX_TIME = real_times[-1]
 
 # Initialize our Sim2Real Sensor model using the same file
 sim2real_sensor = ModeledDataSensor(MAT_FILE, channel_idx=0)
+
 # ==========================================
 # 2. SETUP MUJOCO
 # ==========================================
@@ -76,7 +105,7 @@ with viewer.launch_passive(model, data) as v:
         target_force = np.interp(t, real_times, real_forces)
         
         # Command the motor to push the finger with this exact force
-        data.ctrl[0] = target_force
+        data.ctrl[0] = -target_force
         
         # Step physics
         mujoco.mj_step(model, data)
@@ -110,7 +139,7 @@ fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(10, 8))
 # Proves that MuJoCo successfully recreated the real-world physical interaction
 ax1.plot(real_times, real_forces, label='MATLAB Target Force', color='black', linewidth=2, linestyle='--')
 ax1.plot(log_times, log_mujoco_forces, label='MuJoCo Sensed Force', color='blue', alpha=0.7)
-ax1.set_title("Physics Validation: Did MuJoCo recreate the exact touch?")
+ax1.set_title("Force: Model vs Simulation")
 ax1.set_ylabel("Force (N)")
 ax1.legend()
 ax1.grid(True, alpha=0.3)
@@ -119,14 +148,14 @@ ax1.grid(True, alpha=0.3)
 # Proves that your transfer function accurately mimics the real prototype
 ax2.plot(real_times, real_measurements, label='Real Prototype (MATLAB)', color='black', linewidth=2)
 ax2.scatter(log_times[::10], log_simulated_adc[::10], label='Simulated Sensor (MuJoCo)', color='red', s=5, alpha=0.5)
-ax2.set_title("Sim2Real Validation: Real Sensor vs Simulated Sensor Output")
+ax2.set_title("Sensor ouput ADC: Model vs Simulation")
 ax2.set_xlabel("Time (s)")
 ax2.set_ylabel("Reading (ADC)")
 ax2.legend()
 ax2.grid(True, alpha=0.3)
 
 plt.tight_layout()
-image_filename = "plot/sensor_validation_results.png"
+image_filename = "plots/sensor_validation_results.png"
 plt.savefig(image_filename)
 print(f"Saved graph to '{image_filename}'. Opening image...")
 os.system(f"open {image_filename}")

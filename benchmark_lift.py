@@ -140,7 +140,7 @@ ax2.grid(True, alpha=0.3)
 ax2.legend(loc='upper right')
 
 plt.tight_layout()
-image_filename = "plot/benchmark_results.png"
+image_filename = "plot/benchmark_lift_results.png"
 plt.savefig(image_filename)
 print(f"Saved graph to '{image_filename}'. Opening image...")
 os.system(f"open {image_filename}")

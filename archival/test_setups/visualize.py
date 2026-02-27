@@ -37,7 +37,7 @@ history_torque_right = []  # We'll store the Y-axis (pitch) torque
 
 print("Launching Viewer... Press ESC to close.")
 with viewer.launch_passive(env.model, env.data) as v:
-    while v.is_running():
+    while v.is_running() and data.time < MAX_TIME:
         step_start = time.time()
         
         # 1. Execute the action
@@ -115,7 +115,7 @@ ax2.legend()
 plt.tight_layout()
 
 # Save the plot silently to disk
-image_filename = "plot/simulation_results.png"
+image_filename = "plots/simulation_results.png"
 plt.savefig(image_filename)
 print(f"Saved graph to '{image_filename}'.")
 
