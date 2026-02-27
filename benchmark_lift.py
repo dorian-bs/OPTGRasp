@@ -12,8 +12,8 @@ from src.xml_generator import generate_active_xml
 from src.environment import PinchTaskEnv
 
 TEST_CONFIG = {
-    "tactile_left_tip": "N1",     
-    "tactile_right_tip": "N1",    
+    "tactile_left_tip": "N1_normal",     
+    "tactile_right_tip": "N1_normal",    
     "torque_left_j1": "ideal",    
     "torque_right_j1": "ideal"
 }
