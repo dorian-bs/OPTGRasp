@@ -7,8 +7,8 @@
         <geom name="floor" type="plane" size="1 1 0.1" rgba="0.9 0.9 0.9 1"/>
 
         <!-- THE WALL -->
-        <!-- Placed at X=0.11. Slightly soft to prevent physics bouncing -->
-        <geom name="wall" type="box" size="0.02 0.2 0.2" pos="0.12 0 0.05" rgba="0.4 0.6 0.8 1" solref="0.02 1"/>
+        <!-- Placed at X=0.11 -->
+        <geom name="wall" type="box" size="0.02 0.2 0.2" pos="0.12 0 0.05" rgba="0.4 0.6 0.8 1"/>
 
         <!-- THE FINGER (Horizontal on a sliding rail) -->
         <body name="finger" pos="-0.015 0 0.05">
@@ -24,7 +24,7 @@
 
     <actuator>
         <!-- A motor accepts raw Force commands (Newtons), unlike a position servo -->
-        <motor name="force_cmd" joint="slide_x" gear="-1"/>
+        <motor name="force_cmd" joint="slide_x" gear="1"/>
     </actuator>
 
     <sensor>
