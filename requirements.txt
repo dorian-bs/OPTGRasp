@@ -4,3 +4,5 @@ scipy
 matplotlib
 scikit-learn
 plotlyoptuna
+optuna
+cvxpy

@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=42", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "opt_grasp"
+version = "0.1.0"
+description = "A MuJoCo-based tactile sensor modeling and grasping control framework."
+dependencies = [
+    "mujoco>=3.0",
+    "numpy",
+    "scipy",
+    "scikit-learn",
+    "matplotlib",
+    "plotly",
+    "optuna",
+    "cvxpy"
+]
+
+[tool.setuptools.packages.find]
+include = ["grasp_sim", "grasp_sim.*"]

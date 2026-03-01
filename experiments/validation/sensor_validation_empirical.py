@@ -5,16 +5,16 @@ import scipy.io as sio
 import mujoco
 from mujoco import viewer
 
-from src.sensor_models import ModeledDataSensor
-from src.plot_utils import plot_empirical_validation
+from grasp_sim.sensors.models import ModeledDataSensor
+from grasp_sim.utils.plot_utils import plot_empirical_validation
 
 # --- 1. CONFIGURATION ---
 SHOW_VIEWER = False  # Toggle to False to run headless (much faster execution)
 
-XML_PATH = 'assets/sensor_validation.xml'
+XML_PATH = '../../assets/sensor_validation.xml'
 SENSOR = 'sensor_N1_normal'
-SENSOR_DATA_FILE = f'data/{SENSOR}.mat'
-PLOT_SAVE_PATH = f'plots/validation_empirical_{SENSOR}.png'
+SENSOR_DATA_FILE = f'../../data/{SENSOR}.mat'
+PLOT_SAVE_PATH = f'../../plots/validation_empirical_{SENSOR}.png'
 
 SAMPLE_RATE = 5.0  # Hz
 TIME_STEP = 1.0 / SAMPLE_RATE

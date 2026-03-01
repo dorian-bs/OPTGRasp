@@ -4,15 +4,15 @@ import numpy as np
 import mujoco
 from mujoco import viewer
 
-from src.sensor_models import ModeledDataSensor
-from src.plot_utils import plot_ramp_validation
+from grasp_sim.sensors.models import ModeledDataSensor
+from grasp_sim.utils.plot_utils import plot_ramp_validation
 
 # --- 1. CONFIGURATION ---
 SHOW_VIEWER = False
-XML_PATH = 'assets/sensor_validation.xml'
+XML_PATH = '../../assets/sensor_validation.xml'
 SENSOR = 'sensor_N1_normal'
-SENSOR_DATA_FILE = f'data/{SENSOR}.mat'
-PLOT_SAVE_PATH = f'plots/validation_ramp_{SENSOR}.png'
+SENSOR_DATA_FILE = f'../../data/{SENSOR}.mat'
+PLOT_SAVE_PATH = f'../../plots/validation_ramp_{SENSOR}.png'
 
 MAX_SIMULATION_TIME = 6.0
 LOG_INTERVAL = 0.05  # Sampling interval (50ms / 20Hz)

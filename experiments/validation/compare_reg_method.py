@@ -10,11 +10,11 @@ from sklearn.linear_model import LinearRegression
 from sklearn.pipeline import make_pipeline
 from sklearn.model_selection import GridSearchCV
 
-from src.sensor_models import ModeledDataSensor
-from src.plot_utils import plot_regression_comparison
+from grasp_sim.sensors.models import ModeledDataSensor
+from grasp_sim.utils.plot_utils import plot_regression_comparison
 
 # --- 1. CONFIGURATION ---
-XML_PATH = 'assets/sensor_validation.xml'
+XML_PATH = '../../assets/sensor_validation.xml'
 
 SENSORS_CONFIG = {
     'sensor_N1_normal': {'channel': 0},
@@ -27,8 +27,8 @@ TIME_STEP = 1.0 / SAMPLE_RATE
 MAX_POLY_SEARCH_DEGREE = 20  
 
 for sensor_name, sensor_config in SENSORS_CONFIG.items():
-    sensor_data_file = f'data/{sensor_name}.mat'
-    plot_save_path = f'plots/comparison_{sensor_name}.html' 
+    sensor_data_file = f'../../data/{sensor_name}.mat'
+    plot_save_path = f'../../plots/comparison_{sensor_name}.html' 
     
     if not os.path.exists(sensor_data_file):
         continue

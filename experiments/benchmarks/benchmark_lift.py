@@ -3,14 +3,14 @@ import numpy as np
 import mujoco
 from mujoco import viewer
 
-from src.xml_generator import generate_active_xml
-from src.environment import PinchTaskEnv
-from src.plot_utils import plot_benchmark_lift
+from grasp_sim.utils.xml_generator import generate_active_xml
+from grasp_sim.envs.pinch_env import PinchTaskEnv
+from grasp_sim.utils.plot_utils import plot_benchmark_lift
 
 # --- 1. CONFIGURATION ---
 SHOW_VIEWER = True
 VERBOSE = False  # Set to False to disable 20Hz terminal output
-PLOT_SAVE_PATH = "plots/benchmark_lift_pure_position.png"
+PLOT_SAVE_PATH = "../../plots/benchmark_lift_pure_position.png"
 
 TEST_CONFIG = {
     "tactile_left_tip": "N1_normal",     
@@ -20,7 +20,7 @@ TEST_CONFIG = {
 }
 
 # --- 2. INITIALIZATION ---
-xml_string = generate_active_xml('assets/pincer/lifting_pincer.xml', list(TEST_CONFIG.keys()))
+xml_string = generate_active_xml('../../assets/pincer/lifting_pincer.xml', list(TEST_CONFIG.keys()))
 env = PinchTaskEnv(xml_string, TEST_CONFIG)
 
 history_time, history_tactile_left, history_tactile_right = [], [], []

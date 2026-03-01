@@ -13,6 +13,9 @@ class IdealSensor(BaseSensor):
     """Perfect MuJoCo physics sensor. No noise, infinite range."""
     def read(self, ideal_force):
         return ideal_force
+        
+    def infer_force(self, reading):
+        return reading
 
 class ModeledDataSensor(BaseSensor):
     """
@@ -123,6 +126,23 @@ class ModeledDataSensor(BaseSensor):
         else:
             self.noise_std = 0.0
 
+        # ---------------------------------------------------------
+        # 5. GENERATE THE INVERSE TRANSFER FUNCTION (ADC -> Force)
+        # ---------------------------------------------------------
+        # To reliably map from ADC back to Force, we must ensure the 
+        # X-axis (measurements) is strictly increasing.
+        sort_idx_inv = np.argsort(measurements_sorted)
+        meas_sorted_inv = measurements_sorted[sort_idx_inv]
+        forces_sorted_inv = forces_sorted[sort_idx_inv]
+        
+        meas_unique_inv, unique_indices_inv = np.unique(meas_sorted_inv, return_index=True)
+        forces_unique_inv = forces_sorted_inv[unique_indices_inv]
+        
+        # Isotonic Regression is perfect here again to ensure monotonicity
+        iso_inv = IsotonicRegression(out_of_bounds='clip')
+        iso_inv.fit(meas_unique_inv, forces_unique_inv)
+        self.inverse_transfer_function = iso_inv.predict
+
     def read(self, ideal_force):
         ideal_force = np.atleast_1d(ideal_force)
         reading = self.transfer_function(ideal_force)
@@ -132,3 +152,9 @@ class ModeledDataSensor(BaseSensor):
             
         reading = np.clip(reading, self.min_val, self.max_val)
         return reading[0] if len(reading) == 1 else reading
+    
+    def infer_force(self, reading):
+        """Converts a noisy digital ADC reading back into an inferred physical force (Newtons)"""
+        reading = np.atleast_1d(reading)
+        inferred_f = self.inverse_transfer_function(reading)
+        return float(inferred_f[0]) if len(inferred_f) == 1 else inferred_f

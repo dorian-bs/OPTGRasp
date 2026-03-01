@@ -3,14 +3,14 @@ import numpy as np
 import mujoco
 from mujoco import viewer
 
-from src.xml_generator import generate_active_xml
-from src.environment import PinchTaskEnv
-from src.controllers import PIDController
-from src.plot_utils import plot_benchmark_lift, plot_pid_components
+from grasp_sim.utils.xml_generator import generate_active_xml
+from grasp_sim.envs.pinch_env import PinchTaskEnv
+from grasp_sim.control.controllers import PIDController
+from grasp_sim.utils.plot_utils import plot_benchmark_lift, plot_pid_components
 
 # --- 1. CONFIGURATION ---
 SHOW_VIEWER = True
-VERBOSE = False  # Set to False to stop terminal spam during optimization
+VERBOSE = True  
 PLOT_SAVE_PATH = "plots/benchmark_lift_results.png"
 PID_PLOT_SAVE_PATH = "plots/benchmark_lift_pid_internals.png"
 
@@ -18,31 +18,33 @@ CONTROL_RATE = 50.0  # Hz
 CONTROL_DT = 1.0 / CONTROL_RATE
 
 TEST_CONFIG = {
-    "tactile_left_tip": "N1_normal",     
-    "tactile_right_tip": "N1_normal",    
-    "torque_left_j1": "ideal",    
+    "tactile_left_tip": "N1_normal",
+    "tactile_right_tip": "N1_normal",
+    "torque_left_j1": "ideal",
     "torque_right_j1": "ideal"
 }
 
+# CONTROLLER IS NOW SENSOR AGNOSTIC! Target is in Newtons.
 FORCE_CONTROL_MAPPING = {
-    "tactile_left_tip":  {"target_adc": 880.0, "joints": [1, 2], "direction": 1.0},
-    "tactile_right_tip": {"target_adc": 880.0, "joints": [3, 4], "direction": -1.0}
+    "tactile_left_tip":  {"target_force": 1.5, "joints": [1, 2], "direction": 1.0},
+    "tactile_right_tip": {"target_force": 1.5, "joints": [3, 4], "direction": -1.0}
 }
 
 # --- 2. INITIALIZATION ---
 pid_controllers = {}
 for sensor_name, config in FORCE_CONTROL_MAPPING.items():
-    if sensor_name in TEST_CONFIG: 
-        # Instantiating the realistic PID controller (with velocity/output limits)
+    if sensor_name in TEST_CONFIG:
+        # Note: Gains are increased because the error is now in Newtons (~1.5) instead of ADC (~880)
         pid_controllers[sensor_name] = PIDController(
-            kp=0.000001, ki=0.000001, kd=0.000004, setpoint=config["target_adc"], 
+            kp=0.0005, ki=0.0005, kd=0.002, 
+            setpoint=config["target_force"],
             output_limit=0.5, max_velocity=2.0
         )
 
 xml_string = generate_active_xml('assets/pincer/lifting_pincer.xml', list(TEST_CONFIG.keys()))
 env = PinchTaskEnv(xml_string, TEST_CONFIG)
 
-# Data Storage Lists (Global so Optuna can read them)
+# Data Storage Lists 
 history_time, history_tactile_left, history_tactile_right = [], [], []
 history_torque_left, history_torque_right = [], []
 history_pid_p, history_pid_i, history_pid_d, history_pid_total, history_pid_error = [], [], [], [], []
@@ -76,7 +78,7 @@ def simulation_loop(viewer_obj=None):
     last_log_time = 0.0
     last_control_time = -CONTROL_DT
     final_action = np.zeros(5)
-    
+
     while env.data.time < MAX_SIMULATION_TIME:
         if viewer_obj and not viewer_obj.is_running():
             break
@@ -97,10 +99,12 @@ def simulation_loop(viewer_obj=None):
             if 2.0 < t < 6.5:
                 for sensor_name, pid in pid_controllers.items():
                     if sensor_name in obs:
+                        # Convert Raw ADC -> Inferred Force (Newtons) using the Inverse Model
                         current_adc = float(obs[sensor_name])
-                        mapping = FORCE_CONTROL_MAPPING[sensor_name]
+                        current_force = env.sensor_processors[sensor_name].infer_force(current_adc)
                         
-                        pid_adjustment = pid.update(current_adc, dt)
+                        mapping = FORCE_CONTROL_MAPPING[sensor_name]
+                        pid_adjustment = pid.update(current_force, dt)
                         
                         for joint_idx in mapping["joints"]:
                             final_action[joint_idx] += (pid_adjustment * mapping["direction"])
@@ -113,7 +117,9 @@ def simulation_loop(viewer_obj=None):
             last_log_time = t 
             
             if VERBOSE:
-                print(f"Time: {t:>5.2f}s | L_Tip ADC: {float(obs.get('tactile_left_tip', 0)):>6.1f} | L_Joint1: {final_action[1]:>5.2f}")
+                left_adc = float(obs.get('tactile_left_tip', 0))
+                left_f = env.sensor_processors['tactile_left_tip'].infer_force(left_adc)
+                print(f"Time: {t:>5.2f}s | L_Tip Force: {left_f:>4.2f}N ({left_adc:>6.1f} ADC) | L_Joint1: {final_action[1]:>5.2f}")
             
             # Standard metrics
             history_time.append(t) 
@@ -141,7 +147,7 @@ def simulation_loop(viewer_obj=None):
 if __name__ == "__main__":
     print(f"Launching PID Benchmark. Duration: {MAX_SIMULATION_TIME}s")
     env.reset()
-    
+
     if SHOW_VIEWER:
         with viewer.launch_passive(env.model, env.data) as v:
             v.cam.azimuth, v.cam.elevation, v.cam.distance = 90, -15, 0.8
@@ -155,7 +161,7 @@ if __name__ == "__main__":
         history_time, history_tactile_left, history_tactile_right, 
         history_torque_left, history_torque_right, PLOT_SAVE_PATH
     )
-    
+
     try:
         plot_pid_components(
             history_time, history_pid_p, history_pid_i, history_pid_d, 
