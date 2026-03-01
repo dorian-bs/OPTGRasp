@@ -5,8 +5,14 @@ from scipy.interpolate import interp1d, UnivariateSpline
 from scipy.signal import savgol_filter
 from sklearn.isotonic import IsotonicRegression
 
+
+
 class BaseSensor:
     def read(self, ideal_force):
+        raise NotImplementedError
+        
+    def infer_force(self, reading):
+        """Infers the physical force (Newtons) from a simulated sensor reading (ADC)."""
         raise NotImplementedError
 
 class IdealSensor(BaseSensor):
@@ -127,21 +133,22 @@ class ModeledDataSensor(BaseSensor):
             self.noise_std = 0.0
 
         # ---------------------------------------------------------
-        # 5. GENERATE THE INVERSE TRANSFER FUNCTION (ADC -> Force)
+        # 5. GENERATE INVERSE TRANSFER FUNCTION (ADC -> Force)
         # ---------------------------------------------------------
-        # To reliably map from ADC back to Force, we must ensure the 
-        # X-axis (measurements) is strictly increasing.
-        sort_idx_inv = np.argsort(measurements_sorted)
-        meas_sorted_inv = measurements_sorted[sort_idx_inv]
-        forces_sorted_inv = forces_sorted[sort_idx_inv]
+        # Sort by measurements to create a mapping from ADC back to Force
+        sort_meas_idx = np.argsort(measurements)
+        meas_sorted_inv = measurements[sort_meas_idx]
+        forces_sorted_inv = forces[sort_meas_idx]
         
-        meas_unique_inv, unique_indices_inv = np.unique(meas_sorted_inv, return_index=True)
-        forces_unique_inv = forces_sorted_inv[unique_indices_inv]
+        # Ensure uniqueness for interpolation
+        meas_unique_inv, unique_inv_indices = np.unique(meas_sorted_inv, return_index=True)
+        forces_unique_inv = forces_sorted_inv[unique_inv_indices]
         
-        # Isotonic Regression is perfect here again to ensure monotonicity
-        iso_inv = IsotonicRegression(out_of_bounds='clip')
-        iso_inv.fit(meas_unique_inv, forces_unique_inv)
-        self.inverse_transfer_function = iso_inv.predict
+        self.inverse_transfer_function = interp1d(
+            meas_unique_inv, forces_unique_inv, 
+            kind='linear', bounds_error=False, 
+            fill_value=(forces_unique_inv[0], forces_unique_inv[-1])
+        )
 
     def read(self, ideal_force):
         ideal_force = np.atleast_1d(ideal_force)
@@ -154,7 +161,5 @@ class ModeledDataSensor(BaseSensor):
         return reading[0] if len(reading) == 1 else reading
     
     def infer_force(self, reading):
-        """Converts a noisy digital ADC reading back into an inferred physical force (Newtons)"""
-        reading = np.atleast_1d(reading)
-        inferred_f = self.inverse_transfer_function(reading)
-        return float(inferred_f[0]) if len(inferred_f) == 1 else inferred_f
+        """Converts a raw ADC reading back into an estimated physical force in Newtons."""
+        return float(self.inverse_transfer_function(reading))

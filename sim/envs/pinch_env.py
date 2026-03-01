@@ -1,7 +1,7 @@
 import mujoco
 import numpy as np
 import os
-from grasp_sim.sensors.models import IdealSensor, ModeledDataSensor
+from sim.sensors.models import IdealSensor, ModeledDataSensor
 
 class PinchTaskEnv:
     def __init__(self, xml_string, sensor_config):

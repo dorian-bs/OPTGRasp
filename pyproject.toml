@@ -18,4 +18,4 @@ dependencies = [
 ]
 
 [tool.setuptools.packages.find]
-include = ["grasp_sim", "grasp_sim.*"]
+include = ["sim", "sim.*"]

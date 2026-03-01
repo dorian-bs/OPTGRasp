@@ -1,8 +1,10 @@
-mujoco
+mujoco>=3.0
 numpy
+pandas
 scipy
-matplotlib
 scikit-learn
-plotlyoptuna
+matplotlib
+plotly
 optuna
 cvxpy
+-e .

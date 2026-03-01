@@ -140,6 +140,39 @@ def plot_pid_components(history_time, history_p, history_i, history_d, history_t
     _save_and_open(save_path)
 
 
+def plot_mpc_components(history_time, history_du, history_total, history_error, save_path):
+    """Plots the MPC controller components alongside the system state error."""
+    fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(10, 8), sharex=True)
+
+    for ax in [ax1, ax2]:
+        ax.axvspan(0, 1.0, color='gray', alpha=0.1, label='Lower' if ax == ax1 else "")
+        ax.axvspan(1.0, 2.5, color='green', alpha=0.1, label='Pinch' if ax == ax1 else "")
+        ax.axvspan(2.5, 4.5, color='blue', alpha=0.1, label='Lift' if ax == ax1 else "")
+        ax.axvspan(4.5, 6.0, color='gray', alpha=0.1)
+        ax.axvspan(6.0, 7.0, color='red', alpha=0.1, label='Release' if ax == ax1 else "")
+
+    # Top Plot: System State / Error Variation
+    ax1.plot(history_time, history_error, label='Tracking Error (Target - Current N)', color='purple', linewidth=2)
+    ax1.axhline(0, color='black', linewidth=1, linestyle='--')
+    ax1.set_title("System State Variation (MPC Force Error)")
+    ax1.set_ylabel("Error (N)")
+    ax1.grid(True, alpha=0.3)
+    ax1.legend(loc='upper right')
+
+    # Bottom Plot: MPC Tracking
+    ax2.plot(history_time, history_du, label='Optimal Velocity Request (dU)', color='orange', alpha=0.8)
+    ax2.plot(history_time, history_total, label='Total Output Command', color='blue', linewidth=2)
+    ax2.set_title("MPC Controller Control Efforts")
+    ax2.set_xlabel("Time (s)")
+    ax2.set_ylabel("Control Value (Rad / Rad/s)")
+    ax2.grid(True, alpha=0.3)
+    ax2.legend(loc='upper right')
+
+    plt.tight_layout()
+    plt.savefig(save_path)
+    plt.close(fig)
+    _save_and_open(save_path)
+
 def plot_regression_comparison(sensor_name, channel, real_times, real_forces, log_times, log_mujoco_forces, 
                                real_measurements, cleaned_measurements, model_outputs, save_path):
     """Generates the interactive Plotly HTML for comparing regression models."""

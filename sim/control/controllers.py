@@ -45,11 +45,17 @@ class PIDController:
         # 2. Integral (with anti-windup clamping based on our output limits)
         # We clamp the integral so it can't wind up past what the motor can physically achieve
         self.integral += error * dt
-        self.integral = np.clip(self.integral, -self.output_limit, self.output_limit)
+        if self.ki > 0:
+            self.integral = np.clip(self.integral, -self.output_limit / self.ki, self.output_limit / self.ki)
         i = self.ki * self.integral
         
         # 3. Derivative (Filtered slightly by dt to prevent massive noise spikes)
-        d = self.kd * ((error - self.prev_error) / dt)
+        raw_d = (error - self.prev_error) / dt
+        # Apply simple low-pass filter (EMA) to derivative to mitigate noise spikes
+        alpha = 0.5
+        filtered_d = alpha * raw_d + (1 - alpha) * (self.last_d / self.kd if self.kd > 0 else 0)
+        
+        d = self.kd * filtered_d
         self.prev_error = error
         
         # 4. Calculate raw desired output
@@ -106,9 +112,9 @@ def tune_pid(eval_callback, config_key, active_sensors, cache_file="pid_cache.js
         gains = {}
         for sensor_name in active_sensors:
             gains[sensor_name] = {
-                "kp": trial.suggest_float(f"{sensor_name}_kp", 1e-4, 1e-2, log=True),
-                "ki": trial.suggest_float(f"{sensor_name}_ki", 1e-5, 1e-2, log=True),
-                "kd": trial.suggest_float(f"{sensor_name}_kd", 1e-5, 5e-3, log=True)
+                "kp": trial.suggest_float(f"{sensor_name}_kp", 1e-4, 1e-1, log=True),  # Broadened upper bounds
+                "ki": trial.suggest_float(f"{sensor_name}_ki", 1e-5, 5e-2, log=True),
+                "kd": trial.suggest_float(f"{sensor_name}_kd", 1e-6, 1e-2, log=True)
             }
         # Call the external simulation runner
         return eval_callback(gains)
@@ -127,8 +133,6 @@ def tune_pid(eval_callback, config_key, active_sensors, cache_file="pid_cache.js
     # Save to Cache
     with open(cache_file, "w") as f:
         json.dump({"config_key": config_key, "best_gains": best_gains}, f, indent=4)
-        
-    return best_gains
         
     return best_gains
 

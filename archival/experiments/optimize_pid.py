@@ -3,10 +3,10 @@ import numpy as np
 import mujoco
 from mujoco import viewer
 
-from grasp_sim.utils.xml_generator import generate_active_xml
-from grasp_sim.envs.pinch_env import PinchTaskEnv
-from grasp_sim.control.controllers import PIDController
-from grasp_sim.utils.plot_utils import plot_benchmark_lift, plot_pid_components
+from sim.utils.xml_generator import generate_active_xml
+from sim.envs.pinch_env import PinchTaskEnv
+from sim.control.controllers import PIDController
+from sim.utils.plot_utils import plot_benchmark_lift, plot_pid_components
 
 # --- 1. CONFIGURATION ---
 SHOW_VIEWER = True
