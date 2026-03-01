@@ -1,6 +1,9 @@
 import numpy as np
 import scipy.io as sio
 import warnings
+from scipy.interpolate import interp1d, UnivariateSpline
+from scipy.signal import savgol_filter
+from sklearn.isotonic import IsotonicRegression
 
 class BaseSensor:
     def read(self, ideal_force):
@@ -13,62 +16,119 @@ class IdealSensor(BaseSensor):
 
 class ModeledDataSensor(BaseSensor):
     """
-    Sim2Real Sensor that dynamically builds its profile directly from 
-    your real-world MATLAB database (.mat files).
+    Sim2Real Sensor model utilizing empirical MATLAB datasets.
+    Supports Polynomial, Spline, Linear, and Isotonic Regression.
     """
-    def __init__(self, mat_file_path, channel_idx=0, poly_degree=3, noise=False):
+    def __init__(self, mat_file_path, channel_idx=0, poly_degree=3, noise=False, method='isotonic', clean_data=True):
         """
-        Loads the .mat file, fits a transfer function, and extracts noise/saturation.
-        - channel_idx: For sensors with multiple channels (like G1), pick which one to model.
-        - poly_degree: How complex the Force->Reading curve should be (3 is usually good).
+        Args:
+            mat_file_path (str): Path to empirical .mat data.
+            channel_idx (int): Sensor channel index for multiplexed sensors.
+            poly_degree (int): Degree of polynomial (used if method='poly').
+            noise (bool): Inject empirical Gaussian noise into the readout.
+            method (str): 'poly', 'interp', 'spline', or 'isotonic'.
+            clean_data (bool): Apply Savitzky-Golay filtering to remove raw sensor jitter.
         """
+        self.method = method
+        self.noise_enabled = noise
+
         # 1. Load MATLAB data
         try:
             data = sio.loadmat(mat_file_path)
-            # Flatten turns 2D column arrays (N, 1) into simple 1D lists (N,)
             forces = data['forces'].flatten()
             measurements = data['measurements']
             
-            # Handle multi-channel sensors (The paper mentions some have 1680 channels!)
             if measurements.ndim > 1 and measurements.shape[1] > 1:
                 measurements = measurements[:, channel_idx]
             else:
                 measurements = measurements.flatten()
                 
         except Exception as e:
-            raise FileNotFoundError(f"Could not load or parse {mat_file_path}. Error: {e}")
+            raise FileNotFoundError(f"Failed to load {mat_file_path}. Error: {e}")
 
-        # 2. Extract physical saturation bounds
+        # Extract empirical saturation bounds
         self.min_val = np.min(measurements)
         self.max_val = np.max(measurements)
         
-        # 3. Create Transfer Function (Curve Fitting Force -> Measurement)
-        with warnings.catch_warnings():
-            warnings.simplefilter('ignore')  # <--- UPDATED: Just ignore everything for the next 2 lines
-            coeffs = np.polyfit(forces, measurements, poly_degree)
-            self.transfer_function = np.poly1d(coeffs)
-            
-        # 4. Calculate Real-World Noise 
-        # (Standard deviation of the difference between the perfect curve and real data)
-        predicted_measurements = self.transfer_function(forces)
+        # ---------------------------------------------------------
+        # 2. DATA CLEANING (Dynamic Savitzky-Golay Filter)
+        # ---------------------------------------------------------
+        if clean_data:
+            # 1. Optimal Dynamic Window (Sub-linear scaling)
+            dynamic_window = int(np.sqrt(len(measurements)))
+            if dynamic_window % 2 == 0:
+                dynamic_window += 1
+                
+            # Safety bound: Window must be at least 5, and smaller than the dataset
+            dynamic_window = max(5, min(dynamic_window, len(measurements) - 1))
+            if dynamic_window % 2 == 0: 
+                dynamic_window += 1
+                
+            # 2. Fixed Polyorder: 3 (Cubic) prevents overcompensation/flattening
+            poly_order = 3
+            if dynamic_window <= poly_order:
+                dynamic_window = poly_order + 2
+                
+            # 3. Apply Filter with 'nearest' to protect the flat baselines!
+            measurements = savgol_filter(
+                measurements, 
+                window_length=dynamic_window, 
+                polyorder=poly_order,
+                mode='nearest'
+            )
+        # ---------------------------------------------------------
+        # Sort data for interpolation requirements
+        sort_idx = np.argsort(forces)
+        forces_sorted = forces[sort_idx]
+        measurements_sorted = measurements[sort_idx]
         
-        if noise:
-            residuals = measurements - predicted_measurements
-        else:
-            residuals = 0
+        forces_unique, unique_indices = np.unique(forces_sorted, return_index=True)
+        measurements_unique = measurements_sorted[unique_indices]
 
-        self.noise_std = np.std(residuals)
-        
-        # print(f"Loaded {mat_file_path} | Noise STD: {self.noise_std:.2f} | Saturation: {self.max_val:.1f}")
+        # ---------------------------------------------------------
+        # 3. GENERATE THE TRANSFER FUNCTION
+        # ---------------------------------------------------------
+        if self.method == 'isotonic':
+            # Isotonic Regression: Forces the curve to be strictly increasing.
+            # out_of_bounds='clip' handles MuJoCo pushing harder than the training data.
+            iso_reg = IsotonicRegression(out_of_bounds='clip')
+            iso_reg.fit(forces_sorted, measurements_sorted)
+            
+            # Isotonic predict method acts as our transfer function
+            self.transfer_function = iso_reg.predict
+            
+        elif self.method == 'poly':
+            with warnings.catch_warnings():
+                warnings.simplefilter('ignore')
+                coeffs = np.polyfit(forces, measurements, poly_degree)
+                self.transfer_function = np.poly1d(coeffs)
+                
+        elif self.method == 'interp':
+            self.transfer_function = interp1d(
+                forces_unique, measurements_unique, 
+                kind='linear', fill_value='extrapolate'
+            )
+            
+        elif self.method == 'spline':
+            self.transfer_function = UnivariateSpline(forces_unique, measurements_unique, s=None)
+            
+        else:
+            raise ValueError(f"Unknown regression method: {method}.")
+            
+        # 4. Extract Empirical Noise Variance
+        predicted_measurements = self.transfer_function(forces)
+        if self.noise_enabled:
+            residuals = measurements - predicted_measurements
+            self.noise_std = np.std(residuals)
+        else:
+            self.noise_std = 0.0
 
     def read(self, ideal_force):
-        # 1. Convert ideal physics force to raw sensor reading using the MATLAB equation
+        ideal_force = np.atleast_1d(ideal_force)
         reading = self.transfer_function(ideal_force)
         
-        # 2. Add real-world Gaussian noise extracted from the .mat file
-        reading += np.random.normal(0, self.noise_std)
-        
-        # 3. Apply physical saturation limits observed in the real sensor
+        if self.noise_enabled:
+            reading += np.random.normal(0, self.noise_std, size=reading.shape)
+            
         reading = np.clip(reading, self.min_val, self.max_val)
-        
-        return reading
+        return reading[0] if len(reading) == 1 else reading
