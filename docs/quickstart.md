@@ -1,5 +1,7 @@
 # Quickstart
 
+**Navigation:** [Index](README.md) · [Quickstart](quickstart.md) · [Architecture](architecture.md) · [Controllers](controllers.md) · [Configuration](configuration.md) · [Docs Maintenance](docs_maintenance.md)
+
 ## Environment Setup
 
 ```bash

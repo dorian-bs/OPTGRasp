@@ -1,5 +1,7 @@
 # Controllers
 
+**Navigation:** [Index](README.md) · [Quickstart](quickstart.md) · [Architecture](architecture.md) · [Controllers](controllers.md) · [Configuration](configuration.md) · [Docs Maintenance](docs_maintenance.md)
+
 ## Implementations
 
 - PID: `PIDController` in `src/opt_grasp/control/controllers.py`

@@ -1,5 +1,7 @@
 # Configuration
 
+**Navigation:** [Index](README.md) · [Quickstart](quickstart.md) · [Architecture](architecture.md) · [Controllers](controllers.md) · [Configuration](configuration.md) · [Docs Maintenance](docs_maintenance.md)
+
 ## Scenario Registry
 
 Scenarios are defined in `src/opt_grasp/interactive/scenarios.py` via `ScenarioDefinition`.

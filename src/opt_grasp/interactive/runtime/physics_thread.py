@@ -81,6 +81,8 @@ class PhysicsThread(threading.Thread):
         self.sensor_force_signs = {}
         self.sensor_layout = infer_sensor_layout("", [])
         self._last_xml_rel_path = None
+        self._paused_last_render_ts = 0.0
+        self._paused_last_camera_sig = None
 
     def _detect_actuator_layout(self):
         self.lift_actuator_idx = None
@@ -676,8 +678,27 @@ class PhysicsThread(threading.Thread):
             control_cfg = self.sync_controller_params()
 
             if mode == "pause":
-                self.capture_frame()
-                time.sleep(0.02)
+                now = time.time()
+                with self.state.lock:
+                    cam_sig = (
+                        str(getattr(self.state, "camera_mode", "free")),
+                        int(getattr(self.state, "camera_id", 0)),
+                        round(float(getattr(self.state, "camera_azimuth", 0.0)), 4),
+                        round(float(getattr(self.state, "camera_elevation", 0.0)), 4),
+                        round(float(getattr(self.state, "camera_distance", 0.0)), 4),
+                        round(float(getattr(self.state, "camera_lookat_x", 0.0)), 4),
+                        round(float(getattr(self.state, "camera_lookat_y", 0.0)), 4),
+                        round(float(getattr(self.state, "camera_lookat_z", 0.0)), 4),
+                    )
+
+                camera_changed = (cam_sig != self._paused_last_camera_sig)
+                periodic_refresh_due = (now - self._paused_last_render_ts) >= 0.12
+                if camera_changed or periodic_refresh_due:
+                    self.capture_frame()
+                    self._paused_last_render_ts = now
+                    self._paused_last_camera_sig = cam_sig
+
+                time.sleep(0.03)
                 continue
 
             with self.state.lock:
@@ -787,7 +808,9 @@ class PhysicsThread(threading.Thread):
                 self.state.plot_data["trq_right"].append(trq_r)
 
                 for channel in self.state.torque_channels:
-                    val = self._obs_scalar(obs, channel)
+                    val = self._torque_scalar(obs, channel)
+                    if val is None:
+                        val = self._obs_scalar(obs, channel)
                     if val is None:
                         signed_val = 0.0
                     else:

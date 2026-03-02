@@ -1,5 +1,7 @@
 # Project Documentation (Legacy Entry)
 
+**Navigation:** [Index](README.md) · [Quickstart](quickstart.md) · [Architecture](architecture.md) · [Controllers](controllers.md) · [Configuration](configuration.md) · [Docs Maintenance](docs_maintenance.md)
+
 The canonical project documentation is now split into modular files for easier maintenance.
 
 - Start at `docs/README.md`

@@ -1,5 +1,7 @@
 # Docs Maintenance
 
+**Navigation:** [Index](README.md) · [Quickstart](quickstart.md) · [Architecture](architecture.md) · [Controllers](controllers.md) · [Configuration](configuration.md) · [Docs Maintenance](docs_maintenance.md)
+
 ## Documentation Contract
 
 This docs set is modular by design. Keep each file focused:

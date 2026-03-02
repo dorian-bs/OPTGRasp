@@ -1,5 +1,7 @@
 # OPT Documentation
 
+**Navigation:** [Index](README.md) · [Quickstart](quickstart.md) · [Architecture](architecture.md) · [Controllers](controllers.md) · [Configuration](configuration.md) · [Docs Maintenance](docs_maintenance.md)
+
 This folder is the canonical documentation entry point.
 
 ## Start Here

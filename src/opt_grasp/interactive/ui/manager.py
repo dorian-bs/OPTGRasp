@@ -22,7 +22,6 @@ class UIManager:
         self._camera_drag_active = False
         self._camera_last_drag_delta = (0.0, 0.0)
         self._camera_last_mouse_pos = None
-        self.advanced_visible = False
         self.dynamic_torque_tags = {}
         self.dynamic_torque_checks = {}
         self.torque_channel_visibility = {}
@@ -33,6 +32,7 @@ class UIManager:
         self.left_panel_tag = "ui_left_panel"
         self.right_panel_tag = "ui_right_panel"
         self._responsive_layout_sig = None
+        self._last_plotted_t = None
 
     @staticmethod
     def _safe_tag(name):
@@ -91,7 +91,7 @@ class UIManager:
         right_w = max(620, vw - left_w - 36)
         gap = 12
         plot_w = max(280, int((right_w - gap) / 2))
-        plot_h = max(220, int((vh - 110) / 2))
+        plot_h = max(220, int((vh - 72) / 2))
 
         panel_base = self.camera_panel_height_regular
         panel_h = int(np.clip(panel_base, 320, max(340, int(vh * 0.62))))
@@ -431,19 +431,6 @@ class UIManager:
         self._set_ui_value_if_exists("ui_position_target", 0.0)
         self._set_ui_value_if_exists("ui_lift_target", float(getattr(self.state, "lift_target", 0.0)))
 
-    def _toggle_advanced(self, sender, app_data):
-        self.advanced_visible = not self.advanced_visible
-        dpg.set_item_label(sender, "Advanced: ON" if self.advanced_visible else "Advanced: OFF")
-
-        advanced_sections = [
-            "ui_hdr_advanced_config",
-            "ui_hdr_visualization",
-            "ui_hdr_debug",
-        ]
-        for item in advanced_sections:
-            if dpg.does_item_exist(item):
-                dpg.configure_item(item, show=self.advanced_visible)
-
     def _sync_controller_ui_visibility(self):
         with self.state.lock:
             control_mode = str(getattr(self.state, "control_mode", "Force"))
@@ -767,6 +754,9 @@ class UIManager:
         dpg.create_context()
         dpg.create_viewport(title='OPT Control Tuning Dashboard', width=1600, height=900)
         dpg.setup_dearpygui()
+        compact_slider_w = 220
+        compact_combo_w = 220
+        compact_action_btn_w = 170
 
         with dpg.theme() as global_theme:
             with dpg.theme_component(dpg.mvAll):
@@ -812,204 +802,199 @@ class UIManager:
                             dpg.add_button(label="Pause Sim", callback=self._toggle_mode, width=190, tag="ui_btn_pause")
                             dpg.add_button(label="Reset Env", callback=self._trigger_reset, width=190)
 
-                    dpg.add_spacer(height=4)
-                    dpg.add_child_window(height=-1, autosize_x=True, border=False, tag="ui_controls_scroll")
-                    dpg.add_button(label="Advanced: OFF", callback=self._toggle_advanced, width=-1, parent="ui_controls_scroll")
-                    dpg.add_spacer(height=4, parent="ui_controls_scroll")
-
-                    with dpg.collapsing_header(label="Environment", default_open=True, parent="ui_controls_scroll"):
+                    dpg.add_spacer(height=2)
+                    with dpg.child_window(height=-1, autosize_x=True, border=False, horizontal_scrollbar=False, tag="ui_controls_scroll"):
+                        dpg.add_text("Environment")
                         dpg.add_combo(self.available_xmls, default_value=self.state.xml_file,
-                                      label="XML Map", callback=self._set_var, user_data="xml_file", width=250)
+                                      label="XML Map", callback=self._set_var, user_data="xml_file", width=compact_combo_w)
                         dpg.add_combo(
                             list_scenario_labels(),
                             default_value=scenario_id_to_label(self.state.scenario_id),
                             label="Scenario",
                             callback=self._set_var,
                             user_data="scenario_id",
-                            width=250,
+                            width=compact_combo_w,
                             tag="ui_scenario_combo",
                         )
 
-                    with dpg.collapsing_header(label="Controller", default_open=True, tag="ui_hdr_controller", show=True, parent="ui_controls_scroll"):
+                        dpg.add_separator()
+                        dpg.add_text("Controller")
                         dpg.add_combo(["Force", "Position"], default_value=self.state.control_mode, label="Control Mode",
-                                      callback=self._set_var, user_data="control_mode", width=200, tag="ui_control_mode")
+                                      callback=self._set_var, user_data="control_mode", width=compact_combo_w, tag="ui_control_mode")
                         dpg.add_combo(["PID", "MPC"], default_value=self.state.controller_type, label="Controller Type",
-                                      callback=self._set_var, user_data="controller_type", width=200, tag="ui_controller_type")
+                                      callback=self._set_var, user_data="controller_type", width=compact_combo_w, tag="ui_controller_type")
 
-                        dpg.add_separator()
-
-                        with dpg.group(horizontal=True):
-                            dpg.add_slider_float(label="", default_value=self.state.target_force, min_value=-5.0, max_value=5.0,
-                                                 format="%.2f N", callback=self._set_var, user_data="target_force", width=-1, tag="ui_target_force")
-
-                        with dpg.group(horizontal=True):
-                            dpg.add_slider_float(label="", default_value=self.state.position_target, min_value=-0.6, max_value=0.6,
-                                                 callback=self._set_var, user_data="position_target", width=330, tag="ui_position_target")
+                        dpg.add_slider_float(label="Force Target", default_value=self.state.target_force, min_value=-5.0, max_value=5.0,
+                                             format="%.2f N", callback=self._set_var, user_data="target_force", width=compact_slider_w, tag="ui_target_force")
+                        dpg.add_slider_float(label="Position Target", default_value=self.state.position_target, min_value=-0.6, max_value=0.6,
+                                             callback=self._set_var, user_data="position_target", width=compact_slider_w, tag="ui_position_target")
+                        dpg.add_slider_float(label="Lift Target", default_value=self.state.lift_target,
+                                             min_value=self.state.lift_target_min, max_value=self.state.lift_target_max,
+                                             format="%.3f m", callback=self._set_var, user_data="lift_target", width=compact_slider_w, tag="ui_lift_target")
 
                         with dpg.group(horizontal=True):
-                            dpg.add_slider_float(label="", default_value=self.state.lift_target,
-                                                 min_value=self.state.lift_target_min, max_value=self.state.lift_target_max,
-                                                 format="%.3f m", callback=self._set_var, user_data="lift_target", width=-1, tag="ui_lift_target")
-
-                        with dpg.group(horizontal=True):
-                            dpg.add_button(label="Lift -", callback=self._preset_lift_down, width=80, repeat=True)
-                            dpg.add_button(label="Lift +", callback=self._preset_lift_up, width=80, repeat=True)
-                            dpg.add_button(label="Reset Controls", callback=self._reset_all_controls, width=160)
-
-                        dpg.add_separator()
-
-                        with dpg.group(horizontal=True):
-                            dpg.add_input_text(default_value=self.state.save_name, width=150,
-                                               callback=self._set_var, user_data="save_name")
-                            dpg.add_button(label="Save", callback=self._save_controller)
-                            dpg.add_button(label="Reset Controller", callback=self._reset_controller)
-
-                        saved_configs = self.state.get_saved_configs()
-                        if not saved_configs:
-                            saved_configs = ["default_config"]
-                        selected_profile = self.state.active_profile if self.state.active_profile in saved_configs else saved_configs[0]
-                        dpg.add_combo(saved_configs, default_value=selected_profile, label="Load Profile",
-                                      callback=self._load_controller, width=200, tag="ui_config_combo")
+                            dpg.add_button(label="Lift -", callback=self._preset_lift_down, width=82, repeat=True)
+                            dpg.add_button(label="Lift +", callback=self._preset_lift_up, width=82, repeat=True)
+                            dpg.add_button(label="Reset Controls", callback=self._reset_all_controls, width=198)
 
                         with dpg.group(tag="ui_pid_group"):
                             dpg.add_text("PID Gains")
                             dpg.add_slider_float(label="Kp", default_value=self.state.pid_kp,
                                                  min_value=self.state.pid_kp_min, max_value=self.state.pid_kp_max,
-                                                 format="%.5f", callback=self._set_var, user_data="pid_kp", width=250, tag="ui_pid_kp")
+                                                 format="%.5f", callback=self._set_var, user_data="pid_kp", width=compact_slider_w, tag="ui_pid_kp")
                             dpg.add_slider_float(label="Ki", default_value=self.state.pid_ki,
                                                  min_value=self.state.pid_ki_min, max_value=self.state.pid_ki_max,
-                                                 format="%.6f", callback=self._set_var, user_data="pid_ki", width=250, tag="ui_pid_ki")
+                                                 format="%.6f", callback=self._set_var, user_data="pid_ki", width=compact_slider_w, tag="ui_pid_ki")
                             dpg.add_slider_float(label="Kd", default_value=self.state.pid_kd,
                                                  min_value=self.state.pid_kd_min, max_value=self.state.pid_kd_max,
-                                                 format="%.6f", callback=self._set_var, user_data="pid_kd", width=250, tag="ui_pid_kd")
+                                                 format="%.6f", callback=self._set_var, user_data="pid_kd", width=compact_slider_w, tag="ui_pid_kd")
 
                         with dpg.group(tag="ui_mpc_group"):
                             dpg.add_text("MPC Params")
                             dpg.add_slider_float(label="Tracking Cost (Q)", default_value=100.0, min_value=1.0, max_value=1000.0,
-                                                 format="%.1f", callback=self._set_var, user_data="mpc_q", width=250, tag="ui_mpc_q")
+                                                                                                 format="%.1f", callback=self._set_var, user_data="mpc_q", width=compact_slider_w, tag="ui_mpc_q")
                             dpg.add_slider_float(label="Slew Cost (R)", default_value=1.0, min_value=0.1, max_value=100.0,
-                                                 format="%.1f", callback=self._set_var, user_data="mpc_r", width=250, tag="ui_mpc_r")
+                                                                                                 format="%.1f", callback=self._set_var, user_data="mpc_r", width=compact_slider_w, tag="ui_mpc_r")
                             dpg.add_slider_float(label="Observer L_f", default_value=0.3, min_value=0.0, max_value=1.0,
-                                                 format="%.2f", callback=self._set_var, user_data="mpc_lf", width=250, tag="ui_mpc_lf")
+                                                                                                 format="%.2f", callback=self._set_var, user_data="mpc_lf", width=compact_slider_w, tag="ui_mpc_lf")
                             dpg.add_slider_float(label="Observer L_d", default_value=0.2, min_value=0.0, max_value=1.0,
-                                                 format="%.2f", callback=self._set_var, user_data="mpc_ld", width=250, tag="ui_mpc_ld")
+                                                                                                 format="%.2f", callback=self._set_var, user_data="mpc_ld", width=compact_slider_w, tag="ui_mpc_ld")
                             dpg.add_slider_int(label="Horizon (N)", default_value=4, min_value=2, max_value=12,
-                                               callback=self._set_var, user_data="mpc_horizon", width=250, tag="ui_mpc_horizon")
+                                                                                             callback=self._set_var, user_data="mpc_horizon", width=compact_slider_w, tag="ui_mpc_horizon")
 
-                    with dpg.collapsing_header(label="Advanced Config", default_open=False, tag="ui_hdr_advanced_config", show=False, parent="ui_controls_scroll"):
-                        with dpg.tree_node(label="Topology Model", default_open=False):
-                            with dpg.tree_node(label="Joint Distribution", default_open=False):
-                                dpg.add_slider_float(label="Proximal Weight", default_value=0.6, min_value=0.0, max_value=1.0,
-                                                     format="%.2f", callback=self._set_var, user_data="topology_prox_weight", width=250, tag="ui_topology_prox")
-                                dpg.add_slider_float(label="Distal Weight", default_value=0.4, min_value=0.0, max_value=1.0,
-                                                     format="%.2f", callback=self._set_var, user_data="topology_dist_weight", width=250, tag="ui_topology_dist")
+                        saved_configs = self.state.get_saved_configs()
+                        if not saved_configs:
+                            saved_configs = ["default_config"]
+                        selected_profile = self.state.active_profile if self.state.active_profile in saved_configs else saved_configs[0]
 
-                            with dpg.tree_node(label="Finger Coupling", default_open=False):
-                                dpg.add_slider_float(label="Balance Gain", default_value=0.15, min_value=0.0, max_value=1.0,
-                                                     format="%.2f", callback=self._set_var, user_data="topology_balance_gain", width=250, tag="ui_topology_bal")
-                                dpg.add_slider_float(label="Cross Coupling", default_value=0.10, min_value=0.0, max_value=1.0,
-                                                     format="%.2f", callback=self._set_var, user_data="topology_cross_coupling", width=250, tag="ui_topology_cross")
+                        dpg.add_combo(saved_configs, default_value=selected_profile, label="Load Profile",
+                                      callback=self._load_controller, width=compact_combo_w, tag="ui_config_combo")
+                        dpg.add_input_text(default_value=self.state.save_name, width=compact_combo_w,
+                                           callback=self._set_var, user_data="save_name")
+                        with dpg.group(horizontal=True):
+                            dpg.add_button(label="Save", callback=self._save_controller, width=compact_action_btn_w)
+                            dpg.add_button(label="Reset Controller", callback=self._reset_controller, width=compact_action_btn_w)
 
-                    with dpg.collapsing_header(label="Visualization", default_open=False, tag="ui_hdr_visualization", show=False, parent="ui_controls_scroll"):
-                        with dpg.tree_node(label="Camera", default_open=False):
-                            dpg.add_combo(["auto", "free", "fixed"], default_value=self.state.camera_mode, label="Mode",
-                                          callback=self._set_var, user_data="camera_mode", width=200, tag="ui_camera_mode")
-                            dpg.add_slider_int(label="Fixed Camera ID", default_value=self.state.camera_id, min_value=0, max_value=32,
-                                               callback=self._set_var, user_data="camera_id", width=250)
+                        dpg.add_separator()
+                        with dpg.collapsing_header(label="Advanced", default_open=False):
+                            with dpg.tree_node(label="Topology Model", default_open=False):
+                                with dpg.tree_node(label="Joint Distribution", default_open=False):
+                                    dpg.add_slider_float(label="Proximal Weight", default_value=0.6, min_value=0.0, max_value=1.0,
+                                                         format="%.2f", callback=self._set_var, user_data="topology_prox_weight", width=compact_slider_w, tag="ui_topology_prox")
+                                    dpg.add_slider_float(label="Distal Weight", default_value=0.4, min_value=0.0, max_value=1.0,
+                                                         format="%.2f", callback=self._set_var, user_data="topology_dist_weight", width=compact_slider_w, tag="ui_topology_dist")
 
-                            with dpg.tree_node(label="Pose", default_open=False):
-                                dpg.add_slider_float(label="Azimuth", default_value=self.state.camera_azimuth, min_value=-180.0, max_value=180.0,
-                                                     callback=self._set_var, user_data="camera_azimuth", width=250, tag="ui_camera_azimuth")
-                                dpg.add_slider_float(label="Elevation", default_value=self.state.camera_elevation, min_value=-89.0, max_value=89.0,
-                                                     callback=self._set_var, user_data="camera_elevation", width=250, tag="ui_camera_elevation")
-                                dpg.add_slider_float(label="Distance", default_value=self.state.camera_distance, min_value=0.05, max_value=3.0,
-                                                     callback=self._set_var, user_data="camera_distance", width=250, tag="ui_camera_distance")
+                                with dpg.tree_node(label="Finger Coupling", default_open=False):
+                                    dpg.add_slider_float(label="Balance Gain", default_value=0.15, min_value=0.0, max_value=1.0,
+                                                         format="%.2f", callback=self._set_var, user_data="topology_balance_gain", width=compact_slider_w, tag="ui_topology_bal")
+                                    dpg.add_slider_float(label="Cross Coupling", default_value=0.10, min_value=0.0, max_value=1.0,
+                                                         format="%.2f", callback=self._set_var, user_data="topology_cross_coupling", width=compact_slider_w, tag="ui_topology_cross")
 
-                            with dpg.tree_node(label="LookAt", default_open=False):
-                                dpg.add_slider_float(label="LookAt X", default_value=self.state.camera_lookat_x, min_value=-1.0, max_value=1.0,
-                                                     callback=self._set_var, user_data="camera_lookat_x", width=250, tag="ui_camera_lookat_x")
-                                dpg.add_slider_float(label="LookAt Y", default_value=self.state.camera_lookat_y, min_value=-1.0, max_value=1.0,
-                                                     callback=self._set_var, user_data="camera_lookat_y", width=250, tag="ui_camera_lookat_y")
-                                dpg.add_slider_float(label="LookAt Z", default_value=self.state.camera_lookat_z, min_value=-1.0, max_value=1.0,
-                                                     callback=self._set_var, user_data="camera_lookat_z", width=250, tag="ui_camera_lookat_z")
+                            with dpg.tree_node(label="Visualization", default_open=False):
+                                with dpg.tree_node(label="Camera", default_open=False):
+                                    dpg.add_combo(["auto", "free", "fixed"], default_value=self.state.camera_mode, label="Mode",
+                                                  callback=self._set_var, user_data="camera_mode", width=compact_combo_w, tag="ui_camera_mode")
+                                    dpg.add_slider_int(label="Fixed Camera ID", default_value=self.state.camera_id, min_value=0, max_value=32,
+                                                       callback=self._set_var, user_data="camera_id", width=compact_slider_w)
 
-                        with dpg.tree_node(label="Plot Channels", default_open=False):
-                            with dpg.group(horizontal=True):
-                                dpg.add_button(label="Show all", callback=self._preset_torque_all, width=90)
-                                dpg.add_button(label="Hide all", callback=self._preset_torque_none, width=90)
-                                dpg.add_button(label="Left only", callback=self._preset_torque_left, width=90)
-                                dpg.add_button(label="Right only", callback=self._preset_torque_right, width=90)
-                            dpg.add_text("Torque traces (show/hide):")
-                            with dpg.child_window(height=120, autosize_x=True, border=True):
-                                dpg.add_group(tag=self.torque_selector_group_tag)
+                                    with dpg.tree_node(label="Pose", default_open=False):
+                                        dpg.add_slider_float(label="Azimuth", default_value=self.state.camera_azimuth, min_value=-180.0, max_value=180.0,
+                                                             callback=self._set_var, user_data="camera_azimuth", width=compact_slider_w, tag="ui_camera_azimuth")
+                                        dpg.add_slider_float(label="Elevation", default_value=self.state.camera_elevation, min_value=-89.0, max_value=89.0,
+                                                             callback=self._set_var, user_data="camera_elevation", width=compact_slider_w, tag="ui_camera_elevation")
+                                        dpg.add_slider_float(label="Distance", default_value=self.state.camera_distance, min_value=0.05, max_value=3.0,
+                                                             callback=self._set_var, user_data="camera_distance", width=compact_slider_w, tag="ui_camera_distance")
 
-                        with dpg.tree_node(label="Plot View", default_open=False):
-                            dpg.add_slider_float(label="Time Window (s)", default_value=self.state.plot_time_window, tag="ui_plot_time_window",
-                                                 min_value=1.0, max_value=30.0,
-                                                 callback=self._set_var, user_data="plot_time_window", width=250)
-                            dpg.add_checkbox(label="∞ Full History (from start)", default_value=self.state.plot_full_history,
-                                             callback=self._set_var, user_data="plot_full_history", tag="ui_plot_full_history")
+                                    with dpg.tree_node(label="LookAt", default_open=False):
+                                        dpg.add_slider_float(label="LookAt X", default_value=self.state.camera_lookat_x, min_value=-1.0, max_value=1.0,
+                                                             callback=self._set_var, user_data="camera_lookat_x", width=compact_slider_w, tag="ui_camera_lookat_x")
+                                        dpg.add_slider_float(label="LookAt Y", default_value=self.state.camera_lookat_y, min_value=-1.0, max_value=1.0,
+                                                             callback=self._set_var, user_data="camera_lookat_y", width=compact_slider_w, tag="ui_camera_lookat_y")
+                                        dpg.add_slider_float(label="LookAt Z", default_value=self.state.camera_lookat_z, min_value=-1.0, max_value=1.0,
+                                                             callback=self._set_var, user_data="camera_lookat_z", width=compact_slider_w, tag="ui_camera_lookat_z")
 
-                            with dpg.tree_node(label="Force Axis", default_open=False):
-                                dpg.add_checkbox(label="Auto Y", default_value=self.state.force_auto_ylim,
-                                                 callback=self._set_var, user_data="force_auto_ylim", tag="ui_force_auto_ylim")
-                                dpg.add_input_float(label="Y Min", default_value=self.state.force_y_min,
-                                                    callback=self._set_var, user_data="force_y_min", width=140, tag="ui_force_y_min")
-                                dpg.add_input_float(label="Y Max", default_value=self.state.force_y_max,
-                                                    callback=self._set_var, user_data="force_y_max", width=140, tag="ui_force_y_max")
+                                with dpg.tree_node(label="Plot Channels", default_open=False):
+                                    with dpg.group(horizontal=True):
+                                        dpg.add_button(label="Show all", callback=self._preset_torque_all, width=88)
+                                        dpg.add_button(label="Hide all", callback=self._preset_torque_none, width=88)
+                                        dpg.add_button(label="Left only", callback=self._preset_torque_left, width=88)
+                                        dpg.add_button(label="Right only", callback=self._preset_torque_right, width=88)
+                                    with dpg.child_window(height=100, autosize_x=True, border=True, horizontal_scrollbar=False):
+                                        dpg.add_group(tag=self.torque_selector_group_tag)
 
-                            with dpg.tree_node(label="ADC Axis", default_open=False):
-                                dpg.add_checkbox(label="Auto Y", default_value=self.state.adc_auto_ylim,
-                                                 callback=self._set_var, user_data="adc_auto_ylim", tag="ui_adc_auto_ylim")
-                                dpg.add_input_float(label="Y Min", default_value=self.state.adc_y_min,
-                                                    callback=self._set_var, user_data="adc_y_min", width=140, tag="ui_adc_y_min")
-                                dpg.add_input_float(label="Y Max", default_value=self.state.adc_y_max,
-                                                    callback=self._set_var, user_data="adc_y_max", width=140, tag="ui_adc_y_max")
+                                with dpg.tree_node(label="Plot View", default_open=False):
+                                    dpg.add_slider_float(label="Time Window (s)", default_value=self.state.plot_time_window, tag="ui_plot_time_window",
+                                                         min_value=1.0, max_value=30.0,
+                                                         callback=self._set_var, user_data="plot_time_window", width=compact_slider_w)
+                                    dpg.add_checkbox(label="∞ Full History", default_value=self.state.plot_full_history,
+                                                     callback=self._set_var, user_data="plot_full_history", tag="ui_plot_full_history")
 
-                            with dpg.tree_node(label="Torque Axis", default_open=False):
-                                dpg.add_checkbox(label="Auto Y", default_value=self.state.torque_auto_ylim,
-                                                 callback=self._set_var, user_data="torque_auto_ylim", tag="ui_torque_auto_ylim")
-                                dpg.add_input_float(label="Y Min", default_value=self.state.torque_y_min,
-                                                    callback=self._set_var, user_data="torque_y_min", width=140, tag="ui_torque_y_min")
-                                dpg.add_input_float(label="Y Max", default_value=self.state.torque_y_max,
-                                                    callback=self._set_var, user_data="torque_y_max", width=140, tag="ui_torque_y_max")
+                                    with dpg.tree_node(label="Force Axis", default_open=False):
+                                        dpg.add_checkbox(label="Auto Y", default_value=self.state.force_auto_ylim,
+                                                         callback=self._set_var, user_data="force_auto_ylim", tag="ui_force_auto_ylim")
+                                        with dpg.group(horizontal=True):
+                                            dpg.add_input_float(label="Y Min", default_value=self.state.force_y_min,
+                                                                callback=self._set_var, user_data="force_y_min", width=150, tag="ui_force_y_min")
+                                            dpg.add_input_float(label="Y Max", default_value=self.state.force_y_max,
+                                                                callback=self._set_var, user_data="force_y_max", width=150, tag="ui_force_y_max")
 
-                            with dpg.tree_node(label="Diag Axis", default_open=False):
-                                dpg.add_checkbox(label="Auto Y", default_value=self.state.diag_auto_ylim,
-                                                 callback=self._set_var, user_data="diag_auto_ylim", tag="ui_diag_auto_ylim")
-                                dpg.add_input_float(label="Y Min", default_value=self.state.diag_y_min,
-                                                    callback=self._set_var, user_data="diag_y_min", width=140, tag="ui_diag_y_min")
-                                dpg.add_input_float(label="Y Max", default_value=self.state.diag_y_max,
-                                                    callback=self._set_var, user_data="diag_y_max", width=140, tag="ui_diag_y_max")
+                                    with dpg.tree_node(label="ADC Axis", default_open=False):
+                                        dpg.add_checkbox(label="Auto Y", default_value=self.state.adc_auto_ylim,
+                                                         callback=self._set_var, user_data="adc_auto_ylim", tag="ui_adc_auto_ylim")
+                                        with dpg.group(horizontal=True):
+                                            dpg.add_input_float(label="Y Min", default_value=self.state.adc_y_min,
+                                                                callback=self._set_var, user_data="adc_y_min", width=150, tag="ui_adc_y_min")
+                                            dpg.add_input_float(label="Y Max", default_value=self.state.adc_y_max,
+                                                                callback=self._set_var, user_data="adc_y_max", width=150, tag="ui_adc_y_max")
 
-                        with dpg.tree_node(label="Plot Layout", default_open=False):
-                            with dpg.group(horizontal=True):
-                                dpg.add_button(label="All", callback=self._preset_layout_all, width=70)
-                                dpg.add_button(label="Control", callback=self._preset_layout_control, width=70)
-                                dpg.add_button(label="Sensors", callback=self._preset_layout_sensors, width=70)
-                            dpg.add_checkbox(label="Force Plot", default_value=self.state.show_force_plot,
-                                             callback=self._toggle_plot_item, user_data="show_force_plot", tag="ui_show_force_plot")
-                            dpg.add_checkbox(label="ADC Plot", default_value=self.state.show_adc_plot,
-                                             callback=self._toggle_plot_item, user_data="show_adc_plot", tag="ui_show_adc_plot")
-                            dpg.add_checkbox(label="Torque Plot", default_value=self.state.show_torque_plot,
-                                             callback=self._toggle_plot_item, user_data="show_torque_plot", tag="ui_show_torque_plot")
-                            dpg.add_checkbox(label="Diag Plot", default_value=self.state.show_diag_plot,
-                                             callback=self._toggle_plot_item, user_data="show_diag_plot", tag="ui_show_diag_plot")
+                                    with dpg.tree_node(label="Torque Axis", default_open=False):
+                                        dpg.add_checkbox(label="Auto Y", default_value=self.state.torque_auto_ylim,
+                                                         callback=self._set_var, user_data="torque_auto_ylim", tag="ui_torque_auto_ylim")
+                                        with dpg.group(horizontal=True):
+                                            dpg.add_input_float(label="Y Min", default_value=self.state.torque_y_min,
+                                                                callback=self._set_var, user_data="torque_y_min", width=150, tag="ui_torque_y_min")
+                                            dpg.add_input_float(label="Y Max", default_value=self.state.torque_y_max,
+                                                                callback=self._set_var, user_data="torque_y_max", width=150, tag="ui_torque_y_max")
 
-                    with dpg.collapsing_header(label="Debug", default_open=False, tag="ui_hdr_debug", show=False, parent="ui_controls_scroll"):
-                        dpg.add_text("mode: -", tag="ui_dbg_mode")
-                        dpg.add_text("controller: -", tag="ui_dbg_ctrl")
-                        dpg.add_text("scenario: -", tag="ui_dbg_scenario")
-                        dpg.add_text("target/smart force: -", tag="ui_dbg_force")
-                        dpg.add_text("left/right force: -", tag="ui_dbg_force_lr")
-                        dpg.add_text("left/right cmd: -", tag="ui_dbg_cmd")
-                        dpg.add_text("position target: -", tag="ui_dbg_pos")
-                        dpg.add_text("active torque channels: -", tag="ui_dbg_channels")
-                        dpg.add_text("joint offsets", color=(220, 220, 220, 255))
-                        dpg.add_text("-", tag="ui_dbg_offsets")
+                                    with dpg.tree_node(label="Diag Axis", default_open=False):
+                                        dpg.add_checkbox(label="Auto Y", default_value=self.state.diag_auto_ylim,
+                                                         callback=self._set_var, user_data="diag_auto_ylim", tag="ui_diag_auto_ylim")
+                                        with dpg.group(horizontal=True):
+                                            dpg.add_input_float(label="Y Min", default_value=self.state.diag_y_min,
+                                                                callback=self._set_var, user_data="diag_y_min", width=150, tag="ui_diag_y_min")
+                                            dpg.add_input_float(label="Y Max", default_value=self.state.diag_y_max,
+                                                                callback=self._set_var, user_data="diag_y_max", width=150, tag="ui_diag_y_max")
+
+                                with dpg.tree_node(label="Plot Layout", default_open=False):
+                                    with dpg.group(horizontal=True):
+                                        dpg.add_button(label="All", callback=self._preset_layout_all, width=118)
+                                        dpg.add_button(label="Control", callback=self._preset_layout_control, width=118)
+                                        dpg.add_button(label="Sensors", callback=self._preset_layout_sensors, width=118)
+                                    with dpg.group(horizontal=True):
+                                        dpg.add_checkbox(label="Force Plot", default_value=self.state.show_force_plot,
+                                                         callback=self._toggle_plot_item, user_data="show_force_plot", tag="ui_show_force_plot")
+                                        dpg.add_checkbox(label="ADC Plot", default_value=self.state.show_adc_plot,
+                                                         callback=self._toggle_plot_item, user_data="show_adc_plot", tag="ui_show_adc_plot")
+                                    with dpg.group(horizontal=True):
+                                        dpg.add_checkbox(label="Torque Plot", default_value=self.state.show_torque_plot,
+                                                         callback=self._toggle_plot_item, user_data="show_torque_plot", tag="ui_show_torque_plot")
+                                        dpg.add_checkbox(label="Diag Plot", default_value=self.state.show_diag_plot,
+                                                         callback=self._toggle_plot_item, user_data="show_diag_plot", tag="ui_show_diag_plot")
+
+                            with dpg.tree_node(label="Debug", default_open=False):
+                                dpg.add_text("mode: -", tag="ui_dbg_mode")
+                                dpg.add_text("controller: -", tag="ui_dbg_ctrl")
+                                dpg.add_text("scenario: -", tag="ui_dbg_scenario")
+                                dpg.add_text("target/smart force: -", tag="ui_dbg_force")
+                                dpg.add_text("left/right force: -", tag="ui_dbg_force_lr")
+                                dpg.add_text("left/right cmd: -", tag="ui_dbg_cmd")
+                                dpg.add_text("position target: -", tag="ui_dbg_pos")
+                                dpg.add_text("active torque channels: -", tag="ui_dbg_channels")
+                                dpg.add_text("joint offsets", color=(220, 220, 220, 255))
+                                dpg.add_text("-", tag="ui_dbg_offsets")
 
                 # Right Panel: Live Plots
-                with dpg.child_window(border=False, tag=self.right_panel_tag):
+                with dpg.child_window(border=False, autosize_x=True, height=-1, tag=self.right_panel_tag):
                     # Row 1
                     with dpg.group(horizontal=True):
                         with dpg.plot(label="Force Tracking", height=400, width=540, tag="plot_force_tracking", show=self.state.show_force_plot):
@@ -1028,7 +1013,7 @@ class UIManager:
                             dpg.add_line_series([], [], label="Left", parent="y_axis_a", tag="s_adc_l")
                             dpg.add_line_series([], [], label="Right", parent="y_axis_a", tag="s_adc_r")
 
-                    dpg.add_spacer(height=5*2)
+                    dpg.add_spacer(height=6)
 
                     # Row 2
                     with dpg.group(horizontal=True):
@@ -1062,8 +1047,10 @@ class UIManager:
         while dpg.is_dearpygui_running():
             try:
                 t_arr = None
+                mode = "run"
                 with self.state.lock:
                     t_arr = list(self.state.plot_data["time"])
+                    mode = str(getattr(self.state, "mode", "run"))
                     
                     # 1. Update Video Stream safely
                     if self.state.frame_ready and self.state.frame_buffer is not None:
@@ -1100,7 +1087,15 @@ class UIManager:
                         }
                 
                 # Apply UI graph node updates fully outside of the state lock so DPG engine unblocks quickly
+                should_update_plots = False
                 if t_arr and len(t_arr) >= 2:
+                    last_t = float(t_arr[-1])
+                    if mode == "run":
+                        should_update_plots = True
+                    elif (self._last_plotted_t is None) or (abs(last_t - float(self._last_plotted_t)) > 1e-12):
+                        should_update_plots = True
+
+                if should_update_plots:
                     last_t = t_arr[-1]
                     if plot_cfg["full_history"]:
                         x_pad = max(0.2, min(1.5, 0.02 * max(1.0, last_t)))
@@ -1222,10 +1217,14 @@ class UIManager:
                         else:
                             dpg.set_value("ui_dbg_offsets", "-")
 
+                    self._last_plotted_t = float(last_t)
+
                 self._poll_camera_orbit()
                 self._apply_responsive_layout()
 
                 dpg.render_dearpygui_frame()
+                if mode == "pause":
+                    time.sleep(0.01)
             except Exception as e:
                 # Silently catch update issues to prevent rendering crashes
                 print("GUI Thread non-fatal Exception:", e)
