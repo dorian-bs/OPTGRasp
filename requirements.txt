@@ -9,4 +9,5 @@ casadi
 torch
 dearpygui
 pandas
+pytest
 -e .

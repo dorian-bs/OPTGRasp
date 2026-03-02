@@ -1,6 +1,6 @@
 # OPT Documentation
 
-**Navigation:** [Index](README.md) · [Quickstart](quickstart.md) · [Architecture](architecture.md) · [Controllers](controllers.md) · [Configuration](configuration.md) · [Docs Maintenance](docs_maintenance.md)
+**Navigation:** [Index](README.md) · [Quickstart](quickstart.md) · [Architecture](architecture.md) · [Controllers](controllers.md) · [Configuration](configuration.md) · [LLM Handoff](llm_handoff.md) · [Docs Maintenance](docs_maintenance.md)
 
 This folder is the canonical documentation entry point.
 
@@ -10,6 +10,7 @@ This folder is the canonical documentation entry point.
 - Runtime design and module map: [Architecture](architecture.md)
 - PID/MPC behavior and tuning knobs: [Controllers](controllers.md)
 - Scenarios, profiles, persistence, and XML overrides: [Configuration](configuration.md)
+- AI window handoff + rapid triage checklist: [LLM Handoff](llm_handoff.md)
 - Morphology-sensor co-design delivery plan: [Roadmap](roadmap.md)
 - Documentation update rules: [Docs Maintenance](docs_maintenance.md)
 
@@ -34,6 +35,7 @@ When code changes, update only affected topic files:
 2. Runtime flow or module ownership changes -> `architecture.md`
 3. Controller logic or knob changes -> `controllers.md`
 4. Profile schema, scenarios, or XML override changes -> `configuration.md`
-5. Documentation process/convention changes -> `docs_maintenance.md`
+5. AI handoff contract/triage or validation defaults changes -> `llm_handoff.md`
+6. Documentation process/convention changes -> `docs_maintenance.md`
 
 Keep this index short and link-driven.

@@ -15,7 +15,7 @@ class RobotProfile:
     profile_id: str
     xml_token: str
     default_scenario_id: Optional[str] = None
-    default_camera: Optional[Dict[str, object]] = None
+    default_camera_profile: Optional[str] = None
     default_controller_profile: Optional[str] = None
 
 
@@ -59,20 +59,26 @@ _GENERIC_5D_BINDING = BindingSpec(
 )
 
 
-_SPECIFIC_XML_CAMERA = {
-    "pincer/pincer_hanging.xml": {
+_CAMERA_PROFILES: Dict[str, Dict[str, object]] = {
+    "workspace_default": {
+        "azimuth": -90.0,
+        "elevation": -18.0,
+        "distance": 0.60,
+        "lookat": [0.0, 0.0, 0.10],
+    },
+    "pincer_default": {
+        "azimuth": -90.0,
+        "elevation": -18.0,
+        "distance": 0.60,
+        "lookat": [0.0, 0.02, 0.12],
+    },
+    "pincer_hanging": {
         "azimuth": -90.0,
         "elevation": -8.0,
         "distance": 0.72,
         "lookat": [0.0, 0.0, 0.25],
     },
-    "pincer/pincer_lifting.xml": {
-        "azimuth": -90.0,
-        "elevation": -22.0,
-        "distance": 0.58,
-        "lookat": [0.0, 0.03, 0.14],
-    },
-    "pincer/pincer_balanced.xml": {
+    "pincer_lift": {
         "azimuth": -90.0,
         "elevation": -22.0,
         "distance": 0.58,
@@ -80,8 +86,14 @@ _SPECIFIC_XML_CAMERA = {
     },
 }
 
+_SPECIFIC_XML_CAMERA_PROFILE = {
+    "pincer/pincer_hanging.xml": "pincer_hanging",
+    "pincer/pincer_lifting.xml": "pincer_lift",
+    "pincer/pincer_balanced.xml": "pincer_lift",
+}
+
 _SPECIFIC_XML_SCENARIO = {
-    "pincer/pincer_lifting.xml": "bench_lift",
+    "pincer/pincer_lifting.xml": "lift_cycle",
 }
 
 _SPECIFIC_XML_CONTROLLER_PROFILE = {}
@@ -92,23 +104,13 @@ _PROFILES = [
         profile_id="pincer",
         xml_token="pincer",
         default_scenario_id="manual_hold",
-        default_camera={
-            "azimuth": -90.0,
-            "elevation": -18.0,
-            "distance": 0.60,
-            "lookat": [0.0, 0.02, 0.12],
-        },
+        default_camera_profile="pincer_default",
     ),
     RobotProfile(
         profile_id="robotiq_2f85",
         xml_token="robotiq_2f85",
         default_scenario_id="manual_hold",
-        default_camera={
-            "azimuth": -90.0,
-            "elevation": -18.0,
-            "distance": 0.60,
-            "lookat": [0.0, 0.02, 0.12],
-        },
+        default_camera_profile="pincer_default",
     ),
 ]
 
@@ -129,12 +131,8 @@ _PROFILE_SENSOR_RULES: Dict[str, SensorTokenRules] = {
     ),
 }
 
-_FALLBACK_CAMERA = {
-    "azimuth": -90.0,
-    "elevation": -18.0,
-    "distance": 0.60,
-    "lookat": [0.0, 0.0, 0.10],
-}
+def _camera_profile(profile_name: str) -> Dict[str, object]:
+    return dict(_CAMERA_PROFILES.get(profile_name, _CAMERA_PROFILES["workspace_default"]))
 
 
 def resolve_robot_profile(xml_rel_path: str) -> Optional[RobotProfile]:
@@ -159,15 +157,15 @@ def default_scenario_for_xml(xml_rel_path: str) -> str:
 
 def default_camera_for_xml(xml_rel_path: str) -> Dict[str, object]:
     xml_lower = str(xml_rel_path or "").lower()
-    for xml_key, camera in _SPECIFIC_XML_CAMERA.items():
+    for xml_key, camera_profile in _SPECIFIC_XML_CAMERA_PROFILE.items():
         if xml_key in xml_lower:
-            return dict(camera)
+            return _camera_profile(camera_profile)
 
     profile = resolve_robot_profile(xml_rel_path)
-    if profile is not None and profile.default_camera is not None:
-        return dict(profile.default_camera)
+    if profile is not None and profile.default_camera_profile:
+        return _camera_profile(profile.default_camera_profile)
 
-    return dict(_FALLBACK_CAMERA)
+    return _camera_profile("workspace_default")
 
 
 def default_controller_profile_for_xml(xml_rel_path: str) -> Optional[str]:

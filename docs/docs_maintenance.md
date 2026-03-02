@@ -1,6 +1,6 @@
 # Docs Maintenance
 
-**Navigation:** [Index](README.md) · [Quickstart](quickstart.md) · [Architecture](architecture.md) · [Controllers](controllers.md) · [Configuration](configuration.md) · [Docs Maintenance](docs_maintenance.md)
+**Navigation:** [Index](README.md) · [Quickstart](quickstart.md) · [Architecture](architecture.md) · [Controllers](controllers.md) · [Configuration](configuration.md) · [LLM Handoff](llm_handoff.md) · [Docs Maintenance](docs_maintenance.md)
 
 ## Documentation Contract
 
@@ -10,6 +10,7 @@ This docs set is modular by design. Keep each file focused:
 - `architecture.md`: runtime/module ownership
 - `controllers.md`: PID/MPC behavior and controller knobs
 - `configuration.md`: scenarios, profiles, schema, XML overrides
+- `llm_handoff.md`: cross-window AI handoff, triage shortcuts, validation defaults
 
 ## Editing Rules
 
@@ -37,6 +38,10 @@ This docs set is modular by design. Keep each file focused:
 ### Scenario/profile/schema/XML override changed
 
 - Update `configuration.md`
+
+### AI handoff or workflow contract changed
+
+- Update `llm_handoff.md`
 
 ## Minimal Review Checklist
 

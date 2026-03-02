@@ -17,9 +17,13 @@ dependencies = [
     "casadi",
     "torch",
     "dearpygui",
-    "pandas"
+    "pandas",
+    "pytest"
 ]
 
 [tool.setuptools.packages.find]
 where = ["src"]
 include = ["opt_grasp", "opt_grasp.*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

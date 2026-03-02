@@ -25,7 +25,7 @@ class TestSharedStateControllerIO(unittest.TestCase):
                 }
                 state.pid_kp = 0.123
                 state.mpc_horizon = 7
-                state.scenario_id = "bench_lift"
+                state.scenario_id = "lift_cycle"
 
                 state.save_controller()
 
@@ -54,7 +54,7 @@ class TestSharedStateControllerIO(unittest.TestCase):
                 self.assertAlmostEqual(state.xml_control_values["cmd_left_j1"], -0.2)
                 self.assertAlmostEqual(state.pid_kp, 0.123)
                 self.assertEqual(state.mpc_horizon, 7)
-                self.assertEqual(state.scenario_id, "bench_lift")
+                self.assertEqual(state.scenario_id, "lift_cycle")
 
                 last_profile_path = cfg_dir / ".last_profile.json"
                 self.assertTrue(last_profile_path.exists())

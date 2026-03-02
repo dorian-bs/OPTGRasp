@@ -17,7 +17,7 @@ class TestRobotProfileDefaults(unittest.TestCase):
 
     def test_specific_scenario_for_lifting_xml(self):
         scenario = default_scenario_for_xml("workspace/assets/pincer/pincer_lifting.xml")
-        self.assertEqual(scenario, "bench_lift")
+        self.assertEqual(scenario, "lift_cycle")
 
     def test_profile_default_scenario_for_pincer_when_not_specific(self):
         scenario = default_scenario_for_xml("pincer/pincer_custom_variant.xml")

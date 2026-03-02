@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "recipe_name": "bench_lift_pos_ui",
+  "pieces": {
+    "xml_map": {
+      "xml_file": "pincer/pincer_lifting.xml",
+      "gravity_scale": 1.0
+    },
+    "scenario": {
+      "scenario_id": "lift_cycle"
+    },
+    "controller_profile": {
+      "profile_name": "default_config.json"
+    },
+    "control": {
+      "control_mode": "Position",
+      "finger_target_mode": "shared"
+    },
+    "camera_defaults": {
+      "azimuth": 90.0,
+      "elevation": -15.0,
+      "distance": 0.8,
+      "lookat": [0.0, 0.0, 0.1]
+    },
+    "plot_defaults": {
+      "plot_time_window": 6.0,
+      "plot_full_history": false,
+      "plot_auto_pad_ratio": 0.1,
+      "plot_layout_preset": "position",
+      "show_force_plot": true,
+      "show_adc_plot": true,
+      "show_torque_plot": true,
+      "show_diag_plot": true
+    }
+  }
+}

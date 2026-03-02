@@ -11,8 +11,6 @@ echo "[sanity] compileall src/opt_grasp experiments/benchmarks"
 
 echo "[sanity] py_compile key entrypoints"
 "$PYTHON_BIN" -m py_compile \
-  experiments/benchmarks/tuning_ui.py \
-  experiments/benchmarks/bench_lift.py \
-  experiments/benchmarks/bench_lift_pos.py
+  experiments/benchmarks/tuning_ui.py
 
 echo "[sanity] OK"

@@ -18,6 +18,31 @@ def generate_active_xml(base_xml_path, active_sensors, **kwargs):
             if name not in active_sensors:
                 sensor_block.remove(child)
 
+    # 1b. Global gravity override (for interactive tuning and test setup recipes)
+    gravity_scale = kwargs.get('gravity_scale', None)
+    gravity_vec = kwargs.get('gravity', None)
+    option_block = root.find('option')
+    if option_block is not None:
+        if gravity_vec is not None:
+            option_block.set('gravity', str(gravity_vec))
+        elif gravity_scale is not None:
+            try:
+                scale = float(gravity_scale)
+            except (TypeError, ValueError):
+                scale = 1.0
+            scale = max(0.10, min(2.00, scale))
+            curr_gravity = str(option_block.get('gravity', '0 0 -9.81')).strip().split()
+            if len(curr_gravity) == 3:
+                try:
+                    gx = float(curr_gravity[0])
+                    gy = float(curr_gravity[1])
+                    gz = float(curr_gravity[2])
+                except (TypeError, ValueError):
+                    gx, gy, gz = 0.0, 0.0, -9.81
+            else:
+                gx, gy, gz = 0.0, 0.0, -9.81
+            option_block.set('gravity', f"{gx} {gy} {gz * scale}")
+
     # 2. Dynamic Property Injections based on kwargs
     # Useful for experiments that sweep across different object sizes and weights
     if any(k in kwargs for k in ["target_cube_mass", "target_cube_friction", "target_cube_size"]):

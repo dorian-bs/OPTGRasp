@@ -279,17 +279,17 @@ class RobustGraspMPC:
             self.last_i = float(self.d_est)
             self.last_d = 0.0
             self.last_total = self.last_output
-            self.was_releasing = (target_f0 <= 0.0)
+            self.was_releasing = (target_f0 < 0.0)
             return self.last_output
 
         # ---------------------------------------------------------
         # RELEASE / OPEN MODE
         # ---------------------------------------------------------
-        # Negative (or zero) force references are physically not measurable as
+        # Negative force references are physically not measurable as
         # negative contact on a touch sensor, but they should still produce a
         # commanded opening of the fingers. In this mode we bypass force-tracking
         # optimization and directly slew the command toward an opening offset.
-        if target_f0 <= 0.0:
+        if target_f0 < 0.0:
             release_strength = min(1.0, abs(target_f0) / 2.0)
             desired_open = -self.output_limit * (0.20 + 0.50 * release_strength)
 

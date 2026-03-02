@@ -12,7 +12,6 @@ from opt_grasp.envs.pinch_env import PinchTaskEnv
 from opt_grasp.control.controllers import PIDController, RobustGraspMPC
 from opt_grasp.interactive.scenarios import (
     ScenarioPlayer,
-    get_scenario,
     default_camera_for_xml,
     infer_gripper_force_sign,
     infer_sensor_force_signs,
@@ -85,6 +84,16 @@ class PhysicsThread(threading.Thread):
         self._paused_last_camera_sig = None
         self.actuator_name_to_idx = {}
         self.actuator_ctrl_bounds = {}
+        self.scenario_stop_tail_s = 1.0
+        self.scenario_force_rise_rate = 2.0
+        self.scenario_force_fall_rate = 0.9
+        self.scenario_force_fall_rate_near_zero = 0.35
+        self.scenario_settle_target_eps = 0.03
+        self.scenario_settle_force_eps = 0.05
+        self.scenario_settle_hold_s = 0.30
+        self._scenario_settle_started_at = None
+        self.post_reset_warmup_s = 0.08
+        self._post_reset_warmup_remaining = 0
 
     def _detect_actuator_layout(self):
         self.lift_actuator_idx = None
@@ -327,11 +336,13 @@ class PhysicsThread(threading.Thread):
                 self.state.adc_y_min, self.state.adc_y_max = adc_bounds
             if force_bounds is not None:
                 self.state.force_y_min, self.state.force_y_max = force_bounds
+            self.state.debug_info = {}
 
-    def _create_env_instance(self, has_include, active_config, xml_path):
+    def _create_env_instance(self, has_include, active_config, xml_path, gravity_scale=1.0):
         xml_string = generate_active_xml(
             xml_path,
             self.active_sensor_names,
+            gravity_scale=gravity_scale,
             fingertip_solref="0.015 1",
             fingertip_solimp="0.95 0.99 0.001 0.5 2"
         )
@@ -371,8 +382,6 @@ class PhysicsThread(threading.Thread):
             return
 
         camera_cfg = default_camera_for_xml(xml_rel_path)
-        if not camera_cfg:
-            camera_cfg = get_scenario(self._active_scenario_id).default_camera
         if not camera_cfg:
             return
 
@@ -417,13 +426,14 @@ class PhysicsThread(threading.Thread):
             render_w = self.state.render_w
             render_h = self.state.render_h
             scenario_id = getattr(self.state, "scenario_id", "manual_hold")
+            gravity_scale = float(getattr(self.state, "gravity_scale", 1.0))
             preserve_camera_on_reset = bool(getattr(self.state, "preserve_camera_on_reset", False))
             
         print(f"[Physics] Loading env: {xml_rel_path}")
         xml_path = f'{ASSETS_DIR}/{xml_rel_path}'
         has_include, active_config = self._build_active_sensor_config(xml_rel_path, xml_path)
         self._apply_sensor_state_buffers(active_config)
-        self._create_env_instance(has_include, active_config, xml_path)
+        self._create_env_instance(has_include, active_config, xml_path, gravity_scale=gravity_scale)
         self._refresh_sensor_signs(xml_rel_path)
         self._init_renderer(render_w, render_h)
         self._post_env_reset_updates(xml_rel_path, scenario_id)
@@ -433,6 +443,8 @@ class PhysicsThread(threading.Thread):
             self.state.preserve_camera_on_reset = False
         self._last_xml_rel_path = str(xml_rel_path)
         self.sys_time = 0.0
+        self._scenario_settle_started_at = None
+        self._post_reset_warmup_remaining = int(max(1, round(self.post_reset_warmup_s * self.control_rate)))
 
     def init_controllers(self):
         with self.state.lock:
@@ -738,6 +750,72 @@ class PhysicsThread(threading.Thread):
                 nu=self.env.model.nu,
             )
             self._active_scenario_id = self.scenario_player.scenario_id
+            self._scenario_settle_started_at = None
+
+    def _scenario_should_pause(self, scenario_t_max, target, smart_force, f_l, f_r):
+        if scenario_t_max is None:
+            self._scenario_settle_started_at = None
+            return False
+
+        stop_time = float(scenario_t_max) + float(max(0.0, self.scenario_stop_tail_s))
+        if float(self.sys_time) <= stop_time:
+            self._scenario_settle_started_at = None
+            return False
+
+        target_near_zero = abs(float(target)) <= float(self.scenario_settle_target_eps)
+        measured_peak = max(abs(float(smart_force)), abs(float(f_l)), abs(float(f_r)))
+        measured_near_zero = measured_peak <= float(self.scenario_settle_force_eps)
+
+        if target_near_zero and measured_near_zero:
+            if self._scenario_settle_started_at is None:
+                self._scenario_settle_started_at = float(self.sys_time)
+            return (float(self.sys_time) - float(self._scenario_settle_started_at)) >= float(self.scenario_settle_hold_s)
+
+        self._scenario_settle_started_at = None
+        return False
+
+    def _sync_target_force_from_scenario(self):
+        scenario = getattr(self.scenario_player, "scenario", None)
+        if scenario is None:
+            return
+        if str(getattr(self.scenario_player, "scenario_id", "manual_hold")) == "manual_hold":
+            return
+
+        t_force = getattr(scenario, "target_force_times", None)
+        v_force = getattr(scenario, "target_force_values", None)
+        if t_force is None or v_force is None:
+            return
+        if len(t_force) == 0 or len(v_force) == 0:
+            return
+
+        desired_target = float(np.interp(self.sys_time, t_force, v_force))
+        desired_target = float(max(0.0, desired_target))
+
+        with self.state.lock:
+            control_mode = str(getattr(self.state, "control_mode", "Force") or "Force")
+            ui_active = bool(getattr(self.state, "ui_target_force_active", False))
+            auto_target_enabled = bool(getattr(self.state, "scenario_auto_target_force", True))
+            if control_mode != "Force" or ui_active or (not auto_target_enabled):
+                return
+            self.state.target_force = desired_target
+
+    def _scenario_max_time(self):
+        scenario = getattr(self.scenario_player, "scenario", None)
+        scenario_id = str(getattr(self.scenario_player, "scenario_id", "manual_hold"))
+        if scenario is None or scenario_id == "manual_hold":
+            return None
+
+        max_candidates = []
+        times = getattr(scenario, "times", None)
+        if times is not None and len(times) > 0:
+            max_candidates.append(float(times[-1]))
+        t_force = getattr(scenario, "target_force_times", None)
+        if t_force is not None and len(t_force) > 0:
+            max_candidates.append(float(t_force[-1]))
+
+        if not max_candidates:
+            return None
+        return float(max(max_candidates))
 
     def _compute_gripper_commands(self, control_cfg, f_l, f_r):
         target = control_cfg["target_force"]
@@ -795,7 +873,8 @@ class PhysicsThread(threading.Thread):
             desired_lift = float(control_cfg.get("lift_target", action[lift_idx])) + float(self.lift_zero_offset)
             action[lift_idx] = self._step_lift_command(desired_lift, 1.0 / self.control_rate)
         else:
-            action[lift_idx] = float(np.clip(action[lift_idx], self.lift_ctrl_min, self.lift_ctrl_max))
+            desired_lift = float(action[lift_idx]) + float(self.lift_zero_offset)
+            action[lift_idx] = float(np.clip(desired_lift, self.lift_ctrl_min, self.lift_ctrl_max))
             self.lift_cmd_state = float(action[lift_idx])
             self.lift_cmd_vel = 0.0
 
@@ -936,13 +1015,13 @@ class PhysicsThread(threading.Thread):
                 self.init_controllers()
                 last_ctrl_type = curr_ctrl
 
-            control_cfg = self.sync_controller_params()
-
             if mode == "pause":
                 self._refresh_paused_frame_if_needed()
                 continue
 
             self._sync_scenario_if_needed(loop_state["scenario_id"], loop_state["xml_rel_path"])
+            self._sync_target_force_from_scenario()
+            control_cfg = self.sync_controller_params()
 
             target = control_cfg["target_force"]
             control_mode = control_cfg["control_mode"]
@@ -950,13 +1029,23 @@ class PhysicsThread(threading.Thread):
             obs = self.env._get_observations()
             
             f_l, f_r, adc_l, adc_r, smart_force = self._compute_force_observation(obs)
+            if self._post_reset_warmup_remaining > 0:
+                self._post_reset_warmup_remaining -= 1
+                f_l, f_r, adc_l, adc_r, smart_force = 0.0, 0.0, 0.0, 0.0, 0.0
             u_l, u_r = self._compute_gripper_commands(control_cfg, f_l, f_r)
+
+            scripted_scenario_active = str(self._active_scenario_id or "manual_hold") != "manual_hold"
+            controller_override_active = (not scripted_scenario_active) or (control_mode == "Force")
                 
             action = self.scenario_player.sample(self.sys_time)
-            self._neutralize_force_mode_gripper_action(action, control_mode)
+            if controller_override_active:
+                self._neutralize_force_mode_gripper_action(action, control_mode)
             self._apply_lift_command(action, control_cfg)
-            self._apply_position_mode_xml_controls(action, control_mode, xml_control_values)
-            joint_offsets = self._apply_gripper_topology_control(action, control_mode, u_l, u_r, f_l, f_r, control_cfg)
+            if controller_override_active:
+                self._apply_position_mode_xml_controls(action, control_mode, xml_control_values)
+                joint_offsets = self._apply_gripper_topology_control(action, control_mode, u_l, u_r, f_l, f_r, control_cfg)
+            else:
+                joint_offsets = {}
             joint_offset_named = self._named_joint_offsets(joint_offsets)
                 
             for _ in range(self.control_steps):
@@ -977,5 +1066,18 @@ class PhysicsThread(threading.Thread):
                 control_cfg=control_cfg,
                 joint_offset_named=joint_offset_named,
             )
+
+            scenario_t_max = self._scenario_max_time()
+            if self._scenario_should_pause(
+                scenario_t_max=scenario_t_max,
+                target=target,
+                smart_force=smart_force,
+                f_l=f_l,
+                f_r=f_r,
+            ):
+                with self.state.lock:
+                    self.state.mode = "pause"
+                self.capture_frame()
+                continue
 
             time.sleep(0.005)

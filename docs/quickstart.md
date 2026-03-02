@@ -1,6 +1,6 @@
 # Quickstart
 
-**Navigation:** [Index](README.md) · [Quickstart](quickstart.md) · [Architecture](architecture.md) · [Controllers](controllers.md) · [Configuration](configuration.md) · [Docs Maintenance](docs_maintenance.md)
+**Navigation:** [Index](README.md) · [Quickstart](quickstart.md) · [Architecture](architecture.md) · [Controllers](controllers.md) · [Configuration](configuration.md) · [LLM Handoff](llm_handoff.md) · [Docs Maintenance](docs_maintenance.md)
 
 ## Environment Setup
 
@@ -23,12 +23,15 @@ Run from repository root.
 python experiments/benchmarks/tuning_ui.py
 ```
 
-### Benchmarks
+### Benchmark setups
 
-```bash
-python experiments/benchmarks/bench_lift.py
-python experiments/benchmarks/bench_lift_pos.py
-```
+Run the interactive tuner and load benchmark-specific setup recipes:
+
+- `bench_lift_ui.json`
+- `bench_lift_pos_ui.json`
+- `squeezing_ui.json`
+
+These can be selected from the Environment panel after launching `python experiments/benchmarks/tuning_ui.py`.
 
 ### Validations
 
@@ -49,7 +52,7 @@ bash scripts/check_sanity.sh
 ### Focused tests
 
 ```bash
-python -m unittest discover -s tests -p 'test_*.py' -v
+python -m pytest
 ```
 
 CI (`.github/workflows/sanity.yml`) runs equivalent compile checks and focused tests.
@@ -80,7 +83,7 @@ flowchart TD
 	B -->|Camera/scenario/profile mapping| D[Run focused tests]
 	B -->|Controller config save/load| D
 	B -->|Large change| E[Run both sanity + focused tests]
-	D --> F[python -m unittest discover -s tests -p 'test_*.py' -v]
+	D --> F[python -m pytest]
 	C --> G[Commit / open PR]
 	F --> G
 	E --> G

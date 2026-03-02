@@ -1,6 +1,6 @@
 # Configuration
 
-**Navigation:** [Index](README.md) · [Quickstart](quickstart.md) · [Architecture](architecture.md) · [Controllers](controllers.md) · [Configuration](configuration.md) · [Docs Maintenance](docs_maintenance.md)
+**Navigation:** [Index](README.md) · [Quickstart](quickstart.md) · [Architecture](architecture.md) · [Controllers](controllers.md) · [Configuration](configuration.md) · [LLM Handoff](llm_handoff.md) · [Docs Maintenance](docs_maintenance.md)
 
 ## Scenario Registry
 
@@ -9,8 +9,11 @@ Scenarios are defined in `src/opt_grasp/interactive/scenarios.py` via `ScenarioD
 Current built-ins:
 
 - `manual_hold`
-- `bench_lift`
-- `bench_squeeze_hold`
+- `lift_cycle`
+- `squeeze_hold`
+- `grip_pulses`
+
+Legacy IDs (`bench_lift`, `bench_lift_pos`, `bench_squeeze_hold`, `squeezing`) are mapped internally to the canonical palette for backwards compatibility.
 
 ### Add a scenario
 
@@ -27,6 +30,14 @@ Current built-ins:
 - Default scenario and camera selection
 - actuator binding inference (`pincer_5d` / generic 5D)
 - sensor token rules and sensor layout inference
+
+### Shared camera profiles
+
+Default cameras are now selected through shared camera profiles in `src/opt_grasp/config/robot_profiles.py`.
+
+- XML files map to a camera profile key when a scene-specific view is needed
+- Robot profiles map to a default camera profile key otherwise
+- A workspace fallback camera profile is used when no mapping is available
 
 ### Add a robot/XML family
 

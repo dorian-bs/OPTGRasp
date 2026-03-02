@@ -17,6 +17,8 @@ class SharedState:
         self.preserve_camera_on_reset = False
         self.xml_file = ""
         self.scenario_id = "manual_hold"
+        self.scenario_auto_target_force = True
+        self.gravity_scale = 1.0
 
         # Controller IO
         self.save_name = "default_config"
@@ -29,7 +31,7 @@ class SharedState:
         # Controller settings
         self.controller_type = "PID"
         self.control_mode = "Force"
-        self.target_force = 1.5
+        self.target_force = 0.0
         self.position_target = 0.0
         self.position_target_left = 0.0
         self.position_target_right = 0.0
@@ -88,6 +90,8 @@ class SharedState:
         # Plot view controls
         self.plot_time_window = 6.0
         self.plot_full_history = False
+        self.plot_auto_pad_ratio = 0.10
+        self.plot_layout_preset = "all"
         self.force_auto_ylim = True
         self.force_y_min = -1.0
         self.force_y_max = 6.0
@@ -118,6 +122,7 @@ class SharedState:
         self.torque_channels = []
         self.torque_data = {}
         self.debug_info = {}
+        self.ui_target_force_active = False
 
     @staticmethod
     def _last_profile_path():
@@ -283,6 +288,10 @@ class SharedState:
                 "show_torque_plot": self.show_torque_plot,
                 "show_diag_plot": self.show_diag_plot,
                 "scenario_id": self.scenario_id,
+                "scenario_auto_target_force": self.scenario_auto_target_force,
+                "gravity_scale": self.gravity_scale,
+                "plot_auto_pad_ratio": self.plot_auto_pad_ratio,
+                "plot_layout_preset": self.plot_layout_preset,
             }
             file_name = self.save_name
             if not file_name.endswith('.json'):
@@ -313,7 +322,7 @@ class SharedState:
             self.loaded_schema_version = int(data.get("schema_version", 0) or 0)
             self.controller_type = data.get("controller_type", "PID")
             self.control_mode = data.get("control_mode", "Force")
-            self.target_force = data.get("target_force", 1.5)
+            self.target_force = data.get("target_force", 0.0)
             self.position_target = data.get("position_target", 0.0)
             self.position_target_left = data.get("position_target_left", self.position_target)
             self.position_target_right = data.get("position_target_right", self.position_target)
@@ -367,6 +376,24 @@ class SharedState:
             self.show_torque_plot = data.get("show_torque_plot", True)
             self.show_diag_plot = data.get("show_diag_plot", True)
             self.scenario_id = data.get("scenario_id", "manual_hold")
+            self.scenario_auto_target_force = bool(data.get("scenario_auto_target_force", True))
+            self.gravity_scale = data.get("gravity_scale", 1.0)
+            self.plot_auto_pad_ratio = data.get("plot_auto_pad_ratio", 0.10)
+            self.plot_layout_preset = data.get("plot_layout_preset", "all")
+            try:
+                self.gravity_scale = float(self.gravity_scale)
+            except (TypeError, ValueError):
+                self.gravity_scale = 1.0
+            self.gravity_scale = max(0.10, min(2.00, self.gravity_scale))
+
+            try:
+                self.plot_auto_pad_ratio = float(self.plot_auto_pad_ratio)
+            except (TypeError, ValueError):
+                self.plot_auto_pad_ratio = 0.10
+            self.plot_auto_pad_ratio = max(0.0, min(0.6, self.plot_auto_pad_ratio))
+
+            if str(self.plot_layout_preset) not in {"all", "control", "sensors", "force", "position", "validation"}:
+                self.plot_layout_preset = "all"
             self.save_name = Path(name).stem
         self._set_last_used_profile(name)
 

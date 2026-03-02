@@ -21,6 +21,8 @@ class ScenarioDefinition:
     channels: Sequence[str]
     times: np.ndarray
     values: np.ndarray
+    target_force_times: Optional[np.ndarray] = None
+    target_force_values: Optional[np.ndarray] = None
     default_camera: Optional[Dict[str, object]] = None
 
 
@@ -40,32 +42,85 @@ _MANUAL_HOLD_KEYFRAMES = np.array(
     dtype=np.float64,
 )
 
-_BENCH_LIFT_KEYFRAMES = np.array(
+_LIFT_CYCLE_KEYFRAMES = np.array(
     [
         [0.0, 0.00, 0.0, 0.0, 0.0, 0.0],
-        [1.0, -0.035, 0.0, 0.0, 0.0, 0.0],
-        [1.5, -0.035, 0.0, 0.0, 0.0, 0.0],
-        [2.5, -0.035, -0.25, -0.25, 0.25, 0.25],
-        [3.0, -0.035, -0.25, -0.25, 0.25, 0.25],
+        [1.0, 0.00, 0.0, 0.0, 0.0, 0.0],
+        [1.5, 0.00, 0.0, 0.0, 0.0, 0.0],
+        [2.5, 0.00, -0.25, -0.25, 0.25, 0.25],
+        [3.0, 0.00, -0.25, -0.25, 0.25, 0.25],
         [4.5, 0.10, -0.25, -0.25, 0.25, 0.25],
         [5.0, 0.10, -0.25, -0.25, 0.25, 0.25],
-        [6.0, -0.035, -0.25, -0.25, 0.25, 0.25],
-        [6.5, -0.035, -0.25, -0.25, 0.25, 0.25],
-        [7.0, -0.035, 0.0, 0.0, 0.0, 0.0],
-        [7.5, -0.035, 0.0, 0.0, 0.0, 0.0],
+        [6.0, 0.00, -0.25, -0.25, 0.25, 0.25],
+        [6.5, 0.00, -0.25, -0.25, 0.25, 0.25],
+        [7.0, 0.00, -0.18, -0.18, 0.18, 0.18],
+        [7.4, 0.00, -0.08, -0.08, 0.08, 0.08],
+        [7.5, 0.00, 0.0, 0.0, 0.0, 0.0],
         [8.5, 0.00, 0.0, 0.0, 0.0, 0.0],
     ],
     dtype=np.float64,
 )
 
-_BENCH_SQUEEZE_HOLD_KEYFRAMES = np.array(
+_SQUEEZE_HOLD_KEYFRAMES = np.array(
     [
         [0.0, 0.00, 0.0, 0.0, 0.0, 0.0],
-        [1.0, -0.035, 0.0, 0.0, 0.0, 0.0],
-        [2.2, -0.035, -0.25, -0.25, 0.25, 0.25],
-        [5.8, -0.035, -0.25, -0.25, 0.25, 0.25],
-        [7.0, -0.035, 0.0, 0.0, 0.0, 0.0],
+        [1.0, 0.00, 0.0, 0.0, 0.0, 0.0],
+        [2.2, 0.00, -0.25, -0.25, 0.25, 0.25],
+        [5.8, 0.00, -0.25, -0.25, 0.25, 0.25],
+        [7.0, 0.00, -0.18, -0.18, 0.18, 0.18],
+        [7.4, 0.00, -0.08, -0.08, 0.08, 0.08],
         [8.0, 0.00, 0.0, 0.0, 0.0, 0.0],
+    ],
+    dtype=np.float64,
+)
+
+_GRIP_PULSES_KEYFRAMES = np.array(
+    [
+        [0.0, 0.00, 0.0, 0.0, 0.0, 0.0],
+        [1.0, 0.00, 0.0, 0.0, 0.0, 0.0],
+        [1.6, 0.00, -0.24, -0.24, 0.24, 0.24],
+        [2.6, 0.00, -0.24, -0.24, 0.24, 0.24],
+        [3.2, 0.00, -0.16, -0.16, 0.16, 0.16],
+        [3.5, 0.00, -0.06, -0.06, 0.06, 0.06],
+        [3.8, 0.00, 0.0, 0.0, 0.0, 0.0],
+        [4.4, 0.00, -0.24, -0.24, 0.24, 0.24],
+        [5.4, 0.00, -0.24, -0.24, 0.24, 0.24],
+        [6.0, 0.00, -0.16, -0.16, 0.16, 0.16],
+        [6.3, 0.00, -0.06, -0.06, 0.06, 0.06],
+        [6.6, 0.00, 0.0, 0.0, 0.0, 0.0],
+        [7.3, 0.00, 0.0, 0.0, 0.0, 0.0],
+    ],
+    dtype=np.float64,
+)
+
+_LIFT_CYCLE_FORCE_TARGETS = np.array(
+    [
+        [0.0, 0.0],
+        [2.5, 1.0],
+        [5.8, 1.0],
+        [8.5, 0.0],
+    ],
+    dtype=np.float64,
+)
+
+_SQUEEZE_HOLD_FORCE_TARGETS = np.array(
+    [
+        [0.0, 0.0],
+        [2.2, 1.0],
+        [5.8, 1.0],
+        [8.0, 0.0],
+    ],
+    dtype=np.float64,
+)
+
+_GRIP_PULSES_FORCE_TARGETS = np.array(
+    [
+        [0.0, 0.0],
+        [1.6, 1.0],
+        [3.2, 0.2],
+        [4.4, 1.0],
+        [6.0, 0.2],
+        [7.3, 0.0],
     ],
     dtype=np.float64,
 )
@@ -79,12 +134,14 @@ SCENARIO_REGISTRY: Dict[str, ScenarioDefinition] = {
         times=_MANUAL_HOLD_KEYFRAMES[:, 0],
         values=_MANUAL_HOLD_KEYFRAMES[:, 1:],
     ),
-    "bench_lift": ScenarioDefinition(
-        scenario_id="bench_lift",
-        label="Bench Lift",
+    "lift_cycle": ScenarioDefinition(
+        scenario_id="lift_cycle",
+        label="Lift Cycle",
         channels=_CHANNELS_5D,
-        times=_BENCH_LIFT_KEYFRAMES[:, 0],
-        values=_BENCH_LIFT_KEYFRAMES[:, 1:],
+        times=_LIFT_CYCLE_KEYFRAMES[:, 0],
+        values=_LIFT_CYCLE_KEYFRAMES[:, 1:],
+        target_force_times=_LIFT_CYCLE_FORCE_TARGETS[:, 0],
+        target_force_values=_LIFT_CYCLE_FORCE_TARGETS[:, 1],
         default_camera={
             "azimuth": -90.0,
             "elevation": -22.0,
@@ -92,12 +149,29 @@ SCENARIO_REGISTRY: Dict[str, ScenarioDefinition] = {
             "lookat": [0.0, 0.03, 0.14],
         },
     ),
-    "bench_squeeze_hold": ScenarioDefinition(
-        scenario_id="bench_squeeze_hold",
-        label="Bench Squeeze Hold",
+    "squeeze_hold": ScenarioDefinition(
+        scenario_id="squeeze_hold",
+        label="Squeeze Hold",
         channels=_CHANNELS_5D,
-        times=_BENCH_SQUEEZE_HOLD_KEYFRAMES[:, 0],
-        values=_BENCH_SQUEEZE_HOLD_KEYFRAMES[:, 1:],
+        times=_SQUEEZE_HOLD_KEYFRAMES[:, 0],
+        values=_SQUEEZE_HOLD_KEYFRAMES[:, 1:],
+        target_force_times=_SQUEEZE_HOLD_FORCE_TARGETS[:, 0],
+        target_force_values=_SQUEEZE_HOLD_FORCE_TARGETS[:, 1],
+        default_camera={
+            "azimuth": -90.0,
+            "elevation": -18.0,
+            "distance": 0.52,
+            "lookat": [0.0, 0.02, 0.11],
+        },
+    ),
+    "grip_pulses": ScenarioDefinition(
+        scenario_id="grip_pulses",
+        label="Grip Pulses",
+        channels=_CHANNELS_5D,
+        times=_GRIP_PULSES_KEYFRAMES[:, 0],
+        values=_GRIP_PULSES_KEYFRAMES[:, 1:],
+        target_force_times=_GRIP_PULSES_FORCE_TARGETS[:, 0],
+        target_force_values=_GRIP_PULSES_FORCE_TARGETS[:, 1],
         default_camera={
             "azimuth": -90.0,
             "elevation": -18.0,
@@ -106,6 +180,21 @@ SCENARIO_REGISTRY: Dict[str, ScenarioDefinition] = {
         },
     ),
 }
+
+_LEGACY_SCENARIO_ALIASES: Dict[str, str] = {
+    "bench_lift": "lift_cycle",
+    "bench_lift_pos": "lift_cycle",
+    "bench_squeeze_hold": "squeeze_hold",
+    "squeezing": "squeeze_hold",
+}
+
+
+def _resolve_scenario_id(scenario_id: str) -> str:
+    raw_id = str(scenario_id or "").strip()
+    normalized = _LEGACY_SCENARIO_ALIASES.get(raw_id, raw_id)
+    if normalized in SCENARIO_REGISTRY:
+        return normalized
+    return "manual_hold"
 
 
 ROBOT_BINDINGS: Dict[str, RobotBinding] = {
@@ -123,7 +212,7 @@ ROBOT_BINDINGS: Dict[str, RobotBinding] = {
 
 
 def get_scenario(scenario_id: str) -> ScenarioDefinition:
-    return SCENARIO_REGISTRY.get(scenario_id, SCENARIO_REGISTRY["manual_hold"])
+    return SCENARIO_REGISTRY[_resolve_scenario_id(scenario_id)]
 
 
 def list_scenario_ids() -> List[str]:
@@ -278,7 +367,7 @@ class ScenarioPlayer:
         self.nu: int = 0
 
     def configure(self, scenario_id: str, xml_rel_path: str, nu: int):
-        self.scenario_id = scenario_id if scenario_id in SCENARIO_REGISTRY else "manual_hold"
+        self.scenario_id = _resolve_scenario_id(scenario_id)
         self.scenario = SCENARIO_REGISTRY[self.scenario_id]
         self.binding = infer_robot_binding(xml_rel_path=xml_rel_path, nu=nu)
         self.nu = int(nu)
