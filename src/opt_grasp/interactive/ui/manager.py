@@ -663,12 +663,26 @@ class UIManager:
         self._sync_camera_controls()
         self._load_linked_profile_for_xml(selected_xml)
         self._reset_all_controls()
-        self._request_sim_reset(preserve_camera=False)
+        self._request_full_env_reset(preserve_camera=False)
 
     def _request_sim_reset(self, preserve_camera=True):
         with self.state.lock:
             self.state.preserve_camera_on_reset = bool(preserve_camera)
             self.state.reset_flag = True
+
+    def _request_full_env_reset(self, preserve_camera=True):
+        with self.state.lock:
+            for deque_buf in self.state.plot_data.values():
+                deque_buf.clear()
+            for deque_buf in getattr(self.state, "torque_data", {}).values():
+                deque_buf.clear()
+            self.state.debug_info = {}
+            self.state.mode = "run"
+
+        self._clear_plot_series()
+        self._request_sim_reset(preserve_camera=preserve_camera)
+        if dpg.does_item_exist("ui_btn_pause"):
+            dpg.set_item_label("ui_btn_pause", "Pause Sim")
 
     @staticmethod
     def _compute_x_limits(last_t, plot_cfg):
@@ -759,11 +773,11 @@ class UIManager:
             with self.state.lock:
                 self.state.mode = "run"
             self._reset_all_controls()
-            self._request_sim_reset(preserve_camera=True)
+            self._request_full_env_reset(preserve_camera=True)
             if dpg.does_item_exist("ui_btn_pause"):
                 dpg.set_item_label("ui_btn_pause", "Pause Sim")
         elif user_data == "gravity_scale":
-            self._request_sim_reset(preserve_camera=True)
+            self._request_full_env_reset(preserve_camera=True)
         if user_data in ("control_mode", "controller_type", "finger_target_mode"):
             self._sync_controller_ui_visibility()
             
@@ -869,10 +883,14 @@ class UIManager:
             controller_type = str(getattr(self.state, "controller_type", "PID"))
 
         self._sync_main_command_ui_visibility()
+        is_force_mode = (control_mode == "Force")
+
+        if dpg.does_item_exist("ui_controller_type"):
+            dpg.configure_item("ui_controller_type", show=is_force_mode)
         if dpg.does_item_exist("ui_pid_group"):
-            dpg.configure_item("ui_pid_group", show=(controller_type == "PID"))
+            dpg.configure_item("ui_pid_group", show=(is_force_mode and controller_type == "PID"))
         if dpg.does_item_exist("ui_mpc_group"):
-            dpg.configure_item("ui_mpc_group", show=(controller_type == "MPC"))
+            dpg.configure_item("ui_mpc_group", show=(is_force_mode and controller_type == "MPC"))
 
     def _capture_manual_control_snapshot(self):
         with self.state.lock:
@@ -981,6 +999,7 @@ class UIManager:
                 "ui_setup_recipe_name": self.state.setup_recipe_name,
                 "ui_plot_auto_pad_ratio": float(getattr(self.state, "plot_auto_pad_ratio", 0.10)),
                 "ui_plot_layout_preset": str(getattr(self.state, "plot_layout_preset", "all")),
+                "ui_save_name": str(getattr(self.state, "save_name", "") or ""),
             }
             if hasattr(self.state, "mpc_horizon"):
                 updates["ui_mpc_horizon"] = self.state.mpc_horizon
@@ -1111,7 +1130,7 @@ class UIManager:
         self._sync_ui_from_state()
         self._set_plot_layout(str(getattr(self.state, "plot_layout_preset", "all")))
         self._set_ui_value_if_exists("ui_setup_recipe_combo", self.state.active_setup_recipe)
-        self._request_sim_reset(preserve_camera=True)
+        self._request_full_env_reset(preserve_camera=True)
 
     def _refresh_setup_recipe_list(self):
         recipes = self.state.get_saved_setup_recipes()
@@ -1141,8 +1160,28 @@ class UIManager:
         self._apply_setup_recipe(selected)
 
     def _save_controller(self, sender, app_data):
-        self.state.save_controller()
-        self._refresh_config_list()
+        self._ensure_editable_save_name()
+        if self.state.save_controller():
+            self._refresh_config_list()
+            self._set_ui_value_if_exists("ui_config_combo", self.state.active_profile)
+
+    def _ensure_editable_save_name(self):
+        with self.state.lock:
+            current_name = str(getattr(self.state, "save_name", "") or "")
+        if not self.state.is_protected_controller_config_name(current_name):
+            return
+
+        base_name = "default_config_copy"
+        saved_configs = set(self.state.get_saved_configs())
+        candidate = base_name
+        suffix = 1
+        while self.state._normalize_controller_config_name(candidate) in saved_configs:
+            candidate = f"{base_name}_{suffix}"
+            suffix += 1
+
+        with self.state.lock:
+            self.state.save_name = candidate
+        self._set_ui_value_if_exists("ui_save_name", candidate)
 
     def _reset_controller(self):
         with self.state.lock:
@@ -1182,6 +1221,7 @@ class UIManager:
             with self.state.lock:
                 prev_gravity = float(getattr(self.state, "gravity_scale", 1.0))
             self.state.load_controller(app_data)
+            self._ensure_editable_save_name()
             self._sync_ui_from_state()
             with self.state.lock:
                 curr_gravity = float(getattr(self.state, "gravity_scale", 1.0))
@@ -1409,6 +1449,18 @@ class UIManager:
                 self.state.camera_distance = float(np.clip(self.state.camera_distance - (effective_delta * zoom_step), 0.05, 6.0))
         self._sync_camera_controls()
 
+    def _on_shortcut_pause(self, sender, app_data):
+        if not self._is_ctrl_down():
+            return
+        with self.state.lock:
+            self.state.mode = "run" if self.state.mode == "pause" else "pause"
+        self._sync_pause_button_label()
+
+    def _on_shortcut_reset(self, sender, app_data):
+        if not self._is_ctrl_down():
+            return
+        self._trigger_reset()
+
     def _build_global_theme(self):
         with dpg.theme() as global_theme:
             with dpg.theme_component(dpg.mvAll):
@@ -1435,7 +1487,7 @@ class UIManager:
 
                         dpg.add_image(self.tex_tag, width=400, height=400, tag=self.camera_image_tag)
                         dpg.add_text(
-                            "Shift+drag: orbit | Ctrl+drag: zoom | Shift+Ctrl+drag: up/down",
+                            "Shift+drag: orbit | Ctrl+drag: zoom | Shift+Ctrl+drag: up/down | Ctrl+P: pause/resume | Ctrl+R: reset",
                             color=(170, 170, 170, 255),
                             wrap=390,
                             tag="ui_camera_help",
@@ -1444,6 +1496,10 @@ class UIManager:
                         with dpg.handler_registry(tag=self.camera_handlers_tag):
                             dpg.add_mouse_move_handler(callback=self._on_camera_mouse_move)
                             dpg.add_mouse_wheel_handler(callback=self._on_camera_mouse_wheel)
+                            if hasattr(dpg, "add_key_press_handler") and hasattr(dpg, "mvKey_P"):
+                                dpg.add_key_press_handler(key=dpg.mvKey_P, callback=self._on_shortcut_pause)
+                            if hasattr(dpg, "add_key_press_handler") and hasattr(dpg, "mvKey_R"):
+                                dpg.add_key_press_handler(key=dpg.mvKey_R, callback=self._on_shortcut_reset)
 
                         with dpg.group(horizontal=True):
                             dpg.add_button(label="Pause Sim", callback=self._toggle_mode, width=190, tag="ui_btn_pause")
@@ -1624,7 +1680,7 @@ class UIManager:
                                 dpg.add_combo(saved_configs, default_value=selected_profile, label="Load Profile",
                                               callback=self._load_controller, width=compact_combo_w, tag="ui_config_combo")
                                 dpg.add_input_text(default_value=self.state.save_name, width=compact_combo_w,
-                                                   callback=self._set_var, user_data="save_name")
+                                                   callback=self._set_var, user_data="save_name", tag="ui_save_name")
                                 with dpg.group(horizontal=True):
                                     dpg.add_button(label="Save", callback=self._save_controller, width=compact_action_btn_w)
                                     dpg.add_button(label="Reset Controller", callback=self._reset_controller, width=compact_action_btn_w)

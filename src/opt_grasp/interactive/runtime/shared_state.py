@@ -7,6 +7,7 @@ from opt_grasp.config.settings import CONTROLLER_CONFIG_DIR
 MAX_HISTORY = None
 CONTROLLER_CONFIG_SCHEMA_VERSION = 1
 SETUP_RECIPE_SCHEMA_VERSION = 1
+PROTECTED_CONTROLLER_CONFIGS = {"default_config.json"}
 
 class SharedState:
     def __init__(self):
@@ -145,6 +146,19 @@ class SharedState:
     @classmethod
     def _last_setup_recipe_path(cls):
         return cls._setup_recipe_dir() / ".last_setup_recipe.json"
+
+    @staticmethod
+    def _normalize_controller_config_name(name):
+        file_name = str(name or "").strip()
+        if not file_name:
+            file_name = "default_config"
+        if not file_name.endswith('.json'):
+            file_name += '.json'
+        return file_name
+
+    @classmethod
+    def is_protected_controller_config_name(cls, name):
+        return cls._normalize_controller_config_name(name) in PROTECTED_CONTROLLER_CONFIGS
 
     @staticmethod
     def _write_json(path: Path, payload: dict):
@@ -293,9 +307,11 @@ class SharedState:
                 "plot_auto_pad_ratio": self.plot_auto_pad_ratio,
                 "plot_layout_preset": self.plot_layout_preset,
             }
-            file_name = self.save_name
-            if not file_name.endswith('.json'):
-                file_name += '.json'
+            file_name = self._normalize_controller_config_name(self.save_name)
+
+        if self.is_protected_controller_config_name(file_name):
+            print(f"Refusing to overwrite protected controller config: {file_name}")
+            return False
 
         out_dir = CONTROLLER_CONFIG_DIR
         out_dir.mkdir(parents=True, exist_ok=True)
@@ -305,6 +321,7 @@ class SharedState:
             json.dump(data, f, indent=4)
         self._set_last_used_profile(path.name)
         print(f"Saved controller settings to {path}")
+        return True
 
     def load_controller(self, name):
         if not name.endswith('.json'):

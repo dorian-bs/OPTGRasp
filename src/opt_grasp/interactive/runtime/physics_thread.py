@@ -618,6 +618,24 @@ class PhysicsThread(threading.Thread):
         smart_force = (blend * smooth_max) + ((1.0 - blend) * avg_f)
         return float(f_l), float(f_r), float(adc_l), float(adc_r), float(smart_force)
 
+    def _adc_zero_baseline(self, sensor_key, fallback_adc=0.0):
+        if not sensor_key:
+            return float(fallback_adc)
+        processor = getattr(self.env, "sensor_processors", {}).get(sensor_key)
+        if processor is None:
+            return float(fallback_adc)
+        if hasattr(processor, "zero_adc"):
+            try:
+                return float(getattr(processor, "zero_adc"))
+            except (TypeError, ValueError):
+                pass
+        if hasattr(processor, "min_val"):
+            try:
+                return float(getattr(processor, "min_val"))
+            except (TypeError, ValueError):
+                pass
+        return float(fallback_adc)
+
     def _snapshot_env_state(self):
         snap = {
             "qpos": np.array(self.env.data.qpos, copy=True),
@@ -1028,7 +1046,10 @@ class PhysicsThread(threading.Thread):
             f_l, f_r, adc_l, adc_r, smart_force = self._compute_force_observation(obs)
             if self._post_reset_warmup_remaining > 0:
                 self._post_reset_warmup_remaining -= 1
-                f_l, f_r, adc_l, adc_r, smart_force = 0.0, 0.0, 0.0, 0.0, 0.0
+                tactile_left_key, tactile_right_key = self._pick_tactile_pair(obs)
+                adc_l = self._adc_zero_baseline(tactile_left_key, fallback_adc=adc_l)
+                adc_r = self._adc_zero_baseline(tactile_right_key, fallback_adc=adc_r)
+                f_l, f_r, smart_force = 0.0, 0.0, 0.0
             u_l, u_r = self._compute_gripper_commands(control_cfg, f_l, f_r)
 
             scripted_scenario_active = str(self._active_scenario_id or "manual_hold") != "manual_hold"
