@@ -28,8 +28,23 @@ Run from repository root.
 
 ### Quality gate
 - Local sanity check: `bash scripts/check_sanity.sh`
-- CI sanity check: GitHub Action in `.github/workflows/sanity.yml` runs compile checks on push/PR
+- CI sanity check: GitHub Action in `.github/workflows/sanity.yml` runs compile checks and focused tests on push/PR
 - Focused integration tests: `PYTHONPATH=src python -m unittest discover -s tests -v`
+
+### When to run which check
+
+```mermaid
+flowchart TD
+  A[Edited code] --> B{What changed?}
+  B -->|Imports, paths, refactor| C[Run: bash scripts/check_sanity.sh]
+  B -->|Camera/scenario/profile mapping| D[Run focused tests]
+  B -->|Controller config save/load| D
+  B -->|Large change| E[Run both sanity + focused tests]
+  D --> F[PYTHONPATH=src python -m unittest discover -s tests -v]
+  C --> G[Commit / open PR]
+  F --> G
+  E --> G
+```
 
 ### Benchmarks
 - `experiments/benchmarks/bench_lift.py` — force-feedback benchmark (PID/MPC) with benchmark plots
@@ -112,4 +127,4 @@ Also supported by control range logic (when present):
 - Use lowercase `snake_case` for scripts/modules.
 - Keep reusable code in `src/opt_grasp`; keep `experiments` as thin entrypoints.
 - Use `mjpython` if required by your local MuJoCo/OpenGL setup.
-- If changing module locations, update benchmark imports first, then run `python -m py_compile` on touched files.
+- If changing module locations, update benchmark imports first, then run `bash scripts/check_sanity.sh`.
