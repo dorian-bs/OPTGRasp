@@ -26,6 +26,11 @@ pip install -r requirements.txt
 
 Run from repository root.
 
+### Quality gate
+- Local sanity check: `bash scripts/check_sanity.sh`
+- CI sanity check: GitHub Action in `.github/workflows/sanity.yml` runs compile checks on push/PR
+- Focused integration tests: `PYTHONPATH=src python -m unittest discover -s tests -v`
+
 ### Benchmarks
 - `experiments/benchmarks/bench_lift.py` — force-feedback benchmark (PID/MPC) with benchmark plots
 - `experiments/benchmarks/bench_lift_pos.py` — position-only baseline for comparison

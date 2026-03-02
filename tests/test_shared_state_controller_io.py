@@ -1,0 +1,68 @@
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from opt_grasp.interactive.runtime import shared_state as shared_state_module
+from opt_grasp.interactive.runtime.shared_state import SharedState
+
+
+class TestSharedStateControllerIO(unittest.TestCase):
+    def test_save_and_load_controller_profile_round_trip(self):
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            cfg_dir = Path(tmp_dir)
+            with mock.patch.object(shared_state_module, "CONTROLLER_CONFIG_DIR", cfg_dir):
+                state = SharedState()
+                state.save_name = "unit_test_profile"
+                state.controller_type = "MPC"
+                state.control_mode = "Position"
+                state.target_force = 2.3
+                state.position_target = 0.11
+                state.pid_kp = 0.123
+                state.mpc_horizon = 7
+                state.scenario_id = "bench_lift"
+
+                state.save_controller()
+
+                saved_path = cfg_dir / "unit_test_profile.json"
+                self.assertTrue(saved_path.exists())
+
+                all_configs = state.get_saved_configs()
+                self.assertIn("unit_test_profile.json", all_configs)
+
+                state.controller_type = "PID"
+                state.control_mode = "Force"
+                state.target_force = -1.0
+                state.position_target = -0.4
+                state.pid_kp = 0.0
+                state.mpc_horizon = 4
+                state.scenario_id = "manual_hold"
+
+                state.load_controller("unit_test_profile")
+
+                self.assertEqual(state.controller_type, "MPC")
+                self.assertEqual(state.control_mode, "Position")
+                self.assertAlmostEqual(state.target_force, 2.3)
+                self.assertAlmostEqual(state.position_target, 0.11)
+                self.assertAlmostEqual(state.pid_kp, 0.123)
+                self.assertEqual(state.mpc_horizon, 7)
+                self.assertEqual(state.scenario_id, "bench_lift")
+
+                last_profile_path = cfg_dir / ".last_profile.json"
+                self.assertTrue(last_profile_path.exists())
+                with open(last_profile_path, "r", encoding="utf-8") as handle:
+                    payload = json.load(handle)
+                self.assertEqual(payload.get("last_profile"), "unit_test_profile.json")
+
+    def test_set_and_get_last_used_xml(self):
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            cfg_dir = Path(tmp_dir)
+            with mock.patch.object(shared_state_module, "CONTROLLER_CONFIG_DIR", cfg_dir):
+                state = SharedState()
+                state.set_last_used_xml("pincer/pincer_hanging.xml")
+                self.assertEqual(SharedState.get_last_used_xml(), "pincer/pincer_hanging.xml")
+
+
+if __name__ == "__main__":
+    unittest.main()
