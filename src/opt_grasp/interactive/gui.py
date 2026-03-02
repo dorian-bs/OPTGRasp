@@ -4,22 +4,30 @@ import re
 from opt_grasp.interactive.scenarios import (
     list_scenario_labels,
     default_scenario_for_xml,
+    default_camera_for_xml,
     scenario_id_to_label,
     scenario_label_to_id,
 )
+from opt_grasp.interactive.actuator_limits import infer_lift_target_bounds
 
 class UIManager:
     def __init__(self, state, available_xmls):
         self.state = state
         self.available_xmls = available_xmls
         self.tex_tag = "mujoco_render_texture"
+        self.camera_image_tag = "ui_camera_image"
+        self.camera_panel_tag = "ui_camera_panel"
+        self.camera_handlers_tag = "ui_camera_handlers"
+        self._camera_drag_active = False
+        self._camera_last_drag_delta = (0.0, 0.0)
+        self._camera_last_mouse_pos = None
         self.advanced_visible = False
         self.dynamic_torque_tags = {}
         self.dynamic_torque_checks = {}
         self.torque_channel_visibility = {}
         self.torque_selector_group_tag = "ui_torque_selector_group"
         self.xml_profile_map = {
-            "pincer/lifting_pincer_balanced_diagnostics.xml": "balanced_diagnostics_config.json",
+            "pincer/balanced_pincer.xml": "balanced_diagnostics_config.json",
         }
 
     @staticmethod
@@ -219,16 +227,29 @@ class UIManager:
     def _nudge_lift(self, delta):
         with self.state.lock:
             curr = float(getattr(self.state, "lift_target", 0.0))
-            nxt = float(np.clip(curr + float(delta), -0.15, 0.10))
+            lo = float(getattr(self.state, "lift_target_min", -0.15))
+            hi = float(getattr(self.state, "lift_target_max", 0.10))
+            nxt = float(np.clip(curr + float(delta), lo, hi))
             self.state.lift_target = nxt
         if dpg.does_item_exist("ui_lift_target"):
             dpg.set_value("ui_lift_target", nxt)
 
+    def _update_lift_slider_bounds(self, xml_rel_path):
+        lo, hi = infer_lift_target_bounds(xml_rel_path)
+        with self.state.lock:
+            self.state.lift_target_min = float(lo)
+            self.state.lift_target_max = float(hi)
+            self.state.lift_target = float(np.clip(float(self.state.lift_target), lo, hi))
+
+        if dpg.does_item_exist("ui_lift_target"):
+            dpg.configure_item("ui_lift_target", min_value=float(lo), max_value=float(hi))
+            dpg.set_value("ui_lift_target", float(np.clip(dpg.get_value("ui_lift_target"), lo, hi)))
+
     def _preset_lift_down(self):
-        self._nudge_lift(-0.01)
+        self._nudge_lift(-0.05)
 
     def _preset_lift_up(self):
-        self._nudge_lift(0.01)
+        self._nudge_lift(0.05)
         
     def _set_var(self, sender, app_data, user_data):
         value = app_data
@@ -241,11 +262,25 @@ class UIManager:
         # Automatically trigger environment reset if XML file is changed 
         if user_data == "xml_file":
             selected_xml = str(app_data)
+            self.state.set_last_used_xml(selected_xml)
+            self._update_lift_slider_bounds(selected_xml)
             default_scenario = default_scenario_for_xml(selected_xml)
+            camera_cfg = default_camera_for_xml(selected_xml)
             with self.state.lock:
+                self.state.preserve_camera_on_reset = False
                 self.state.scenario_id = default_scenario
+                self.state.camera_mode = "free"
+                self.state.camera_azimuth = float(camera_cfg.get("azimuth", self.state.camera_azimuth))
+                self.state.camera_elevation = float(camera_cfg.get("elevation", self.state.camera_elevation))
+                self.state.camera_distance = float(camera_cfg.get("distance", self.state.camera_distance))
+                lookat = camera_cfg.get("lookat", None)
+                if isinstance(lookat, (list, tuple)) and len(lookat) >= 3:
+                    self.state.camera_lookat_x = float(lookat[0])
+                    self.state.camera_lookat_y = float(lookat[1])
+                    self.state.camera_lookat_z = float(lookat[2])
             if dpg.does_item_exist("ui_scenario_combo"):
                 dpg.set_value("ui_scenario_combo", scenario_id_to_label(default_scenario))
+            self._sync_camera_controls()
             linked_profile = self.xml_profile_map.get(selected_xml)
             if linked_profile:
                 saved = self.state.get_saved_configs()
@@ -253,6 +288,7 @@ class UIManager:
                     self._load_controller(None, linked_profile)
                     if dpg.does_item_exist("ui_config_combo"):
                         dpg.set_value("ui_config_combo", linked_profile)
+            self._reset_all_controls()
             with self.state.lock:
                 self.state.reset_flag = True
         if user_data in ("control_mode", "controller_type"):
@@ -265,27 +301,34 @@ class UIManager:
         dpg.set_item_label(sender, "Pause Sim" if mode_str == "run" else "Resume Sim")
 
     def _trigger_reset(self):
-        self._reset_control_targets_only()
+        self._reset_all_controls()
         with self.state.lock:
+            mode_str = str(self.state.mode)
+            self.state.preserve_camera_on_reset = True
             self.state.reset_flag = True
+        if dpg.does_item_exist("ui_btn_pause"):
+            dpg.set_item_label("ui_btn_pause", "Pause Sim" if mode_str == "run" else "Resume Sim")
 
-    def _reset_control_targets_only(self):
+    def _reset_all_controls(self):
         with self.state.lock:
             self.state.target_force = 0.0
             self.state.position_target = 0.0
+            self.state.lift_target = 0.0
 
         if dpg.does_item_exist("ui_target_force"):
             dpg.set_value("ui_target_force", 0.0)
         if dpg.does_item_exist("ui_position_target"):
             dpg.set_value("ui_position_target", 0.0)
+        if dpg.does_item_exist("ui_lift_target"):
+            dpg.set_value("ui_lift_target", 0.0)
 
     def _toggle_advanced(self, sender, app_data):
         self.advanced_visible = not self.advanced_visible
         dpg.set_item_label(sender, "Advanced: ON" if self.advanced_visible else "Advanced: OFF")
 
         advanced_sections = [
+            "ui_hdr_advanced_config",
             "ui_hdr_visualization",
-            "ui_hdr_plot_layout",
             "ui_hdr_debug",
         ]
         for item in advanced_sections:
@@ -310,6 +353,34 @@ class UIManager:
     def _save_controller(self, sender, app_data):
         self.state.save_controller()
         self._refresh_config_list()
+
+    def _reset_controller(self):
+        with self.state.lock:
+            self.state.pid_kp = 0.02
+            self.state.pid_ki = 0.001
+            self.state.pid_kd = 0.002
+            self.state.mpc_q = 100.0
+            self.state.mpc_r = 1.0
+            self.state.mpc_lf = 0.3
+            self.state.mpc_ld = 0.1
+            self.state.mpc_horizon = 4
+
+        if dpg.does_item_exist("ui_pid_kp"):
+            dpg.set_value("ui_pid_kp", 0.02)
+        if dpg.does_item_exist("ui_pid_ki"):
+            dpg.set_value("ui_pid_ki", 0.001)
+        if dpg.does_item_exist("ui_pid_kd"):
+            dpg.set_value("ui_pid_kd", 0.002)
+        if dpg.does_item_exist("ui_mpc_q"):
+            dpg.set_value("ui_mpc_q", 100.0)
+        if dpg.does_item_exist("ui_mpc_r"):
+            dpg.set_value("ui_mpc_r", 1.0)
+        if dpg.does_item_exist("ui_mpc_lf"):
+            dpg.set_value("ui_mpc_lf", 0.3)
+        if dpg.does_item_exist("ui_mpc_ld"):
+            dpg.set_value("ui_mpc_ld", 0.1)
+        if dpg.does_item_exist("ui_mpc_horizon"):
+            dpg.set_value("ui_mpc_horizon", 4)
         
     def _load_controller(self, sender, app_data):
         if app_data:
@@ -363,6 +434,216 @@ class UIManager:
             configs = ["default_config"]
         dpg.configure_item("ui_config_combo", items=configs)
 
+    def _sync_camera_controls(self):
+        if dpg.does_item_exist("ui_camera_mode"):
+            dpg.set_value("ui_camera_mode", self.state.camera_mode)
+        if dpg.does_item_exist("ui_camera_azimuth"):
+            dpg.set_value("ui_camera_azimuth", self.state.camera_azimuth)
+        if dpg.does_item_exist("ui_camera_elevation"):
+            dpg.set_value("ui_camera_elevation", self.state.camera_elevation)
+        if dpg.does_item_exist("ui_camera_distance"):
+            dpg.set_value("ui_camera_distance", self.state.camera_distance)
+        if dpg.does_item_exist("ui_camera_lookat_x"):
+            dpg.set_value("ui_camera_lookat_x", self.state.camera_lookat_x)
+        if dpg.does_item_exist("ui_camera_lookat_y"):
+            dpg.set_value("ui_camera_lookat_y", self.state.camera_lookat_y)
+        if dpg.does_item_exist("ui_camera_lookat_z"):
+            dpg.set_value("ui_camera_lookat_z", self.state.camera_lookat_z)
+
+    @staticmethod
+    def _is_ctrl_down():
+        key_names = ["mvKey_Control", "mvKey_LControl", "mvKey_RControl"]
+        for key_name in key_names:
+            if hasattr(dpg, key_name):
+                try:
+                    if dpg.is_key_down(getattr(dpg, key_name)):
+                        return True
+                except Exception:
+                    continue
+        return False
+
+    @staticmethod
+    def _is_shift_down():
+        key_names = ["mvKey_Shift", "mvKey_LShift", "mvKey_RShift"]
+        for key_name in key_names:
+            if hasattr(dpg, key_name):
+                try:
+                    if dpg.is_key_down(getattr(dpg, key_name)):
+                        return True
+                except Exception:
+                    continue
+        return False
+
+    def _on_camera_mouse_down(self, sender, app_data):
+        if not dpg.does_item_exist(self.camera_image_tag):
+            return
+        if not self._is_camera_hovered_or_active():
+            return
+
+        self._camera_drag_active = True
+        self._camera_last_drag_delta = (0.0, 0.0)
+        self._camera_last_mouse_pos = dpg.get_mouse_pos(local=False)
+        with self.state.lock:
+            self.state.camera_mode = "free"
+        self._sync_camera_controls()
+
+    def _on_camera_mouse_release(self, sender, app_data):
+        self._camera_drag_active = False
+        self._camera_last_drag_delta = (0.0, 0.0)
+        self._camera_last_mouse_pos = None
+        if hasattr(dpg, "mvMouseButton_Left"):
+            try:
+                dpg.reset_mouse_drag_delta(dpg.mvMouseButton_Left)
+            except Exception:
+                pass
+
+    def _is_camera_hovered_or_active(self):
+        target_tag = self.camera_panel_tag if dpg.does_item_exist(self.camera_panel_tag) else self.camera_image_tag
+        if not dpg.does_item_exist(target_tag):
+            return False
+
+        try:
+            if dpg.is_item_hovered(target_tag):
+                return True
+        except Exception:
+            pass
+
+        try:
+            mx, my = dpg.get_mouse_pos(local=False)
+            x0, y0 = dpg.get_item_rect_min(target_tag)
+            x1, y1 = dpg.get_item_rect_max(target_tag)
+            return (x0 <= mx <= x1) and (y0 <= my <= y1)
+        except Exception:
+            return False
+
+    def _is_left_mouse_down(self):
+        button = getattr(dpg, "mvMouseButton_Left", 0)
+        try:
+            return bool(dpg.is_mouse_button_down(button))
+        except Exception:
+            pass
+        try:
+            return bool(dpg.is_mouse_button_dragging(button))
+        except Exception:
+            return False
+
+    def _poll_camera_orbit(self):
+        if not dpg.does_item_exist(self.camera_image_tag):
+            self._camera_drag_active = False
+            self._camera_last_mouse_pos = None
+            return
+
+        ctrl_down = self._is_ctrl_down()
+        shift_down = self._is_shift_down()
+        over_cam = self._is_camera_hovered_or_active()
+
+        # Drag mode requires at least one modifier key.
+        if not (shift_down or ctrl_down):
+            self._camera_drag_active = False
+            self._camera_last_mouse_pos = None
+            return
+
+        if (not over_cam) and (not self._camera_drag_active):
+            self._camera_last_mouse_pos = None
+            return
+
+        mouse_pos = dpg.get_mouse_pos(local=False)
+        if self._camera_last_mouse_pos is None:
+            self._camera_last_mouse_pos = mouse_pos
+            self._camera_drag_active = True
+            return
+
+        ddx = float(mouse_pos[0] - self._camera_last_mouse_pos[0])
+        ddy = float(mouse_pos[1] - self._camera_last_mouse_pos[1])
+        self._camera_last_mouse_pos = mouse_pos
+        self._camera_drag_active = True
+
+        if ctrl_down and shift_down:
+            self._apply_camera_vertical_drag_delta(ddy)
+        elif ctrl_down:
+            self._apply_camera_zoom_drag_delta(ddy)
+        else:
+            self._apply_camera_orbit_delta(ddx, ddy)
+
+    def _apply_camera_orbit_delta(self, ddx, ddy):
+        if abs(ddx) < 1e-9 and abs(ddy) < 1e-9:
+            return
+        orbit_sensitivity = 0.25
+        with self.state.lock:
+            self.state.camera_mode = "free"
+            self.state.camera_azimuth = float(self.state.camera_azimuth - ddx * orbit_sensitivity)
+            # Inverted vertical mapping for SHIFT+drag (top/down behavior requested).
+            self.state.camera_elevation = float(np.clip(self.state.camera_elevation - ddy * orbit_sensitivity, -89.0, 89.0))
+        self._sync_camera_controls()
+
+    def _apply_camera_zoom_drag_delta(self, ddy):
+        if abs(ddy) < 1e-9:
+            return
+        zoom_drag_sensitivity = 0.005
+        with self.state.lock:
+            self.state.camera_mode = "free"
+            self.state.camera_distance = float(np.clip(self.state.camera_distance + (ddy * zoom_drag_sensitivity), 0.05, 6.0))
+        self._sync_camera_controls()
+
+    def _apply_camera_vertical_drag_delta(self, ddy):
+        if abs(ddy) < 1e-9:
+            return
+        vertical_drag_sensitivity = 0.004
+        with self.state.lock:
+            self.state.camera_mode = "free"
+            self.state.camera_lookat_z = float(np.clip(self.state.camera_lookat_z - (ddy * vertical_drag_sensitivity), -2.0, 2.0))
+        self._sync_camera_controls()
+
+    def _on_camera_mouse_drag(self, sender, app_data):
+        if not self._camera_drag_active:
+            return
+        if not self._is_camera_hovered_or_active():
+            return
+
+        try:
+            if hasattr(dpg, "mvMouseButton_Left"):
+                drag_dx, drag_dy = dpg.get_mouse_drag_delta(dpg.mvMouseButton_Left)
+            else:
+                drag_dx, drag_dy = dpg.get_mouse_drag_delta(0)
+        except Exception:
+            return
+
+        last_dx, last_dy = self._camera_last_drag_delta
+        ddx = float(drag_dx) - float(last_dx)
+        ddy = float(drag_dy) - float(last_dy)
+        self._camera_last_drag_delta = (float(drag_dx), float(drag_dy))
+
+        if abs(ddx) < 1e-9 and abs(ddy) < 1e-9:
+            return
+        self._apply_camera_orbit_delta(ddx, ddy)
+
+    def _on_camera_mouse_move(self, sender, app_data):
+        self._poll_camera_orbit()
+
+    def _on_camera_mouse_wheel(self, sender, app_data):
+        if not dpg.does_item_exist(self.camera_image_tag):
+            return
+        if not self._is_camera_hovered_or_active():
+            return
+
+        wheel_delta = float(app_data)
+        if abs(wheel_delta) < 1e-9:
+            return
+
+        # Boost small trackpad deltas so scroll controls feel responsive.
+        effective_delta = float(np.sign(wheel_delta) * max(abs(wheel_delta), 0.6))
+        zoom_step = 0.16
+        vertical_step = 0.06
+        ctrl_pressed = self._is_ctrl_down()
+
+        with self.state.lock:
+            self.state.camera_mode = "free"
+            if ctrl_pressed:
+                self.state.camera_lookat_z = float(np.clip(self.state.camera_lookat_z + (effective_delta * vertical_step), -2.0, 2.0))
+            else:
+                self.state.camera_distance = float(np.clip(self.state.camera_distance - (effective_delta * zoom_step), 0.05, 6.0))
+        self._sync_camera_controls()
+
     def build(self):
         dpg.create_context()
         dpg.create_viewport(title='OPT Control Tuning Dashboard', width=1600, height=900)
@@ -386,27 +667,37 @@ class UIManager:
             with dpg.group(horizontal=True):
                 
                 # Left Panel: Controls + Camera Render
-                with dpg.child_window(width=420, border=True):
-                    
-                    # CAMERA PREVIEW
-                    dpg.add_text("LIVE SIMULATION PREVIEW")
-                    dpg.add_separator()
-                    
-                    # MuJoCo Render goes here
-                    dpg.add_image(self.tex_tag, width=400, height=400)
+                with dpg.child_window(width=420, border=True, no_scrollbar=True, no_scroll_with_mouse=True):
 
-                    dpg.add_spacer(height=6)
+                    with dpg.child_window(height=500, border=False, no_scrollbar=True, no_scroll_with_mouse=True, tag=self.camera_panel_tag):
+                        # CAMERA PREVIEW
+                        dpg.add_text("LIVE SIMULATION PREVIEW")
+                        dpg.add_separator()
 
-                    with dpg.group(horizontal=True):
-                        dpg.add_button(label="Pause Sim", callback=self._toggle_mode, width=190)
-                        dpg.add_button(label="Reset Env", callback=self._trigger_reset, width=190)
+                        # MuJoCo Render goes here
+                        dpg.add_image(self.tex_tag, width=400, height=400, tag=self.camera_image_tag)
+                        dpg.add_text(
+                            "Shift+drag: orbit | Ctrl+drag: zoom | Shift+Ctrl+drag: up/down",
+                            color=(170, 170, 170, 255),
+                            wrap=390,
+                        )
+
+                        with dpg.handler_registry(tag=self.camera_handlers_tag):
+                            dpg.add_mouse_move_handler(callback=self._on_camera_mouse_move)
+                            dpg.add_mouse_wheel_handler(callback=self._on_camera_mouse_wheel)
+
+                        dpg.add_spacer(height=6)
+
+                        with dpg.group(horizontal=True):
+                            dpg.add_button(label="Pause Sim", callback=self._toggle_mode, width=190, tag="ui_btn_pause")
+                            dpg.add_button(label="Reset Env", callback=self._trigger_reset, width=190)
 
                     dpg.add_spacer(height=4)
-                    dpg.add_button(label="Advanced: OFF", callback=self._toggle_advanced, width=388)
+                    dpg.add_child_window(height=370, border=False, tag="ui_controls_scroll")
+                    dpg.add_button(label="Advanced: OFF", callback=self._toggle_advanced, width=-1, parent="ui_controls_scroll")
+                    dpg.add_spacer(height=4, parent="ui_controls_scroll")
 
-                    dpg.add_spacer(height=4)
-
-                    with dpg.collapsing_header(label="Environment", default_open=True):
+                    with dpg.collapsing_header(label="Environment", default_open=True, parent="ui_controls_scroll"):
                         dpg.add_combo(self.available_xmls, default_value=self.state.xml_file,
                                       label="XML Map", callback=self._set_var, user_data="xml_file", width=250)
                         dpg.add_combo(
@@ -419,38 +710,70 @@ class UIManager:
                             tag="ui_scenario_combo",
                         )
 
-                    with dpg.collapsing_header(label="Controller", default_open=True, tag="ui_hdr_controller", show=True):
-                        with dpg.tree_node(label="Mode & Targets", default_open=True):
-                            dpg.add_combo(["Force", "Position"], default_value=self.state.control_mode, label="Control Mode",
-                                          callback=self._set_var, user_data="control_mode", width=200, tag="ui_control_mode")
-                            dpg.add_slider_float(label="Target Force (N)", default_value=self.state.target_force, min_value=-5.0, max_value=5.0,
-                                                 callback=self._set_var, user_data="target_force", width=250, tag="ui_target_force")
-                            dpg.add_slider_float(label="Target Position (rad)", default_value=self.state.position_target, min_value=-0.6, max_value=0.6,
-                                                 callback=self._set_var, user_data="position_target", width=250, tag="ui_position_target")
-                            dpg.add_button(label="Reset Targets", callback=self._reset_control_targets_only, width=140)
-                            dpg.add_slider_float(label="Lift Height (m)", default_value=self.state.lift_target, min_value=-0.15, max_value=0.10,
-                                                 callback=self._set_var, user_data="lift_target", width=250, tag="ui_lift_target")
-                            with dpg.group(horizontal=True):
-                                dpg.add_button(label="Lift -", callback=self._preset_lift_down, width=80)
-                                dpg.add_button(label="Lift +", callback=self._preset_lift_up, width=80)
+                    with dpg.collapsing_header(label="Controller", default_open=True, tag="ui_hdr_controller", show=True, parent="ui_controls_scroll"):
+                        dpg.add_combo(["Force", "Position"], default_value=self.state.control_mode, label="Control Mode",
+                                      callback=self._set_var, user_data="control_mode", width=200, tag="ui_control_mode")
+                        dpg.add_combo(["PID", "MPC"], default_value=self.state.controller_type, label="Controller Type",
+                                      callback=self._set_var, user_data="controller_type", width=200, tag="ui_controller_type")
 
-                        with dpg.tree_node(label="Controller Type", default_open=False):
-                            dpg.add_combo(["PID", "MPC"], default_value=self.state.controller_type, label="Type",
-                                          callback=self._set_var, user_data="controller_type", width=200, tag="ui_controller_type")
+                        dpg.add_separator()
 
-                        with dpg.tree_node(label="Profiles", default_open=False):
-                            with dpg.group(horizontal=True):
-                                dpg.add_input_text(default_value=self.state.save_name, width=150,
-                                                   callback=self._set_var, user_data="save_name")
-                                dpg.add_button(label="Save", callback=self._save_controller)
+                        with dpg.group(horizontal=True):
+                            dpg.add_slider_float(label="", default_value=self.state.target_force, min_value=-5.0, max_value=5.0,
+                                                 format="%.2f N", callback=self._set_var, user_data="target_force", width=-1, tag="ui_target_force")
 
-                            saved_configs = self.state.get_saved_configs()
-                            if not saved_configs:
-                                saved_configs = ["default_config"]
-                            selected_profile = self.state.active_profile if self.state.active_profile in saved_configs else saved_configs[0]
-                            dpg.add_combo(saved_configs, default_value=selected_profile, label="Load Profile",
-                                          callback=self._load_controller, width=200, tag="ui_config_combo")
+                        with dpg.group(horizontal=True):
+                            dpg.add_slider_float(label="", default_value=self.state.position_target, min_value=-0.6, max_value=0.6,
+                                                 callback=self._set_var, user_data="position_target", width=330, tag="ui_position_target")
 
+                        with dpg.group(horizontal=True):
+                            dpg.add_slider_float(label="", default_value=self.state.lift_target,
+                                                 min_value=self.state.lift_target_min, max_value=self.state.lift_target_max,
+                                                 format="%.3f m", callback=self._set_var, user_data="lift_target", width=-1, tag="ui_lift_target")
+
+                        with dpg.group(horizontal=True):
+                            dpg.add_button(label="Lift -", callback=self._preset_lift_down, width=80, repeat=True)
+                            dpg.add_button(label="Lift +", callback=self._preset_lift_up, width=80, repeat=True)
+                            dpg.add_button(label="Reset Controls", callback=self._reset_all_controls, width=160)
+
+                        dpg.add_separator()
+
+                        with dpg.group(horizontal=True):
+                            dpg.add_input_text(default_value=self.state.save_name, width=150,
+                                               callback=self._set_var, user_data="save_name")
+                            dpg.add_button(label="Save", callback=self._save_controller)
+                            dpg.add_button(label="Reset Controller", callback=self._reset_controller)
+
+                        saved_configs = self.state.get_saved_configs()
+                        if not saved_configs:
+                            saved_configs = ["default_config"]
+                        selected_profile = self.state.active_profile if self.state.active_profile in saved_configs else saved_configs[0]
+                        dpg.add_combo(saved_configs, default_value=selected_profile, label="Load Profile",
+                                      callback=self._load_controller, width=200, tag="ui_config_combo")
+
+                        with dpg.group(tag="ui_pid_group"):
+                            dpg.add_text("PID Gains")
+                            dpg.add_slider_float(label="Kp", default_value=self.state.pid_kp, min_value=0.0, max_value=0.5,
+                                                 format="%.5f", callback=self._set_var, user_data="pid_kp", width=250, tag="ui_pid_kp")
+                            dpg.add_slider_float(label="Ki", default_value=self.state.pid_ki, min_value=0.0, max_value=0.2,
+                                                 format="%.6f", callback=self._set_var, user_data="pid_ki", width=250, tag="ui_pid_ki")
+                            dpg.add_slider_float(label="Kd", default_value=self.state.pid_kd, min_value=0.0, max_value=0.1,
+                                                 format="%.6f", callback=self._set_var, user_data="pid_kd", width=250, tag="ui_pid_kd")
+
+                        with dpg.group(tag="ui_mpc_group"):
+                            dpg.add_text("MPC Params")
+                            dpg.add_slider_float(label="Tracking Cost (Q)", default_value=100.0, min_value=1.0, max_value=1000.0,
+                                                 format="%.1f", callback=self._set_var, user_data="mpc_q", width=250, tag="ui_mpc_q")
+                            dpg.add_slider_float(label="Slew Cost (R)", default_value=1.0, min_value=0.1, max_value=100.0,
+                                                 format="%.1f", callback=self._set_var, user_data="mpc_r", width=250, tag="ui_mpc_r")
+                            dpg.add_slider_float(label="Observer L_f", default_value=0.3, min_value=0.0, max_value=1.0,
+                                                 format="%.2f", callback=self._set_var, user_data="mpc_lf", width=250, tag="ui_mpc_lf")
+                            dpg.add_slider_float(label="Observer L_d", default_value=0.2, min_value=0.0, max_value=1.0,
+                                                 format="%.2f", callback=self._set_var, user_data="mpc_ld", width=250, tag="ui_mpc_ld")
+                            dpg.add_slider_int(label="Horizon (N)", default_value=4, min_value=2, max_value=12,
+                                               callback=self._set_var, user_data="mpc_horizon", width=250, tag="ui_mpc_horizon")
+
+                    with dpg.collapsing_header(label="Advanced Config", default_open=False, tag="ui_hdr_advanced_config", show=False, parent="ui_controls_scroll"):
                         with dpg.tree_node(label="Topology Model", default_open=False):
                             with dpg.tree_node(label="Joint Distribution", default_open=False):
                                 dpg.add_slider_float(label="Proximal Weight", default_value=0.6, min_value=0.0, max_value=1.0,
@@ -464,48 +787,28 @@ class UIManager:
                                 dpg.add_slider_float(label="Cross Coupling", default_value=0.10, min_value=0.0, max_value=1.0,
                                                      format="%.2f", callback=self._set_var, user_data="topology_cross_coupling", width=250, tag="ui_topology_cross")
 
-                        with dpg.tree_node(label="PID Gains", default_open=False, tag="ui_pid_group"):
-                            dpg.add_slider_float(label="Kp", default_value=0.0005, min_value=0.0, max_value=0.01,
-                                                 format="%.5f", callback=self._set_var, user_data="pid_kp", width=250, tag="ui_pid_kp")
-                            dpg.add_slider_float(label="Ki", default_value=0.00001, min_value=0.0, max_value=0.001,
-                                                 format="%.6f", callback=self._set_var, user_data="pid_ki", width=250, tag="ui_pid_ki")
-                            dpg.add_slider_float(label="Kd", default_value=0.00001, min_value=0.0, max_value=0.001,
-                                                 format="%.6f", callback=self._set_var, user_data="pid_kd", width=250, tag="ui_pid_kd")
-
-                        with dpg.tree_node(label="MPC Params", default_open=False, tag="ui_mpc_group"):
-                            dpg.add_slider_float(label="Tracking Cost (Q)", default_value=100.0, min_value=1.0, max_value=1000.0,
-                                                 format="%.1f", callback=self._set_var, user_data="mpc_q", width=250, tag="ui_mpc_q")
-                            dpg.add_slider_float(label="Slew Cost (R)", default_value=1.0, min_value=0.1, max_value=100.0,
-                                                 format="%.1f", callback=self._set_var, user_data="mpc_r", width=250, tag="ui_mpc_r")
-                            dpg.add_slider_float(label="Observer L_f", default_value=0.3, min_value=0.0, max_value=1.0,
-                                                 format="%.2f", callback=self._set_var, user_data="mpc_lf", width=250, tag="ui_mpc_lf")
-                            dpg.add_slider_float(label="Observer L_d", default_value=0.2, min_value=0.0, max_value=1.0,
-                                                 format="%.2f", callback=self._set_var, user_data="mpc_ld", width=250, tag="ui_mpc_ld")
-                            dpg.add_slider_int(label="Horizon (N)", default_value=4, min_value=2, max_value=12,
-                                               callback=self._set_var, user_data="mpc_horizon", width=250, tag="ui_mpc_horizon")
-
-                    with dpg.collapsing_header(label="Visualization", default_open=False, tag="ui_hdr_visualization", show=False):
+                    with dpg.collapsing_header(label="Visualization", default_open=False, tag="ui_hdr_visualization", show=False, parent="ui_controls_scroll"):
                         with dpg.tree_node(label="Camera", default_open=False):
                             dpg.add_combo(["auto", "free", "fixed"], default_value=self.state.camera_mode, label="Mode",
-                                          callback=self._set_var, user_data="camera_mode", width=200)
+                                          callback=self._set_var, user_data="camera_mode", width=200, tag="ui_camera_mode")
                             dpg.add_slider_int(label="Fixed Camera ID", default_value=self.state.camera_id, min_value=0, max_value=32,
                                                callback=self._set_var, user_data="camera_id", width=250)
 
                             with dpg.tree_node(label="Pose", default_open=False):
                                 dpg.add_slider_float(label="Azimuth", default_value=self.state.camera_azimuth, min_value=-180.0, max_value=180.0,
-                                                     callback=self._set_var, user_data="camera_azimuth", width=250)
+                                                     callback=self._set_var, user_data="camera_azimuth", width=250, tag="ui_camera_azimuth")
                                 dpg.add_slider_float(label="Elevation", default_value=self.state.camera_elevation, min_value=-89.0, max_value=89.0,
-                                                     callback=self._set_var, user_data="camera_elevation", width=250)
+                                                     callback=self._set_var, user_data="camera_elevation", width=250, tag="ui_camera_elevation")
                                 dpg.add_slider_float(label="Distance", default_value=self.state.camera_distance, min_value=0.05, max_value=3.0,
-                                                     callback=self._set_var, user_data="camera_distance", width=250)
+                                                     callback=self._set_var, user_data="camera_distance", width=250, tag="ui_camera_distance")
 
                             with dpg.tree_node(label="LookAt", default_open=False):
                                 dpg.add_slider_float(label="LookAt X", default_value=self.state.camera_lookat_x, min_value=-1.0, max_value=1.0,
-                                                     callback=self._set_var, user_data="camera_lookat_x", width=250)
+                                                     callback=self._set_var, user_data="camera_lookat_x", width=250, tag="ui_camera_lookat_x")
                                 dpg.add_slider_float(label="LookAt Y", default_value=self.state.camera_lookat_y, min_value=-1.0, max_value=1.0,
-                                                     callback=self._set_var, user_data="camera_lookat_y", width=250)
+                                                     callback=self._set_var, user_data="camera_lookat_y", width=250, tag="ui_camera_lookat_y")
                                 dpg.add_slider_float(label="LookAt Z", default_value=self.state.camera_lookat_z, min_value=-1.0, max_value=1.0,
-                                                     callback=self._set_var, user_data="camera_lookat_z", width=250)
+                                                     callback=self._set_var, user_data="camera_lookat_z", width=250, tag="ui_camera_lookat_z")
 
                         with dpg.tree_node(label="Plot Channels", default_open=False):
                             with dpg.group(horizontal=True):
@@ -556,21 +859,21 @@ class UIManager:
                                 dpg.add_input_float(label="Y Max", default_value=self.state.diag_y_max,
                                                     callback=self._set_var, user_data="diag_y_max", width=140, tag="ui_diag_y_max")
 
-                    with dpg.collapsing_header(label="Plot Layout", default_open=False, tag="ui_hdr_plot_layout", show=False):
-                        with dpg.group(horizontal=True):
-                            dpg.add_button(label="All", callback=self._preset_layout_all, width=70)
-                            dpg.add_button(label="Control", callback=self._preset_layout_control, width=70)
-                            dpg.add_button(label="Sensors", callback=self._preset_layout_sensors, width=70)
-                        dpg.add_checkbox(label="Force Plot", default_value=self.state.show_force_plot,
-                                         callback=self._toggle_plot_item, user_data="show_force_plot", tag="ui_show_force_plot")
-                        dpg.add_checkbox(label="ADC Plot", default_value=self.state.show_adc_plot,
-                                         callback=self._toggle_plot_item, user_data="show_adc_plot", tag="ui_show_adc_plot")
-                        dpg.add_checkbox(label="Torque Plot", default_value=self.state.show_torque_plot,
-                                         callback=self._toggle_plot_item, user_data="show_torque_plot", tag="ui_show_torque_plot")
-                        dpg.add_checkbox(label="Diag Plot", default_value=self.state.show_diag_plot,
-                                         callback=self._toggle_plot_item, user_data="show_diag_plot", tag="ui_show_diag_plot")
+                        with dpg.tree_node(label="Plot Layout", default_open=False):
+                            with dpg.group(horizontal=True):
+                                dpg.add_button(label="All", callback=self._preset_layout_all, width=70)
+                                dpg.add_button(label="Control", callback=self._preset_layout_control, width=70)
+                                dpg.add_button(label="Sensors", callback=self._preset_layout_sensors, width=70)
+                            dpg.add_checkbox(label="Force Plot", default_value=self.state.show_force_plot,
+                                             callback=self._toggle_plot_item, user_data="show_force_plot", tag="ui_show_force_plot")
+                            dpg.add_checkbox(label="ADC Plot", default_value=self.state.show_adc_plot,
+                                             callback=self._toggle_plot_item, user_data="show_adc_plot", tag="ui_show_adc_plot")
+                            dpg.add_checkbox(label="Torque Plot", default_value=self.state.show_torque_plot,
+                                             callback=self._toggle_plot_item, user_data="show_torque_plot", tag="ui_show_torque_plot")
+                            dpg.add_checkbox(label="Diag Plot", default_value=self.state.show_diag_plot,
+                                             callback=self._toggle_plot_item, user_data="show_diag_plot", tag="ui_show_diag_plot")
 
-                    with dpg.collapsing_header(label="Debug", default_open=False, tag="ui_hdr_debug", show=False):
+                    with dpg.collapsing_header(label="Debug", default_open=False, tag="ui_hdr_debug", show=False, parent="ui_controls_scroll"):
                         dpg.add_text("mode: -", tag="ui_dbg_mode")
                         dpg.add_text("controller: -", tag="ui_dbg_ctrl")
                         dpg.add_text("scenario: -", tag="ui_dbg_scenario")
@@ -626,6 +929,7 @@ class UIManager:
                             dpg.add_line_series([], [], label="D Component", parent="y_axis_diag", tag="s_d")
 
         dpg.show_viewport()
+        self._update_lift_slider_bounds(self.state.xml_file)
         self._sync_plot_visibility()
         self._sync_controller_ui_visibility()
 
@@ -792,6 +1096,8 @@ class UIManager:
                             dpg.set_value("ui_dbg_offsets", "\n".join(lines))
                         else:
                             dpg.set_value("ui_dbg_offsets", "-")
+
+                self._poll_camera_orbit()
 
                 dpg.render_dearpygui_frame()
             except Exception as e:

@@ -34,6 +34,18 @@ class PIDController:
         self.last_error = 0.0
         self.last_output = 0.0
 
+        self.filtered_measurement = 0.0
+        self.filtered_setpoint = setpoint
+        self.contact_state = False
+
+        self.contact_on_threshold = 0.08
+        self.contact_off_threshold = 0.04
+        self.measurement_alpha = 0.25
+        self.contact_kp_scale = 0.35
+        self.contact_velocity_scale = 0.35
+        self.contact_setpoint_rate = 4.0
+        self.contact_error_deadband = 0.03
+
     def update(self, measurement, dt, target_force=None):
         if dt <= 0.0:
             return self.last_output
@@ -44,11 +56,37 @@ class PIDController:
                 self.setpoint = target_force[0]
             else:
                 self.setpoint = target_force
-                
-        error = self.setpoint - measurement
+
+        meas = float(measurement)
+        self.filtered_measurement = (
+            self.measurement_alpha * meas
+            + (1.0 - self.measurement_alpha) * self.filtered_measurement
+        )
+
+        if self.contact_state:
+            if self.filtered_measurement < self.contact_off_threshold:
+                self.contact_state = False
+        else:
+            if self.filtered_measurement > self.contact_on_threshold:
+                self.contact_state = True
+
+        desired_setpoint = float(self.setpoint)
+        if self.contact_state:
+            max_sp_step = self.contact_setpoint_rate * dt
+            sp_delta = desired_setpoint - self.filtered_setpoint
+            sp_delta = float(np.clip(sp_delta, -max_sp_step, max_sp_step))
+            self.filtered_setpoint = self.filtered_setpoint + sp_delta
+        else:
+            self.filtered_setpoint = desired_setpoint
+
+        error = self.filtered_setpoint - self.filtered_measurement
+        if self.contact_state and abs(error) < self.contact_error_deadband:
+            error = 0.0
+
+        kp_eff = self.kp * (self.contact_kp_scale if self.contact_state else 1.0)
         
         # 1. Proportional
-        p = self.kp * error
+        p = kp_eff * error
         
         # 2. Integral (with anti-windup clamping based on our output limits)
         # We clamp the integral so it can't wind up past what the motor can physically achieve
@@ -75,7 +113,8 @@ class PIDController:
         
         # Constraint A: Slew-Rate Limiting (Velocity Limit)
         # The motor cannot instantly jump to the desired output. It must move over time.
-        max_change = self.max_velocity * dt
+        velocity_scale = self.contact_velocity_scale if self.contact_state else 1.0
+        max_change = (self.max_velocity * velocity_scale) * dt
         desired_change = desired_output - self.last_output
         
         # Clip the change so it doesn't exceed what the motor can physically do in 'dt' seconds

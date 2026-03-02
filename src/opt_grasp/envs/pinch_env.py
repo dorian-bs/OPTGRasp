@@ -5,12 +5,15 @@ from opt_grasp.config.settings import DATA_DIR
 from opt_grasp.sensors.models import IdealSensor, ModeledDataSensor
 
 class PinchTaskEnv:
-    def __init__(self, xml_string, sensor_config):
+    def __init__(self, xml_string, sensor_config, xml_path=None):
         """
         sensor_config is a dictionary
         Example: {"tactile_left_tip": "N1", "tactile_right_tip": "G1", "torque_left_j1": "ideal"}
         """
-        self.model = mujoco.MjModel.from_xml_string(xml_string)
+        if xml_path:
+            self.model = mujoco.MjModel.from_xml_path(str(xml_path))
+        else:
+            self.model = mujoco.MjModel.from_xml_string(xml_string)
         self.data = mujoco.MjData(self.model)
         
         # We extract just the keys (the names) to use in our MuJoCo loops later

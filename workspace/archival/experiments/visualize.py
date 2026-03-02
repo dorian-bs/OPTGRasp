@@ -22,7 +22,7 @@ TEST_CONFIG = {
     "torque_right_j1": "ideal"
 }
 
-xml_string = generate_active_xml('assets/pincer/pincer.xml', list(TEST_CONFIG.keys()))
+xml_string = generate_active_xml('assets/pincer/hanging_reversed_pincer.xml', list(TEST_CONFIG.keys()))
 env = PinchTaskEnv(xml_string, TEST_CONFIG)
 env.reset()
 

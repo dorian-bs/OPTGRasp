@@ -50,6 +50,16 @@ Run from repository root.
 - Basic UI conditionally shows force vs position targets and PID vs MPC parameter groups.
 - In `manual_hold`, `Lift Height = 0` aligns tactile sites to cube-center height.
 
+## Robot topology integration
+
+The interactive controller now resolves gripper topology per robot model (bilateral multi-joint or single gripper actuator).
+
+For custom XML robots, optional `<custom><numeric .../></custom>` tags can override defaults:
+
+- `gripper_force_sign` (`-1` or `1`): inverts force/control polarity globally for reversed kinematics.
+- `gripper_left_sign` / `gripper_right_sign` (`-1` or `1`): side-specific actuator direction signs for bilateral grippers.
+- `gripper_topology` (`0` or `1`): force single-actuator mode (`0`) or bilateral mode (`1`).
+
 ## Recommended workflow
 
 1. Validate sensor models (`ramp`, then `empirical`).

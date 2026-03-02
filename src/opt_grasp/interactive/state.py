@@ -12,6 +12,7 @@ class SharedState:
         # Simulation playback
         self.mode = "run"
         self.reset_flag = False
+        self.preserve_camera_on_reset = False
         self.xml_file = ""
         self.scenario_id = "manual_hold"
         
@@ -26,20 +27,22 @@ class SharedState:
         self.target_force = 1.5
         self.position_target = 0.0
         self.lift_target = -0.035
+        self.lift_target_min = -0.15
+        self.lift_target_max = 0.10
         
         # PID
-        self.pid_kp = 0.0005
-        self.pid_ki = 0.00001
-        self.pid_kd = 0.00001
+        self.pid_kp = 0.02
+        self.pid_ki = 0.001
+        self.pid_kd = 0.002
         
         # MPC
         self.mpc_q = 100.0
         self.mpc_r = 1.0
         self.mpc_lf = 0.3
-        self.mpc_ld = 0.2
+        self.mpc_ld = 0.1
         self.mpc_horizon = 4
         
-        # Limits
+        # _set_lift_presetmits
         self.out_limit = 0.6
         self.max_vel = 2.0
 
@@ -105,6 +108,12 @@ class SharedState:
         out_dir.mkdir(parents=True, exist_ok=True)
         return out_dir / ".last_profile.json"
 
+    @staticmethod
+    def _last_xml_path():
+        out_dir = CONTROLLER_CONFIG_DIR
+        out_dir.mkdir(parents=True, exist_ok=True)
+        return out_dir / ".last_xml.json"
+
     def _set_last_used_profile(self, profile_name):
         if not profile_name:
             return
@@ -113,6 +122,15 @@ class SharedState:
         try:
             with open(self._last_profile_path(), 'w') as f:
                 json.dump({"last_profile": name}, f, indent=2)
+        except Exception:
+            pass
+
+    def set_last_used_xml(self, xml_rel_path):
+        if not xml_rel_path:
+            return
+        try:
+            with open(self._last_xml_path(), 'w') as f:
+                json.dump({"last_xml": str(xml_rel_path)}, f, indent=2)
         except Exception:
             pass
 
@@ -127,6 +145,21 @@ class SharedState:
             profile = data.get("last_profile")
             if isinstance(profile, str) and profile:
                 return profile
+        except Exception:
+            return None
+        return None
+
+    @classmethod
+    def get_last_used_xml(cls):
+        path = cls._last_xml_path()
+        if not path.exists():
+            return None
+        try:
+            with open(path, 'r') as f:
+                data = json.load(f)
+            xml_rel_path = data.get("last_xml")
+            if isinstance(xml_rel_path, str) and xml_rel_path:
+                return xml_rel_path
         except Exception:
             return None
         return None
@@ -204,9 +237,9 @@ class SharedState:
             self.target_force = data.get("target_force", 1.5)
             self.position_target = data.get("position_target", 0.0)
             self.lift_target = data.get("lift_target", -0.035)
-            self.pid_kp = data.get("pid_kp", 0.0005)
-            self.pid_ki = data.get("pid_ki", 0.00001)
-            self.pid_kd = data.get("pid_kd", 0.00001)
+            self.pid_kp = data.get("pid_kp", 0.02)
+            self.pid_ki = data.get("pid_ki", 0.001)
+            self.pid_kd = data.get("pid_kd", 0.002)
             self.mpc_q = data.get("mpc_q", 100.0)
             self.mpc_r = data.get("mpc_r", 1.0)
             self.mpc_lf = data.get("mpc_lf", 0.3)
