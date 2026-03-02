@@ -64,7 +64,7 @@ _SPECIFIC_XML_CAMERA = {
         "azimuth": -90.0,
         "elevation": -8.0,
         "distance": 0.72,
-        "lookat": [0.0, 0.0, 0.12],
+        "lookat": [0.0, 0.0, 0.25],
     },
     "pincer/pincer_lifting.xml": {
         "azimuth": -90.0,
@@ -74,9 +74,9 @@ _SPECIFIC_XML_CAMERA = {
     },
     "pincer/pincer_balanced.xml": {
         "azimuth": -90.0,
-        "elevation": -20.0,
-        "distance": 0.56,
-        "lookat": [0.0, 0.02, 0.12],
+        "elevation": -22.0,
+        "distance": 0.58,
+        "lookat": [0.0, 0.03, 0.14],
     },
 }
 

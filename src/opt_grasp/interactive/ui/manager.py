@@ -27,6 +27,12 @@ class UIManager:
         self.dynamic_torque_checks = {}
         self.torque_channel_visibility = {}
         self.torque_selector_group_tag = "ui_torque_selector_group"
+        self.camera_panel_height_regular = 500
+        self.camera_image_size_regular = 400
+        self.dashboard_window_tag = "ui_dashboard_window"
+        self.left_panel_tag = "ui_left_panel"
+        self.right_panel_tag = "ui_right_panel"
+        self._responsive_layout_sig = None
 
     @staticmethod
     def _safe_tag(name):
@@ -43,6 +49,76 @@ class UIManager:
     def _set_ui_value_if_exists(tag, value):
         if dpg.does_item_exist(tag):
             dpg.set_value(tag, value)
+
+    def _get_viewport_height(self):
+        fn_names = [
+            "get_viewport_client_height",
+            "get_viewport_height",
+        ]
+        for fn_name in fn_names:
+            if hasattr(dpg, fn_name):
+                try:
+                    val = int(getattr(dpg, fn_name)())
+                    if val > 0:
+                        return val
+                except Exception:
+                    continue
+        return 900
+
+    def _get_viewport_width(self):
+        fn_names = [
+            "get_viewport_client_width",
+            "get_viewport_width",
+        ]
+        for fn_name in fn_names:
+            if hasattr(dpg, fn_name):
+                try:
+                    val = int(getattr(dpg, fn_name)())
+                    if val > 0:
+                        return val
+                except Exception:
+                    continue
+        return 1600
+
+    def _apply_responsive_layout(self, force=False):
+        vw = max(900, int(self._get_viewport_width()))
+        vh = max(640, int(self._get_viewport_height()))
+
+        left_ratio = 0.30 if vw < 1300 else 0.27
+        left_w = int(np.clip(vw * left_ratio, 400, 460))
+
+        # Two columns of plots in right pane
+        right_w = max(620, vw - left_w - 36)
+        gap = 12
+        plot_w = max(280, int((right_w - gap) / 2))
+        plot_h = max(220, int((vh - 110) / 2))
+
+        panel_base = self.camera_panel_height_regular
+        panel_h = int(np.clip(panel_base, 320, max(340, int(vh * 0.62))))
+        image_cap = self.camera_image_size_regular
+        image_s = int(np.clip(min(image_cap, left_w - 20), 240, image_cap))
+        helper_wrap = max(220, image_s - 10)
+
+        sig = (vw, vh, left_w, plot_w, plot_h, panel_h, image_s)
+        if (not force) and (sig == self._responsive_layout_sig):
+            return
+
+        if dpg.does_item_exist(self.dashboard_window_tag):
+            dpg.configure_item(self.dashboard_window_tag, width=vw, height=vh)
+        if dpg.does_item_exist(self.left_panel_tag):
+            dpg.configure_item(self.left_panel_tag, width=left_w)
+        if dpg.does_item_exist(self.camera_panel_tag):
+            dpg.configure_item(self.camera_panel_tag, height=panel_h)
+        if dpg.does_item_exist(self.camera_image_tag):
+            dpg.configure_item(self.camera_image_tag, width=image_s, height=image_s)
+        if dpg.does_item_exist("ui_camera_help"):
+            dpg.configure_item("ui_camera_help", wrap=helper_wrap)
+
+        for plot_tag in ("plot_force_tracking", "plot_adc", "plot_torque", "plot_diag"):
+            if dpg.does_item_exist(plot_tag):
+                dpg.configure_item(plot_tag, width=plot_w, height=plot_h)
+
+        self._responsive_layout_sig = sig
 
     @staticmethod
     def _compute_ylim(values, auto_mode, manual_min, manual_max, pad_ratio=0.1):
@@ -306,6 +382,12 @@ class UIManager:
                     self.state.camera_lookat_x = float(lookat[0])
                     self.state.camera_lookat_y = float(lookat[1])
                     self.state.camera_lookat_z = float(lookat[2])
+                else:
+                    # Backward-compatible aliases for configs that use a scalar camera height key
+                    # instead of a full lookat vector.
+                    lookat_z = camera_cfg.get("lookat_z", camera_cfg.get("height", None))
+                    if lookat_z is not None:
+                        self.state.camera_lookat_z = float(lookat_z)
             if dpg.does_item_exist("ui_scenario_combo"):
                 dpg.set_value("ui_scenario_combo", scenario_id_to_label(default_scenario))
             self._sync_camera_controls()
@@ -700,11 +782,11 @@ class UIManager:
             dummy_tex = np.zeros(w * h * 4, dtype=np.float32)
             dpg.add_dynamic_texture(width=w, height=h, default_value=dummy_tex, tag=self.tex_tag)
 
-        with dpg.window(label="Tuning Dashboard", width=1600, height=900, no_collapse=True, no_close=True, no_move=True):
+        with dpg.window(label="Tuning Dashboard", width=1600, height=900, no_collapse=True, no_close=True, no_move=True, tag=self.dashboard_window_tag):
             with dpg.group(horizontal=True):
                 
                 # Left Panel: Controls + Camera Render
-                with dpg.child_window(width=420, border=True, no_scrollbar=True, no_scroll_with_mouse=True):
+                with dpg.child_window(width=420, border=True, tag=self.left_panel_tag):
 
                     with dpg.child_window(height=500, border=False, no_scrollbar=True, no_scroll_with_mouse=True, tag=self.camera_panel_tag):
                         # CAMERA PREVIEW
@@ -717,6 +799,7 @@ class UIManager:
                             "Shift+drag: orbit | Ctrl+drag: zoom | Shift+Ctrl+drag: up/down",
                             color=(170, 170, 170, 255),
                             wrap=390,
+                            tag="ui_camera_help",
                         )
 
                         with dpg.handler_registry(tag=self.camera_handlers_tag):
@@ -730,7 +813,7 @@ class UIManager:
                             dpg.add_button(label="Reset Env", callback=self._trigger_reset, width=190)
 
                     dpg.add_spacer(height=4)
-                    dpg.add_child_window(height=370, border=False, tag="ui_controls_scroll")
+                    dpg.add_child_window(height=-1, autosize_x=True, border=False, tag="ui_controls_scroll")
                     dpg.add_button(label="Advanced: OFF", callback=self._toggle_advanced, width=-1, parent="ui_controls_scroll")
                     dpg.add_spacer(height=4, parent="ui_controls_scroll")
 
@@ -926,7 +1009,7 @@ class UIManager:
                         dpg.add_text("-", tag="ui_dbg_offsets")
 
                 # Right Panel: Live Plots
-                with dpg.child_window(border=False):
+                with dpg.child_window(border=False, tag=self.right_panel_tag):
                     # Row 1
                     with dpg.group(horizontal=True):
                         with dpg.plot(label="Force Tracking", height=400, width=540, tag="plot_force_tracking", show=self.state.show_force_plot):
@@ -969,6 +1052,7 @@ class UIManager:
                             dpg.add_line_series([], [], label="D Component", parent="y_axis_diag", tag="s_d")
 
         dpg.show_viewport()
+        self._apply_responsive_layout(force=True)
         self._update_lift_slider_bounds(self.state.xml_file)
         self._update_pid_slider_bounds(self.state.xml_file)
         self._sync_plot_visibility()
@@ -1139,6 +1223,7 @@ class UIManager:
                             dpg.set_value("ui_dbg_offsets", "-")
 
                 self._poll_camera_orbit()
+                self._apply_responsive_layout()
 
                 dpg.render_dearpygui_frame()
             except Exception as e:

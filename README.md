@@ -52,7 +52,7 @@ Expected outputs are written under `workspace/plots` and can be used to compare 
 3. `PhysicsThread` runs simulation/control updates and emits live diagnostics.
 4. `UIManager` renders controls, camera, and plots based on shared runtime state.
 
-## Architecture (canonical modules)
+## Architecture (core modules)
 
 ### Core domains
 - `src/opt_grasp/config/robot_profiles.py` — XML/profile defaults, sensor naming rules, and binding hints
@@ -67,11 +67,11 @@ Expected outputs are written under `workspace/plots` and can be used to compare 
 - `src/opt_grasp/interactive/runtime/control_utils.py` — control-side weighting and command distribution helpers
 
 ### Interactive UI
-- `src/opt_grasp/interactive/ui/manager.py` — canonical `UIManager`
-- `src/opt_grasp/interactive/ui/callbacks.py` — callback extraction area
-- `src/opt_grasp/interactive/ui/plots.py` — plotting extraction area
+- `src/opt_grasp/interactive/ui/manager.py` — `UIManager` dashboard assembly and event wiring
+- `src/opt_grasp/interactive/ui/callbacks.py` — callback helpers for future UI split
+- `src/opt_grasp/interactive/ui/plots.py` — plot helper module for future UI split
 
-## Canonical pincer assets
+## Pincer assets
 
 - XMLs:
   - `pincer/pincer_hanging.xml`
