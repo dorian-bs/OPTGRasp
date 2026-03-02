@@ -3,6 +3,7 @@ import optuna
 import os
 import json
 import cvxpy as cp
+import casadi as ca
 
 
 class PIDController:
@@ -33,10 +34,17 @@ class PIDController:
         self.last_error = 0.0
         self.last_output = 0.0
 
-    def update(self, measurement, dt):
+    def update(self, measurement, dt, target_force=None):
         if dt <= 0.0:
             return self.last_output
             
+        if target_force is not None:
+            # If standardizing API to support tracking horizons, PID only cares about the immediate target
+            if isinstance(target_force, (list, np.ndarray)):
+                self.setpoint = target_force[0]
+            else:
+                self.setpoint = target_force
+                
         error = self.setpoint - measurement
         
         # 1. Proportional
@@ -110,14 +118,28 @@ def tune_pid(eval_callback, config_key, active_sensors, cache_file="pid_cache.js
     
     def objective(trial):
         gains = {}
+        param_penalty = 0.0
         for sensor_name in active_sensors:
-            gains[sensor_name] = {
-                "kp": trial.suggest_float(f"{sensor_name}_kp", 1e-4, 1e-1, log=True),  # Broadened upper bounds
-                "ki": trial.suggest_float(f"{sensor_name}_ki", 1e-5, 5e-2, log=True),
-                "kd": trial.suggest_float(f"{sensor_name}_kd", 1e-6, 1e-2, log=True)
-            }
-        # Call the external simulation runner
-        return eval_callback(gains)
+            # Shift the search space so Optuna is more comfortable picking stronger P and D gains 
+            # to handle stiff robot bodies.
+            kp = trial.suggest_float(f"{sensor_name}_kp", 1e-4, 5e-1, log=True)
+            ki = trial.suggest_float(f"{sensor_name}_ki", 1e-5, 5e-1, log=True)
+            kd = trial.suggest_float(f"{sensor_name}_kd", 1e-6, 1e-1, log=True)
+            
+            gains[sensor_name] = {"kp": kp, "ki": ki, "kd": kd}
+            
+            # Reduce penalty to avoid choking out necessary responsiveness. 
+            # D should be lightly penalized so it can act as a damper.
+            param_penalty += (kp**2) + (ki**2) + (kd)**2
+
+        # Base tracking error from the simulation
+        mse = eval_callback(gains)
+        
+        # Penalize slowly: heavily punishing parameters often traps the controller 
+        # in terrible local minima (slugishness causing bouncy collisions). 
+        regularization_weight = 0.1 
+        
+        return mse + (regularization_weight * param_penalty)
 
     study = optuna.create_study(direction="minimize")
     study.optimize(objective, n_trials=n_trials, show_progress_bar=True)
@@ -138,11 +160,15 @@ def tune_pid(eval_callback, config_key, active_sensors, cache_file="pid_cache.js
 
 class RobustGraspMPC:
     """
-    Admittance Model Predictive Controller integrating physics constraints.
-    Uses CVXPY/OSQP to solve the receding horizon optimization in real-time.
+    Offset-Free Tracking Nonlinear Model Predictive Controller using CasADi.
+    Includes an extended state observer for offset estimation and steady-state 
+    target calculations for zero-steady-state error tracking.
     """
     def __init__(self, block_mass=0.01, friction_coeff=1.0, dt=0.02, horizon=4, 
                  safety_margin=1.5, output_limit=0.5, max_velocity=2.0):
+        import casadi as ca
+        import numpy as np
+        
         self.m = block_mass
         self.mu = friction_coeff
         self.dt = dt
@@ -151,84 +177,184 @@ class RobustGraspMPC:
         
         self.output_limit = output_limit
         self.max_velocity = max_velocity
-        self.estimated_stiffness = 250.0  # Assumed simulation compliance (dF/dx)
         
-        # Cost weights
-        self.Q = 1.0   # State tracking penalty
-        self.R = 0.05  # Control effort penalty
+        # System parameters (stiffness model F_{k+1} = F_k + (k0 + k1*F_k)*du)
+        self.k0 = 800.0   
+        self.k1 = 100.0   
         
+        # Tuning weights
+        self.Q = 1.0  # State tracking penalty
+        self.R = 1.0    # Input slew penalty
+        
+        # Observer gains
+        self.L_f = 0.3  # Gain for state update
+        self.L_d = 0.2  # Gain for disturbance update
+        
+        # State estimates
+        self.F_est = 0.0
+        self.d_est = 0.0
+        
+        # Logging and memory
         self.last_output = 0.0
         self.last_error = 0.0
-        
-        # Structure variables to remain compatible with your PID graph plotting functions
         self.last_p = 0.0
         self.last_i = 0.0
         self.last_d = 0.0
-
-        # ==========================================
-        # Pre-Compile CVXPY Optimization Problem
-        # ==========================================
-        self.dU = cp.Variable(self.N) # Control sequence (delta joint pos)
+        self.last_total = 0.0
+        self.last_dU = None
         
-        # Real-time parameters injected during the update loop
-        self.f_curr_p = cp.Parameter()
-        self.f_ref_p = cp.Parameter()
-        self.f_req_p = cp.Parameter()
-        self.max_du_p = cp.Parameter(nonneg=True)
+        self.opti = ca.Opti()
+        
+        # Variables
+        self.dU = self.opti.variable(self.N)
+        self.F_pred = self.opti.variable(self.N + 1)
+        
+        # Parameters
+        self.f_curr_p = self.opti.parameter()
+        self.d_est_p = self.opti.parameter()
+        self.f_ref_p = self.opti.parameter(self.N)
+        self.u_curr_p = self.opti.parameter()
+        self.max_du_p = self.opti.parameter()
+        self.min_f_p = self.opti.parameter(self.N)
         
         cost = 0.0
-        constraints = []
-        f_pred = self.f_curr_p
+        self.opti.subject_to(self.F_pred[0] == self.f_curr_p)
+        
+        U_k = self.u_curr_p
         
         for k in range(self.N):
-            # Linear discrete dynamics model
-            f_pred = f_pred + self.estimated_stiffness * self.dU[k]
+            # Dynamic model with estimated disturbance
+            stiffness = self.k0 + self.k1 * self.F_pred[k]
+            f_next = self.F_pred[k] + stiffness * self.dU[k] + self.d_est_p
             
-            # Quadratic cost function: track setpoint and penalize heavy control actions
-            cost += self.Q * cp.square(f_pred - self.f_ref_p) + self.R * cp.square(self.dU[k])
+            self.opti.subject_to(self.F_pred[k+1] == f_next)
             
-            # Constraints: Velocity limits and Slip prevention
-            constraints += [
-                self.dU[k] >= -self.max_du_p,
-                self.dU[k] <= self.max_du_p,
-                f_pred >= self.f_req_p # Force must stay above minimum slip boundary
-            ]
+            # Steady-state target calculation for this step's reference
+            stiffness_ref = self.k0 + self.k1 * self.f_ref_p[k]
+            # Regularize to prevent division by zero or negative stiffness
+            dU_s = -self.d_est_p / ca.fmax(stiffness_ref, 1.0)
             
-        self.prob = cp.Problem(cp.Minimize(cost), constraints)
+            # Offset-free Tracking cost formulation
+            cost += self.Q * (self.F_pred[k+1] - self.f_ref_p[k])**2 + self.R * (self.dU[k] - dU_s)**2
+            
+            # Slew rate constraint (velocity limit)
+            self.opti.subject_to(self.dU[k] >= -self.max_du_p)
+            self.opti.subject_to(self.dU[k] <= self.max_du_p)
+            
+            # Absolute position constraint
+            U_k = U_k + self.dU[k]
+            self.opti.subject_to(U_k >= -self.output_limit)
+            self.opti.subject_to(U_k <= self.output_limit)
+            
+            # Physics constraint: prevent dropping the object or negative forces
+            self.opti.subject_to(self.F_pred[k+1] >= self.min_f_p[k])
+            
+        self.opti.minimize(cost)
+        
+        p_opts = {"expand": True, "print_time": False}
+        s_opts = {"max_iter": 100, "print_level": 0, "tol": 1e-3, "acceptable_tol": 1e-2}
+        self.opti.solver("ipopt", p_opts, s_opts)
 
     def update(self, current_force, dt, z_accel=0.0, target_force=1.5):
+        import numpy as np
         if dt <= 0.0: return self.last_output
         
-        # 1. Physics Constraint: Minimum normal force to prevent slipping
-        f_min_slip = (self.m * (9.81 + z_accel)) / (2.0 * self.mu)
-        f_required = f_min_slip * self.safety_margin
-        f_ref = max(target_force, f_required)
-        
-        self.last_error = f_ref - current_force
-        max_du = self.max_velocity * dt
-        
-        # 2. Inject current state into Convex Optimizer
-        self.f_curr_p.value = current_force
-        self.f_ref_p.value = f_ref
-        self.f_req_p.value = f_required
-        self.max_du_p.value = max_du
-        
-        # 3. Solve (OSQP is heavily parallelized and very fast)
-        try:
-            self.prob.solve(solver=cp.OSQP, warm_start=True)
-            if self.prob.status in ["optimal", "optimal_inaccurate"] and self.dU.value is not None:
-                optimal_du = self.dU.value[0]
+        if not isinstance(target_force, (list, tuple, np.ndarray)):
+            target_force_seq = np.full(self.N, target_force)
+        else:
+            target_force_seq = np.array(target_force)
+            if len(target_force_seq) < self.N:
+                target_force_seq = np.pad(target_force_seq, (0, self.N - len(target_force_seq)), "edge")
             else:
-                # Fallback if the constraints are mathematically impossible (infeasible)
-                optimal_du = np.clip(0.001 * self.last_error, -max_du, max_du)
-        except cp.error.SolverError:
-            optimal_du = np.clip(0.001 * self.last_error, -max_du, max_du)
+                target_force_seq = target_force_seq[:self.N]
+                
+        # Estimator update (Extended State Observer)
+        if self.last_dU is not None:
+            stiffness_est = self.k0 + self.k1 * self.F_est
+            F_model = self.F_est + stiffness_est * self.last_dU + self.d_est
             
-        # 4. Integrate action and apply limits
-        self.last_output = np.clip(self.last_output + optimal_du, -self.output_limit, self.output_limit)
+            meas_error = current_force - F_model
+            
+            # Update state and disturbance
+            self.F_est = F_model + self.L_f * meas_error
+            self.d_est = self.d_est + self.L_d * meas_error
+            
+            target_f0 = target_force_seq[0]
+            # Prevent disturbance windup if dropping or target is zero
+            if target_f0 < 0.1 or current_force < 0.1:
+                self.d_est *= 0.1  
+        else:
+            self.F_est = current_force
+            self.d_est = 0.0
+            
+        # Determine minimum required force to prevent slip
+        safe_mu = max(self.mu, 1e-6)
+        calculated_slip = (self.m * (9.81 + z_accel)) / (2.0 * safe_mu)
+        f_min_slip = min(calculated_slip, 4.0)
+        base_f_req = f_min_slip * self.safety_margin
         
-        # Log states for plotting
-        self.last_p = optimal_du   # Visualizing optimal joint velocity request
+        f_ref_horizon = np.zeros(self.N)
+        f_req_horizon = np.zeros(self.N)
+        
+        dynamic_velocity_limit = self.max_velocity
+        if target_force_seq[0] < 0.1:
+            dynamic_velocity_limit = self.max_velocity * 0.25
+            
+        for k in range(self.N):
+            if target_force_seq[k] < 0.1:
+                f_ref_horizon[k] = target_force_seq[k]
+                f_req_horizon[k] = 0.0
+            else:
+                f_ref_horizon[k] = max(target_force_seq[k], base_f_req)
+                f_req_horizon[k] = base_f_req
+        
+        max_du = dynamic_velocity_limit * dt
+        
+        # Set parameters
+        self.opti.set_value(self.f_curr_p, float(self.F_est))
+        self.opti.set_value(self.d_est_p, float(self.d_est))
+        self.opti.set_value(self.f_ref_p, f_ref_horizon)
+        self.opti.set_value(self.u_curr_p, float(self.last_output))
+        self.opti.set_value(self.max_du_p, float(max_du))
+        self.opti.set_value(self.min_f_p, f_req_horizon)
+        
+        # Warm start
+        try:
+            prev_dU = self.opti.debug.value(self.dU)
+            if isinstance(prev_dU, np.ndarray) and len(prev_dU) > 1:
+                shifted_dU = np.append(prev_dU[1:], prev_dU[-1])
+            else:
+                shifted_dU = np.zeros(self.N)
+            self.opti.set_initial(self.dU, shifted_dU)
+        except Exception:
+            self.opti.set_initial(self.dU, np.zeros(self.N))
+            
+        # Solve NLP
+        try:
+            sol = self.opti.solve()
+            dU_vals = np.array(sol.value(self.dU)).flatten()
+            optimal_du = float(dU_vals[0])
+        except Exception:
+            # Fallback on failure
+            dU_vals = np.array(self.opti.debug.value(self.dU)).flatten()
+            optimal_du = float(np.clip(dU_vals[0], -max_du, max_du))
+            
+        self.last_dU = optimal_du
+            
+        raw_output = self.last_output + optimal_du
+        
+        lower_bound = -self.output_limit
+        if target_force_seq[0] < 0.1:
+            raw_output = raw_output * 0.95
+            lower_bound = min(self.last_output, 0.0)
+            
+        self.last_output = float(np.clip(raw_output, lower_bound, self.output_limit))
+        
+        # Logging vars
+        self.last_error = float(f_ref_horizon[0] - current_force)
+        self.last_p = optimal_du   
+        self.last_i = float(self.d_est)
+        self.last_d = float(current_force - self.F_est)
         self.last_total = self.last_output
         
         return self.last_output

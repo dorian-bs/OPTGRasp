@@ -1,6 +1,7 @@
 import mujoco
 import numpy as np
 import os
+from sim.config import DATA_DIR
 from sim.sensors.models import IdealSensor, ModeledDataSensor
 
 class PinchTaskEnv:
@@ -25,7 +26,7 @@ class PinchTaskEnv:
                 
             else:
                 # Dynamically construct the file path based on the input!
-                mat_path = f"../../data/sensor_{s_type}.mat"
+                mat_path = str(DATA_DIR / f"sensor_{s_type}.mat")
                 
                 # A quick safety check to ensure the file actually exists
                 if not os.path.exists(mat_path):

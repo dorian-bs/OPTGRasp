@@ -28,6 +28,8 @@ build/
 dist/
 
 # Large artifacts or generated output
-plots/
-data/raw/
+plots/benchmarks/*.png
+plots/validations/*.png
+plots/comparisons/*.png
+plots/comparisons/*.html
 pid_cache.json

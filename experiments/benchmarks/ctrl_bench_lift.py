@@ -11,7 +11,17 @@ from sim.utils.sim_runner import TaskRunner  # <--- Import your new generalized 
 
 # --- 1. CONFIGURATION ---
 SHOW_VIEWER = True
-USE_MPC = False
+USE_MPC = True
+
+# Mode toggle: "optimize" (runs Optuna to find best tuning) or "manual"
+PID_MODE = "manual" 
+
+# Manual baseline values based on recent optimal tunings. You can change these here!
+MANUAL_GAINS = {
+    "tactile_left_tip":  {"kp": 0.00005, "ki": 0.000001, "kd": 0.000001},
+    "tactile_right_tip": {"kp": 0.00005, "ki": 0.000001, "kd": 0.000001}
+}
+
 PLOT_SAVE_PATH = f"{PLOTS_DIR}/benchmarks/pid_states_bench_lift.png"
 PLOT_SAVE_PATH_MPC = f"{PLOTS_DIR}/benchmarks/mpc_states_bench_lift.png"
 PID_PLOT_SAVE_PATH = f"{PLOTS_DIR}/benchmarks/pid_command_bench_lift.png"
@@ -26,8 +36,8 @@ TEST_CONFIG = {
 }
 
 FORCE_CONTROL_MAPPING = {
-    "tactile_left_tip":  {"target_force": 1.5, "joints": [1, 2], "direction": -1.0},
-    "tactile_right_tip": {"target_force": 1.5, "joints": [3, 4], "direction": 1.0}
+    "tactile_left_tip":  {"target_force": 2.5, "joints": [1, 2], "direction": -1.0},
+    "tactile_right_tip": {"target_force": 2.5, "joints": [3, 4], "direction": 1.0}
 }
 
 # --- 2. TRAJECTORY GENERATION ---
@@ -50,7 +60,13 @@ keyframes = np.array([
 ])
 
 # --- 3. ENVIRONMENT & RUNNER SETUP ---
-xml_string = generate_active_xml(f'{ASSETS_DIR}/pincer/lifting_pincer.xml', list(TEST_CONFIG.keys()))
+# Adjusting fingertip softness bounds to prevent deep penetration
+xml_string = generate_active_xml(
+    f'{ASSETS_DIR}/pincer/lifting_pincer.xml', 
+    list(TEST_CONFIG.keys()),
+    fingertip_solref="0.015 1",        # Lower time constant -> stiffer, faster rebound to prevent penetration
+    fingertip_solimp="0.95 0.99 0.001 0.5 2"  # Sharper impedance curve for firmer grasp
+)
 env = PinchTaskEnv(xml_string, TEST_CONFIG)
 
 runner = TaskRunner(
@@ -79,7 +95,12 @@ if __name__ == "__main__":
 
     active_sensors = [s for s in FORCE_CONTROL_MAPPING.keys() if s in TEST_CONFIG]
     
-    if not USE_MPC:
+    # Check if we should ignore Optimization/MPC and rely strictly on manual tuning
+    gains_to_use = {}
+    if PID_MODE == "manual":
+        print("\n[!] Manual Gain Mode Active: Using explicitly defined gains.")
+        gains_to_use = MANUAL_GAINS
+    elif not USE_MPC:
         gains_to_use = tune_pid(
             eval_callback=evaluate_gains,
             config_key=TEST_CONFIG,
@@ -95,7 +116,7 @@ if __name__ == "__main__":
     if USE_MPC:
         for s_name in active_sensors:
             final_controllers[s_name] = RobustGraspMPC(
-                block_mass=0.01, friction_coeff=1.0, dt=0.02,
+                block_mass=0.05, friction_coeff=0.1, dt=0.02, # matching 50g cube, low friction, 50Hz control
                 output_limit=0.5, max_velocity=2.0
             )
     else:
@@ -120,7 +141,9 @@ if __name__ == "__main__":
     if not USE_MPC:
         plot_benchmark_lift(
             log_data["time"], log_data["t_left"], log_data["t_right"], 
-            log_data["trq_l"], log_data["trq_r"], PLOT_SAVE_PATH
+            log_data["trq_l"], log_data["trq_r"], 
+            log_data["ideal_force"], log_data["measured_force"], log_data["target_force"],
+            PLOT_SAVE_PATH
         )
 
     try:
@@ -133,11 +156,13 @@ if __name__ == "__main__":
             )
             plot_benchmark_lift(
                 log_data["time"], log_data["t_left"], log_data["t_right"], 
-                log_data["trq_l"], log_data["trq_r"], PLOT_SAVE_PATH_MPC
+                log_data["trq_l"], log_data["trq_r"],
+                log_data["ideal_force"], log_data["measured_force"], log_data["target_force"],
+                PLOT_SAVE_PATH_MPC
             )
         else:
             plot_pid_components(
-                log_data["time"], log_data["pid_p"], log_data["pid_i"], log_data["pid_d"], 
+                log_data["time"], log_data["pid_p"], log_data["pid_i"], log_data["pid_d"],
                 log_data["pid_total"], log_data["pid_error"], PID_PLOT_SAVE_PATH
             )
     except NameError:
@@ -145,6 +170,6 @@ if __name__ == "__main__":
     except ImportError:
         if not USE_MPC:
             plot_pid_components(
-                log_data["time"], log_data["pid_p"], log_data["pid_i"], log_data["pid_d"], 
+                log_data["time"], log_data["pid_p"], log_data["pid_i"], log_data["pid_d"],
                 log_data["pid_total"], log_data["pid_error"], PID_PLOT_SAVE_PATH
             )

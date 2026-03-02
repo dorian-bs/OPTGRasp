@@ -1,5 +1,6 @@
 import time
 import numpy as np
+import mujoco
 
 class TaskRunner:
     """
@@ -26,7 +27,8 @@ class TaskRunner:
         
         # Standardized Data Logging
         log_data = {"time": [], "t_left": [], "t_right": [], "trq_l": [], "trq_r": [],
-                    "pid_p": [], "pid_i": [], "pid_d": [], "pid_total": [], "pid_error": []}
+                    "pid_p": [], "pid_i": [], "pid_d": [], "pid_total": [], "pid_error": [],
+                    "ideal_force": [], "measured_force": [], "target_force": []}
         
         total_squared_error, error_samples = 0.0, 0
 
@@ -48,21 +50,74 @@ class TaskRunner:
                 
                 # 2. Hybrid Force Control (Active only during the specified contact window)
                 if self.control_window[0] < t < self.control_window[1]:
-                    for sensor_name, controller in controllers.items():
+                    
+                    # Ensure both sensors are read to achieve symmetrical pushing
+                    current_forces = {}
+                    for sensor_name in self.control_mapping.keys():
                         if sensor_name in obs:
-                            # INFER FORCE: Convert ADC to Newtons so controllers are sensor-agnostic
                             current_adc = float(obs[sensor_name])
-                            current_force = self.env.sensor_processors[sensor_name].infer_force(current_adc)
+                            current_forces[sensor_name] = self.env.sensor_processors[sensor_name].infer_force(current_adc)
                             
-                            mapping = self.control_mapping[sensor_name]
-                            adjustment = controller.update(current_force, dt)
-                            
-                            for joint_idx in mapping["joints"]:
-                                final_action[joint_idx] += (adjustment * mapping["direction"])
+                    # Smart combination: Use the Maximum or Average force depending on grip state
+                    if len(current_forces) > 0:
+                        forces_list = list(current_forces.values())
+                        max_f = max(forces_list)
+                        min_f = min(forces_list)
+                        
+                        # If sensors are highly asymmetrical (one finger touched first or object shifted), 
+                        # relying on average force causes the touching finger to crush the object while waiting 
+                        # for the other finger. So we use a smart blending function.
+                        # It leans towards the Maximum force to prevent crushing, but blends to Average when stable.
+                        diff = abs(max_f - min_f)
+                        blend_factor = np.clip(diff / 0.5, 0.0, 1.0) # Full max_f if diff > 0.5N
+                        
+                        avg_f = sum(forces_list) / len(forces_list)
+                        smart_combined_force = (blend_factor * max_f) + ((1.0 - blend_factor) * avg_f)
+                        
+                        # Apply control symmetrically using the smart combined force
+                        for sensor_name, controller in controllers.items():
+                            if sensor_name in current_forces:
+                                mapping = self.control_mapping[sensor_name]
+                                
+                                # -- Tracking MPC Preview Matrix Construction --
+                                # Generate the expected command trajectory for the upcoming horizon N
+                                # so the MPC can optimally prepare for grasp or release phases.
+                                horizon_length = getattr(controller, 'N', 1) # default to 1 if it's a plain PID
+                                future_targets = []
+                                for step_k in range(horizon_length):
+                                    future_time = t + step_k * dt
+                                    if self.control_window[0] < future_time < self.control_window[1]:
+                                        future_targets.append(mapping["target_force"])
+                                    else:
+                                        future_targets.append(0.0) # Release target outside window
+                                
+                                adjustment = controller.update(smart_combined_force, dt, target_force=future_targets)
+                                
+                                for joint_idx in mapping["joints"]:
+                                    final_action[joint_idx] += (adjustment * mapping["direction"])
 
-                            # Metric tracking for Optimization
-                            total_squared_error += (current_force - mapping["target_force"])**2
-                            error_samples += 1
+                                # Metric tracking for Optimization
+                                total_squared_error += (smart_combined_force - future_targets[0])**2
+                                error_samples += 1
+                else:
+                    # Hold the final adjustment constant when outside the control window
+                    # and gently fade it out so the fingers don't jump back to the raw trajectory
+                    for sensor_name, controller in controllers.items():
+                        if hasattr(controller, 'last_output'):
+                            if sensor_name in self.control_mapping:
+                                mapping = self.control_mapping[sensor_name]
+                                
+                                # Gradually decay the offset based on how far past the control window we are
+                                if t >= self.control_window[1]:
+                                    time_past = t - self.control_window[1]
+                                    decay_factor = max(0.0, 1.0 - (time_past / 1.0)) # fade out over 1.0 seconds
+                                else:
+                                    decay_factor = 0.0 # Before the window starts, apply no offset
+                                    
+                                adjustment = controller.last_output * decay_factor
+                                
+                                for joint_idx in mapping["joints"]:
+                                    final_action[joint_idx] += (adjustment * mapping["direction"])
 
             # --- B. PHYSICS LOOP ---
             obs, _ = self.env.step(action=final_action)
@@ -71,21 +126,57 @@ class TaskRunner:
             if logging_enabled and (t - last_log_time >= 0.05):
                 last_log_time = t 
                 log_data["time"].append(t) 
-                log_data["t_left"].append(float(obs.get("tactile_left_tip", 0)))
-                log_data["t_right"].append(float(obs.get("tactile_right_tip", 0)))
                 
-                if "torque_left_j1" in obs:
-                    log_data["trq_l"].append(float(obs["torque_left_j1"][1]))
-                    log_data["trq_r"].append(float(obs["torque_right_j1"][1]))
+                # Make logging general to any tactile sensor and torque names provided
+                tactile_keys = [k for k in obs.keys() if "tactile" in k]
+                if len(tactile_keys) > 0:
+                    log_data["t_left"].append(float(obs.get(tactile_keys[0], 0)))
+                if len(tactile_keys) > 1:
+                    log_data["t_right"].append(float(obs.get(tactile_keys[1], 0)))
+                    
+                torque_keys = [k for k in obs.keys() if "torque" in k]
+                if len(torque_keys) > 0:
+                    log_data["trq_l"].append(float(obs[torque_keys[0]][1] if isinstance(obs[torque_keys[0]], (list, np.ndarray)) else obs[torque_keys[0]]))
+                if len(torque_keys) > 1:
+                    log_data["trq_r"].append(float(obs[torque_keys[1]][1] if isinstance(obs[torque_keys[1]], (list, np.ndarray)) else obs[torque_keys[1]]))
 
-                # Log left finger internals
-                left_ctrl = controllers.get("tactile_left_tip")
-                if left_ctrl and hasattr(left_ctrl, 'last_output'):
-                    log_data["pid_p"].append(left_ctrl.last_p)
-                    log_data["pid_i"].append(left_ctrl.last_i)
-                    log_data["pid_d"].append(left_ctrl.last_d)
-                    log_data["pid_total"].append(left_ctrl.last_output)
-                    log_data["pid_error"].append(left_ctrl.last_error)
+                # Log generic internals (Grabbing the first controller for reference plots)
+                if len(controllers) > 0:
+                    first_ctrl = list(controllers.values())[0]
+                    if hasattr(first_ctrl, 'last_output'):
+                        log_data["pid_p"].append(first_ctrl.last_p)
+                        log_data["pid_i"].append(first_ctrl.last_i)
+                        log_data["pid_d"].append(first_ctrl.last_d)
+                        log_data["pid_total"].append(first_ctrl.last_output)
+                        log_data["pid_error"].append(first_ctrl.last_error)
+
+                # Log ideal, measured, and target forces
+                current_target = 0.0
+                if self.control_window[0] < t < self.control_window[1]:
+                    if len(self.control_mapping) > 0:
+                        current_target = list(self.control_mapping.values())[0]["target_force"]
+
+                raw_f_total = 0.0
+                meas_f_total = 0.0
+                t_count = 0
+                for s_name in self.control_mapping.keys():
+                    if "tactile" in s_name:
+                        t_count += 1
+                        # get exact raw force
+                        sensor_id = mujoco.mj_name2id(self.env.model, mujoco.mjtObj.mjOBJ_SENSOR, s_name)
+                        if sensor_id != -1:
+                            adr = self.env.model.sensor_adr[sensor_id]
+                            raw_f = self.env.data.sensordata[adr].copy()
+                            raw_f_total += raw_f
+                            
+                        # get measured (ADC -> force)
+                        if s_name in obs:
+                            meas_f = self.env.sensor_processors[s_name].infer_force(float(obs[s_name]))
+                            meas_f_total += meas_f
+                
+                log_data["ideal_force"].append(raw_f_total / max(1, t_count))
+                log_data["measured_force"].append(meas_f_total / max(1, t_count))
+                log_data["target_force"].append(current_target)
 
             # --- D. VIEWER SYNC ---
             if viewer_obj:

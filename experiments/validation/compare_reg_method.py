@@ -16,7 +16,7 @@ from sim.sensors.models import ModeledDataSensor
 from sim.utils.plot_utils import plot_regression_comparison
 
 # --- 1. CONFIGURATION ---
-XML_PATH = f'{ASSETS_DIR}/sensor_validation.xml'
+XML_PATH = f'{ASSETS_DIR}/comparisons/sensor_validation.xml'
 
 SENSORS_CONFIG = {
     'sensor_N1_normal': {'channel': 0},

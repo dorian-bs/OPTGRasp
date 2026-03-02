@@ -13,10 +13,10 @@ from sim.utils.plot_utils import plot_empirical_validation
 # --- 1. CONFIGURATION ---
 SHOW_VIEWER = False  # Toggle to False to run headless (much faster execution)
 
-XML_PATH = f'{ASSETS_DIR}/validationa/sensor_validation.xml'
+XML_PATH = f'{ASSETS_DIR}/sensor_validation.xml'
 SENSOR = 'sensor_N1_normal'
 SENSOR_DATA_FILE = f'{DATA_DIR}/{SENSOR}.mat'
-PLOT_SAVE_PATH = f'{PLOTS_DIR}/validationa/validation_empirical_{SENSOR}.png'
+PLOT_SAVE_PATH = f'{PLOTS_DIR}/validations/empirical_validation_{SENSOR}.png'
 
 SAMPLE_RATE = 5.0  # Hz
 TIME_STEP = 1.0 / SAMPLE_RATE
