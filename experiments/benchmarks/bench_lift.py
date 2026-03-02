@@ -16,8 +16,8 @@ SHOW_VIEWER = True
 USE_MPC = True
 
 # Set a filename (e.g. "default_config.json") to load a saved controller. Set to None to use MANUAL_GAINS
-LOAD_SAVED_CONTROLLER = "balanced_diagnostics_config.json"
-SCENARIO_XML = "pincer/lifting_pincer.xml"
+LOAD_SAVED_CONTROLLER = "pincer_balanced_diagnostics.json"
+SCENARIO_XML = "pincer/pincer_lifting.xml"
 
 CAMERA_CONFIG = {
     "azimuth": -90.0,
@@ -79,7 +79,7 @@ keyframes = np.array([
 # Adjusting fingertip softness bounds to prevent deep penetration
 scenario_path = Path(ASSETS_DIR) / SCENARIO_XML
 if not scenario_path.exists():
-    fallback_path = Path(ASSETS_DIR) / "pincer" / "lifting_pincer.xml"
+    fallback_path = Path(ASSETS_DIR) / "pincer" / "pincer_lifting.xml"
     if fallback_path.exists():
         print(f"[!] Scene '{SCENARIO_XML}' not found. Falling back to '{fallback_path.relative_to(ASSETS_DIR)}'.")
         scenario_path = fallback_path

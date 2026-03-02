@@ -23,7 +23,7 @@ TEST_CONFIG = {
 }
 
 # --- 2. INITIALIZATION ---
-xml_string = generate_active_xml(f'{ASSETS_DIR}/pincer/lifting_pincer.xml', list(TEST_CONFIG.keys()))
+xml_string = generate_active_xml(f'{ASSETS_DIR}/pincer/pincer_lifting.xml', list(TEST_CONFIG.keys()))
 env = PinchTaskEnv(xml_string, TEST_CONFIG)
 
 # --- 3. TRAJECTORY GENERATION ---

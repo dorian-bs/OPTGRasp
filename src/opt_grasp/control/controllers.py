@@ -378,7 +378,7 @@ class RobustGraspMPC:
             else:
                 shifted_dU = np.zeros(self.N)
             self.opti.set_initial(self.dU, shifted_dU)
-        except Exception:
+        except (RuntimeError, TypeError, ValueError):
             self.opti.set_initial(self.dU, np.zeros(self.N))
             
         # Solve NLP
@@ -386,7 +386,7 @@ class RobustGraspMPC:
             sol = self.opti.solve()
             dU_vals = np.array(sol.value(self.dU)).flatten()
             optimal_du = float(dU_vals[0])
-        except Exception:
+        except (RuntimeError, TypeError, ValueError, IndexError):
             # Fallback on failure: use error-proportional slew instead of stale debug values.
             fallback_err = float(f_ref_horizon[0] - max(0.0, current_force))
             optimal_du = float(np.clip(0.05 * fallback_err, -max_du, max_du))

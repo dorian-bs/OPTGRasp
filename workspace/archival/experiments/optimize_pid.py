@@ -41,7 +41,7 @@ for sensor_name, config in FORCE_CONTROL_MAPPING.items():
             output_limit=0.5, max_velocity=2.0
         )
 
-xml_string = generate_active_xml('assets/pincer/lifting_pincer.xml', list(TEST_CONFIG.keys()))
+xml_string = generate_active_xml('assets/pincer/pincer_lifting.xml', list(TEST_CONFIG.keys()))
 env = PinchTaskEnv(xml_string, TEST_CONFIG)
 
 # Data Storage Lists 

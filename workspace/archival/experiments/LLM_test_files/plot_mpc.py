@@ -11,7 +11,7 @@ FORCE_CONTROL_MAPPING = {"tactile_left_tip":  {"target_force": 1.5, "joints": [1
 a, b = 0.20, 0.20
 z_down, z_up = -0.035, 0.10
 keyframes = np.array([[0.0, 0.0, 0.0, 0.0, 0.0, 0.0], [1.0, z_down, 0.0, 0.0, 0.0, 0.0], [1.5, z_down, 0.0, 0.0, 0.0, 0.0], [2.5, z_down, -a, -b, a, b], [3.0, z_down, -a, -b, a, b], [4.5, z_up, -a, -b, a, b], [5.0, z_up, -a, -b, a, b], [6.0, z_down, -a, -b, a, b], [6.5, z_down, -a, -b, a, b], [7.0, z_down, 0.0, 0.0, 0.0, 0.0], [7.5, z_down, 0.0, 0.0, 0.0, 0.0], [8.5, 0.0, 0.0, 0.0, 0.0, 0.0]])
-xml_string = generate_active_xml(f'{ASSETS_DIR}/pincer/lifting_pincer.xml', list(TEST_CONFIG.keys()))
+xml_string = generate_active_xml(f'{ASSETS_DIR}/pincer/pincer_lifting.xml', list(TEST_CONFIG.keys()))
 env = PinchTaskEnv(xml_string, TEST_CONFIG)
 runner = TaskRunner(env=env, tf_times=keyframes[:, 0], tf_actions=keyframes[:, 1:], control_mapping=FORCE_CONTROL_MAPPING, control_rate=50.0, control_window=(2.0, 6.5))
 controllers = {"tactile_left_tip": RobustGraspMPC(output_limit=0.5, max_velocity=2.0), "tactile_right_tip": RobustGraspMPC(output_limit=0.5, max_velocity=2.0)}

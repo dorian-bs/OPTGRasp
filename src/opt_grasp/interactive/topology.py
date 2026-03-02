@@ -1,13 +1,11 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from pathlib import Path
 from typing import List, Optional, Sequence, Tuple, Union
-import xml.etree.ElementTree as ET
 
 import mujoco
 
-from opt_grasp.config.settings import ASSETS_DIR
+from opt_grasp.interactive.xml_utils import read_custom_numeric
 
 
 @dataclass(frozen=True)
@@ -27,32 +25,7 @@ GripperTopology = Union[BilateralTopology, SingleActuatorTopology]
 
 
 def _read_xml_custom_numeric(xml_rel_path: str, keys: Sequence[str]) -> Optional[float]:
-    xml_path = ASSETS_DIR / str(xml_rel_path)
-    if not Path(xml_path).exists():
-        return None
-
-    try:
-        root = ET.parse(str(xml_path)).getroot()
-    except Exception:
-        return None
-
-    custom_block = root.find("custom")
-    if custom_block is None:
-        return None
-
-    key_set = {str(k).strip().lower() for k in keys}
-    for numeric in custom_block.findall("numeric"):
-        name = str(numeric.get("name") or "").strip().lower()
-        if name not in key_set:
-            continue
-        data = str(numeric.get("data") or "").strip().split()
-        if not data:
-            continue
-        try:
-            return float(data[0])
-        except Exception:
-            continue
-    return None
+    return read_custom_numeric(xml_rel_path, keys)
 
 
 def _actuator_name(model, idx: int) -> str:
@@ -93,7 +66,7 @@ def infer_gripper_topology(
 ) -> Optional[GripperTopology]:
     try:
         nu = int(model.nu)
-    except Exception:
+    except (AttributeError, TypeError, ValueError):
         return None
 
     names = [_actuator_name(model, idx).lower() for idx in range(nu)]

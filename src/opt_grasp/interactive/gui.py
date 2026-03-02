@@ -8,6 +8,7 @@ from opt_grasp.interactive.scenarios import (
     scenario_id_to_label,
     scenario_label_to_id,
 )
+from opt_grasp.interactive.robot_profiles import default_controller_profile_for_xml
 from opt_grasp.interactive.actuator_limits import infer_lift_target_bounds, infer_pid_gain_bounds
 
 class UIManager:
@@ -26,9 +27,6 @@ class UIManager:
         self.dynamic_torque_checks = {}
         self.torque_channel_visibility = {}
         self.torque_selector_group_tag = "ui_torque_selector_group"
-        self.xml_profile_map = {
-            "pincer/balanced_pincer.xml": "balanced_diagnostics_config.json",
-        }
 
     @staticmethod
     def _safe_tag(name):
@@ -40,6 +38,11 @@ class UIManager:
         if n <= 0:
             return [], []
         return t_arr[-n:], y_arr[-n:]
+
+    @staticmethod
+    def _set_ui_value_if_exists(tag, value):
+        if dpg.does_item_exist(tag):
+            dpg.set_value(tag, value)
 
     @staticmethod
     def _compute_ylim(values, auto_mode, manual_min, manual_max, pad_ratio=0.1):
@@ -306,7 +309,7 @@ class UIManager:
             if dpg.does_item_exist("ui_scenario_combo"):
                 dpg.set_value("ui_scenario_combo", scenario_id_to_label(default_scenario))
             self._sync_camera_controls()
-            linked_profile = self.xml_profile_map.get(selected_xml)
+            linked_profile = default_controller_profile_for_xml(selected_xml)
             if linked_profile:
                 saved = self.state.get_saved_configs()
                 if linked_profile in saved:
@@ -338,14 +341,13 @@ class UIManager:
         with self.state.lock:
             self.state.target_force = 0.0
             self.state.position_target = 0.0
-            self.state.lift_target = 0.0
+            lo = float(getattr(self.state, "lift_target_min", -0.15))
+            hi = float(getattr(self.state, "lift_target_max", 0.10))
+            self.state.lift_target = float(np.clip(0.0, lo, hi))
 
-        if dpg.does_item_exist("ui_target_force"):
-            dpg.set_value("ui_target_force", 0.0)
-        if dpg.does_item_exist("ui_position_target"):
-            dpg.set_value("ui_position_target", 0.0)
-        if dpg.does_item_exist("ui_lift_target"):
-            dpg.set_value("ui_lift_target", 0.0)
+        self._set_ui_value_if_exists("ui_target_force", 0.0)
+        self._set_ui_value_if_exists("ui_position_target", 0.0)
+        self._set_ui_value_if_exists("ui_lift_target", float(getattr(self.state, "lift_target", 0.0)))
 
     def _toggle_advanced(self, sender, app_data):
         self.advanced_visible = not self.advanced_visible
@@ -412,44 +414,48 @@ class UIManager:
             self.state.load_controller(app_data)
             # Update the UI sliders visually
             with self.state.lock:
-                dpg.set_value("ui_target_force", self.state.target_force)
-                dpg.set_value("ui_control_mode", self.state.control_mode)
-                dpg.set_value("ui_position_target", self.state.position_target)
-                dpg.set_value("ui_lift_target", self.state.lift_target)
-                dpg.set_value("ui_controller_type", self.state.controller_type)
-                dpg.set_value("ui_pid_kp", self.state.pid_kp)
-                dpg.set_value("ui_pid_ki", self.state.pid_ki)
-                dpg.set_value("ui_pid_kd", self.state.pid_kd)
-                dpg.set_value("ui_mpc_q", self.state.mpc_q)
-                dpg.set_value("ui_mpc_r", self.state.mpc_r)
-                dpg.set_value("ui_mpc_lf", self.state.mpc_lf)
-                dpg.set_value("ui_mpc_ld", self.state.mpc_ld)
-                dpg.set_value("ui_topology_prox", self.state.topology_prox_weight)
-                dpg.set_value("ui_topology_dist", self.state.topology_dist_weight)
-                dpg.set_value("ui_topology_bal", self.state.topology_balance_gain)
-                dpg.set_value("ui_topology_cross", self.state.topology_cross_coupling)
-                dpg.set_value("ui_plot_time_window", self.state.plot_time_window)
-                dpg.set_value("ui_plot_full_history", self.state.plot_full_history)
-                dpg.set_value("ui_force_auto_ylim", self.state.force_auto_ylim)
-                dpg.set_value("ui_force_y_min", self.state.force_y_min)
-                dpg.set_value("ui_force_y_max", self.state.force_y_max)
-                dpg.set_value("ui_adc_auto_ylim", self.state.adc_auto_ylim)
-                dpg.set_value("ui_adc_y_min", self.state.adc_y_min)
-                dpg.set_value("ui_adc_y_max", self.state.adc_y_max)
-                dpg.set_value("ui_torque_auto_ylim", self.state.torque_auto_ylim)
-                dpg.set_value("ui_torque_y_min", self.state.torque_y_min)
-                dpg.set_value("ui_torque_y_max", self.state.torque_y_max)
-                dpg.set_value("ui_diag_auto_ylim", self.state.diag_auto_ylim)
-                dpg.set_value("ui_diag_y_min", self.state.diag_y_min)
-                dpg.set_value("ui_diag_y_max", self.state.diag_y_max)
-                dpg.set_value("ui_show_force_plot", self.state.show_force_plot)
-                dpg.set_value("ui_show_adc_plot", self.state.show_adc_plot)
-                dpg.set_value("ui_show_torque_plot", self.state.show_torque_plot)
-                dpg.set_value("ui_show_diag_plot", self.state.show_diag_plot)
-                dpg.set_value("ui_scenario_combo", scenario_id_to_label(self.state.scenario_id))
+                updates = {
+                    "ui_target_force": self.state.target_force,
+                    "ui_control_mode": self.state.control_mode,
+                    "ui_position_target": self.state.position_target,
+                    "ui_lift_target": self.state.lift_target,
+                    "ui_controller_type": self.state.controller_type,
+                    "ui_pid_kp": self.state.pid_kp,
+                    "ui_pid_ki": self.state.pid_ki,
+                    "ui_pid_kd": self.state.pid_kd,
+                    "ui_mpc_q": self.state.mpc_q,
+                    "ui_mpc_r": self.state.mpc_r,
+                    "ui_mpc_lf": self.state.mpc_lf,
+                    "ui_mpc_ld": self.state.mpc_ld,
+                    "ui_topology_prox": self.state.topology_prox_weight,
+                    "ui_topology_dist": self.state.topology_dist_weight,
+                    "ui_topology_bal": self.state.topology_balance_gain,
+                    "ui_topology_cross": self.state.topology_cross_coupling,
+                    "ui_plot_time_window": self.state.plot_time_window,
+                    "ui_plot_full_history": self.state.plot_full_history,
+                    "ui_force_auto_ylim": self.state.force_auto_ylim,
+                    "ui_force_y_min": self.state.force_y_min,
+                    "ui_force_y_max": self.state.force_y_max,
+                    "ui_adc_auto_ylim": self.state.adc_auto_ylim,
+                    "ui_adc_y_min": self.state.adc_y_min,
+                    "ui_adc_y_max": self.state.adc_y_max,
+                    "ui_torque_auto_ylim": self.state.torque_auto_ylim,
+                    "ui_torque_y_min": self.state.torque_y_min,
+                    "ui_torque_y_max": self.state.torque_y_max,
+                    "ui_diag_auto_ylim": self.state.diag_auto_ylim,
+                    "ui_diag_y_min": self.state.diag_y_min,
+                    "ui_diag_y_max": self.state.diag_y_max,
+                    "ui_show_force_plot": self.state.show_force_plot,
+                    "ui_show_adc_plot": self.state.show_adc_plot,
+                    "ui_show_torque_plot": self.state.show_torque_plot,
+                    "ui_show_diag_plot": self.state.show_diag_plot,
+                    "ui_scenario_combo": scenario_id_to_label(self.state.scenario_id),
+                }
+                for tag, value in updates.items():
+                    self._set_ui_value_if_exists(tag, value)
                 # Horizon may or may not exist in legacy configs so we check bounds gracefully via fallback
                 if hasattr(self.state, "mpc_horizon"):
-                    dpg.set_value("ui_mpc_horizon", self.state.mpc_horizon)
+                    self._set_ui_value_if_exists("ui_mpc_horizon", self.state.mpc_horizon)
             self._sync_controller_ui_visibility()
             self._sync_plot_visibility()
             self._update_pid_slider_bounds(self.state.xml_file)
@@ -458,7 +464,12 @@ class UIManager:
         configs = self.state.get_saved_configs()
         if not configs:
             configs = ["default_config"]
+        if not dpg.does_item_exist("ui_config_combo"):
+            return
         dpg.configure_item("ui_config_combo", items=configs)
+        current = dpg.get_value("ui_config_combo")
+        if current not in configs:
+            dpg.set_value("ui_config_combo", configs[0])
 
     def _sync_camera_controls(self):
         if dpg.does_item_exist("ui_camera_mode"):

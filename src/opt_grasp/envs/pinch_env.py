@@ -1,6 +1,6 @@
 import mujoco
 import numpy as np
-import os
+from pathlib import Path
 from opt_grasp.config.settings import DATA_DIR
 from opt_grasp.sensors.models import IdealSensor, ModeledDataSensor
 
@@ -37,13 +37,13 @@ class PinchTaskEnv:
                 
             else:
                 # Dynamically construct the file path based on the input!
-                mat_path = str(DATA_DIR / 'sensors' / f"sensor_{s_type}.mat")
+                mat_path = DATA_DIR / 'sensors' / f"sensor_{s_type}.mat"
                 
                 # A quick safety check to ensure the file actually exists
-                if not os.path.exists(mat_path):
+                if not Path(mat_path).exists():
                     raise FileNotFoundError(f"Missing data file: {mat_path}. Please add it to workspace/data/.")
                 
-                self.sensor_processors[s_name] = ModeledDataSensor(mat_path, channel_idx=channel)
+                self.sensor_processors[s_name] = ModeledDataSensor(str(mat_path), channel_idx=channel)
 
     def reset(self):
         mujoco.mj_resetData(self.model, self.data)
@@ -53,7 +53,7 @@ class PinchTaskEnv:
     def step(self, action=None):
         """
         Applies control, steps physics, and calculates the Information Gain (Fitness).
-        action: array of motor commands [left_j1, left_j2, right_j1, right_j2]
+        action: array-like of actuator commands (length should match model control dimension).
         """
         if action is not None:
             self.data.ctrl[:] = action

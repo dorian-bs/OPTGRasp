@@ -18,6 +18,7 @@ from opt_grasp.interactive.scenarios import (
     infer_gripper_force_sign,
     infer_sensor_force_signs,
 )
+from opt_grasp.interactive.robot_profiles import infer_sensor_layout
 from opt_grasp.interactive.topology import (
     BilateralTopology,
     SingleActuatorTopology,
@@ -66,6 +67,7 @@ class PhysicsThread(threading.Thread):
         self.gripper_force_sign = 1.0
         self.tactile_force_sign = 1.0
         self.sensor_force_signs = {}
+        self.sensor_layout = infer_sensor_layout("", [])
         self._last_xml_rel_path = None
 
     def _detect_actuator_layout(self):
@@ -92,7 +94,7 @@ class PhysicsThread(threading.Thread):
                         break
                 if self.gripper_actuator_idx is None and nu == 1:
                     self.gripper_actuator_idx = 0
-        except Exception:
+        except (AttributeError, TypeError, ValueError, RuntimeError):
             self.lift_actuator_idx = None
             self.gripper_actuator_idx = None
 
@@ -108,7 +110,7 @@ class PhysicsThread(threading.Thread):
             ctrlrange = np.array(self.env.model.actuator_ctrlrange[idx], dtype=np.float64)
             self.lift_ctrl_min = float(ctrlrange[0])
             self.lift_ctrl_max = float(ctrlrange[1])
-        except Exception:
+        except (AttributeError, TypeError, ValueError, IndexError):
             self.lift_ctrl_min = -np.inf
             self.lift_ctrl_max = np.inf
 
@@ -121,7 +123,7 @@ class PhysicsThread(threading.Thread):
         try:
             idx = int(self.lift_actuator_idx)
             curr = float(self.env.data.ctrl[idx])
-        except Exception:
+        except (AttributeError, TypeError, ValueError, IndexError):
             curr = 0.0
 
         self.lift_cmd_state = float(np.clip(curr, self.lift_ctrl_min, self.lift_ctrl_max))
@@ -167,7 +169,7 @@ class PhysicsThread(threading.Thread):
         try:
             ctrlrange = np.array(self.env.model.actuator_ctrlrange[idx], dtype=np.float64)
             cmin, cmax = float(ctrlrange[0]), float(ctrlrange[1])
-        except Exception:
+        except (AttributeError, TypeError, ValueError, IndexError):
             return float(grip_cmd)
 
         with self.state.lock:
@@ -185,7 +187,7 @@ class PhysicsThread(threading.Thread):
             if sensor_block is None:
                 return set()
             return {child.get('name') for child in sensor_block if child.get('name')}
-        except Exception:
+        except (ET.ParseError, OSError, TypeError, ValueError):
             return set()
 
     @staticmethod
@@ -209,22 +211,31 @@ class PhysicsThread(threading.Thread):
             return None
         return float(arr[0])
 
-    @staticmethod
-    def _pick_tactile_pair(obs):
+    def _pick_tactile_pair(self, obs):
+        left_key = self.sensor_layout.tactile_left
+        right_key = self.sensor_layout.tactile_right
+
+        if left_key in obs or right_key in obs:
+            return (left_key if left_key in obs else None), (right_key if right_key in obs else None)
+
         tactile_keys = [k for k in obs.keys() if ("tactile" in k or "touch" in k)]
         if not tactile_keys:
             return None, None
 
-        left_key = next((k for k in tactile_keys if "left" in k), None)
-        right_key = next((k for k in tactile_keys if "right" in k), None)
-
-        if left_key is None:
-            left_key = tactile_keys[0]
-        if right_key is None:
-            remaining = [k for k in tactile_keys if k != left_key]
-            right_key = remaining[0] if remaining else None
-
+        left_key = tactile_keys[0]
+        remaining = [k for k in tactile_keys if k != left_key]
+        right_key = remaining[0] if remaining else None
         return left_key, right_key
+
+    def _compute_side_torque_mean(self, obs, channels):
+        vals = []
+        for channel in channels:
+            scalar = self._torque_scalar(obs, channel)
+            if scalar is None:
+                continue
+            sign = float(self.sensor_force_signs.get(channel, 1.0))
+            vals.append(sign * float(scalar))
+        return float(np.mean(vals)) if vals else 0.0
 
     @staticmethod
     def _sensor_measurement_bounds(active_config):
@@ -261,7 +272,7 @@ class PhysicsThread(threading.Thread):
 
                 mins.append(float(np.min(arr)))
                 maxs.append(float(np.max(arr)))
-            except Exception:
+            except (OSError, TypeError, ValueError, KeyError):
                 continue
 
         if not mins or not maxs:
@@ -299,7 +310,7 @@ class PhysicsThread(threading.Thread):
                     continue
                 mins.append(float(np.min(arr)))
                 maxs.append(float(np.max(arr)))
-            except Exception:
+            except (OSError, TypeError, ValueError, KeyError):
                 continue
 
         if not mins or not maxs:
@@ -324,7 +335,7 @@ class PhysicsThread(threading.Thread):
                 return None
             margin = max(0.1, 0.1 * max_abs)
             return -max_abs - margin, max_abs + margin
-        except Exception:
+        except (AttributeError, TypeError, ValueError):
             return None
 
     def _compute_lift_zero_offset(self):
@@ -342,7 +353,7 @@ class PhysicsThread(threading.Thread):
 
                 if (cmin >= 0.0 and cmax > 0.0) or (cmax <= 0.0 and cmin < 0.0):
                     return 0.5 * (cmin + cmax)
-        except Exception:
+        except (AttributeError, TypeError, ValueError, IndexError):
             pass
         return 0.0
 
@@ -359,22 +370,23 @@ class PhysicsThread(threading.Thread):
         try:
             xml_root = ET.parse(xml_path).getroot()
             has_include = any(child.tag == "include" for child in list(xml_root))
-        except Exception:
+        except (ET.ParseError, OSError, TypeError, ValueError):
             has_include = False
         available_sensors = self._available_sensor_names_from_xml(xml_path)
+        self.sensor_layout = infer_sensor_layout(xml_rel_path, sorted(available_sensors))
         active_config = {k: v for k, v in self.test_config.items() if k in available_sensors}
         xml_rel_lower = str(xml_rel_path).lower()
         if "mujoco_menagerie/robotiq_2f85_v4" in xml_rel_lower:
             for tactile_key in ("tactile_left_tip", "tactile_right_tip"):
                 if tactile_key in active_config:
                     active_config[tactile_key] = {"model": "ideal"}
-        discovered_plot_channels = sorted([
-            s for s in available_sensors
-            if s.startswith("torque_") or s.startswith("tendon_")
-        ])
+        discovered_plot_channels = list(self.sensor_layout.torque_channels)
         for sensor_name in discovered_plot_channels:
             if sensor_name not in active_config:
                 active_config[sensor_name] = {"model": "ideal"}
+        for tactile_name in (self.sensor_layout.tactile_left, self.sensor_layout.tactile_right):
+            if tactile_name and tactile_name in available_sensors and tactile_name not in active_config:
+                active_config[tactile_name] = {"model": "N1_normal", "channel": 0}
         if not active_config:
             active_config = {
                 "tactile_left_tip": {"model": "N1_normal", "channel": 0},
@@ -384,7 +396,7 @@ class PhysicsThread(threading.Thread):
         self.active_sensor_names = list(active_config.keys())
         torque_channels = sorted([
             s for s in self.active_sensor_names
-            if s.startswith("torque_") or s.startswith("tendon_")
+            if s in set(self.sensor_layout.torque_channels)
         ])
         history_maxlen = self.state.plot_data["time"].maxlen if "time" in self.state.plot_data else None
         adc_bounds = self._sensor_measurement_bounds(active_config)
@@ -438,7 +450,7 @@ class PhysicsThread(threading.Thread):
             self.renderer = mujoco.Renderer(self.env.model, height=render_h, width=render_w)
             self.free_camera = mujoco.MjvCamera()
             mujoco.mjv_defaultCamera(self.free_camera)
-        except Exception as e:
+        except (RuntimeError, TypeError, ValueError) as e:
             print("Could not initialize renderer:", e)
             
         self.env.reset()
@@ -748,7 +760,7 @@ class PhysicsThread(threading.Thread):
                 self.state.frame_buffer = flat
                 self.state.frame_ready = True
                 
-        except Exception as e:
+        except (AttributeError, RuntimeError, TypeError, ValueError):
             # Only print occasionally to not flood console
             pass
 
@@ -874,26 +886,8 @@ class PhysicsThread(threading.Thread):
                 self.state.plot_data["adc_left"].append(adc_l)
                 self.state.plot_data["adc_right"].append(adc_r)
                 
-                left_torques = [
-                    self._torque_scalar(obs, "torque_left_j1"),
-                    self._torque_scalar(obs, "torque_left_j2"),
-                ]
-                right_torques = [
-                    self._torque_scalar(obs, "torque_right_j1"),
-                    self._torque_scalar(obs, "torque_right_j2"),
-                ]
-                left_torques = [
-                    (float(self.sensor_force_signs.get("torque_left_j1", 1.0)) * left_torques[0]) if left_torques[0] is not None else None,
-                    (float(self.sensor_force_signs.get("torque_left_j2", 1.0)) * left_torques[1]) if left_torques[1] is not None else None,
-                ]
-                right_torques = [
-                    (float(self.sensor_force_signs.get("torque_right_j1", 1.0)) * right_torques[0]) if right_torques[0] is not None else None,
-                    (float(self.sensor_force_signs.get("torque_right_j2", 1.0)) * right_torques[1]) if right_torques[1] is not None else None,
-                ]
-                left_torques = [v for v in left_torques if v is not None]
-                right_torques = [v for v in right_torques if v is not None]
-                trq_l = float(np.mean(left_torques)) if left_torques else 0.0
-                trq_r = float(np.mean(right_torques)) if right_torques else 0.0
+                trq_l = self._compute_side_torque_mean(obs, self.sensor_layout.torque_left)
+                trq_r = self._compute_side_torque_mean(obs, self.sensor_layout.torque_right)
                 self.state.plot_data["trq_left"].append(trq_l)
                 self.state.plot_data["trq_right"].append(trq_r)
 

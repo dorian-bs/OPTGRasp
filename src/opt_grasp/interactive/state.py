@@ -5,6 +5,7 @@ from pathlib import Path
 from opt_grasp.config.settings import CONTROLLER_CONFIG_DIR
 
 MAX_HISTORY = None
+CONTROLLER_CONFIG_SCHEMA_VERSION = 1
 
 class SharedState:
     def __init__(self):
@@ -20,6 +21,7 @@ class SharedState:
         self.save_name = "default_config"
         self.loaded_configs = ["default_config"]
         self.active_profile = "default_config.json"
+        self.loaded_schema_version = CONTROLLER_CONFIG_SCHEMA_VERSION
         
         # Controller settings
         self.controller_type = "PID"
@@ -120,59 +122,53 @@ class SharedState:
         out_dir.mkdir(parents=True, exist_ok=True)
         return out_dir / ".last_xml.json"
 
+    @staticmethod
+    def _write_json(path: Path, payload: dict):
+        try:
+            with open(path, 'w') as f:
+                json.dump(payload, f, indent=2)
+            return True
+        except OSError:
+            return False
+
+    @staticmethod
+    def _read_json_field(path: Path, field: str):
+        if not path.exists():
+            return None
+        try:
+            with open(path, 'r') as f:
+                data = json.load(f)
+        except (OSError, json.JSONDecodeError, TypeError):
+            return None
+        value = data.get(field)
+        if isinstance(value, str) and value:
+            return value
+        return None
+
     def _set_last_used_profile(self, profile_name):
         if not profile_name:
             return
         name = profile_name if profile_name.endswith('.json') else f"{profile_name}.json"
         self.active_profile = name
-        try:
-            with open(self._last_profile_path(), 'w') as f:
-                json.dump({"last_profile": name}, f, indent=2)
-        except Exception:
-            pass
+        self._write_json(self._last_profile_path(), {"last_profile": name})
 
     def set_last_used_xml(self, xml_rel_path):
         if not xml_rel_path:
             return
-        try:
-            with open(self._last_xml_path(), 'w') as f:
-                json.dump({"last_xml": str(xml_rel_path)}, f, indent=2)
-        except Exception:
-            pass
+        self._write_json(self._last_xml_path(), {"last_xml": str(xml_rel_path)})
 
     @classmethod
     def get_last_used_profile(cls):
-        path = cls._last_profile_path()
-        if not path.exists():
-            return None
-        try:
-            with open(path, 'r') as f:
-                data = json.load(f)
-            profile = data.get("last_profile")
-            if isinstance(profile, str) and profile:
-                return profile
-        except Exception:
-            return None
-        return None
+        return cls._read_json_field(cls._last_profile_path(), "last_profile")
 
     @classmethod
     def get_last_used_xml(cls):
-        path = cls._last_xml_path()
-        if not path.exists():
-            return None
-        try:
-            with open(path, 'r') as f:
-                data = json.load(f)
-            xml_rel_path = data.get("last_xml")
-            if isinstance(xml_rel_path, str) and xml_rel_path:
-                return xml_rel_path
-        except Exception:
-            return None
-        return None
+        return cls._read_json_field(cls._last_xml_path(), "last_xml")
 
     def save_controller(self):
         with self.lock:
             data = {
+                "schema_version": CONTROLLER_CONFIG_SCHEMA_VERSION,
                 "controller_type": self.controller_type,
                 "control_mode": self.control_mode,
                 "target_force": self.target_force,
@@ -238,6 +234,7 @@ class SharedState:
             data = json.load(f)
             
         with self.lock:
+            self.loaded_schema_version = int(data.get("schema_version", 0) or 0)
             self.controller_type = data.get("controller_type", "PID")
             self.control_mode = data.get("control_mode", "Force")
             self.target_force = data.get("target_force", 1.5)

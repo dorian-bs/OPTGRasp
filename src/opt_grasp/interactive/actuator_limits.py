@@ -1,10 +1,9 @@
 from __future__ import annotations
 
 import xml.etree.ElementTree as ET
-from pathlib import Path
 from typing import Dict, Iterable, Optional, Tuple
 
-from opt_grasp.config.settings import ASSETS_DIR
+from opt_grasp.interactive.xml_utils import parse_xml_root, read_custom_numerics
 
 
 def _parse_ctrlrange(ctrlrange: str) -> Optional[Tuple[float, float]]:
@@ -16,7 +15,7 @@ def _parse_ctrlrange(ctrlrange: str) -> Optional[Tuple[float, float]]:
     try:
         lo = float(parts[0])
         hi = float(parts[1])
-    except Exception:
+    except (TypeError, ValueError):
         return None
     if hi < lo:
         lo, hi = hi, lo
@@ -33,13 +32,8 @@ def infer_position_actuator_ctrlrange(
     actuator_tokens: Iterable[str],
     joint_tokens: Iterable[str],
 ) -> Optional[Tuple[float, float]]:
-    xml_path = Path(ASSETS_DIR) / str(xml_rel_path)
-    if not xml_path.exists():
-        return None
-
-    try:
-        root = ET.parse(str(xml_path)).getroot()
-    except Exception:
+    root = parse_xml_root(xml_rel_path)
+    if root is None:
         return None
 
     actuator_block = root.find("actuator")
@@ -78,25 +72,6 @@ def infer_lift_target_bounds(xml_rel_path: str, default_bounds=(-0.15, 0.10)) ->
     return float(ctrl[0]), float(ctrl[1])
 
 
-def _read_custom_numeric(root, key: str) -> Optional[float]:
-    custom_block = root.find("custom")
-    if custom_block is None:
-        return None
-    k = str(key).strip().lower()
-    for numeric in custom_block.findall("numeric"):
-        name = str(numeric.get("name") or "").strip().lower()
-        if name != k:
-            continue
-        data = str(numeric.get("data") or "").strip().split()
-        if not data:
-            continue
-        try:
-            return float(data[0])
-        except Exception:
-            return None
-    return None
-
-
 def infer_pid_gain_bounds(xml_rel_path: str) -> Dict[str, Tuple[float, float]]:
     """
     Returns setup-aware PID slider ranges with optional XML custom overrides.
@@ -132,18 +107,14 @@ def infer_pid_gain_bounds(xml_rel_path: str) -> Dict[str, Tuple[float, float]]:
             "kd": (0.0, 0.08),
         }
 
-    xml_path = Path(ASSETS_DIR) / str(xml_rel_path)
-    if not xml_path.exists():
+    root = parse_xml_root(xml_rel_path)
+    if root is None:
         return bounds
 
-    try:
-        root = ET.parse(str(xml_path)).getroot()
-    except Exception:
-        return bounds
-
+    custom_numeric = read_custom_numerics(root)
     for gain_key in ("kp", "ki", "kd"):
-        lo = _read_custom_numeric(root, f"pid_{gain_key}_min")
-        hi = _read_custom_numeric(root, f"pid_{gain_key}_max")
+        lo = custom_numeric.get(f"pid_{gain_key}_min")
+        hi = custom_numeric.get(f"pid_{gain_key}_max")
         def_lo, def_hi = bounds[gain_key]
         lo = def_lo if lo is None else float(lo)
         hi = def_hi if hi is None else float(hi)

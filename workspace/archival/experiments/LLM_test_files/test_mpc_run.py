@@ -34,7 +34,7 @@ keyframes = np.array([
     [8.5,   0.00,  0.0,  0.0,  0.0,  0.0],
 ])
 
-xml_string = generate_active_xml(f'{ASSETS_DIR}/pincer/lifting_pincer.xml', list(TEST_CONFIG.keys()))
+xml_string = generate_active_xml(f'{ASSETS_DIR}/pincer/pincer_lifting.xml', list(TEST_CONFIG.keys()))
 env = PinchTaskEnv(xml_string, TEST_CONFIG)
 
 runner = TaskRunner(env=env, tf_times=keyframes[:, 0], tf_actions=keyframes[:, 1:], 

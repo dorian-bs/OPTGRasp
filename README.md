@@ -50,6 +50,30 @@ Run from repository root.
 - Basic UI conditionally shows force vs position targets and PID vs MPC parameter groups.
 - In `manual_hold`, `Lift Height = 0` aligns tactile sites to cube-center height.
 
+## New modular framework conventions
+
+The interactive stack now uses centralized profile/metadata resolution for robot-specific defaults:
+
+- `src/opt_grasp/interactive/robot_profiles.py`
+	- XML → default camera
+	- XML → default scenario
+	- XML → default controller preset
+	- XML/profile → sensor naming token rules (tactile/torque + left/right aliases)
+- `src/opt_grasp/interactive/xml_utils.py`
+	- shared XML parse helpers (`<custom><numeric .../>` extraction)
+
+### Canonical pincer XML names
+
+Use these active asset paths:
+
+- `pincer/pincer_hanging.xml`
+- `pincer/pincer_balanced.xml`
+- `pincer/pincer_lifting.xml`
+
+### Canonical pincer controller preset
+
+- `src/opt_grasp/config/controller/pincer_balanced_diagnostics.json`
+
 ## Robot topology integration
 
 The interactive controller now resolves gripper topology per robot model (bilateral multi-joint or single gripper actuator).
@@ -79,4 +103,5 @@ For custom XML robots, optional `<custom><numeric .../></custom>` tags can overr
 
 - Centralized paths in `src/opt_grasp/config/settings.py`.
 - Controller profiles in `src/opt_grasp/config/controller/*.json`.
+- Robot/profile mapping and sensor token rules in `src/opt_grasp/interactive/robot_profiles.py`.
 - Use `mjpython` if required by your local MuJoCo/OpenGL setup.

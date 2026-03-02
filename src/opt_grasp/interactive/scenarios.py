@@ -2,11 +2,16 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import Dict, Iterable, List, Optional, Sequence
-import xml.etree.ElementTree as ET
+import re
 
 import numpy as np
 
-from opt_grasp.config.settings import ASSETS_DIR
+from opt_grasp.interactive.robot_profiles import (
+    default_camera_for_xml as profile_default_camera_for_xml,
+    default_scenario_for_xml as profile_default_scenario_for_xml,
+    infer_binding_spec,
+)
+from opt_grasp.interactive.xml_utils import parse_xml_root, read_custom_numerics
 
 
 @dataclass(frozen=True)
@@ -141,66 +146,19 @@ def scenario_label_to_id(label: str) -> str:
 
 
 def default_scenario_for_xml(xml_rel_path: str) -> str:
-    xml_lower = str(xml_rel_path or "").lower()
-    if "lifting" in xml_lower:
-        return "bench_lift"
-    return "manual_hold"
+    return profile_default_scenario_for_xml(xml_rel_path)
 
 
 def default_camera_for_xml(xml_rel_path: str) -> Dict[str, object]:
-    xml_lower = str(xml_rel_path or "").lower()
-
-    if "pincer/hanging_reversed_pincer.xml" in xml_lower:
-        return {
-            "azimuth": -90.0,
-            "elevation": -8.0,
-            "distance": 0.72,
-            "lookat": [0.0, 0.0, 0.12],
-        }
-    if "pincer/lifting_pincer.xml" in xml_lower:
-        return {
-            "azimuth": -90.0,
-            "elevation": -22.0,
-            "distance": 0.58,
-            "lookat": [0.0, 0.03, 0.14],
-        }
-    if "pincer/balanced_pincer.xml" in xml_lower:
-        return {
-            "azimuth": -90.0,
-            "elevation": -20.0,
-            "distance": 0.56,
-            "lookat": [0.0, 0.02, 0.12],
-        }
-    if "pincer" in xml_lower:
-        return {
-            "azimuth": -90.0,
-            "elevation": -18.0,
-            "distance": 0.60,
-            "lookat": [0.0, 0.02, 0.12],
-        }
-
-    return {
-        "azimuth": -90.0,
-        "elevation": -18.0,
-        "distance": 0.60,
-        "lookat": [0.0, 0.0, 0.10],
-    }
+    return profile_default_camera_for_xml(xml_rel_path)
 
 
 def infer_robot_binding(xml_rel_path: str, nu: int) -> Optional[RobotBinding]:
-    xml_lower = str(xml_rel_path or "").lower()
-    if "pincer" in xml_lower and nu >= 5:
-        return ROBOT_BINDINGS["pincer_5d"]
-    if nu >= 5:
+    spec = infer_binding_spec(xml_rel_path=xml_rel_path, nu=nu)
+    if spec is not None:
         return RobotBinding(
-            binding_id="generic_5d",
-            channel_to_index={
-                "lift": 0,
-                "left_j1": 1,
-                "left_j2": 2,
-                "right_j1": 3,
-                "right_j2": 4,
-            },
+            binding_id=str(spec.binding_id),
+            channel_to_index=dict(spec.channel_to_index),
         )
     return None
 
@@ -212,27 +170,15 @@ def infer_gripper_force_sign(xml_rel_path: str) -> float:
     +1.0 means default polarity.
     -1.0 means inverted polarity (e.g., reversed hanging kinematics).
     """
-    xml_path = ASSETS_DIR / str(xml_rel_path)
-
-    try:
-        root = ET.parse(str(xml_path)).getroot()
-    except Exception:
+    root = parse_xml_root(xml_rel_path)
+    if root is None:
         return 1.0
 
-    custom_block = root.find("custom")
-    if custom_block is not None:
-        for numeric in custom_block.findall("numeric"):
-            name = str(numeric.get("name") or "").strip().lower()
-            if name not in {"gripper_force_sign", "force_control_sign", "force_sign"}:
-                continue
-            data = str(numeric.get("data") or "").strip().split()
-            if not data:
-                continue
-            try:
-                val = float(data[0])
-                return -1.0 if val < 0.0 else 1.0
-            except Exception:
-                continue
+    numeric_values = read_custom_numerics(root)
+    for key in ("gripper_force_sign", "force_control_sign", "force_sign"):
+        if key in numeric_values:
+            val = float(numeric_values[key])
+            return -1.0 if val < 0.0 else 1.0
 
     distal_z_dirs = []
     for geom_name in ("left_dist_geom", "right_dist_geom"):
@@ -248,7 +194,7 @@ def infer_gripper_force_sign(xml_rel_path: str) -> float:
             dz = z1 - z0
             if abs(dz) > 1e-9:
                 distal_z_dirs.append(np.sign(dz))
-        except Exception:
+        except (TypeError, ValueError):
             continue
 
     if distal_z_dirs:
@@ -278,33 +224,23 @@ def infer_sensor_force_signs(
     def _sgn(v):
         return -1.0 if float(v) < 0.0 else 1.0
 
-    xml_path = ASSETS_DIR / str(xml_rel_path)
+    def _normalized_sensor_key(name: str) -> str:
+        return re.sub(r"[^a-z0-9]+", "_", str(name).strip().lower()).strip("_")
+
     sign_map: Dict[str, float] = {}
 
     for name in sensor_names:
         sign_map[str(name)] = float(default_sign)
 
-    try:
-        root = ET.parse(str(xml_path)).getroot()
-    except Exception:
+    root = parse_xml_root(xml_rel_path)
+    if root is None:
         sign_map["__tactile__"] = float(default_sign)
         return sign_map
 
-    custom_block = root.find("custom")
-    if custom_block is None:
+    numeric_values = read_custom_numerics(root)
+    if not numeric_values:
         sign_map["__tactile__"] = float(default_sign)
         return sign_map
-
-    numeric_values = {}
-    for numeric in custom_block.findall("numeric"):
-        key = str(numeric.get("name") or "").strip().lower()
-        data = str(numeric.get("data") or "").strip().split()
-        if not key or not data:
-            continue
-        try:
-            numeric_values[key] = float(data[0])
-        except Exception:
-            continue
 
     global_sign = _sgn(numeric_values.get("sensor_force_sign", numeric_values.get("force_sensor_sign", default_sign)))
     tactile_sign = _sgn(numeric_values.get("tactile_force_sign", numeric_values.get("touch_force_sign", global_sign)))
@@ -313,6 +249,7 @@ def infer_sensor_force_signs(
 
     for name in list(sign_map.keys()):
         lname = str(name).lower()
+        normalized_name = _normalized_sensor_key(name)
         base_sign = global_sign
         if ("tactile" in lname) or ("touch" in lname):
             base_sign = tactile_sign
@@ -323,8 +260,11 @@ def infer_sensor_force_signs(
         sign_map[name] = float(base_sign)
 
         channel_key = f"sensor_sign_{lname}"
+        normalized_channel_key = f"sensor_sign_{normalized_name}"
         if channel_key in numeric_values:
             sign_map[name] = _sgn(numeric_values[channel_key])
+        elif normalized_channel_key in numeric_values:
+            sign_map[name] = _sgn(numeric_values[normalized_channel_key])
 
     sign_map["__tactile__"] = float(tactile_sign)
     return sign_map

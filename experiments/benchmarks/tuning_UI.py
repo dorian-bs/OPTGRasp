@@ -7,7 +7,7 @@ from opt_grasp.interactive.actuator_limits import infer_lift_target_bounds, infe
 from opt_grasp.config.settings import ASSETS_DIR
 
 XML_PROFILE_MAP = {
-    "pincer/balanced_pincer.xml": "balanced_diagnostics_config.json",
+    "pincer/pincer_balanced.xml": "pincer_balanced_diagnostics.json",
 }
 
 def discover_xmls():
@@ -28,15 +28,15 @@ def discover_xmls():
     # Sort with preferred pincer models on top if present
     xmls.sort()
     preferred = [
-        'pincer/hanging_reversed_pincer.xml',
-        'pincer/balanced_pincer.xml',
-        'pincer/lifting_pincer.xml',
+        'pincer/pincer_hanging.xml',
+        'pincer/pincer_balanced.xml',
+        'pincer/pincer_lifting.xml',
     ]
     for candidate in reversed(preferred):
         if candidate in xmls:
             xmls.insert(0, xmls.pop(xmls.index(candidate)))
         
-    return xmls if xmls else ["pincer/lifting_pincer.xml"]
+    return xmls if xmls else ["pincer/pincer_lifting.xml"]
 
 
 def main():
