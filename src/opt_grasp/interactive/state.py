@@ -43,6 +43,16 @@ class SharedState:
         self.render_h = 400
         self.frame_buffer = None
         self.frame_ready = False
+
+        # Camera settings for MuJoCo preview
+        self.camera_mode = "auto"
+        self.camera_id = 0
+        self.camera_azimuth = 90.0
+        self.camera_elevation = -15.0
+        self.camera_distance = 0.5
+        self.camera_lookat_x = 0.0
+        self.camera_lookat_y = 0.0
+        self.camera_lookat_z = 0.05
         
         # Live Plot Buffers
         self.plot_data = {

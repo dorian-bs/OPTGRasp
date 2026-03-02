@@ -15,7 +15,7 @@ SHOW_VIEWER = True
 USE_MPC = True
 
 # Set a filename (e.g. "default_config.json") to load a saved controller. Set to None to use MANUAL_GAINS/Optuna
-LOAD_SAVED_CONTROLLER = None
+LOAD_SAVED_CONTROLLER = "default_config1.json"
 
 # Mode toggle: "optimize" (runs Optuna to find best tuning) or "manual"
 PID_MODE = "manual" 

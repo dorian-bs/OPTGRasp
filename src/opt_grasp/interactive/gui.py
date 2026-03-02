@@ -85,6 +85,25 @@ class UIManager:
                     
                     # MuJoCo Render goes here
                     dpg.add_image(self.tex_tag, width=400, height=400)
+
+                    dpg.add_spacer(height=6)
+                    dpg.add_text("CAMERA")
+                    dpg.add_combo(["auto", "free", "fixed"], default_value="auto", label="Mode",
+                                  callback=self._set_var, user_data="camera_mode", width=200)
+                    dpg.add_slider_int(label="Fixed Camera ID", default_value=0, min_value=0, max_value=32,
+                                       callback=self._set_var, user_data="camera_id", width=250)
+                    dpg.add_slider_float(label="Azimuth", default_value=90.0, min_value=-180.0, max_value=180.0,
+                                         callback=self._set_var, user_data="camera_azimuth", width=250)
+                    dpg.add_slider_float(label="Elevation", default_value=-15.0, min_value=-89.0, max_value=89.0,
+                                         callback=self._set_var, user_data="camera_elevation", width=250)
+                    dpg.add_slider_float(label="Distance", default_value=0.5, min_value=0.05, max_value=3.0,
+                                         callback=self._set_var, user_data="camera_distance", width=250)
+                    dpg.add_slider_float(label="LookAt X", default_value=0.0, min_value=-1.0, max_value=1.0,
+                                         callback=self._set_var, user_data="camera_lookat_x", width=250)
+                    dpg.add_slider_float(label="LookAt Y", default_value=0.0, min_value=-1.0, max_value=1.0,
+                                         callback=self._set_var, user_data="camera_lookat_y", width=250)
+                    dpg.add_slider_float(label="LookAt Z", default_value=0.05, min_value=-1.0, max_value=1.0,
+                                         callback=self._set_var, user_data="camera_lookat_z", width=250)
                     
                     dpg.add_spacer(height=5*2)
                     

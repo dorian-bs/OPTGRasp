@@ -1,58 +1,71 @@
 # Manipulator Sensor Optimization
 
-MuJoCo-based tactile sensing and grasp-control experiments for a pincer manipulator.
+MuJoCo-based university project on tactile sensing and grasp control for a two-finger pincer manipulator.
 
-## Quick start
+## Project goal
 
-1. Create/activate a Python environment.
-2. Install dependencies:
+- Build a simulation pipeline that links contact force, sensor response, and control performance.
+- Compare force-control strategies (PID and MPC) on a lifting task.
+- Validate sensor models against empirical `.mat` datasets.
+
+## Quick setup
 
 ```bash
+python -m venv .venv
+source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-3. Run a benchmark:
+## How to run the experiments/tests
 
-```bash
-cd experiments/benchmarks
-mjpython ctrl_bench_lift.py
-```
+Run commands from the repository root.
 
-4. Run a validation script:
+### Benchmarks (control performance)
 
-```bash
-cd experiments/validation
-python ramp_sensor_validation.py
-```
+- `experiments/benchmarks/pos_bench_lift.py`  
+	Baseline lift trajectory with position control only (no force feedback).  
+	Output: `workspace/plots/benchmarks/pos_states_bench_lift.png`
 
-## Project layout
+- `experiments/benchmarks/ctrl_bench_lift.py`  
+	Main benchmark with tactile force feedback and PID/MPC control during pinch/lift window.  
+	Can load saved controller profiles (`LOAD_SAVED_CONTROLLER`) from `src/opt_grasp/config/controller/`.  
+	Output: benchmark and controller-component plots in `workspace/plots/benchmarks/`.
 
-- `src/opt_grasp/`: package source code (controllers, envs, learning, utils, interactive UI)
-- `experiments/`: runnable benchmark and validation scripts
-- `workspace/assets/`: MuJoCo XMLs, robot assets, menagerie data
-- `workspace/data/`: empirical sensor `.mat` files
-- `workspace/plots/`: generated plots (`benchmarks/`, `validations/`, `comparisons/`)
-- `workspace/archival/`: legacy experiments and scripts
-- `src/opt_grasp/config/controller/`: saved controller profiles used by interactive UI and benchmark loader
+- `experiments/benchmarks/interactive_tuning.py`  
+	Interactive tuning interface (DearPyGui) to adjust gains/targets and save controller JSON profiles.  
+	Intended for fast qualitative tuning before running reproducible scripted benchmarks.
 
-## Path conventions
+### Validation tests (sensor-model fidelity)
 
-All runtime paths are centralized in `src/opt_grasp/config/settings.py`.
+- `experiments/validation/ramp_sensor_validation.py`  
+	Applies a deterministic ramp/hold force command in simulation and checks modeled ADC response.  
+	Output: `workspace/plots/validations/ramp_validation_<sensor>.png`
 
-- `ASSETS_DIR -> workspace/assets`
-- `DATA_DIR -> workspace/data`
-- `PLOTS_DIR -> workspace/plots`
-- `CONTROLLER_CONFIG_DIR -> src/opt_grasp/config/controller`
+- `experiments/validation/empirical_sensor_validation.py`  
+	Replays empirical force traces from dataset and compares simulated force/ADC against recorded measurements.  
+	Output: `workspace/plots/validations/empirical_validation_<sensor>.png`
 
-If you move files/folders again, update `settings.py` rather than hardcoding paths in experiments.
+- `experiments/validation/compare_reg_method.py`  
+	Compares regression choices (polynomial, spline, interpolation, isotonic) for sensor modeling, including CV-based polynomial degree selection.  
+	Output: interactive HTML comparison in `workspace/plots/`.
 
-## Controller profiles
+## Recommended execution order
 
-- Interactive UI save/load uses `src/opt_grasp/config/controller/*.json`.
-- `ctrl_bench_lift.py` can load the same JSON profiles via `LOAD_SAVED_CONTROLLER`.
-- MPC NN cache/weights are also saved near controller configs when tuning is enabled.
+1. Run sensor validations (`ramp` then `empirical`) to verify model quality.
+2. Optionally use `interactive_tuning.py` to tune and save PID/MPC profiles.
+3. Run `ctrl_bench_lift.py` for final controlled lifting benchmark.
+4. Use `pos_bench_lift.py` as a no-feedback baseline for comparison.
 
-## Notes
+## Repository structure (high-level)
 
-- `requirements.txt` is the recommended install source for experiments.
-- `pyproject.toml` contains package metadata and runtime dependencies for `opt_grasp`.
+- `src/opt_grasp/`: controllers, environments, sensor models, plotting, interactive UI.
+- `experiments/`: runnable benchmark and validation scripts.
+- `workspace/assets/`: MuJoCo XMLs and robot assets.
+- `workspace/data/`: empirical sensor datasets (`.mat`).
+- `workspace/plots/`: generated figures and HTML comparisons.
+
+## Path management and reproducibility
+
+- Runtime paths are centralized in `src/opt_grasp/config/settings.py` (`ASSETS_DIR`, `DATA_DIR`, `PLOTS_DIR`).
+- Controller profiles are stored in `src/opt_grasp/config/controller/*.json` and reused by interactive + scripted runs.
+- For visual MuJoCo runs, use `mjpython` when needed by local MuJoCo/OpenGL setup.

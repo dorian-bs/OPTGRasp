@@ -19,6 +19,7 @@ class PhysicsThread(threading.Thread):
         
         self.env = None
         self.renderer = None
+        self.free_camera = None
         self.base_action = None
         
         self.ctrl_left = None
@@ -59,6 +60,8 @@ class PhysicsThread(threading.Thread):
             
         try:
             self.renderer = mujoco.Renderer(self.env.model, height=render_h, width=render_w)
+            self.free_camera = mujoco.MjvCamera()
+            mujoco.mjv_defaultCamera(self.free_camera)
         except Exception as e:
             print("Could not initialize renderer:", e)
             
@@ -115,20 +118,39 @@ class PhysicsThread(threading.Thread):
     def capture_frame(self):
         if self.renderer is None: return
         try:
-            # Find a camera index: 0 if available, else -1 for free camera
-            cam_id = -1
-            
-            # Position the free camera somewhere nice if there's no fixed cam
-            if self.env.model.ncam == 0:
-                self.renderer.update_scene(self.env.data, camera=-1)
-                # Tweak free camera lookat/distance to look at the center
-                self.renderer.scene.camera[0].lookat[:] = [0.0, 0.0, 0.05]
-                self.renderer.scene.camera[0].distance = 0.5
-                self.renderer.scene.camera[0].elevation = -15.0
-                self.renderer.scene.camera[0].azimuth = 90.0
+            with self.state.lock:
+                camera_mode = getattr(self.state, "camera_mode", "auto")
+                camera_id = int(getattr(self.state, "camera_id", 0))
+                azimuth = float(getattr(self.state, "camera_azimuth", 90.0))
+                elevation = float(getattr(self.state, "camera_elevation", -15.0))
+                distance = float(getattr(self.state, "camera_distance", 0.5))
+                lookat_x = float(getattr(self.state, "camera_lookat_x", 0.0))
+                lookat_y = float(getattr(self.state, "camera_lookat_y", 0.0))
+                lookat_z = float(getattr(self.state, "camera_lookat_z", 0.05))
+
+            if self.free_camera is None:
+                self.free_camera = mujoco.MjvCamera()
+                mujoco.mjv_defaultCamera(self.free_camera)
+
+            self.free_camera.azimuth = azimuth
+            self.free_camera.elevation = elevation
+            self.free_camera.distance = max(0.01, distance)
+            self.free_camera.lookat[:] = np.array([lookat_x, lookat_y, lookat_z], dtype=np.float64)
+
+            use_fixed = False
+            if camera_mode == "fixed":
+                use_fixed = self.env.model.ncam > 0
+            elif camera_mode == "free":
+                use_fixed = False
             else:
-                cam_id = 0
+                use_fixed = self.env.model.ncam > 0
+
+            if use_fixed:
+                max_cam = max(0, self.env.model.ncam - 1)
+                cam_id = int(np.clip(camera_id, 0, max_cam))
                 self.renderer.update_scene(self.env.data, camera=cam_id)
+            else:
+                self.renderer.update_scene(self.env.data, camera=self.free_camera)
                 
             pixels = self.renderer.render() # (H, W, 3) uint8
             
