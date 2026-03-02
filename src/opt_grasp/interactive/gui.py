@@ -87,68 +87,53 @@ class UIManager:
                     dpg.add_image(self.tex_tag, width=400, height=400)
 
                     dpg.add_spacer(height=6)
-                    dpg.add_text("CAMERA")
-                    dpg.add_combo(["auto", "free", "fixed"], default_value="auto", label="Mode",
-                                  callback=self._set_var, user_data="camera_mode", width=200)
-                    dpg.add_slider_int(label="Fixed Camera ID", default_value=0, min_value=0, max_value=32,
-                                       callback=self._set_var, user_data="camera_id", width=250)
-                    dpg.add_slider_float(label="Azimuth", default_value=90.0, min_value=-180.0, max_value=180.0,
-                                         callback=self._set_var, user_data="camera_azimuth", width=250)
-                    dpg.add_slider_float(label="Elevation", default_value=-15.0, min_value=-89.0, max_value=89.0,
-                                         callback=self._set_var, user_data="camera_elevation", width=250)
-                    dpg.add_slider_float(label="Distance", default_value=0.5, min_value=0.05, max_value=3.0,
-                                         callback=self._set_var, user_data="camera_distance", width=250)
-                    dpg.add_slider_float(label="LookAt X", default_value=0.0, min_value=-1.0, max_value=1.0,
-                                         callback=self._set_var, user_data="camera_lookat_x", width=250)
-                    dpg.add_slider_float(label="LookAt Y", default_value=0.0, min_value=-1.0, max_value=1.0,
-                                         callback=self._set_var, user_data="camera_lookat_y", width=250)
-                    dpg.add_slider_float(label="LookAt Z", default_value=0.05, min_value=-1.0, max_value=1.0,
-                                         callback=self._set_var, user_data="camera_lookat_z", width=250)
-                    
-                    dpg.add_spacer(height=5*2)
-                    
-                    dpg.add_text("ENVIRONMENT STATE")
-                    dpg.add_separator()
-                    
-                    # XML File Picker from Assets
-                    dpg.add_combo(self.available_xmls, default_value=self.state.xml_file, 
-                                  label="XML Map", callback=self._set_var, user_data="xml_file", width=250)
-                                  
-                    with dpg.group(horizontal=True):
-                        dpg.add_button(label="Pause Sim", callback=self._toggle_mode)
-                        dpg.add_button(label="Reset Env", callback=self._trigger_reset)
-                    
-                    dpg.add_spacer(height=5*2)
-                    dpg.add_separator()
-                    
-                    # LOAD / SAVE Controller Profiles
-                    dpg.add_text("CONTROLLER IO")
-                    with dpg.group(horizontal=True):
-                        dpg.add_input_text(default_value="default_config", width=150, 
-                                           callback=self._set_var, user_data="save_name")
-                        dpg.add_button(label="Save", callback=self._save_controller)
-                    
-                    saved_configs = self.state.get_saved_configs()
-                    if not saved_configs: 
-                        saved_configs = ["default_config"]
-                    dpg.add_combo(saved_configs, default_value=saved_configs[0], label="Load Profile", 
-                                  callback=self._load_controller, width=200, tag="ui_config_combo")
 
-                    dpg.add_spacer(height=5*2)
-                    dpg.add_separator()
-                    dpg.add_text("TUNING OBJECTIVE")
-                    dpg.add_slider_float(label="Target Force (N)", default_value=1.5, min_value=0.0, max_value=5.0, 
-                                         callback=self._set_var, user_data="target_force", width=250, tag="ui_target_force")
-                    
-                    dpg.add_spacer(height=5*2)
-                    
-                    # Controller Switcher
-                    dpg.add_text("CONTROLLER CONFIG")
-                    dpg.add_separator()
-                    dpg.add_combo(["PID", "MPC"], default_value="PID", label="Type", 
-                                  callback=self._set_var, user_data="controller_type", width=200, tag="ui_controller_type")
+                    with dpg.group(horizontal=True):
+                        dpg.add_button(label="Pause Sim", callback=self._toggle_mode, width=190)
+                        dpg.add_button(label="Reset Env", callback=self._trigger_reset, width=190)
 
-                    dpg.add_spacer(height=5*1)
+                    dpg.add_spacer(height=4)
+
+                    with dpg.collapsing_header(label="Environment", default_open=True):
+                        dpg.add_combo(self.available_xmls, default_value=self.state.xml_file,
+                                      label="XML Map", callback=self._set_var, user_data="xml_file", width=250)
+
+                    with dpg.collapsing_header(label="Camera", default_open=False):
+                        dpg.add_combo(["auto", "free", "fixed"], default_value="auto", label="Mode",
+                                      callback=self._set_var, user_data="camera_mode", width=200)
+                        dpg.add_slider_int(label="Fixed Camera ID", default_value=0, min_value=0, max_value=32,
+                                           callback=self._set_var, user_data="camera_id", width=250)
+                        dpg.add_slider_float(label="Azimuth", default_value=90.0, min_value=-180.0, max_value=180.0,
+                                             callback=self._set_var, user_data="camera_azimuth", width=250)
+                        dpg.add_slider_float(label="Elevation", default_value=-15.0, min_value=-89.0, max_value=89.0,
+                                             callback=self._set_var, user_data="camera_elevation", width=250)
+                        dpg.add_slider_float(label="Distance", default_value=0.5, min_value=0.05, max_value=3.0,
+                                             callback=self._set_var, user_data="camera_distance", width=250)
+                        dpg.add_slider_float(label="LookAt X", default_value=0.0, min_value=-1.0, max_value=1.0,
+                                             callback=self._set_var, user_data="camera_lookat_x", width=250)
+                        dpg.add_slider_float(label="LookAt Y", default_value=0.0, min_value=-1.0, max_value=1.0,
+                                             callback=self._set_var, user_data="camera_lookat_y", width=250)
+                        dpg.add_slider_float(label="LookAt Z", default_value=0.05, min_value=-1.0, max_value=1.0,
+                                             callback=self._set_var, user_data="camera_lookat_z", width=250)
+
+                    with dpg.collapsing_header(label="Controller Profiles", default_open=False):
+                        with dpg.group(horizontal=True):
+                            dpg.add_input_text(default_value="default_config", width=150,
+                                               callback=self._set_var, user_data="save_name")
+                            dpg.add_button(label="Save", callback=self._save_controller)
+
+                        saved_configs = self.state.get_saved_configs()
+                        if not saved_configs:
+                            saved_configs = ["default_config"]
+                        dpg.add_combo(saved_configs, default_value=saved_configs[0], label="Load Profile",
+                                      callback=self._load_controller, width=200, tag="ui_config_combo")
+
+                    with dpg.collapsing_header(label="Controller Setup", default_open=True):
+                        dpg.add_slider_float(label="Target Force (N)", default_value=1.5, min_value=0.0, max_value=5.0,
+                                             callback=self._set_var, user_data="target_force", width=250, tag="ui_target_force")
+                        dpg.add_combo(["PID", "MPC"], default_value="PID", label="Type",
+                                      callback=self._set_var, user_data="controller_type", width=200, tag="ui_controller_type")
+
                     with dpg.collapsing_header(label="PID Gains", default_open=True):
                         dpg.add_slider_float(label="Kp", default_value=0.0005, min_value=0.0, max_value=0.01, 
                                              format="%.5f", callback=self._set_var, user_data="pid_kp", width=250, tag="ui_pid_kp")
