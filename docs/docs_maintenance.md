@@ -1,0 +1,56 @@
+# Docs Maintenance
+
+## Documentation Contract
+
+This docs set is modular by design. Keep each file focused:
+
+- `quickstart.md`: install, run commands, quality gates
+- `architecture.md`: runtime/module ownership
+- `controllers.md`: PID/MPC behavior and controller knobs
+- `configuration.md`: scenarios, profiles, schema, XML overrides
+
+## Editing Rules
+
+1. Update only affected topic files
+2. Avoid duplicate explanations across files
+3. Keep commands copy-pasteable from repository root
+4. Prefer behavior statements verified from source code
+5. Keep section names stable to reduce link churn
+
+## Required Updates by Change Type
+
+### Command or script changed
+
+- Update `quickstart.md`
+
+### Runtime flow/module ownership changed
+
+- Update `architecture.md`
+
+### Controller logic or knobs changed
+
+- Update `controllers.md`
+- If persisted fields changed, update `configuration.md`
+
+### Scenario/profile/schema/XML override changed
+
+- Update `configuration.md`
+
+## Minimal Review Checklist
+
+Before merging doc updates:
+
+- Links between docs files resolve
+- Commands are valid for current repo layout
+- New persisted fields are documented
+- No stale references to removed modules/scripts
+
+## Optional Structure Growth
+
+If docs become large, add subfolders:
+
+- `docs/runtime/`
+- `docs/control/`
+- `docs/config/`
+
+and keep `docs/README.md` as the only top-level index.

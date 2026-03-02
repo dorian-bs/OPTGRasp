@@ -2,6 +2,16 @@
 
 MuJoCo-based framework for tactile sensing and grasp control on pincer-like manipulators.
 
+## Documentation
+
+[![Docs Index](https://img.shields.io/badge/docs-index-blue)](docs/README.md)
+[![Quickstart](https://img.shields.io/badge/docs-quickstart-0ea5e9)](docs/quickstart.md)
+[![Architecture](https://img.shields.io/badge/docs-architecture-6366f1)](docs/architecture.md)
+[![Controllers](https://img.shields.io/badge/docs-controllers-8b5cf6)](docs/controllers.md)
+[![Configuration](https://img.shields.io/badge/docs-configuration-a855f7)](docs/configuration.md)
+
+For complete, structured project documentation, start at `docs/README.md`.
+
 ## What this project does
 
 This project studies how sensor modeling and control strategy affect grasp quality in simulation.
