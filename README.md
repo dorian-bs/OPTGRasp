@@ -2,6 +2,18 @@
 
 MuJoCo-based framework for tactile sensing and grasp control on pincer-like manipulators.
 
+## What this project does
+
+This project studies how sensor modeling and control strategy affect grasp quality in simulation.
+It combines:
+
+- tactile/torque sensor modeling from empirical datasets,
+- force/position grasp control (PID and MPC),
+- repeatable benchmark scenarios for lift/squeeze behavior,
+- an interactive tuning UI for controller and scenario iteration.
+
+The codebase is organized so reusable logic lives in `src/opt_grasp`, while executable experiments live in `experiments`.
+
 ## Quick setup
 
 ```bash
@@ -15,14 +27,14 @@ pip install -r requirements.txt
 Run from repository root.
 
 ### Benchmarks
-- `experiments/benchmarks/bench_lift.py` — force-feedback benchmark (PID/MPC)
-- `experiments/benchmarks/bench_lift_pos.py` — position-only baseline
-- `experiments/benchmarks/tuning_ui.py` — interactive DearPyGui tuner
+- `experiments/benchmarks/bench_lift.py` — force-feedback benchmark (PID/MPC) with benchmark plots
+- `experiments/benchmarks/bench_lift_pos.py` — position-only baseline for comparison
+- `experiments/benchmarks/tuning_ui.py` — interactive DearPyGui tuner for controller/scenario profiles
 
 ### Validations
-- `experiments/validation/ramp_sensor_validation.py`
-- `experiments/validation/empirical_sensor_validation.py`
-- `experiments/validation/compare_reg_method.py`
+- `experiments/validation/ramp_sensor_validation.py` — controlled force-ramp sanity check
+- `experiments/validation/empirical_sensor_validation.py` — empirical model behavior checks
+- `experiments/validation/compare_reg_method.py` — regression/modeling method comparison
 
 ## Recommended workflow
 
@@ -31,19 +43,28 @@ Run from repository root.
 3. Save controller profile to `src/opt_grasp/config/controller/*.json`.
 4. Run `bench_lift.py` and compare with `bench_lift_pos.py`.
 
+Expected outputs are written under `workspace/plots` and can be used to compare tracking behavior, force stability, and controller robustness.
+
+## Runtime flow (high level)
+
+1. A selected XML scene is parsed and sensor/actuator topology is inferred.
+2. `SharedState` stores UI-selected targets and controller settings.
+3. `PhysicsThread` runs simulation/control updates and emits live diagnostics.
+4. `UIManager` renders controls, camera, and plots based on shared runtime state.
+
 ## Architecture (canonical modules)
 
 ### Core domains
-- `src/opt_grasp/config/robot_profiles.py` — XML/profile defaults and sensor naming rules
-- `src/opt_grasp/control/actuator_limits.py` — actuator bound inference (lift, PID ranges)
-- `src/opt_grasp/control/topology.py` — gripper topology inference and actuator mapping
-- `src/opt_grasp/utils/xml_config.py` — shared XML parsing (`<custom><numeric .../>`)
+- `src/opt_grasp/config/robot_profiles.py` — XML/profile defaults, sensor naming rules, and binding hints
+- `src/opt_grasp/control/actuator_limits.py` — actuator bound inference (lift range and PID slider bounds)
+- `src/opt_grasp/control/topology.py` — gripper topology inference and actuator direction mapping
+- `src/opt_grasp/utils/xml_config.py` — shared XML parsing (`<custom><numeric .../>`) helpers
 
 ### Interactive runtime
-- `src/opt_grasp/interactive/runtime/shared_state.py` — thread-safe UI/physics shared state
-- `src/opt_grasp/interactive/runtime/physics_thread.py` — simulation/control runtime loop
-- `src/opt_grasp/interactive/runtime/sensor_utils.py` — sensor extraction + bounds helpers
-- `src/opt_grasp/interactive/runtime/control_utils.py` — command distribution helpers
+- `src/opt_grasp/interactive/runtime/shared_state.py` — thread-safe state contract between UI and simulation
+- `src/opt_grasp/interactive/runtime/physics_thread.py` — simulation/control loop orchestration
+- `src/opt_grasp/interactive/runtime/sensor_utils.py` — sensor extraction, scalar conversion, and data-bound helpers
+- `src/opt_grasp/interactive/runtime/control_utils.py` — control-side weighting and command distribution helpers
 
 ### Interactive UI
 - `src/opt_grasp/interactive/ui/manager.py` — canonical `UIManager`
@@ -63,9 +84,15 @@ Run from repository root.
 
 Optional `<custom><numeric .../></custom>` tags supported in robot XMLs:
 
-- `gripper_force_sign` (`-1` or `1`)
-- `gripper_left_sign`, `gripper_right_sign` (`-1` or `1`)
-- `gripper_topology` (`0` single-actuator, `1` bilateral)
+- `gripper_force_sign` (`-1` or `1`) — global force-control polarity
+- `gripper_left_sign`, `gripper_right_sign` (`-1` or `1`) — side-specific actuator polarity
+- `gripper_topology` (`0` single-actuator, `1` bilateral) — topology override when auto-detection is ambiguous
+
+Also supported by control range logic (when present):
+
+- `pid_kp_min`, `pid_kp_max`
+- `pid_ki_min`, `pid_ki_max`
+- `pid_kd_min`, `pid_kd_max`
 
 ## Repository map
 
@@ -80,3 +107,4 @@ Optional `<custom><numeric .../></custom>` tags supported in robot XMLs:
 - Use lowercase `snake_case` for scripts/modules.
 - Keep reusable code in `src/opt_grasp`; keep `experiments` as thin entrypoints.
 - Use `mjpython` if required by your local MuJoCo/OpenGL setup.
+- If changing module locations, update benchmark imports first, then run `python -m py_compile` on touched files.
