@@ -83,10 +83,14 @@ class PhysicsThread(threading.Thread):
         self._last_xml_rel_path = None
         self._paused_last_render_ts = 0.0
         self._paused_last_camera_sig = None
+        self.actuator_name_to_idx = {}
+        self.actuator_ctrl_bounds = {}
 
     def _detect_actuator_layout(self):
         self.lift_actuator_idx = None
         self.gripper_actuator_idx = None
+        self.actuator_name_to_idx = {}
+        self.actuator_ctrl_bounds = {}
 
         if self.env is None or self.env.model is None:
             return
@@ -96,6 +100,13 @@ class PhysicsThread(threading.Thread):
             for idx in range(nu):
                 name = mujoco.mj_id2name(self.env.model, mujoco.mjtObj.mjOBJ_ACTUATOR, idx)
                 lname = str(name or "").lower()
+                if name:
+                    self.actuator_name_to_idx[str(name)] = int(idx)
+                try:
+                    ctrlrange = np.array(self.env.model.actuator_ctrlrange[idx], dtype=np.float64)
+                    self.actuator_ctrl_bounds[int(idx)] = (float(ctrlrange[0]), float(ctrlrange[1]))
+                except (AttributeError, TypeError, ValueError, IndexError):
+                    self.actuator_ctrl_bounds[int(idx)] = (-np.inf, np.inf)
                 if self.lift_actuator_idx is None and "lift" in lname:
                     self.lift_actuator_idx = idx
 
@@ -254,36 +265,34 @@ class PhysicsThread(threading.Thread):
             pass
         return 0.0
 
-    def init_env(self):
-        with self.state.lock:
-            xml_rel_path = self.state.xml_file
-            render_w = self.state.render_w
-            render_h = self.state.render_h
-            scenario_id = getattr(self.state, "scenario_id", "manual_hold")
-            preserve_camera_on_reset = bool(getattr(self.state, "preserve_camera_on_reset", False))
-            
-        print(f"[Physics] Loading env: {xml_rel_path}")
-        xml_path = f'{ASSETS_DIR}/{xml_rel_path}'
+    @staticmethod
+    def _xml_has_include(xml_path):
         try:
             xml_root = ET.parse(xml_path).getroot()
-            has_include = any(child.tag == "include" for child in list(xml_root))
+            return any(child.tag == "include" for child in list(xml_root))
         except (ET.ParseError, OSError, TypeError, ValueError):
-            has_include = False
+            return False
+
+    def _build_active_sensor_config(self, xml_rel_path, xml_path):
+        has_include = self._xml_has_include(xml_path)
         available_sensors = self._available_sensor_names_from_xml(xml_path)
         self.sensor_layout = infer_sensor_layout(xml_rel_path, sorted(available_sensors))
+
         active_config = {k: v for k, v in self.test_config.items() if k in available_sensors}
         xml_rel_lower = str(xml_rel_path).lower()
         if "mujoco_menagerie/robotiq_2f85_v4" in xml_rel_lower:
             for tactile_key in ("tactile_left_tip", "tactile_right_tip"):
                 if tactile_key in active_config:
                     active_config[tactile_key] = {"model": "ideal"}
-        discovered_plot_channels = list(self.sensor_layout.torque_channels)
-        for sensor_name in discovered_plot_channels:
+
+        for sensor_name in self.sensor_layout.torque_channels:
             if sensor_name not in active_config:
                 active_config[sensor_name] = {"model": "ideal"}
+
         for tactile_name in (self.sensor_layout.tactile_left, self.sensor_layout.tactile_right):
             if tactile_name and tactile_name in available_sensors and tactile_name not in active_config:
                 active_config[tactile_name] = {"model": "N1_normal", "channel": 0}
+
         if not active_config:
             active_config = {
                 "tactile_left_tip": {"model": "N1_normal", "channel": 0},
@@ -291,6 +300,9 @@ class PhysicsThread(threading.Thread):
             }
 
         self.active_sensor_names = list(active_config.keys())
+        return has_include, active_config
+
+    def _apply_sensor_state_buffers(self, active_config):
         torque_channels = sorted([
             s for s in self.active_sensor_names
             if s in set(self.sensor_layout.torque_channels)
@@ -298,17 +310,14 @@ class PhysicsThread(threading.Thread):
         history_maxlen = self.state.plot_data["time"].maxlen if "time" in self.state.plot_data else None
         adc_bounds = self._sensor_measurement_bounds(active_config)
         force_bounds = self._sensor_force_bounds(active_config)
+
         with self.state.lock:
-            # Clear all historical traces on XML/scenario re-init to avoid mixing old and new runs.
             for deque_buf in self.state.plot_data.values():
                 deque_buf.clear()
 
             self.state.torque_channels = torque_channels
             if history_maxlen is None:
-                self.state.torque_data = {
-                    k: collections.deque(maxlen=None)
-                    for k in torque_channels
-                }
+                self.state.torque_data = {k: collections.deque(maxlen=None) for k in torque_channels}
             else:
                 self.state.torque_data = {
                     k: collections.deque([0.0] * history_maxlen, maxlen=history_maxlen)
@@ -319,18 +328,19 @@ class PhysicsThread(threading.Thread):
             if force_bounds is not None:
                 self.state.force_y_min, self.state.force_y_max = force_bounds
 
+    def _create_env_instance(self, has_include, active_config, xml_path):
         xml_string = generate_active_xml(
             xml_path,
             self.active_sensor_names,
-            fingertip_solref="0.015 1",        
-            fingertip_solimp="0.95 0.99 0.001 0.5 2"  
+            fingertip_solref="0.015 1",
+            fingertip_solimp="0.95 0.99 0.001 0.5 2"
         )
-        
         if has_include:
             self.env = PinchTaskEnv(xml_string, active_config, xml_path=xml_path)
         else:
             self.env = PinchTaskEnv(xml_string, active_config)
 
+    def _refresh_sensor_signs(self, xml_rel_path):
         self.gripper_force_sign = float(infer_gripper_force_sign(xml_rel_path))
         self.sensor_force_signs = infer_sensor_force_signs(
             xml_rel_path,
@@ -338,18 +348,46 @@ class PhysicsThread(threading.Thread):
             default_sign=1.0,
         )
         self.tactile_force_sign = float(self.sensor_force_signs.get("__tactile__", 1.0))
-        
+
+    def _init_renderer(self, render_w, render_h):
         if self.renderer is not None:
             self.renderer.close()
             self.renderer = None
-            
+
         try:
             self.renderer = mujoco.Renderer(self.env.model, height=render_h, width=render_w)
             self.free_camera = mujoco.MjvCamera()
             mujoco.mjv_defaultCamera(self.free_camera)
         except (RuntimeError, TypeError, ValueError) as e:
             print("Could not initialize renderer:", e)
-            
+
+    def _apply_default_camera_if_needed(self, xml_rel_path, preserve_camera_on_reset):
+        keep_current_camera = (
+            preserve_camera_on_reset
+            and self._last_xml_rel_path is not None
+            and str(self._last_xml_rel_path) == str(xml_rel_path)
+        )
+        if keep_current_camera:
+            return
+
+        camera_cfg = default_camera_for_xml(xml_rel_path)
+        if not camera_cfg:
+            camera_cfg = get_scenario(self._active_scenario_id).default_camera
+        if not camera_cfg:
+            return
+
+        with self.state.lock:
+            self.state.camera_mode = "free"
+            self.state.camera_azimuth = float(camera_cfg.get("azimuth", self.state.camera_azimuth))
+            self.state.camera_elevation = float(camera_cfg.get("elevation", self.state.camera_elevation))
+            self.state.camera_distance = float(camera_cfg.get("distance", self.state.camera_distance))
+            lookat = camera_cfg.get("lookat", None)
+            if isinstance(lookat, (list, tuple)) and len(lookat) >= 3:
+                self.state.camera_lookat_x = float(lookat[0])
+                self.state.camera_lookat_y = float(lookat[1])
+                self.state.camera_lookat_z = float(lookat[2])
+
+    def _post_env_reset_updates(self, xml_rel_path, scenario_id):
         self.env.reset()
         self._detect_actuator_layout()
         self.gripper_topology = infer_gripper_topology(
@@ -365,34 +403,31 @@ class PhysicsThread(threading.Thread):
         if torque_bounds is not None:
             with self.state.lock:
                 self.state.torque_y_min, self.state.torque_y_max = torque_bounds
-        nu = self.env.model.nu
+
         self.scenario_player.configure(
             scenario_id=scenario_id,
             xml_rel_path=xml_rel_path,
-            nu=nu,
+            nu=self.env.model.nu,
         )
         self._active_scenario_id = self.scenario_player.scenario_id
 
-        keep_current_camera = (
-            preserve_camera_on_reset
-            and self._last_xml_rel_path is not None
-            and str(self._last_xml_rel_path) == str(xml_rel_path)
-        )
-        if not keep_current_camera:
-            camera_cfg = default_camera_for_xml(xml_rel_path)
-            if not camera_cfg:
-                camera_cfg = get_scenario(self._active_scenario_id).default_camera
-            if camera_cfg:
-                with self.state.lock:
-                    self.state.camera_mode = "free"
-                    self.state.camera_azimuth = float(camera_cfg.get("azimuth", self.state.camera_azimuth))
-                    self.state.camera_elevation = float(camera_cfg.get("elevation", self.state.camera_elevation))
-                    self.state.camera_distance = float(camera_cfg.get("distance", self.state.camera_distance))
-                    lookat = camera_cfg.get("lookat", None)
-                    if isinstance(lookat, (list, tuple)) and len(lookat) >= 3:
-                        self.state.camera_lookat_x = float(lookat[0])
-                        self.state.camera_lookat_y = float(lookat[1])
-                        self.state.camera_lookat_z = float(lookat[2])
+    def init_env(self):
+        with self.state.lock:
+            xml_rel_path = self.state.xml_file
+            render_w = self.state.render_w
+            render_h = self.state.render_h
+            scenario_id = getattr(self.state, "scenario_id", "manual_hold")
+            preserve_camera_on_reset = bool(getattr(self.state, "preserve_camera_on_reset", False))
+            
+        print(f"[Physics] Loading env: {xml_rel_path}")
+        xml_path = f'{ASSETS_DIR}/{xml_rel_path}'
+        has_include, active_config = self._build_active_sensor_config(xml_rel_path, xml_path)
+        self._apply_sensor_state_buffers(active_config)
+        self._create_env_instance(has_include, active_config, xml_path)
+        self._refresh_sensor_signs(xml_rel_path)
+        self._init_renderer(render_w, render_h)
+        self._post_env_reset_updates(xml_rel_path, scenario_id)
+        self._apply_default_camera_if_needed(xml_rel_path, preserve_camera_on_reset)
 
         with self.state.lock:
             self.state.preserve_camera_on_reset = False
@@ -427,7 +462,13 @@ class PhysicsThread(threading.Thread):
             control_mode = getattr(self.state, "control_mode", "Force")
             target = self.state.target_force
             pos_target = getattr(self.state, "position_target", 0.0)
+            pos_target_left = float(getattr(self.state, "position_target_left", pos_target))
+            pos_target_right = float(getattr(self.state, "position_target_right", pos_target))
+            finger_target_mode = str(getattr(self.state, "finger_target_mode", "shared") or "shared").lower()
+            if finger_target_mode not in {"shared", "individual"}:
+                finger_target_mode = "shared"
             lift_target = float(getattr(self.state, "lift_target", -0.035))
+            xml_control_values = dict(getattr(self.state, "xml_control_values", {}) or {})
             prox_w = float(getattr(self.state, "topology_prox_weight", 0.6))
             dist_w = float(getattr(self.state, "topology_dist_weight", 0.4))
             bal_gain = float(getattr(self.state, "topology_balance_gain", 0.15))
@@ -450,7 +491,11 @@ class PhysicsThread(threading.Thread):
                 "control_type": ctrl_type,
                 "control_mode": control_mode,
                 "position_target": pos_target,
+                "position_target_left": pos_target_left,
+                "position_target_right": pos_target_right,
+                "finger_target_mode": finger_target_mode,
                 "lift_target": lift_target,
+                "xml_control_values": xml_control_values,
                 "prox_weight": prox_w,
                 "dist_weight": dist_w,
                 "balance_gain": bal_gain,
@@ -644,12 +689,228 @@ class PhysicsThread(threading.Thread):
             # Only print occasionally to not flood console
             pass
 
-    def run(self):
-        # Wait until XML is set by the UI thread
+    def _wait_for_xml_selection(self):
         while True:
             with self.state.lock:
-                if self.state.xml_file: break
+                if self.state.xml_file:
+                    return
             time.sleep(0.1)
+
+    def _loop_state_snapshot(self):
+        with self.state.lock:
+            return {
+                "mode": self.state.mode,
+                "reset_flag": self.state.reset_flag,
+                "controller_type": self.state.controller_type,
+                "scenario_id": getattr(self.state, "scenario_id", "manual_hold"),
+                "xml_rel_path": self.state.xml_file,
+            }
+
+    def _camera_signature(self):
+        with self.state.lock:
+            return (
+                str(getattr(self.state, "camera_mode", "free")),
+                int(getattr(self.state, "camera_id", 0)),
+                round(float(getattr(self.state, "camera_azimuth", 0.0)), 4),
+                round(float(getattr(self.state, "camera_elevation", 0.0)), 4),
+                round(float(getattr(self.state, "camera_distance", 0.0)), 4),
+                round(float(getattr(self.state, "camera_lookat_x", 0.0)), 4),
+                round(float(getattr(self.state, "camera_lookat_y", 0.0)), 4),
+                round(float(getattr(self.state, "camera_lookat_z", 0.0)), 4),
+            )
+
+    def _refresh_paused_frame_if_needed(self):
+        now = time.time()
+        cam_sig = self._camera_signature()
+        camera_changed = (cam_sig != self._paused_last_camera_sig)
+        periodic_refresh_due = (now - self._paused_last_render_ts) >= 0.12
+        if camera_changed or periodic_refresh_due:
+            self.capture_frame()
+            self._paused_last_render_ts = now
+            self._paused_last_camera_sig = cam_sig
+        time.sleep(0.03)
+
+    def _sync_scenario_if_needed(self, scenario_id, xml_rel_path):
+        if scenario_id != self._active_scenario_id:
+            self.scenario_player.configure(
+                scenario_id=scenario_id,
+                xml_rel_path=xml_rel_path,
+                nu=self.env.model.nu,
+            )
+            self._active_scenario_id = self.scenario_player.scenario_id
+
+    def _compute_gripper_commands(self, control_cfg, f_l, f_r):
+        target = control_cfg["target_force"]
+        ctrl_type = control_cfg["control_type"]
+        control_mode = control_cfg["control_mode"]
+        position_target = control_cfg["position_target"]
+        position_target_left = control_cfg.get("position_target_left", position_target)
+        position_target_right = control_cfg.get("position_target_right", position_target)
+        finger_target_mode = str(control_cfg.get("finger_target_mode", "shared") or "shared").lower()
+
+        if control_mode == "Position":
+            if finger_target_mode == "individual":
+                u_l = float(self.gripper_force_sign * float(position_target_left))
+                u_r = float(self.gripper_force_sign * float(position_target_right))
+            else:
+                u_l = float(self.gripper_force_sign * float(position_target))
+                u_r = float(self.gripper_force_sign * float(position_target))
+        else:
+            if ctrl_type == "PID":
+                u_l = self.ctrl_left.update(f_l, 1.0 / self.control_rate, target)
+                u_r = self.ctrl_right.update(f_r, 1.0 / self.control_rate, target)
+            else:
+                horizon_targets = [target] * getattr(self.ctrl_left, "N", 4)
+                u_l = self.ctrl_left.update(f_l, 1.0 / self.control_rate, target_force=horizon_targets)
+                u_r = self.ctrl_right.update(f_r, 1.0 / self.control_rate, target_force=horizon_targets)
+            u_l = float(self.gripper_force_sign * float(u_l))
+            u_r = float(self.gripper_force_sign * float(u_r))
+        return float(u_l), float(u_r)
+
+    def _neutralize_force_mode_gripper_action(self, action, control_mode):
+        if control_mode != "Force":
+            return
+
+        if isinstance(self.gripper_topology, BilateralTopology):
+            for idx in list(self.gripper_topology.left_indices) + list(self.gripper_topology.right_indices):
+                if 0 <= int(idx) < action.shape[0]:
+                    action[int(idx)] = 0.0
+            return
+
+        if isinstance(self.gripper_topology, SingleActuatorTopology):
+            g_idx = int(self.gripper_topology.gripper_index)
+            if 0 <= g_idx < action.shape[0]:
+                action[g_idx] = 0.0
+            return
+
+        if self.gripper_actuator_idx is not None and action.shape[0] > int(self.gripper_actuator_idx):
+            action[int(self.gripper_actuator_idx)] = 0.0
+
+    def _apply_lift_command(self, action, control_cfg):
+        if self.lift_actuator_idx is None or action.shape[0] <= int(self.lift_actuator_idx):
+            return
+
+        lift_idx = int(self.lift_actuator_idx)
+        if self._active_scenario_id == "manual_hold":
+            desired_lift = float(control_cfg.get("lift_target", action[lift_idx])) + float(self.lift_zero_offset)
+            action[lift_idx] = self._step_lift_command(desired_lift, 1.0 / self.control_rate)
+        else:
+            action[lift_idx] = float(np.clip(action[lift_idx], self.lift_ctrl_min, self.lift_ctrl_max))
+            self.lift_cmd_state = float(action[lift_idx])
+            self.lift_cmd_vel = 0.0
+
+    def _apply_position_mode_xml_controls(self, action, control_mode, xml_control_values):
+        if control_mode != "Position" or not isinstance(xml_control_values, dict):
+            return
+
+        blocked_indices = set()
+        if self.lift_actuator_idx is not None:
+            blocked_indices.add(int(self.lift_actuator_idx))
+        if isinstance(self.gripper_topology, BilateralTopology):
+            blocked_indices.update(int(i) for i in self.gripper_topology.left_indices)
+            blocked_indices.update(int(i) for i in self.gripper_topology.right_indices)
+        elif isinstance(self.gripper_topology, SingleActuatorTopology):
+            blocked_indices.add(int(self.gripper_topology.gripper_index))
+
+        for actuator_name, raw_value in xml_control_values.items():
+            idx = self.actuator_name_to_idx.get(str(actuator_name))
+            if idx is None:
+                continue
+            if not (0 <= int(idx) < action.shape[0]):
+                continue
+            if int(idx) in blocked_indices:
+                continue
+            lo, hi = self.actuator_ctrl_bounds.get(int(idx), (-np.inf, np.inf))
+            action[int(idx)] = float(np.clip(float(raw_value), lo, hi))
+
+    def _apply_gripper_topology_control(self, action, control_mode, u_l, u_r, f_l, f_r, control_cfg):
+        joint_offsets = {}
+        if isinstance(self.gripper_topology, BilateralTopology):
+            if control_mode == "Position":
+                joint_offsets = self._direct_joint_offsets(u_l, u_r)
+            else:
+                joint_offsets = self._topology_joint_offsets(u_l, u_r, f_l, f_r, control_cfg)
+            for idx, delta in joint_offsets.items():
+                if 0 <= idx < action.shape[0]:
+                    action[idx] += delta
+        elif isinstance(self.gripper_topology, SingleActuatorTopology):
+            g_idx = int(self.gripper_topology.gripper_index)
+            if 0 <= g_idx < action.shape[0]:
+                grip_cmd = 0.5 * (float(u_l) + float(u_r))
+                action[g_idx] = self._map_gripper_command_to_ctrl(grip_cmd, actuator_idx=g_idx)
+        elif self.gripper_actuator_idx is not None and action.shape[0] > int(self.gripper_actuator_idx):
+            grip_cmd = 0.5 * (float(u_l) + float(u_r))
+            action[int(self.gripper_actuator_idx)] = self._map_gripper_command_to_ctrl(grip_cmd)
+        return joint_offsets
+
+    def _named_joint_offsets(self, joint_offsets):
+        joint_offset_named = {}
+        for idx, delta in joint_offsets.items():
+            act_name = mujoco.mj_id2name(self.env.model, mujoco.mjtObj.mjOBJ_ACTUATOR, idx)
+            key = act_name if act_name else f"act_{idx}"
+            joint_offset_named[key] = float(delta)
+        return joint_offset_named
+
+    def _append_plot_and_debug(self, obs, target, smart_force, adc_l, adc_r, f_l, f_r, u_l, u_r, control_cfg, joint_offset_named):
+        ctrl_type = control_cfg["control_type"]
+        control_mode = control_cfg["control_mode"]
+        position_target = control_cfg["position_target"]
+
+        with self.state.lock:
+            self.state.plot_data["time"].append(self.sys_time)
+            self.state.plot_data["target_force"].append(target)
+            self.state.plot_data["meas_force"].append(smart_force)
+            self.state.plot_data["adc_left"].append(adc_l)
+            self.state.plot_data["adc_right"].append(adc_r)
+
+            trq_l = self._compute_side_torque_mean(obs, self.sensor_layout.torque_left)
+            trq_r = self._compute_side_torque_mean(obs, self.sensor_layout.torque_right)
+            self.state.plot_data["trq_left"].append(trq_l)
+            self.state.plot_data["trq_right"].append(trq_r)
+
+            for channel in self.state.torque_channels:
+                val = self._torque_scalar(obs, channel)
+                if val is None:
+                    val = self._obs_scalar(obs, channel)
+                if val is None:
+                    signed_val = 0.0
+                else:
+                    signed_val = float(val) * float(self.sensor_force_signs.get(channel, 1.0))
+                self.state.torque_data[channel].append(float(signed_val))
+
+            self.state.debug_info = {
+                "mode": str(control_mode),
+                "controller": str(ctrl_type),
+                "target_force": float(target),
+                "smart_force": float(smart_force),
+                "left_force": float(f_l),
+                "right_force": float(f_r),
+                "cmd_left": float(u_l),
+                "cmd_right": float(u_r),
+                "position_target": float(position_target),
+                "position_target_left": float(control_cfg.get("position_target_left", position_target)),
+                "position_target_right": float(control_cfg.get("position_target_right", position_target)),
+                "finger_target_mode": str(control_cfg.get("finger_target_mode", "shared")),
+                "lift_target": float(control_cfg.get("lift_target", 0.0)),
+                "lift_cmd": float(self.lift_cmd_state if self.lift_cmd_state is not None else 0.0),
+                "lift_cmd_vel": float(self.lift_cmd_vel),
+                "lift_zero_offset": float(self.lift_zero_offset),
+                "gripper_force_sign": float(self.gripper_force_sign),
+                "tactile_force_sign": float(self.tactile_force_sign),
+                "gripper_topology": str(type(self.gripper_topology).__name__),
+                "scenario_id": str(self._active_scenario_id),
+                "active_torque_channels": list(self.state.torque_channels),
+                "joint_offsets": joint_offset_named,
+            }
+
+            self.state.plot_data["ctrl_error"].append(self.ctrl_left.last_error)
+            self.state.plot_data["ctrl_total"].append(self.ctrl_left.last_output)
+            self.state.plot_data["ctrl_p"].append(self.ctrl_left.last_p)
+            self.state.plot_data["ctrl_i"].append(self.ctrl_left.last_i)
+            self.state.plot_data["ctrl_d"].append(self.ctrl_left.last_d)
+
+    def run(self):
+        self._wait_for_xml_selection()
             
         self.init_env()
         self.init_controllers()
@@ -658,10 +919,10 @@ class PhysicsThread(threading.Thread):
             last_ctrl_type = self.state.controller_type
             
         while True:
-            with self.state.lock:
-                mode = self.state.mode
-                reset_flag = self.state.reset_flag
-                curr_ctrl = self.state.controller_type
+            loop_state = self._loop_state_snapshot()
+            mode = loop_state["mode"]
+            reset_flag = loop_state["reset_flag"]
+            curr_ctrl = loop_state["controller_type"]
                 
             if reset_flag:
                 self.init_env()
@@ -678,171 +939,43 @@ class PhysicsThread(threading.Thread):
             control_cfg = self.sync_controller_params()
 
             if mode == "pause":
-                now = time.time()
-                with self.state.lock:
-                    cam_sig = (
-                        str(getattr(self.state, "camera_mode", "free")),
-                        int(getattr(self.state, "camera_id", 0)),
-                        round(float(getattr(self.state, "camera_azimuth", 0.0)), 4),
-                        round(float(getattr(self.state, "camera_elevation", 0.0)), 4),
-                        round(float(getattr(self.state, "camera_distance", 0.0)), 4),
-                        round(float(getattr(self.state, "camera_lookat_x", 0.0)), 4),
-                        round(float(getattr(self.state, "camera_lookat_y", 0.0)), 4),
-                        round(float(getattr(self.state, "camera_lookat_z", 0.0)), 4),
-                    )
-
-                camera_changed = (cam_sig != self._paused_last_camera_sig)
-                periodic_refresh_due = (now - self._paused_last_render_ts) >= 0.12
-                if camera_changed or periodic_refresh_due:
-                    self.capture_frame()
-                    self._paused_last_render_ts = now
-                    self._paused_last_camera_sig = cam_sig
-
-                time.sleep(0.03)
+                self._refresh_paused_frame_if_needed()
                 continue
 
-            with self.state.lock:
-                scenario_id = getattr(self.state, "scenario_id", "manual_hold")
-                xml_rel_path = self.state.xml_file
-            if scenario_id != self._active_scenario_id:
-                self.scenario_player.configure(
-                    scenario_id=scenario_id,
-                    xml_rel_path=xml_rel_path,
-                    nu=self.env.model.nu,
-                )
-                self._active_scenario_id = self.scenario_player.scenario_id
+            self._sync_scenario_if_needed(loop_state["scenario_id"], loop_state["xml_rel_path"])
 
             target = control_cfg["target_force"]
-            ctrl_type = control_cfg["control_type"]
             control_mode = control_cfg["control_mode"]
-            position_target = control_cfg["position_target"]
+            xml_control_values = control_cfg.get("xml_control_values", {})
             obs = self.env._get_observations()
             
             f_l, f_r, adc_l, adc_r, smart_force = self._compute_force_observation(obs)
-
-            if control_mode == "Position":
-                u_l = float(self.gripper_force_sign * float(position_target))
-                u_r = float(self.gripper_force_sign * float(position_target))
-            else:
-                if ctrl_type == "PID":
-                    u_l = self.ctrl_left.update(f_l, 1.0/self.control_rate, target)
-                    u_r = self.ctrl_right.update(f_r, 1.0/self.control_rate, target)
-                else:
-                    horizon_targets = [target] * getattr(self.ctrl_left, 'N', 4)
-                    u_l = self.ctrl_left.update(f_l, 1.0/self.control_rate, target_force=horizon_targets)
-                    u_r = self.ctrl_right.update(f_r, 1.0/self.control_rate, target_force=horizon_targets)
-                u_l = float(self.gripper_force_sign * float(u_l))
-                u_r = float(self.gripper_force_sign * float(u_r))
+            u_l, u_r = self._compute_gripper_commands(control_cfg, f_l, f_r)
                 
             action = self.scenario_player.sample(self.sys_time)
-
-            # In force-control mode, scenario gripper keyframes (e.g. bench_lift pinch
-            # offsets) can stack with controller outputs and induce oscillation.
-            # Keep scenario-driven lift motion, but neutralize gripper baseline so
-            # force controller remains the single authority for finger actuation.
-            if control_mode == "Force":
-                if isinstance(self.gripper_topology, BilateralTopology):
-                    for idx in list(self.gripper_topology.left_indices) + list(self.gripper_topology.right_indices):
-                        if 0 <= int(idx) < action.shape[0]:
-                            action[int(idx)] = 0.0
-                elif isinstance(self.gripper_topology, SingleActuatorTopology):
-                    g_idx = int(self.gripper_topology.gripper_index)
-                    if 0 <= g_idx < action.shape[0]:
-                        action[g_idx] = 0.0
-                elif self.gripper_actuator_idx is not None and action.shape[0] > int(self.gripper_actuator_idx):
-                    action[int(self.gripper_actuator_idx)] = 0.0
-
-            if (
-                self.lift_actuator_idx is not None
-                and action.shape[0] > int(self.lift_actuator_idx)
-            ):
-                lift_idx = int(self.lift_actuator_idx)
-                if self._active_scenario_id == "manual_hold":
-                    desired_lift = float(control_cfg.get("lift_target", action[lift_idx])) + float(self.lift_zero_offset)
-                    action[lift_idx] = self._step_lift_command(desired_lift, 1.0 / self.control_rate)
-                else:
-                    action[lift_idx] = float(np.clip(action[lift_idx], self.lift_ctrl_min, self.lift_ctrl_max))
-                    self.lift_cmd_state = float(action[lift_idx])
-                    self.lift_cmd_vel = 0.0
-
-            joint_offsets = {}
-            if isinstance(self.gripper_topology, BilateralTopology):
-                if control_mode == "Position":
-                    joint_offsets = self._direct_joint_offsets(u_l, u_r)
-                else:
-                    joint_offsets = self._topology_joint_offsets(u_l, u_r, f_l, f_r, control_cfg)
-                for idx, delta in joint_offsets.items():
-                    if 0 <= idx < action.shape[0]:
-                        action[idx] += delta
-            elif isinstance(self.gripper_topology, SingleActuatorTopology):
-                g_idx = int(self.gripper_topology.gripper_index)
-                if 0 <= g_idx < action.shape[0]:
-                    grip_cmd = 0.5 * (float(u_l) + float(u_r))
-                    action[g_idx] = self._map_gripper_command_to_ctrl(grip_cmd, actuator_idx=g_idx)
-            elif self.gripper_actuator_idx is not None and action.shape[0] > int(self.gripper_actuator_idx):
-                grip_cmd = 0.5 * (float(u_l) + float(u_r))
-                action[int(self.gripper_actuator_idx)] = self._map_gripper_command_to_ctrl(grip_cmd)
-
-            joint_offset_named = {}
-            for idx, delta in joint_offsets.items():
-                act_name = mujoco.mj_id2name(self.env.model, mujoco.mjtObj.mjOBJ_ACTUATOR, idx)
-                key = act_name if act_name else f"act_{idx}"
-                joint_offset_named[key] = float(delta)
+            self._neutralize_force_mode_gripper_action(action, control_mode)
+            self._apply_lift_command(action, control_cfg)
+            self._apply_position_mode_xml_controls(action, control_mode, xml_control_values)
+            joint_offsets = self._apply_gripper_topology_control(action, control_mode, u_l, u_r, f_l, f_r, control_cfg)
+            joint_offset_named = self._named_joint_offsets(joint_offsets)
                 
             for _ in range(self.control_steps):
                 self.env.step(action)
                 self.sys_time += self.sim_dt
                 
             self.capture_frame()
-
-            with self.state.lock:
-                self.state.plot_data["time"].append(self.sys_time)
-                self.state.plot_data["target_force"].append(target)
-                self.state.plot_data["meas_force"].append(smart_force)
-                self.state.plot_data["adc_left"].append(adc_l)
-                self.state.plot_data["adc_right"].append(adc_r)
-                
-                trq_l = self._compute_side_torque_mean(obs, self.sensor_layout.torque_left)
-                trq_r = self._compute_side_torque_mean(obs, self.sensor_layout.torque_right)
-                self.state.plot_data["trq_left"].append(trq_l)
-                self.state.plot_data["trq_right"].append(trq_r)
-
-                for channel in self.state.torque_channels:
-                    val = self._torque_scalar(obs, channel)
-                    if val is None:
-                        val = self._obs_scalar(obs, channel)
-                    if val is None:
-                        signed_val = 0.0
-                    else:
-                        signed_val = float(val) * float(self.sensor_force_signs.get(channel, 1.0))
-                    self.state.torque_data[channel].append(float(signed_val))
-
-                self.state.debug_info = {
-                    "mode": str(control_mode),
-                    "controller": str(ctrl_type),
-                    "target_force": float(target),
-                    "smart_force": float(smart_force),
-                    "left_force": float(f_l),
-                    "right_force": float(f_r),
-                    "cmd_left": float(u_l),
-                    "cmd_right": float(u_r),
-                    "position_target": float(position_target),
-                    "lift_target": float(control_cfg.get("lift_target", 0.0)),
-                    "lift_cmd": float(self.lift_cmd_state if self.lift_cmd_state is not None else 0.0),
-                    "lift_cmd_vel": float(self.lift_cmd_vel),
-                    "lift_zero_offset": float(self.lift_zero_offset),
-                    "gripper_force_sign": float(self.gripper_force_sign),
-                    "tactile_force_sign": float(self.tactile_force_sign),
-                    "gripper_topology": str(type(self.gripper_topology).__name__),
-                    "scenario_id": str(self._active_scenario_id),
-                    "active_torque_channels": list(self.state.torque_channels),
-                    "joint_offsets": joint_offset_named,
-                }
-                
-                self.state.plot_data["ctrl_error"].append(self.ctrl_left.last_error)
-                self.state.plot_data["ctrl_total"].append(self.ctrl_left.last_output)
-                self.state.plot_data["ctrl_p"].append(self.ctrl_left.last_p)
-                self.state.plot_data["ctrl_i"].append(self.ctrl_left.last_i)
-                self.state.plot_data["ctrl_d"].append(self.ctrl_left.last_d)
+            self._append_plot_and_debug(
+                obs=obs,
+                target=target,
+                smart_force=smart_force,
+                adc_l=adc_l,
+                adc_r=adc_r,
+                f_l=f_l,
+                f_r=f_r,
+                u_l=u_l,
+                u_r=u_r,
+                control_cfg=control_cfg,
+                joint_offset_named=joint_offset_named,
+            )
 
             time.sleep(0.005)

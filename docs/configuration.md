@@ -53,11 +53,22 @@ Schema key:
 Main field groups:
 
 - Mode/targets: `controller_type`, `control_mode`, `target_force`, `position_target`, `lift_target`, `scenario_id`
+- XML actuator controls: `xml_control_values` (actuator-name to slider value map)
 - PID: `pid_kp`, `pid_ki`, `pid_kd`
 - MPC: `mpc_q`, `mpc_r`, `mpc_lf`, `mpc_ld`, `mpc_horizon`
 - Shared limits: `out_limit`, `max_vel`
 - Topology distribution: `topology_prox_weight`, `topology_dist_weight`, `topology_balance_gain`, `topology_cross_coupling`
 - Plot settings and visibility flags
+
+## XML-Driven Control Sliders
+
+The tuning UI actuator control panel is built directly from the selected XML `<actuator>` section.
+
+- One slider per actuator using runtime actuator `ctrlrange`
+- Include-aware: XML files using `<include>` are resolved from compiled MuJoCo model first
+- Slider identity follows actuator `name` so changing XML updates controls automatically
+- Lift actuator bounds and default reset values come from the same schema
+- In Position mode, runtime actuator commands are read from these XML-derived slider values
 
 ## XML Custom Numeric Overrides
 

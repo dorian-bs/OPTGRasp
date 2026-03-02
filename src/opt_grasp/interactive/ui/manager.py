@@ -1,6 +1,7 @@
 import dearpygui.dearpygui as dpg
 import numpy as np
 import re
+import time
 from opt_grasp.interactive.scenarios import (
     list_scenario_labels,
     default_scenario_for_xml,
@@ -10,6 +11,7 @@ from opt_grasp.interactive.scenarios import (
 )
 from opt_grasp.config.robot_profiles import default_controller_profile_for_xml
 from opt_grasp.control.actuator_limits import infer_lift_target_bounds, infer_pid_gain_bounds
+from opt_grasp.control.xml_controls import infer_runtime_actuator_controls
 
 class UIManager:
     def __init__(self, state, available_xmls):
@@ -33,6 +35,12 @@ class UIManager:
         self.right_panel_tag = "ui_right_panel"
         self._responsive_layout_sig = None
         self._last_plotted_t = None
+        self.xml_control_group_tag = "ui_xml_control_group"
+        self.xml_control_slider_tags = {}
+        self.main_commands_window_tag = "ui_main_commands_window"
+        self.controller_params_window_tag = "ui_controller_params_window"
+        self.main_command_slider_w = 260
+        self._position_target_bounds = (-1.0, 1.0)
 
     @staticmethod
     def _safe_tag(name):
@@ -298,31 +306,164 @@ class UIManager:
         self._set_plot_layout("sensors")
 
     def _set_lift_preset(self, value):
+        lift_spec = self._find_lift_spec()
+        if lift_spec is None:
+            return
+        lift_name = str(lift_spec.get("actuator_name", "")).strip()
+        if not lift_name:
+            return
+        lo = float(lift_spec.get("min_value", -0.15))
+        hi = float(lift_spec.get("max_value", 0.10))
+        target = float(np.clip(float(value), lo, hi))
         with self.state.lock:
-            self.state.lift_target = float(value)
-        if dpg.does_item_exist("ui_lift_target"):
-            dpg.set_value("ui_lift_target", float(value))
+            self.state.lift_target = target
+            values = dict(getattr(self.state, "xml_control_values", {}) or {})
+            values[lift_name] = target
+            self.state.xml_control_values = values
+        tag = self.xml_control_slider_tags.get(lift_name)
+        if tag and dpg.does_item_exist(tag):
+            dpg.set_value(tag, target)
 
     def _nudge_lift(self, delta):
+        lift_spec = self._find_lift_spec()
+        if lift_spec is None:
+            return
+        lift_name = str(lift_spec.get("actuator_name", "")).strip()
+        if not lift_name:
+            return
+        lo = float(lift_spec.get("min_value", -0.15))
+        hi = float(lift_spec.get("max_value", 0.10))
         with self.state.lock:
-            curr = float(getattr(self.state, "lift_target", 0.0))
-            lo = float(getattr(self.state, "lift_target_min", -0.15))
-            hi = float(getattr(self.state, "lift_target_max", 0.10))
+            values = dict(getattr(self.state, "xml_control_values", {}) or {})
+            curr = float(values.get(lift_name, getattr(self.state, "lift_target", 0.0)))
             nxt = float(np.clip(curr + float(delta), lo, hi))
             self.state.lift_target = nxt
-        if dpg.does_item_exist("ui_lift_target"):
-            dpg.set_value("ui_lift_target", nxt)
+            values[lift_name] = nxt
+            self.state.xml_control_values = values
+        tag = self.xml_control_slider_tags.get(lift_name)
+        if tag and dpg.does_item_exist(tag):
+            dpg.set_value(tag, nxt)
 
     def _update_lift_slider_bounds(self, xml_rel_path):
-        lo, hi = infer_lift_target_bounds(xml_rel_path)
-        with self.state.lock:
-            self.state.lift_target_min = float(lo)
-            self.state.lift_target_max = float(hi)
-            self.state.lift_target = float(np.clip(float(self.state.lift_target), lo, hi))
+        self._refresh_xml_control_schema(xml_rel_path, reset_values=False)
 
-        if dpg.does_item_exist("ui_lift_target"):
-            dpg.configure_item("ui_lift_target", min_value=float(lo), max_value=float(hi))
-            dpg.set_value("ui_lift_target", float(np.clip(dpg.get_value("ui_lift_target"), lo, hi)))
+    def _xml_control_specs(self):
+        with self.state.lock:
+            return list(getattr(self.state, "xml_control_specs", []))
+
+    def _find_lift_spec(self):
+        specs = self._xml_control_specs()
+        for spec in specs:
+            if bool(spec.get("is_lift", False)):
+                return spec
+        return None
+
+    def _refresh_xml_control_schema(self, xml_rel_path, reset_values=False):
+        specs = infer_runtime_actuator_controls(xml_rel_path)
+        if not specs:
+            lo, hi = infer_lift_target_bounds(xml_rel_path)
+            specs = [
+                {
+                    "actuator_name": "cmd_lift",
+                    "actuator_type": "position",
+                    "joint_name": "lift_joint",
+                    "min_value": float(lo),
+                    "max_value": float(hi),
+                    "default_value": 0.0 if (lo <= 0.0 <= hi) else float(0.5 * (lo + hi)),
+                    "is_lift": True,
+                }
+            ]
+
+        with self.state.lock:
+            prev_values = dict(getattr(self.state, "xml_control_values", {}) or {})
+            values = {}
+            lift_name = ""
+            for spec in specs:
+                name = str(spec.get("actuator_name", "")).strip()
+                if not name:
+                    continue
+                lo = float(spec.get("min_value", -1.0))
+                hi = float(spec.get("max_value", 1.0))
+                default_value = float(spec.get("default_value", 0.0))
+                if reset_values:
+                    chosen = default_value
+                else:
+                    chosen = prev_values.get(name, default_value)
+                values[name] = float(np.clip(float(chosen), lo, hi))
+                if bool(spec.get("is_lift", False)) and not lift_name:
+                    lift_name = name
+
+            self.state.xml_control_specs = specs
+            self.state.xml_control_values = values
+            self.state.lift_control_name = lift_name
+
+            if lift_name and lift_name in values:
+                lift_spec = next((s for s in specs if s.get("actuator_name") == lift_name), None)
+                if lift_spec is not None:
+                    lo = float(lift_spec.get("min_value", -0.15))
+                    hi = float(lift_spec.get("max_value", 0.10))
+                    self.state.lift_target_min = lo
+                    self.state.lift_target_max = hi
+                    self.state.lift_target = float(np.clip(float(values[lift_name]), lo, hi))
+
+        self._rebuild_xml_control_sliders()
+
+    def _set_xml_control_value(self, sender, app_data, user_data):
+        actuator_name = str(user_data)
+        value = float(app_data)
+
+        with self.state.lock:
+            values = dict(getattr(self.state, "xml_control_values", {}) or {})
+            values[actuator_name] = value
+            self.state.xml_control_values = values
+
+            lift_name = str(getattr(self.state, "lift_control_name", "") or "")
+            if actuator_name == lift_name:
+                lo = float(getattr(self.state, "lift_target_min", -0.15))
+                hi = float(getattr(self.state, "lift_target_max", 0.10))
+                self.state.lift_target = float(np.clip(value, lo, hi))
+
+    def _rebuild_xml_control_sliders(self, slider_width=220):
+        if not dpg.does_item_exist(self.xml_control_group_tag):
+            return
+
+        dpg.delete_item(self.xml_control_group_tag, children_only=True)
+        self.xml_control_slider_tags = {}
+
+        with self.state.lock:
+            specs = list(getattr(self.state, "xml_control_specs", []))
+            values = dict(getattr(self.state, "xml_control_values", {}))
+
+        if not specs:
+            dpg.add_text("No XML actuator controls found.", parent=self.xml_control_group_tag)
+            return
+
+        dpg.add_text("Actuator Controls (XML)", parent=self.xml_control_group_tag)
+        for spec in specs:
+            name = str(spec.get("actuator_name", "")).strip()
+            if not name:
+                continue
+            joint = str(spec.get("joint_name", "")).strip()
+            lo = float(spec.get("min_value", -1.0))
+            hi = float(spec.get("max_value", 1.0))
+            default_value = float(spec.get("default_value", 0.0))
+            value = float(values.get(name, default_value))
+
+            tag = f"ui_xml_ctrl_{self._safe_tag(name)}"
+            self.xml_control_slider_tags[name] = tag
+            label = f"{name} ({joint})" if joint else name
+            dpg.add_slider_float(
+                label=label,
+                default_value=float(np.clip(value, lo, hi)),
+                min_value=lo,
+                max_value=hi,
+                format="%.4f",
+                callback=self._set_xml_control_value,
+                user_data=name,
+                width=slider_width,
+                parent=self.xml_control_group_tag,
+                tag=tag,
+            )
 
     def _update_pid_slider_bounds(self, xml_rel_path):
         bounds = infer_pid_gain_bounds(xml_rel_path)
@@ -353,6 +494,103 @@ class UIManager:
 
     def _preset_lift_up(self):
         self._nudge_lift(0.05)
+
+    def _apply_default_camera_config(self, camera_cfg):
+        with self.state.lock:
+            self.state.camera_mode = "free"
+            self.state.camera_azimuth = float(camera_cfg.get("azimuth", self.state.camera_azimuth))
+            self.state.camera_elevation = float(camera_cfg.get("elevation", self.state.camera_elevation))
+            self.state.camera_distance = float(camera_cfg.get("distance", self.state.camera_distance))
+            lookat = camera_cfg.get("lookat", None)
+            if isinstance(lookat, (list, tuple)) and len(lookat) >= 3:
+                self.state.camera_lookat_x = float(lookat[0])
+                self.state.camera_lookat_y = float(lookat[1])
+                self.state.camera_lookat_z = float(lookat[2])
+            else:
+                lookat_z = camera_cfg.get("lookat_z", camera_cfg.get("height", None))
+                if lookat_z is not None:
+                    self.state.camera_lookat_z = float(lookat_z)
+
+    def _load_linked_profile_for_xml(self, selected_xml):
+        linked_profile = default_controller_profile_for_xml(selected_xml)
+        if not linked_profile:
+            return
+        saved = self.state.get_saved_configs()
+        if linked_profile in saved:
+            self._load_controller(None, linked_profile)
+            if dpg.does_item_exist("ui_config_combo"):
+                dpg.set_value("ui_config_combo", linked_profile)
+
+    def _handle_xml_file_change(self, selected_xml):
+        self.state.set_last_used_xml(selected_xml)
+        self._refresh_xml_control_schema(selected_xml, reset_values=True)
+        self._update_pid_slider_bounds(selected_xml)
+
+        default_scenario = default_scenario_for_xml(selected_xml)
+        camera_cfg = default_camera_for_xml(selected_xml)
+        with self.state.lock:
+            self.state.preserve_camera_on_reset = False
+            self.state.scenario_id = default_scenario
+        self._apply_default_camera_config(camera_cfg)
+
+        if dpg.does_item_exist("ui_scenario_combo"):
+            dpg.set_value("ui_scenario_combo", scenario_id_to_label(default_scenario))
+        self._sync_camera_controls()
+        self._load_linked_profile_for_xml(selected_xml)
+        self._reset_all_controls()
+        with self.state.lock:
+            self.state.reset_flag = True
+
+    @staticmethod
+    def _compute_x_limits(last_t, plot_cfg):
+        if plot_cfg["full_history"]:
+            x_pad = max(0.2, min(1.5, 0.02 * max(1.0, last_t)))
+            return 0.0, last_t + x_pad
+
+        t_window = max(1.0, plot_cfg["time_window"])
+        x_pad = min(1.0, 0.08 * t_window)
+        return max(0.0, last_t - t_window), last_t + x_pad
+
+    @staticmethod
+    def _set_diag_series_labels(controller_type):
+        if controller_type == "PID":
+            dpg.set_item_label("s_p", "P Component")
+            dpg.set_item_label("s_i", "I Component")
+            dpg.set_item_label("s_d", "D Component")
+        elif controller_type == "MPC":
+            dpg.set_item_label("s_p", "dU (Optimal Slew)")
+            dpg.set_item_label("s_i", "d_est (Observer Force Offset)")
+            dpg.set_item_label("s_d", "Tracking Error vs Estimator")
+
+    @staticmethod
+    def _update_debug_panel(debug_info):
+        mode_val = debug_info.get("mode", "-")
+        ctrl_val = debug_info.get("controller", "-")
+        scen_val = debug_info.get("scenario_id", "-")
+        tgt = debug_info.get("target_force", 0.0)
+        smart = debug_info.get("smart_force", 0.0)
+        fl = debug_info.get("left_force", 0.0)
+        fr = debug_info.get("right_force", 0.0)
+        cl = debug_info.get("cmd_left", 0.0)
+        cr = debug_info.get("cmd_right", 0.0)
+        ptarget = debug_info.get("position_target", 0.0)
+        channels = debug_info.get("active_torque_channels", [])
+        offsets = debug_info.get("joint_offsets", {})
+
+        dpg.set_value("ui_dbg_mode", f"mode: {mode_val}")
+        dpg.set_value("ui_dbg_ctrl", f"controller: {ctrl_val}")
+        dpg.set_value("ui_dbg_scenario", f"scenario: {scen_val}")
+        dpg.set_value("ui_dbg_force", f"target/smart force: {tgt:.3f} / {smart:.3f}")
+        dpg.set_value("ui_dbg_force_lr", f"left/right force: {fl:.3f} / {fr:.3f}")
+        dpg.set_value("ui_dbg_cmd", f"left/right cmd: {cl:.4f} / {cr:.4f}")
+        dpg.set_value("ui_dbg_pos", f"position target: {ptarget:.4f}")
+        dpg.set_value("ui_dbg_channels", f"active torque channels: {len(channels)}")
+
+        if offsets:
+            lines = [f"{k}: {v:+.5f}" for k, v in offsets.items()]
+            dpg.set_value("ui_dbg_offsets", "\n".join(lines))
+        else:
+            dpg.set_value("ui_dbg_offsets", "-")
         
     def _set_var(self, sender, app_data, user_data):
         value = app_data
@@ -364,43 +602,7 @@ class UIManager:
         
         # Automatically trigger environment reset if XML file is changed 
         if user_data == "xml_file":
-            selected_xml = str(app_data)
-            self.state.set_last_used_xml(selected_xml)
-            self._update_lift_slider_bounds(selected_xml)
-            self._update_pid_slider_bounds(selected_xml)
-            default_scenario = default_scenario_for_xml(selected_xml)
-            camera_cfg = default_camera_for_xml(selected_xml)
-            with self.state.lock:
-                self.state.preserve_camera_on_reset = False
-                self.state.scenario_id = default_scenario
-                self.state.camera_mode = "free"
-                self.state.camera_azimuth = float(camera_cfg.get("azimuth", self.state.camera_azimuth))
-                self.state.camera_elevation = float(camera_cfg.get("elevation", self.state.camera_elevation))
-                self.state.camera_distance = float(camera_cfg.get("distance", self.state.camera_distance))
-                lookat = camera_cfg.get("lookat", None)
-                if isinstance(lookat, (list, tuple)) and len(lookat) >= 3:
-                    self.state.camera_lookat_x = float(lookat[0])
-                    self.state.camera_lookat_y = float(lookat[1])
-                    self.state.camera_lookat_z = float(lookat[2])
-                else:
-                    # Backward-compatible aliases for configs that use a scalar camera height key
-                    # instead of a full lookat vector.
-                    lookat_z = camera_cfg.get("lookat_z", camera_cfg.get("height", None))
-                    if lookat_z is not None:
-                        self.state.camera_lookat_z = float(lookat_z)
-            if dpg.does_item_exist("ui_scenario_combo"):
-                dpg.set_value("ui_scenario_combo", scenario_id_to_label(default_scenario))
-            self._sync_camera_controls()
-            linked_profile = default_controller_profile_for_xml(selected_xml)
-            if linked_profile:
-                saved = self.state.get_saved_configs()
-                if linked_profile in saved:
-                    self._load_controller(None, linked_profile)
-                    if dpg.does_item_exist("ui_config_combo"):
-                        dpg.set_value("ui_config_combo", linked_profile)
-            self._reset_all_controls()
-            with self.state.lock:
-                self.state.reset_flag = True
+            self._handle_xml_file_change(str(app_data))
         if user_data in ("control_mode", "controller_type"):
             self._sync_controller_ui_visibility()
             
@@ -423,13 +625,34 @@ class UIManager:
         with self.state.lock:
             self.state.target_force = 0.0
             self.state.position_target = 0.0
-            lo = float(getattr(self.state, "lift_target_min", -0.15))
-            hi = float(getattr(self.state, "lift_target_max", 0.10))
-            self.state.lift_target = float(np.clip(0.0, lo, hi))
+            specs = list(getattr(self.state, "xml_control_specs", []))
+            values = {}
+            for spec in specs:
+                name = str(spec.get("actuator_name", "")).strip()
+                if not name:
+                    continue
+                lo = float(spec.get("min_value", -1.0))
+                hi = float(spec.get("max_value", 1.0))
+                default_value = float(spec.get("default_value", 0.0))
+                values[name] = float(np.clip(default_value, lo, hi))
+            self.state.xml_control_values = values
+
+            lift_name = str(getattr(self.state, "lift_control_name", "") or "")
+            if lift_name and lift_name in values:
+                lo = float(getattr(self.state, "lift_target_min", -0.15))
+                hi = float(getattr(self.state, "lift_target_max", 0.10))
+                self.state.lift_target = float(np.clip(values[lift_name], lo, hi))
+            else:
+                lo = float(getattr(self.state, "lift_target_min", -0.15))
+                hi = float(getattr(self.state, "lift_target_max", 0.10))
+                self.state.lift_target = float(np.clip(0.0, lo, hi))
 
         self._set_ui_value_if_exists("ui_target_force", 0.0)
-        self._set_ui_value_if_exists("ui_position_target", 0.0)
-        self._set_ui_value_if_exists("ui_lift_target", float(getattr(self.state, "lift_target", 0.0)))
+        with self.state.lock:
+            values = dict(getattr(self.state, "xml_control_values", {}) or {})
+        for name, tag in self.xml_control_slider_tags.items():
+            if dpg.does_item_exist(tag) and name in values:
+                dpg.set_value(tag, float(values[name]))
 
     def _sync_controller_ui_visibility(self):
         with self.state.lock:
@@ -438,8 +661,6 @@ class UIManager:
 
         if dpg.does_item_exist("ui_target_force"):
             dpg.configure_item("ui_target_force", show=(control_mode == "Force"))
-        if dpg.does_item_exist("ui_position_target"):
-            dpg.configure_item("ui_position_target", show=(control_mode == "Position"))
 
         if dpg.does_item_exist("ui_pid_group"):
             dpg.configure_item("ui_pid_group", show=(controller_type == "PID"))
@@ -486,8 +707,6 @@ class UIManager:
                 updates = {
                     "ui_target_force": self.state.target_force,
                     "ui_control_mode": self.state.control_mode,
-                    "ui_position_target": self.state.position_target,
-                    "ui_lift_target": self.state.lift_target,
                     "ui_controller_type": self.state.controller_type,
                     "ui_pid_kp": self.state.pid_kp,
                     "ui_pid_ki": self.state.pid_ki,
@@ -525,6 +744,10 @@ class UIManager:
                 # Horizon may or may not exist in legacy configs so we check bounds gracefully via fallback
                 if hasattr(self.state, "mpc_horizon"):
                     self._set_ui_value_if_exists("ui_mpc_horizon", self.state.mpc_horizon)
+                loaded_xml_values = dict(getattr(self.state, "xml_control_values", {}) or {})
+                for name, tag in self.xml_control_slider_tags.items():
+                    if dpg.does_item_exist(tag) and name in loaded_xml_values:
+                        dpg.set_value(tag, float(loaded_xml_values[name]))
             self._sync_controller_ui_visibility()
             self._sync_plot_visibility()
             self._update_pid_slider_bounds(self.state.xml_file)
@@ -750,14 +973,7 @@ class UIManager:
                 self.state.camera_distance = float(np.clip(self.state.camera_distance - (effective_delta * zoom_step), 0.05, 6.0))
         self._sync_camera_controls()
 
-    def build(self):
-        dpg.create_context()
-        dpg.create_viewport(title='OPT Control Tuning Dashboard', width=1600, height=900)
-        dpg.setup_dearpygui()
-        compact_slider_w = 220
-        compact_combo_w = 220
-        compact_action_btn_w = 170
-
+    def _build_global_theme(self):
         with dpg.theme() as global_theme:
             with dpg.theme_component(dpg.mvAll):
                 dpg.add_theme_color(dpg.mvThemeCol_WindowBg, (25, 25, 25, 255))
@@ -765,25 +981,22 @@ class UIManager:
                 dpg.add_theme_color(dpg.mvPlotCol_PlotBg, (18, 18, 18, 255), category=dpg.mvThemeCat_Plots)
         dpg.bind_theme(global_theme)
 
-        # Setup texture registry for MuJoCo Renderer
+    def _build_texture_registry(self):
         h, w = self.state.render_h, self.state.render_w
         with dpg.texture_registry(show=False):
-            # Init with a blank texture array (RGBA)
             dummy_tex = np.zeros(w * h * 4, dtype=np.float32)
             dpg.add_dynamic_texture(width=w, height=h, default_value=dummy_tex, tag=self.tex_tag)
 
+    def _build_dashboard_window(self, compact_slider_w, compact_combo_w, compact_action_btn_w):
         with dpg.window(label="Tuning Dashboard", width=1600, height=900, no_collapse=True, no_close=True, no_move=True, tag=self.dashboard_window_tag):
             with dpg.group(horizontal=True):
                 
-                # Left Panel: Controls + Camera Render
                 with dpg.child_window(width=420, border=True, tag=self.left_panel_tag):
 
                     with dpg.child_window(height=500, border=False, no_scrollbar=True, no_scroll_with_mouse=True, tag=self.camera_panel_tag):
-                        # CAMERA PREVIEW
                         dpg.add_text("LIVE SIMULATION PREVIEW")
                         dpg.add_separator()
 
-                        # MuJoCo Render goes here
                         dpg.add_image(self.tex_tag, width=400, height=400, tag=self.camera_image_tag)
                         dpg.add_text(
                             "Shift+drag: orbit | Ctrl+drag: zoom | Shift+Ctrl+drag: up/down",
@@ -804,6 +1017,8 @@ class UIManager:
 
                     dpg.add_spacer(height=2)
                     with dpg.child_window(height=-1, autosize_x=True, border=False, horizontal_scrollbar=False, tag="ui_controls_scroll"):
+                        self._refresh_xml_control_schema(self.state.xml_file, reset_values=False)
+
                         dpg.add_text("Environment")
                         dpg.add_combo(self.available_xmls, default_value=self.state.xml_file,
                                       label="XML Map", callback=self._set_var, user_data="xml_file", width=compact_combo_w)
@@ -826,11 +1041,8 @@ class UIManager:
 
                         dpg.add_slider_float(label="Force Target", default_value=self.state.target_force, min_value=-5.0, max_value=5.0,
                                              format="%.2f N", callback=self._set_var, user_data="target_force", width=compact_slider_w, tag="ui_target_force")
-                        dpg.add_slider_float(label="Position Target", default_value=self.state.position_target, min_value=-0.6, max_value=0.6,
-                                             callback=self._set_var, user_data="position_target", width=compact_slider_w, tag="ui_position_target")
-                        dpg.add_slider_float(label="Lift Target", default_value=self.state.lift_target,
-                                             min_value=self.state.lift_target_min, max_value=self.state.lift_target_max,
-                                             format="%.3f m", callback=self._set_var, user_data="lift_target", width=compact_slider_w, tag="ui_lift_target")
+                        dpg.add_group(tag=self.xml_control_group_tag)
+                        self._rebuild_xml_control_sliders(slider_width=compact_slider_w)
 
                         with dpg.group(horizontal=True):
                             dpg.add_button(label="Lift -", callback=self._preset_lift_down, width=82, repeat=True)
@@ -993,9 +1205,7 @@ class UIManager:
                                 dpg.add_text("joint offsets", color=(220, 220, 220, 255))
                                 dpg.add_text("-", tag="ui_dbg_offsets")
 
-                # Right Panel: Live Plots
                 with dpg.child_window(border=False, autosize_x=True, height=-1, tag=self.right_panel_tag):
-                    # Row 1
                     with dpg.group(horizontal=True):
                         with dpg.plot(label="Force Tracking", height=400, width=540, tag="plot_force_tracking", show=self.state.show_force_plot):
                             dpg.add_plot_legend()
@@ -1015,7 +1225,6 @@ class UIManager:
 
                     dpg.add_spacer(height=6)
 
-                    # Row 2
                     with dpg.group(horizontal=True):
                         with dpg.plot(label="Joint Torques", height=400, width=540, tag="plot_torque", show=self.state.show_torque_plot):
                             dpg.add_plot_legend()
@@ -1036,12 +1245,26 @@ class UIManager:
                             dpg.add_line_series([], [], label="I / d_est", parent="y_axis_diag", tag="s_i")
                             dpg.add_line_series([], [], label="D Component", parent="y_axis_diag", tag="s_d")
 
+    def _finalize_build(self):
         dpg.show_viewport()
         self._apply_responsive_layout(force=True)
-        self._update_lift_slider_bounds(self.state.xml_file)
+        self._refresh_xml_control_schema(self.state.xml_file, reset_values=False)
         self._update_pid_slider_bounds(self.state.xml_file)
         self._sync_plot_visibility()
         self._sync_controller_ui_visibility()
+
+    def build(self):
+        dpg.create_context()
+        dpg.create_viewport(title='OPT Control Tuning Dashboard', width=1600, height=900)
+        dpg.setup_dearpygui()
+        compact_slider_w = 220
+        compact_combo_w = 220
+        compact_action_btn_w = 170
+
+        self._build_global_theme()
+        self._build_texture_registry()
+        self._build_dashboard_window(compact_slider_w, compact_combo_w, compact_action_btn_w)
+        self._finalize_build()
 
     def run(self):
         while dpg.is_dearpygui_running():
@@ -1097,13 +1320,7 @@ class UIManager:
 
                 if should_update_plots:
                     last_t = t_arr[-1]
-                    if plot_cfg["full_history"]:
-                        x_pad = max(0.2, min(1.5, 0.02 * max(1.0, last_t)))
-                        x_min, x_max = 0.0, last_t + x_pad
-                    else:
-                        t_window = max(1.0, plot_cfg["time_window"])
-                        x_pad = min(1.0, 0.08 * t_window)
-                        x_min, x_max = max(0, last_t - t_window), last_t + x_pad
+                    x_min, x_max = self._compute_x_limits(last_t, plot_cfg)
 
                     force_values = forces["tgt"] + forces["meas"]
                     force_lo, force_hi = self._compute_ylim(
@@ -1160,18 +1377,9 @@ class UIManager:
                         tx, ty = self._aligned_xy(t_arr, vals)
                         dpg.set_value(tag, [tx, ty])
                     
-                    # Update dynamic legend based on what controller is active
                     with self.state.lock:
                         curr_type = self.state.controller_type
-                        
-                    if curr_type == "PID":
-                        dpg.set_item_label("s_p", "P Component")
-                        dpg.set_item_label("s_i", "I Component")
-                        dpg.set_item_label("s_d", "D Component")
-                    elif curr_type == "MPC":
-                        dpg.set_item_label("s_p", "dU (Optimal Slew)")
-                        dpg.set_item_label("s_i", "d_est (Observer Force Offset)")
-                        dpg.set_item_label("s_d", "Tracking Error vs Estimator")
+                    self._set_diag_series_labels(curr_type)
                     
                     dpg.set_axis_limits("x_axis_diag", x_min, x_max)
                     diag_values = diag["err"] + diag["tot"] + diag["p"] + diag["i"] + diag["d"]
@@ -1189,33 +1397,7 @@ class UIManager:
                     dpg.set_value("s_d", [t_arr, diag["d"]])
 
                     if debug_info:
-                        mode_val = debug_info.get("mode", "-")
-                        ctrl_val = debug_info.get("controller", "-")
-                        scen_val = debug_info.get("scenario_id", "-")
-                        tgt = debug_info.get("target_force", 0.0)
-                        smart = debug_info.get("smart_force", 0.0)
-                        fl = debug_info.get("left_force", 0.0)
-                        fr = debug_info.get("right_force", 0.0)
-                        cl = debug_info.get("cmd_left", 0.0)
-                        cr = debug_info.get("cmd_right", 0.0)
-                        ptarget = debug_info.get("position_target", 0.0)
-                        channels = debug_info.get("active_torque_channels", [])
-                        offsets = debug_info.get("joint_offsets", {})
-
-                        dpg.set_value("ui_dbg_mode", f"mode: {mode_val}")
-                        dpg.set_value("ui_dbg_ctrl", f"controller: {ctrl_val}")
-                        dpg.set_value("ui_dbg_scenario", f"scenario: {scen_val}")
-                        dpg.set_value("ui_dbg_force", f"target/smart force: {tgt:.3f} / {smart:.3f}")
-                        dpg.set_value("ui_dbg_force_lr", f"left/right force: {fl:.3f} / {fr:.3f}")
-                        dpg.set_value("ui_dbg_cmd", f"left/right cmd: {cl:.4f} / {cr:.4f}")
-                        dpg.set_value("ui_dbg_pos", f"position target: {ptarget:.4f}")
-                        dpg.set_value("ui_dbg_channels", f"active torque channels: {len(channels)}")
-
-                        if offsets:
-                            lines = [f"{k}: {v:+.5f}" for k, v in offsets.items()]
-                            dpg.set_value("ui_dbg_offsets", "\n".join(lines))
-                        else:
-                            dpg.set_value("ui_dbg_offsets", "-")
+                        self._update_debug_panel(debug_info)
 
                     self._last_plotted_t = float(last_t)
 

@@ -28,9 +28,15 @@ class SharedState:
         self.control_mode = "Force"
         self.target_force = 1.5
         self.position_target = 0.0
+        self.position_target_left = 0.0
+        self.position_target_right = 0.0
+        self.finger_target_mode = "shared"
         self.lift_target = -0.035
         self.lift_target_min = -0.15
         self.lift_target_max = 0.10
+        self.xml_control_specs = []
+        self.xml_control_values = {}
+        self.lift_control_name = ""
 
         # PID
         self.pid_kp = 0.02
@@ -173,7 +179,11 @@ class SharedState:
                 "control_mode": self.control_mode,
                 "target_force": self.target_force,
                 "position_target": self.position_target,
+                "position_target_left": self.position_target_left,
+                "position_target_right": self.position_target_right,
+                "finger_target_mode": self.finger_target_mode,
                 "lift_target": self.lift_target,
+                "xml_control_values": self.xml_control_values,
                 "pid_kp": self.pid_kp,
                 "pid_ki": self.pid_ki,
                 "pid_kd": self.pid_kd,
@@ -239,7 +249,25 @@ class SharedState:
             self.control_mode = data.get("control_mode", "Force")
             self.target_force = data.get("target_force", 1.5)
             self.position_target = data.get("position_target", 0.0)
+            self.position_target_left = data.get("position_target_left", self.position_target)
+            self.position_target_right = data.get("position_target_right", self.position_target)
+            self.finger_target_mode = str(data.get("finger_target_mode", "shared") or "shared").lower()
+            if self.finger_target_mode not in {"shared", "individual"}:
+                self.finger_target_mode = "shared"
             self.lift_target = data.get("lift_target", -0.035)
+            loaded_xml_controls = data.get("xml_control_values", {})
+            if isinstance(loaded_xml_controls, dict):
+                parsed_values = {}
+                for key, raw_value in loaded_xml_controls.items():
+                    if not isinstance(key, str):
+                        continue
+                    try:
+                        parsed_values[str(key)] = float(raw_value)
+                    except (TypeError, ValueError):
+                        continue
+                self.xml_control_values = parsed_values
+            else:
+                self.xml_control_values = {}
             self.pid_kp = data.get("pid_kp", 0.02)
             self.pid_ki = data.get("pid_ki", 0.001)
             self.pid_kd = data.get("pid_kd", 0.002)

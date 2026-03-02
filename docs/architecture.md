@@ -18,17 +18,37 @@
 - `sensor_utils.py`: sensor extraction and scalar processing helpers
 - `control_utils.py`: control-space conversion/distribution helpers
 
+`physics_thread.py` internal layout (modularized):
+
+- `run`: high-level loop orchestration (mode/reset/sync -> step -> publish)
+- `init_env`: environment orchestration (XML parsing, sensor config, env/renderer init, camera policy)
+- helper families for:
+	- sensor config and bounds application,
+	- action composition (force/position/lift/topology handling),
+	- paused-frame refresh and scenario sync,
+	- plot/debug buffer publishing.
+
 ### UI (`src/opt_grasp/interactive/ui/`)
 
 - `manager.py`: dashboard composition and event wiring
 - `callbacks.py`: UI callbacks and parameter update handlers
 - `plots.py`: plotting primitives/refresh helpers
 
+`manager.py` internal layout (modularized):
+
+- `build`: setup orchestration split into theme, texture registry, dashboard tree, and finalize steps
+- `run`: frame/render loop with plotting and debug updates
+- helper families for:
+	- XML-driven actuator control schema/slider rebuild,
+	- camera interaction and responsive layout,
+	- plot visibility/channel presets and debug panel updates.
+
 ### Control and Robot Modeling
 
 - `control/controllers.py`: PID + robust nonlinear MPC implementations
 - `control/topology.py`: actuator topology inference and direction logic
 - `control/actuator_limits.py`: lift bounds + PID slider bounds inference
+- `control/xml_controls.py`: XML actuator schema extraction used by dynamic tuning sliders
 - `config/robot_profiles.py`: XML-driven defaults and sensor/layout token rules
 
 ### XML and utility helpers

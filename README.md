@@ -24,6 +24,11 @@ It combines:
 
 The codebase is organized so reusable logic lives in `src/opt_grasp`, while executable experiments live in `experiments`.
 
+Recent refactor note:
+
+- `UIManager` and `PhysicsThread` were split into smaller internal helper methods to keep orchestration logic readable and make maintenance/debugging easier.
+- Public entry points remain the same (`UIManager.build/run`, `PhysicsThread.run`, `tuning_ui.py` wiring).
+
 ## Quick setup
 
 ```bash

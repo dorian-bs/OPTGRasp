@@ -21,6 +21,10 @@ Use this docs set to:
 - Extending scenarios, robot profiles, and controllers
 - Updating persisted config contracts safely
 
+Recent structural update:
+
+- Interactive runtime internals were modularized in `interactive/runtime/physics_thread.py` and `interactive/ui/manager.py`; see [Architecture](architecture.md) for helper-level ownership.
+
 ## Update Checklist
 
 When code changes, update only affected topic files:

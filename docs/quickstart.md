@@ -54,6 +54,21 @@ python -m unittest discover -s tests -p 'test_*.py' -v
 
 CI (`.github/workflows/sanity.yml`) runs equivalent compile checks and focused tests.
 
+## Code Organization
+
+Use these entry points when onboarding or debugging interactive behavior:
+
+- Runtime loop orchestration: `src/opt_grasp/interactive/runtime/physics_thread.py`
+	- `run`: high-level simulation/control loop
+	- `init_env`: environment setup orchestration
+	- helper groups: sensor config, action composition, paused-frame refresh, plot/debug publishing
+- UI orchestration: `src/opt_grasp/interactive/ui/manager.py`
+	- `build`: theme/texture/dashboard setup orchestration
+	- `run`: DearPyGui render + plot refresh loop
+	- helper groups: XML actuator controls, camera interaction, responsive layout, debug panel updates
+
+For the full module map and ownership boundaries, see `architecture.md`.
+
 ## Check Decision Scheme
 
 Use this flow to choose the minimum checks before a commit.

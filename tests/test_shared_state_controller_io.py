@@ -19,6 +19,10 @@ class TestSharedStateControllerIO(unittest.TestCase):
                 state.control_mode = "Position"
                 state.target_force = 2.3
                 state.position_target = 0.11
+                state.xml_control_values = {
+                    "cmd_lift": 0.05,
+                    "cmd_left_j1": -0.2,
+                }
                 state.pid_kp = 0.123
                 state.mpc_horizon = 7
                 state.scenario_id = "bench_lift"
@@ -35,6 +39,7 @@ class TestSharedStateControllerIO(unittest.TestCase):
                 state.control_mode = "Force"
                 state.target_force = -1.0
                 state.position_target = -0.4
+                state.xml_control_values = {}
                 state.pid_kp = 0.0
                 state.mpc_horizon = 4
                 state.scenario_id = "manual_hold"
@@ -45,6 +50,8 @@ class TestSharedStateControllerIO(unittest.TestCase):
                 self.assertEqual(state.control_mode, "Position")
                 self.assertAlmostEqual(state.target_force, 2.3)
                 self.assertAlmostEqual(state.position_target, 0.11)
+                self.assertAlmostEqual(state.xml_control_values["cmd_lift"], 0.05)
+                self.assertAlmostEqual(state.xml_control_values["cmd_left_j1"], -0.2)
                 self.assertAlmostEqual(state.pid_kp, 0.123)
                 self.assertEqual(state.mpc_horizon, 7)
                 self.assertEqual(state.scenario_id, "bench_lift")
