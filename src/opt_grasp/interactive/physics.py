@@ -46,6 +46,7 @@ class PhysicsThread(threading.Thread):
         }
         self.active_sensor_names = []
         self.sys_time = 0.0
+        self.lift_zero_offset = 0.0
 
     @staticmethod
     def _available_sensor_names_from_xml(xml_path):
@@ -197,6 +198,39 @@ class PhysicsThread(threading.Thread):
         except Exception:
             return None
 
+    def _compute_lift_zero_offset(self):
+        if self.env is None:
+            return 0.0
+
+        try:
+            cube_body_id = mujoco.mj_name2id(self.env.model, mujoco.mjtObj.mjOBJ_BODY, "target_cube")
+            if cube_body_id < 0:
+                return 0.0
+
+            cube_center_z = float(self.env.data.xpos[cube_body_id][2])
+
+            tactile_site_z = []
+            for sensor_name in self.active_sensor_names:
+                s_lower = str(sensor_name).lower()
+                if ("tactile" not in s_lower) and ("touch" not in s_lower):
+                    continue
+
+                sensor_id = mujoco.mj_name2id(self.env.model, mujoco.mjtObj.mjOBJ_SENSOR, sensor_name)
+                if sensor_id < 0:
+                    continue
+
+                site_id = int(self.env.model.sensor_objid[sensor_id])
+                if 0 <= site_id < self.env.model.nsite:
+                    tactile_site_z.append(float(self.env.data.site_xpos[site_id][2]))
+
+            if not tactile_site_z:
+                return 0.0
+
+            mean_tactile_z = float(np.mean(tactile_site_z))
+            return cube_center_z - mean_tactile_z
+        except Exception:
+            return 0.0
+
     def init_env(self):
         with self.state.lock:
             xml_rel_path = self.state.xml_file
@@ -271,6 +305,7 @@ class PhysicsThread(threading.Thread):
             print("Could not initialize renderer:", e)
             
         self.env.reset()
+        self.lift_zero_offset = self._compute_lift_zero_offset()
         torque_bounds = self._torque_default_bounds_from_model()
         if torque_bounds is not None:
             with self.state.lock:
@@ -558,7 +593,7 @@ class PhysicsThread(threading.Thread):
                 
             action = self.scenario_player.sample(self.sys_time)
             if action.shape[0] >= 1 and self._active_scenario_id == "manual_hold":
-                action[0] = float(control_cfg.get("lift_target", action[0]))
+                action[0] = float(control_cfg.get("lift_target", action[0])) + float(self.lift_zero_offset)
 
             joint_offsets = {}
             if self.env.model.nu >= 5:
@@ -619,6 +654,7 @@ class PhysicsThread(threading.Thread):
                     "cmd_right": float(u_r),
                     "position_target": float(position_target),
                     "lift_target": float(control_cfg.get("lift_target", 0.0)),
+                    "lift_zero_offset": float(self.lift_zero_offset),
                     "scenario_id": str(self._active_scenario_id),
                     "active_torque_channels": list(self.state.torque_channels),
                     "joint_offsets": joint_offset_named,

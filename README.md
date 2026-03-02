@@ -72,6 +72,17 @@ Run commands from the repository root.
 	Intended for fast qualitative tuning before running reproducible scripted benchmarks.
 	The Environment panel includes a `Scenario` selector (e.g., `manual_hold`, `bench_lift`, `bench_squeeze_hold`).
 
+	Current UI behavior:
+	- On new UI launch, runtime targets are reset to neutral (`target_force=0`, `position_target=0`, `lift_target=0`) while PID/MPC parameters are kept from the last loaded profile.
+	- `Reset Env` also resets force/position runtime targets (without changing controller gains/params).
+	- `Controller -> Mode & Targets` includes `Reset Targets` (force/position only) and simplified lift controls: continuous lift slider + `Lift -` / `Lift +` step buttons.
+	- In basic UI mode, force vs position target widgets are shown conditionally based on control mode, and PID/MPC parameter groups are shown based on selected controller type.
+	- In `manual_hold`, lift command uses a calibrated zero reference such that `Lift Height = 0` aligns tactile sites to cube-center height.
+
+	Current MPC note:
+	- For no-contact operation, positive and negative force targets use symmetric command slew limits driven by the UI `max_vel` parameter.
+	- For non-positive force targets, release/open behavior is contact-aware to avoid abrupt decompression when contact force is still present.
+
 ### Interactive scenario system (UI camera simulation)
 
 The interactive camera simulation now uses a reusable scenario registry instead of a hardcoded base action.

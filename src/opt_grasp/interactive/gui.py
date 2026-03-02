@@ -216,14 +216,19 @@ class UIManager:
         if dpg.does_item_exist("ui_lift_target"):
             dpg.set_value("ui_lift_target", float(value))
 
-    def _preset_lift_down(self):
-        self._set_lift_preset(-0.12)
+    def _nudge_lift(self, delta):
+        with self.state.lock:
+            curr = float(getattr(self.state, "lift_target", 0.0))
+            nxt = float(np.clip(curr + float(delta), -0.15, 0.10))
+            self.state.lift_target = nxt
+        if dpg.does_item_exist("ui_lift_target"):
+            dpg.set_value("ui_lift_target", nxt)
 
-    def _preset_lift_contact(self):
-        self._set_lift_preset(-0.035)
+    def _preset_lift_down(self):
+        self._nudge_lift(-0.01)
 
     def _preset_lift_up(self):
-        self._set_lift_preset(0.08)
+        self._nudge_lift(0.01)
         
     def _set_var(self, sender, app_data, user_data):
         value = app_data
@@ -426,9 +431,8 @@ class UIManager:
                             dpg.add_slider_float(label="Lift Height (m)", default_value=self.state.lift_target, min_value=-0.15, max_value=0.10,
                                                  callback=self._set_var, user_data="lift_target", width=250, tag="ui_lift_target")
                             with dpg.group(horizontal=True):
-                                dpg.add_button(label="Lift Down", callback=self._preset_lift_down, width=80)
-                                dpg.add_button(label="Lift Contact", callback=self._preset_lift_contact, width=90)
-                                dpg.add_button(label="Lift Up", callback=self._preset_lift_up, width=80)
+                                dpg.add_button(label="Lift -", callback=self._preset_lift_down, width=80)
+                                dpg.add_button(label="Lift +", callback=self._preset_lift_up, width=80)
 
                         with dpg.tree_node(label="Controller Type", default_open=False):
                             dpg.add_combo(["PID", "MPC"], default_value=self.state.controller_type, label="Type",

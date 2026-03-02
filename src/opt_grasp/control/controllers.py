@@ -269,6 +269,34 @@ class RobustGraspMPC:
             else:
                 target_force_seq = target_force_seq[:self.N]
 
+        target_f0 = float(target_force_seq[0])
+
+        # ---------------------------------------------------------
+        # SYMMETRIC PRE-CONTACT COMMAND MODE
+        # ---------------------------------------------------------
+        # Before tactile contact is established, positive and negative force
+        # references should produce motion with the same speed envelope. We map
+        # force target -> desired command symmetrically and apply the same
+        # max_velocity limiter (from UI) for both signs.
+        if float(current_force) < 0.05:
+            force_scale = 2.0
+            desired_cmd = float(np.tanh(target_f0 / force_scale)) * self.output_limit
+            max_du = self.max_velocity * dt
+            command_du = float(np.clip(desired_cmd - self.last_output, -max_du, max_du))
+
+            self.last_dU = command_du
+            self.last_output = float(np.clip(self.last_output + command_du, -self.output_limit, self.output_limit))
+            self.F_est = max(0.0, float(current_force))
+            self.d_est *= 0.5
+
+            self.last_error = float(target_f0 - current_force)
+            self.last_p = command_du
+            self.last_i = float(self.d_est)
+            self.last_d = 0.0
+            self.last_total = self.last_output
+            self.was_releasing = (target_f0 <= 0.0)
+            return self.last_output
+
         # ---------------------------------------------------------
         # RELEASE / OPEN MODE
         # ---------------------------------------------------------
@@ -276,22 +304,33 @@ class RobustGraspMPC:
         # negative contact on a touch sensor, but they should still produce a
         # commanded opening of the fingers. In this mode we bypass force-tracking
         # optimization and directly slew the command toward an opening offset.
-        if float(target_force_seq[0]) <= 0.0:
-            release_strength = min(1.0, abs(float(target_force_seq[0])) / 2.0)
+        if target_f0 <= 0.0:
+            release_strength = min(1.0, abs(target_f0) / 2.0)
             desired_open = -self.output_limit * (0.20 + 0.50 * release_strength)
 
+            # Contact-aware release:
+            # while still pressing on the object, reduce force smoothly first
+            # before allowing explicit opening commands.
+            in_contact = float(current_force) > 0.10
             max_du = self.max_velocity * dt
+            if in_contact:
+                max_du *= 0.35
+
             desired_change = desired_open - self.last_output
             optimal_du = float(np.clip(desired_change, -max_du, max_du))
 
             self.last_dU = optimal_du
-            self.last_output = float(np.clip(self.last_output + optimal_du, -self.output_limit, self.output_limit))
+            updated_output = self.last_output + optimal_du
+            if in_contact:
+                # While contact remains, avoid jumping directly into strong opening.
+                updated_output = max(0.0, updated_output)
+            self.last_output = float(np.clip(updated_output, -self.output_limit, self.output_limit))
 
             # Prevent stale observer bias from fighting release.
             self.F_est = max(0.0, float(current_force))
             self.d_est *= 0.5
 
-            self.last_error = float(target_force_seq[0] - current_force)
+            self.last_error = float(target_f0 - current_force)
             self.last_p = optimal_du
             self.last_i = float(self.d_est)
             self.last_d = 0.0
@@ -347,7 +386,7 @@ class RobustGraspMPC:
                 f_req_horizon[k] = base_f_req
         
         max_du = dynamic_velocity_limit * dt
-        
+
         # Set parameters
         self.opti.set_value(self.f_curr_p, float(self.F_est))
         self.opti.set_value(self.d_est_p, float(self.d_est))
