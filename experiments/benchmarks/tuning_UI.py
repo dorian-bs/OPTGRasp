@@ -3,7 +3,7 @@ from opt_grasp.interactive.state import SharedState
 from opt_grasp.interactive.physics import PhysicsThread
 from opt_grasp.interactive.gui import UIManager
 from opt_grasp.interactive.scenarios import default_scenario_for_xml
-from opt_grasp.interactive.actuator_limits import infer_lift_target_bounds
+from opt_grasp.interactive.actuator_limits import infer_lift_target_bounds, infer_pid_gain_bounds
 from opt_grasp.config.settings import ASSETS_DIR
 
 XML_PROFILE_MAP = {
@@ -59,6 +59,10 @@ def main():
         state.xml_file = available_xmls[0]
     state.set_last_used_xml(state.xml_file)
     state.lift_target_min, state.lift_target_max = infer_lift_target_bounds(state.xml_file)
+    pid_bounds = infer_pid_gain_bounds(state.xml_file)
+    state.pid_kp_min, state.pid_kp_max = pid_bounds["kp"]
+    state.pid_ki_min, state.pid_ki_max = pid_bounds["ki"]
+    state.pid_kd_min, state.pid_kd_max = pid_bounds["kd"]
     state.scenario_id = default_scenario_for_xml(state.xml_file)
 
     # Optional XML-specific controller profile auto-load for reproducible test presets

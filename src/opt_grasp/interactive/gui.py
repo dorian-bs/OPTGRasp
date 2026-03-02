@@ -8,7 +8,7 @@ from opt_grasp.interactive.scenarios import (
     scenario_id_to_label,
     scenario_label_to_id,
 )
-from opt_grasp.interactive.actuator_limits import infer_lift_target_bounds
+from opt_grasp.interactive.actuator_limits import infer_lift_target_bounds, infer_pid_gain_bounds
 
 class UIManager:
     def __init__(self, state, available_xmls):
@@ -26,6 +26,7 @@ class UIManager:
         self.dynamic_torque_checks = {}
         self.torque_channel_visibility = {}
         self.torque_selector_group_tag = "ui_torque_selector_group"
+        self._last_pid_opt_status = None
         self.xml_profile_map = {
             "pincer/balanced_pincer.xml": "balanced_diagnostics_config.json",
         }
@@ -245,6 +246,37 @@ class UIManager:
             dpg.configure_item("ui_lift_target", min_value=float(lo), max_value=float(hi))
             dpg.set_value("ui_lift_target", float(np.clip(dpg.get_value("ui_lift_target"), lo, hi)))
 
+    def _update_pid_slider_bounds(self, xml_rel_path):
+        bounds = infer_pid_gain_bounds(xml_rel_path)
+        kp_lo, kp_hi = bounds["kp"]
+        ki_lo, ki_hi = bounds["ki"]
+        kd_lo, kd_hi = bounds["kd"]
+
+        with self.state.lock:
+            self.state.pid_kp_min, self.state.pid_kp_max = float(kp_lo), float(kp_hi)
+            self.state.pid_ki_min, self.state.pid_ki_max = float(ki_lo), float(ki_hi)
+            self.state.pid_kd_min, self.state.pid_kd_max = float(kd_lo), float(kd_hi)
+            self.state.pid_kp = float(np.clip(self.state.pid_kp, kp_lo, kp_hi))
+            self.state.pid_ki = float(np.clip(self.state.pid_ki, ki_lo, ki_hi))
+            self.state.pid_kd = float(np.clip(self.state.pid_kd, kd_lo, kd_hi))
+
+        if dpg.does_item_exist("ui_pid_kp"):
+            dpg.configure_item("ui_pid_kp", min_value=float(kp_lo), max_value=float(kp_hi))
+            dpg.set_value("ui_pid_kp", float(np.clip(dpg.get_value("ui_pid_kp"), kp_lo, kp_hi)))
+        if dpg.does_item_exist("ui_pid_ki"):
+            dpg.configure_item("ui_pid_ki", min_value=float(ki_lo), max_value=float(ki_hi))
+            dpg.set_value("ui_pid_ki", float(np.clip(dpg.get_value("ui_pid_ki"), ki_lo, ki_hi)))
+        if dpg.does_item_exist("ui_pid_kd"):
+            dpg.configure_item("ui_pid_kd", min_value=float(kd_lo), max_value=float(kd_hi))
+            dpg.set_value("ui_pid_kd", float(np.clip(dpg.get_value("ui_pid_kd"), kd_lo, kd_hi)))
+
+    def _trigger_pid_optimization(self):
+        with self.state.lock:
+            if str(getattr(self.state, "controller_type", "PID")) != "PID":
+                return
+            self.state.pid_optimize_request = True
+            self.state.pid_optimize_status = "requested"
+
     def _preset_lift_down(self):
         self._nudge_lift(-0.05)
 
@@ -264,6 +296,7 @@ class UIManager:
             selected_xml = str(app_data)
             self.state.set_last_used_xml(selected_xml)
             self._update_lift_slider_bounds(selected_xml)
+            self._update_pid_slider_bounds(selected_xml)
             default_scenario = default_scenario_for_xml(selected_xml)
             camera_cfg = default_camera_for_xml(selected_xml)
             with self.state.lock:
@@ -427,6 +460,7 @@ class UIManager:
                     dpg.set_value("ui_mpc_horizon", self.state.mpc_horizon)
             self._sync_controller_ui_visibility()
             self._sync_plot_visibility()
+            self._update_pid_slider_bounds(self.state.xml_file)
             
     def _refresh_config_list(self):
         configs = self.state.get_saved_configs()
@@ -753,12 +787,29 @@ class UIManager:
 
                         with dpg.group(tag="ui_pid_group"):
                             dpg.add_text("PID Gains")
-                            dpg.add_slider_float(label="Kp", default_value=self.state.pid_kp, min_value=0.0, max_value=0.5,
+                            dpg.add_slider_float(label="Kp", default_value=self.state.pid_kp,
+                                                 min_value=self.state.pid_kp_min, max_value=self.state.pid_kp_max,
                                                  format="%.5f", callback=self._set_var, user_data="pid_kp", width=250, tag="ui_pid_kp")
-                            dpg.add_slider_float(label="Ki", default_value=self.state.pid_ki, min_value=0.0, max_value=0.2,
+                            dpg.add_slider_float(label="Ki", default_value=self.state.pid_ki,
+                                                 min_value=self.state.pid_ki_min, max_value=self.state.pid_ki_max,
                                                  format="%.6f", callback=self._set_var, user_data="pid_ki", width=250, tag="ui_pid_ki")
-                            dpg.add_slider_float(label="Kd", default_value=self.state.pid_kd, min_value=0.0, max_value=0.1,
+                            dpg.add_slider_float(label="Kd", default_value=self.state.pid_kd,
+                                                 min_value=self.state.pid_kd_min, max_value=self.state.pid_kd_max,
                                                  format="%.6f", callback=self._set_var, user_data="pid_kd", width=250, tag="ui_pid_kd")
+                            with dpg.group(horizontal=True):
+                                dpg.add_input_int(
+                                    label="Trials",
+                                    default_value=int(getattr(self.state, "pid_optimize_trials", 20)),
+                                    min_value=5,
+                                    max_value=200,
+                                    min_clamped=True,
+                                    max_clamped=True,
+                                    width=110,
+                                    callback=self._set_var,
+                                    user_data="pid_optimize_trials",
+                                    tag="ui_pid_opt_trials",
+                                )
+                                dpg.add_button(label="Optimize PID", callback=self._trigger_pid_optimization, width=130, tag="ui_btn_pid_opt")
 
                         with dpg.group(tag="ui_mpc_group"):
                             dpg.add_text("MPC Params")
@@ -930,6 +981,7 @@ class UIManager:
 
         dpg.show_viewport()
         self._update_lift_slider_bounds(self.state.xml_file)
+        self._update_pid_slider_bounds(self.state.xml_file)
         self._sync_plot_visibility()
         self._sync_controller_ui_visibility()
 
@@ -939,6 +991,13 @@ class UIManager:
                 t_arr = None
                 with self.state.lock:
                     t_arr = list(self.state.plot_data["time"])
+                    pid_optimizing = bool(getattr(self.state, "pid_optimizing", False))
+                    pid_opt_status = str(getattr(self.state, "pid_optimize_status", "idle"))
+                    pid_vals = (
+                        float(getattr(self.state, "pid_kp", 0.02)),
+                        float(getattr(self.state, "pid_ki", 0.001)),
+                        float(getattr(self.state, "pid_kd", 0.002)),
+                    )
                     
                     # 1. Update Video Stream safely
                     if self.state.frame_ready and self.state.frame_buffer is not None:
@@ -973,6 +1032,26 @@ class UIManager:
                             "err": list(self.state.plot_data["ctrl_error"]), "tot": list(self.state.plot_data["ctrl_total"]),
                             "p": list(self.state.plot_data["ctrl_p"]), "i": list(self.state.plot_data["ctrl_i"]), "d": list(self.state.plot_data["ctrl_d"])
                         }
+
+                if dpg.does_item_exist("ui_btn_pid_opt"):
+                    dpg.configure_item("ui_btn_pid_opt", enabled=(not pid_optimizing))
+                    if pid_optimizing:
+                        btn_label = "Optimizing PID..."
+                    elif pid_opt_status == "done_kept_baseline":
+                        btn_label = "Optimize PID (kept baseline)"
+                    else:
+                        btn_label = "Optimize PID"
+                    dpg.set_item_label("ui_btn_pid_opt", btn_label)
+
+                if pid_opt_status != self._last_pid_opt_status:
+                    if pid_opt_status == "done":
+                        if dpg.does_item_exist("ui_pid_kp"):
+                            dpg.set_value("ui_pid_kp", pid_vals[0])
+                        if dpg.does_item_exist("ui_pid_ki"):
+                            dpg.set_value("ui_pid_ki", pid_vals[1])
+                        if dpg.does_item_exist("ui_pid_kd"):
+                            dpg.set_value("ui_pid_kd", pid_vals[2])
+                    self._last_pid_opt_status = pid_opt_status
                 
                 # Apply UI graph node updates fully outside of the state lock so DPG engine unblocks quickly
                 if t_arr and len(t_arr) >= 2:

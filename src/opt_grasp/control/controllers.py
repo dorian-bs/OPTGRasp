@@ -136,7 +136,15 @@ class PIDController:
         
         return self.last_output
     
-def tune_pid(eval_callback, config_key, active_sensors, cache_file="pid_cache.json", n_trials=30):
+def tune_pid(
+    eval_callback,
+    config_key,
+    active_sensors,
+    cache_file="pid_cache.json",
+    n_trials=30,
+    pid_bounds=None,
+    regularization_weight=0.1,
+):
     """
     Generic PID tuner using Optuna.
     Checks for cached optimal parameters based on the current configuration.
@@ -161,9 +169,18 @@ def tune_pid(eval_callback, config_key, active_sensors, cache_file="pid_cache.js
         for sensor_name in active_sensors:
             # Shift the search space so Optuna is more comfortable picking stronger P and D gains 
             # to handle stiff robot bodies.
-            kp = trial.suggest_float(f"{sensor_name}_kp", 1e-4, 5e-1, log=True)
-            ki = trial.suggest_float(f"{sensor_name}_ki", 1e-5, 5e-1, log=True)
-            kd = trial.suggest_float(f"{sensor_name}_kd", 1e-6, 1e-1, log=True)
+            if isinstance(pid_bounds, dict):
+                kp_min, kp_max = pid_bounds.get("kp", (1e-4, 5e-1))
+                ki_min, ki_max = pid_bounds.get("ki", (1e-5, 5e-1))
+                kd_min, kd_max = pid_bounds.get("kd", (1e-6, 1e-1))
+            else:
+                kp_min, kp_max = 1e-4, 5e-1
+                ki_min, ki_max = 1e-5, 5e-1
+                kd_min, kd_max = 1e-6, 1e-1
+
+            kp = trial.suggest_float(f"{sensor_name}_kp", float(kp_min), float(kp_max), log=True)
+            ki = trial.suggest_float(f"{sensor_name}_ki", float(ki_min), float(ki_max), log=True)
+            kd = trial.suggest_float(f"{sensor_name}_kd", float(kd_min), float(kd_max), log=True)
             
             gains[sensor_name] = {"kp": kp, "ki": ki, "kd": kd}
             
@@ -176,9 +193,9 @@ def tune_pid(eval_callback, config_key, active_sensors, cache_file="pid_cache.js
         
         # Penalize slowly: heavily punishing parameters often traps the controller 
         # in terrible local minima (slugishness causing bouncy collisions). 
-        regularization_weight = 0.1 
-        
-        return mse + (regularization_weight * param_penalty)
+        reg_w = float(max(0.0, regularization_weight))
+
+        return mse + (reg_w * param_penalty)
 
     study = optuna.create_study(direction="minimize")
     study.optimize(objective, n_trials=n_trials, show_progress_bar=True)

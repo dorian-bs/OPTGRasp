@@ -34,6 +34,16 @@ class SharedState:
         self.pid_kp = 0.02
         self.pid_ki = 0.001
         self.pid_kd = 0.002
+        self.pid_kp_min = 0.0
+        self.pid_kp_max = 0.5
+        self.pid_ki_min = 0.0
+        self.pid_ki_max = 0.2
+        self.pid_kd_min = 0.0
+        self.pid_kd_max = 0.1
+        self.pid_optimize_request = False
+        self.pid_optimizing = False
+        self.pid_optimize_trials = 20
+        self.pid_optimize_status = "idle"
         
         # MPC
         self.mpc_q = 100.0
