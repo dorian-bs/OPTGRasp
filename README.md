@@ -29,6 +29,8 @@ pip install -e .
 
 Run from repository root.
 
+If MuJoCo viewer/OpenGL is unstable on your machine, run interactive scripts with `mjpython` instead of `python`.
+
 ### Quality gate
 - Local sanity check: `bash scripts/check_sanity.sh`
 - CI sanity check: GitHub Action in `.github/workflows/sanity.yml` runs compile checks and focused tests on push/PR
@@ -74,7 +76,7 @@ python experiments/benchmarks/bench_lift_pos.py
 3. Save controller profile to `src/opt_grasp/config/controller/*.json`.
 4. Run `bench_lift.py` and compare with `bench_lift_pos.py`.
 
-Expected outputs are written under `workspace/plots` and can be used to compare tracking behavior, force stability, and controller robustness.
+Expected outputs are written under `workspace/plots` and can be used to compare tracking, force stability, and robustness.
 
 ## Runtime flow (high level)
 
@@ -83,15 +85,32 @@ Expected outputs are written under `workspace/plots` and can be used to compare 
 3. `PhysicsThread` runs simulation/control updates and emits live diagnostics.
 4. `UIManager` renders controls, camera, and plots based on shared runtime state.
 
-## PID behavior (current implementation)
+## Controller behavior (current implementation)
 
-`PIDController` includes practical protections for stable grasp control:
+### PID (`PIDController`)
 
 - Output saturation (`output_limit`)
 - Slew-rate limiting (`max_velocity`)
 - I-component saturation (`integral_output_limit`, defaults to `output_limit`)
 - Non-negative integral buffer (`integral >= 0`) to prevent negative wind-down
-- Contact-aware gain/setpoint shaping in interactive runtime
+- Contact-aware gain/setpoint shaping during runtime
+
+### MPC (`RobustGraspMPC`)
+
+- Offset-free nonlinear MPC with disturbance estimation (`d_est`) for steady-state force tracking
+- Horizon-based optimization with force dynamics model and IPOPT solve (CasADi `Opti`)
+- Hard command constraints: slew-rate (`max_velocity`) and absolute output bound (`output_limit`)
+- Physics-aware minimum-force constraint to reduce slip risk under mass/friction assumptions
+- Symmetric pre-contact command mode (before force contact) and dedicated release/open mode for non-positive targets
+- Warm-started solve with robust fallback (error-proportional bounded command) when NLP solve fails
+
+Practical note: select PID vs MPC via the interactive tuner (`controller_type`) and save/load profiles from `src/opt_grasp/config/controller/*.json`.
+
+Common tuning knobs in saved profiles:
+
+- PID: `pid_kp`, `pid_ki`, `pid_kd`
+- MPC: `mpc_horizon`, `mpc_q`, `mpc_r`, `mpc_lf`, `mpc_ld`
+- Shared command limits: `out_limit`, `max_vel`
 
 ## Architecture (core modules)
 
@@ -109,8 +128,8 @@ Expected outputs are written under `workspace/plots` and can be used to compare 
 
 ### Interactive UI
 - `src/opt_grasp/interactive/ui/manager.py` — `UIManager` dashboard assembly and event wiring
-- `src/opt_grasp/interactive/ui/callbacks.py` — callback helpers for future UI split
-- `src/opt_grasp/interactive/ui/plots.py` — plot helper module for future UI split
+- `src/opt_grasp/interactive/ui/callbacks.py` — callback helpers
+- `src/opt_grasp/interactive/ui/plots.py` — plotting helpers
 
 ## Pincer assets
 
