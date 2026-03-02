@@ -1,8 +1,8 @@
 import mujoco
 import numpy as np
 import os
-from sim.config import DATA_DIR
-from sim.sensors.models import IdealSensor, ModeledDataSensor
+from opt_grasp.config.settings import DATA_DIR
+from opt_grasp.sensors.models import IdealSensor, ModeledDataSensor
 
 class PinchTaskEnv:
     def __init__(self, xml_string, sensor_config):
@@ -34,11 +34,11 @@ class PinchTaskEnv:
                 
             else:
                 # Dynamically construct the file path based on the input!
-                mat_path = str(DATA_DIR / f"sensor_{s_type}.mat")
+                mat_path = str(DATA_DIR / 'sensors' / f"sensor_{s_type}.mat")
                 
                 # A quick safety check to ensure the file actually exists
                 if not os.path.exists(mat_path):
-                    raise FileNotFoundError(f"Missing data file: {mat_path}. Please add it to the data/ folder.")
+                    raise FileNotFoundError(f"Missing data file: {mat_path}. Please add it to workspace/data/.")
                 
                 self.sensor_processors[s_name] = ModeledDataSensor(mat_path, channel_idx=channel)
 

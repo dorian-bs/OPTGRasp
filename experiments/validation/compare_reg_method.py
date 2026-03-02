@@ -4,7 +4,7 @@ import numpy as np
 import scipy.io as sio
 import mujoco
 
-from sim.config import ROOT_DIR, ASSETS_DIR, DATA_DIR, CONFIG_DIR, PLOTS_DIR
+from opt_grasp.config.settings import ROOT_DIR, ASSETS_DIR, DATA_DIR, CONFIG_DIR, PLOTS_DIR
 
 from scipy.signal import savgol_filter
 from sklearn.preprocessing import PolynomialFeatures
@@ -12,11 +12,14 @@ from sklearn.linear_model import LinearRegression
 from sklearn.pipeline import make_pipeline
 from sklearn.model_selection import GridSearchCV
 
-from sim.sensors.models import ModeledDataSensor
-from sim.utils.plot_utils import plot_regression_comparison
+from opt_grasp.sensors.models import ModeledDataSensor
+from opt_grasp.utils.plot_utils import plot_regression_comparison
 
 # --- 1. CONFIGURATION ---
-XML_PATH = f'{ASSETS_DIR}/comparisons/sensor_validation.xml'
+XML_PATH = ASSETS_DIR / 'sensor_validation.xml'
+
+if not XML_PATH.exists():
+    raise FileNotFoundError(f"MuJoCo XML file not found: {XML_PATH}")
 
 SENSORS_CONFIG = {
     'sensor_N1_normal': {'channel': 0},
@@ -29,7 +32,7 @@ TIME_STEP = 1.0 / SAMPLE_RATE
 MAX_POLY_SEARCH_DEGREE = 20  
 
 for sensor_name, sensor_config in SENSORS_CONFIG.items():
-    sensor_data_file = f'{DATA_DIR}/{sensor_name}.mat'
+    sensor_data_file = f'{DATA_DIR}/sensors/{sensor_name}.mat'
     plot_save_path = f'{PLOTS_DIR}/comparison_{sensor_name}.html' 
     
     if not os.path.exists(sensor_data_file):
@@ -74,7 +77,7 @@ for sensor_name, sensor_config in SENSORS_CONFIG.items():
                      for label, config in models_to_compare.items()}
 
     # --- 4. MUJOCO SETUP & SIMULATION LOOP ---
-    model = mujoco.MjModel.from_xml_path(XML_PATH)
+    model = mujoco.MjModel.from_xml_path(str(XML_PATH))
     data = mujoco.MjData(model)
     sensor_adr = model.sensor_adr[mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_SENSOR, "tactile_tip")]
 

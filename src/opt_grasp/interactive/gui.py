@@ -44,6 +44,9 @@ class UIManager:
                 dpg.set_value("ui_mpc_r", self.state.mpc_r)
                 dpg.set_value("ui_mpc_lf", self.state.mpc_lf)
                 dpg.set_value("ui_mpc_ld", self.state.mpc_ld)
+                # Horizon may or may not exist in legacy configs so we check bounds gracefully via fallback
+                if hasattr(self.state, "mpc_horizon"):
+                    dpg.set_value("ui_mpc_horizon", self.state.mpc_horizon)
             
     def _refresh_config_list(self):
         configs = self.state.get_saved_configs()
@@ -140,9 +143,9 @@ class UIManager:
                                              format="%.1f", callback=self._set_var, user_data="mpc_q", width=250, tag="ui_mpc_q")
                         dpg.add_slider_float(label="Slew Cost (R)", default_value=1.0, min_value=0.1, max_value=100.0, 
                                              format="%.1f", callback=self._set_var, user_data="mpc_r", width=250, tag="ui_mpc_r")
-                        dpg.add_slider_float(label="Observer L_f", default_value=0.3, min_value=0.01, max_value=1.0, 
+                        dpg.add_slider_float(label="Observer L_f", default_value=0.3, min_value=0.0, max_value=1.0, 
                                              format="%.2f", callback=self._set_var, user_data="mpc_lf", width=250, tag="ui_mpc_lf")
-                        dpg.add_slider_float(label="Observer L_d", default_value=0.2, min_value=0.01, max_value=1.0, 
+                        dpg.add_slider_float(label="Observer L_d", default_value=0.2, min_value=0.0, max_value=1.0, 
                                              format="%.2f", callback=self._set_var, user_data="mpc_ld", width=250, tag="ui_mpc_ld")
                         dpg.add_slider_int(label="Horizon (N)", default_value=4, min_value=2, max_value=12,
                                            callback=self._set_var, user_data="mpc_horizon", width=250, tag="ui_mpc_horizon")
@@ -230,6 +233,19 @@ class UIManager:
                     dpg.set_axis_limits("x_axis_t", x_min, x_max)
                     dpg.set_value("s_trq_l", [t_arr, trqs["l"]])
                     dpg.set_value("s_trq_r", [t_arr, trqs["r"]])
+                    
+                    # Update dynamic legend based on what controller is active
+                    with self.state.lock:
+                        curr_type = self.state.controller_type
+                        
+                    if curr_type == "PID":
+                        dpg.set_item_label("s_p", "P Component")
+                        dpg.set_item_label("s_i", "I Component")
+                        dpg.set_item_label("s_d", "D Component")
+                    elif curr_type == "MPC":
+                        dpg.set_item_label("s_p", "dU (Optimal Slew)")
+                        dpg.set_item_label("s_i", "d_est (Observer Force Offset)")
+                        dpg.set_item_label("s_d", "Tracking Error vs Estimator")
                     
                     dpg.set_axis_limits("x_axis_diag", x_min, x_max)
                     dpg.set_value("s_err", [t_arr, diag["err"]])

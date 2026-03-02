@@ -5,18 +5,21 @@ import scipy.io as sio
 import mujoco
 from mujoco import viewer
 
-from sim.config import ROOT_DIR, ASSETS_DIR, DATA_DIR, CONFIG_DIR, PLOTS_DIR
+from opt_grasp.config.settings import ROOT_DIR, ASSETS_DIR, DATA_DIR, CONFIG_DIR, PLOTS_DIR
 
-from sim.sensors.models import ModeledDataSensor
-from sim.utils.plot_utils import plot_empirical_validation
+from opt_grasp.sensors.models import ModeledDataSensor
+from opt_grasp.utils.plot_utils import plot_empirical_validation
 
 # --- 1. CONFIGURATION ---
 SHOW_VIEWER = False  # Toggle to False to run headless (much faster execution)
 
-XML_PATH = f'{ASSETS_DIR}/sensor_validation.xml'
+XML_PATH = ASSETS_DIR / 'sensor_validation.xml'
 SENSOR = 'sensor_N1_normal'
-SENSOR_DATA_FILE = f'{DATA_DIR}/{SENSOR}.mat'
+SENSOR_DATA_FILE = f'{DATA_DIR}/sensors/{SENSOR}.mat'
 PLOT_SAVE_PATH = f'{PLOTS_DIR}/validations/empirical_validation_{SENSOR}.png'
+
+if not XML_PATH.exists():
+    raise FileNotFoundError(f"MuJoCo XML file not found: {XML_PATH}")
 
 SAMPLE_RATE = 5.0  # Hz
 TIME_STEP = 1.0 / SAMPLE_RATE
@@ -40,7 +43,7 @@ max_simulation_time = real_times[-1]
 modeled_sensor = ModeledDataSensor(SENSOR_DATA_FILE, channel_idx=SENSOR_CHANNEL, method='isotonic', clean_data=True)
 
 # --- 3. MUJOCO SETUP ---
-model = mujoco.MjModel.from_xml_path(XML_PATH)
+model = mujoco.MjModel.from_xml_path(str(XML_PATH))
 data = mujoco.MjData(model)
 sensor_adr = model.sensor_adr[mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_SENSOR, "tactile_tip")]
 

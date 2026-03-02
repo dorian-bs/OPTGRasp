@@ -1,8 +1,8 @@
 import os
-from sim.interactive.state import SharedState
-from sim.interactive.physics import PhysicsThread
-from sim.interactive.gui import UIManager
-from sim.config import ASSETS_DIR
+from opt_grasp.interactive.state import SharedState
+from opt_grasp.interactive.physics import PhysicsThread
+from opt_grasp.interactive.gui import UIManager
+from opt_grasp.config.settings import ASSETS_DIR
 
 def discover_xmls():
     """ 

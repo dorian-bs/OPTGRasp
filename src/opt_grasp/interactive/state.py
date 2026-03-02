@@ -2,7 +2,7 @@ import json
 import threading
 import collections
 from pathlib import Path
-from sim.config import CONFIG_DIR
+from opt_grasp.config.settings import CONTROLLER_CONFIG_DIR
 
 MAX_HISTORY = 500
 
@@ -73,7 +73,7 @@ class SharedState:
             if not file_name.endswith('.json'):
                 file_name += '.json'
                 
-        out_dir = CONFIG_DIR / "control"
+        out_dir = CONTROLLER_CONFIG_DIR
         out_dir.mkdir(parents=True, exist_ok=True)
         path = out_dir / file_name
         
@@ -85,7 +85,7 @@ class SharedState:
         if not name.endswith('.json'):
             name += '.json'
             
-        path = CONFIG_DIR / "control" / name
+        path = CONTROLLER_CONFIG_DIR / name
         if not path.exists():
             print(f"Error: Could not find config {path}")
             return
@@ -111,6 +111,6 @@ class SharedState:
 
     @staticmethod
     def get_saved_configs():
-        out_dir = CONFIG_DIR / "control"
+        out_dir = CONTROLLER_CONFIG_DIR
         out_dir.mkdir(parents=True, exist_ok=True)
         return [f.name for f in out_dir.glob('*.json')]

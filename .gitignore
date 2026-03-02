@@ -1,6 +1,9 @@
-# Ignore the mujoco menagerie dataset and the local virtual environment
-assets/mujoco_menagerie/
+# Ignore the MuJoCo menagerie dataset and local virtual environments
+workspace/assets/mujoco_menagerie/
 optenv/
+__venv/
+.venv/
+venv/
 
 # Python bytecode
 __pycache__/
@@ -28,8 +31,11 @@ build/
 dist/
 
 # Large artifacts or generated output
-plots/benchmarks/*.png
-plots/validations/*.png
-plots/comparisons/*.png
-plots/comparisons/*.html
+workspace/plots/**/*.png
+workspace/plots/**/*.html
 pid_cache.json
+workspace/**/pid_cache.json
+
+# Optional NN artifacts
+workspace/**/mpc_nn_cache.json
+workspace/**/mpc_nn_weights.pth

@@ -1,5 +1,5 @@
 import numpy as np
-from sim.config import ROOT_DIR, ASSETS_DIR, DATA_DIR, CONFIG_DIR, PLOTS_DIR
+from sim.config.settings import ROOT_DIR, ASSETS_DIR, DATA_DIR, CONFIG_DIR, PLOTS_DIR
 from sim.utils.xml_generator import generate_active_xml
 from sim.envs.pinch_env import PinchTaskEnv
 from sim.control.controllers import RobustGraspMPC

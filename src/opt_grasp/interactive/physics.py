@@ -3,10 +3,10 @@ import threading
 import numpy as np
 import mujoco
 
-from sim.config import ASSETS_DIR
-from sim.utils.xml_generator import generate_active_xml
-from sim.envs.pinch_env import PinchTaskEnv
-from sim.control.controllers import PIDController, RobustGraspMPC
+from opt_grasp.config.settings import ASSETS_DIR
+from opt_grasp.utils.xml_generator import generate_active_xml
+from opt_grasp.envs.pinch_env import PinchTaskEnv
+from opt_grasp.control.controllers import PIDController, RobustGraspMPC
 
 class PhysicsThread(threading.Thread):
     def __init__(self, state):

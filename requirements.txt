@@ -1,12 +1,13 @@
 mujoco>=3.0
 numpy
-pandas
 scipy
 scikit-learn
 matplotlib
 plotly
 optuna
 cvxpy
-dearpygui
 casadi
+torch
+dearpygui
+pandas
 -e .

@@ -3,12 +3,12 @@ import numpy as np
 import mujoco
 from mujoco import viewer
 
-from sim.config import ROOT_DIR, ASSETS_DIR, DATA_DIR, CONFIG_DIR, PLOTS_DIR
+from opt_grasp.config.settings import ROOT_DIR, ASSETS_DIR, DATA_DIR, CONFIG_DIR, PLOTS_DIR
 
-from sim.utils.xml_generator import generate_active_xml
-from sim.envs.pinch_env import PinchTaskEnv
-from sim.utils.plot_utils import plot_benchmark_lift
-from sim.utils.sim_runner import TaskRunner
+from opt_grasp.utils.xml_generator import generate_active_xml
+from opt_grasp.envs.pinch_env import PinchTaskEnv
+from opt_grasp.utils.plot_utils import plot_benchmark_lift
+from opt_grasp.utils.sim_runner import TaskRunner
 
 # --- 1. CONFIGURATION ---
 SHOW_VIEWER = True

@@ -14,8 +14,13 @@ dependencies = [
     "matplotlib",
     "plotly",
     "optuna",
-    "cvxpy"
+    "cvxpy",
+    "casadi",
+    "torch",
+    "dearpygui",
+    "pandas"
 ]
 
 [tool.setuptools.packages.find]
-include = ["sim", "sim.*"]
+where = ["src"]
+include = ["opt_grasp", "opt_grasp.*"]
