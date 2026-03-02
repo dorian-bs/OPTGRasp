@@ -84,9 +84,7 @@ _SPECIFIC_XML_SCENARIO = {
     "pincer/pincer_lifting.xml": "bench_lift",
 }
 
-_SPECIFIC_XML_CONTROLLER_PROFILE = {
-    "pincer/pincer_balanced.xml": "pincer_balanced_diagnostics.json",
-}
+_SPECIFIC_XML_CONTROLLER_PROFILE = {}
 
 
 _PROFILES = [

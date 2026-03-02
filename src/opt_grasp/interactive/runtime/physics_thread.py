@@ -548,10 +548,18 @@ class PhysicsThread(threading.Thread):
         f_r = float(self.tactile_force_sign * f_r)
 
         diff = abs(f_l - f_r)
-        max_f = max(f_l, f_r)
         avg_f = (f_l + f_r) / 2.0
-        blend = np.clip(diff / 0.5, 0.0, 1.0)
-        smart_force = (blend * max_f) + ((1.0 - blend) * avg_f)
+
+        # Smooth maximum avoids hard left/right switching when one side becomes
+        # marginally larger, which can inject high-frequency jitter into MPC at
+        # larger contact forces.
+        smooth_eps = 0.30
+        smooth_max = 0.5 * (f_l + f_r) + 0.5 * np.sqrt((f_l - f_r) ** 2 + smooth_eps ** 2)
+
+        # Shift toward smooth_max only under meaningful imbalance; keep average
+        # dominant when both sides are close.
+        blend = np.clip(diff / 1.2, 0.0, 1.0)
+        smart_force = (blend * smooth_max) + ((1.0 - blend) * avg_f)
         return float(f_l), float(f_r), float(adc_l), float(adc_r), float(smart_force)
 
     def _snapshot_env_state(self):
@@ -696,16 +704,33 @@ class PhysicsThread(threading.Thread):
                 u_r = float(self.gripper_force_sign * float(position_target))
             else:
                 if ctrl_type == "PID":
-                    u_l = self.ctrl_left.update(smart_force, 1.0/self.control_rate, target)
-                    u_r = self.ctrl_right.update(smart_force, 1.0/self.control_rate, target)
+                    u_l = self.ctrl_left.update(f_l, 1.0/self.control_rate, target)
+                    u_r = self.ctrl_right.update(f_r, 1.0/self.control_rate, target)
                 else:
                     horizon_targets = [target] * getattr(self.ctrl_left, 'N', 4)
-                    u_l = self.ctrl_left.update(smart_force, 1.0/self.control_rate, target_force=horizon_targets)
-                    u_r = self.ctrl_right.update(smart_force, 1.0/self.control_rate, target_force=horizon_targets)
+                    u_l = self.ctrl_left.update(f_l, 1.0/self.control_rate, target_force=horizon_targets)
+                    u_r = self.ctrl_right.update(f_r, 1.0/self.control_rate, target_force=horizon_targets)
                 u_l = float(self.gripper_force_sign * float(u_l))
                 u_r = float(self.gripper_force_sign * float(u_r))
                 
             action = self.scenario_player.sample(self.sys_time)
+
+            # In force-control mode, scenario gripper keyframes (e.g. bench_lift pinch
+            # offsets) can stack with controller outputs and induce oscillation.
+            # Keep scenario-driven lift motion, but neutralize gripper baseline so
+            # force controller remains the single authority for finger actuation.
+            if control_mode == "Force":
+                if isinstance(self.gripper_topology, BilateralTopology):
+                    for idx in list(self.gripper_topology.left_indices) + list(self.gripper_topology.right_indices):
+                        if 0 <= int(idx) < action.shape[0]:
+                            action[int(idx)] = 0.0
+                elif isinstance(self.gripper_topology, SingleActuatorTopology):
+                    g_idx = int(self.gripper_topology.gripper_index)
+                    if 0 <= g_idx < action.shape[0]:
+                        action[g_idx] = 0.0
+                elif self.gripper_actuator_idx is not None and action.shape[0] > int(self.gripper_actuator_idx):
+                    action[int(self.gripper_actuator_idx)] = 0.0
+
             if (
                 self.lift_actuator_idx is not None
                 and action.shape[0] > int(self.lift_actuator_idx)

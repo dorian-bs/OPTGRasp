@@ -23,9 +23,9 @@ class TestRobotProfileDefaults(unittest.TestCase):
         scenario = default_scenario_for_xml("pincer/pincer_custom_variant.xml")
         self.assertEqual(scenario, "manual_hold")
 
-    def test_specific_controller_profile_for_balanced_xml(self):
+    def test_no_forced_controller_profile_for_balanced_xml(self):
         profile = default_controller_profile_for_xml("pincer/pincer_balanced.xml")
-        self.assertEqual(profile, "pincer_balanced_diagnostics.json")
+        self.assertIsNone(profile)
 
     def test_fallback_camera_for_unknown_xml(self):
         camera = default_camera_for_xml("unknown_robot/scene.xml")

@@ -26,7 +26,7 @@
         </body>
 
         <body name="base" pos="0 0 0.26">
-            <joint name="lift_joint" type="slide" axis="0 0 1" range="-0.05 0.25" damping="10" armature="0.02" frictionloss="0.2"/>
+            <joint name="lift_joint" type="slide" axis="0 0 1" range="-0.05 0.25" damping="10" armature="0.02" frictionloss="0.08"/>
             <geom type="box" size="0.08 0.03 0.03" rgba="0.3 0.3 0.3 1" mass="2.0"/>
             <site name="site_torque_lift" pos="0 0 0" size="0.002" rgba="1 1 1 1"/>
 
@@ -40,7 +40,7 @@
                     <joint name="left_j2" type="hinge" axis="0 1 0" range="-10 90" damping="1.2" armature="0.002" frictionloss="0.015"/>
                     <site name="site_torque_left_j2" pos="0 0 0" size="0.002" rgba="1 0 0 1"/>
 
-                    <geom name="left_dist_geom" type="capsule" fromto="0 0 0 0 0 -0.08" size="0.0125" rgba="0.4 0.8 0.9 1" solref="0.02 1" solimp="0.9 0.95 0.001 0.5 2" friction="1.5 0.5 0.0001" mass="0.1"/>
+                    <geom name="left_dist_geom" type="capsule" fromto="0 0 0 0 0 -0.08" size="0.0125" rgba="0.4 0.8 0.9 1" solref="0.02 1" solimp="0.9 0.95 0.001 0.5 2" friction="1.2 0.2 0.0002" mass="0.1"/>
                     <site name="site_touch_left" pos="0.01 0 -0.08" size="0.0125" type="sphere" rgba="1 1 0 1"/>
                 </body>
             </body>
@@ -55,7 +55,7 @@
                     <joint name="right_j2" type="hinge" axis="0 1 0" range="-90 10" damping="1.2" armature="0.002" frictionloss="0.015"/>
                     <site name="site_torque_right_j2" pos="0 0 0" size="0.002" rgba="1 0 0 1"/>
 
-                    <geom name="right_dist_geom" type="capsule" fromto="0 0 0 0 0 -0.08" size="0.0125" rgba="0.4 0.8 0.9 1" solref="0.02 1" solimp="0.9 0.95 0.001 0.5 2" friction="1.5 0.5 0.0001" mass="0.1"/>
+                    <geom name="right_dist_geom" type="capsule" fromto="0 0 0 0 0 -0.08" size="0.0125" rgba="0.4 0.8 0.9 1" solref="0.02 1" solimp="0.9 0.95 0.001 0.5 2" friction="1.2 0.2 0.0002" mass="0.1"/>
                     <site name="site_touch_right" pos="-0.01 0 -0.08" size="0.0125" type="sphere" rgba="1 1 0 1"/>
                 </body>
             </body>
@@ -65,11 +65,11 @@
     <actuator>
         <position name="cmd_lift" joint="lift_joint" kp="1200" kv="120" ctrllimited="true" ctrlrange="-0.05 0.25" forcelimited="true" forcerange="-120 120"/>
 
-        <!-- Rebalanced: proximal joints softer, distal joints stronger -->
-        <position name="cmd_left_j1" joint="left_j1" kp="35" ctrllimited="true" ctrlrange="-1.4 1.4" forcelimited="true" forcerange="-14 14"/>
-        <position name="cmd_left_j2" joint="left_j2" kp="72" ctrllimited="true" ctrlrange="-1.6 1.6" forcelimited="true" forcerange="-26 26"/>
-        <position name="cmd_right_j1" joint="right_j1" kp="35" ctrllimited="true" ctrlrange="-1.4 1.4" forcelimited="true" forcerange="-14 14"/>
-        <position name="cmd_right_j2" joint="right_j2" kp="72" ctrllimited="true" ctrlrange="-1.6 1.6" forcelimited="true" forcerange="-26 26"/>
+        <!-- Hanging-baseline finger actuator tuning -->
+        <position name="cmd_left_j1" joint="left_j1" kp="45" ctrllimited="true" ctrlrange="-1.4 1.4" forcelimited="true" forcerange="-18 18"/>
+        <position name="cmd_left_j2" joint="left_j2" kp="45" ctrllimited="true" ctrlrange="-1.6 1.6" forcelimited="true" forcerange="-18 18"/>
+        <position name="cmd_right_j1" joint="right_j1" kp="45" ctrllimited="true" ctrlrange="-1.4 1.4" forcelimited="true" forcerange="-18 18"/>
+        <position name="cmd_right_j2" joint="right_j2" kp="45" ctrllimited="true" ctrlrange="-1.6 1.6" forcelimited="true" forcerange="-18 18"/>
     </actuator>
 
     <sensor>

@@ -9,9 +9,10 @@ class PIDController:
     output saturation (position limits), and slew-rate limiting (velocity limits).
     Used for realistic Admittance/Hybrid Force-Position control.
     """
-    def __init__(self, kp, ki, kd, setpoint, 
+    def __init__(self, kp, ki, kd, setpoint,
                  output_limit=0.5,     # Maximum total position offset allowed (radians)
-                 max_velocity=2.0):    # Maximum change in position per second (rad/s)
+                 max_velocity=2.0,     # Maximum change in position per second (rad/s)
+                 integral_output_limit=None):
         self.kp = kp
         self.ki = ki
         self.kd = kd
@@ -20,6 +21,11 @@ class PIDController:
         # Real-world constraints
         self.output_limit = output_limit
         self.max_velocity = max_velocity
+        # Maximum absolute contribution of integral term (I component) to controller output.
+        # Defaults to output_limit for backward-compatible behavior.
+        self.integral_output_limit = (
+            output_limit if integral_output_limit is None else abs(float(integral_output_limit))
+        )
         
         self.integral = 0.0
         self.prev_error = 0.0
@@ -85,12 +91,15 @@ class PIDController:
         # 1. Proportional
         p = kp_eff * error
         
-        # 2. Integral (with anti-windup clamping based on our output limits)
-        # We clamp the integral so it can't wind up past what the motor can physically achieve
+        # 2. Integral (with explicit I-component saturation + anti-windup back-calculation)
         self.integral += error * dt
-        if self.ki > 0:
-            self.integral = np.clip(self.integral, -self.output_limit / self.ki, self.output_limit / self.ki)
+        self.integral = max(0.0, float(self.integral))
         i = self.ki * self.integral
+        i = float(np.clip(i, -self.integral_output_limit, self.integral_output_limit))
+
+        # Keep integrator state consistent with saturated I term to prevent windup.
+        if abs(self.ki) > 1e-12:
+            self.integral = max(0.0, float(i / self.ki))
         
         # 3. Derivative (Filtered slightly by dt to prevent massive noise spikes)
         raw_d = (error - self.prev_error) / dt
@@ -164,6 +173,7 @@ class RobustGraspMPC:
         # Observer gains
         self.L_f = 0.3  # Gain for state update
         self.L_d = 0.2  # Gain for disturbance update
+
         
         # State estimates
         self.F_est = 0.0

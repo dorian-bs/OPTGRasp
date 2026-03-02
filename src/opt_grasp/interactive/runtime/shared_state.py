@@ -246,7 +246,7 @@ class SharedState:
             self.mpc_q = data.get("mpc_q", 100.0)
             self.mpc_r = data.get("mpc_r", 1.0)
             self.mpc_lf = data.get("mpc_lf", 0.3)
-            self.mpc_ld = data.get("mpc_ld", 0.2)
+            self.mpc_ld = data.get("mpc_ld", 0.1)
             self.mpc_horizon = data.get("mpc_horizon", 4)
             self.out_limit = data.get("out_limit", 0.6)
             self.max_vel = data.get("max_vel", 2.0)

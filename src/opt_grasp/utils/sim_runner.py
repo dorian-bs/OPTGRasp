@@ -58,7 +58,9 @@ class TaskRunner:
                             current_adc = float(obs[sensor_name])
                             current_forces[sensor_name] = self.env.sensor_processors[sensor_name].infer_force(current_adc)
                             
-                    # Smart combination: Use the Maximum or Average force depending on grip state
+                    # Compute a smooth combined force for logging/diagnostics only.
+                    # Control law below uses per-sensor force feedback to avoid coupling
+                    # both sides through a shared scalar.
                     if len(current_forces) > 0:
                         forces_list = list(current_forces.values())
                         max_f = max(forces_list)
@@ -74,7 +76,7 @@ class TaskRunner:
                         avg_f = sum(forces_list) / len(forces_list)
                         smart_combined_force = (blend_factor * max_f) + ((1.0 - blend_factor) * avg_f)
                         
-                        # Apply control symmetrically using the smart combined force
+                        # Apply control per sensor with its own measured force.
                         for sensor_name, controller in controllers.items():
                             if sensor_name in current_forces:
                                 mapping = self.control_mapping[sensor_name]
@@ -91,7 +93,8 @@ class TaskRunner:
                                     else:
                                         future_targets.append(0.0) # Release target outside window
                                 
-                                adjustment = controller.update(smart_combined_force, dt, target_force=future_targets)
+                                measured_force = float(current_forces[sensor_name])
+                                adjustment = controller.update(measured_force, dt, target_force=future_targets)
                                 
                                 joints = list(mapping.get("joints", []))
                                 direction_cfg = mapping.get("direction", 1.0)
@@ -107,7 +110,7 @@ class TaskRunner:
                                     final_action[joint_idx] += (adjustment * float(joint_dir))
 
                                 # Metric tracking for Optimization
-                                total_squared_error += (smart_combined_force - future_targets[0])**2
+                                total_squared_error += (measured_force - future_targets[0])**2
                                 error_samples += 1
                 else:
                     # Hold the final adjustment constant when outside the control window

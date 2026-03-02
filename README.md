@@ -20,7 +20,10 @@ The codebase is organized so reusable logic lives in `src/opt_grasp`, while exec
 python -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
+pip install -e .
 ```
+
+`pip install -e .` keeps local imports (`opt_grasp`) stable across scripts, tests, and editor tooling.
 
 ## Main commands
 
@@ -29,7 +32,7 @@ Run from repository root.
 ### Quality gate
 - Local sanity check: `bash scripts/check_sanity.sh`
 - CI sanity check: GitHub Action in `.github/workflows/sanity.yml` runs compile checks and focused tests on push/PR
-- Focused integration tests: `PYTHONPATH=src python -m unittest discover -s tests -v`
+- Focused integration tests: `python -m unittest discover -s tests -p 'test_*.py' -v`
 
 ### When to run which check
 
@@ -40,7 +43,7 @@ flowchart TD
   B -->|Camera/scenario/profile mapping| D[Run focused tests]
   B -->|Controller config save/load| D
   B -->|Large change| E[Run both sanity + focused tests]
-  D --> F[PYTHONPATH=src python -m unittest discover -s tests -v]
+  D --> F[python -m unittest discover -s tests -p 'test_*.py' -v]
   C --> G[Commit / open PR]
   F --> G
   E --> G
@@ -50,6 +53,14 @@ flowchart TD
 - `experiments/benchmarks/bench_lift.py` — force-feedback benchmark (PID/MPC) with benchmark plots
 - `experiments/benchmarks/bench_lift_pos.py` — position-only baseline for comparison
 - `experiments/benchmarks/tuning_ui.py` — interactive DearPyGui tuner for controller/scenario profiles
+
+Run examples:
+
+```bash
+python experiments/benchmarks/tuning_ui.py
+python experiments/benchmarks/bench_lift.py
+python experiments/benchmarks/bench_lift_pos.py
+```
 
 ### Validations
 - `experiments/validation/ramp_sensor_validation.py` — controlled force-ramp sanity check
@@ -71,6 +82,16 @@ Expected outputs are written under `workspace/plots` and can be used to compare 
 2. `SharedState` stores UI-selected targets and controller settings.
 3. `PhysicsThread` runs simulation/control updates and emits live diagnostics.
 4. `UIManager` renders controls, camera, and plots based on shared runtime state.
+
+## PID behavior (current implementation)
+
+`PIDController` includes practical protections for stable grasp control:
+
+- Output saturation (`output_limit`)
+- Slew-rate limiting (`max_velocity`)
+- I-component saturation (`integral_output_limit`, defaults to `output_limit`)
+- Non-negative integral buffer (`integral >= 0`) to prevent negative wind-down
+- Contact-aware gain/setpoint shaping in interactive runtime
 
 ## Architecture (core modules)
 
@@ -119,8 +140,9 @@ Also supported by control range logic (when present):
 - `src/opt_grasp/` — package code
 - `experiments/` — benchmark and validation entry scripts
 - `workspace/assets/` — MuJoCo assets/XMLs
-- `workspace/data/` — empirical datasets
-- `workspace/plots/` — generated outputs
+- `workspace/data/` — empirical datasets used by sensor models
+- `workspace/plots/` — generated benchmark/validation outputs
+- `workspace/archival/` — legacy experiments and utilities kept for reference
 
 ## Notes
 

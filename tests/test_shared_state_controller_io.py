@@ -63,6 +63,26 @@ class TestSharedStateControllerIO(unittest.TestCase):
                 state.set_last_used_xml("pincer/pincer_hanging.xml")
                 self.assertEqual(SharedState.get_last_used_xml(), "pincer/pincer_hanging.xml")
 
+    def test_legacy_profile_missing_mpc_ld_uses_stable_default(self):
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            cfg_dir = Path(tmp_dir)
+            legacy_profile = {
+                "controller_type": "MPC",
+                "control_mode": "Force",
+                "target_force": 2.0,
+                "mpc_q": 150.0,
+                "mpc_r": 2.0,
+                "mpc_lf": 0.3,
+            }
+            with open(cfg_dir / "legacy_profile.json", "w", encoding="utf-8") as handle:
+                json.dump(legacy_profile, handle)
+
+            with mock.patch.object(shared_state_module, "CONTROLLER_CONFIG_DIR", cfg_dir):
+                state = SharedState()
+                state.load_controller("legacy_profile")
+                self.assertEqual(state.controller_type, "MPC")
+                self.assertAlmostEqual(state.mpc_ld, 0.1)
+
 
 if __name__ == "__main__":
     unittest.main()
