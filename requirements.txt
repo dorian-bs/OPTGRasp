@@ -7,4 +7,6 @@ matplotlib
 plotly
 optuna
 cvxpy
+dearpygui
+casadi
 -e .

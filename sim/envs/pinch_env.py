@@ -18,7 +18,15 @@ class PinchTaskEnv:
         
         self.sensor_processors = {}
         
-        for s_name, s_type in sensor_config.items():
+        for s_name, config_val in sensor_config.items():
+            
+            # Unpack dict if channels are specified, else assume it's just a string like before
+            if isinstance(config_val, dict):
+                s_type = config_val.get("model", "ideal")
+                channel = config_val.get("channel", 0)
+            else:
+                s_type = config_val
+                channel = 0
             
             # If the optimizer chose 'ideal' (or if it's a torque sensor)
             if s_type.lower() == "ideal":
@@ -31,8 +39,8 @@ class PinchTaskEnv:
                 # A quick safety check to ensure the file actually exists
                 if not os.path.exists(mat_path):
                     raise FileNotFoundError(f"Missing data file: {mat_path}. Please add it to the data/ folder.")
-                    
-                self.sensor_processors[s_name] = ModeledDataSensor(mat_path)
+                
+                self.sensor_processors[s_name] = ModeledDataSensor(mat_path, channel_idx=channel)
 
     def reset(self):
         mujoco.mj_resetData(self.model, self.data)

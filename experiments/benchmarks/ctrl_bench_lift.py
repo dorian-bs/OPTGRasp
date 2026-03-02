@@ -29,10 +29,10 @@ PID_PLOT_SAVE_PATH_MPC = f"{PLOTS_DIR}/benchmarks/mpc_command_bench_liff.png"
 CACHE_FILE = "pid_cache.json"
 
 TEST_CONFIG = {
-    "tactile_left_tip": "N1_normal",
-    "tactile_right_tip": "N1_normal",
-    "torque_left_j1": "ideal",
-    "torque_right_j1": "ideal"
+    "tactile_left_tip":  {"model": "N1_normal", "channel": 0},
+    "tactile_right_tip": {"model": "N1_normal", "channel": 0},
+    "torque_left_j1":    {"model": "ideal"},
+    "torque_right_j1":   {"model": "ideal"}
 }
 
 FORCE_CONTROL_MAPPING = {
