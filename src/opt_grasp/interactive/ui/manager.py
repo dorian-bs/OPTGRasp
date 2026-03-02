@@ -8,8 +8,8 @@ from opt_grasp.interactive.scenarios import (
     scenario_id_to_label,
     scenario_label_to_id,
 )
-from opt_grasp.interactive.robot_profiles import default_controller_profile_for_xml
-from opt_grasp.interactive.actuator_limits import infer_lift_target_bounds, infer_pid_gain_bounds
+from opt_grasp.config.robot_profiles import default_controller_profile_for_xml
+from opt_grasp.control.actuator_limits import infer_lift_target_bounds, infer_pid_gain_bounds
 
 class UIManager:
     def __init__(self, state, available_xmls):

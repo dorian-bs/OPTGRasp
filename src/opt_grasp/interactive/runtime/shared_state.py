@@ -16,13 +16,13 @@ class SharedState:
         self.preserve_camera_on_reset = False
         self.xml_file = ""
         self.scenario_id = "manual_hold"
-        
+
         # Controller IO
         self.save_name = "default_config"
         self.loaded_configs = ["default_config"]
         self.active_profile = "default_config.json"
         self.loaded_schema_version = CONTROLLER_CONFIG_SCHEMA_VERSION
-        
+
         # Controller settings
         self.controller_type = "PID"
         self.control_mode = "Force"
@@ -31,7 +31,7 @@ class SharedState:
         self.lift_target = -0.035
         self.lift_target_min = -0.15
         self.lift_target_max = 0.10
-        
+
         # PID
         self.pid_kp = 0.02
         self.pid_ki = 0.001
@@ -42,14 +42,14 @@ class SharedState:
         self.pid_ki_max = 0.2
         self.pid_kd_min = 0.0
         self.pid_kd_max = 0.1
-        
+
         # MPC
         self.mpc_q = 100.0
         self.mpc_r = 1.0
         self.mpc_lf = 0.3
         self.mpc_ld = 0.1
         self.mpc_horizon = 4
-        
+
         # _set_lift_presetmits
         self.out_limit = 0.6
         self.max_vel = 2.0
@@ -59,7 +59,7 @@ class SharedState:
         self.topology_dist_weight = 0.6
         self.topology_balance_gain = 0.12
         self.topology_cross_coupling = 0.05
-        
+
         # Render Buffer for UI
         self.render_w = 400
         self.render_h = 400
@@ -97,7 +97,7 @@ class SharedState:
         self.show_adc_plot = True
         self.show_torque_plot = True
         self.show_diag_plot = True
-        
+
         # Live Plot Buffers
         self.plot_data = {
             k: collections.deque(maxlen=MAX_HISTORY)
@@ -211,11 +211,11 @@ class SharedState:
             file_name = self.save_name
             if not file_name.endswith('.json'):
                 file_name += '.json'
-                
+
         out_dir = CONTROLLER_CONFIG_DIR
         out_dir.mkdir(parents=True, exist_ok=True)
         path = out_dir / file_name
-        
+
         with open(path, 'w') as f:
             json.dump(data, f, indent=4)
         self._set_last_used_profile(path.name)
@@ -224,15 +224,15 @@ class SharedState:
     def load_controller(self, name):
         if not name.endswith('.json'):
             name += '.json'
-            
+
         path = CONTROLLER_CONFIG_DIR / name
         if not path.exists():
             print(f"Error: Could not find config {path}")
             return
-            
+
         with open(path, 'r') as f:
             data = json.load(f)
-            
+
         with self.lock:
             self.loaded_schema_version = int(data.get("schema_version", 0) or 0)
             self.controller_type = data.get("controller_type", "PID")
@@ -275,7 +275,7 @@ class SharedState:
             self.scenario_id = data.get("scenario_id", "manual_hold")
             self.save_name = Path(name).stem
         self._set_last_used_profile(name)
-            
+
         print(f"Loaded controller settings from {path}")
 
     @staticmethod

@@ -1,19 +1,20 @@
 import os
-from opt_grasp.interactive.state import SharedState
-from opt_grasp.interactive.physics import PhysicsThread
-from opt_grasp.interactive.gui import UIManager
+from opt_grasp.interactive.runtime.shared_state import SharedState
+from opt_grasp.interactive.runtime.physics_thread import PhysicsThread
+from opt_grasp.interactive.ui.manager import UIManager
 from opt_grasp.interactive.scenarios import default_scenario_for_xml
-from opt_grasp.interactive.actuator_limits import infer_lift_target_bounds, infer_pid_gain_bounds
+from opt_grasp.control.actuator_limits import infer_lift_target_bounds, infer_pid_gain_bounds
 from opt_grasp.config.settings import ASSETS_DIR
 
 XML_PROFILE_MAP = {
     "pincer/pincer_balanced.xml": "pincer_balanced_diagnostics.json",
 }
 
+
 def discover_xmls():
-    """ 
+    """
     Searches the assets directory for all .xml environment files.
-    Returns them as relative paths to ASSETS_DIR for drop-down viewing. 
+    Returns them as relative paths to ASSETS_DIR for drop-down viewing.
     """
     xmls = []
     for root, dirs, files in os.walk(ASSETS_DIR):
@@ -24,18 +25,18 @@ def discover_xmls():
                 if rel_path.startswith("mujoco_menagerie/"):
                     continue
                 xmls.append(rel_path)
-    
+
     # Sort with preferred pincer models on top if present
     xmls.sort()
     preferred = [
-        'pincer/pincer_hanging.xml',
-        'pincer/pincer_balanced.xml',
-        'pincer/pincer_lifting.xml',
+        "pincer/pincer_hanging.xml",
+        "pincer/pincer_balanced.xml",
+        "pincer/pincer_lifting.xml",
     ]
     for candidate in reversed(preferred):
         if candidate in xmls:
             xmls.insert(0, xmls.pop(xmls.index(candidate)))
-        
+
     return xmls if xmls else ["pincer/pincer_lifting.xml"]
 
 
@@ -49,7 +50,7 @@ def main():
         state.load_controller(startup_profile)
     except Exception:
         pass
-    
+
     # Grab available MuJoCo files
     available_xmls = discover_xmls()
     last_xml = SharedState.get_last_used_xml()
@@ -85,16 +86,17 @@ def main():
     physics_worker = PhysicsThread(state)
     physics_worker.start()
 
-    # 3. Setup the UI on the Main Thread. 
-    # Must wait for physics to establish the first baseline texture, but 
-    # we initialize standard layouts and bind parameter callbacks heavily 
+    # 3. Setup the UI on the Main Thread.
+    # Must wait for physics to establish the first baseline texture, but
+    # we initialize standard layouts and bind parameter callbacks heavily
     # integrated via DPG's engine.
     ui = UIManager(state, available_xmls)
-    # The layout calls 'setup_dearpygui' etc 
+    # The layout calls 'setup_dearpygui' etc
     ui.build()
-    
+
     # Renders forever fetching out state.plot_data and state.frame_buffer
     ui.run()
+
 
 if __name__ == "__main__":
     main()

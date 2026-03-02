@@ -5,7 +5,7 @@ from typing import List, Optional, Sequence, Tuple, Union
 
 import mujoco
 
-from opt_grasp.interactive.xml_utils import read_custom_numeric
+from opt_grasp.utils.xml_config import read_custom_numeric
 
 
 @dataclass(frozen=True)

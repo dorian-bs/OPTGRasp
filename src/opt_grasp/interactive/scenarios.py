@@ -6,12 +6,12 @@ import re
 
 import numpy as np
 
-from opt_grasp.interactive.robot_profiles import (
+from opt_grasp.config.robot_profiles import (
     default_camera_for_xml as profile_default_camera_for_xml,
     default_scenario_for_xml as profile_default_scenario_for_xml,
     infer_binding_spec,
 )
-from opt_grasp.interactive.xml_utils import parse_xml_root, read_custom_numerics
+from opt_grasp.utils.xml_config import parse_xml_root, read_custom_numerics
 
 
 @dataclass(frozen=True)

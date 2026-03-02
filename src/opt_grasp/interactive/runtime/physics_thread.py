@@ -4,7 +4,6 @@ import numpy as np
 import mujoco
 import xml.etree.ElementTree as ET
 import collections
-import scipy.io as sio
 
 from opt_grasp.config.settings import ASSETS_DIR
 from opt_grasp.config.settings import DATA_DIR
@@ -18,11 +17,24 @@ from opt_grasp.interactive.scenarios import (
     infer_gripper_force_sign,
     infer_sensor_force_signs,
 )
-from opt_grasp.interactive.robot_profiles import infer_sensor_layout
-from opt_grasp.interactive.topology import (
+from opt_grasp.config.robot_profiles import infer_sensor_layout
+from opt_grasp.control.topology import (
     BilateralTopology,
     SingleActuatorTopology,
     infer_gripper_topology,
+)
+from opt_grasp.interactive.runtime.sensor_utils import (
+    available_sensor_names_from_xml,
+    compute_side_torque_mean,
+    obs_scalar,
+    pick_tactile_pair,
+    sensor_force_bounds,
+    sensor_measurement_bounds,
+    torque_scalar,
+)
+from opt_grasp.interactive.runtime.control_utils import (
+    distribute_side_command,
+    normalize_pair,
 )
 
 class PhysicsThread(threading.Thread):
@@ -181,146 +193,29 @@ class PhysicsThread(threading.Thread):
 
     @staticmethod
     def _available_sensor_names_from_xml(xml_path):
-        try:
-            root = ET.parse(xml_path).getroot()
-            sensor_block = root.find('sensor')
-            if sensor_block is None:
-                return set()
-            return {child.get('name') for child in sensor_block if child.get('name')}
-        except (ET.ParseError, OSError, TypeError, ValueError):
-            return set()
+        return available_sensor_names_from_xml(xml_path)
 
     @staticmethod
     def _torque_scalar(obs, key):
-        if key not in obs:
-            return None
-        val = obs[key]
-        arr = np.array(val).flatten()
-        if arr.size == 0:
-            return None
-        if arr.size >= 2:
-            return float(arr[1])
-        return float(arr[0])
+        return torque_scalar(obs, key)
 
     @staticmethod
     def _obs_scalar(obs, key):
-        if key not in obs:
-            return None
-        arr = np.array(obs[key]).flatten()
-        if arr.size == 0:
-            return None
-        return float(arr[0])
+        return obs_scalar(obs, key)
 
     def _pick_tactile_pair(self, obs):
-        left_key = self.sensor_layout.tactile_left
-        right_key = self.sensor_layout.tactile_right
-
-        if left_key in obs or right_key in obs:
-            return (left_key if left_key in obs else None), (right_key if right_key in obs else None)
-
-        tactile_keys = [k for k in obs.keys() if ("tactile" in k or "touch" in k)]
-        if not tactile_keys:
-            return None, None
-
-        left_key = tactile_keys[0]
-        remaining = [k for k in tactile_keys if k != left_key]
-        right_key = remaining[0] if remaining else None
-        return left_key, right_key
+        return pick_tactile_pair(obs, self.sensor_layout)
 
     def _compute_side_torque_mean(self, obs, channels):
-        vals = []
-        for channel in channels:
-            scalar = self._torque_scalar(obs, channel)
-            if scalar is None:
-                continue
-            sign = float(self.sensor_force_signs.get(channel, 1.0))
-            vals.append(sign * float(scalar))
-        return float(np.mean(vals)) if vals else 0.0
+        return compute_side_torque_mean(obs, channels, self.sensor_force_signs)
 
     @staticmethod
     def _sensor_measurement_bounds(active_config):
-        mins = []
-        maxs = []
-
-        for sensor_name, cfg in active_config.items():
-            if not isinstance(cfg, dict):
-                continue
-            model_name = str(cfg.get("model", "ideal"))
-            if model_name.lower() == "ideal":
-                continue
-
-            channel_idx = int(cfg.get("channel", 0))
-            mat_path = DATA_DIR / "sensors" / f"sensor_{model_name}.mat"
-            if not mat_path.exists():
-                continue
-
-            try:
-                data = sio.loadmat(str(mat_path))
-                measurements = data.get("measurements")
-                if measurements is None:
-                    continue
-
-                arr = np.array(measurements)
-                if arr.ndim > 1 and arr.shape[1] > 1:
-                    channel_idx = int(np.clip(channel_idx, 0, arr.shape[1] - 1))
-                    arr = arr[:, channel_idx]
-                else:
-                    arr = arr.flatten()
-
-                if arr.size == 0:
-                    continue
-
-                mins.append(float(np.min(arr)))
-                maxs.append(float(np.max(arr)))
-            except (OSError, TypeError, ValueError, KeyError):
-                continue
-
-        if not mins or not maxs:
-            return None
-
-        lo = float(min(mins))
-        hi = float(max(maxs))
-        span = hi - lo
-        margin = max(10.0, 0.08 * span) if span > 1e-9 else max(10.0, 0.05 * max(abs(hi), 1.0))
-        return lo - margin, hi + margin
+        return sensor_measurement_bounds(active_config, DATA_DIR)
 
     @staticmethod
     def _sensor_force_bounds(active_config):
-        mins = []
-        maxs = []
-
-        for sensor_name, cfg in active_config.items():
-            if not isinstance(cfg, dict):
-                continue
-            model_name = str(cfg.get("model", "ideal"))
-            if model_name.lower() == "ideal":
-                continue
-
-            mat_path = DATA_DIR / "sensors" / f"sensor_{model_name}.mat"
-            if not mat_path.exists():
-                continue
-
-            try:
-                data = sio.loadmat(str(mat_path))
-                forces = data.get("forces")
-                if forces is None:
-                    continue
-                arr = np.array(forces).flatten()
-                if arr.size == 0:
-                    continue
-                mins.append(float(np.min(arr)))
-                maxs.append(float(np.max(arr)))
-            except (OSError, TypeError, ValueError, KeyError):
-                continue
-
-        if not mins or not maxs:
-            return None
-
-        lo = float(min(mins))
-        hi = float(max(maxs))
-        span = hi - lo
-        margin = max(0.05, 0.08 * span) if span > 1e-9 else max(0.05, 0.1 * max(abs(hi), 1.0))
-        return lo - margin, hi + margin
+        return sensor_force_bounds(active_config, DATA_DIR)
 
     def _torque_default_bounds_from_model(self):
         if self.env is None or self.env.model is None:
@@ -562,36 +457,11 @@ class PhysicsThread(threading.Thread):
 
     @staticmethod
     def _normalize_pair(a, b):
-        s = abs(a) + abs(b)
-        if s <= 1e-9:
-            return 0.5, 0.5
-        return a / s, b / s
+        return normalize_pair(a, b)
 
     @staticmethod
     def _distribute_side_command(cmd, actuator_indices, actuator_dirs, prox_w=None, dist_w=None):
-        offsets = {}
-        if not actuator_indices:
-            return offsets
-
-        n = len(actuator_indices)
-        dirs = list(actuator_dirs) if isinstance(actuator_dirs, (list, tuple)) else [float(actuator_dirs)] * n
-        if len(dirs) < n:
-            dirs = dirs + [float(dirs[-1] if dirs else 1.0)] * (n - len(dirs))
-
-        if prox_w is None or dist_w is None:
-            weights = [1.0] * n
-        else:
-            if n == 1:
-                weights = [1.0]
-            else:
-                residual = float(dist_w)
-                tail = n - 1
-                per_tail = residual / max(1, tail)
-                weights = [float(prox_w)] + [float(per_tail)] * tail
-
-        for idx, direction, weight in zip(actuator_indices, dirs, weights):
-            offsets[int(idx)] = float(cmd) * float(direction) * float(weight)
-        return offsets
+        return distribute_side_command(cmd, actuator_indices, actuator_dirs, prox_w=prox_w, dist_w=dist_w)
 
     def _topology_joint_offsets(self, cmd_left, cmd_right, f_left, f_right, model_cfg):
         if not isinstance(self.gripper_topology, BilateralTopology):

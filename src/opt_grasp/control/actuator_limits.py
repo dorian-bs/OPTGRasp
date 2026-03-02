@@ -1,9 +1,8 @@
 from __future__ import annotations
 
-import xml.etree.ElementTree as ET
 from typing import Dict, Iterable, Optional, Tuple
 
-from opt_grasp.interactive.xml_utils import parse_xml_root, read_custom_numerics
+from opt_grasp.utils.xml_config import parse_xml_root, read_custom_numerics
 
 
 def _parse_ctrlrange(ctrlrange: str) -> Optional[Tuple[float, float]]:

@@ -117,8 +117,6 @@ _PROFILES = [
 _DEFAULT_SENSOR_RULES = SensorTokenRules()
 
 _PROFILE_SENSOR_RULES: Dict[str, SensorTokenRules] = {
-    # Rules are profile-specific so adding a new robot family only requires
-    # extending this map and _PROFILES (no physics/control logic edits).
     "pincer": SensorTokenRules(
         tactile_tokens=("tactile", "touch", "fingertip"),
         torque_tokens=("torque", "tendon"),
