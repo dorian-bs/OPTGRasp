@@ -53,4 +53,4 @@ If docs become large, add subfolders:
 - `docs/control/`
 - `docs/config/`
 
-and keep `docs/README.md` as the only top-level index.
+Keep `docs/README.md` as the only top-level index.

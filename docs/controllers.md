@@ -7,26 +7,21 @@
 
 ## PID Behavior
 
-Current implementation includes:
+Current implementation:
 
 - Output saturation: `output_limit`
 - Slew-rate limiting: `max_velocity`
 - I-term saturation: `integral_output_limit` (default equals `output_limit`)
 - Non-negative integral buffer: `integral >= 0`
-- Contact-aware logic:
-  - filtered measurement/setpoint
-  - contact on/off hysteresis
-  - contact gain scaling and deadband shaping
+- Contact-aware logic (measurement/setpoint filtering, contact hysteresis, gain/deadband shaping)
 
 ## MPC Behavior
 
-Current implementation includes:
+Current implementation:
 
 - Offset-free nonlinear MPC with disturbance estimate (`d_est`)
 - Horizon optimization (`mpc_horizon`) using CasADi `Opti` + IPOPT
-- Hard constraints:
-  - input slew bound (derived from `max_velocity`)
-  - absolute output bound (`output_limit`)
+- Hard constraints on input slew (derived from `max_velocity`) and absolute output (`output_limit`)
 - Physics-aware minimum-force floor to reduce slip risk
 - Pre-contact symmetric command mode
 - Release/open mode for non-positive force targets

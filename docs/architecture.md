@@ -2,10 +2,10 @@
 
 ## High-Level Runtime Flow
 
-1. XML scene is selected from `workspace/assets/`
-2. Shared state is initialized via `SharedState`
-3. Simulation/control loop runs in `PhysicsThread`
-4. DearPyGui layer (`UIManager`) renders controls, preview, and plots
+1. Select an XML scene from `workspace/assets/`
+2. Initialize shared state via `SharedState`
+3. Run the simulation/control loop in `PhysicsThread`
+4. Render controls, preview, and plots in DearPyGui (`UIManager`)
 
 ## Core Module Map
 
@@ -22,7 +22,7 @@
 - `callbacks.py`: UI callbacks and parameter update handlers
 - `plots.py`: plotting primitives/refresh helpers
 
-### Control and robot modeling
+### Control and Robot Modeling
 
 - `control/controllers.py`: PID + robust nonlinear MPC implementations
 - `control/topology.py`: actuator topology inference and direction logic
@@ -44,4 +44,4 @@
 - Initializes shared state defaults and bounds
 - Starts physics worker + UI event loop
 
-Use this file as the integration point when debugging full interactive behavior.
+Use this file as the integration point for debugging full interactive behavior.

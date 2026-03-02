@@ -22,7 +22,7 @@ Current built-ins:
 `src/opt_grasp/config/robot_profiles.py` provides:
 
 - XML token-based robot profile resolution
-- default scenario and camera selection
+- Default scenario and camera selection
 - actuator binding inference (`pincer_5d` / generic 5D)
 - sensor token rules and sensor layout inference
 
@@ -55,7 +55,7 @@ Main field groups:
 - MPC: `mpc_q`, `mpc_r`, `mpc_lf`, `mpc_ld`, `mpc_horizon`
 - Shared limits: `out_limit`, `max_vel`
 - Topology distribution: `topology_prox_weight`, `topology_dist_weight`, `topology_balance_gain`, `topology_cross_coupling`
-- Plot settings and plot visibility flags
+- Plot settings and visibility flags
 
 ## XML Custom Numeric Overrides
 
