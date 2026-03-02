@@ -6,7 +6,7 @@ from opt_grasp.config.settings import ROOT_DIR, ASSETS_DIR, DATA_DIR, CONFIG_DIR
 
 from opt_grasp.utils.xml_generator import generate_active_xml
 from opt_grasp.envs.pinch_env import PinchTaskEnv
-from opt_grasp.control.controllers import PIDController, RobustGraspMPC, tune_pid
+from opt_grasp.control.controllers import PIDController, RobustGraspMPC
 from opt_grasp.utils.plot_utils import plot_benchmark_lift, plot_pid_components
 from opt_grasp.utils.sim_runner import TaskRunner  # <--- Import your new generalized runner
 from opt_grasp.learning.runner_utils import tune_mpc_with_nn
@@ -15,7 +15,7 @@ from opt_grasp.learning.runner_utils import tune_mpc_with_nn
 SHOW_VIEWER = True
 USE_MPC = True
 
-# Set a filename (e.g. "default_config.json") to load a saved controller. Set to None to use MANUAL_GAINS/Optuna
+# Set a filename (e.g. "default_config.json") to load a saved controller. Set to None to use MANUAL_GAINS
 LOAD_SAVED_CONTROLLER = "balanced_diagnostics_config.json"
 SCENARIO_XML = "pincer/lifting_pincer.xml"
 
@@ -25,9 +25,6 @@ CAMERA_CONFIG = {
     "distance": 0.58,
     "lookat": [0.0, 0.03, 0.14],
 }
-
-# Mode toggle: "optimize" (runs Optuna to find best tuning) or "manual"
-PID_MODE = "manual" 
 
 # Manual baseline values based on recent optimal tunings. You can change these here!
 MANUAL_GAINS = {
@@ -39,8 +36,6 @@ PLOT_SAVE_PATH = f"{PLOTS_DIR}/benchmarks/pid_states_bench_lift.png"
 PLOT_SAVE_PATH_MPC = f"{PLOTS_DIR}/benchmarks/mpc_states_bench_lift.png"
 PID_PLOT_SAVE_PATH = f"{PLOTS_DIR}/benchmarks/pid_command_bench_lift.png"
 MPC_PLOT_SAVE_PATH = f"{PLOTS_DIR}/benchmarks/mpc_command_bench_lift.png"
-CACHE_FILE = "pid_cache.json"
-
 MPC_NN_TUNER_CONFIG = {
     "lr": 3e-3,
     "device": "cpu",
@@ -156,17 +151,9 @@ if __name__ == "__main__":
     # Check if we should ignore Optimization/MPC and rely strictly on manual tuning
     gains_to_use = {}
     if not saved_cfg:
-        if PID_MODE == "manual":
+        if not USE_MPC:
             print("\n[!] Manual Gain Mode Active: Using explicitly defined gains.")
             gains_to_use = MANUAL_GAINS
-        elif not USE_MPC:
-            gains_to_use = tune_pid(
-                eval_callback=evaluate_gains,
-                config_key=TEST_CONFIG,
-                active_sensors=active_sensors,
-                cache_file=CACHE_FILE,
-                n_trials=30
-            )
         elif USE_MPC:
             # Context representing the lifting benchmark physical properties
             context = [2.5, 0.05, 0.1] # target_force, mass, friction

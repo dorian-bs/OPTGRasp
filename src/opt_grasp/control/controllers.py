@@ -1,7 +1,4 @@
 import numpy as np
-import optuna
-import os
-import json
 import cvxpy as cp
 import casadi as ca
 
@@ -135,84 +132,6 @@ class PIDController:
         self.last_output = output
         
         return self.last_output
-    
-def tune_pid(
-    eval_callback,
-    config_key,
-    active_sensors,
-    cache_file="pid_cache.json",
-    n_trials=30,
-    pid_bounds=None,
-    regularization_weight=0.1,
-):
-    """
-    Generic PID tuner using Optuna.
-    Checks for cached optimal parameters based on the current configuration.
-    If no cache matches, it runs a study using the provided evaluation callback.
-    """
-    if os.path.exists(cache_file):
-        try:
-            with open(cache_file, "r") as f:
-                cached_data = json.load(f)
-            if cached_data.get("config_key") == config_key:
-                print("-> Loaded Optimized PID gains from cache.")
-                return cached_data["best_gains"]
-        except Exception: 
-            pass
-
-    print("-> New Config Detected or Cache Missing: Running fast PID Optimization...")
-    optuna.logging.set_verbosity(optuna.logging.WARNING) # Silence spam
-    
-    def objective(trial):
-        gains = {}
-        param_penalty = 0.0
-        for sensor_name in active_sensors:
-            # Shift the search space so Optuna is more comfortable picking stronger P and D gains 
-            # to handle stiff robot bodies.
-            if isinstance(pid_bounds, dict):
-                kp_min, kp_max = pid_bounds.get("kp", (1e-4, 5e-1))
-                ki_min, ki_max = pid_bounds.get("ki", (1e-5, 5e-1))
-                kd_min, kd_max = pid_bounds.get("kd", (1e-6, 1e-1))
-            else:
-                kp_min, kp_max = 1e-4, 5e-1
-                ki_min, ki_max = 1e-5, 5e-1
-                kd_min, kd_max = 1e-6, 1e-1
-
-            kp = trial.suggest_float(f"{sensor_name}_kp", float(kp_min), float(kp_max), log=True)
-            ki = trial.suggest_float(f"{sensor_name}_ki", float(ki_min), float(ki_max), log=True)
-            kd = trial.suggest_float(f"{sensor_name}_kd", float(kd_min), float(kd_max), log=True)
-            
-            gains[sensor_name] = {"kp": kp, "ki": ki, "kd": kd}
-            
-            # Reduce penalty to avoid choking out necessary responsiveness. 
-            # D should be lightly penalized so it can act as a damper.
-            param_penalty += (kp**2) + (ki**2) + (kd)**2
-
-        # Base tracking error from the simulation
-        mse = eval_callback(gains)
-        
-        # Penalize slowly: heavily punishing parameters often traps the controller 
-        # in terrible local minima (slugishness causing bouncy collisions). 
-        reg_w = float(max(0.0, regularization_weight))
-
-        return mse + (reg_w * param_penalty)
-
-    study = optuna.create_study(direction="minimize")
-    study.optimize(objective, n_trials=n_trials, show_progress_bar=True)
-    
-    best_gains = {}
-    for sensor_name in active_sensors:
-        best_gains[sensor_name] = {
-            "kp": study.best_params[f"{sensor_name}_kp"],
-            "ki": study.best_params[f"{sensor_name}_ki"],
-            "kd": study.best_params[f"{sensor_name}_kd"]
-        }
-        
-    # Save to Cache
-    with open(cache_file, "w") as f:
-        json.dump({"config_key": config_key, "best_gains": best_gains}, f, indent=4)
-        
-    return best_gains
 
 class RobustGraspMPC:
     """

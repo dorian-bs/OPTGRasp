@@ -13,7 +13,6 @@ dependencies = [
     "scikit-learn",
     "matplotlib",
     "plotly",
-    "optuna",
     "cvxpy",
     "casadi",
     "torch",

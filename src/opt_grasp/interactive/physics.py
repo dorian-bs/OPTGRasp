@@ -8,10 +8,9 @@ import scipy.io as sio
 
 from opt_grasp.config.settings import ASSETS_DIR
 from opt_grasp.config.settings import DATA_DIR
-from opt_grasp.config.settings import CONTROLLER_CONFIG_DIR
 from opt_grasp.utils.xml_generator import generate_active_xml
 from opt_grasp.envs.pinch_env import PinchTaskEnv
-from opt_grasp.control.controllers import PIDController, RobustGraspMPC, tune_pid
+from opt_grasp.control.controllers import PIDController, RobustGraspMPC
 from opt_grasp.interactive.scenarios import (
     ScenarioPlayer,
     get_scenario,
@@ -701,156 +700,6 @@ class PhysicsThread(threading.Thread):
         self.lift_cmd_state = snap.get("lift_cmd_state", self.lift_cmd_state)
         self.lift_cmd_vel = float(snap.get("lift_cmd_vel", self.lift_cmd_vel))
 
-    def _evaluate_pid_candidate(self, gains, target_force, control_cfg, horizon_steps=80):
-        pid_cfg = gains.get("ui_pid", {})
-        kp = float(pid_cfg.get("kp", 0.02))
-        ki = float(pid_cfg.get("ki", 0.001))
-        kd = float(pid_cfg.get("kd", 0.002))
-
-        pid_left = PIDController(kp, ki, kd, target_force, self.state.out_limit, self.state.max_vel)
-        pid_right = PIDController(kp, ki, kd, target_force, self.state.out_limit, self.state.max_vel)
-
-        snap = self._snapshot_env_state()
-        base_action = np.array(self.env.data.ctrl, dtype=np.float64, copy=True)
-        total_sq_err = 0.0
-
-        try:
-            for _ in range(int(max(10, horizon_steps))):
-                obs = self.env._get_observations()
-                f_l, f_r, _, _, smart_force = self._compute_force_observation(obs)
-                err = float(target_force - smart_force)
-                total_sq_err += err * err
-
-                u_l = pid_left.update(smart_force, 1.0 / self.control_rate, target_force)
-                u_r = pid_right.update(smart_force, 1.0 / self.control_rate, target_force)
-                u_l = float(self.gripper_force_sign * float(u_l))
-                u_r = float(self.gripper_force_sign * float(u_r))
-
-                action = np.array(base_action, copy=True)
-
-                joint_offsets = {}
-                if isinstance(self.gripper_topology, BilateralTopology):
-                    joint_offsets = self._topology_joint_offsets(u_l, u_r, f_l, f_r, control_cfg)
-                    for idx, delta in joint_offsets.items():
-                        if 0 <= idx < action.shape[0]:
-                            action[idx] += delta
-                elif isinstance(self.gripper_topology, SingleActuatorTopology):
-                    g_idx = int(self.gripper_topology.gripper_index)
-                    if 0 <= g_idx < action.shape[0]:
-                        action[g_idx] = self._map_gripper_command_to_ctrl(0.5 * (float(u_l) + float(u_r)), actuator_idx=g_idx)
-
-                for _step in range(self.control_steps):
-                    self.env.step(action)
-
-            return float(total_sq_err / max(1, int(horizon_steps)))
-        except Exception:
-            return 1e9
-        finally:
-            self._restore_env_state(snap)
-
-    def _run_pid_optimization(self, control_cfg):
-        with self.state.lock:
-            if getattr(self.state, "pid_optimizing", False):
-                self.state.pid_optimize_request = False
-                return
-            self.state.pid_optimizing = True
-            self.state.pid_optimize_status = "running"
-            target_force = float(getattr(self.state, "target_force", 1.5))
-            xml_rel_path = str(getattr(self.state, "xml_file", ""))
-            trials = int(max(5, getattr(self.state, "pid_optimize_trials", 20)))
-            baseline_kp = float(getattr(self.state, "pid_kp", 0.02))
-            baseline_ki = float(getattr(self.state, "pid_ki", 0.001))
-            baseline_kd = float(getattr(self.state, "pid_kd", 0.002))
-            kp_bounds = (
-                float(getattr(self.state, "pid_kp_min", 1e-4)),
-                float(getattr(self.state, "pid_kp_max", 5e-1)),
-            )
-            ki_bounds = (
-                float(getattr(self.state, "pid_ki_min", 1e-5)),
-                float(getattr(self.state, "pid_ki_max", 5e-1)),
-            )
-            kd_bounds = (
-                float(getattr(self.state, "pid_kd_min", 1e-6)),
-                float(getattr(self.state, "pid_kd_max", 1e-1)),
-            )
-
-        baseline_kp = float(np.clip(baseline_kp, kp_bounds[0], kp_bounds[1]))
-        baseline_ki = float(np.clip(baseline_ki, ki_bounds[0], ki_bounds[1]))
-        baseline_kd = float(np.clip(baseline_kd, kd_bounds[0], kd_bounds[1]))
-        baseline_cost = self._evaluate_pid_candidate(
-            {"ui_pid": {"kp": baseline_kp, "ki": baseline_ki, "kd": baseline_kd}},
-            target_force=target_force,
-            control_cfg=control_cfg,
-            horizon_steps=120,
-        )
-
-        try:
-            cache_file = str(CONTROLLER_CONFIG_DIR / "pid_ui_cache.json")
-            cfg_key = {
-                "xml": xml_rel_path,
-                "target_force": round(target_force, 4),
-                "out_limit": round(float(getattr(self.state, "out_limit", 0.6)), 4),
-                "max_vel": round(float(getattr(self.state, "max_vel", 2.0)), 4),
-                "kp_bounds": [round(kp_bounds[0], 8), round(kp_bounds[1], 8)],
-                "ki_bounds": [round(ki_bounds[0], 8), round(ki_bounds[1], 8)],
-                "kd_bounds": [round(kd_bounds[0], 8), round(kd_bounds[1], 8)],
-                "trials": int(trials),
-            }
-
-            def _eval(g):
-                return self._evaluate_pid_candidate(g, target_force=target_force, control_cfg=control_cfg, horizon_steps=120)
-
-            best = tune_pid(
-                eval_callback=_eval,
-                config_key=cfg_key,
-                active_sensors=["ui_pid"],
-                cache_file=cache_file,
-                n_trials=trials,
-                pid_bounds={
-                    "kp": kp_bounds,
-                    "ki": ki_bounds,
-                    "kd": kd_bounds,
-                },
-                regularization_weight=0.02,
-            )
-            params = best.get("ui_pid", {})
-            kp = float(params.get("kp", baseline_kp))
-            ki = float(params.get("ki", baseline_ki))
-            kd = float(params.get("kd", baseline_kd))
-
-            kp = float(np.clip(kp, kp_bounds[0], kp_bounds[1]))
-            ki = float(np.clip(ki, ki_bounds[0], ki_bounds[1]))
-            kd = float(np.clip(kd, kd_bounds[0], kd_bounds[1]))
-
-            tuned_cost = self._evaluate_pid_candidate(
-                {"ui_pid": {"kp": kp, "ki": ki, "kd": kd}},
-                target_force=target_force,
-                control_cfg=control_cfg,
-                horizon_steps=120,
-            )
-            improve_margin = 0.98
-            accept_tuned = bool(np.isfinite(tuned_cost) and (tuned_cost < (improve_margin * baseline_cost)))
-
-            with self.state.lock:
-                if accept_tuned:
-                    self.state.pid_kp = kp
-                    self.state.pid_ki = ki
-                    self.state.pid_kd = kd
-                    self.state.pid_optimize_status = "done"
-                else:
-                    self.state.pid_kp = baseline_kp
-                    self.state.pid_ki = baseline_ki
-                    self.state.pid_kd = baseline_kd
-                    self.state.pid_optimize_status = "done_kept_baseline"
-        except Exception:
-            with self.state.lock:
-                self.state.pid_optimize_status = "error"
-        finally:
-            self.init_controllers()
-            with self.state.lock:
-                self.state.pid_optimize_request = False
-                self.state.pid_optimizing = False
-
     def capture_frame(self):
         if self.renderer is None: return
         try:
@@ -935,16 +784,6 @@ class PhysicsThread(threading.Thread):
                 last_ctrl_type = curr_ctrl
 
             control_cfg = self.sync_controller_params()
-            with self.state.lock:
-                pid_opt_request = bool(getattr(self.state, "pid_optimize_request", False))
-                ctrl_mode = str(getattr(self.state, "controller_type", "PID"))
-            if pid_opt_request and ctrl_mode == "PID":
-                self._run_pid_optimization(control_cfg)
-                continue
-            if pid_opt_request and ctrl_mode != "PID":
-                with self.state.lock:
-                    self.state.pid_optimize_request = False
-                    self.state.pid_optimize_status = "idle"
 
             if mode == "pause":
                 self.capture_frame()
