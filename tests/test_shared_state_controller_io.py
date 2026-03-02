@@ -90,6 +90,33 @@ class TestSharedStateControllerIO(unittest.TestCase):
                 self.assertEqual(state.controller_type, "MPC")
                 self.assertAlmostEqual(state.mpc_ld, 0.1)
 
+    def test_setup_recipe_save_and_load_round_trip(self):
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            cfg_dir = Path(tmp_dir)
+            with mock.patch.object(shared_state_module, "CONTROLLER_CONFIG_DIR", cfg_dir):
+                state = SharedState()
+                payload = {
+                    "pieces": {
+                        "xml_map": {"xml_file": "pincer/pincer_hanging.xml"},
+                        "scenario": {"scenario_id": "manual_hold"},
+                        "controller_profile": {"profile_name": "default_config.json"},
+                        "control": {"control_mode": "Position", "finger_target_mode": "individual"},
+                    }
+                }
+
+                saved = state.save_setup_recipe("bench_setup", payload)
+                self.assertTrue(saved)
+
+                recipes = SharedState.get_saved_setup_recipes()
+                self.assertIn("bench_setup.json", recipes)
+
+                loaded = SharedState.load_setup_recipe("bench_setup")
+                self.assertIsInstance(loaded, dict)
+                self.assertEqual(loaded.get("recipe_name"), "bench_setup")
+                self.assertIn("pieces", loaded)
+
+                self.assertEqual(SharedState.get_last_used_setup_recipe(), "bench_setup.json")
+
 
 if __name__ == "__main__":
     unittest.main()

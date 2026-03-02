@@ -6,6 +6,7 @@ from opt_grasp.config.settings import CONTROLLER_CONFIG_DIR
 
 MAX_HISTORY = None
 CONTROLLER_CONFIG_SCHEMA_VERSION = 1
+SETUP_RECIPE_SCHEMA_VERSION = 1
 
 class SharedState:
     def __init__(self):
@@ -22,6 +23,8 @@ class SharedState:
         self.loaded_configs = ["default_config"]
         self.active_profile = "default_config.json"
         self.loaded_schema_version = CONTROLLER_CONFIG_SCHEMA_VERSION
+        self.active_setup_recipe = ""
+        self.setup_recipe_name = "default_setup_recipe"
 
         # Controller settings
         self.controller_type = "PID"
@@ -129,6 +132,16 @@ class SharedState:
         return out_dir / ".last_xml.json"
 
     @staticmethod
+    def _setup_recipe_dir():
+        path = CONTROLLER_CONFIG_DIR / "setup_recipes"
+        path.mkdir(parents=True, exist_ok=True)
+        return path
+
+    @classmethod
+    def _last_setup_recipe_path(cls):
+        return cls._setup_recipe_dir() / ".last_setup_recipe.json"
+
+    @staticmethod
     def _write_json(path: Path, payload: dict):
         try:
             with open(path, 'w') as f:
@@ -170,6 +183,59 @@ class SharedState:
     @classmethod
     def get_last_used_xml(cls):
         return cls._read_json_field(cls._last_xml_path(), "last_xml")
+
+    def _set_last_used_setup_recipe(self, recipe_name):
+        if not recipe_name:
+            return
+        name = recipe_name if recipe_name.endswith('.json') else f"{recipe_name}.json"
+        self.active_setup_recipe = name
+        self._write_json(self._last_setup_recipe_path(), {"last_setup_recipe": name})
+
+    @classmethod
+    def get_last_used_setup_recipe(cls):
+        return cls._read_json_field(cls._last_setup_recipe_path(), "last_setup_recipe")
+
+    @classmethod
+    def get_saved_setup_recipes(cls):
+        out_dir = cls._setup_recipe_dir()
+        return sorted([f.name for f in out_dir.glob('*.json') if not f.name.startswith('.')])
+
+    @classmethod
+    def load_setup_recipe(cls, name):
+        if not name:
+            return None
+        file_name = name if str(name).endswith('.json') else f"{name}.json"
+        path = cls._setup_recipe_dir() / file_name
+        if not path.exists():
+            return None
+        try:
+            with open(path, 'r') as f:
+                data = json.load(f)
+        except (OSError, json.JSONDecodeError, TypeError):
+            return None
+        if not isinstance(data, dict):
+            return None
+        return data
+
+    def save_setup_recipe(self, recipe_name, recipe_payload):
+        if not recipe_name or not isinstance(recipe_payload, dict):
+            return False
+        file_name = recipe_name if str(recipe_name).endswith('.json') else f"{recipe_name}.json"
+        payload = dict(recipe_payload)
+        payload["schema_version"] = int(payload.get("schema_version", SETUP_RECIPE_SCHEMA_VERSION) or SETUP_RECIPE_SCHEMA_VERSION)
+        payload["recipe_name"] = str(Path(file_name).stem)
+
+        out_dir = self._setup_recipe_dir()
+        path = out_dir / file_name
+        try:
+            with open(path, 'w') as f:
+                json.dump(payload, f, indent=4)
+        except OSError:
+            return False
+        self._set_last_used_setup_recipe(path.name)
+        self.setup_recipe_name = str(Path(path.name).stem)
+        print(f"Saved setup recipe to {path}")
+        return True
 
     def save_controller(self):
         with self.lock:

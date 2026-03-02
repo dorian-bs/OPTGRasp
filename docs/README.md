@@ -10,6 +10,7 @@ This folder is the canonical documentation entry point.
 - Runtime design and module map: [Architecture](architecture.md)
 - PID/MPC behavior and tuning knobs: [Controllers](controllers.md)
 - Scenarios, profiles, persistence, and XML overrides: [Configuration](configuration.md)
+- Morphology-sensor co-design delivery plan: [Roadmap](roadmap.md)
 - Documentation update rules: [Docs Maintenance](docs_maintenance.md)
 
 ## Documentation Scope

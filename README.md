@@ -9,6 +9,7 @@ MuJoCo-based framework for tactile sensing and grasp control on pincer-like mani
 [![Architecture](https://img.shields.io/badge/docs-architecture-6366f1)](docs/architecture.md)
 [![Controllers](https://img.shields.io/badge/docs-controllers-8b5cf6)](docs/controllers.md)
 [![Configuration](https://img.shields.io/badge/docs-configuration-a855f7)](docs/configuration.md)
+[![Roadmap](https://img.shields.io/badge/docs-roadmap-7c3aed)](docs/roadmap.md)
 
 For complete, structured project documentation, start at `docs/README.md`.
 
@@ -94,4 +95,5 @@ Expected outputs are written under `workspace/plots`.
 - Runtime/module architecture: `docs/architecture.md`
 - PID/MPC behavior and tuning: `docs/controllers.md`
 - Scenarios, profiles, schema, XML overrides: `docs/configuration.md`
+- Morphology-sensor co-design implementation plan: `docs/roadmap.md`
 - Documentation update rules: `docs/docs_maintenance.md`
