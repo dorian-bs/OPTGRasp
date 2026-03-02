@@ -8,6 +8,42 @@ MuJoCo-based university project on tactile sensing and grasp control for a two-f
 - Compare force-control strategies (PID and MPC) on a lifting task.
 - Validate sensor models against empirical `.mat` datasets.
 
+## Supervisor project draft (for validation)
+
+This section reformulates the current semester-project draft in a concise format for supervisor review.
+
+- **Title:** Optimal Sensor Placement for Dexterous Manipulation
+- **Teacher:** Josie Hughes
+- **Assistant:** Andrew Wilhelm
+- **Keywords:** Simulation, Optimisation, Sensors, Dexterous Robot
+
+### Draft objective
+
+Investigate the co-dependency between robot morphology and sensory feedback by developing a framework that optimizes information gain through sensor placement and modality selection (touch, torque, tactile arrays) on generated robot topologies. Candidate designs are evaluated through benchmark manipulation tasks to produce fitness values for design optimization, with the long-term goal of integration into an automated task-driven robot design pipeline.
+
+### Draft methodology
+
+1. **Simulator setup & sensor modeling**  
+	Establish a rigid-body simulation setup and implement/validate models for torque, touch, and tactile sensing.
+2. **Task definition**  
+	Define benchmark manipulation tasks that generate informative and reproducible fitness signals.
+3. **Optimization framework**  
+	Implement and compare optimization strategies suitable for a high-dimensional design space.
+4. **Testing & iteration**  
+	Evaluate framework quality (robustness, data quality, and runtime) and iterate on bottlenecks.
+5. **Final analysis**  
+	Analyze final datasets and quantify effectiveness, limits, and integration potential in the larger pipeline.
+
+### Draft expected outcomes
+
+- A robust simulation pipeline for comparing sensor configurations on generated robot topologies.
+- An optimization process that is polyvalent and efficient for relatively large parameter spaces.
+- A final report detailing simulation setup, benchmark design, fitness formulation, optimization methods, and observed performance/limitations.
+
+### Simulation environment note (current draft)
+
+The current codebase and experiments are MuJoCo-based. If Isaac Sim is selected for the final semester workflow (e.g., for GPU-oriented parallelization), this README section can be kept as project intent while implementation details are progressively aligned.
+
 ## Quick setup
 
 ```bash
@@ -22,18 +58,47 @@ Run commands from the repository root.
 
 ### Benchmarks (control performance)
 
-- `experiments/benchmarks/pos_bench_lift.py`  
+- `experiments/benchmarks/bench_lift_pos.py`  
 	Baseline lift trajectory with position control only (no force feedback).  
 	Output: `workspace/plots/benchmarks/pos_states_bench_lift.png`
 
-- `experiments/benchmarks/ctrl_bench_lift.py`  
+- `experiments/benchmarks/bench_lift.py`  
 	Main benchmark with tactile force feedback and PID/MPC control during pinch/lift window.  
 	Can load saved controller profiles (`LOAD_SAVED_CONTROLLER`) from `src/opt_grasp/config/controller/`.  
 	Output: benchmark and controller-component plots in `workspace/plots/benchmarks/`.
 
-- `experiments/benchmarks/interactive_tuning.py`  
+- `experiments/benchmarks/tuning_UI.py`  
 	Interactive tuning interface (DearPyGui) to adjust gains/targets and save controller JSON profiles.  
 	Intended for fast qualitative tuning before running reproducible scripted benchmarks.
+	The Environment panel includes a `Scenario` selector (e.g., `manual_hold`, `bench_lift`, `bench_squeeze_hold`).
+
+### Interactive scenario system (UI camera simulation)
+
+The interactive camera simulation now uses a reusable scenario registry instead of a hardcoded base action.
+
+- Scenario definitions live in `src/opt_grasp/interactive/scenarios.py` (`SCENARIO_REGISTRY`).
+- Each scenario provides time keyframes and channel values (`lift`, `left_j1`, `left_j2`, `right_j1`, `right_j2`).
+- Robot-specific actuator mappings are declared separately in `ROBOT_BINDINGS` and selected by `infer_robot_binding(...)`.
+- Runtime playback is handled by `ScenarioPlayer`, which samples trajectory values and applies the selected robot binding.
+
+This separation allows combining the same scenario logic with different robot XMLs by adding a new binding instead of rewriting control code.
+
+#### Add a new scenario
+
+1. Add a new keyframe matrix (`Nx(1+C)`) in `src/opt_grasp/interactive/scenarios.py`.
+2. Register it inside `SCENARIO_REGISTRY` with:
+	- `scenario_id`
+	- `channels`
+	- `times` (`keyframes[:, 0]`)
+	- `values` (`keyframes[:, 1:]`)
+	- optional `default_camera`
+3. Restart `tuning_UI.py`; it appears automatically in the `Scenario` combo.
+
+#### Add support for another robot
+
+1. Add a `RobotBinding` entry in `ROBOT_BINDINGS` mapping scenario channels to actuator indices for that robot.
+2. Extend `infer_robot_binding(xml_rel_path, nu)` with a condition matching the new robot XML naming/layout.
+3. Keep channel names stable across scenarios to maximize reuse across robots.
 
 ### Validation tests (sensor-model fidelity)
 
@@ -52,9 +117,9 @@ Run commands from the repository root.
 ## Recommended execution order
 
 1. Run sensor validations (`ramp` then `empirical`) to verify model quality.
-2. Optionally use `interactive_tuning.py` to tune and save PID/MPC profiles.
-3. Run `ctrl_bench_lift.py` for final controlled lifting benchmark.
-4. Use `pos_bench_lift.py` as a no-feedback baseline for comparison.
+2. Optionally use `tuning_UI.py` to tune and save PID/MPC profiles.
+3. Run `bench_lift.py` for final controlled lifting benchmark.
+4. Use `bench_lift_pos.py` as a no-feedback baseline for comparison.
 
 ## Repository structure (high-level)
 

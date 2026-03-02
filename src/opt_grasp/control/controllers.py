@@ -202,6 +202,7 @@ class RobustGraspMPC:
         self.last_d = 0.0
         self.last_total = 0.0
         self.last_dU = None
+        self.was_releasing = False
         
         self.opti = ca.Opti()
         
@@ -267,6 +268,43 @@ class RobustGraspMPC:
                 target_force_seq = np.pad(target_force_seq, (0, self.N - len(target_force_seq)), "edge")
             else:
                 target_force_seq = target_force_seq[:self.N]
+
+        # ---------------------------------------------------------
+        # RELEASE / OPEN MODE
+        # ---------------------------------------------------------
+        # Negative (or zero) force references are physically not measurable as
+        # negative contact on a touch sensor, but they should still produce a
+        # commanded opening of the fingers. In this mode we bypass force-tracking
+        # optimization and directly slew the command toward an opening offset.
+        if float(target_force_seq[0]) <= 0.0:
+            release_strength = min(1.0, abs(float(target_force_seq[0])) / 2.0)
+            desired_open = -self.output_limit * (0.20 + 0.50 * release_strength)
+
+            max_du = self.max_velocity * dt
+            desired_change = desired_open - self.last_output
+            optimal_du = float(np.clip(desired_change, -max_du, max_du))
+
+            self.last_dU = optimal_du
+            self.last_output = float(np.clip(self.last_output + optimal_du, -self.output_limit, self.output_limit))
+
+            # Prevent stale observer bias from fighting release.
+            self.F_est = max(0.0, float(current_force))
+            self.d_est *= 0.5
+
+            self.last_error = float(target_force_seq[0] - current_force)
+            self.last_p = optimal_du
+            self.last_i = float(self.d_est)
+            self.last_d = 0.0
+            self.last_total = self.last_output
+            self.was_releasing = True
+            return self.last_output
+
+        # Transition from release->grasp: clear observer bias and stale warm-start.
+        if self.was_releasing:
+            self.was_releasing = False
+            self.F_est = max(0.0, float(current_force))
+            self.d_est = 0.0
+            self.last_dU = 0.0
                 
         # Estimator update (Extended State Observer)
         if self.last_dU is not None:
@@ -335,20 +373,15 @@ class RobustGraspMPC:
             dU_vals = np.array(sol.value(self.dU)).flatten()
             optimal_du = float(dU_vals[0])
         except Exception:
-            # Fallback on failure
-            dU_vals = np.array(self.opti.debug.value(self.dU)).flatten()
-            optimal_du = float(np.clip(dU_vals[0], -max_du, max_du))
+            # Fallback on failure: use error-proportional slew instead of stale debug values.
+            fallback_err = float(f_ref_horizon[0] - max(0.0, current_force))
+            optimal_du = float(np.clip(0.05 * fallback_err, -max_du, max_du))
             
         self.last_dU = optimal_du
             
         raw_output = self.last_output + optimal_du
         
-        lower_bound = -self.output_limit
-        if target_force_seq[0] < 0.1:
-            raw_output = raw_output * 0.95
-            lower_bound = min(self.last_output, 0.0)
-            
-        self.last_output = float(np.clip(raw_output, lower_bound, self.output_limit))
+        self.last_output = float(np.clip(raw_output, -self.output_limit, self.output_limit))
         
         # Logging vars
         self.last_error = float(f_ref_horizon[0] - current_force)

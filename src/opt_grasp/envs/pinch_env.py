@@ -66,6 +66,8 @@ class PinchTaskEnv:
         obs = {}
         for name in self.active_sensors:
             sensor_id = mujoco.mj_name2id(self.model, mujoco.mjtObj.mjOBJ_SENSOR, name)
+            if sensor_id < 0:
+                continue
             adr = self.model.sensor_adr[sensor_id]
             dim = self.model.sensor_dim[sensor_id]
             

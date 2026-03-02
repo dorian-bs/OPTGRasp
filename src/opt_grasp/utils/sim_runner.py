@@ -93,8 +93,18 @@ class TaskRunner:
                                 
                                 adjustment = controller.update(smart_combined_force, dt, target_force=future_targets)
                                 
-                                for joint_idx in mapping["joints"]:
-                                    final_action[joint_idx] += (adjustment * mapping["direction"])
+                                joints = list(mapping.get("joints", []))
+                                direction_cfg = mapping.get("direction", 1.0)
+                                if isinstance(direction_cfg, (list, tuple, np.ndarray)):
+                                    directions = list(direction_cfg)
+                                    if len(directions) < len(joints):
+                                        fallback = float(directions[-1]) if len(directions) > 0 else 1.0
+                                        directions.extend([fallback] * (len(joints) - len(directions)))
+                                else:
+                                    directions = [float(direction_cfg)] * len(joints)
+
+                                for joint_idx, joint_dir in zip(joints, directions):
+                                    final_action[joint_idx] += (adjustment * float(joint_dir))
 
                                 # Metric tracking for Optimization
                                 total_squared_error += (smart_combined_force - future_targets[0])**2
@@ -116,8 +126,18 @@ class TaskRunner:
                                     
                                 adjustment = controller.last_output * decay_factor
                                 
-                                for joint_idx in mapping["joints"]:
-                                    final_action[joint_idx] += (adjustment * mapping["direction"])
+                                joints = list(mapping.get("joints", []))
+                                direction_cfg = mapping.get("direction", 1.0)
+                                if isinstance(direction_cfg, (list, tuple, np.ndarray)):
+                                    directions = list(direction_cfg)
+                                    if len(directions) < len(joints):
+                                        fallback = float(directions[-1]) if len(directions) > 0 else 1.0
+                                        directions.extend([fallback] * (len(joints) - len(directions)))
+                                else:
+                                    directions = [float(direction_cfg)] * len(joints)
+
+                                for joint_idx, joint_dir in zip(joints, directions):
+                                    final_action[joint_idx] += (adjustment * float(joint_dir))
 
             # --- B. PHYSICS LOOP ---
             obs, _ = self.env.step(action=final_action)

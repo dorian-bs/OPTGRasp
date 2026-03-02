@@ -4,7 +4,7 @@ import collections
 from pathlib import Path
 from opt_grasp.config.settings import CONTROLLER_CONFIG_DIR
 
-MAX_HISTORY = 500
+MAX_HISTORY = None
 
 class SharedState:
     def __init__(self):
@@ -13,14 +13,19 @@ class SharedState:
         self.mode = "run"
         self.reset_flag = False
         self.xml_file = ""
+        self.scenario_id = "manual_hold"
         
         # Controller IO
         self.save_name = "default_config"
         self.loaded_configs = ["default_config"]
+        self.active_profile = "default_config.json"
         
         # Controller settings
         self.controller_type = "PID"
+        self.control_mode = "Force"
         self.target_force = 1.5
+        self.position_target = 0.0
+        self.lift_target = -0.035
         
         # PID
         self.pid_kp = 0.0005
@@ -37,6 +42,12 @@ class SharedState:
         # Limits
         self.out_limit = 0.6
         self.max_vel = 2.0
+
+        # Topology-aware effort distribution across finger joints
+        self.topology_prox_weight = 0.4
+        self.topology_dist_weight = 0.6
+        self.topology_balance_gain = 0.12
+        self.topology_cross_coupling = 0.05
         
         # Render Buffer for UI
         self.render_w = 400
@@ -47,27 +58,87 @@ class SharedState:
         # Camera settings for MuJoCo preview
         self.camera_mode = "auto"
         self.camera_id = 0
-        self.camera_azimuth = 90.0
+        self.camera_azimuth = -90.0
         self.camera_elevation = -15.0
         self.camera_distance = 0.5
         self.camera_lookat_x = 0.0
         self.camera_lookat_y = 0.0
         self.camera_lookat_z = 0.05
+
+        # Plot view controls
+        self.plot_time_window = 6.0
+        self.plot_full_history = False
+        self.force_auto_ylim = True
+        self.force_y_min = -1.0
+        self.force_y_max = 6.0
+        self.adc_auto_ylim = True
+        self.adc_y_min = 0.0
+        self.adc_y_max = 4500.0
+        self.torque_auto_ylim = True
+        self.torque_y_min = -1.0
+        self.torque_y_max = 1.0
+        self.diag_auto_ylim = True
+        self.diag_y_min = -0.7
+        self.diag_y_max = 0.7
+
+        # Plot layout visibility
+        self.show_force_plot = True
+        self.show_adc_plot = True
+        self.show_torque_plot = True
+        self.show_diag_plot = True
         
         # Live Plot Buffers
         self.plot_data = {
-            k: collections.deque([0.0]*MAX_HISTORY, maxlen=MAX_HISTORY)
+            k: collections.deque(maxlen=MAX_HISTORY)
             for k in [
                 "time", "target_force", "meas_force", "adc_left", "adc_right",
                 "trq_left", "trq_right", "ctrl_error", "ctrl_total", "ctrl_p", "ctrl_i", "ctrl_d"
             ]
         }
+        self.torque_channels = []
+        self.torque_data = {}
+        self.debug_info = {}
+
+    @staticmethod
+    def _last_profile_path():
+        out_dir = CONTROLLER_CONFIG_DIR
+        out_dir.mkdir(parents=True, exist_ok=True)
+        return out_dir / ".last_profile.json"
+
+    def _set_last_used_profile(self, profile_name):
+        if not profile_name:
+            return
+        name = profile_name if profile_name.endswith('.json') else f"{profile_name}.json"
+        self.active_profile = name
+        try:
+            with open(self._last_profile_path(), 'w') as f:
+                json.dump({"last_profile": name}, f, indent=2)
+        except Exception:
+            pass
+
+    @classmethod
+    def get_last_used_profile(cls):
+        path = cls._last_profile_path()
+        if not path.exists():
+            return None
+        try:
+            with open(path, 'r') as f:
+                data = json.load(f)
+            profile = data.get("last_profile")
+            if isinstance(profile, str) and profile:
+                return profile
+        except Exception:
+            return None
+        return None
 
     def save_controller(self):
         with self.lock:
             data = {
                 "controller_type": self.controller_type,
+                "control_mode": self.control_mode,
                 "target_force": self.target_force,
+                "position_target": self.position_target,
+                "lift_target": self.lift_target,
                 "pid_kp": self.pid_kp,
                 "pid_ki": self.pid_ki,
                 "pid_kd": self.pid_kd,
@@ -77,7 +148,30 @@ class SharedState:
                 "mpc_ld": self.mpc_ld,
                 "mpc_horizon": self.mpc_horizon,
                 "out_limit": self.out_limit,
-                "max_vel": self.max_vel
+                "max_vel": self.max_vel,
+                "topology_prox_weight": self.topology_prox_weight,
+                "topology_dist_weight": self.topology_dist_weight,
+                "topology_balance_gain": self.topology_balance_gain,
+                "topology_cross_coupling": self.topology_cross_coupling,
+                "plot_time_window": self.plot_time_window,
+                "plot_full_history": self.plot_full_history,
+                "force_auto_ylim": self.force_auto_ylim,
+                "force_y_min": self.force_y_min,
+                "force_y_max": self.force_y_max,
+                "adc_auto_ylim": self.adc_auto_ylim,
+                "adc_y_min": self.adc_y_min,
+                "adc_y_max": self.adc_y_max,
+                "torque_auto_ylim": self.torque_auto_ylim,
+                "torque_y_min": self.torque_y_min,
+                "torque_y_max": self.torque_y_max,
+                "diag_auto_ylim": self.diag_auto_ylim,
+                "diag_y_min": self.diag_y_min,
+                "diag_y_max": self.diag_y_max,
+                "show_force_plot": self.show_force_plot,
+                "show_adc_plot": self.show_adc_plot,
+                "show_torque_plot": self.show_torque_plot,
+                "show_diag_plot": self.show_diag_plot,
+                "scenario_id": self.scenario_id,
             }
             file_name = self.save_name
             if not file_name.endswith('.json'):
@@ -89,6 +183,7 @@ class SharedState:
         
         with open(path, 'w') as f:
             json.dump(data, f, indent=4)
+        self._set_last_used_profile(path.name)
         print(f"Saved controller settings to {path}")
 
     def load_controller(self, name):
@@ -105,7 +200,10 @@ class SharedState:
             
         with self.lock:
             self.controller_type = data.get("controller_type", "PID")
+            self.control_mode = data.get("control_mode", "Force")
             self.target_force = data.get("target_force", 1.5)
+            self.position_target = data.get("position_target", 0.0)
+            self.lift_target = data.get("lift_target", -0.035)
             self.pid_kp = data.get("pid_kp", 0.0005)
             self.pid_ki = data.get("pid_ki", 0.00001)
             self.pid_kd = data.get("pid_kd", 0.00001)
@@ -116,6 +214,31 @@ class SharedState:
             self.mpc_horizon = data.get("mpc_horizon", 4)
             self.out_limit = data.get("out_limit", 0.6)
             self.max_vel = data.get("max_vel", 2.0)
+            self.topology_prox_weight = data.get("topology_prox_weight", 0.4)
+            self.topology_dist_weight = data.get("topology_dist_weight", 0.6)
+            self.topology_balance_gain = data.get("topology_balance_gain", 0.12)
+            self.topology_cross_coupling = data.get("topology_cross_coupling", 0.05)
+            self.plot_time_window = data.get("plot_time_window", 6.0)
+            self.plot_full_history = data.get("plot_full_history", False)
+            self.force_auto_ylim = data.get("force_auto_ylim", True)
+            self.force_y_min = data.get("force_y_min", -1.0)
+            self.force_y_max = data.get("force_y_max", 6.0)
+            self.adc_auto_ylim = data.get("adc_auto_ylim", True)
+            self.adc_y_min = data.get("adc_y_min", 0.0)
+            self.adc_y_max = data.get("adc_y_max", 4500.0)
+            self.torque_auto_ylim = data.get("torque_auto_ylim", True)
+            self.torque_y_min = data.get("torque_y_min", -1.0)
+            self.torque_y_max = data.get("torque_y_max", 1.0)
+            self.diag_auto_ylim = data.get("diag_auto_ylim", True)
+            self.diag_y_min = data.get("diag_y_min", -0.7)
+            self.diag_y_max = data.get("diag_y_max", 0.7)
+            self.show_force_plot = data.get("show_force_plot", True)
+            self.show_adc_plot = data.get("show_adc_plot", True)
+            self.show_torque_plot = data.get("show_torque_plot", True)
+            self.show_diag_plot = data.get("show_diag_plot", True)
+            self.scenario_id = data.get("scenario_id", "manual_hold")
+            self.save_name = Path(name).stem
+        self._set_last_used_profile(name)
             
         print(f"Loaded controller settings from {path}")
 
@@ -123,4 +246,4 @@ class SharedState:
     def get_saved_configs():
         out_dir = CONTROLLER_CONFIG_DIR
         out_dir.mkdir(parents=True, exist_ok=True)
-        return [f.name for f in out_dir.glob('*.json')]
+        return sorted([f.name for f in out_dir.glob('*.json') if not f.name.startswith('.')])

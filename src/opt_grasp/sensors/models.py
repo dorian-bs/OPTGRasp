@@ -40,6 +40,7 @@ class ModeledDataSensor(BaseSensor):
         """
         self.method = method
         self.noise_enabled = noise
+        self.force_deadzone = 0.02
 
         # 1. Load MATLAB data
         try:
@@ -150,6 +151,25 @@ class ModeledDataSensor(BaseSensor):
             fill_value=(forces_unique_inv[0], forces_unique_inv[-1])
         )
 
+        # ---------------------------------------------------------
+        # 6. ZERO-FORCE CALIBRATION (ADC baseline -> 0 N)
+        # ---------------------------------------------------------
+        # Real sensors often have a non-zero baseline ADC value at no contact.
+        # Without calibration, inverse mapping can report a residual positive force,
+        # preventing finger release/opening in closed-loop control.
+        try:
+            zero_adc = float(np.asarray(self.transfer_function(np.array([0.0]))).reshape(-1)[0])
+        except Exception:
+            zero_adc = float(self.min_val)
+
+        self.zero_adc = float(np.clip(zero_adc, self.min_val, self.max_val))
+
+        try:
+            baseline_force = float(self.inverse_transfer_function(self.zero_adc))
+        except Exception:
+            baseline_force = 0.0
+        self.force_offset = baseline_force
+
     def read(self, ideal_force):
         ideal_force = np.atleast_1d(ideal_force)
         reading = self.transfer_function(ideal_force)
@@ -162,4 +182,10 @@ class ModeledDataSensor(BaseSensor):
     
     def infer_force(self, reading):
         """Converts a raw ADC reading back into an estimated physical force in Newtons."""
-        return float(self.inverse_transfer_function(reading))
+        reading_val = float(np.asarray(reading).reshape(-1)[0])
+        inferred = float(self.inverse_transfer_function(reading_val)) - self.force_offset
+
+        # Dead-zone around zero to avoid sticky residual contact estimates.
+        if inferred <= self.force_deadzone:
+            return 0.0
+        return inferred

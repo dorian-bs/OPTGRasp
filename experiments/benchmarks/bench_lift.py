@@ -1,5 +1,6 @@
 import numpy as np
 from mujoco import viewer
+from pathlib import Path
 
 from opt_grasp.config.settings import ROOT_DIR, ASSETS_DIR, DATA_DIR, CONFIG_DIR, PLOTS_DIR, CONTROLLER_CONFIG_DIR
 
@@ -15,7 +16,15 @@ SHOW_VIEWER = True
 USE_MPC = True
 
 # Set a filename (e.g. "default_config.json") to load a saved controller. Set to None to use MANUAL_GAINS/Optuna
-LOAD_SAVED_CONTROLLER = "default_config1.json"
+LOAD_SAVED_CONTROLLER = "balanced_diagnostics_config.json"
+SCENARIO_XML = "pincer/lifting_pincer.xml"
+
+CAMERA_CONFIG = {
+    "azimuth": -90.0,
+    "elevation": -22.0,
+    "distance": 0.58,
+    "lookat": [0.0, 0.03, 0.14],
+}
 
 # Mode toggle: "optimize" (runs Optuna to find best tuning) or "manual"
 PID_MODE = "manual" 
@@ -48,12 +57,12 @@ TEST_CONFIG = {
 }
 
 FORCE_CONTROL_MAPPING = {
-    "tactile_left_tip":  {"target_force": 2.5, "joints": [1, 2], "direction": -1.0},
-    "tactile_right_tip": {"target_force": 2.5, "joints": [3, 4], "direction": 1.0}
+    "tactile_left_tip":  {"target_force": 2.5, "joints": [1, 2], "direction": [-1.0, 1.0]},
+    "tactile_right_tip": {"target_force": 2.5, "joints": [3, 4], "direction": [1.0, -1.0]}
 }
 
 # --- 2. TRAJECTORY GENERATION ---
-a, b = 0.20, 0.20
+a, b = 0.25, 0.25
 z_down, z_up = -0.035, 0.10
 
 keyframes = np.array([
@@ -73,8 +82,19 @@ keyframes = np.array([
 
 # --- 3. ENVIRONMENT & RUNNER SETUP ---
 # Adjusting fingertip softness bounds to prevent deep penetration
+scenario_path = Path(ASSETS_DIR) / SCENARIO_XML
+if not scenario_path.exists():
+    fallback_path = Path(ASSETS_DIR) / "pincer" / "lifting_pincer.xml"
+    if fallback_path.exists():
+        print(f"[!] Scene '{SCENARIO_XML}' not found. Falling back to '{fallback_path.relative_to(ASSETS_DIR)}'.")
+        scenario_path = fallback_path
+    else:
+        raise FileNotFoundError(
+            f"Could not find scene XML: '{scenario_path}'. Also missing fallback: '{fallback_path}'."
+        )
+
 xml_string = generate_active_xml(
-    f'{ASSETS_DIR}/pincer/lifting_pincer.xml', 
+    str(scenario_path),
     list(TEST_CONFIG.keys()),
     fingertip_solref="0.015 1",        # Lower time constant -> stiffer, faster rebound to prevent penetration
     fingertip_solimp="0.95 0.99 0.001 0.5 2"  # Sharper impedance curve for firmer grasp
@@ -94,7 +114,6 @@ runner = TaskRunner(
 if __name__ == "__main__":
     
     import json
-    from pathlib import Path
 
     active_sensors = [s for s in FORCE_CONTROL_MAPPING.keys() if s in TEST_CONFIG]
 
@@ -229,8 +248,10 @@ if __name__ == "__main__":
     # 3. Run Final Simulation
     if SHOW_VIEWER:
         with viewer.launch_passive(env.model, env.data) as v:
-            v.cam.azimuth, v.cam.elevation, v.cam.distance = 90, -15, 0.8
-            v.cam.lookat[:] = [0, 0, 0.1]
+            v.cam.azimuth = CAMERA_CONFIG["azimuth"]
+            v.cam.elevation = CAMERA_CONFIG["elevation"]
+            v.cam.distance = CAMERA_CONFIG["distance"]
+            v.cam.lookat[:] = CAMERA_CONFIG["lookat"]
             log_data = runner.run(final_controllers, logging_enabled=True, viewer_obj=v)
     else:
         log_data = runner.run(final_controllers, logging_enabled=True, viewer_obj=None)
