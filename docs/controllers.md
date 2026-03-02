@@ -26,8 +26,9 @@ Current implementation:
 - Hard constraints on input slew (derived from `max_velocity`) and absolute output (`output_limit`)
 - Physics-aware minimum-force floor to reduce slip risk
 - Pre-contact symmetric command mode
-- Release/open mode for non-positive force targets
+- Release/open mode for negative force targets
 - Warm-start and bounded fallback action on solve failure
+- Short post-reset force/ADC warm-up suppression to avoid startup transients in control/plots
 
 ## Shared Tuning Knobs
 
@@ -36,6 +37,10 @@ Persisted and used by runtime/control wiring:
 - PID: `pid_kp`, `pid_ki`, `pid_kd`
 - MPC: `mpc_horizon`, `mpc_q`, `mpc_r`, `mpc_lf`, `mpc_ld`
 - Shared limits: `out_limit`, `max_vel`
+
+Runtime scenario coupling:
+
+- Automatic scenario force-target injection is controlled by `scenario_auto_target_force`
 
 ## Safe Change Protocol
 

@@ -63,13 +63,18 @@ Schema key:
 
 Main field groups:
 
-- Mode/targets: `controller_type`, `control_mode`, `target_force`, `position_target`, `lift_target`, `scenario_id`
+- Mode/targets: `controller_type`, `control_mode`, `target_force`, `position_target`, `lift_target`, `scenario_id`, `scenario_auto_target_force`, `gravity_scale`
 - XML actuator controls: `xml_control_values` (actuator-name to slider value map)
 - PID: `pid_kp`, `pid_ki`, `pid_kd`
 - MPC: `mpc_q`, `mpc_r`, `mpc_lf`, `mpc_ld`, `mpc_horizon`
 - Shared limits: `out_limit`, `max_vel`
 - Topology distribution: `topology_prox_weight`, `topology_dist_weight`, `topology_balance_gain`, `topology_cross_coupling`
 - Plot settings and visibility flags
+
+Behavior notes:
+
+- `scenario_auto_target_force` toggles whether scripted scenarios inject their force trajectory into `target_force` during runtime.
+- `Reset Controller` resets controller gains and `gravity_scale` (to `1.0`) and triggers environment reset to apply gravity immediately.
 
 ## XML-Driven Control Sliders
 

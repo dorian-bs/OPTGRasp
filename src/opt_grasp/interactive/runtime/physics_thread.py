@@ -85,9 +85,6 @@ class PhysicsThread(threading.Thread):
         self.actuator_name_to_idx = {}
         self.actuator_ctrl_bounds = {}
         self.scenario_stop_tail_s = 1.0
-        self.scenario_force_rise_rate = 2.0
-        self.scenario_force_fall_rate = 0.9
-        self.scenario_force_fall_rate_near_zero = 0.35
         self.scenario_settle_target_eps = 0.03
         self.scenario_settle_force_eps = 0.05
         self.scenario_settle_hold_s = 0.30
