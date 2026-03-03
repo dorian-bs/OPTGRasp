@@ -83,7 +83,7 @@ If viewer/OpenGL is unstable, use `mjpython` for interactive scripts.
 
 ## Common Commands
 
-### Interactive tuner
+### Interactive testing UI
 
 ```bash
 python run/benchmarks/run_ui.py
