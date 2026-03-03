@@ -24,21 +24,20 @@ The diagram below reflects the actual call path used by `run/benchmarks/run_ui.p
 
 ```mermaid
 sequenceDiagram
-    autonumber
     actor User
-    participant Entry as run_ui.main()
+  participant Entry as run_ui_main
     participant S as SharedState
-    participant UI as UIManager (main thread)
-    participant PT as PhysicsThread (background)
+  participant UI as UIManager
+  participant PT as PhysicsThread
     participant SC as ScenarioPlayer
-    participant ENV as PinchTaskEnv + MuJoCo
+  participant ENV as PinchTaskEnv_MuJoCo
 
-    User->>Entry: run `python run/benchmarks/run_ui.py`
+  User->>Entry: run python run/benchmarks/run_ui.py
     Entry->>S: create SharedState()
     Entry->>S: load_controller(last_profile)
     Entry->>S: set xml_file / scenario_id / lift bounds / neutral commands
     Entry->>PT: PhysicsThread(state).start()
-    Entry->>UI: UIManager(state, available_xmls).build(); run()
+  Entry->>UI: UIManager(state, available_xmls) build and run
 
     PT->>PT: _wait_for_xml_selection()
     PT->>PT: init_env() + init_controllers()
@@ -57,8 +56,8 @@ sequenceDiagram
 
     loop Physics control tick
         PT->>S: read mode/reset_flag/controller_type/scenario_id/xml_file
-        alt reset_flag=True
-            PT->>PT: init_env(); init_controllers(); capture_frame()
+        alt reset_flag true
+          PT->>PT: init_env, init_controllers, capture_frame
             PT->>S: reset_flag=False
         end
         PT->>SC: sample(sys_time)
