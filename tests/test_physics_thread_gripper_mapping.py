@@ -46,27 +46,21 @@ class TestPhysicsThreadGripperMapping(unittest.TestCase):
             def update(self, *args, **kwargs):
                 raise AssertionError("controller update should not be called in Direct mode")
 
-        worker.ctrl_left = _NoCallController()
-        worker.ctrl_right = _NoCallController()
+        worker.ctrl = _NoCallController()
         worker.gripper_force_sign = 1.0
 
-        u_l, u_r = worker._compute_gripper_commands(
+        grip_cmd = worker._compute_gripper_commands(
             control_cfg={
                 "target_force": 1.6,
                 "control_type": "PID",
                 "control_mode": "Force",
                 "force_command_mode": "Direct",
                 "position_target": 0.0,
-                "position_target_left": 0.0,
-                "position_target_right": 0.0,
-                "finger_target_mode": "shared",
             },
-            f_l=0.2,
-            f_r=0.3,
+            measured_force=0.25,
         )
 
-        self.assertAlmostEqual(u_l, 1.6)
-        self.assertAlmostEqual(u_r, 1.6)
+        self.assertAlmostEqual(grip_cmd, 1.6)
 
 
 if __name__ == "__main__":

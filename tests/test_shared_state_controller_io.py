@@ -103,7 +103,7 @@ class TestSharedStateControllerIO(unittest.TestCase):
                         "xml_map": {"xml_file": "pincer/pincer_hanging.xml"},
                         "scenario": {"scenario_id": "manual_hold"},
                         "controller_profile": {"profile_name": "default_config.json"},
-                        "control": {"control_mode": "Position", "finger_target_mode": "individual"},
+                        "control": {"control_mode": "Position"},
                     }
                 }
 
