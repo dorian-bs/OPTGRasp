@@ -932,6 +932,8 @@ class UIManager:
         scen_val = debug_info.get("scenario_id", "-")
         tgt = debug_info.get("target_force", 0.0)
         smart = debug_info.get("smart_force", 0.0)
+        raw_agg = debug_info.get("raw_force_aggregate", 0.0)
+        raw_peak = debug_info.get("raw_force_peak", 0.0)
         tactile_force_map = debug_info.get("tactile_force_map", {})
         grip_cmd = debug_info.get("grip_cmd", 0.0)
         ptarget = debug_info.get("position_target", 0.0)
@@ -946,7 +948,10 @@ class UIManager:
         dpg.set_value("ui_dbg_mode", f"mode: {mode_val}")
         dpg.set_value("ui_dbg_ctrl", f"controller: {ctrl_val}")
         dpg.set_value("ui_dbg_scenario", f"scenario: {scen_val}")
-        dpg.set_value("ui_dbg_force", f"target/smart force: {tgt:.3f} / {smart:.3f}")
+        dpg.set_value(
+            "ui_dbg_force",
+            f"target/filtered/rawAgg/rawPeak: {tgt:.3f} / {smart:.3f} / {raw_agg:.3f} / {raw_peak:.3f}",
+        )
         if isinstance(tactile_force_map, dict) and tactile_force_map:
             preview = ", ".join(
                 [f"{k}={float(v):.3f}" for k, v in list(sorted(tactile_force_map.items()))[:3]]
@@ -1036,7 +1041,9 @@ class UIManager:
         empty_xy = [[], []]
         for tag in (
             "s_target",
-            "s_meas",
+            "s_force_filt",
+            "s_force_raw_agg",
+            "s_force_raw_peak",
             "s_err",
             "s_tot",
             "s_p",
@@ -2102,7 +2109,7 @@ class UIManager:
                                 dpg.add_text("mode: -", tag="ui_dbg_mode")
                                 dpg.add_text("controller: -", tag="ui_dbg_ctrl")
                                 dpg.add_text("scenario: -", tag="ui_dbg_scenario")
-                                dpg.add_text("target/smart force: -", tag="ui_dbg_force")
+                                dpg.add_text("target/filtered/rawAgg/rawPeak: -", tag="ui_dbg_force")
                                 dpg.add_text("tactile channels/force: -", tag="ui_dbg_force_lr")
                                 dpg.add_text("grip cmd: -", tag="ui_dbg_cmd")
                                 dpg.add_text("position target: -", tag="ui_dbg_pos")
@@ -2120,7 +2127,9 @@ class UIManager:
                             dpg.add_plot_axis(dpg.mvYAxis, label="Force (N)", tag="y_axis_f")
                             dpg.set_axis_limits("y_axis_f", self.state.force_y_min, self.state.force_y_max)
                             dpg.add_line_series([], [], label="Target", parent="y_axis_f", tag="s_target")
-                            dpg.add_line_series([], [], label="Measured (Avg/Max)", parent="y_axis_f", tag="s_meas")
+                            dpg.add_line_series([], [], label="Controller Input (Filtered Aggregate)", parent="y_axis_f", tag="s_force_filt")
+                            dpg.add_line_series([], [], label="Tip Aggregate (Raw)", parent="y_axis_f", tag="s_force_raw_agg")
+                            dpg.add_line_series([], [], label="Tip Peak (Raw Max)", parent="y_axis_f", tag="s_force_raw_peak")
                             
                         with dpg.plot(label="Raw Sensors (ADC)", height=400, width=540, tag="plot_adc", show=self.state.show_adc_plot):
                             dpg.add_plot_legend()
@@ -2188,7 +2197,12 @@ class UIManager:
                         
                     # 2. Capture snapshot of plot states for this UI loop 
                     if len(t_arr) >= 2:
-                        forces = {"tgt": list(self.state.plot_data["target_force"]), "meas": list(self.state.plot_data["meas_force"])}
+                        forces = {
+                            "tgt": list(self.state.plot_data["target_force"]),
+                            "filt": list(self.state.plot_data["force_filtered"]),
+                            "raw_agg": list(self.state.plot_data["force_raw_aggregate"]),
+                            "raw_peak": list(self.state.plot_data["force_raw_peak"]),
+                        }
                         tactile_channels = list(getattr(self.state, "tactile_channels", []))
                         tactile_data = {k: list(v) for k, v in getattr(self.state, "tactile_data", {}).items() if k in tactile_channels}
                         tactile_force_data = {k: list(v) for k, v in getattr(self.state, "tactile_force_data", {}).items() if k in tactile_channels}
@@ -2233,9 +2247,7 @@ class UIManager:
                     last_t = t_arr[-1]
                     x_min, x_max = self._compute_x_limits(last_t, plot_cfg)
 
-                    force_values = forces["tgt"] + forces["meas"]
-                    for channel in tactile_channels:
-                        force_values += tactile_force_data.get(channel, [])
+                    force_values = forces["tgt"] + forces["filt"] + forces["raw_agg"] + forces["raw_peak"]
                     force_lo, force_hi = self._compute_ylim(
                         force_values,
                         plot_cfg["force_auto"],
@@ -2247,15 +2259,9 @@ class UIManager:
                     
                     dpg.set_axis_limits("x_axis_f", x_min, x_max)
                     dpg.set_value("s_target", [t_arr, forces["tgt"]])
-                    dpg.set_value("s_meas", [t_arr, forces["meas"]])
-                    self._ensure_dynamic_force_series(tactile_channels)
-                    for channel in tactile_channels:
-                        tag = self.dynamic_force_tags.get(channel)
-                        if tag is None:
-                            continue
-                        vals = tactile_force_data.get(channel, [])
-                        tx, ty = self._aligned_xy(t_arr, vals)
-                        dpg.set_value(tag, [tx, ty])
+                    dpg.set_value("s_force_filt", [t_arr, forces["filt"]])
+                    dpg.set_value("s_force_raw_agg", [t_arr, forces["raw_agg"]])
+                    dpg.set_value("s_force_raw_peak", [t_arr, forces["raw_peak"]])
 
                     self._ensure_dynamic_adc_series(tactile_channels)
                     adc_values = []

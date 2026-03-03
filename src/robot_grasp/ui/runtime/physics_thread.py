@@ -122,6 +122,13 @@ class PhysicsThread(threading.Thread):
         self.post_reset_warmup_s = 0.08
         self._post_reset_warmup_remaining = 0
         self._latest_tactile_force_map = {}
+        self._smart_force_filtered = 0.0
+        self._smart_force_contact = False
+        self._smart_force_contact_on = 0.08
+        self._smart_force_contact_off = 0.04
+        self._smart_force_alpha_contact = 0.35
+        self._smart_force_alpha_free = 0.12
+        self._smart_force_deadband = 0.015
 
     def _detect_actuator_layout(self):
         self.lift_actuator_idx = None
@@ -606,6 +613,8 @@ class PhysicsThread(threading.Thread):
         self.sys_time = 0.0
         self._scenario_settle_started_at = None
         self._post_reset_warmup_remaining = int(max(1, round(self.post_reset_warmup_s * self.control_rate)))
+        self._smart_force_filtered = 0.0
+        self._smart_force_contact = False
 
     def init_controllers(self):
         """Instantiate the active controller from current UI configuration."""
@@ -944,14 +953,35 @@ class PhysicsThread(threading.Thread):
             tactile_adc[channel] = float(scalar)
             tactile_force[channel] = self._tactile_force_from_adc(channel, scalar)
 
-        smart_force = self._aggregate_tactile_force(list(tactile_force.values()))
+        raw_smart_force = self._aggregate_tactile_force(list(tactile_force.values()))
         peak_force = float(max((abs(float(v)) for v in tactile_force.values()), default=0.0))
+        smart_force = self._stabilize_smart_force(raw_smart_force, peak_force)
         return (
             float(smart_force),
+            float(raw_smart_force),
             float(peak_force),
             dict(tactile_adc),
             dict(tactile_force),
         )
+
+    def _stabilize_smart_force(self, raw_force, peak_force):
+        raw = max(0.0, float(raw_force))
+        peak = max(0.0, float(peak_force))
+
+        if self._smart_force_contact:
+            if peak < self._smart_force_contact_off:
+                self._smart_force_contact = False
+        else:
+            if peak > self._smart_force_contact_on:
+                self._smart_force_contact = True
+
+        alpha = self._smart_force_alpha_contact if self._smart_force_contact else self._smart_force_alpha_free
+        self._smart_force_filtered = (alpha * raw) + ((1.0 - alpha) * float(self._smart_force_filtered))
+
+        if (not self._smart_force_contact) and (abs(self._smart_force_filtered) < self._smart_force_deadband):
+            self._smart_force_filtered = 0.0
+
+        return float(self._smart_force_filtered)
 
     def _adc_zero_baseline(self, sensor_key, fallback_adc=0.0):
         if not sensor_key:
@@ -1289,6 +1319,8 @@ class PhysicsThread(threading.Thread):
         obs,
         target,
         smart_force,
+        raw_smart_force,
+        raw_peak_force,
         grip_cmd,
         control_cfg,
         joint_offset_named,
@@ -1310,6 +1342,9 @@ class PhysicsThread(threading.Thread):
             self.state.plot_data["time"].append(self.sys_time)
             self.state.plot_data["target_force"].append(target)
             self.state.plot_data["meas_force"].append(smart_force)
+            self.state.plot_data["force_filtered"].append(float(smart_force))
+            self.state.plot_data["force_raw_aggregate"].append(float(raw_smart_force))
+            self.state.plot_data["force_raw_peak"].append(float(raw_peak_force))
 
             for channel in self.state.tactile_channels:
                 val = self._obs_scalar(obs, channel)
@@ -1335,6 +1370,8 @@ class PhysicsThread(threading.Thread):
                 "controller": str(ctrl_type),
                 "target_force": float(target),
                 "smart_force": float(smart_force),
+                "raw_force_aggregate": float(raw_smart_force),
+                "raw_force_peak": float(raw_peak_force),
                 "grip_cmd": float(grip_cmd),
                 "position_target": float(position_target),
                 "lift_target": float(control_cfg.get("lift_target", 0.0)),
@@ -1413,12 +1450,13 @@ class PhysicsThread(threading.Thread):
             controller_override_active = control_mode in {"Force", "Position"}
 
             obs = self.env._get_observations() if (self.env is not None) else {}
-            smart_force, peak_force, tactile_adc_map, tactile_force_map = self._compute_force_observation(obs)
+            smart_force, raw_smart_force, peak_force, tactile_adc_map, tactile_force_map = self._compute_force_observation(obs)
             if self._post_reset_warmup_remaining > 0:
                 self._post_reset_warmup_remaining -= 1
                 for channel in list(tactile_adc_map.keys()):
                     tactile_adc_map[channel] = self._adc_zero_baseline(channel, fallback_adc=tactile_adc_map[channel])
                 smart_force = 0.0
+                raw_smart_force = 0.0
                 peak_force = 0.0
                 tactile_force_map = {k: 0.0 for k in tactile_force_map.keys()}
             self._latest_tactile_force_map = dict(tactile_force_map)
@@ -1445,6 +1483,8 @@ class PhysicsThread(threading.Thread):
                 obs=obs,
                 target=target,
                 smart_force=smart_force,
+                raw_smart_force=raw_smart_force,
+                raw_peak_force=peak_force,
                 grip_cmd=grip_cmd,
                 control_cfg=control_cfg,
                 joint_offset_named=joint_offset_named,

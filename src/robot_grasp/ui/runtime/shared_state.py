@@ -137,6 +137,7 @@ class SharedState:
             k: collections.deque(maxlen=MAX_HISTORY)
             for k in [
                 "time", "target_force", "meas_force",
+                "force_filtered", "force_raw_aggregate", "force_raw_peak",
                 "ctrl_error", "ctrl_total", "ctrl_p", "ctrl_i", "ctrl_d"
             ]
         }
