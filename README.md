@@ -24,37 +24,37 @@ Additional references:
 ### Project Tree
 
 ```text
-OPT/
-├── README.md
-├── pyproject.toml
-├── requirements.txt
-├── setup.cfg
-├── docs/
+project/
+├── README.md                              (project overview)
+├── pyproject.toml                         (package/build config)
+├── requirements.txt                       (Python dependencies)
+├── setup.cfg                              (tooling/lint/test config)
+├── docs/                                  (user and developer documentation)
 │   └── (see linked docs above)
-├── src/
-│   ├── robot_grasp/
+├── src/                                   (main source tree)
+│   ├── robot_grasp/                       (core package)
 │   │   ├── config/
 │   │   ├── control/
 │   │   ├── envs/
 │   │   ├── sensors/
 │   │   ├── ui/
 │   │   └── utils/
-│   ├── scripts/
+│   ├── scripts/                           (project utility scripts)
 │   │   └── check_sanity.sh
-│   └── tests/
-├── run/
-│   ├── benchmarks/
+│   └── tests/                             (regression tests)
+├── run/                                   (entry points for experiments)
+│   ├── benchmarks/                        (interactive UI + benchmark scripts)
 │   │   ├── run_ui.py
 │   │   └── bench_lift.py
-│   └── validation/
+│   └── validation/                        (sensor/fit validation scripts)
 │       ├── ramp_sensor_validation.py
 │       ├── empirical_sensor_validation.py
 │       └── compare_reg_method.py
-└── data/
-	├── assets/
-	├── sensor_models/
-	├── plots/
-	└── zarchival/ (legacy archive, usually ignore)
+└── data/                                  (assets, datasets, generated outputs)
+    ├── assets/                            (MuJoCo XML assets)
+    ├── sensor_models/                     (sensor/model datasets)
+    ├── plots/                             (generated plots/reports)
+    └── zarchival/                         (legacy archive, usually ignore)
 ```
 
 ## What this project provides
@@ -103,14 +103,3 @@ python run/validation/compare_reg_method.py
 bash src/scripts/check_sanity.sh
 python -m pytest
 ```
-
-## Repository Layout
-
-- `src/robot_grasp/` — package source
-- `src/scripts/` — project utility scripts
-- `src/tests/` — regression tests
-- `run/` — benchmark + validation entry scripts
-- `data/assets/` — MuJoCo XML assets
-- `data/sensor_models/sensor_data/` — sensor/model datasets
-- `data/plots/` — generated outputs
-- `data/zarchival/` — legacy archive material
