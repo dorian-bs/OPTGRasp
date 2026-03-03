@@ -17,6 +17,83 @@ High-level flow:
 3. `PhysicsThread` initializes environment + sensors and enters simulation loop.
 4. `UIManager` renders controls, camera, plots, and debug state.
 
+## UI Simulation Flow (Sequence + Data Exchange)
+
+The diagram below reflects the actual call path used by `run/benchmarks/run_ui.py`,
+`src/robot_grasp/ui/ui_manager.py`, and `src/robot_grasp/ui/runtime/physics_thread.py`.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor User
+    participant Entry as run_ui.main()
+    participant S as SharedState
+    participant UI as UIManager (main thread)
+    participant PT as PhysicsThread (background)
+    participant SC as ScenarioPlayer
+    participant ENV as PinchTaskEnv + MuJoCo
+
+    User->>Entry: run `python run/benchmarks/run_ui.py`
+    Entry->>S: create SharedState()
+    Entry->>S: load_controller(last_profile)
+    Entry->>S: set xml_file / scenario_id / lift bounds / neutral commands
+    Entry->>PT: PhysicsThread(state).start()
+    Entry->>UI: UIManager(state, available_xmls).build(); run()
+
+    PT->>PT: _wait_for_xml_selection()
+    PT->>PT: init_env() + init_controllers()
+    PT->>ENV: generate_active_xml(...) + PinchTaskEnv(...)
+    PT->>SC: configure(scenario_id, xml_rel_path, nu)
+    PT->>S: initialize tactile/torque buffers + debug_info
+
+    loop UI frame (while DearPyGui running)
+        UI->>S: read frame_ready, frame_buffer, plot_data, tactile_data, torque_data, debug_info
+        UI->>UI: render texture + plots + debug panel
+    end
+
+    User->>UI: change XML / scenario / control sliders
+    UI->>S: write fields under lock (setattr / direct update)
+    UI->>S: set reset_flag=True (via _trigger_reset/_request_sim_reset)
+
+    loop Physics control tick
+        PT->>S: read mode/reset_flag/controller_type/scenario_id/xml_file
+        alt reset_flag=True
+            PT->>PT: init_env(); init_controllers(); capture_frame()
+            PT->>S: reset_flag=False
+        end
+        PT->>SC: sample(sys_time)
+        PT->>PT: sync_controller_params()
+        PT->>ENV: _get_observations()
+        PT->>PT: _compute_force_observation(obs)
+        PT->>PT: build action (lift/xml-controls/topology/controller)
+        PT->>ENV: step(action) x control_steps
+        PT->>PT: capture_frame()
+        PT->>S: publish frame_buffer/frame_ready
+        PT->>S: append plot_data/tactile_data/torque_data + debug_info
+    end
+```
+
+### Shared variables exchanged between UI and physics
+
+- **UI writes (commands/config):**
+  - `xml_file`, `scenario_id`, `gravity_scale`, `reset_flag`, `preserve_camera_on_reset`
+  - `mode` (`run`/`pause`)
+  - `controller_type`, `control_mode`, `force_command_mode`
+  - `target_force`, `position_target`, `lift_target`, `xml_control_values`
+  - PID/MPC gains and output limits (`pid_*`, `mpc_*`, `out_limit`, `max_vel`)
+  - camera/free-view params (`camera_mode`, `camera_id`, `camera_azimuth`, `camera_elevation`, `camera_distance`, `camera_lookat_*`)
+
+- **Physics writes (telemetry/render/debug):**
+  - render channel: `frame_buffer`, `frame_ready`
+  - timeseries channel: `plot_data`, `tactile_data`, `tactile_force_data`, `torque_data`
+  - channel metadata: `tactile_channels`, `torque_channels`
+  - runtime snapshot: `debug_info` (target/measured force, grip cmd, scenario, topology, compatibility)
+
+- **Synchronization contract:**
+  - both threads protect mutable shared fields with `state.lock`
+  - UI is consumer of telemetry/render data and producer of user commands
+  - Physics thread is consumer of commands/config and producer of telemetry/render data
+
 ## Module Ownership
 
 ### Interactive runtime
