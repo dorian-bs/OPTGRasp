@@ -1,6 +1,6 @@
 # Controllers
 
-**Navigation:** [Index](README.md) · [Quickstart](quickstart.md) · [Architecture](architecture.md) · [Controllers](controllers.md) · [Configuration](configuration.md) · [LLM Handoff](llm_handoff.md) · [Docs Maintenance](docs_maintenance.md)
+**Navigation:** [Project README](../README.md) · [Docs Index](INDEX.md) · [Quickstart](quickstart.md) · [Architecture](architecture.md) · [Controllers](controllers.md) · [Configuration](configuration.md) · [LLM Handoff](llm_handoff.md)
 
 ## Implementations
 
@@ -16,6 +16,7 @@ Current implementation:
 - I-term saturation: `integral_output_limit` (default equals `output_limit`)
 - Non-negative integral buffer: `integral >= 0`
 - Contact-aware logic (measurement/setpoint filtering, contact hysteresis, gain/deadband shaping)
+- Supports force-control workflows used by runtime `force_command_mode`
 
 ## MPC Behavior
 
@@ -34,9 +35,11 @@ Current implementation:
 
 Persisted and used by runtime/control wiring:
 
+- Control path: `controller_type`, `control_mode`, `force_command_mode`
 - PID: `pid_kp`, `pid_ki`, `pid_kd`
 - MPC: `mpc_horizon`, `mpc_q`, `mpc_r`, `mpc_lf`, `mpc_ld`
 - Shared limits: `out_limit`, `max_vel`
+- Effort distribution: `topology_prox_weight`, `topology_dist_weight`, `topology_balance_gain`, `topology_cross_coupling`
 
 Runtime scenario coupling:
 
@@ -48,6 +51,6 @@ When modifying controller behavior:
 
 1. Update logic in `control/controllers.py`
 2. If parameterized, add/update `SharedState` save/load fields
-3. Expose or adjust UI controls in `interactive/ui/`
+3. Expose or adjust UI controls in `src/opt_grasp/ui/ui_manager.py`
 4. Update tests for persistence/compatibility if schema changes
 5. Update `docs/controllers.md` and `docs/configuration.md`

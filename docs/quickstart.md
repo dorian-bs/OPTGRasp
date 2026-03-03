@@ -1,6 +1,6 @@
 # Quickstart
 
-**Navigation:** [Index](README.md) · [Quickstart](quickstart.md) · [Architecture](architecture.md) · [Controllers](controllers.md) · [Configuration](configuration.md) · [LLM Handoff](llm_handoff.md) · [Docs Maintenance](docs_maintenance.md)
+**Navigation:** [Project README](../README.md) · [Docs Index](INDEX.md) · [Quickstart](quickstart.md) · [Architecture](architecture.md) · [Controllers](controllers.md) · [Configuration](configuration.md) · [New Robot Onboarding](new_robot_onboarding.md) · [LLM Handoff](llm_handoff.md) · [Docs Maintenance](docs_maintenance.md)
 
 ## Environment Setup
 
@@ -31,7 +31,7 @@ Run the interactive tuner and load benchmark-specific setup recipes:
 - `bench_lift_pos_ui.json`
 - `squeezing_ui.json`
 
-These can be selected from the Environment panel after launching `python experiments/benchmarks/tuning_ui.py`.
+These can be selected from the setup recipe controls after launching `python experiments/benchmarks/tuning_ui.py`.
 
 ### Validations
 
@@ -52,10 +52,16 @@ bash scripts/check_sanity.sh
 ### Focused tests
 
 ```bash
+python -m pytest tests/test_physics_thread_gripper_mapping.py tests/test_robot_profile_defaults.py tests/test_shared_state_controller_io.py
+```
+
+### Full tests
+
+```bash
 python -m pytest
 ```
 
-CI (`.github/workflows/sanity.yml`) runs equivalent compile checks and focused tests.
+Pytest discovery is scoped to `tests/` via `pyproject.toml`.
 
 ## Code Organization
 
@@ -65,10 +71,10 @@ Use these entry points when onboarding or debugging interactive behavior:
 	- `run`: high-level simulation/control loop
 	- `init_env`: environment setup orchestration
 	- helper groups: sensor config, action composition, paused-frame refresh, plot/debug publishing
-- UI orchestration: `src/opt_grasp/ui/ui/manager.py`
+- UI orchestration: `src/opt_grasp/ui/ui_manager.py`
 	- `build`: theme/texture/dashboard setup orchestration
 	- `run`: DearPyGui render + plot refresh loop
-	- helper groups: XML actuator controls, camera interaction, responsive layout, debug panel updates
+	- helper groups: XML actuator controls, sensor overrides, camera interaction, responsive layout, plot/debug updates
 
 For the full module map and ownership boundaries, see `architecture.md`.
 
@@ -94,3 +100,4 @@ flowchart TD
 - Plot outputs: `workspace/plots/`
 - Sensor model input data: `workspace/data/sensors/`
 - Controller profiles: `src/opt_grasp/config/controller/*.json`
+- Setup recipes: `src/opt_grasp/config/controller/setup_recipes/*.json`

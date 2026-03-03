@@ -1,15 +1,24 @@
-# Project Documentation (Legacy Entry)
+# Project Documentation (Redirect)
 
-**Navigation:** [Index](README.md) · [Quickstart](quickstart.md) · [Architecture](architecture.md) · [Controllers](controllers.md) · [Configuration](configuration.md) · [LLM Handoff](llm_handoff.md) · [Docs Maintenance](docs_maintenance.md)
+**Navigation:** [Project README](../README.md) · [Docs Index](INDEX.md) · [Quickstart](quickstart.md) · [Architecture](architecture.md) · [Controllers](controllers.md) · [Configuration](configuration.md) · [New Robot Onboarding](new_robot_onboarding.md) · [LLM Handoff](llm_handoff.md) · [Docs Maintenance](docs_maintenance.md) · [Roadmap](roadmap.md)
 
-The canonical project documentation is now split into modular files for easier maintenance.
+This file is intentionally kept as a redirect to the modular docs set.
 
-- Start at `docs/README.md`
-- Setup and commands: `docs/quickstart.md`
-- Runtime/module map: `docs/architecture.md`
-- PID/MPC behavior: `docs/controllers.md`
-- Profiles/scenarios/schema/XML overrides: `docs/configuration.md`
-- AI/LLM cross-window handoff guide: `docs/llm_handoff.md`
-- Documentation update rules: `docs/docs_maintenance.md`
+Canonical docs entry point:
 
-This file is intentionally kept as a redirect to avoid duplicated documentation drift.
+- [INDEX.md](INDEX.md)
+
+Project overview entry point:
+
+- [../README.md](../README.md)
+
+Topic pages:
+
+- [quickstart.md](quickstart.md) — setup, run commands, quality gates
+- [architecture.md](architecture.md) — runtime/UI/module ownership
+- [controllers.md](controllers.md) — PID/MPC behavior and tuning knobs
+- [configuration.md](configuration.md) — scenarios, profiles, persistence, XML overrides
+- [new_robot_onboarding.md](new_robot_onboarding.md) — onboarding unknown robot XMLs
+- [llm_handoff.md](llm_handoff.md) — AI handoff and triage playbook
+- [docs_maintenance.md](docs_maintenance.md) — documentation update contract
+- [roadmap.md](roadmap.md) — morphology-sensor co-design implementation plan

@@ -1,6 +1,6 @@
 # Docs Maintenance
 
-**Navigation:** [Index](README.md) · [Quickstart](quickstart.md) · [Architecture](architecture.md) · [Controllers](controllers.md) · [Configuration](configuration.md) · [LLM Handoff](llm_handoff.md) · [Docs Maintenance](docs_maintenance.md)
+**Navigation:** [Project README](../README.md) · [Docs Index](INDEX.md) · [Quickstart](quickstart.md) · [Architecture](architecture.md) · [Controllers](controllers.md) · [Configuration](configuration.md) · [LLM Handoff](llm_handoff.md) · [Docs Maintenance](docs_maintenance.md)
 
 ## Documentation Contract
 
@@ -10,6 +10,7 @@ This docs set is modular by design. Keep each file focused:
 - `architecture.md`: runtime/module ownership
 - `controllers.md`: PID/MPC behavior and controller knobs
 - `configuration.md`: scenarios, profiles, schema, XML overrides
+- `new_robot_onboarding.md`: first-load defaults and profile onboarding flow
 - `llm_handoff.md`: cross-window AI handoff, triage shortcuts, validation defaults
 
 ## Editing Rules
@@ -39,6 +40,10 @@ This docs set is modular by design. Keep each file focused:
 
 - Update `configuration.md`
 
+### New robot defaulting/onboarding changed
+
+- Update `new_robot_onboarding.md`
+
 ### AI handoff or workflow contract changed
 
 - Update `llm_handoff.md`
@@ -51,6 +56,7 @@ Before merging doc updates:
 - Commands are valid for current repo layout
 - New persisted fields are documented
 - No stale references to removed modules/scripts
+- Source paths match current tree (`src/opt_grasp/ui/ui_manager.py`, `src/opt_grasp/ui/runtime/physics_thread.py`)
 
 ## Optional Structure Growth
 
@@ -60,4 +66,4 @@ If docs become large, add subfolders:
 - `docs/control/`
 - `docs/config/`
 
-Keep `docs/README.md` as the only top-level index.
+Keep `docs/INDEX.md` as the only top-level docs index.

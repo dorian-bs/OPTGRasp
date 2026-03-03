@@ -1,6 +1,6 @@
 # Architecture
 
-**Navigation:** [Index](README.md) · [Quickstart](quickstart.md) · [Architecture](architecture.md) · [Controllers](controllers.md) · [Configuration](configuration.md) · [LLM Handoff](llm_handoff.md) · [Docs Maintenance](docs_maintenance.md)
+**Navigation:** [Project README](../README.md) · [Docs Index](INDEX.md) · [Quickstart](quickstart.md) · [Architecture](architecture.md) · [Controllers](controllers.md) · [Configuration](configuration.md) · [New Robot Onboarding](new_robot_onboarding.md) · [LLM Handoff](llm_handoff.md)
 
 ## High-Level Runtime Flow
 
@@ -26,20 +26,20 @@
 	- sensor config and bounds application,
 	- action composition (force/position/lift/topology handling),
 	- paused-frame refresh and scenario sync,
-	- plot/debug buffer publishing.
+	- plot/debug buffer publishing,
+	- physics-to-UI data synchronization.
 
-### UI (`src/opt_grasp/ui/ui/`)
+### UI (`src/opt_grasp/ui/`)
 
-- `manager.py`: dashboard composition and event wiring
-- `callbacks.py`: UI callbacks and parameter update handlers
-- `plots.py`: plotting primitives/refresh helpers
+- `ui_manager.py`: dashboard composition, callbacks, plotting updates, and UI-state synchronization
 
-`manager.py` internal layout (modularized):
+`ui_manager.py` internal layout (modularized):
 
 - `build`: setup orchestration split into theme, texture registry, dashboard tree, and finalize steps
 - `run`: frame/render loop with plotting and debug updates
 - helper families for:
 	- XML-driven actuator control schema/slider rebuild,
+	- per-sensor model override UI controls,
 	- camera interaction and responsive layout,
 	- plot visibility/channel presets and debug panel updates.
 
@@ -50,6 +50,7 @@
 - `control/actuator_limits.py`: lift bounds + PID slider bounds inference
 - `control/xml_controls.py`: XML actuator schema extraction used by dynamic tuning sliders
 - `config/robot_profiles.py`: XML-driven defaults and sensor/layout token rules
+- `config/scenarios.py`: scenario registry, aliases, interpolation, and XML-driven binding inference
 
 ### XML and utility helpers
 
@@ -64,6 +65,7 @@
 - Discovers XML files under assets (excluding menagerie folder)
 - Restores last used profile/XML when available
 - Initializes shared state defaults and bounds
+- Resets startup command targets and starts in `manual_hold`
 - Starts physics worker + UI event loop
 
 Use this file as the integration point for debugging full interactive behavior.

@@ -43,11 +43,11 @@
             </body>
 
             <body name="front_proximal" pos="0 0.06 -0.03">
-                <joint name="front_j1" type="hinge" axis="1 0 0" range="-45 10" damping="1.2" armature="0.003" frictionloss="0.02"/>
+                <joint name="front_j1" type="hinge" axis="1 0 0" range="-10 45" damping="1.2" armature="0.003" frictionloss="0.02"/>
                 <site name="site_torque_front_j1" pos="0 0 0" size="0.002" rgba="1 0.7 0.2 1"/>
                 <geom name="front_prox_geom" type="capsule" fromto="0 0 0 0 0 -0.1" size="0.015" rgba="0.8 0.6 0.2 1" mass="0.3"/>
                 <body name="front_distal" pos="0 0 -0.1">
-                    <joint name="front_j2" type="hinge" axis="1 0 0" range="-90 10" damping="1.2" armature="0.002" frictionloss="0.015"/>
+                    <joint name="front_j2" type="hinge" axis="1 0 0" range="-10 90" damping="1.2" armature="0.002" frictionloss="0.015"/>
                     <site name="site_torque_front_j2" pos="0 0 0" size="0.002" rgba="1 0.7 0.2 1"/>
                     <geom name="front_dist_geom" type="capsule" fromto="0 0 0 0 0 -0.08" size="0.0125" rgba="0.4 0.8 0.9 1" solref="0.02 1" solimp="0.9 0.95 0.001 0.5 2" friction="1.2 0.2 0.0002" mass="0.1"/>
                     <site name="site_touch_front" pos="0 -0.01 -0.08" size="0.0125" type="sphere" rgba="1 1 0 1"/>
@@ -55,11 +55,11 @@
             </body>
 
             <body name="right_proximal" pos="0.06 0 -0.03">
-                <joint name="right_j1" type="hinge" axis="0 1 0" range="-10 45" damping="1.2" armature="0.003" frictionloss="0.02"/>
+                <joint name="right_j1" type="hinge" axis="0 1 0" range="-45 10" damping="1.2" armature="0.003" frictionloss="0.02"/>
                 <site name="site_torque_right_j1" pos="0 0 0" size="0.002" rgba="0.2 1 0.2 1"/>
                 <geom name="right_prox_geom" type="capsule" fromto="0 0 0 0 0 -0.1" size="0.015" rgba="0.2 0.8 0.2 1" mass="0.3"/>
                 <body name="right_distal" pos="0 0 -0.1">
-                    <joint name="right_j2" type="hinge" axis="0 1 0" range="-10 90" damping="1.2" armature="0.002" frictionloss="0.015"/>
+                    <joint name="right_j2" type="hinge" axis="0 1 0" range="-90 10" damping="1.2" armature="0.002" frictionloss="0.015"/>
                     <site name="site_torque_right_j2" pos="0 0 0" size="0.002" rgba="0.2 1 0.2 1"/>
                     <geom name="right_dist_geom" type="capsule" fromto="0 0 0 0 0 -0.08" size="0.0125" rgba="0.4 0.8 0.9 1" solref="0.02 1" solimp="0.9 0.95 0.001 0.5 2" friction="1.2 0.2 0.0002" mass="0.1"/>
                     <site name="site_touch_right" pos="-0.01 0 -0.08" size="0.0125" type="sphere" rgba="1 1 0 1"/>
@@ -67,11 +67,11 @@
             </body>
 
             <body name="back_proximal" pos="0 -0.055 -0.03">
-                <joint name="back_j1" type="hinge" axis="-1 0 0" range="-60 10" damping="1.2" armature="0.003" frictionloss="0.02"/>
+                <joint name="back_j1" type="hinge" axis="-1 0 0" range="-10 45" damping="1.2" armature="0.003" frictionloss="0.02"/>
                 <site name="site_torque_back_j1" pos="0 0 0" size="0.002" rgba="0.6 0.4 1 1"/>
                 <geom name="back_prox_geom" type="capsule" fromto="0 0 0 0 0 -0.1" size="0.015" rgba="0.6 0.4 0.9 1" mass="0.3"/>
                 <body name="back_distal" pos="0 0 -0.1">
-                    <joint name="back_j2" type="hinge" axis="-1 0 0" range="-110 10" damping="1.2" armature="0.002" frictionloss="0.015"/>
+                    <joint name="back_j2" type="hinge" axis="-1 0 0" range="-10 90" damping="1.2" armature="0.002" frictionloss="0.015"/>
                     <site name="site_torque_back_j2" pos="0 0 0" size="0.002" rgba="0.6 0.4 1 1"/>
                     <geom name="back_dist_geom" type="capsule" fromto="0 0 0 0 0 -0.08" size="0.0125" rgba="0.4 0.8 0.9 1" solref="0.02 1" solimp="0.9 0.95 0.001 0.5 2" friction="1.2 0.2 0.0002" mass="0.1"/>
                     <site name="site_touch_back" pos="0 0.01 -0.08" size="0.0125" type="sphere" rgba="1 1 0 1"/>

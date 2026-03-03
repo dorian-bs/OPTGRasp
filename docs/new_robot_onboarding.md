@@ -1,6 +1,6 @@
 # New Robot Onboarding
 
-**Navigation:** [Index](README.md) · [Quickstart](quickstart.md) · [Architecture](architecture.md) · [Controllers](controllers.md) · [Configuration](configuration.md)
+**Navigation:** [Project README](../README.md) · [Docs Index](INDEX.md) · [Quickstart](quickstart.md) · [Architecture](architecture.md) · [Controllers](controllers.md) · [Configuration](configuration.md) · [LLM Handoff](llm_handoff.md)
 
 This guide explains what happens when you load a robot XML the code has never seen before, and how to make it work well with minimal edits.
 
@@ -9,7 +9,7 @@ This guide explains what happens when you load a robot XML the code has never se
 When you select a new XML in `tuning_ui.py`, the runtime tries to infer behavior from XML content and actuator/sensor names.
 
 - XML discovery: all `.xml` files under `workspace/assets/` are listed (except excluded folders)
-- Scenario fallback: `manual_hold` if no profile-specific scenario is resolved
+- Scenario default: inferred from profile; startup in tuner then resets to `manual_hold`
 - Camera fallback: `workspace_default` camera if no profile is resolved
 - Lift bounds: inferred from position actuator/joint names containing `lift`, else fallback to `(-0.15, 0.10)`
 - PID bounds: generic shared bounds
@@ -73,4 +73,5 @@ Supported in `<custom><numeric .../></custom>`:
 2. Confirm camera and scenario defaults are expected
 3. Move force/position controls and verify correct joints respond
 4. Verify torque/tactile channels populate expected plots
-5. If behavior is off, improve XML names first; add profile tokens second
+5. Save and reload a setup recipe to confirm persistence behavior
+6. If behavior is off, improve XML names first; add profile tokens second

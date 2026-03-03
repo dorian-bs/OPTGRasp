@@ -1,6 +1,6 @@
 # Configuration
 
-**Navigation:** [Index](README.md) · [Quickstart](quickstart.md) · [Architecture](architecture.md) · [Controllers](controllers.md) · [Configuration](configuration.md) · [LLM Handoff](llm_handoff.md) · [Docs Maintenance](docs_maintenance.md)
+**Navigation:** [Project README](../README.md) · [Docs Index](INDEX.md) · [Quickstart](quickstart.md) · [Architecture](architecture.md) · [Controllers](controllers.md) · [Configuration](configuration.md) · [New Robot Onboarding](new_robot_onboarding.md) · [LLM Handoff](llm_handoff.md)
 
 ## Scenario Registry
 
@@ -79,20 +79,43 @@ Schema key:
 
 - `schema_version`
 
+Runtime metadata sidecar files:
+
+- `.last_profile.json`
+- `.last_xml.json`
+
+Setup recipe metadata sidecar file:
+
+- `setup_recipes/.last_setup_recipe.json`
+
 Main field groups:
 
-- Mode/targets: `controller_type`, `control_mode`, `target_force`, `position_target`, `lift_target`, `scenario_id`, `scenario_auto_target_force`, `gravity_scale`
+- Mode/targets: `controller_type`, `control_mode`, `force_command_mode`, `target_force`, `position_target`, `lift_target`, `scenario_id`, `scenario_auto_target_force`, `gravity_scale`
 - XML actuator controls: `xml_control_values` (actuator-name to slider value map)
+- Sensor model overrides: `sensor_model_overrides` (sensor-name to model/channel)
 - PID: `pid_kp`, `pid_ki`, `pid_kd`
 - MPC: `mpc_q`, `mpc_r`, `mpc_lf`, `mpc_ld`, `mpc_horizon`
 - Shared limits: `out_limit`, `max_vel`
 - Topology distribution: `topology_prox_weight`, `topology_dist_weight`, `topology_balance_gain`, `topology_cross_coupling`
-- Plot settings and visibility flags
+- Plot settings and visibility flags: window, autoscale/pad, y-limits, layout preset, per-plot visibility
+
+Protected profile/recipe defaults:
+
+- `default_config.json`
+- `default_setup_recipe.json`
 
 Behavior notes:
 
 - `scenario_auto_target_force` toggles whether scripted scenarios inject their force trajectory into `target_force` during runtime.
 - `Reset Controller` resets controller gains and `gravity_scale` (to `1.0`) and triggers environment reset to apply gravity immediately.
+
+## Setup Recipes
+
+Setup recipes are stored in:
+
+- `src/opt_grasp/config/controller/setup_recipes/*.json`
+
+They capture reproducible UI/runtime setups (XML + scenario + control settings) and are intended for benchmark workflows.
 
 ## XML-Driven Control Sliders
 

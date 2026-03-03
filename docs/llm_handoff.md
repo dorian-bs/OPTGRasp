@@ -1,6 +1,6 @@
 # LLM Handoff Playbook
 
-**Navigation:** [Index](README.md) · [Quickstart](quickstart.md) · [Architecture](architecture.md) · [Controllers](controllers.md) · [Configuration](configuration.md) · [LLM Handoff](llm_handoff.md) · [Docs Maintenance](docs_maintenance.md)
+**Navigation:** [Project README](../README.md) · [Docs Index](INDEX.md) · [Quickstart](quickstart.md) · [Architecture](architecture.md) · [Controllers](controllers.md) · [Configuration](configuration.md) · [LLM Handoff](llm_handoff.md) · [Docs Maintenance](docs_maintenance.md)
 
 Purpose: fast context transfer between AI/chat windows and faster issue resolution with minimal rediscovery.
 
@@ -10,7 +10,7 @@ Purpose: fast context transfer between AI/chat windows and faster issue resoluti
 - Pytest discovery is intentionally scoped to `tests/` via `pyproject.toml` (`[tool.pytest.ini_options] testpaths = ["tests"]`).
 - Archive/vendor trees under `workspace/` are not part of default quality gates.
 - Keep UI and runtime changes surgical in:
-  - `src/opt_grasp/ui/ui/manager.py`
+  - `src/opt_grasp/ui/ui_manager.py`
   - `src/opt_grasp/ui/runtime/physics_thread.py`
 
 ## Critical Runtime Behavior (Do Not Regress)
@@ -41,9 +41,11 @@ Purpose: fast context transfer between AI/chat windows and faster issue resoluti
      - conditional manual vs scripted override logic.
 
 - UI control mismatch:
-  1. Check DPG tag exists in `manager.py`.
+  1. Check DPG tag exists in `ui_manager.py`.
   2. Check `_sync_ui_from_state()` includes tag update.
   3. Check callbacks write to `SharedState` via `_set_var` or dedicated setter.
+
+Note: current code keeps UI callbacks and plotting logic in `ui_manager.py` (single-file orchestration).
 
 - XML actuator mismatch:
   1. Verify `infer_runtime_actuator_controls(...)` output.
@@ -56,7 +58,7 @@ Run from repository root:
 
 ```bash
 python -m pytest
-python -m py_compile src/opt_grasp/ui/runtime/physics_thread.py src/opt_grasp/ui/ui/manager.py
+python -m py_compile src/opt_grasp/ui/runtime/physics_thread.py src/opt_grasp/ui/ui_manager.py
 ```
 
 If only scenario/runtime touched, minimum gate:
