@@ -6,7 +6,7 @@
 
 Scenario definitions live in `src/robot_grasp/config/scenarios.py` as `ScenarioDefinition` entries.
 
-Canonical scenarios:
+Scenarios:
 
 - `manual_hold`
 - `lift_cycle`

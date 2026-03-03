@@ -1,4 +1,4 @@
-# Manipulator Sensor Optimization (OPT)
+# Manipulator Sensor Optimization
 
 MuJoCo-based framework for tactile sensing and grasp control on pincer-like manipulators.
 
@@ -21,42 +21,43 @@ Additional references:
 - Docs maintenance contract: [docs/process/docs_maintenance.md](docs/process/docs_maintenance.md)
 - Long-range roadmap: [docs/process/roadmap.md](docs/process/roadmap.md)
 
-### Documentation Sitemap
-
-```mermaid
-flowchart TD
-	R[README.md] --> GS[docs/getting-started/quickstart.md]
-	R --> RT[docs/runtime/architecture.md]
-	R --> CT[docs/control/controllers.md]
-	R --> CFG[docs/configuration/configuration.md]
-	CFG --> NRO[docs/configuration/new_robot_onboarding.md]
-	R --> PR[docs/process/docs_maintenance.md]
-	R --> LH[docs/process/llm_handoff.md]
-	R --> RM[docs/process/roadmap.md]
-```
-
-### Documentation Tree
+### Project Tree
 
 ```text
 OPT/
 ├── README.md
-└── docs/
-	├── getting-started/
-	│   └── quickstart.md
-	├── runtime/
-	│   └── architecture.md
-	├── control/
-	│   └── controllers.md
-	├── configuration/
-	│   ├── configuration.md
-	│   └── new_robot_onboarding.md
-	└── process/
-		├── docs_maintenance.md
-		├── llm_handoff.md
-		└── roadmap.md
+├── pyproject.toml
+├── requirements.txt
+├── setup.cfg
+├── docs/
+│   └── (see linked docs above)
+├── src/
+│   ├── robot_grasp/
+│   │   ├── config/
+│   │   ├── control/
+│   │   ├── envs/
+│   │   ├── sensors/
+│   │   ├── ui/
+│   │   └── utils/
+│   ├── scripts/
+│   │   └── check_sanity.sh
+│   └── tests/
+├── run/
+│   ├── benchmarks/
+│   │   ├── run_ui.py
+│   │   └── bench_lift.py
+│   └── validation/
+│       ├── ramp_sensor_validation.py
+│       ├── empirical_sensor_validation.py
+│       └── compare_reg_method.py
+└── data/
+	├── assets/
+	├── sensor_models/
+	├── plots/
+	└── zarchival/ (legacy archive, usually ignore)
 ```
 
-## What OPT provides
+## What this project provides
 
 - Sensor modeling from empirical tactile/torque datasets
 - Interactive tuning UI for scenario + controller iteration
