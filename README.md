@@ -4,55 +4,68 @@ MuJoCo-based framework for tactile sensing and grasp control on pincer-like mani
 
 ## Documentation
 
-Documentation topics:
+Getting started:
 
-- Setup and daily commands: [docs/quickstart.md](docs/quickstart.md)
-- Runtime/module map: [docs/architecture.md](docs/architecture.md)
-- PID/MPC behavior and tuning knobs: [docs/controllers.md](docs/controllers.md)
-- Scenarios, profiles, persistence, XML overrides: [docs/configuration.md](docs/configuration.md)
-- New robot onboarding: [docs/new_robot_onboarding.md](docs/new_robot_onboarding.md)
-- AI handoff + triage checklist: [docs/llm_handoff.md](docs/llm_handoff.md)
-- Documentation maintenance rules: [docs/docs_maintenance.md](docs/docs_maintenance.md)
-- Long-range implementation plan: [docs/roadmap.md](docs/roadmap.md)
+- Setup and daily commands: [docs/getting-started/quickstart.md](docs/getting-started/quickstart.md)
 
-## Project at a glance
+Technical references:
 
-OPT combines:
+- Runtime/module map: [docs/runtime/architecture.md](docs/runtime/architecture.md)
+- PID/MPC behavior and tuning knobs: [docs/control/controllers.md](docs/control/controllers.md)
+- Scenarios, profiles, persistence, XML overrides: [docs/configuration/configuration.md](docs/configuration/configuration.md)
+- New robot onboarding: [docs/configuration/new_robot_onboarding.md](docs/configuration/new_robot_onboarding.md)
 
-- tactile/torque sensor modeling from empirical datasets,
-- grasp control in force and position modes,
-- PID and robust nonlinear MPC controllers,
-- reusable benchmark scenarios and setup recipes,
-- an interactive DearPyGui tuning environment.
+Additional references:
 
-Reusable package logic lives in `src/opt_grasp/`; executable experiments live in `experiments/`.
+- AI handoff playbook: [docs/process/llm_handoff.md](docs/process/llm_handoff.md)
+- Docs maintenance contract: [docs/process/docs_maintenance.md](docs/process/docs_maintenance.md)
+- Long-range roadmap: [docs/process/roadmap.md](docs/process/roadmap.md)
 
-## Quick setup
+### Documentation Sitemap
+
+```mermaid
+flowchart TD
+	R[README.md] --> GS[docs/getting-started/quickstart.md]
+	R --> RT[docs/runtime/architecture.md]
+	R --> CT[docs/control/controllers.md]
+	R --> CFG[docs/configuration/configuration.md]
+	CFG --> NRO[docs/configuration/new_robot_onboarding.md]
+	R --> PR[docs/process/docs_maintenance.md]
+	R --> LH[docs/process/llm_handoff.md]
+	R --> RM[docs/process/roadmap.md]
+```
+
+## What OPT provides
+
+- Sensor modeling from empirical tactile/torque datasets
+- Interactive tuning UI for scenario + controller iteration
+- Force and position control workflows
+- PID and robust nonlinear MPC controllers
+- Repeatable benchmark/validation scripts
+
+Core package code is in `src/opt_grasp`; executable scripts are in `experiments`.
+
+## Quick Start
+
+From repository root:
 
 ```bash
 python -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 pip install -e .
+python experiments/benchmarks/tuning_ui.py
 ```
 
-If viewer/OpenGL is unstable on your machine, use `mjpython` for interactive scripts.
+If viewer/OpenGL is unstable, use `mjpython` for interactive scripts.
 
-## Common commands
-
-Run commands from repository root.
+## Common Commands
 
 ### Interactive tuner
 
 ```bash
 python experiments/benchmarks/tuning_ui.py
 ```
-
-In the UI, load setup recipes from `src/opt_grasp/config/controller/setup_recipes/`:
-
-- `bench_lift_ui.json`
-- `bench_lift_pos_ui.json`
-- `squeezing_ui.json`
 
 ### Validation scripts
 
@@ -62,19 +75,19 @@ python experiments/validation/empirical_sensor_validation.py
 python experiments/validation/compare_reg_method.py
 ```
 
-### Local quality checks
+### Local checks
 
 ```bash
 bash scripts/check_sanity.sh
 python -m pytest
 ```
 
-## Repository map
+## Repository Layout
 
 - `src/opt_grasp/` — package source
-- `experiments/` — benchmark and validation entry scripts
+- `experiments/` — benchmark + validation entry scripts
 - `tests/` — regression tests
 - `workspace/assets/` — MuJoCo XML assets
 - `workspace/data/` — sensor/model datasets
-- `workspace/plots/` — generated benchmark and validation outputs
+- `workspace/plots/` — generated outputs
 - `workspace/zarchival/` — legacy archive material

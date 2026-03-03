@@ -1,6 +1,6 @@
 # OPT Implementation Roadmap (Morphology-Sensor Co-Design)
 
-**Navigation:** [Project README](../README.md) · [Quickstart](quickstart.md) · [Architecture](architecture.md) · [Controllers](controllers.md) · [Configuration](configuration.md) · [New Robot Onboarding](new_robot_onboarding.md) · [Docs Maintenance](docs_maintenance.md)
+**Navigation:** [Project README](../../README.md) · [Quickstart](../getting-started/quickstart.md) · [Architecture](../runtime/architecture.md) · [Controllers](../control/controllers.md) · [Configuration](../configuration/configuration.md) · [New Robot Onboarding](../configuration/new_robot_onboarding.md) · [Docs Maintenance](docs_maintenance.md)
 
 This roadmap defines the implementation path for morphology-sensor co-design in OPT.
 
