@@ -1,6 +1,6 @@
 # Quickstart
 
-**Navigation:** [Project README](../README.md) · [Architecture](../runtime/architecture.md) · [Controllers](../control/controllers.md) · [Configuration](../configuration/configuration.md) · [New Robot Onboarding](../configuration/new_robot_onboarding.md) · [Docs Maintenance](../process/docs_maintenance.md)
+**Navigation:** [Project README](../../README.md) · [Quickstart](../getting-started/quickstart.md) · [Architecture](../runtime/architecture.md) · [Controllers](../control/controllers.md) · [Configuration](../configuration/configuration.md) · [New Robot Onboarding](../configuration/new_robot_onboarding.md)
 
 ## 1) Environment Setup
 
