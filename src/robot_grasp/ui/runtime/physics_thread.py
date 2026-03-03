@@ -505,12 +505,19 @@ class PhysicsThread(threading.Thread):
 
     def _refresh_sensor_signs(self, xml_rel_path):
         self.gripper_force_sign = float(infer_gripper_force_sign(xml_rel_path))
-        self.sensor_force_signs = infer_sensor_force_signs(
-            xml_rel_path,
-            self.active_sensor_names,
-            default_sign=1.0,
-        )
-        self.tactile_force_sign = float(self.sensor_force_signs.get("__tactile__", 1.0))
+        with self.state.lock:
+            sign_mode = str(getattr(self.state, "sensor_sign_mode", "raw") or "raw").strip().lower()
+
+        if sign_mode == "normalized":
+            self.sensor_force_signs = infer_sensor_force_signs(
+                xml_rel_path,
+                self.active_sensor_names,
+                default_sign=1.0,
+            )
+            self.tactile_force_sign = float(self.sensor_force_signs.get("__tactile__", 1.0))
+        else:
+            self.sensor_force_signs = {}
+            self.tactile_force_sign = 1.0
 
     def _init_renderer(self, render_w, render_h):
         if self.renderer is not None:
@@ -1359,10 +1366,10 @@ class PhysicsThread(threading.Thread):
                 if val is None:
                     val = self._obs_scalar(obs, channel)
                 if val is None:
-                    signed_val = 0.0
+                    torque_val = 0.0
                 else:
-                    signed_val = float(val) * float(self.sensor_force_signs.get(channel, 1.0))
-                self.state.torque_data[channel].append(float(signed_val))
+                    torque_val = float(val) * float(self.sensor_force_signs.get(channel, 1.0))
+                self.state.torque_data[channel].append(float(torque_val))
 
             self.state.debug_info = {
                 "mode": str(control_mode),
@@ -1380,6 +1387,7 @@ class PhysicsThread(threading.Thread):
                 "lift_zero_offset": float(self.lift_zero_offset),
                 "gripper_force_sign": float(self.gripper_force_sign),
                 "tactile_force_sign": float(self.tactile_force_sign),
+                "sensor_sign_mode": str(getattr(self.state, "sensor_sign_mode", "raw")),
                 "gripper_topology": str(type(self.gripper_topology).__name__),
                 "scenario_id": str(self._active_scenario_id),
                 "active_tactile_channels": list(getattr(self.state, "tactile_channels", [])),

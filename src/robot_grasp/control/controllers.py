@@ -11,6 +11,11 @@ the next actuator-space command offset for the active control loop tick.
 import numpy as np
 import cvxpy as cp
 import casadi as ca
+from robot_grasp.control.force_intent import (
+    ForceControlPhase,
+    ForceIntentPolicy,
+    ForceIntentPolicyConfig,
+)
 
 
 class PIDController:
@@ -59,6 +64,36 @@ class PIDController:
         self.contact_setpoint_rate = 4.0
         self.contact_error_deadband = 0.03
 
+        self.pre_contact_force_threshold = 0.05
+        self.pre_contact_force_scale = 2.0
+        self.pre_contact_velocity_scale = 1.0
+
+        self.release_target_threshold = -1e-6
+        self.release_contact_threshold = 0.10
+        self.release_contact_velocity_scale = 0.35
+        self.release_hold_nonnegative = True
+        self.release_full_scale_force = 2.0
+        self.release_base_open = 0.20
+        self.release_extra_open = 0.50
+        self.release_curve_gain = 2.5
+
+        self.intent_policy = ForceIntentPolicy(ForceIntentPolicyConfig())
+
+    def _sync_intent_policy(self):
+        cfg = self.intent_policy.config
+        cfg.pre_contact_force_threshold = float(self.pre_contact_force_threshold)
+        cfg.pre_contact_force_scale = float(self.pre_contact_force_scale)
+        cfg.pre_contact_velocity_scale = float(self.pre_contact_velocity_scale)
+
+        cfg.release_target_threshold = float(self.release_target_threshold)
+        cfg.release_contact_threshold = float(self.release_contact_threshold)
+        cfg.release_contact_velocity_scale = float(self.release_contact_velocity_scale)
+        cfg.release_hold_nonnegative = bool(self.release_hold_nonnegative)
+        cfg.release_full_scale_force = float(self.release_full_scale_force)
+        cfg.release_base_open = float(self.release_base_open)
+        cfg.release_extra_open = float(self.release_extra_open)
+        cfg.release_curve_gain = float(self.release_curve_gain)
+
     def update(self, measurement, dt, target_force=None):
         """Computes the next PID command from force measurement and timestep.
 
@@ -80,6 +115,41 @@ class PIDController:
                 self.setpoint = target_force[0]
             else:
                 self.setpoint = target_force
+
+        self._sync_intent_policy()
+        target_f0 = float(self.setpoint)
+        current_force = max(0.0, float(measurement))
+        phase = self.intent_policy.select_phase(current_force, target_f0)
+        release_threshold = float(self.release_target_threshold)
+        if phase == ForceControlPhase.RELEASE or (
+            phase == ForceControlPhase.PRECONTACT and target_f0 < release_threshold
+        ):
+            if phase == ForceControlPhase.RELEASE:
+                command_du, new_output, _ = self.intent_policy.release_command(
+                    last_output=self.last_output,
+                    current_force=current_force,
+                    target_f0=target_f0,
+                    dt=dt,
+                    output_limit=self.output_limit,
+                    max_velocity=self.max_velocity,
+                )
+            else:
+                command_du, new_output = self.intent_policy.precontact_command(
+                    last_output=self.last_output,
+                    target_f0=target_f0,
+                    dt=dt,
+                    output_limit=self.output_limit,
+                    max_velocity=self.max_velocity,
+                )
+
+            self.integral *= 0.5
+            self.prev_error = 0.0
+            self.last_error = float(target_f0 - current_force)
+            self.last_p = float(command_du)
+            self.last_i = float(self.ki * self.integral)
+            self.last_d = 0.0
+            self.last_output = float(new_output)
+            return self.last_output
 
         meas = float(measurement)
         self.filtered_measurement = (
@@ -209,6 +279,27 @@ class RobustGraspMPC:
         self.last_total = 0.0
         self.last_dU = None
         self.was_releasing = False
+
+        # Phase-policy configuration for modular force intent handling.
+        self.pre_contact_force_threshold = 0.05
+        self.pre_contact_force_scale = 2.0
+        self.pre_contact_velocity_scale = 1.0
+
+        self.release_target_threshold = -1e-6
+        self.release_contact_threshold = 0.10
+        self.release_contact_velocity_scale = 0.35
+        self.release_hold_nonnegative = True
+        self.release_full_scale_force = 2.0
+        self.release_base_open = 0.20
+        self.release_extra_open = 0.50
+        self.release_curve_gain = 2.5
+
+        self.low_force_target_threshold = 0.10
+        self.low_force_velocity_scale = 0.25
+        self.observer_windup_target_threshold = 0.10
+        self.observer_windup_force_threshold = 0.10
+
+        self.intent_policy = ForceIntentPolicy(ForceIntentPolicyConfig())
         
         self.opti = ca.Opti()
         
@@ -262,6 +353,83 @@ class RobustGraspMPC:
         s_opts = {"max_iter": 100, "print_level": 0, "tol": 1e-3, "acceptable_tol": 1e-2}
         self.opti.solver("ipopt", p_opts, s_opts)
 
+    def _sync_intent_policy(self):
+        cfg = self.intent_policy.config
+        cfg.pre_contact_force_threshold = float(self.pre_contact_force_threshold)
+        cfg.pre_contact_force_scale = float(self.pre_contact_force_scale)
+        cfg.pre_contact_velocity_scale = float(self.pre_contact_velocity_scale)
+
+        cfg.release_target_threshold = float(self.release_target_threshold)
+        cfg.release_contact_threshold = float(self.release_contact_threshold)
+        cfg.release_contact_velocity_scale = float(self.release_contact_velocity_scale)
+        cfg.release_hold_nonnegative = bool(self.release_hold_nonnegative)
+        cfg.release_full_scale_force = float(self.release_full_scale_force)
+        cfg.release_base_open = float(self.release_base_open)
+        cfg.release_extra_open = float(self.release_extra_open)
+        cfg.release_curve_gain = float(self.release_curve_gain)
+
+        cfg.low_force_target_threshold = float(self.low_force_target_threshold)
+        cfg.low_force_velocity_scale = float(self.low_force_velocity_scale)
+        cfg.observer_windup_target_threshold = float(self.observer_windup_target_threshold)
+        cfg.observer_windup_force_threshold = float(self.observer_windup_force_threshold)
+
+    def _normalize_target_sequence(self, target_force):
+        return self.intent_policy.normalize_target_sequence(target_force, self.N)
+
+    def _select_phase(self, current_force, target_f0):
+        return self.intent_policy.select_phase(current_force, target_f0)
+
+    def _set_release_observer_state(self, current_force, damp=0.5):
+        self.F_est = max(0.0, float(current_force))
+        self.d_est *= float(np.clip(damp, 0.0, 1.0))
+
+    def _handle_precontact_phase(self, current_force, target_f0, dt):
+        command_du, new_output = self.intent_policy.precontact_command(
+            last_output=self.last_output,
+            target_f0=target_f0,
+            dt=dt,
+            output_limit=self.output_limit,
+            max_velocity=self.max_velocity,
+        )
+
+        self.last_dU = float(command_du)
+        self.last_output = float(new_output)
+        self._set_release_observer_state(current_force, damp=0.5)
+
+        self.last_error = float(target_f0 - current_force)
+        self.last_p = command_du
+        self.last_i = float(self.d_est)
+        self.last_d = 0.0
+        self.last_total = self.last_output
+        self.was_releasing = (float(target_f0) < float(self.release_target_threshold))
+        return self.last_output
+
+    def _release_open_ratio(self, target_f0):
+        return self.intent_policy.release_open_ratio(target_f0)
+
+    def _handle_release_phase(self, current_force, target_f0, dt):
+        optimal_du, new_output, _ = self.intent_policy.release_command(
+            last_output=self.last_output,
+            current_force=current_force,
+            target_f0=target_f0,
+            dt=dt,
+            output_limit=self.output_limit,
+            max_velocity=self.max_velocity,
+        )
+
+        self.last_dU = float(optimal_du)
+        self.last_output = float(new_output)
+
+        self._set_release_observer_state(current_force, damp=0.5)
+
+        self.last_error = float(target_f0 - current_force)
+        self.last_p = optimal_du
+        self.last_i = float(self.d_est)
+        self.last_d = 0.0
+        self.last_total = self.last_output
+        self.was_releasing = True
+        return self.last_output
+
     def update(self, current_force, dt, z_accel=0.0, target_force=1.5):
         """Solves one MPC step and returns the next command increment.
 
@@ -276,84 +444,16 @@ class RobustGraspMPC:
         """
         import numpy as np
         if dt <= 0.0: return self.last_output
-        
-        if not isinstance(target_force, (list, tuple, np.ndarray)):
-            target_force_seq = np.full(self.N, target_force)
-        else:
-            target_force_seq = np.array(target_force)
-            if len(target_force_seq) < self.N:
-                target_force_seq = np.pad(target_force_seq, (0, self.N - len(target_force_seq)), "edge")
-            else:
-                target_force_seq = target_force_seq[:self.N]
-
+        self._sync_intent_policy()
+        current_force = max(0.0, float(current_force))
+        target_force_seq = self._normalize_target_sequence(target_force)
         target_f0 = float(target_force_seq[0])
 
-        # ---------------------------------------------------------
-        # SYMMETRIC PRE-CONTACT COMMAND MODE
-        # ---------------------------------------------------------
-        # Before tactile contact is established, positive and negative force
-        # references should produce motion with the same speed envelope. We map
-        # force target -> desired command symmetrically and apply the same
-        # max_velocity limiter (from UI) for both signs.
-        if float(current_force) < 0.05:
-            force_scale = 2.0
-            desired_cmd = float(np.tanh(target_f0 / force_scale)) * self.output_limit
-            max_du = self.max_velocity * dt
-            command_du = float(np.clip(desired_cmd - self.last_output, -max_du, max_du))
-
-            self.last_dU = command_du
-            self.last_output = float(np.clip(self.last_output + command_du, -self.output_limit, self.output_limit))
-            self.F_est = max(0.0, float(current_force))
-            self.d_est *= 0.5
-
-            self.last_error = float(target_f0 - current_force)
-            self.last_p = command_du
-            self.last_i = float(self.d_est)
-            self.last_d = 0.0
-            self.last_total = self.last_output
-            self.was_releasing = (target_f0 < 0.0)
-            return self.last_output
-
-        # ---------------------------------------------------------
-        # RELEASE / OPEN MODE
-        # ---------------------------------------------------------
-        # Negative force references are physically not measurable as
-        # negative contact on a touch sensor, but they should still produce a
-        # commanded opening of the fingers. In this mode we bypass force-tracking
-        # optimization and directly slew the command toward an opening offset.
-        if target_f0 < 0.0:
-            release_strength = min(1.0, abs(target_f0) / 2.0)
-            desired_open = -self.output_limit * (0.20 + 0.50 * release_strength)
-
-            # Contact-aware release:
-            # while still pressing on the object, reduce force smoothly first
-            # before allowing explicit opening commands.
-            in_contact = float(current_force) > 0.10
-            max_du = self.max_velocity * dt
-            if in_contact:
-                max_du *= 0.35
-
-            desired_change = desired_open - self.last_output
-            optimal_du = float(np.clip(desired_change, -max_du, max_du))
-
-            self.last_dU = optimal_du
-            updated_output = self.last_output + optimal_du
-            if in_contact:
-                # While contact remains, avoid jumping directly into strong opening.
-                updated_output = max(0.0, updated_output)
-            self.last_output = float(np.clip(updated_output, -self.output_limit, self.output_limit))
-
-            # Prevent stale observer bias from fighting release.
-            self.F_est = max(0.0, float(current_force))
-            self.d_est *= 0.5
-
-            self.last_error = float(target_f0 - current_force)
-            self.last_p = optimal_du
-            self.last_i = float(self.d_est)
-            self.last_d = 0.0
-            self.last_total = self.last_output
-            self.was_releasing = True
-            return self.last_output
+        phase = self._select_phase(current_force, target_f0)
+        if phase == ForceControlPhase.PRECONTACT:
+            return self._handle_precontact_phase(current_force, target_f0, dt)
+        if phase == ForceControlPhase.RELEASE:
+            return self._handle_release_phase(current_force, target_f0, dt)
 
         # Transition from release->grasp: clear observer bias and stale warm-start.
         if self.was_releasing:
@@ -375,7 +475,7 @@ class RobustGraspMPC:
             
             target_f0 = target_force_seq[0]
             # Prevent disturbance windup if dropping or target is zero
-            if target_f0 < 0.1 or current_force < 0.1:
+            if self.intent_policy.should_damp_observer(target_f0, current_force):
                 self.d_est *= 0.1  
         else:
             self.F_est = current_force
@@ -390,12 +490,10 @@ class RobustGraspMPC:
         f_ref_horizon = np.zeros(self.N)
         f_req_horizon = np.zeros(self.N)
         
-        dynamic_velocity_limit = self.max_velocity
-        if target_force_seq[0] < 0.1:
-            dynamic_velocity_limit = self.max_velocity * 0.25
+        dynamic_velocity_limit = self.intent_policy.low_force_velocity_limit(self.max_velocity, target_force_seq[0])
             
         for k in range(self.N):
-            if target_force_seq[k] < 0.1:
+            if target_force_seq[k] < self.intent_policy.config.low_force_target_threshold:
                 f_ref_horizon[k] = target_force_seq[k]
                 f_req_horizon[k] = 0.0
             else:

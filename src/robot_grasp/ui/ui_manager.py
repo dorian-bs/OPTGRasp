@@ -981,6 +981,10 @@ class UIManager:
             value = str(app_data)
             if value not in {"Closed-loop", "Direct"}:
                 value = "Closed-loop"
+        elif user_data == "sensor_sign_mode":
+            value = str(app_data).strip().lower()
+            if value not in {"raw", "normalized"}:
+                value = "raw"
         elif user_data == "position_target":
             lo, hi = self._position_target_bounds
             value = float(np.clip(float(app_data), lo, hi))
@@ -998,6 +1002,8 @@ class UIManager:
         elif user_data == "scenario_id":
             self._trigger_reset()
         elif user_data == "gravity_scale":
+            self._request_full_env_reset(preserve_camera=True)
+        elif user_data == "sensor_sign_mode":
             self._request_full_env_reset(preserve_camera=True)
         if user_data in ("control_mode", "controller_type", "force_command_mode"):
             self._sync_controller_ui_visibility()
@@ -1124,6 +1130,7 @@ class UIManager:
             return {
                 "target_force": float(getattr(self.state, "target_force", 0.0)),
                 "force_command_mode": str(getattr(self.state, "force_command_mode", "Closed-loop") or "Closed-loop"),
+                "sensor_sign_mode": str(getattr(self.state, "sensor_sign_mode", "raw") or "raw"),
                 "position_target": float(getattr(self.state, "position_target", 0.0)),
                 "lift_target": float(getattr(self.state, "lift_target", 0.0)),
                 "xml_control_values": dict(getattr(self.state, "xml_control_values", {}) or {}),
@@ -1149,7 +1156,7 @@ class UIManager:
 
         with self.state.lock:
             for field in (
-                "target_force", "force_command_mode", "position_target",
+                "target_force", "force_command_mode", "sensor_sign_mode", "position_target",
                 "lift_target", "pid_kp", "pid_ki", "pid_kd", "mpc_q", "mpc_r", "mpc_lf", "mpc_ld",
                 "out_limit", "max_vel", "topology_prox_weight", "topology_dist_weight",
                 "topology_balance_gain", "topology_cross_coupling",
@@ -1186,6 +1193,7 @@ class UIManager:
                 "ui_target_force": self.state.target_force,
                 "ui_control_mode": self.state.control_mode,
                 "ui_force_command_mode": str(getattr(self.state, "force_command_mode", "Closed-loop") or "Closed-loop"),
+                "ui_sensor_sign_mode": str(getattr(self.state, "sensor_sign_mode", "raw") or "raw"),
                 "ui_controller_type": self.state.controller_type,
                 "ui_position_target": self.state.position_target,
                 "ui_lift_target": self.state.lift_target,
@@ -1255,6 +1263,7 @@ class UIManager:
                     "control": {
                         "control_mode": str(getattr(self.state, "control_mode", "Force") or "Force"),
                         "force_command_mode": str(getattr(self.state, "force_command_mode", "Closed-loop") or "Closed-loop"),
+                        "sensor_sign_mode": str(getattr(self.state, "sensor_sign_mode", "raw") or "raw"),
                     },
                     "sensor_models": {
                         "overrides": dict(getattr(self.state, "sensor_model_overrides", {}) or {}),
@@ -1322,11 +1331,14 @@ class UIManager:
 
         control_mode = str(control_piece.get("control_mode", "") or "")
         force_command_mode = str(control_piece.get("force_command_mode", "") or "")
+        sensor_sign_mode = str(control_piece.get("sensor_sign_mode", "") or "").strip().lower()
         with self.state.lock:
             if control_mode in {"Force", "Position"}:
                 self.state.control_mode = control_mode
             if force_command_mode in {"Closed-loop", "Direct"}:
                 self.state.force_command_mode = force_command_mode
+            if sensor_sign_mode in {"raw", "normalized"}:
+                self.state.sensor_sign_mode = sensor_sign_mode
 
         raw_sensor_overrides = sensor_piece.get("overrides", {}) if isinstance(sensor_piece, dict) else {}
         parsed_sensor_overrides = {}
@@ -1993,6 +2005,10 @@ class UIManager:
                                         dpg.add_button(label="Reset Controller", callback=self._reset_controller, width=compact_action_btn_w)
 
                         with dpg.collapsing_header(label="Advanced", default_open=False):
+                            with dpg.tree_node(label="Sensor Sign", default_open=False):
+                                dpg.add_combo(["raw", "normalized"], default_value=str(getattr(self.state, "sensor_sign_mode", "raw") or "raw"), label="Mode",
+                                              callback=self._set_var, user_data="sensor_sign_mode", width=compact_combo_w, tag="ui_sensor_sign_mode")
+
                             with dpg.tree_node(label="Topology Model", default_open=False):
                                 with dpg.tree_node(label="Joint Distribution", default_open=False):
                                     dpg.add_slider_float(label="Proximal Weight", default_value=0.6, min_value=0.0, max_value=1.0,

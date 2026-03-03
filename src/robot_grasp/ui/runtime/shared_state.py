@@ -63,6 +63,7 @@ class SharedState:
         self.xml_control_values = {}
         self.lift_control_name = ""
         self.sensor_model_overrides = {}
+        self.sensor_sign_mode = "normalized"
 
         # PID
         self.pid_kp = 0.02
@@ -356,6 +357,7 @@ class SharedState:
                 "lift_target": self.lift_target,
                 "xml_control_values": self.xml_control_values,
                 "sensor_model_overrides": self.sensor_model_overrides,
+                "sensor_sign_mode": str(getattr(self, "sensor_sign_mode", "raw") or "raw"),
                 "pid_kp": self.pid_kp,
                 "pid_ki": self.pid_ki,
                 "pid_kd": self.pid_kd,
@@ -471,6 +473,9 @@ class SharedState:
                         "channel": max(0, channel_idx),
                     }
             self.sensor_model_overrides = parsed_overrides
+            self.sensor_sign_mode = str(data.get("sensor_sign_mode", "normalized") or "normalized").strip().lower()
+            if self.sensor_sign_mode not in {"raw", "normalized"}:
+                self.sensor_sign_mode = "normalized"
             self.pid_kp = data.get("pid_kp", 0.02)
             self.pid_ki = data.get("pid_ki", 0.001)
             self.pid_kd = data.get("pid_kd", 0.002)
