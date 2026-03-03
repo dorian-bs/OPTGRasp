@@ -428,25 +428,32 @@ class ScenarioPlayer:
         for col_idx, channel in enumerate(self.scenario.channels):
             channel_values[str(channel)] = float(np.interp(t, self.scenario.times, self.scenario.values[:, col_idx]))
 
-        if "middle_j1" in self.binding.channel_to_index and "middle_j1" not in channel_values:
-            left = channel_values.get("left_j1")
-            right = channel_values.get("right_j1")
-            if left is not None and right is not None:
-                channel_values["middle_j1"] = 0.5 * (left + right)
-            elif left is not None:
-                channel_values["middle_j1"] = float(left)
-            elif right is not None:
-                channel_values["middle_j1"] = float(right)
+        for binding_channel in self.binding.channel_to_index.keys():
+            channel = str(binding_channel)
+            if channel in channel_values:
+                continue
 
-        if "middle_j2" in self.binding.channel_to_index and "middle_j2" not in channel_values:
-            left = channel_values.get("left_j2")
-            right = channel_values.get("right_j2")
-            if left is not None and right is not None:
-                channel_values["middle_j2"] = 0.5 * (left + right)
-            elif left is not None:
-                channel_values["middle_j2"] = float(left)
-            elif right is not None:
-                channel_values["middle_j2"] = float(right)
+            lname = channel.lower()
+            if lname in {"left_j1", "right_j1", "left_j2", "right_j2"}:
+                continue
+
+            source_left = None
+            source_right = None
+            if lname.endswith("_j1"):
+                source_left = channel_values.get("left_j1")
+                source_right = channel_values.get("right_j1")
+            elif lname.endswith("_j2"):
+                source_left = channel_values.get("left_j2")
+                source_right = channel_values.get("right_j2")
+
+            if source_left is None and source_right is None:
+                continue
+            if source_left is not None and source_right is not None:
+                channel_values[channel] = -0.5 * (abs(source_left) + abs(source_right))
+            elif source_left is not None:
+                channel_values[channel] = -abs(float(source_left))
+            elif source_right is not None:
+                channel_values[channel] = -abs(float(source_right))
 
         for channel, channel_value in channel_values.items():
             if channel not in self.binding.channel_to_index:

@@ -12,8 +12,7 @@
             "profile_name": "default_config.json"
         },
         "control": {
-            "control_mode": "Force",
-            "finger_target_mode": "shared"
+            "control_mode": "Force"
         },
         "sensor_models": {
             "overrides": {}

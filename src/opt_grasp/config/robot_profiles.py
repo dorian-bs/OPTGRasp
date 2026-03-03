@@ -43,10 +43,10 @@ class SensorLayout:
     """Resolved sensor channel grouping used by runtime plots and control feedback.
 
     Generated from available sensor names + token rules.
-    The runtime uses this to pick tactile channels and aggregate torque by side.
+    The runtime uses this to process tactile channels generically and aggregate
+    torque by side for plotting.
     """
-    tactile_left: Optional[str]
-    tactile_right: Optional[str]
+    tactile_channels: List[str]
     torque_left: List[str]
     torque_right: List[str]
     torque_channels: List[str]
@@ -322,23 +322,6 @@ def _has_any_token(value: str, tokens: Sequence[str]) -> bool:
     return any(tok in lv for tok in tokens)
 
 
-def _pick_tactile_pair(sensor_names: Sequence[str], rules: SensorTokenRules) -> Tuple[Optional[str], Optional[str]]:
-    tactile = [s for s in sensor_names if _has_any_token(s, rules.tactile_tokens)]
-    if not tactile:
-        return None, None
-
-    left = next((s for s in tactile if _has_any_token(s, rules.left_tokens)), None)
-    right = next((s for s in tactile if _has_any_token(s, rules.right_tokens)), None)
-
-    if left is None:
-        left = tactile[0]
-    if right is None:
-        remaining = [s for s in tactile if s != left]
-        right = remaining[0] if remaining else None
-
-    return left, right
-
-
 def _split_torque_by_side(sensor_names: Sequence[str], rules: SensorTokenRules) -> Tuple[List[str], List[str], List[str]]:
     torque_like = [
         s for s in sensor_names
@@ -352,12 +335,11 @@ def _split_torque_by_side(sensor_names: Sequence[str], rules: SensorTokenRules) 
 def infer_sensor_layout(xml_rel_path: str, available_sensors: Sequence[str]) -> SensorLayout:
     sensor_names = [str(s) for s in available_sensors if s]
     rules = sensor_rules_for_xml(xml_rel_path)
-    tactile_left, tactile_right = _pick_tactile_pair(sensor_names, rules)
+    tactile_channels = sorted([s for s in sensor_names if _has_any_token(s, rules.tactile_tokens)])
     torque_left, torque_right, torque_channels = _split_torque_by_side(sensor_names, rules)
 
     return SensorLayout(
-        tactile_left=tactile_left,
-        tactile_right=tactile_right,
+        tactile_channels=tactile_channels,
         torque_left=torque_left,
         torque_right=torque_right,
         torque_channels=torque_channels,

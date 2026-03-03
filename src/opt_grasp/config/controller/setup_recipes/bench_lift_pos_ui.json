@@ -13,8 +13,7 @@
       "profile_name": "default_config.json"
     },
     "control": {
-      "control_mode": "Position",
-      "finger_target_mode": "shared"
+      "control_mode": "Position"
     },
     "camera_defaults": {
       "azimuth": 90.0,

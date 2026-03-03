@@ -56,9 +56,6 @@ class SharedState:
         self.force_command_mode = "Closed-loop"
         self.target_force = 0.0
         self.position_target = 0.0
-        self.position_target_left = 0.0
-        self.position_target_right = 0.0
-        self.finger_target_mode = "shared"
         self.lift_target = -0.035
         self.lift_target_min = -0.15
         self.lift_target_max = 0.10
@@ -123,7 +120,7 @@ class SharedState:
         self.adc_y_min = 0.0
         self.adc_y_max = 4500.0
         self.torque_auto_ylim = True
-        self.torque_y_min = -1.0
+        self.torque_y_min = 0.0
         self.torque_y_max = 1.0
         self.diag_auto_ylim = True
         self.diag_y_min = -0.7
@@ -139,8 +136,8 @@ class SharedState:
         self.plot_data = {
             k: collections.deque(maxlen=MAX_HISTORY)
             for k in [
-                "time", "target_force", "meas_force", "adc_left", "adc_right",
-                "trq_left", "trq_right", "ctrl_error", "ctrl_total", "ctrl_p", "ctrl_i", "ctrl_d"
+                "time", "target_force", "meas_force",
+                "ctrl_error", "ctrl_total", "ctrl_p", "ctrl_i", "ctrl_d"
             ]
         }
         self.tactile_channels = []
@@ -354,9 +351,6 @@ class SharedState:
                 "force_command_mode": self.force_command_mode,
                 "target_force": self.target_force,
                 "position_target": self.position_target,
-                "position_target_left": self.position_target_left,
-                "position_target_right": self.position_target_right,
-                "finger_target_mode": self.finger_target_mode,
                 "lift_target": self.lift_target,
                 "xml_control_values": self.xml_control_values,
                 "sensor_model_overrides": self.sensor_model_overrides,
@@ -439,12 +433,7 @@ class SharedState:
             if self.force_command_mode not in {"Closed-loop", "Direct"}:
                 self.force_command_mode = "Closed-loop"
             self.target_force = data.get("target_force", 0.0)
-            self.position_target = data.get("position_target", 0.0)
-            self.position_target_left = data.get("position_target_left", self.position_target)
-            self.position_target_right = data.get("position_target_right", self.position_target)
-            self.finger_target_mode = str(data.get("finger_target_mode", "shared") or "shared").lower()
-            if self.finger_target_mode not in {"shared", "individual"}:
-                self.finger_target_mode = "shared"
+            self.position_target = float(data.get("position_target", 0.0))
             self.lift_target = data.get("lift_target", -0.035)
             loaded_xml_controls = data.get("xml_control_values", {})
             if isinstance(loaded_xml_controls, dict):

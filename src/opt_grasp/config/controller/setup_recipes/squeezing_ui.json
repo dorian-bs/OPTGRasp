@@ -13,8 +13,7 @@
       "profile_name": "pincer_balanced_diagnostics.json"
     },
     "control": {
-      "control_mode": "Force",
-      "finger_target_mode": "shared"
+      "control_mode": "Force"
     },
     "camera_defaults": {
       "azimuth": -90.0,

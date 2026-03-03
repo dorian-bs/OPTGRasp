@@ -21,7 +21,13 @@ class SingleActuatorTopology:
     gripper_index: int
 
 
-GripperTopology = Union[BilateralTopology, SingleActuatorTopology]
+@dataclass(frozen=True)
+class MultiActuatorTopology:
+    actuator_indices: List[int]
+    actuator_dirs: List[float]
+
+
+GripperTopology = Union[BilateralTopology, MultiActuatorTopology, SingleActuatorTopology]
 
 
 def _read_xml_custom_numeric(xml_rel_path: str, keys: Sequence[str]) -> Optional[float]:
@@ -49,6 +55,32 @@ def _default_side_signs(xml_rel_path: str) -> Tuple[float, float]:
     left_sign = -1.0 if left_override is None else (-1.0 if float(left_override) < 0.0 else 1.0)
     right_sign = 1.0 if right_override is None else (-1.0 if float(right_override) < 0.0 else 1.0)
     return left_sign, right_sign
+
+
+def _default_generic_sign(xml_rel_path: str) -> float:
+    generic_override = _read_xml_custom_numeric(xml_rel_path, ("gripper_sign", "gripper_generic_sign"))
+    if generic_override is None:
+        return -1.0
+    return -1.0 if float(generic_override) < 0.0 else 1.0
+
+
+def _gripper_like_indices(names: Sequence[str], excluded: Sequence[int]) -> List[int]:
+    excluded_set = {int(i) for i in excluded}
+    tokens = ("finger", "grip", "claw", "j1", "j2", "prox", "dist")
+    return [
+        int(idx)
+        for idx, name in enumerate(names)
+        if idx not in excluded_set and any(tok in str(name or "") for tok in tokens)
+    ]
+
+
+def _infer_generic_direction(name: str, left_sign: float, right_sign: float, generic_sign: float) -> float:
+    lname = str(name or "").lower()
+    if ("left" in lname) or lname.startswith("l_"):
+        return float(left_sign)
+    if ("right" in lname) or lname.startswith("r_"):
+        return float(right_sign)
+    return float(generic_sign)
 
 
 def _topology_mode_override(xml_rel_path: str) -> Optional[str]:
@@ -96,15 +128,18 @@ def infer_gripper_topology(
         )
 
     if mode_override != "single":
-        active = [idx for idx in range(nu) if idx not in excluded]
-        if len(active) >= 4:
-            ordered = active[:4]
+        gripper_like = _gripper_like_indices(names, excluded)
+        if len(gripper_like) >= 2:
+            ordered = sorted(gripper_like, key=lambda i: _name_rank(names[i]))
             left_sign, right_sign = _default_side_signs(xml_rel_path)
-            return BilateralTopology(
-                left_indices=[int(ordered[0]), int(ordered[1])],
-                right_indices=[int(ordered[2]), int(ordered[3])],
-                left_dirs=[float(left_sign), float(left_sign)],
-                right_dirs=[float(right_sign), float(right_sign)],
+            generic_sign = _default_generic_sign(xml_rel_path)
+            dirs = [
+                _infer_generic_direction(names[idx], left_sign, right_sign, generic_sign)
+                for idx in ordered
+            ]
+            return MultiActuatorTopology(
+                actuator_indices=[int(i) for i in ordered],
+                actuator_dirs=[float(v) for v in dirs],
             )
 
     if fallback_gripper_idx is not None:

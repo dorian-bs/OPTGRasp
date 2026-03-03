@@ -428,7 +428,7 @@ class UIManager:
 
     def _sync_position_target_slider_bounds(self):
         lo, hi = self._position_target_bounds
-        for tag in ("ui_position_target", "ui_position_target_left", "ui_position_target_right"):
+        for tag in ("ui_position_target",):
             if not dpg.does_item_exist(tag):
                 continue
             dpg.configure_item(tag, min_value=float(lo), max_value=float(hi))
@@ -754,18 +754,12 @@ class UIManager:
     def _sync_main_command_ui_visibility(self):
         with self.state.lock:
             control_mode = str(getattr(self.state, "control_mode", "Force"))
-            finger_target_mode = str(getattr(self.state, "finger_target_mode", "shared") or "shared").lower()
 
         show_force = control_mode == "Force"
-        show_position_shared = control_mode == "Position" and finger_target_mode != "individual"
-        show_position_individual = control_mode == "Position" and finger_target_mode == "individual"
-        show_target_mode = control_mode == "Position"
+        show_position = control_mode == "Position"
 
         self._set_ui_visibility_if_exists("ui_target_force", show_force)
-        self._set_ui_visibility_if_exists("ui_finger_target_mode", show_target_mode)
-        self._set_ui_visibility_if_exists("ui_position_target", show_position_shared)
-        self._set_ui_visibility_if_exists("ui_position_target_left", show_position_individual)
-        self._set_ui_visibility_if_exists("ui_position_target_right", show_position_individual)
+        self._set_ui_visibility_if_exists("ui_position_target", show_position)
 
     @staticmethod
     def _set_ui_visibility_if_exists(tag, show):
@@ -920,11 +914,10 @@ class UIManager:
         scen_val = debug_info.get("scenario_id", "-")
         tgt = debug_info.get("target_force", 0.0)
         smart = debug_info.get("smart_force", 0.0)
-        fl = debug_info.get("left_force", 0.0)
-        fr = debug_info.get("right_force", 0.0)
-        cl = debug_info.get("cmd_left", 0.0)
-        cr = debug_info.get("cmd_right", 0.0)
+        tactile_force_map = debug_info.get("tactile_force_map", {})
+        grip_cmd = debug_info.get("grip_cmd", 0.0)
         ptarget = debug_info.get("position_target", 0.0)
+        tactile_channels = debug_info.get("active_tactile_channels", [])
         channels = debug_info.get("active_torque_channels", [])
         offsets = debug_info.get("joint_offsets", {})
         compat_profile = debug_info.get("compat_profile", "none")
@@ -936,8 +929,16 @@ class UIManager:
         dpg.set_value("ui_dbg_ctrl", f"controller: {ctrl_val}")
         dpg.set_value("ui_dbg_scenario", f"scenario: {scen_val}")
         dpg.set_value("ui_dbg_force", f"target/smart force: {tgt:.3f} / {smart:.3f}")
-        dpg.set_value("ui_dbg_force_lr", f"left/right force: {fl:.3f} / {fr:.3f}")
-        dpg.set_value("ui_dbg_cmd", f"left/right cmd: {cl:.4f} / {cr:.4f}")
+        if isinstance(tactile_force_map, dict) and tactile_force_map:
+            preview = ", ".join(
+                [f"{k}={float(v):.3f}" for k, v in list(sorted(tactile_force_map.items()))[:3]]
+            )
+            if len(tactile_force_map) > 3:
+                preview = f"{preview}, ..."
+            dpg.set_value("ui_dbg_force_lr", f"tactile channels/force: {len(tactile_force_map)} ({preview})")
+        else:
+            dpg.set_value("ui_dbg_force_lr", f"tactile channels/force: {len(tactile_channels)}")
+        dpg.set_value("ui_dbg_cmd", f"grip cmd: {float(grip_cmd):.4f}")
         dpg.set_value("ui_dbg_pos", f"position target: {ptarget:.4f}")
         dpg.set_value("ui_dbg_channels", f"active torque channels: {len(channels)}")
         dpg.set_value("ui_dbg_profile", f"detected profile: {compat_profile} (resolved={compat_resolved})")
@@ -953,15 +954,11 @@ class UIManager:
         value = app_data
         if user_data == "scenario_id":
             value = scenario_label_to_id(str(app_data))
-        elif user_data == "finger_target_mode":
-            value = str(app_data).lower()
-            if value not in {"shared", "individual"}:
-                value = "shared"
         elif user_data == "force_command_mode":
             value = str(app_data)
             if value not in {"Closed-loop", "Direct"}:
                 value = "Closed-loop"
-        elif user_data in ("position_target", "position_target_left", "position_target_right"):
+        elif user_data == "position_target":
             lo, hi = self._position_target_bounds
             value = float(np.clip(float(app_data), lo, hi))
         elif user_data == "gravity_scale":
@@ -971,18 +968,6 @@ class UIManager:
 
         with self.state.lock:
             setattr(self.state, user_data, value)
-            if user_data == "position_target":
-                self.state.position_target_left = float(value)
-                self.state.position_target_right = float(value)
-            if user_data in ("position_target_left", "position_target_right"):
-                self.state.position_target = 0.5 * (
-                    float(getattr(self.state, "position_target_left", 0.0))
-                    + float(getattr(self.state, "position_target_right", 0.0))
-                )
-            if user_data == "finger_target_mode" and str(value) != "individual":
-                shared = float(getattr(self.state, "position_target", 0.0))
-                self.state.position_target_left = shared
-                self.state.position_target_right = shared
         
         # Automatically trigger environment reset if XML file is changed 
         if user_data == "xml_file":
@@ -991,7 +976,7 @@ class UIManager:
             self._trigger_reset()
         elif user_data == "gravity_scale":
             self._request_full_env_reset(preserve_camera=True)
-        if user_data in ("control_mode", "controller_type", "finger_target_mode", "force_command_mode"):
+        if user_data in ("control_mode", "controller_type", "force_command_mode"):
             self._sync_controller_ui_visibility()
             
     def _toggle_mode(self, sender, app_data):
@@ -1034,10 +1019,6 @@ class UIManager:
         for tag in (
             "s_target",
             "s_meas",
-            "s_adc_l",
-            "s_adc_r",
-            "s_trq_l",
-            "s_trq_r",
             "s_err",
             "s_tot",
             "s_p",
@@ -1062,8 +1043,6 @@ class UIManager:
             current_target_force = 0.0 if bool(zero_target_force) else float(getattr(self.state, "target_force", 1.0))
             self.state.target_force = current_target_force
             self.state.position_target = 0.0
-            self.state.position_target_left = 0.0
-            self.state.position_target_right = 0.0
             specs = list(getattr(self.state, "xml_control_specs", []))
             values = {}
             for spec in specs:
@@ -1088,8 +1067,6 @@ class UIManager:
 
         self._set_ui_value_if_exists("ui_target_force", current_target_force)
         self._set_ui_value_if_exists("ui_position_target", 0.0)
-        self._set_ui_value_if_exists("ui_position_target_left", 0.0)
-        self._set_ui_value_if_exists("ui_position_target_right", 0.0)
         with self.state.lock:
             lift_value = float(getattr(self.state, "lift_target", 0.0))
         self._set_ui_value_if_exists("ui_lift_target", lift_value)
@@ -1119,8 +1096,6 @@ class UIManager:
                 "target_force": float(getattr(self.state, "target_force", 0.0)),
                 "force_command_mode": str(getattr(self.state, "force_command_mode", "Closed-loop") or "Closed-loop"),
                 "position_target": float(getattr(self.state, "position_target", 0.0)),
-                "position_target_left": float(getattr(self.state, "position_target_left", 0.0)),
-                "position_target_right": float(getattr(self.state, "position_target_right", 0.0)),
                 "lift_target": float(getattr(self.state, "lift_target", 0.0)),
                 "xml_control_values": dict(getattr(self.state, "xml_control_values", {}) or {}),
                 "pid_kp": float(getattr(self.state, "pid_kp", 0.02)),
@@ -1145,7 +1120,7 @@ class UIManager:
 
         with self.state.lock:
             for field in (
-                "target_force", "force_command_mode", "position_target", "position_target_left", "position_target_right",
+                "target_force", "force_command_mode", "position_target",
                 "lift_target", "pid_kp", "pid_ki", "pid_kd", "mpc_q", "mpc_r", "mpc_lf", "mpc_ld",
                 "out_limit", "max_vel", "topology_prox_weight", "topology_dist_weight",
                 "topology_balance_gain", "topology_cross_coupling",
@@ -1183,10 +1158,7 @@ class UIManager:
                 "ui_control_mode": self.state.control_mode,
                 "ui_force_command_mode": str(getattr(self.state, "force_command_mode", "Closed-loop") or "Closed-loop"),
                 "ui_controller_type": self.state.controller_type,
-                "ui_finger_target_mode": self.state.finger_target_mode,
                 "ui_position_target": self.state.position_target,
-                "ui_position_target_left": self.state.position_target_left,
-                "ui_position_target_right": self.state.position_target_right,
                 "ui_lift_target": self.state.lift_target,
                 "ui_pid_kp": self.state.pid_kp,
                 "ui_pid_ki": self.state.pid_ki,
@@ -1254,7 +1226,6 @@ class UIManager:
                     "control": {
                         "control_mode": str(getattr(self.state, "control_mode", "Force") or "Force"),
                         "force_command_mode": str(getattr(self.state, "force_command_mode", "Closed-loop") or "Closed-loop"),
-                        "finger_target_mode": str(getattr(self.state, "finger_target_mode", "shared") or "shared"),
                     },
                     "sensor_models": {
                         "overrides": dict(getattr(self.state, "sensor_model_overrides", {}) or {}),
@@ -1322,14 +1293,11 @@ class UIManager:
 
         control_mode = str(control_piece.get("control_mode", "") or "")
         force_command_mode = str(control_piece.get("force_command_mode", "") or "")
-        finger_mode = str(control_piece.get("finger_target_mode", "") or "").lower()
         with self.state.lock:
             if control_mode in {"Force", "Position"}:
                 self.state.control_mode = control_mode
             if force_command_mode in {"Closed-loop", "Direct"}:
                 self.state.force_command_mode = force_command_mode
-            if finger_mode in {"shared", "individual"}:
-                self.state.finger_target_mode = finger_mode
 
         raw_sensor_overrides = sensor_piece.get("overrides", {}) if isinstance(sensor_piece, dict) else {}
         parsed_sensor_overrides = {}
@@ -1928,15 +1896,6 @@ class UIManager:
                                         width=compact_slider_w,
                                         tag="ui_target_force",
                                     )
-                                    dpg.add_combo(
-                                        ["shared", "individual"],
-                                        default_value=str(getattr(self.state, "finger_target_mode", "shared") or "shared"),
-                                        label="Finger Targets",
-                                        callback=self._set_var,
-                                        user_data="finger_target_mode",
-                                        width=compact_combo_w,
-                                        tag="ui_finger_target_mode",
-                                    )
                                     dpg.add_slider_float(
                                         label="Finger Target",
                                         default_value=float(getattr(self.state, "position_target", 0.0)),
@@ -1947,28 +1906,6 @@ class UIManager:
                                         user_data="position_target",
                                         width=compact_slider_w,
                                         tag="ui_position_target",
-                                    )
-                                    dpg.add_slider_float(
-                                        label="Left Finger Target",
-                                        default_value=float(getattr(self.state, "position_target_left", 0.0)),
-                                        min_value=-1.0,
-                                        max_value=1.0,
-                                        format="%.4f",
-                                        callback=self._set_var,
-                                        user_data="position_target_left",
-                                        width=compact_slider_w,
-                                        tag="ui_position_target_left",
-                                    )
-                                    dpg.add_slider_float(
-                                        label="Right Finger Target",
-                                        default_value=float(getattr(self.state, "position_target_right", 0.0)),
-                                        min_value=-1.0,
-                                        max_value=1.0,
-                                        format="%.4f",
-                                        callback=self._set_var,
-                                        user_data="position_target_right",
-                                        width=compact_slider_w,
-                                        tag="ui_position_target_right",
                                     )
                                     dpg.add_slider_float(
                                         label="Lift Target",
@@ -2144,8 +2081,8 @@ class UIManager:
                                 dpg.add_text("controller: -", tag="ui_dbg_ctrl")
                                 dpg.add_text("scenario: -", tag="ui_dbg_scenario")
                                 dpg.add_text("target/smart force: -", tag="ui_dbg_force")
-                                dpg.add_text("left/right force: -", tag="ui_dbg_force_lr")
-                                dpg.add_text("left/right cmd: -", tag="ui_dbg_cmd")
+                                dpg.add_text("tactile channels/force: -", tag="ui_dbg_force_lr")
+                                dpg.add_text("grip cmd: -", tag="ui_dbg_cmd")
                                 dpg.add_text("position target: -", tag="ui_dbg_pos")
                                 dpg.add_text("active torque channels: -", tag="ui_dbg_channels")
                                 dpg.add_text("detected profile: -", tag="ui_dbg_profile")
@@ -2177,8 +2114,6 @@ class UIManager:
                             dpg.add_plot_axis(dpg.mvXAxis, label="Time (s)", tag="x_axis_t")
                             dpg.add_plot_axis(dpg.mvYAxis, label="Torque (Nm)", tag="y_axis_t")
                             dpg.set_axis_limits("y_axis_t", self.state.torque_y_min, self.state.torque_y_max)
-                            dpg.add_line_series([], [], label="Left (avg)", parent="y_axis_t", tag="s_trq_l")
-                            dpg.add_line_series([], [], label="Right (avg)", parent="y_axis_t", tag="s_trq_r")
 
                         with dpg.plot(label="Controller Diagnostics", height=400, width=540, tag="plot_diag", show=self.state.show_diag_plot):
                             dpg.add_plot_legend()
@@ -2232,10 +2167,8 @@ class UIManager:
                     # 2. Capture snapshot of plot states for this UI loop 
                     if len(t_arr) >= 2:
                         forces = {"tgt": list(self.state.plot_data["target_force"]), "meas": list(self.state.plot_data["meas_force"])}
-                        adcs = {"l": list(self.state.plot_data["adc_left"]), "r": list(self.state.plot_data["adc_right"])}
                         tactile_channels = list(getattr(self.state, "tactile_channels", []))
                         tactile_data = {k: list(v) for k, v in getattr(self.state, "tactile_data", {}).items() if k in tactile_channels}
-                        trqs = {"l": list(self.state.plot_data["trq_left"]), "r": list(self.state.plot_data["trq_right"])}
                         torque_channels = list(getattr(self.state, "torque_channels", []))
                         torque_data = {k: list(v) for k, v in getattr(self.state, "torque_data", {}).items() if k in torque_channels}
                         debug_info = dict(getattr(self.state, "debug_info", {}))
@@ -2295,8 +2228,6 @@ class UIManager:
                     adc_values = []
                     for channel in tactile_channels:
                         adc_values += tactile_data.get(channel, [])
-                    if not adc_values:
-                        adc_values = adcs["l"] + adcs["r"]
                     adc_lo, adc_hi = self._compute_ylim(
                         adc_values,
                         plot_cfg["adc_auto"],
@@ -2315,7 +2246,7 @@ class UIManager:
                         tx, ty = self._aligned_xy(t_arr, vals)
                         dpg.set_value(tag, [tx, ty])
 
-                    torque_values = trqs["l"] + trqs["r"]
+                    torque_values = []
                     for channel in torque_channels:
                         if self.torque_channel_visibility.get(channel, True):
                             torque_values += torque_data.get(channel, [])
@@ -2326,13 +2257,12 @@ class UIManager:
                         plot_cfg["torque_max"],
                         pad_ratio=plot_cfg["auto_pad_ratio"],
                     )
+                    torque_lo = max(0.0, float(torque_lo))
+                    if torque_hi <= torque_lo:
+                        torque_hi = torque_lo + 1e-3
                     dpg.set_axis_limits("y_axis_t", torque_lo, torque_hi)
                     
                     dpg.set_axis_limits("x_axis_t", x_min, x_max)
-                    tx_l, ty_l = self._aligned_xy(t_arr, trqs["l"])
-                    tx_r, ty_r = self._aligned_xy(t_arr, trqs["r"])
-                    dpg.set_value("s_trq_l", [tx_l, ty_l])
-                    dpg.set_value("s_trq_r", [tx_r, ty_r])
 
                     self._ensure_dynamic_torque_series(torque_channels)
                     self._sync_torque_channel_controls(torque_channels)

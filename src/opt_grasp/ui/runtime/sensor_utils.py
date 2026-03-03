@@ -124,20 +124,15 @@ def obs_scalar(obs, key):
 
 
 def pick_tactile_pair(obs, sensor_layout):
-    left_key = sensor_layout.tactile_left
-    right_key = sensor_layout.tactile_right
-
-    if left_key in obs or right_key in obs:
-        return (left_key if left_key in obs else None), (right_key if right_key in obs else None)
-
-    tactile_keys = [k for k in obs.keys() if ("tactile" in k or "touch" in k)]
+    tactile_keys = [k for k in getattr(sensor_layout, "tactile_channels", []) if k in obs]
+    if not tactile_keys:
+        tactile_keys = sorted([k for k in obs.keys() if ("tactile" in k or "touch" in k)])
     if not tactile_keys:
         return None, None
 
-    left_key = tactile_keys[0]
-    remaining = [k for k in tactile_keys if k != left_key]
-    right_key = remaining[0] if remaining else None
-    return left_key, right_key
+    primary = tactile_keys[0]
+    secondary = tactile_keys[1] if len(tactile_keys) > 1 else None
+    return primary, secondary
 
 
 def compute_side_torque_mean(obs, channels, sensor_force_signs):
