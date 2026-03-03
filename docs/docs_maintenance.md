@@ -1,6 +1,6 @@
 # Docs Maintenance
 
-**Navigation:** [Project README](../README.md) · [Docs Index](INDEX.md) · [Quickstart](quickstart.md) · [Architecture](architecture.md) · [Controllers](controllers.md) · [Configuration](configuration.md) · [LLM Handoff](llm_handoff.md) · [Docs Maintenance](docs_maintenance.md)
+**Navigation:** [Project README](../README.md) · [Quickstart](quickstart.md) · [Architecture](architecture.md) · [Controllers](controllers.md) · [Configuration](configuration.md) · [LLM Handoff](llm_handoff.md) · [Docs Maintenance](docs_maintenance.md)
 
 ## Documentation Contract
 
@@ -66,4 +66,4 @@ If docs become large, add subfolders:
 - `docs/control/`
 - `docs/config/`
 
-Keep `docs/INDEX.md` as the only top-level docs index.
+Do not add a second docs landing page; keep the root `README.md` as the primary entrypoint and link topic docs directly.

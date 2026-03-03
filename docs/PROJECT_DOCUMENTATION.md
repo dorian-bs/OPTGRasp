@@ -1,12 +1,8 @@
 # Project Documentation (Redirect)
 
-**Navigation:** [Project README](../README.md) · [Docs Index](INDEX.md) · [Quickstart](quickstart.md) · [Architecture](architecture.md) · [Controllers](controllers.md) · [Configuration](configuration.md) · [New Robot Onboarding](new_robot_onboarding.md) · [LLM Handoff](llm_handoff.md) · [Docs Maintenance](docs_maintenance.md) · [Roadmap](roadmap.md)
+**Navigation:** [Project README](../README.md) · [Quickstart](quickstart.md) · [Architecture](architecture.md) · [Controllers](controllers.md) · [Configuration](configuration.md) · [New Robot Onboarding](new_robot_onboarding.md) · [LLM Handoff](llm_handoff.md) · [Docs Maintenance](docs_maintenance.md) · [Roadmap](roadmap.md)
 
 This file is intentionally kept as a redirect to the modular docs set.
-
-Canonical docs entry point:
-
-- [INDEX.md](INDEX.md)
 
 Project overview entry point:
 

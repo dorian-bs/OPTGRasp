@@ -4,7 +4,7 @@ MuJoCo-based framework for tactile sensing and grasp control on pincer-like mani
 
 ## Documentation
 
-Start here: [docs/INDEX.md](docs/INDEX.md)
+Documentation topics:
 
 - Setup and daily commands: [docs/quickstart.md](docs/quickstart.md)
 - Runtime/module map: [docs/architecture.md](docs/architecture.md)
