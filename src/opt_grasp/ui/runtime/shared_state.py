@@ -142,6 +142,7 @@ class SharedState:
         }
         self.tactile_channels = []
         self.tactile_data = {}
+        self.tactile_force_data = {}
         self.torque_channels = []
         self.torque_data = {}
         self.debug_info = {}

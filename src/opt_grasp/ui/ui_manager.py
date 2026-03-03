@@ -29,6 +29,7 @@ class UIManager:
         self.dynamic_torque_tags = {}
         self.dynamic_torque_checks = {}
         self.dynamic_adc_tags = {}
+        self.dynamic_force_tags = {}
         self.torque_channel_visibility = {}
         self.torque_selector_group_tag = "ui_torque_selector_group"
         self.camera_panel_height_regular = 500
@@ -189,6 +190,23 @@ class UIManager:
             if not dpg.does_item_exist(tag):
                 dpg.add_line_series([], [], label=channel, parent="y_axis_a", tag=tag)
             self.dynamic_adc_tags[channel] = tag
+
+    def _ensure_dynamic_force_series(self, channel_names):
+        active = set(channel_names)
+
+        for channel in list(self.dynamic_force_tags.keys()):
+            if channel not in active:
+                series_tag = self.dynamic_force_tags.pop(channel)
+                if dpg.does_item_exist(series_tag):
+                    dpg.delete_item(series_tag)
+
+        for channel in channel_names:
+            if channel in self.dynamic_force_tags:
+                continue
+            tag = f"s_force_dyn_{self._safe_tag(channel)}"
+            if not dpg.does_item_exist(tag):
+                dpg.add_line_series([], [], label=f"{channel} (Force)", parent="y_axis_f", tag=tag)
+            self.dynamic_force_tags[channel] = tag
 
     def _toggle_torque_channel(self, sender, app_data, user_data):
         channel = user_data
@@ -1033,6 +1051,10 @@ class UIManager:
                 dpg.set_value(tag, empty_xy)
 
         for tag in self.dynamic_adc_tags.values():
+            if dpg.does_item_exist(tag):
+                dpg.set_value(tag, empty_xy)
+
+        for tag in self.dynamic_force_tags.values():
             if dpg.does_item_exist(tag):
                 dpg.set_value(tag, empty_xy)
 
@@ -2169,6 +2191,7 @@ class UIManager:
                         forces = {"tgt": list(self.state.plot_data["target_force"]), "meas": list(self.state.plot_data["meas_force"])}
                         tactile_channels = list(getattr(self.state, "tactile_channels", []))
                         tactile_data = {k: list(v) for k, v in getattr(self.state, "tactile_data", {}).items() if k in tactile_channels}
+                        tactile_force_data = {k: list(v) for k, v in getattr(self.state, "tactile_force_data", {}).items() if k in tactile_channels}
                         torque_channels = list(getattr(self.state, "torque_channels", []))
                         torque_data = {k: list(v) for k, v in getattr(self.state, "torque_data", {}).items() if k in torque_channels}
                         debug_info = dict(getattr(self.state, "debug_info", {}))
@@ -2211,6 +2234,8 @@ class UIManager:
                     x_min, x_max = self._compute_x_limits(last_t, plot_cfg)
 
                     force_values = forces["tgt"] + forces["meas"]
+                    for channel in tactile_channels:
+                        force_values += tactile_force_data.get(channel, [])
                     force_lo, force_hi = self._compute_ylim(
                         force_values,
                         plot_cfg["force_auto"],
@@ -2223,6 +2248,14 @@ class UIManager:
                     dpg.set_axis_limits("x_axis_f", x_min, x_max)
                     dpg.set_value("s_target", [t_arr, forces["tgt"]])
                     dpg.set_value("s_meas", [t_arr, forces["meas"]])
+                    self._ensure_dynamic_force_series(tactile_channels)
+                    for channel in tactile_channels:
+                        tag = self.dynamic_force_tags.get(channel)
+                        if tag is None:
+                            continue
+                        vals = tactile_force_data.get(channel, [])
+                        tx, ty = self._aligned_xy(t_arr, vals)
+                        dpg.set_value(tag, [tx, ty])
 
                     self._ensure_dynamic_adc_series(tactile_channels)
                     adc_values = []

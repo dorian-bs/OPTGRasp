@@ -121,6 +121,7 @@ class PhysicsThread(threading.Thread):
         self._scenario_settle_started_at = None
         self.post_reset_warmup_s = 0.08
         self._post_reset_warmup_remaining = 0
+        self._latest_tactile_force_map = {}
 
     def _detect_actuator_layout(self):
         self.lift_actuator_idx = None
@@ -457,8 +458,13 @@ class PhysicsThread(threading.Thread):
             self.state.tactile_channels = tactile_channels
             if history_maxlen is None:
                 self.state.tactile_data = {k: collections.deque(maxlen=None) for k in tactile_channels}
+                self.state.tactile_force_data = {k: collections.deque(maxlen=None) for k in tactile_channels}
             else:
                 self.state.tactile_data = {
+                    k: collections.deque([0.0] * history_maxlen, maxlen=history_maxlen)
+                    for k in tactile_channels
+                }
+                self.state.tactile_force_data = {
                     k: collections.deque([0.0] * history_maxlen, maxlen=history_maxlen)
                     for k in tactile_channels
                 }
@@ -673,17 +679,126 @@ class PhysicsThread(threading.Thread):
     def _distribute_side_command(cmd, actuator_indices, actuator_dirs, prox_w=None, dist_w=None):
         return distribute_side_command(cmd, actuator_indices, actuator_dirs, prox_w=prox_w, dist_w=dist_w)
 
+    @staticmethod
+    def _actuator_joint_rank(name: str) -> int:
+        lname = str(name or "").lower()
+        if ("j1" in lname) or ("prox" in lname) or ("base" in lname):
+            return 0
+        if ("j2" in lname) or ("dist" in lname) or ("tip" in lname):
+            return 1
+        return 2
+
+    @staticmethod
+    def _multi_finger_key(name: str, idx: int) -> str:
+        lname = str(name or "").lower()
+        if lname.startswith("cmd_"):
+            lname = lname[4:]
+
+        for token in ("_j1", "_j2", "_prox", "_dist"):
+            if token in lname:
+                head = lname.split(token, 1)[0].strip("_")
+                if head:
+                    return head
+
+        parts = [p for p in lname.split("_") if p]
+        if parts:
+            return parts[0]
+        return f"act_{int(idx)}"
+
+    @staticmethod
+    def _tactile_group_key(name: str) -> str:
+        lname = str(name or "").lower().strip()
+        for prefix in ("tactile_", "touch_", "site_touch_"):
+            if lname.startswith(prefix):
+                lname = lname[len(prefix):]
+                break
+        for suffix in ("_tip", "_pad", "_touch"):
+            if lname.endswith(suffix):
+                lname = lname[: -len(suffix)]
+        parts = [p for p in lname.split("_") if p]
+        return parts[0] if parts else lname
+
+    def _group_force_balance_scales(self, group_keys, balance_gain):
+        keys = [str(k) for k in group_keys if str(k)]
+        if not keys:
+            return {}
+
+        tactile = {
+            self._tactile_group_key(k): float(v)
+            for k, v in dict(self._latest_tactile_force_map or {}).items()
+        }
+        if not tactile:
+            return {k: 1.0 for k in keys}
+
+        group_force = {k: float(tactile.get(str(k), 0.0)) for k in keys}
+        values = np.array([group_force[k] for k in keys], dtype=np.float64)
+        if values.size <= 1:
+            return {k: 1.0 for k in keys}
+
+        mean_force = float(np.mean(values))
+        denom = max(1e-6, abs(mean_force), float(np.max(np.abs(values))), 0.1)
+        gain = float(np.clip(float(balance_gain), 0.0, 1.5))
+
+        scales = {}
+        for key in keys:
+            norm_deficit = (mean_force - float(group_force[key])) / denom
+            scales[str(key)] = float(np.clip(1.0 + (gain * norm_deficit), 0.65, 1.35))
+        return scales
+
+    def _multi_topology_groups(self):
+        if not isinstance(self.gripper_topology, MultiActuatorTopology):
+            return []
+
+        indices = [int(i) for i in self.gripper_topology.actuator_indices]
+        dirs = [float(v) for v in self.gripper_topology.actuator_dirs]
+        if not indices:
+            return []
+
+        if len(dirs) < len(indices):
+            last = float(dirs[-1]) if dirs else 1.0
+            dirs = dirs + [last] * (len(indices) - len(dirs))
+        dir_map = {int(i): float(v) for i, v in zip(indices, dirs)}
+
+        grouped = {}
+        for idx in indices:
+            name = mujoco.mj_id2name(self.env.model, mujoco.mjtObj.mjOBJ_ACTUATOR, int(idx))
+            key = self._multi_finger_key(str(name or ""), int(idx))
+            grouped.setdefault(key, []).append(int(idx))
+
+        out = []
+        for key in sorted(grouped.keys()):
+            sorted_indices = sorted(
+                grouped[key],
+                key=lambda i: self._actuator_joint_rank(
+                    str(mujoco.mj_id2name(self.env.model, mujoco.mjtObj.mjOBJ_ACTUATOR, int(i)) or "")
+                ),
+            )
+            sorted_dirs = [float(dir_map.get(int(i), 1.0)) for i in sorted_indices]
+            out.append((str(key), sorted_indices, sorted_dirs))
+        return out
+
     def _topology_joint_offsets(self, cmd, model_cfg):
         if isinstance(self.gripper_topology, MultiActuatorTopology):
             prox_w, dist_w = self._normalize_pair(model_cfg["prox_weight"], model_cfg["dist_weight"])
             cmd = float(cmd)
-            return self._distribute_side_command(
-                cmd,
-                self.gripper_topology.actuator_indices,
-                self.gripper_topology.actuator_dirs,
-                prox_w=prox_w,
-                dist_w=dist_w,
+            groups = self._multi_topology_groups()
+            balance = self._group_force_balance_scales(
+                [g[0] for g in groups],
+                model_cfg.get("balance_gain", 0.0),
             )
+            offsets = {}
+            for group_key, group_indices, group_dirs in groups:
+                group_cmd = float(cmd) * float(balance.get(str(group_key), 1.0))
+                offsets.update(
+                    self._distribute_side_command(
+                        group_cmd,
+                        group_indices,
+                        group_dirs,
+                        prox_w=prox_w,
+                        dist_w=dist_w,
+                    )
+                )
+            return offsets
 
         if not isinstance(self.gripper_topology, BilateralTopology):
             return {}
@@ -726,11 +841,16 @@ class PhysicsThread(threading.Thread):
 
     def _direct_joint_offsets(self, cmd):
         if isinstance(self.gripper_topology, MultiActuatorTopology):
-            return self._distribute_side_command(
-                float(cmd),
-                self.gripper_topology.actuator_indices,
-                self.gripper_topology.actuator_dirs,
-            )
+            offsets = {}
+            for _group_key, group_indices, group_dirs in self._multi_topology_groups():
+                offsets.update(
+                    self._distribute_side_command(
+                        float(cmd),
+                        group_indices,
+                        group_dirs,
+                    )
+                )
+            return offsets
 
         if not isinstance(self.gripper_topology, BilateralTopology):
             return {}
@@ -798,6 +918,13 @@ class PhysicsThread(threading.Thread):
         values = np.array([float(v) for v in force_values], dtype=np.float64)
         if values.size == 1:
             return float(values[0])
+
+        if values.size >= 3:
+            # Multi-finger grasp balancing: avoid letting one/two highly-loaded
+            # fingers satisfy the global force target too early.
+            mean_f = float(np.mean(values))
+            q25_f = float(np.percentile(values, 25.0))
+            return float((0.65 * q25_f) + (0.35 * mean_f))
 
         avg_f = float(np.mean(values))
         max_f = float(np.max(values))
@@ -1187,6 +1314,10 @@ class PhysicsThread(threading.Thread):
             for channel in self.state.tactile_channels:
                 val = self._obs_scalar(obs, channel)
                 self.state.tactile_data[channel].append(float(0.0 if val is None else val))
+                force_val = None
+                if isinstance(tactile_force_map, dict):
+                    force_val = tactile_force_map.get(channel)
+                self.state.tactile_force_data[channel].append(float(0.0 if force_val is None else force_val))
 
             for channel in self.state.torque_channels:
                 val = self._torque_scalar(obs, channel)
@@ -1291,6 +1422,7 @@ class PhysicsThread(threading.Thread):
                 smart_force = 0.0
                 peak_force = 0.0
                 tactile_force_map = {k: 0.0 for k in tactile_force_map.keys()}
+            self._latest_tactile_force_map = dict(tactile_force_map)
 
             grip_cmd = self._compute_gripper_commands(control_cfg, smart_force)
             action = self.scenario_player.sample(self.sys_time)

@@ -100,6 +100,21 @@ _GENERIC_7D_BINDING = BindingSpec(
     },
 )
 
+_GENERIC_9D_BINDING = BindingSpec(
+    binding_id="generic_9d",
+    channel_to_index={
+        "lift": 0,
+        "left_j1": 1,
+        "left_j2": 2,
+        "front_j1": 3,
+        "front_j2": 4,
+        "right_j1": 5,
+        "right_j2": 6,
+        "back_j1": 7,
+        "back_j2": 8,
+    },
+)
+
 
 # Shared camera presets referenced by RobotProfile.default_camera_profile.
 # Add a preset once, then reuse across multiple robot profiles.
@@ -146,6 +161,11 @@ _PROFILES = [
         default_camera_profile="pincer_default",
     ),
     RobotProfile(
+        profile_id="pincer_four_finger_cube",
+        default_scenario_id="manual_hold",
+        default_camera_profile="pincer_default",
+    ),
+    RobotProfile(
         profile_id="robotiq_2f85",
         default_scenario_id="manual_hold",
         default_camera_profile="pincer_default",
@@ -159,6 +179,7 @@ _PROFILE_SIGNATURE_TOKENS: Dict[str, Tuple[str, ...]] = {
     "pincer": ("pincer", "lift_joint", "left_j1", "right_j1", "left_j2", "right_j2"),
     "pincer_hanging": ("pincer", "lift_joint", "left_j1", "right_j1", "left_j2", "right_j2", "hanging", "reversed"),
     "pincer_three_finger": ("pincer", "three_finger", "lift_joint", "left_j1", "middle_j1", "right_j1", "middle_j2"),
+    "pincer_four_finger_cube": ("pincer", "four_finger", "cube", "lift_joint", "left_j1", "front_j1", "right_j1", "back_j1"),
     "robotiq_2f85": ("robotiq", "2f85", "finger_1", "finger_2", "left_driver", "right_driver"),
 }
 
@@ -303,6 +324,8 @@ def default_controller_profile_for_xml(xml_rel_path: str) -> Optional[str]:
 
 
 def infer_binding_spec(xml_rel_path: str, nu: int) -> Optional[BindingSpec]:
+    if nu >= 9:
+        return _GENERIC_9D_BINDING
     if nu >= 7:
         return _GENERIC_7D_BINDING
     if nu >= 5:
