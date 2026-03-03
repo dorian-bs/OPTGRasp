@@ -4,8 +4,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from opt_grasp.interactive.runtime import shared_state as shared_state_module
-from opt_grasp.interactive.runtime.shared_state import SharedState
+from opt_grasp.ui.runtime import shared_state as shared_state_module
+from opt_grasp.ui.runtime.shared_state import SharedState
 
 
 class TestSharedStateControllerIO(unittest.TestCase):
@@ -17,6 +17,7 @@ class TestSharedStateControllerIO(unittest.TestCase):
                 state.save_name = "unit_test_profile"
                 state.controller_type = "MPC"
                 state.control_mode = "Position"
+                state.force_command_mode = "Direct"
                 state.target_force = 2.3
                 state.position_target = 0.11
                 state.xml_control_values = {
@@ -37,6 +38,7 @@ class TestSharedStateControllerIO(unittest.TestCase):
 
                 state.controller_type = "PID"
                 state.control_mode = "Force"
+                state.force_command_mode = "Closed-loop"
                 state.target_force = -1.0
                 state.position_target = -0.4
                 state.xml_control_values = {}
@@ -48,6 +50,7 @@ class TestSharedStateControllerIO(unittest.TestCase):
 
                 self.assertEqual(state.controller_type, "MPC")
                 self.assertEqual(state.control_mode, "Position")
+                self.assertEqual(state.force_command_mode, "Direct")
                 self.assertAlmostEqual(state.target_force, 2.3)
                 self.assertAlmostEqual(state.position_target, 0.11)
                 self.assertAlmostEqual(state.xml_control_values["cmd_lift"], 0.05)
@@ -116,6 +119,53 @@ class TestSharedStateControllerIO(unittest.TestCase):
                 self.assertIn("pieces", loaded)
 
                 self.assertEqual(SharedState.get_last_used_setup_recipe(), "bench_setup.json")
+
+    def test_protected_setup_recipe_cannot_be_overwritten(self):
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            cfg_dir = Path(tmp_dir)
+            with mock.patch.object(shared_state_module, "CONTROLLER_CONFIG_DIR", cfg_dir):
+                state = SharedState()
+                payload = {"pieces": {"xml_map": {"xml_file": "pincer/pincer_hanging.xml"}}}
+                saved = state.save_setup_recipe("default_setup_recipe", payload)
+                self.assertFalse(saved)
+
+                protected_path = cfg_dir / "setup_recipes" / "default_setup_recipe.json"
+                self.assertFalse(protected_path.exists())
+
+    def test_setup_recipe_delete_respects_protection(self):
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            cfg_dir = Path(tmp_dir)
+            setup_dir = cfg_dir / "setup_recipes"
+            setup_dir.mkdir(parents=True, exist_ok=True)
+
+            protected = setup_dir / "default_setup_recipe.json"
+            deletable = setup_dir / "bench_setup.json"
+            protected.write_text("{}", encoding="utf-8")
+            deletable.write_text("{}", encoding="utf-8")
+
+            with mock.patch.object(shared_state_module, "CONTROLLER_CONFIG_DIR", cfg_dir):
+                state = SharedState()
+                self.assertFalse(state.delete_setup_recipe("default_setup_recipe"))
+                self.assertTrue(protected.exists())
+
+                self.assertTrue(state.delete_setup_recipe("bench_setup"))
+                self.assertFalse(deletable.exists())
+
+    def test_controller_delete_respects_protection(self):
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            cfg_dir = Path(tmp_dir)
+            protected = cfg_dir / "default_config.json"
+            deletable = cfg_dir / "bench_controller.json"
+            protected.write_text("{}", encoding="utf-8")
+            deletable.write_text("{}", encoding="utf-8")
+
+            with mock.patch.object(shared_state_module, "CONTROLLER_CONFIG_DIR", cfg_dir):
+                state = SharedState()
+                self.assertFalse(state.delete_controller("default_config"))
+                self.assertTrue(protected.exists())
+
+                self.assertTrue(state.delete_controller("bench_controller"))
+                self.assertFalse(deletable.exists())
 
 
 if __name__ == "__main__":

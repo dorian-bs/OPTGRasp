@@ -16,7 +16,7 @@ from opt_grasp.sensors.models import ModeledDataSensor
 from opt_grasp.utils.plot_utils import plot_regression_comparison
 
 # --- 1. CONFIGURATION ---
-XML_PATH = ASSETS_DIR / 'sensor_validation.xml'
+XML_PATH = ASSETS_DIR / 'validation/sensor_validation.xml'
 
 if not XML_PATH.exists():
     raise FileNotFoundError(f"MuJoCo XML file not found: {XML_PATH}")

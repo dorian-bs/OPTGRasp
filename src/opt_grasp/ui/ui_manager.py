@@ -2,7 +2,8 @@ import dearpygui.dearpygui as dpg
 import numpy as np
 import re
 import time
-from opt_grasp.interactive.scenarios import (
+from opt_grasp.config.settings import ASSETS_DIR, DATA_DIR
+from opt_grasp.config.scenarios import (
     list_scenario_labels,
     default_scenario_for_xml,
     default_camera_for_xml,
@@ -12,6 +13,7 @@ from opt_grasp.interactive.scenarios import (
 from opt_grasp.config.robot_profiles import default_controller_profile_for_xml
 from opt_grasp.control.actuator_limits import infer_lift_target_bounds, infer_pid_gain_bounds
 from opt_grasp.control.xml_controls import infer_runtime_actuator_controls
+from opt_grasp.ui.runtime.sensor_utils import available_sensor_names_from_xml, list_sensor_model_options
 
 class UIManager:
     def __init__(self, state, available_xmls):
@@ -26,6 +28,7 @@ class UIManager:
         self._camera_last_mouse_pos = None
         self.dynamic_torque_tags = {}
         self.dynamic_torque_checks = {}
+        self.dynamic_adc_tags = {}
         self.torque_channel_visibility = {}
         self.torque_selector_group_tag = "ui_torque_selector_group"
         self.camera_panel_height_regular = 500
@@ -39,6 +42,11 @@ class UIManager:
         self.xml_control_slider_tags = {}
         self.xml_secondary_control_tags = {}
         self._position_target_bounds = (-1.0, 1.0)
+        self.sensor_control_group_tag = "ui_sensor_control_group"
+        self.sensor_empty_text_tag = "ui_sensor_control_empty"
+        self.sensor_row_tags = {}
+        self.sensor_model_combo_tags = {}
+        self.sensor_channel_input_tags = {}
 
     @staticmethod
     def _safe_tag(name):
@@ -164,6 +172,23 @@ class UIManager:
                 dpg.add_line_series([], [], label=channel, parent="y_axis_t", tag=tag)
             self.dynamic_torque_tags[channel] = tag
             self.torque_channel_visibility.setdefault(channel, True)
+
+    def _ensure_dynamic_adc_series(self, channel_names):
+        active = set(channel_names)
+
+        for channel in list(self.dynamic_adc_tags.keys()):
+            if channel not in active:
+                series_tag = self.dynamic_adc_tags.pop(channel)
+                if dpg.does_item_exist(series_tag):
+                    dpg.delete_item(series_tag)
+
+        for channel in channel_names:
+            if channel in self.dynamic_adc_tags:
+                continue
+            tag = f"s_adc_dyn_{self._safe_tag(channel)}"
+            if not dpg.does_item_exist(tag):
+                dpg.add_line_series([], [], label=channel, parent="y_axis_a", tag=tag)
+            self.dynamic_adc_tags[channel] = tag
 
     def _toggle_torque_channel(self, sender, app_data, user_data):
         channel = user_data
@@ -543,6 +568,189 @@ class UIManager:
         self._set_ui_visibility_if_exists("ui_xml_control_section", has_secondary)
         self._set_ui_visibility_if_exists("ui_xml_control_empty", not has_secondary)
 
+    @staticmethod
+    def _default_model_for_sensor_name(sensor_name):
+        lname = str(sensor_name or "").lower()
+        if any(token in lname for token in ("tactile", "touch", "tip")):
+            return "N1_normal"
+        return "ideal"
+
+    @staticmethod
+    def _is_tactile_tip_sensor_name(sensor_name):
+        lname = str(sensor_name or "").lower()
+        has_tip = "tip" in lname
+        has_tactile = ("tactile" in lname) or ("touch" in lname)
+        return bool(has_tip and has_tactile)
+
+    def _sensor_model_items(self):
+        models = list_sensor_model_options(DATA_DIR)
+        filtered = []
+        for model_name in models:
+            lname = str(model_name).lower()
+            if lname == "ideal":
+                continue
+            if ("human" in lname) or ("temp" in lname):
+                continue
+            filtered.append(model_name)
+        return ["ideal"] + filtered
+
+    def _normalize_sensor_overrides_for_xml(self, xml_rel_path, reset_values=False):
+        xml_rel = str(xml_rel_path or "").strip()
+        xml_path = ASSETS_DIR / xml_rel if xml_rel else None
+        available = sorted(available_sensor_names_from_xml(xml_path)) if xml_path else []
+        available_set = set(available)
+
+        with self.state.lock:
+            existing = dict(getattr(self.state, "sensor_model_overrides", {}) or {})
+
+        normalized = {}
+        if not reset_values:
+            for sensor_name, cfg in existing.items():
+                if sensor_name not in available_set or not isinstance(cfg, dict):
+                    continue
+                model_name = str(cfg.get("model", "") or "").strip()
+                if not model_name:
+                    continue
+                try:
+                    channel_idx = int(cfg.get("channel", 0))
+                except (TypeError, ValueError):
+                    channel_idx = 0
+                normalized[str(sensor_name)] = {
+                    "model": model_name,
+                    "channel": max(0, channel_idx),
+                }
+
+        with self.state.lock:
+            self.state.sensor_model_overrides = normalized
+
+        return available
+
+    def _set_sensor_model_override(self, sender, app_data, user_data):
+        sensor_name = str(user_data or "").strip()
+        if not sensor_name:
+            return
+        model_name = str(app_data or "ideal").strip() or "ideal"
+
+        with self.state.lock:
+            overrides = dict(getattr(self.state, "sensor_model_overrides", {}) or {})
+            prev = dict(overrides.get(sensor_name, {}) or {})
+            try:
+                channel_idx = int(prev.get("channel", 0))
+            except (TypeError, ValueError):
+                channel_idx = 0
+            overrides[sensor_name] = {
+                "model": model_name,
+                "channel": max(0, channel_idx),
+            }
+            self.state.sensor_model_overrides = overrides
+
+        self._request_full_env_reset(preserve_camera=True)
+
+    def _set_sensor_channel_override(self, sender, app_data, user_data):
+        sensor_name = str(user_data or "").strip()
+        if not sensor_name:
+            return
+        try:
+            channel_idx = int(app_data)
+        except (TypeError, ValueError):
+            channel_idx = 0
+        channel_idx = max(0, channel_idx)
+
+        with self.state.lock:
+            overrides = dict(getattr(self.state, "sensor_model_overrides", {}) or {})
+            prev = dict(overrides.get(sensor_name, {}) or {})
+            model_name = str(prev.get("model", self._default_model_for_sensor_name(sensor_name)) or "ideal")
+            overrides[sensor_name] = {
+                "model": model_name,
+                "channel": channel_idx,
+            }
+            self.state.sensor_model_overrides = overrides
+
+        input_tag = self.sensor_channel_input_tags.get(sensor_name)
+        if input_tag and dpg.does_item_exist(input_tag):
+            dpg.set_value(input_tag, channel_idx)
+        self._request_full_env_reset(preserve_camera=True)
+
+    def _sync_sensor_config_controls(self, xml_rel_path=None, reset_values=False):
+        if not dpg.does_item_exist(self.sensor_control_group_tag):
+            return
+
+        if xml_rel_path is None:
+            with self.state.lock:
+                xml_rel_path = str(getattr(self.state, "xml_file", "") or "")
+
+        sensor_names = self._normalize_sensor_overrides_for_xml(xml_rel_path, reset_values=reset_values)
+        sensor_names = [s for s in sensor_names if self._is_tactile_tip_sensor_name(s)]
+        active_names = set(sensor_names)
+
+        for sensor_name in list(self.sensor_row_tags.keys()):
+            if sensor_name in active_names:
+                continue
+            row_tag = self.sensor_row_tags.pop(sensor_name)
+            if dpg.does_item_exist(row_tag):
+                dpg.delete_item(row_tag)
+            self.sensor_model_combo_tags.pop(sensor_name, None)
+            self.sensor_channel_input_tags.pop(sensor_name, None)
+
+        with self.state.lock:
+            overrides = dict(getattr(self.state, "sensor_model_overrides", {}) or {})
+
+        model_items = self._sensor_model_items()
+        for sensor_name in sensor_names:
+            cfg = dict(overrides.get(sensor_name, {}) or {})
+            model_name = str(cfg.get("model", self._default_model_for_sensor_name(sensor_name)) or "ideal")
+            try:
+                channel_idx = int(cfg.get("channel", 0))
+            except (TypeError, ValueError):
+                channel_idx = 0
+            channel_idx = max(0, channel_idx)
+
+            combo_items = list(model_items)
+            if model_name not in combo_items:
+                combo_items.append(model_name)
+
+            row_tag = self.sensor_row_tags.get(sensor_name)
+            combo_tag = self.sensor_model_combo_tags.get(sensor_name)
+            chan_tag = self.sensor_channel_input_tags.get(sensor_name)
+
+            if row_tag is None or not dpg.does_item_exist(row_tag):
+                row_tag = f"ui_sensor_row_{self._safe_tag(sensor_name)}"
+                combo_tag = f"ui_sensor_model_{self._safe_tag(sensor_name)}"
+                chan_tag = f"ui_sensor_channel_{self._safe_tag(sensor_name)}"
+                self.sensor_row_tags[sensor_name] = row_tag
+                self.sensor_model_combo_tags[sensor_name] = combo_tag
+                self.sensor_channel_input_tags[sensor_name] = chan_tag
+
+                with dpg.group(horizontal=True, parent=self.sensor_control_group_tag, tag=row_tag):
+                    dpg.add_text(sensor_name)
+                    dpg.add_combo(
+                        combo_items,
+                        default_value=model_name,
+                        width=145,
+                        callback=self._set_sensor_model_override,
+                        user_data=sensor_name,
+                        tag=combo_tag,
+                    )
+                    dpg.add_input_int(
+                        label="Ch",
+                        default_value=channel_idx,
+                        min_value=0,
+                        min_clamped=True,
+                        width=80,
+                        callback=self._set_sensor_channel_override,
+                        user_data=sensor_name,
+                        tag=chan_tag,
+                    )
+            else:
+                if combo_tag and dpg.does_item_exist(combo_tag):
+                    dpg.configure_item(combo_tag, items=combo_items)
+                    dpg.set_value(combo_tag, model_name)
+                if chan_tag and dpg.does_item_exist(chan_tag):
+                    dpg.set_value(chan_tag, channel_idx)
+
+        has_sensors = bool(sensor_names)
+        self._set_ui_visibility_if_exists(self.sensor_empty_text_tag, not has_sensors)
+
     def _sync_main_command_ui_visibility(self):
         with self.state.lock:
             control_mode = str(getattr(self.state, "control_mode", "Force"))
@@ -649,6 +857,7 @@ class UIManager:
     def _handle_xml_file_change(self, selected_xml):
         self.state.set_last_used_xml(selected_xml)
         self._refresh_xml_control_schema(selected_xml, reset_values=True)
+        self._sync_sensor_config_controls(selected_xml, reset_values=True)
         self._update_pid_slider_bounds(selected_xml)
 
         default_scenario = default_scenario_for_xml(selected_xml)
@@ -662,8 +871,7 @@ class UIManager:
             dpg.set_value("ui_scenario_combo", scenario_id_to_label(default_scenario))
         self._sync_camera_controls()
         self._load_linked_profile_for_xml(selected_xml)
-        self._reset_all_controls()
-        self._request_full_env_reset(preserve_camera=False)
+        self._trigger_reset()
 
     def _request_sim_reset(self, preserve_camera=True):
         with self.state.lock:
@@ -719,6 +927,10 @@ class UIManager:
         ptarget = debug_info.get("position_target", 0.0)
         channels = debug_info.get("active_torque_channels", [])
         offsets = debug_info.get("joint_offsets", {})
+        compat_profile = debug_info.get("compat_profile", "none")
+        compat_resolved = bool(debug_info.get("compat_profile_resolved", False))
+        compat_camera = debug_info.get("compat_camera_profile", "workspace_default")
+        compat_fallback = bool(debug_info.get("compat_fallback_defaults", True))
 
         dpg.set_value("ui_dbg_mode", f"mode: {mode_val}")
         dpg.set_value("ui_dbg_ctrl", f"controller: {ctrl_val}")
@@ -728,6 +940,8 @@ class UIManager:
         dpg.set_value("ui_dbg_cmd", f"left/right cmd: {cl:.4f} / {cr:.4f}")
         dpg.set_value("ui_dbg_pos", f"position target: {ptarget:.4f}")
         dpg.set_value("ui_dbg_channels", f"active torque channels: {len(channels)}")
+        dpg.set_value("ui_dbg_profile", f"detected profile: {compat_profile} (resolved={compat_resolved})")
+        dpg.set_value("ui_dbg_camera", f"camera profile: {compat_camera} (fallback_defaults={compat_fallback})")
 
         if offsets:
             lines = [f"{k}: {v:+.5f}" for k, v in offsets.items()]
@@ -743,6 +957,10 @@ class UIManager:
             value = str(app_data).lower()
             if value not in {"shared", "individual"}:
                 value = "shared"
+        elif user_data == "force_command_mode":
+            value = str(app_data)
+            if value not in {"Closed-loop", "Direct"}:
+                value = "Closed-loop"
         elif user_data in ("position_target", "position_target_left", "position_target_right"):
             lo, hi = self._position_target_bounds
             value = float(np.clip(float(app_data), lo, hi))
@@ -770,15 +988,10 @@ class UIManager:
         if user_data == "xml_file":
             self._handle_xml_file_change(str(app_data))
         elif user_data == "scenario_id":
-            with self.state.lock:
-                self.state.mode = "run"
-            self._reset_all_controls()
-            self._request_full_env_reset(preserve_camera=True)
-            if dpg.does_item_exist("ui_btn_pause"):
-                dpg.set_item_label("ui_btn_pause", "Pause Sim")
+            self._trigger_reset()
         elif user_data == "gravity_scale":
             self._request_full_env_reset(preserve_camera=True)
-        if user_data in ("control_mode", "controller_type", "finger_target_mode"):
+        if user_data in ("control_mode", "controller_type", "finger_target_mode", "force_command_mode"):
             self._sync_controller_ui_visibility()
             
     def _toggle_mode(self, sender, app_data):
@@ -838,6 +1051,10 @@ class UIManager:
             if dpg.does_item_exist(tag):
                 dpg.set_value(tag, empty_xy)
 
+        for tag in self.dynamic_adc_tags.values():
+            if dpg.does_item_exist(tag):
+                dpg.set_value(tag, empty_xy)
+
         self._last_plotted_t = None
 
     def _reset_all_controls(self, zero_target_force=False):
@@ -881,21 +1098,26 @@ class UIManager:
         with self.state.lock:
             control_mode = str(getattr(self.state, "control_mode", "Force"))
             controller_type = str(getattr(self.state, "controller_type", "PID"))
+            force_command_mode = str(getattr(self.state, "force_command_mode", "Closed-loop") or "Closed-loop")
 
         self._sync_main_command_ui_visibility()
         is_force_mode = (control_mode == "Force")
+        is_closed_loop_force = is_force_mode and (force_command_mode == "Closed-loop")
 
         if dpg.does_item_exist("ui_controller_type"):
-            dpg.configure_item("ui_controller_type", show=is_force_mode)
+            dpg.configure_item("ui_controller_type", show=is_closed_loop_force)
+        if dpg.does_item_exist("ui_force_command_mode"):
+            dpg.configure_item("ui_force_command_mode", show=is_force_mode)
         if dpg.does_item_exist("ui_pid_group"):
-            dpg.configure_item("ui_pid_group", show=(is_force_mode and controller_type == "PID"))
+            dpg.configure_item("ui_pid_group", show=(is_closed_loop_force and controller_type == "PID"))
         if dpg.does_item_exist("ui_mpc_group"):
-            dpg.configure_item("ui_mpc_group", show=(is_force_mode and controller_type == "MPC"))
+            dpg.configure_item("ui_mpc_group", show=(is_closed_loop_force and controller_type == "MPC"))
 
     def _capture_manual_control_snapshot(self):
         with self.state.lock:
             return {
                 "target_force": float(getattr(self.state, "target_force", 0.0)),
+                "force_command_mode": str(getattr(self.state, "force_command_mode", "Closed-loop") or "Closed-loop"),
                 "position_target": float(getattr(self.state, "position_target", 0.0)),
                 "position_target_left": float(getattr(self.state, "position_target_left", 0.0)),
                 "position_target_right": float(getattr(self.state, "position_target_right", 0.0)),
@@ -923,7 +1145,7 @@ class UIManager:
 
         with self.state.lock:
             for field in (
-                "target_force", "position_target", "position_target_left", "position_target_right",
+                "target_force", "force_command_mode", "position_target", "position_target_left", "position_target_right",
                 "lift_target", "pid_kp", "pid_ki", "pid_kd", "mpc_q", "mpc_r", "mpc_lf", "mpc_ld",
                 "out_limit", "max_vel", "topology_prox_weight", "topology_dist_weight",
                 "topology_balance_gain", "topology_cross_coupling",
@@ -959,6 +1181,7 @@ class UIManager:
             updates = {
                 "ui_target_force": self.state.target_force,
                 "ui_control_mode": self.state.control_mode,
+                "ui_force_command_mode": str(getattr(self.state, "force_command_mode", "Closed-loop") or "Closed-loop"),
                 "ui_controller_type": self.state.controller_type,
                 "ui_finger_target_mode": self.state.finger_target_mode,
                 "ui_position_target": self.state.position_target,
@@ -1010,6 +1233,7 @@ class UIManager:
         self._sync_plot_visibility()
         self._sync_position_target_slider_bounds()
         self._sync_xml_secondary_controls()
+        self._sync_sensor_config_controls(self.state.xml_file, reset_values=False)
         self._update_pid_slider_bounds(self.state.xml_file)
 
     def _build_setup_recipe_payload(self):
@@ -1029,7 +1253,11 @@ class UIManager:
                     },
                     "control": {
                         "control_mode": str(getattr(self.state, "control_mode", "Force") or "Force"),
+                        "force_command_mode": str(getattr(self.state, "force_command_mode", "Closed-loop") or "Closed-loop"),
                         "finger_target_mode": str(getattr(self.state, "finger_target_mode", "shared") or "shared"),
+                    },
+                    "sensor_models": {
+                        "overrides": dict(getattr(self.state, "sensor_model_overrides", {}) or {}),
                     },
                     "camera_defaults": {
                         "azimuth": float(getattr(self.state, "camera_azimuth", -90.0)),
@@ -1068,6 +1296,7 @@ class UIManager:
         scenario_piece = pieces.get("scenario", {}) if isinstance(pieces.get("scenario", {}), dict) else {}
         profile_piece = pieces.get("controller_profile", {}) if isinstance(pieces.get("controller_profile", {}), dict) else {}
         control_piece = pieces.get("control", {}) if isinstance(pieces.get("control", {}), dict) else {}
+        sensor_piece = pieces.get("sensor_models", {}) if isinstance(pieces.get("sensor_models", {}), dict) else {}
         camera_piece = pieces.get("camera_defaults", {}) if isinstance(pieces.get("camera_defaults", {}), dict) else {}
         plot_piece = pieces.get("plot_defaults", {}) if isinstance(pieces.get("plot_defaults", {}), dict) else {}
 
@@ -1092,12 +1321,36 @@ class UIManager:
                 self.state.scenario_id = scenario_id
 
         control_mode = str(control_piece.get("control_mode", "") or "")
+        force_command_mode = str(control_piece.get("force_command_mode", "") or "")
         finger_mode = str(control_piece.get("finger_target_mode", "") or "").lower()
         with self.state.lock:
             if control_mode in {"Force", "Position"}:
                 self.state.control_mode = control_mode
+            if force_command_mode in {"Closed-loop", "Direct"}:
+                self.state.force_command_mode = force_command_mode
             if finger_mode in {"shared", "individual"}:
                 self.state.finger_target_mode = finger_mode
+
+        raw_sensor_overrides = sensor_piece.get("overrides", {}) if isinstance(sensor_piece, dict) else {}
+        parsed_sensor_overrides = {}
+        if isinstance(raw_sensor_overrides, dict):
+            for sensor_name, cfg in raw_sensor_overrides.items():
+                if not isinstance(sensor_name, str) or not isinstance(cfg, dict):
+                    continue
+                model_name = str(cfg.get("model", "") or "").strip()
+                if not model_name:
+                    continue
+                try:
+                    channel_idx = int(cfg.get("channel", 0))
+                except (TypeError, ValueError):
+                    channel_idx = 0
+                parsed_sensor_overrides[str(sensor_name)] = {
+                    "model": model_name,
+                    "channel": max(0, channel_idx),
+                }
+        with self.state.lock:
+            self.state.sensor_model_overrides = parsed_sensor_overrides
+        self._sync_sensor_config_controls(self.state.xml_file, reset_values=False)
 
         if camera_piece:
             self._apply_default_camera_config(camera_piece)
@@ -1142,6 +1395,7 @@ class UIManager:
             dpg.set_value("ui_setup_recipe_combo", recipes[0])
 
     def _save_setup_recipe(self, sender, app_data):
+        self._ensure_editable_setup_recipe_name()
         with self.state.lock:
             recipe_name = str(getattr(self.state, "setup_recipe_name", "") or "").strip()
         if not recipe_name:
@@ -1151,6 +1405,24 @@ class UIManager:
             self._refresh_setup_recipe_list()
             self._set_ui_value_if_exists("ui_setup_recipe_combo", self.state.active_setup_recipe)
 
+    def _ensure_editable_setup_recipe_name(self):
+        with self.state.lock:
+            current_name = str(getattr(self.state, "setup_recipe_name", "") or "")
+        if not self.state.is_protected_setup_recipe_name(current_name):
+            return
+
+        base_name = "default_setup_recipe_copy"
+        saved_recipes = set(self.state.get_saved_setup_recipes())
+        candidate = base_name
+        suffix = 1
+        while self.state._normalize_setup_recipe_name(candidate) in saved_recipes:
+            candidate = f"{base_name}_{suffix}"
+            suffix += 1
+
+        with self.state.lock:
+            self.state.setup_recipe_name = candidate
+        self._set_ui_value_if_exists("ui_setup_recipe_name", candidate)
+
     def _load_setup_recipe(self, sender, app_data):
         selected = str(app_data or "")
         if not selected and dpg.does_item_exist("ui_setup_recipe_combo"):
@@ -1159,11 +1431,60 @@ class UIManager:
             return
         self._apply_setup_recipe(selected)
 
+    def _delete_setup_recipe(self, sender=None, app_data=None, user_data=None):
+        selected = ""
+        if dpg.does_item_exist("ui_setup_recipe_combo"):
+            selected = str(dpg.get_value("ui_setup_recipe_combo") or "")
+
+        if not selected:
+            with self.state.lock:
+                selected = str(getattr(self.state, "setup_recipe_name", "") or "")
+
+        if not selected:
+            return
+
+        if self.state.delete_setup_recipe(selected):
+            self._refresh_setup_recipe_list()
+            recipes = self.state.get_saved_setup_recipes()
+            next_selection = recipes[0] if recipes else ""
+            self._set_ui_value_if_exists("ui_setup_recipe_combo", next_selection)
+            if next_selection:
+                with self.state.lock:
+                    self.state.setup_recipe_name = str(next_selection).replace(".json", "")
+                self._set_ui_value_if_exists("ui_setup_recipe_name", self.state.setup_recipe_name)
+
+    def _reset_gravity_scale(self, sender=None, app_data=None, user_data=None):
+        with self.state.lock:
+            self.state.gravity_scale = 1.0
+        self._set_ui_value_if_exists("ui_gravity_scale", 1.0)
+        self._request_full_env_reset(preserve_camera=True)
+
     def _save_controller(self, sender, app_data):
         self._ensure_editable_save_name()
         if self.state.save_controller():
             self._refresh_config_list()
             self._set_ui_value_if_exists("ui_config_combo", self.state.active_profile)
+
+    def _delete_controller(self, sender=None, app_data=None, user_data=None):
+        selected = ""
+        if dpg.does_item_exist("ui_config_combo"):
+            selected = str(dpg.get_value("ui_config_combo") or "")
+
+        if not selected:
+            with self.state.lock:
+                selected = str(getattr(self.state, "save_name", "") or "")
+
+        if not selected:
+            return
+
+        if self.state.delete_controller(selected):
+            self._refresh_config_list()
+            configs = self.state.get_saved_configs()
+            next_selection = configs[0] if configs else "default_config.json"
+            self._set_ui_value_if_exists("ui_config_combo", next_selection)
+            with self.state.lock:
+                self.state.save_name = str(next_selection).replace(".json", "")
+            self._set_ui_value_if_exists("ui_save_name", self.state.save_name)
 
     def _ensure_editable_save_name(self):
         with self.state.lock:
@@ -1193,7 +1514,6 @@ class UIManager:
             self.state.mpc_lf = 0.3
             self.state.mpc_ld = 0.1
             self.state.mpc_horizon = 4
-            self.state.gravity_scale = 1.0
 
         if dpg.does_item_exist("ui_pid_kp"):
             dpg.set_value("ui_pid_kp", 0.02)
@@ -1211,8 +1531,6 @@ class UIManager:
             dpg.set_value("ui_mpc_ld", 0.1)
         if dpg.does_item_exist("ui_mpc_horizon"):
             dpg.set_value("ui_mpc_horizon", 4)
-        if dpg.does_item_exist("ui_gravity_scale"):
-            dpg.set_value("ui_gravity_scale", 1.0)
 
         self._request_sim_reset(preserve_camera=True)
         
@@ -1227,6 +1545,13 @@ class UIManager:
                 curr_gravity = float(getattr(self.state, "gravity_scale", 1.0))
             if abs(curr_gravity - prev_gravity) > 1e-9:
                 self._request_sim_reset(preserve_camera=True)
+
+    def _load_selected_controller(self, sender=None, app_data=None, user_data=None):
+        selected = ""
+        if dpg.does_item_exist("ui_config_combo"):
+            selected = str(dpg.get_value("ui_config_combo") or "")
+        if selected:
+            self._load_controller(None, selected)
             
     def _refresh_config_list(self):
         configs = self.state.get_saved_configs()
@@ -1476,6 +1801,7 @@ class UIManager:
             dpg.add_dynamic_texture(width=w, height=h, default_value=dummy_tex, tag=self.tex_tag)
 
     def _build_dashboard_window(self, compact_slider_w, compact_combo_w, compact_action_btn_w):
+        icon_btn_w = 50
         with dpg.window(label="Tuning Dashboard", width=1600, height=900, no_collapse=True, no_close=True, no_move=True, tag=self.dashboard_window_tag):
             with dpg.group(horizontal=True):
                 
@@ -1505,7 +1831,7 @@ class UIManager:
                             dpg.add_button(label="Pause Sim", callback=self._toggle_mode, width=190, tag="ui_btn_pause")
                             dpg.add_button(label="Reset Env", callback=self._trigger_reset, width=190)
 
-                    dpg.add_spacer(height=2)
+                    # dpg.add_spacer(height=2)
                     with dpg.child_window(height=-1, autosize_x=True, border=False, horizontal_scrollbar=False, tag="ui_controls_scroll"):
                         self._refresh_xml_control_schema(self.state.xml_file, reset_values=False)
 
@@ -1521,134 +1847,147 @@ class UIManager:
                                 width=compact_combo_w,
                                 tag="ui_scenario_combo",
                             )
-                            dpg.add_checkbox(
-                                label="Auto Scenario Force Target",
-                                default_value=bool(getattr(self.state, "scenario_auto_target_force", True)),
-                                callback=self._set_var,
-                                user_data="scenario_auto_target_force",
-                                tag="ui_scenario_auto_target_force",
-                            )
-                            saved_setup_recipes = self.state.get_saved_setup_recipes()
-                            default_setup_recipe = self.state.get_last_used_setup_recipe()
-                            if default_setup_recipe not in saved_setup_recipes and saved_setup_recipes:
-                                default_setup_recipe = saved_setup_recipes[0]
-                            if default_setup_recipe:
-                                self.state.active_setup_recipe = default_setup_recipe
-                            recipe_items = saved_setup_recipes if saved_setup_recipes else [""]
 
-                            dpg.add_combo(
-                                recipe_items,
-                                default_value=default_setup_recipe if saved_setup_recipes else "",
-                                label="Setup Recipe",
-                                callback=self._load_setup_recipe,
-                                width=compact_combo_w,
-                                tag="ui_setup_recipe_combo",
-                            )
-                            dpg.add_input_text(
-                                default_value=str(getattr(self.state, "setup_recipe_name", "default_setup_recipe")),
-                                width=compact_combo_w,
-                                callback=self._set_var,
-                                user_data="setup_recipe_name",
-                                tag="ui_setup_recipe_name",
-                            )
-                            dpg.add_slider_float(
-                                label="Gravity Scale",
-                                default_value=float(getattr(self.state, "gravity_scale", 1.0)),
-                                min_value=0.10,
-                                max_value=2.00,
-                                format="%.2fx",
-                                callback=self._set_var,
-                                user_data="gravity_scale",
-                                width=compact_slider_w,
-                                tag="ui_gravity_scale",
-                            )
-                            with dpg.group(horizontal=True):
-                                dpg.add_button(label="Save Setup", callback=self._save_setup_recipe, width=compact_action_btn_w)
-                                dpg.add_button(label="Load Setup", callback=self._load_setup_recipe, width=compact_action_btn_w)
-
-                        dpg.add_separator()
-                        with dpg.tab_bar(tag="ui_controller_tab_bar"):
-                            with dpg.tab(label="Controller", tag="ui_controller_tab"):
-                                dpg.add_combo(["Force", "Position"], default_value=self.state.control_mode, label="Control Mode",
-                                              callback=self._set_var, user_data="control_mode", width=compact_combo_w, tag="ui_control_mode")
-                                dpg.add_combo(["PID", "MPC"], default_value=self.state.controller_type, label="Controller Type",
-                                              callback=self._set_var, user_data="controller_type", width=compact_combo_w, tag="ui_controller_type")
-
-                                dpg.add_text("Main Commands")
-                                dpg.add_slider_float(
-                                    label="Force Target",
-                                    default_value=self.state.target_force,
-                                    min_value=-5.0,
-                                    max_value=5.0,
-                                    format="%.2f N",
+                            with dpg.collapsing_header(label="Setup & Simulation", default_open=False, tag="ui_env_setup_sim_section"):
+                                dpg.add_checkbox(
+                                    label="Auto Scenario Force Target",
+                                    default_value=bool(getattr(self.state, "scenario_auto_target_force", True)),
                                     callback=self._set_var,
-                                    user_data="target_force",
-                                    width=compact_slider_w,
-                                    tag="ui_target_force",
+                                    user_data="scenario_auto_target_force",
+                                    tag="ui_scenario_auto_target_force",
                                 )
+
+                                saved_setup_recipes = self.state.get_saved_setup_recipes()
+                                default_setup_recipe = self.state.get_last_used_setup_recipe()
+                                if default_setup_recipe not in saved_setup_recipes and saved_setup_recipes:
+                                    default_setup_recipe = saved_setup_recipes[0]
+                                if default_setup_recipe:
+                                    self.state.active_setup_recipe = default_setup_recipe
+                                recipe_items = saved_setup_recipes if saved_setup_recipes else [""]
+
                                 dpg.add_combo(
-                                    ["shared", "individual"],
-                                    default_value=str(getattr(self.state, "finger_target_mode", "shared") or "shared"),
-                                    label="Finger Targets",
-                                    callback=self._set_var,
-                                    user_data="finger_target_mode",
+                                    recipe_items,
+                                    default_value=default_setup_recipe if saved_setup_recipes else "",
+                                    label="Setup Recipe",
+                                    callback=self._load_setup_recipe,
                                     width=compact_combo_w,
-                                    tag="ui_finger_target_mode",
+                                    tag="ui_setup_recipe_combo",
                                 )
-                                dpg.add_slider_float(
-                                    label="Finger Target",
-                                    default_value=float(getattr(self.state, "position_target", 0.0)),
-                                    min_value=-1.0,
-                                    max_value=1.0,
-                                    format="%.4f",
+                                dpg.add_input_text(
+                                    default_value=str(getattr(self.state, "setup_recipe_name", "default_setup_recipe")),
+                                    width=compact_combo_w,
                                     callback=self._set_var,
-                                    user_data="position_target",
-                                    width=compact_slider_w,
-                                    tag="ui_position_target",
-                                )
-                                dpg.add_slider_float(
-                                    label="Left Finger Target",
-                                    default_value=float(getattr(self.state, "position_target_left", 0.0)),
-                                    min_value=-1.0,
-                                    max_value=1.0,
-                                    format="%.4f",
-                                    callback=self._set_var,
-                                    user_data="position_target_left",
-                                    width=compact_slider_w,
-                                    tag="ui_position_target_left",
-                                )
-                                dpg.add_slider_float(
-                                    label="Right Finger Target",
-                                    default_value=float(getattr(self.state, "position_target_right", 0.0)),
-                                    min_value=-1.0,
-                                    max_value=1.0,
-                                    format="%.4f",
-                                    callback=self._set_var,
-                                    user_data="position_target_right",
-                                    width=compact_slider_w,
-                                    tag="ui_position_target_right",
-                                )
-                                dpg.add_slider_float(
-                                    label="Lift Target",
-                                    default_value=float(getattr(self.state, "lift_target", 0.0)),
-                                    min_value=float(getattr(self.state, "lift_target_min", -0.15)),
-                                    max_value=float(getattr(self.state, "lift_target_max", 0.10)),
-                                    format="%.4f m",
-                                    callback=self._set_lift_slider,
-                                    width=compact_slider_w,
-                                    tag="ui_lift_target",
+                                    user_data="setup_recipe_name",
+                                    tag="ui_setup_recipe_name",
                                 )
                                 with dpg.group(horizontal=True):
-                                    dpg.add_button(label="Lift -", callback=self._preset_lift_down, width=82, repeat=True)
-                                    dpg.add_button(label="Lift +", callback=self._preset_lift_up, width=82, repeat=True)
-                                    dpg.add_button(label="Reset Controls", callback=self._trigger_reset_controls, width=198)
+                                    dpg.add_button(label="Save", callback=self._save_setup_recipe, width=icon_btn_w)
+                                    dpg.add_button(label="Load", callback=self._load_setup_recipe, width=icon_btn_w)
+                                    dpg.add_button(label="Delete", callback=self._delete_setup_recipe, width=icon_btn_w)
+
+                                dpg.add_slider_float(
+                                    label="Gravity Scale",
+                                    default_value=float(getattr(self.state, "gravity_scale", 1.0)),
+                                    min_value=0.10,
+                                    max_value=2.00,
+                                    format="%.2fx",
+                                    callback=self._set_var,
+                                    user_data="gravity_scale",
+                                    width=compact_slider_w,
+                                    tag="ui_gravity_scale",
+                                )
+                                dpg.add_button(label="Reset Gravity", callback=self._reset_gravity_scale, width=compact_action_btn_w)
+
+                            with dpg.collapsing_header(label="Sensor Models", default_open=False, tag="ui_sensor_models_section"):
+                                dpg.add_text(
+                                    "No MuJoCo sensors found for this XML.",
+                                    color=(150, 150, 150, 255),
+                                    tag=self.sensor_empty_text_tag,
+                                )
+                                dpg.add_group(tag=self.sensor_control_group_tag)
+
+                        with dpg.tab_bar(tag="ui_controller_tab_bar"):
+                            with dpg.tab(label="Controller", tag="ui_controller_tab"):
+                                with dpg.collapsing_header(label="Controller Mode", default_open=True):
+                                    dpg.add_combo(["Force", "Position"], default_value=self.state.control_mode, label="Control Mode",
+                                                  callback=self._set_var, user_data="control_mode", width=compact_combo_w, tag="ui_control_mode")
+                                    dpg.add_combo(["Closed-loop", "Direct"], default_value=str(getattr(self.state, "force_command_mode", "Closed-loop") or "Closed-loop"), label="Force Command",
+                                                  callback=self._set_var, user_data="force_command_mode", width=compact_combo_w, tag="ui_force_command_mode")
+                                    dpg.add_combo(["PID", "MPC"], default_value=self.state.controller_type, label="Controller Type",
+                                                  callback=self._set_var, user_data="controller_type", width=compact_combo_w, tag="ui_controller_type")
+
+                                with dpg.collapsing_header(label="Main Commands", default_open=True):
+                                    dpg.add_slider_float(
+                                        label="Force Target",
+                                        default_value=self.state.target_force,
+                                        min_value=-5.0,
+                                        max_value=5.0,
+                                        format="%.2f N",
+                                        callback=self._set_var,
+                                        user_data="target_force",
+                                        width=compact_slider_w,
+                                        tag="ui_target_force",
+                                    )
+                                    dpg.add_combo(
+                                        ["shared", "individual"],
+                                        default_value=str(getattr(self.state, "finger_target_mode", "shared") or "shared"),
+                                        label="Finger Targets",
+                                        callback=self._set_var,
+                                        user_data="finger_target_mode",
+                                        width=compact_combo_w,
+                                        tag="ui_finger_target_mode",
+                                    )
+                                    dpg.add_slider_float(
+                                        label="Finger Target",
+                                        default_value=float(getattr(self.state, "position_target", 0.0)),
+                                        min_value=-1.0,
+                                        max_value=1.0,
+                                        format="%.4f",
+                                        callback=self._set_var,
+                                        user_data="position_target",
+                                        width=compact_slider_w,
+                                        tag="ui_position_target",
+                                    )
+                                    dpg.add_slider_float(
+                                        label="Left Finger Target",
+                                        default_value=float(getattr(self.state, "position_target_left", 0.0)),
+                                        min_value=-1.0,
+                                        max_value=1.0,
+                                        format="%.4f",
+                                        callback=self._set_var,
+                                        user_data="position_target_left",
+                                        width=compact_slider_w,
+                                        tag="ui_position_target_left",
+                                    )
+                                    dpg.add_slider_float(
+                                        label="Right Finger Target",
+                                        default_value=float(getattr(self.state, "position_target_right", 0.0)),
+                                        min_value=-1.0,
+                                        max_value=1.0,
+                                        format="%.4f",
+                                        callback=self._set_var,
+                                        user_data="position_target_right",
+                                        width=compact_slider_w,
+                                        tag="ui_position_target_right",
+                                    )
+                                    dpg.add_slider_float(
+                                        label="Lift Target",
+                                        default_value=float(getattr(self.state, "lift_target", 0.0)),
+                                        min_value=float(getattr(self.state, "lift_target_min", -0.15)),
+                                        max_value=float(getattr(self.state, "lift_target_max", 0.10)),
+                                        format="%.4f m",
+                                        callback=self._set_lift_slider,
+                                        width=compact_slider_w,
+                                        tag="ui_lift_target",
+                                    )
+                                    with dpg.group(horizontal=True):
+                                        dpg.add_button(label="Reset Controls", callback=self._trigger_reset_controls, width=198)
 
                                 with dpg.collapsing_header(label="Additional Actuators", default_open=False, tag="ui_xml_control_section"):
                                     dpg.add_text("No additional actuator controls for this XML.", tag="ui_xml_control_empty")
                                     dpg.add_group(tag=self.xml_control_group_tag)
 
-                                with dpg.group(tag="ui_pid_group"):
-                                    dpg.add_text("PID Gains")
+                                with dpg.collapsing_header(label="PID Gains", default_open=False, tag="ui_pid_group"):
                                     dpg.add_slider_float(label="Kp", default_value=self.state.pid_kp,
                                                          min_value=self.state.pid_kp_min, max_value=self.state.pid_kp_max,
                                                          format="%.5f", callback=self._set_var, user_data="pid_kp", width=compact_slider_w, tag="ui_pid_kp")
@@ -1659,8 +1998,7 @@ class UIManager:
                                                          min_value=self.state.pid_kd_min, max_value=self.state.pid_kd_max,
                                                          format="%.6f", callback=self._set_var, user_data="pid_kd", width=compact_slider_w, tag="ui_pid_kd")
 
-                                with dpg.group(tag="ui_mpc_group"):
-                                    dpg.add_text("MPC Params")
+                                with dpg.collapsing_header(label="MPC Params", default_open=False, tag="ui_mpc_group"):
                                     dpg.add_slider_float(label="Tracking Cost (Q)", default_value=100.0, min_value=1.0, max_value=1000.0,
                                                          format="%.1f", callback=self._set_var, user_data="mpc_q", width=compact_slider_w, tag="ui_mpc_q")
                                     dpg.add_slider_float(label="Slew Cost (R)", default_value=1.0, min_value=0.1, max_value=100.0,
@@ -1677,15 +2015,17 @@ class UIManager:
                                     saved_configs = ["default_config"]
                                 selected_profile = self.state.active_profile if self.state.active_profile in saved_configs else saved_configs[0]
 
-                                dpg.add_combo(saved_configs, default_value=selected_profile, label="Load Profile",
-                                              callback=self._load_controller, width=compact_combo_w, tag="ui_config_combo")
-                                dpg.add_input_text(default_value=self.state.save_name, width=compact_combo_w,
-                                                   callback=self._set_var, user_data="save_name", tag="ui_save_name")
-                                with dpg.group(horizontal=True):
-                                    dpg.add_button(label="Save", callback=self._save_controller, width=compact_action_btn_w)
-                                    dpg.add_button(label="Reset Controller", callback=self._reset_controller, width=compact_action_btn_w)
+                                with dpg.collapsing_header(label="Profile I/O", default_open=False):
+                                    dpg.add_combo(saved_configs, default_value=selected_profile, label="Load Profile",
+                                                  callback=self._load_controller, width=compact_combo_w, tag="ui_config_combo")
+                                    dpg.add_input_text(default_value=self.state.save_name, width=compact_combo_w,
+                                                       callback=self._set_var, user_data="save_name", tag="ui_save_name")
+                                    with dpg.group(horizontal=True):
+                                        dpg.add_button(label="Save", callback=self._save_controller, width=icon_btn_w)
+                                        dpg.add_button(label="Load", callback=self._load_selected_controller, width=icon_btn_w)
+                                        dpg.add_button(label="Delete", callback=self._delete_controller, width=icon_btn_w)
+                                        dpg.add_button(label="Reset Controller", callback=self._reset_controller, width=compact_action_btn_w)
 
-                        dpg.add_separator()
                         with dpg.collapsing_header(label="Advanced", default_open=False):
                             with dpg.tree_node(label="Topology Model", default_open=False):
                                 with dpg.tree_node(label="Joint Distribution", default_open=False):
@@ -1808,6 +2148,8 @@ class UIManager:
                                 dpg.add_text("left/right cmd: -", tag="ui_dbg_cmd")
                                 dpg.add_text("position target: -", tag="ui_dbg_pos")
                                 dpg.add_text("active torque channels: -", tag="ui_dbg_channels")
+                                dpg.add_text("detected profile: -", tag="ui_dbg_profile")
+                                dpg.add_text("camera profile: -", tag="ui_dbg_camera")
                                 dpg.add_text("joint offsets", color=(220, 220, 220, 255))
                                 dpg.add_text("-", tag="ui_dbg_offsets")
 
@@ -1826,8 +2168,6 @@ class UIManager:
                             dpg.add_plot_axis(dpg.mvXAxis, label="Time (s)", tag="x_axis_a")
                             dpg.add_plot_axis(dpg.mvYAxis, label="Sensor ADC", tag="y_axis_a")
                             dpg.set_axis_limits("y_axis_a", self.state.adc_y_min, self.state.adc_y_max)
-                            dpg.add_line_series([], [], label="Left", parent="y_axis_a", tag="s_adc_l")
-                            dpg.add_line_series([], [], label="Right", parent="y_axis_a", tag="s_adc_r")
 
                     dpg.add_spacer(height=6)
 
@@ -1855,6 +2195,7 @@ class UIManager:
         dpg.show_viewport()
         self._apply_responsive_layout(force=True)
         self._refresh_xml_control_schema(self.state.xml_file, reset_values=False)
+        self._sync_sensor_config_controls(self.state.xml_file, reset_values=False)
         self._update_pid_slider_bounds(self.state.xml_file)
         self._refresh_setup_recipe_list()
         self._sync_xml_secondary_controls()
@@ -1892,6 +2233,8 @@ class UIManager:
                     if len(t_arr) >= 2:
                         forces = {"tgt": list(self.state.plot_data["target_force"]), "meas": list(self.state.plot_data["meas_force"])}
                         adcs = {"l": list(self.state.plot_data["adc_left"]), "r": list(self.state.plot_data["adc_right"])}
+                        tactile_channels = list(getattr(self.state, "tactile_channels", []))
+                        tactile_data = {k: list(v) for k, v in getattr(self.state, "tactile_data", {}).items() if k in tactile_channels}
                         trqs = {"l": list(self.state.plot_data["trq_left"]), "r": list(self.state.plot_data["trq_right"])}
                         torque_channels = list(getattr(self.state, "torque_channels", []))
                         torque_data = {k: list(v) for k, v in getattr(self.state, "torque_data", {}).items() if k in torque_channels}
@@ -1948,7 +2291,12 @@ class UIManager:
                     dpg.set_value("s_target", [t_arr, forces["tgt"]])
                     dpg.set_value("s_meas", [t_arr, forces["meas"]])
 
-                    adc_values = adcs["l"] + adcs["r"]
+                    self._ensure_dynamic_adc_series(tactile_channels)
+                    adc_values = []
+                    for channel in tactile_channels:
+                        adc_values += tactile_data.get(channel, [])
+                    if not adc_values:
+                        adc_values = adcs["l"] + adcs["r"]
                     adc_lo, adc_hi = self._compute_ylim(
                         adc_values,
                         plot_cfg["adc_auto"],
@@ -1959,8 +2307,13 @@ class UIManager:
                     dpg.set_axis_limits("y_axis_a", adc_lo, adc_hi)
                     
                     dpg.set_axis_limits("x_axis_a", x_min, x_max)
-                    dpg.set_value("s_adc_l", [t_arr, adcs["l"]])
-                    dpg.set_value("s_adc_r", [t_arr, adcs["r"]])
+                    for channel in tactile_channels:
+                        tag = self.dynamic_adc_tags.get(channel)
+                        if tag is None:
+                            continue
+                        vals = tactile_data.get(channel, [])
+                        tx, ty = self._aligned_xy(t_arr, vals)
+                        dpg.set_value(tag, [tx, ty])
 
                     torque_values = trqs["l"] + trqs["r"]
                     for channel in torque_channels:

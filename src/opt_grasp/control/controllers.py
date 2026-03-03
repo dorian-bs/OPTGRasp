@@ -1,3 +1,13 @@
+"""Controller implementations used by force/position control modes.
+
+This module currently provides:
+- `PIDController`: practical PID with anti-windup and slew/output limits,
+- `RobustGraspMPC`: nonlinear MPC with offset/disturbance compensation.
+
+Both controllers expose a common `update(...)` style entrypoint that returns
+the next actuator-space command offset for the active control loop tick.
+"""
+
 import numpy as np
 import cvxpy as cp
 import casadi as ca
@@ -50,6 +60,17 @@ class PIDController:
         self.contact_error_deadband = 0.03
 
     def update(self, measurement, dt, target_force=None):
+        """Computes the next PID command from force measurement and timestep.
+
+        Args:
+            measurement: Current measured force signal.
+            dt: Loop timestep in seconds.
+            target_force: Optional scalar or sequence target. If a sequence is
+                provided, the first element is used for PID.
+
+        Returns:
+            Saturated and slew-limited command increment.
+        """
         if dt <= 0.0:
             return self.last_output
             
@@ -242,6 +263,17 @@ class RobustGraspMPC:
         self.opti.solver("ipopt", p_opts, s_opts)
 
     def update(self, current_force, dt, z_accel=0.0, target_force=1.5):
+        """Solves one MPC step and returns the next command increment.
+
+        Args:
+            current_force: Measured current grasp/contact force.
+            dt: Loop timestep in seconds.
+            z_accel: External vertical acceleration estimate.
+            target_force: Scalar target or sequence over the prediction horizon.
+
+        Returns:
+            Next actuator command increment after MPC optimization.
+        """
         import numpy as np
         if dt <= 0.0: return self.last_output
         

@@ -1,3 +1,17 @@
+"""Thread-safe UI/runtime shared state.
+
+`SharedState` is the central data container used by the runtime thread and UI.
+It stores:
+- live simulation/control settings (controller mode, targets, scenario, gravity),
+- rendering and camera parameters,
+- rolling plot buffers and debug snapshots,
+- persistence helpers for controller profiles and setup recipes.
+
+Concurrency model:
+- mutable fields are protected by `self.lock` when read/write access can happen
+    from multiple threads (typically UI thread + `PhysicsThread`).
+"""
+
 import json
 import threading
 import collections
@@ -8,8 +22,15 @@ MAX_HISTORY = None
 CONTROLLER_CONFIG_SCHEMA_VERSION = 1
 SETUP_RECIPE_SCHEMA_VERSION = 1
 PROTECTED_CONTROLLER_CONFIGS = {"default_config.json"}
+PROTECTED_SETUP_RECIPES = {"default_setup_recipe.json"}
 
 class SharedState:
+    """Holds all user-adjustable runtime settings and live telemetry buffers.
+
+    The object is intentionally stateful and long-lived. UI widgets write into
+    this instance, and the physics thread consumes the same values each tick.
+    """
+
     def __init__(self):
         self.lock = threading.Lock()
         # Simulation playback
@@ -32,6 +53,7 @@ class SharedState:
         # Controller settings
         self.controller_type = "PID"
         self.control_mode = "Force"
+        self.force_command_mode = "Closed-loop"
         self.target_force = 0.0
         self.position_target = 0.0
         self.position_target_left = 0.0
@@ -43,6 +65,7 @@ class SharedState:
         self.xml_control_specs = []
         self.xml_control_values = {}
         self.lift_control_name = ""
+        self.sensor_model_overrides = {}
 
         # PID
         self.pid_kp = 0.02
@@ -62,7 +85,7 @@ class SharedState:
         self.mpc_ld = 0.1
         self.mpc_horizon = 4
 
-        # _set_lift_presetmits
+        # Generic controller output constraints
         self.out_limit = 0.6
         self.max_vel = 2.0
 
@@ -120,6 +143,8 @@ class SharedState:
                 "trq_left", "trq_right", "ctrl_error", "ctrl_total", "ctrl_p", "ctrl_i", "ctrl_d"
             ]
         }
+        self.tactile_channels = []
+        self.tactile_data = {}
         self.torque_channels = []
         self.torque_data = {}
         self.debug_info = {}
@@ -127,28 +152,46 @@ class SharedState:
 
     @staticmethod
     def _last_profile_path():
+        """Return path to the file storing the last-used controller profile."""
         out_dir = CONTROLLER_CONFIG_DIR
         out_dir.mkdir(parents=True, exist_ok=True)
         return out_dir / ".last_profile.json"
 
     @staticmethod
     def _last_xml_path():
+        """Return path to the file storing the last-used robot XML."""
         out_dir = CONTROLLER_CONFIG_DIR
         out_dir.mkdir(parents=True, exist_ok=True)
         return out_dir / ".last_xml.json"
 
     @staticmethod
     def _setup_recipe_dir():
+        """Return the setup-recipe directory, creating it if needed."""
         path = CONTROLLER_CONFIG_DIR / "setup_recipes"
         path.mkdir(parents=True, exist_ok=True)
         return path
 
     @classmethod
     def _last_setup_recipe_path(cls):
+        """Return path to the file storing the last-used setup recipe."""
         return cls._setup_recipe_dir() / ".last_setup_recipe.json"
 
     @staticmethod
+    def _normalize_setup_recipe_name(name):
+        file_name = str(name or "").strip()
+        if not file_name:
+            file_name = "default_setup_recipe"
+        if not file_name.endswith('.json'):
+            file_name += '.json'
+        return file_name
+
+    @classmethod
+    def is_protected_setup_recipe_name(cls, name):
+        return cls._normalize_setup_recipe_name(name) in PROTECTED_SETUP_RECIPES
+
+    @staticmethod
     def _normalize_controller_config_name(name):
+        """Normalize profile name to a non-empty `.json` filename."""
         file_name = str(name or "").strip()
         if not file_name:
             file_name = "default_config"
@@ -158,10 +201,12 @@ class SharedState:
 
     @classmethod
     def is_protected_controller_config_name(cls, name):
+        """Check whether a config is protected from overwrite/delete actions."""
         return cls._normalize_controller_config_name(name) in PROTECTED_CONTROLLER_CONFIGS
 
     @staticmethod
     def _write_json(path: Path, payload: dict):
+        """Best-effort JSON write helper used for lightweight metadata files."""
         try:
             with open(path, 'w') as f:
                 json.dump(payload, f, indent=2)
@@ -171,6 +216,7 @@ class SharedState:
 
     @staticmethod
     def _read_json_field(path: Path, field: str):
+        """Read one string field from a JSON file; return `None` on failure."""
         if not path.exists():
             return None
         try:
@@ -184,6 +230,7 @@ class SharedState:
         return None
 
     def _set_last_used_profile(self, profile_name):
+        """Persist the active controller profile name for next app startup."""
         if not profile_name:
             return
         name = profile_name if profile_name.endswith('.json') else f"{profile_name}.json"
@@ -191,19 +238,23 @@ class SharedState:
         self._write_json(self._last_profile_path(), {"last_profile": name})
 
     def set_last_used_xml(self, xml_rel_path):
+        """Persist the active XML relative path for next app startup."""
         if not xml_rel_path:
             return
         self._write_json(self._last_xml_path(), {"last_xml": str(xml_rel_path)})
 
     @classmethod
     def get_last_used_profile(cls):
+        """Return the last-used controller profile filename, if available."""
         return cls._read_json_field(cls._last_profile_path(), "last_profile")
 
     @classmethod
     def get_last_used_xml(cls):
+        """Return the last-used XML path, if available."""
         return cls._read_json_field(cls._last_xml_path(), "last_xml")
 
     def _set_last_used_setup_recipe(self, recipe_name):
+        """Persist the active setup-recipe filename for next app startup."""
         if not recipe_name:
             return
         name = recipe_name if recipe_name.endswith('.json') else f"{recipe_name}.json"
@@ -212,15 +263,18 @@ class SharedState:
 
     @classmethod
     def get_last_used_setup_recipe(cls):
+        """Return the last-used setup recipe filename, if available."""
         return cls._read_json_field(cls._last_setup_recipe_path(), "last_setup_recipe")
 
     @classmethod
     def get_saved_setup_recipes(cls):
+        """List saved setup recipe files from the recipe directory."""
         out_dir = cls._setup_recipe_dir()
         return sorted([f.name for f in out_dir.glob('*.json') if not f.name.startswith('.')])
 
     @classmethod
     def load_setup_recipe(cls, name):
+        """Load one setup recipe by name and return its JSON payload dict."""
         if not name:
             return None
         file_name = name if str(name).endswith('.json') else f"{name}.json"
@@ -237,9 +291,17 @@ class SharedState:
         return data
 
     def save_setup_recipe(self, recipe_name, recipe_payload):
+        """Save a setup recipe payload with schema/version metadata.
+
+        Returns:
+            bool: `True` when successfully written to disk, else `False`.
+        """
         if not recipe_name or not isinstance(recipe_payload, dict):
             return False
-        file_name = recipe_name if str(recipe_name).endswith('.json') else f"{recipe_name}.json"
+        file_name = self._normalize_setup_recipe_name(recipe_name)
+        if self.is_protected_setup_recipe_name(file_name):
+            print(f"Refusing to overwrite protected setup recipe: {file_name}")
+            return False
         payload = dict(recipe_payload)
         payload["schema_version"] = int(payload.get("schema_version", SETUP_RECIPE_SCHEMA_VERSION) or SETUP_RECIPE_SCHEMA_VERSION)
         payload["recipe_name"] = str(Path(file_name).stem)
@@ -256,12 +318,40 @@ class SharedState:
         print(f"Saved setup recipe to {path}")
         return True
 
+    def delete_setup_recipe(self, recipe_name):
+        file_name = self._normalize_setup_recipe_name(recipe_name)
+        if self.is_protected_setup_recipe_name(file_name):
+            print(f"Refusing to delete protected setup recipe: {file_name}")
+            return False
+
+        path = self._setup_recipe_dir() / file_name
+        if not path.exists() or not path.is_file():
+            return False
+
+        try:
+            path.unlink()
+        except OSError:
+            return False
+
+        with self.lock:
+            if str(getattr(self, "active_setup_recipe", "")) == file_name:
+                self.active_setup_recipe = ""
+            if str(getattr(self, "setup_recipe_name", "")) == str(Path(file_name).stem):
+                self.setup_recipe_name = "default_setup_recipe"
+        return True
+
     def save_controller(self):
+        """Save the current controller/UI tuning fields to a profile JSON file.
+
+        The profile name comes from `self.save_name`. Protected profile names are
+        rejected to avoid accidental overwrite of defaults.
+        """
         with self.lock:
             data = {
                 "schema_version": CONTROLLER_CONFIG_SCHEMA_VERSION,
                 "controller_type": self.controller_type,
                 "control_mode": self.control_mode,
+                "force_command_mode": self.force_command_mode,
                 "target_force": self.target_force,
                 "position_target": self.position_target,
                 "position_target_left": self.position_target_left,
@@ -269,6 +359,7 @@ class SharedState:
                 "finger_target_mode": self.finger_target_mode,
                 "lift_target": self.lift_target,
                 "xml_control_values": self.xml_control_values,
+                "sensor_model_overrides": self.sensor_model_overrides,
                 "pid_kp": self.pid_kp,
                 "pid_ki": self.pid_ki,
                 "pid_kd": self.pid_kd,
@@ -324,6 +415,11 @@ class SharedState:
         return True
 
     def load_controller(self, name):
+        """Load controller/UI tuning fields from a profile JSON file.
+
+        Missing keys are backward-filled with defaults so older configs remain
+        usable when new fields are introduced.
+        """
         if not name.endswith('.json'):
             name += '.json'
 
@@ -339,6 +435,9 @@ class SharedState:
             self.loaded_schema_version = int(data.get("schema_version", 0) or 0)
             self.controller_type = data.get("controller_type", "PID")
             self.control_mode = data.get("control_mode", "Force")
+            self.force_command_mode = str(data.get("force_command_mode", "Closed-loop") or "Closed-loop")
+            if self.force_command_mode not in {"Closed-loop", "Direct"}:
+                self.force_command_mode = "Closed-loop"
             self.target_force = data.get("target_force", 0.0)
             self.position_target = data.get("position_target", 0.0)
             self.position_target_left = data.get("position_target_left", self.position_target)
@@ -360,6 +459,27 @@ class SharedState:
                 self.xml_control_values = parsed_values
             else:
                 self.xml_control_values = {}
+
+            loaded_sensor_overrides = data.get("sensor_model_overrides", {})
+            parsed_overrides = {}
+            if isinstance(loaded_sensor_overrides, dict):
+                for sensor_name, cfg in loaded_sensor_overrides.items():
+                    if not isinstance(sensor_name, str):
+                        continue
+                    if not isinstance(cfg, dict):
+                        continue
+                    model_name = str(cfg.get("model", "") or "").strip()
+                    if not model_name:
+                        continue
+                    try:
+                        channel_idx = int(cfg.get("channel", 0))
+                    except (TypeError, ValueError):
+                        channel_idx = 0
+                    parsed_overrides[str(sensor_name)] = {
+                        "model": model_name,
+                        "channel": max(0, channel_idx),
+                    }
+            self.sensor_model_overrides = parsed_overrides
             self.pid_kp = data.get("pid_kp", 0.02)
             self.pid_ki = data.get("pid_ki", 0.001)
             self.pid_kd = data.get("pid_kd", 0.002)
@@ -416,8 +536,31 @@ class SharedState:
 
         print(f"Loaded controller settings from {path}")
 
+    def delete_controller(self, name):
+        file_name = self._normalize_controller_config_name(name)
+        if self.is_protected_controller_config_name(file_name):
+            print(f"Refusing to delete protected controller config: {file_name}")
+            return False
+
+        path = CONTROLLER_CONFIG_DIR / file_name
+        if not path.exists() or not path.is_file():
+            return False
+
+        try:
+            path.unlink()
+        except OSError:
+            return False
+
+        with self.lock:
+            if str(getattr(self, "active_profile", "")) == file_name:
+                self.active_profile = "default_config.json"
+            if str(getattr(self, "save_name", "")) == str(Path(file_name).stem):
+                self.save_name = "default_config"
+        return True
+
     @staticmethod
     def get_saved_configs():
+        """List available controller config files in the config directory."""
         out_dir = CONTROLLER_CONFIG_DIR
         out_dir.mkdir(parents=True, exist_ok=True)
         return sorted([f.name for f in out_dir.glob('*.json') if not f.name.startswith('.')])

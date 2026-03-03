@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Dict, Iterable, Optional, Tuple
 
-from opt_grasp.utils.xml_config import parse_xml_root, read_custom_numerics
+from opt_grasp.utils.xml_config import parse_xml_root
 
 
 def _parse_ctrlrange(ctrlrange: str) -> Optional[Tuple[float, float]]:
@@ -72,53 +72,12 @@ def infer_lift_target_bounds(xml_rel_path: str, default_bounds=(-0.15, 0.10)) ->
 
 
 def infer_pid_gain_bounds(xml_rel_path: str) -> Dict[str, Tuple[float, float]]:
-    """
-    Returns setup-aware PID slider ranges with optional XML custom overrides.
-
-    Supported XML custom numeric keys:
-      - pid_kp_min, pid_kp_max
-      - pid_ki_min, pid_ki_max
-      - pid_kd_min, pid_kd_max
-    """
-    xml_rel = str(xml_rel_path or "").lower()
+    """Returns generic PID slider bounds shared across robot XMLs."""
+    _ = xml_rel_path
     bounds = {
         "kp": (0.0, 0.5),
         "ki": (0.0, 0.2),
         "kd": (0.0, 0.1),
     }
-
-    if "hanging" in xml_rel:
-        bounds = {
-            "kp": (0.0, 0.15),
-            "ki": (0.0, 0.05),
-            "kd": (0.0, 0.05),
-        }
-    elif "balanced" in xml_rel:
-        bounds = {
-            "kp": (0.0, 0.25),
-            "ki": (0.0, 0.08),
-            "kd": (0.0, 0.06),
-        }
-    elif "lifting" in xml_rel:
-        bounds = {
-            "kp": (0.0, 0.30),
-            "ki": (0.0, 0.10),
-            "kd": (0.0, 0.08),
-        }
-
-    root = parse_xml_root(xml_rel_path)
-    if root is None:
-        return bounds
-
-    custom_numeric = read_custom_numerics(root)
-    for gain_key in ("kp", "ki", "kd"):
-        lo = custom_numeric.get(f"pid_{gain_key}_min")
-        hi = custom_numeric.get(f"pid_{gain_key}_max")
-        def_lo, def_hi = bounds[gain_key]
-        lo = def_lo if lo is None else float(lo)
-        hi = def_hi if hi is None else float(hi)
-        if hi <= lo:
-            hi = lo + max(1e-6, 0.1 * max(abs(lo), 1.0))
-        bounds[gain_key] = (lo, hi)
 
     return bounds

@@ -1,7 +1,94 @@
 import xml.etree.ElementTree as ET
+from pathlib import Path
 
 import numpy as np
 import scipy.io as sio
+
+
+def _sensor_db_root(data_dir):
+    return Path(data_dir) / "sensors"
+
+
+def list_sensor_model_options(data_dir):
+    """Return discoverable modeled sensor IDs from `data/sensors` recursively.
+
+    IDs are normalized to be human/edit friendly and backward-compatible with
+    the legacy convention:
+    - `sensor_G1_normal.mat` -> `G1_normal`
+    - `tactile/sensor_G1_normal.mat` -> `tactile/G1_normal`
+    """
+    root = _sensor_db_root(data_dir)
+    if not root.exists():
+        return []
+
+    models = []
+    for mat_path in root.rglob("*.mat"):
+        try:
+            rel = mat_path.relative_to(root)
+        except ValueError:
+            continue
+
+        stem = str(rel.stem)
+        if stem.lower().startswith("sensor_"):
+            stem = stem[len("sensor_"):]
+
+        rel_parent = rel.parent
+        if str(rel_parent) == ".":
+            model_id = stem
+        else:
+            model_id = f"{str(rel_parent).replace('\\\\', '/')}/{stem}"
+        models.append(str(model_id))
+
+    return sorted(set(models), key=lambda s: s.lower())
+
+
+def resolve_sensor_model_mat_path(model_name, data_dir):
+    """Resolve a sensor model identifier to a concrete `.mat` path.
+
+    Supports:
+    - Legacy IDs: `G1_normal` -> `data/sensors/sensor_G1_normal.mat`
+    - Grouped IDs: `tactile/G1_normal` -> `data/sensors/tactile/sensor_G1_normal.mat`
+    - Optional `.mat` extension and/or `sensor_` prefix in the provided ID.
+    """
+    model_str = str(model_name or "").strip()
+    if not model_str or model_str.lower() == "ideal":
+        return None
+
+    root = _sensor_db_root(data_dir)
+    if not root.exists():
+        return None
+
+    normalized = model_str.replace("\\", "/").strip("/")
+
+    rel_parent = Path(normalized).parent
+    rel_stem = Path(normalized).stem
+    if rel_stem.lower().startswith("sensor_"):
+        rel_stem = rel_stem[len("sensor_"):]
+
+    if str(rel_parent) == ".":
+        direct_candidates = [
+            root / f"sensor_{rel_stem}.mat",
+            root / f"{rel_stem}.mat",
+        ]
+    else:
+        direct_candidates = [
+            root / rel_parent / f"sensor_{rel_stem}.mat",
+            root / rel_parent / f"{rel_stem}.mat",
+        ]
+
+    for path in direct_candidates:
+        if path.exists():
+            return path
+
+    target_sensor_name = f"sensor_{rel_stem}.mat".lower()
+    target_plain_name = f"{rel_stem}.mat".lower()
+
+    for path in root.rglob("*.mat"):
+        lname = path.name.lower()
+        if lname in {target_sensor_name, target_plain_name}:
+            return path
+
+    return None
 
 
 def available_sensor_names_from_xml(xml_path):
@@ -76,8 +163,8 @@ def sensor_measurement_bounds(active_config, data_dir):
             continue
 
         channel_idx = int(cfg.get("channel", 0))
-        mat_path = data_dir / "sensors" / f"sensor_{model_name}.mat"
-        if not mat_path.exists():
+        mat_path = resolve_sensor_model_mat_path(model_name, data_dir)
+        if mat_path is None or not mat_path.exists():
             continue
 
         try:
@@ -122,8 +209,8 @@ def sensor_force_bounds(active_config, data_dir):
         if model_name.lower() == "ideal":
             continue
 
-        mat_path = data_dir / "sensors" / f"sensor_{model_name}.mat"
-        if not mat_path.exists():
+        mat_path = resolve_sensor_model_mat_path(model_name, data_dir)
+        if mat_path is None or not mat_path.exists():
             continue
 
         try:

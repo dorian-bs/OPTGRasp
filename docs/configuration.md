@@ -4,7 +4,7 @@
 
 ## Scenario Registry
 
-Scenarios are defined in `src/opt_grasp/interactive/scenarios.py` via `ScenarioDefinition`.
+Scenarios are defined in `src/opt_grasp/config/scenarios.py` via `ScenarioDefinition`.
 
 Current built-ins:
 
@@ -26,23 +26,41 @@ Legacy IDs (`bench_lift`, `bench_lift_pos`, `bench_squeeze_hold`, `squeezing`) a
 
 `src/opt_grasp/config/robot_profiles.py` provides:
 
-- XML token-based robot profile resolution
+- XML-content signature-based robot profile resolution
 - Default scenario and camera selection
 - actuator binding inference (`pincer_5d` / generic 5D)
 - sensor token rules and sensor layout inference
 
+### Compatibility report
+
+Each environment load computes a profile compatibility summary from XML content.
+
+- `detected_profile_id`
+- `profile_resolved`
+- `camera_profile`
+- `using_fallback_defaults`
+
+This is surfaced in:
+
+- Runtime console (`[Compatibility] ...`)
+- UI Debug panel (`detected profile`, `camera profile`)
+
 ### Shared camera profiles
 
-Default cameras are now selected through shared camera profiles in `src/opt_grasp/config/robot_profiles.py`.
+Default cameras are selected through shared camera profiles in `src/opt_grasp/config/robot_profiles.py`.
 
-- XML files map to a camera profile key when a scene-specific view is needed
-- Robot profiles map to a default camera profile key otherwise
+- Detected robot profiles map to a default camera profile key
 - A workspace fallback camera profile is used when no mapping is available
 
 ### Add a robot/XML family
 
-1. Add profile metadata (`RobotProfile`) and XML token
-2. Add camera/scenario/profile defaults where needed
+1. Add profile metadata (`RobotProfile`)
+2. Add profile signature tokens used for XML-content matching
+3. Add camera/scenario/profile defaults where needed
+4. Add or tune sensor token rules where naming conventions differ
+5. Validate the compatibility report and Debug panel fields
+
+For a full newcomer checklist, see [New Robot Onboarding](new_robot_onboarding.md).
 3. Extend binding inference if actuator layout differs
 4. Extend sensor token rules if naming conventions differ
 
@@ -94,7 +112,6 @@ Common supported keys:
 
 - Force polarity: `gripper_force_sign`, `gripper_left_sign`, `gripper_right_sign`
 - Topology override: `gripper_topology`
-- PID bound overrides: `pid_kp_min/max`, `pid_ki_min/max`, `pid_kd_min/max`
 - Sensor sign controls:
   - `sensor_force_sign`, `force_sensor_sign`
   - `tactile_force_sign`, `touch_force_sign`

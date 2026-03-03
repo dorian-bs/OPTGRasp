@@ -1,3 +1,18 @@
+"""Scenario registry and runtime trajectory playback helpers.
+
+This module defines reusable benchmark/manual scenarios as time-keyframed
+channel trajectories, plus runtime helpers to:
+- resolve scenario IDs (with backward-compatible aliases),
+- infer robot actuator bindings from XML content,
+- map scenario channels into actuator-space commands,
+- infer force-sensor polarity from XML custom numerics.
+
+Primary runtime flow:
+1) UI/runtime selects a `scenario_id`.
+2) `ScenarioPlayer.configure` resolves scenario + binding for current XML.
+3) `ScenarioPlayer.sample` interpolates commands for simulation time `t`.
+"""
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -16,6 +31,13 @@ from opt_grasp.utils.xml_config import parse_xml_root, read_custom_numerics
 
 @dataclass(frozen=True)
 class ScenarioDefinition:
+    """Immutable scenario payload used by runtime interpolation.
+
+    A scenario is represented as channel-wise keyframes where:
+    - `times` is a monotonic time vector in seconds,
+    - `values` has shape `(len(times), len(channels))`,
+    - optional target-force arrays are used by force-control overlays.
+    """
     scenario_id: str
     label: str
     channels: Sequence[str]
@@ -28,6 +50,7 @@ class ScenarioDefinition:
 
 @dataclass(frozen=True)
 class RobotBinding:
+    """Maps semantic scenario channels to actuator indices for a robot XML."""
     binding_id: str
     channel_to_index: Dict[str, int]
 
@@ -190,6 +213,7 @@ _LEGACY_SCENARIO_ALIASES: Dict[str, str] = {
 
 
 def _resolve_scenario_id(scenario_id: str) -> str:
+    """Normalizes a scenario ID and falls back to `manual_hold` when unknown."""
     raw_id = str(scenario_id or "").strip()
     normalized = _LEGACY_SCENARIO_ALIASES.get(raw_id, raw_id)
     if normalized in SCENARIO_REGISTRY:
@@ -212,22 +236,30 @@ ROBOT_BINDINGS: Dict[str, RobotBinding] = {
 
 
 def get_scenario(scenario_id: str) -> ScenarioDefinition:
+    """Returns a scenario definition after alias normalization."""
     return SCENARIO_REGISTRY[_resolve_scenario_id(scenario_id)]
 
 
 def list_scenario_ids() -> List[str]:
+    """Lists canonical scenario IDs in registry order."""
     return list(SCENARIO_REGISTRY.keys())
 
 
 def list_scenario_labels() -> List[str]:
+    """Lists user-facing scenario labels in registry order."""
     return [SCENARIO_REGISTRY[s_id].label for s_id in list_scenario_ids()]
 
 
 def scenario_id_to_label(scenario_id: str) -> str:
+    """Converts a scenario ID (or alias) to its display label."""
     return get_scenario(scenario_id).label
 
 
 def scenario_label_to_id(label: str) -> str:
+    """Converts a display label back to a scenario ID.
+
+    Unknown labels fall back to `manual_hold`.
+    """
     for s_id, scenario in SCENARIO_REGISTRY.items():
         if scenario.label == label:
             return s_id
@@ -235,14 +267,20 @@ def scenario_label_to_id(label: str) -> str:
 
 
 def default_scenario_for_xml(xml_rel_path: str) -> str:
+    """Returns profile-driven default scenario for an XML path."""
     return profile_default_scenario_for_xml(xml_rel_path)
 
 
 def default_camera_for_xml(xml_rel_path: str) -> Dict[str, object]:
+    """Returns profile-driven default camera parameters for an XML path."""
     return profile_default_camera_for_xml(xml_rel_path)
 
 
 def infer_robot_binding(xml_rel_path: str, nu: int) -> Optional[RobotBinding]:
+    """Infers actuator binding from XML/profile metadata and actuator count.
+
+    Returns `None` when no supported binding can be inferred.
+    """
     spec = infer_binding_spec(xml_rel_path=xml_rel_path, nu=nu)
     if spec is not None:
         return RobotBinding(
@@ -360,6 +398,13 @@ def infer_sensor_force_signs(
 
 
 class ScenarioPlayer:
+    """Interpolates scenario trajectories into actuator command vectors.
+
+    The player is configured per XML/actuator layout and then sampled each tick.
+    It also derives middle-finger commands on 3-finger bindings from left/right
+    channels when the selected scenario only defines two fingers.
+    """
+
     def __init__(self):
         self.scenario_id = "manual_hold"
         self.scenario: ScenarioDefinition = SCENARIO_REGISTRY["manual_hold"]
@@ -367,22 +412,48 @@ class ScenarioPlayer:
         self.nu: int = 0
 
     def configure(self, scenario_id: str, xml_rel_path: str, nu: int):
+        """Loads scenario + binding context for the active robot configuration."""
         self.scenario_id = _resolve_scenario_id(scenario_id)
         self.scenario = SCENARIO_REGISTRY[self.scenario_id]
         self.binding = infer_robot_binding(xml_rel_path=xml_rel_path, nu=nu)
         self.nu = int(nu)
 
     def sample(self, t: float) -> np.ndarray:
+        """Samples interpolated actuator targets at time `t` (seconds)."""
         action = np.zeros(max(0, self.nu), dtype=np.float64)
         if self.binding is None or self.nu <= 0:
             return action
 
+        channel_values: Dict[str, float] = {}
         for col_idx, channel in enumerate(self.scenario.channels):
+            channel_values[str(channel)] = float(np.interp(t, self.scenario.times, self.scenario.values[:, col_idx]))
+
+        if "middle_j1" in self.binding.channel_to_index and "middle_j1" not in channel_values:
+            left = channel_values.get("left_j1")
+            right = channel_values.get("right_j1")
+            if left is not None and right is not None:
+                channel_values["middle_j1"] = 0.5 * (left + right)
+            elif left is not None:
+                channel_values["middle_j1"] = float(left)
+            elif right is not None:
+                channel_values["middle_j1"] = float(right)
+
+        if "middle_j2" in self.binding.channel_to_index and "middle_j2" not in channel_values:
+            left = channel_values.get("left_j2")
+            right = channel_values.get("right_j2")
+            if left is not None and right is not None:
+                channel_values["middle_j2"] = 0.5 * (left + right)
+            elif left is not None:
+                channel_values["middle_j2"] = float(left)
+            elif right is not None:
+                channel_values["middle_j2"] = float(right)
+
+        for channel, channel_value in channel_values.items():
             if channel not in self.binding.channel_to_index:
                 continue
             act_idx = int(self.binding.channel_to_index[channel])
             if act_idx < 0 or act_idx >= self.nu:
                 continue
-            action[act_idx] = float(np.interp(t, self.scenario.times, self.scenario.values[:, col_idx]))
+            action[act_idx] = float(channel_value)
 
         return action

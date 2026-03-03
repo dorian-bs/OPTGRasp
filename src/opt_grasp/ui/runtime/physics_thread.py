@@ -1,3 +1,16 @@
+"""Physics runtime thread for MuJoCo simulation.
+
+This module hosts `PhysicsThread`, the background loop that keeps simulation,
+control, sensing, and rendering in sync with UI state.
+
+High-level responsibilities:
+- Build/reset the environment from the selected robot XML.
+- Detect actuator/sensor layout and infer robot profile compatibility.
+- Run control updates (PID or MPC) and merge them with scenario actions.
+- Step MuJoCo at fixed simulation dt and publish frames/telemetry for UI.
+- Expose runtime diagnostics in `state.debug_info` for user-facing debugging.
+"""
+
 import time
 import threading
 import numpy as np
@@ -10,19 +23,19 @@ from opt_grasp.config.settings import DATA_DIR
 from opt_grasp.utils.xml_generator import generate_active_xml
 from opt_grasp.envs.pinch_env import PinchTaskEnv
 from opt_grasp.control.controllers import PIDController, RobustGraspMPC
-from opt_grasp.interactive.scenarios import (
+from opt_grasp.config.scenarios import (
     ScenarioPlayer,
     default_camera_for_xml,
     infer_gripper_force_sign,
     infer_sensor_force_signs,
 )
-from opt_grasp.config.robot_profiles import infer_sensor_layout
+from opt_grasp.config.robot_profiles import infer_sensor_layout, profile_detection_report
 from opt_grasp.control.topology import (
     BilateralTopology,
     SingleActuatorTopology,
     infer_gripper_topology,
 )
-from opt_grasp.interactive.runtime.sensor_utils import (
+from opt_grasp.ui.runtime.sensor_utils import (
     available_sensor_names_from_xml,
     compute_side_torque_mean,
     obs_scalar,
@@ -31,12 +44,24 @@ from opt_grasp.interactive.runtime.sensor_utils import (
     sensor_measurement_bounds,
     torque_scalar,
 )
-from opt_grasp.interactive.runtime.control_utils import (
+from opt_grasp.ui.runtime.control_utils import (
     distribute_side_command,
     normalize_pair,
 )
 
 class PhysicsThread(threading.Thread):
+    """Owns the real-time runtime loop used by the UI.
+
+    Why compatibility metadata is stored here:
+    - `init_env()` evaluates the selected XML with `profile_detection_report`.
+    - The result is cached in `self.compatibility_info` for this runtime session.
+    - A small subset is mirrored to `state.debug_info` each control tick so the
+        Debug panel can display profile/fallback status immediately.
+
+    This avoids repeated XML/profile parsing in UI code and keeps diagnostics
+    tied to the exact environment instance currently running.
+    """
+
     def __init__(self, state):
         super().__init__(daemon=True)
         self.state = state
@@ -79,6 +104,9 @@ class PhysicsThread(threading.Thread):
         self.tactile_force_sign = 1.0
         self.sensor_force_signs = {}
         self.sensor_layout = infer_sensor_layout("", [])
+        # Snapshot of how the current XML was interpreted by profile detection.
+        # This is refreshed on each env load/reset in `init_env`.
+        self.compatibility_info = {}
         self._last_xml_rel_path = None
         self._paused_last_render_ts = 0.0
         self._paused_last_camera_sig = None
@@ -197,10 +225,27 @@ class PhysicsThread(threading.Thread):
             return float(grip_cmd)
 
         idx = int(idx)
+
+        try:
+            ctrl_limited = bool(int(self.env.model.actuator_ctrllimited[idx]))
+        except (AttributeError, TypeError, ValueError, IndexError):
+            ctrl_limited = None
+
         try:
             ctrlrange = np.array(self.env.model.actuator_ctrlrange[idx], dtype=np.float64)
             cmin, cmax = float(ctrlrange[0]), float(ctrlrange[1])
         except (AttributeError, TypeError, ValueError, IndexError):
+            return float(grip_cmd)
+
+        if ctrl_limited is False:
+            return float(grip_cmd)
+
+        if not np.isfinite(cmin) or not np.isfinite(cmax):
+            return float(grip_cmd)
+
+        if abs(cmax - cmin) <= 1e-12:
+            if ctrl_limited is True:
+                return float(cmin)
             return float(grip_cmd)
 
         with self.state.lock:
@@ -283,13 +328,27 @@ class PhysicsThread(threading.Thread):
         has_include = self._xml_has_include(xml_path)
         available_sensors = self._available_sensor_names_from_xml(xml_path)
         self.sensor_layout = infer_sensor_layout(xml_rel_path, sorted(available_sensors))
+        with self.state.lock:
+            sensor_overrides = dict(getattr(self.state, "sensor_model_overrides", {}) or {})
 
         active_config = {k: v for k, v in self.test_config.items() if k in available_sensors}
-        xml_rel_lower = str(xml_rel_path).lower()
-        if "mujoco_menagerie/robotiq_2f85_v4" in xml_rel_lower:
-            for tactile_key in ("tactile_left_tip", "tactile_right_tip"):
-                if tactile_key in active_config:
-                    active_config[tactile_key] = {"model": "ideal"}
+
+        for sensor_name, raw_cfg in sensor_overrides.items():
+            if sensor_name not in available_sensors or not isinstance(raw_cfg, dict):
+                continue
+
+            model_name = str(raw_cfg.get("model", "") or "").strip()
+            if not model_name:
+                continue
+            try:
+                channel_idx = int(raw_cfg.get("channel", 0))
+            except (TypeError, ValueError):
+                channel_idx = 0
+
+            active_config[str(sensor_name)] = {
+                "model": model_name,
+                "channel": max(0, channel_idx),
+            }
 
         for sensor_name in self.sensor_layout.torque_channels:
             if sensor_name not in active_config:
@@ -309,6 +368,10 @@ class PhysicsThread(threading.Thread):
         return has_include, active_config
 
     def _apply_sensor_state_buffers(self, active_config):
+        tactile_channels = sorted([
+            s for s in self.active_sensor_names
+            if ("tactile" in str(s).lower() or "touch" in str(s).lower())
+        ])
         torque_channels = sorted([
             s for s in self.active_sensor_names
             if s in set(self.sensor_layout.torque_channels)
@@ -320,6 +383,15 @@ class PhysicsThread(threading.Thread):
         with self.state.lock:
             for deque_buf in self.state.plot_data.values():
                 deque_buf.clear()
+
+            self.state.tactile_channels = tactile_channels
+            if history_maxlen is None:
+                self.state.tactile_data = {k: collections.deque(maxlen=None) for k in tactile_channels}
+            else:
+                self.state.tactile_data = {
+                    k: collections.deque([0.0] * history_maxlen, maxlen=history_maxlen)
+                    for k in tactile_channels
+                }
 
             self.state.torque_channels = torque_channels
             if history_maxlen is None:
@@ -418,6 +490,12 @@ class PhysicsThread(threading.Thread):
         self._active_scenario_id = self.scenario_player.scenario_id
 
     def init_env(self):
+        """Build or rebuild the active environment from current UI state.
+
+        This method is called on startup and on reset. It refreshes sensor/
+        actuator mappings, scenario setup, renderer, camera defaults, and the
+        compatibility snapshot used by runtime debug output.
+        """
         with self.state.lock:
             xml_rel_path = self.state.xml_file
             render_w = self.state.render_w
@@ -427,6 +505,15 @@ class PhysicsThread(threading.Thread):
             preserve_camera_on_reset = bool(getattr(self.state, "preserve_camera_on_reset", False))
             
         print(f"[Physics] Loading env: {xml_rel_path}")
+        # Compute a per-XML compatibility summary used for both logs and UI debug.
+        self.compatibility_info = profile_detection_report(xml_rel_path)
+        print(
+            "[Compatibility] "
+            f"profile={self.compatibility_info.get('detected_profile_id') or 'none'} "
+            f"resolved={self.compatibility_info.get('profile_resolved')} "
+            f"camera={self.compatibility_info.get('camera_profile')} "
+            f"fallback_defaults={self.compatibility_info.get('using_fallback_defaults')}"
+        )
         xml_path = f'{ASSETS_DIR}/{xml_rel_path}'
         has_include, active_config = self._build_active_sensor_config(xml_rel_path, xml_path)
         self._apply_sensor_state_buffers(active_config)
@@ -444,6 +531,7 @@ class PhysicsThread(threading.Thread):
         self._post_reset_warmup_remaining = int(max(1, round(self.post_reset_warmup_s * self.control_rate)))
 
     def init_controllers(self):
+        """Instantiate left/right controllers from the current UI configuration."""
         with self.state.lock:
             t_type = self.state.controller_type
             limit = self.state.out_limit
@@ -466,9 +554,17 @@ class PhysicsThread(threading.Thread):
             self.ctrl_right.L_f, self.ctrl_right.L_d = lf, ld
 
     def sync_controller_params(self):
+        """Push live UI parameters into controllers and return a control config.
+
+        Returns a dict consumed by the main loop so downstream helpers work from
+        one consistent snapshot of control targets and topology gains.
+        """
         with self.state.lock:
             ctrl_type = self.state.controller_type
             control_mode = getattr(self.state, "control_mode", "Force")
+            force_command_mode = str(getattr(self.state, "force_command_mode", "Closed-loop") or "Closed-loop")
+            if force_command_mode not in {"Closed-loop", "Direct"}:
+                force_command_mode = "Closed-loop"
             target = self.state.target_force
             pos_target = getattr(self.state, "position_target", 0.0)
             pos_target_left = float(getattr(self.state, "position_target_left", pos_target))
@@ -499,6 +595,7 @@ class PhysicsThread(threading.Thread):
                 "target_force": target,
                 "control_type": ctrl_type,
                 "control_mode": control_mode,
+                "force_command_mode": force_command_mode,
                 "position_target": pos_target,
                 "position_target_left": pos_target_left,
                 "position_target_right": pos_target_right,
@@ -836,6 +933,7 @@ class PhysicsThread(threading.Thread):
         target = control_cfg["target_force"]
         ctrl_type = control_cfg["control_type"]
         control_mode = control_cfg["control_mode"]
+        force_command_mode = str(control_cfg.get("force_command_mode", "Closed-loop") or "Closed-loop")
         position_target = control_cfg["position_target"]
         position_target_left = control_cfg.get("position_target_left", position_target)
         position_target_right = control_cfg.get("position_target_right", position_target)
@@ -849,15 +947,20 @@ class PhysicsThread(threading.Thread):
                 u_l = float(self.gripper_force_sign * float(position_target))
                 u_r = float(self.gripper_force_sign * float(position_target))
         else:
-            if ctrl_type == "PID":
-                u_l = self.ctrl_left.update(f_l, 1.0 / self.control_rate, target)
-                u_r = self.ctrl_right.update(f_r, 1.0 / self.control_rate, target)
+            if force_command_mode == "Direct":
+                direct_cmd = float(self.gripper_force_sign * float(target))
+                u_l = direct_cmd
+                u_r = direct_cmd
             else:
-                horizon_targets = [target] * getattr(self.ctrl_left, "N", 4)
-                u_l = self.ctrl_left.update(f_l, 1.0 / self.control_rate, target_force=horizon_targets)
-                u_r = self.ctrl_right.update(f_r, 1.0 / self.control_rate, target_force=horizon_targets)
-            u_l = float(self.gripper_force_sign * float(u_l))
-            u_r = float(self.gripper_force_sign * float(u_r))
+                if ctrl_type == "PID":
+                    u_l = self.ctrl_left.update(f_l, 1.0 / self.control_rate, target)
+                    u_r = self.ctrl_right.update(f_r, 1.0 / self.control_rate, target)
+                else:
+                    horizon_targets = [target] * getattr(self.ctrl_left, "N", 4)
+                    u_l = self.ctrl_left.update(f_l, 1.0 / self.control_rate, target_force=horizon_targets)
+                    u_r = self.ctrl_right.update(f_r, 1.0 / self.control_rate, target_force=horizon_targets)
+                u_l = float(self.gripper_force_sign * float(u_l))
+                u_r = float(self.gripper_force_sign * float(u_r))
         return float(u_l), float(u_r)
 
     def _neutralize_force_mode_gripper_action(self, action, control_mode):
@@ -946,8 +1049,15 @@ class PhysicsThread(threading.Thread):
         return joint_offset_named
 
     def _append_plot_and_debug(self, obs, target, smart_force, adc_l, adc_r, f_l, f_r, u_l, u_r, control_cfg, joint_offset_named):
+        """Append runtime traces and publish a UI-consumable debug snapshot.
+
+        Compatibility keys included here are displayed in the Debug panel to help
+        users understand whether a robot XML matched a known profile or used
+        generic fallback defaults.
+        """
         ctrl_type = control_cfg["control_type"]
         control_mode = control_cfg["control_mode"]
+        force_command_mode = str(control_cfg.get("force_command_mode", "Closed-loop") or "Closed-loop")
         position_target = control_cfg["position_target"]
 
         with self.state.lock:
@@ -956,6 +1066,10 @@ class PhysicsThread(threading.Thread):
             self.state.plot_data["meas_force"].append(smart_force)
             self.state.plot_data["adc_left"].append(adc_l)
             self.state.plot_data["adc_right"].append(adc_r)
+
+            for channel in self.state.tactile_channels:
+                val = self._obs_scalar(obs, channel)
+                self.state.tactile_data[channel].append(float(0.0 if val is None else val))
 
             trq_l = self._compute_side_torque_mean(obs, self.sensor_layout.torque_left)
             trq_r = self._compute_side_torque_mean(obs, self.sensor_layout.torque_right)
@@ -974,6 +1088,7 @@ class PhysicsThread(threading.Thread):
 
             self.state.debug_info = {
                 "mode": str(control_mode),
+                "force_command_mode": str(force_command_mode),
                 "controller": str(ctrl_type),
                 "target_force": float(target),
                 "smart_force": float(smart_force),
@@ -995,6 +1110,11 @@ class PhysicsThread(threading.Thread):
                 "scenario_id": str(self._active_scenario_id),
                 "active_torque_channels": list(self.state.torque_channels),
                 "joint_offsets": joint_offset_named,
+                # Compatibility summary (from `profile_detection_report` in init_env).
+                "compat_profile": str(self.compatibility_info.get("detected_profile_id") or "none"),
+                "compat_profile_resolved": bool(self.compatibility_info.get("profile_resolved", False)),
+                "compat_camera_profile": str(self.compatibility_info.get("camera_profile") or "workspace_default"),
+                "compat_fallback_defaults": bool(self.compatibility_info.get("using_fallback_defaults", True)),
             }
 
             self.state.plot_data["ctrl_error"].append(self.ctrl_left.last_error)
@@ -1004,6 +1124,15 @@ class PhysicsThread(threading.Thread):
             self.state.plot_data["ctrl_d"].append(self.ctrl_left.last_d)
 
     def run(self):
+        """Execute the perpetual physics/control/render loop.
+
+        Loop order per tick:
+        1) Handle reset/controller changes and pause mode.
+        2) Sample observations and compute force estimates.
+        3) Build action from scenario + controller/topology overrides.
+        4) Step simulation for `control_steps`, render a frame, publish traces.
+        5) Auto-pause when scripted scenarios complete and settle.
+        """
         self._wait_for_xml_selection()
             
         self.init_env()

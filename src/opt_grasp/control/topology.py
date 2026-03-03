@@ -96,9 +96,8 @@ def infer_gripper_topology(
         )
 
     if mode_override != "single":
-        pincer_path = "pincer" in str(xml_rel_path).lower()
         active = [idx for idx in range(nu) if idx not in excluded]
-        if pincer_path and len(active) >= 4:
+        if len(active) >= 4:
             ordered = active[:4]
             left_sign, right_sign = _default_side_signs(xml_rel_path)
             return BilateralTopology(

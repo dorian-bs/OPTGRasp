@@ -61,11 +61,11 @@ CI (`.github/workflows/sanity.yml`) runs equivalent compile checks and focused t
 
 Use these entry points when onboarding or debugging interactive behavior:
 
-- Runtime loop orchestration: `src/opt_grasp/interactive/runtime/physics_thread.py`
+- Runtime loop orchestration: `src/opt_grasp/ui/runtime/physics_thread.py`
 	- `run`: high-level simulation/control loop
 	- `init_env`: environment setup orchestration
 	- helper groups: sensor config, action composition, paused-frame refresh, plot/debug publishing
-- UI orchestration: `src/opt_grasp/interactive/ui/manager.py`
+- UI orchestration: `src/opt_grasp/ui/ui/manager.py`
 	- `build`: theme/texture/dashboard setup orchestration
 	- `run`: DearPyGui render + plot refresh loop
 	- helper groups: XML actuator controls, camera interaction, responsive layout, debug panel updates

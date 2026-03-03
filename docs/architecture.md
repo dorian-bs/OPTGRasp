@@ -11,7 +11,7 @@
 
 ## Core Module Map
 
-### Runtime (`src/opt_grasp/interactive/runtime/`)
+### Runtime (`src/opt_grasp/ui/runtime/`)
 
 - `shared_state.py`: thread-safe runtime contract + controller profile save/load
 - `physics_thread.py`: simulation stepping + controller update orchestration
@@ -28,7 +28,7 @@
 	- paused-frame refresh and scenario sync,
 	- plot/debug buffer publishing.
 
-### UI (`src/opt_grasp/interactive/ui/`)
+### UI (`src/opt_grasp/ui/ui/`)
 
 - `manager.py`: dashboard composition and event wiring
 - `callbacks.py`: UI callbacks and parameter update handlers

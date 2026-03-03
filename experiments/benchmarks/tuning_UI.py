@@ -1,14 +1,10 @@
 import os
-from opt_grasp.interactive.runtime.shared_state import SharedState
-from opt_grasp.interactive.runtime.physics_thread import PhysicsThread
-from opt_grasp.interactive.ui.manager import UIManager
-from opt_grasp.interactive.scenarios import default_scenario_for_xml
-from opt_grasp.control.actuator_limits import infer_lift_target_bounds, infer_pid_gain_bounds
+from opt_grasp.ui.runtime.shared_state import SharedState
+from opt_grasp.ui.runtime.physics_thread import PhysicsThread
+from opt_grasp.ui.ui_manager import UIManager
+from opt_grasp.config.scenarios import default_scenario_for_xml
+from opt_grasp.control.actuator_limits import infer_lift_target_bounds
 from opt_grasp.config.settings import ASSETS_DIR
-
-XML_PROFILE_MAP = {
-    "pincer/pincer_balanced.xml": "pincer_balanced_diagnostics.json",
-}
 
 
 def discover_xmls():
@@ -26,18 +22,9 @@ def discover_xmls():
                     continue
                 xmls.append(rel_path)
 
-    # Sort with preferred pincer models on top if present
+    # Keep a deterministic order for stable UI selection.
     xmls.sort()
-    preferred = [
-        "pincer/pincer_hanging.xml",
-        "pincer/pincer_balanced.xml",
-        "pincer/pincer_lifting.xml",
-    ]
-    for candidate in reversed(preferred):
-        if candidate in xmls:
-            xmls.insert(0, xmls.pop(xmls.index(candidate)))
-
-    return xmls if xmls else ["pincer/pincer_lifting.xml"]
+    return xmls
 
 
 def main():
@@ -53,6 +40,8 @@ def main():
 
     # Grab available MuJoCo files
     available_xmls = discover_xmls()
+    if not available_xmls:
+        raise RuntimeError(f"No XML files found under assets directory: {ASSETS_DIR}")
     last_xml = SharedState.get_last_used_xml()
     if isinstance(last_xml, str) and last_xml in available_xmls:
         state.xml_file = last_xml
@@ -60,19 +49,7 @@ def main():
         state.xml_file = available_xmls[0]
     state.set_last_used_xml(state.xml_file)
     state.lift_target_min, state.lift_target_max = infer_lift_target_bounds(state.xml_file)
-    pid_bounds = infer_pid_gain_bounds(state.xml_file)
-    state.pid_kp_min, state.pid_kp_max = pid_bounds["kp"]
-    state.pid_ki_min, state.pid_ki_max = pid_bounds["ki"]
-    state.pid_kd_min, state.pid_kd_max = pid_bounds["kd"]
     state.scenario_id = default_scenario_for_xml(state.xml_file)
-
-    # Optional XML-specific controller profile auto-load for reproducible test presets
-    try:
-        xml_profile = XML_PROFILE_MAP.get(state.xml_file)
-        if xml_profile and xml_profile in SharedState.get_saved_configs():
-            state.load_controller(xml_profile)
-    except Exception:
-        pass
 
     # Startup behavior for each new UI session:
     # keep loaded PID/MPC parameters, but always begin from neutral command state.

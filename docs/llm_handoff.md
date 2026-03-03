@@ -10,8 +10,8 @@ Purpose: fast context transfer between AI/chat windows and faster issue resoluti
 - Pytest discovery is intentionally scoped to `tests/` via `pyproject.toml` (`[tool.pytest.ini_options] testpaths = ["tests"]`).
 - Archive/vendor trees under `workspace/` are not part of default quality gates.
 - Keep UI and runtime changes surgical in:
-  - `src/opt_grasp/interactive/ui/manager.py`
-  - `src/opt_grasp/interactive/runtime/physics_thread.py`
+  - `src/opt_grasp/ui/ui/manager.py`
+  - `src/opt_grasp/ui/runtime/physics_thread.py`
 
 ## Critical Runtime Behavior (Do Not Regress)
 
@@ -56,7 +56,7 @@ Run from repository root:
 
 ```bash
 python -m pytest
-python -m py_compile src/opt_grasp/interactive/runtime/physics_thread.py src/opt_grasp/interactive/ui/manager.py
+python -m py_compile src/opt_grasp/ui/runtime/physics_thread.py src/opt_grasp/ui/ui/manager.py
 ```
 
 If only scenario/runtime touched, minimum gate:

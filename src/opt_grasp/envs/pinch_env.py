@@ -3,6 +3,7 @@ import numpy as np
 from pathlib import Path
 from opt_grasp.config.settings import DATA_DIR
 from opt_grasp.sensors.models import IdealSensor, ModeledDataSensor
+from opt_grasp.ui.runtime.sensor_utils import resolve_sensor_model_mat_path
 
 class PinchTaskEnv:
     def __init__(self, xml_string, sensor_config, xml_path=None):
@@ -36,11 +37,11 @@ class PinchTaskEnv:
                 self.sensor_processors[s_name] = IdealSensor()
                 
             else:
-                # Dynamically construct the file path based on the input!
-                mat_path = DATA_DIR / 'sensors' / f"sensor_{s_type}.mat"
+                # Resolve model ID against recursive sensor database.
+                mat_path = resolve_sensor_model_mat_path(s_type, DATA_DIR)
                 
                 # A quick safety check to ensure the file actually exists
-                if not Path(mat_path).exists():
+                if mat_path is None or not Path(mat_path).exists():
                     raise FileNotFoundError(f"Missing data file: {mat_path}. Please add it to workspace/data/.")
                 
                 self.sensor_processors[s_name] = ModeledDataSensor(str(mat_path), channel_idx=channel)
