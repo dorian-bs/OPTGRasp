@@ -1,11 +1,11 @@
 # Controllers
 
-**Navigation:** [Project README](../../README.md) · [Quickstart](../getting-started/quickstart.md) · [Architecture](../runtime/architecture.md) · [Configuration](../configuration/configuration.md)
+**Navigation:** [Project README](../README.md) · [Quickstart](../getting-started/quickstart.md) · [Architecture](../runtime/architecture.md) · [Configuration](../configuration/configuration.md)
 
 ## Implementations
 
-- PID: `PIDController` in `src/opt_grasp/control/controllers.py`
-- MPC: `RobustGraspMPC` in `src/opt_grasp/control/controllers.py`
+- PID: `PIDController` in `src/robot_grasp/control/controllers.py`
+- MPC: `RobustGraspMPC` in `src/robot_grasp/control/controllers.py`
 
 ## PID Behavior
 
@@ -49,8 +49,8 @@ Scenario coupling:
 
 When modifying controller behavior:
 
-1. Update `src/opt_grasp/control/controllers.py`.
+1. Update `src/robot_grasp/control/controllers.py`.
 2. Update `SharedState` load/save defaults for new/changed fields.
-3. Update UI controls in `src/opt_grasp/ui/ui_manager.py` if required.
+3. Update UI controls in `src/robot_grasp/ui/ui_manager.py` if required.
 4. Run focused tests for persistence and profile compatibility.
 5. Update this file and `../configuration/configuration.md` for schema-level changes.

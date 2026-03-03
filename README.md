@@ -35,6 +35,27 @@ flowchart TD
 	R --> RM[docs/process/roadmap.md]
 ```
 
+### Documentation Tree
+
+```text
+OPT/
+├── README.md
+└── docs/
+	├── getting-started/
+	│   └── quickstart.md
+	├── runtime/
+	│   └── architecture.md
+	├── control/
+	│   └── controllers.md
+	├── configuration/
+	│   ├── configuration.md
+	│   └── new_robot_onboarding.md
+	└── process/
+		├── docs_maintenance.md
+		├── llm_handoff.md
+		└── roadmap.md
+```
+
 ## What OPT provides
 
 - Sensor modeling from empirical tactile/torque datasets
@@ -43,7 +64,7 @@ flowchart TD
 - PID and robust nonlinear MPC controllers
 - Repeatable benchmark/validation scripts
 
-Core package code is in `src/opt_grasp`; executable scripts are in `experiments`.
+Core package code is in `src/robot_grasp`; executable scripts are in `run`.
 
 ## Quick Start
 
@@ -54,7 +75,7 @@ python -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 pip install -e .
-python experiments/benchmarks/tuning_ui.py
+python run/benchmarks/run_ui.py
 ```
 
 If viewer/OpenGL is unstable, use `mjpython` for interactive scripts.
@@ -64,30 +85,31 @@ If viewer/OpenGL is unstable, use `mjpython` for interactive scripts.
 ### Interactive tuner
 
 ```bash
-python experiments/benchmarks/tuning_ui.py
+python run/benchmarks/run_ui.py
 ```
 
 ### Validation scripts
 
 ```bash
-python experiments/validation/ramp_sensor_validation.py
-python experiments/validation/empirical_sensor_validation.py
-python experiments/validation/compare_reg_method.py
+python run/validation/ramp_sensor_validation.py
+python run/validation/empirical_sensor_validation.py
+python run/validation/compare_reg_method.py
 ```
 
 ### Local checks
 
 ```bash
-bash scripts/check_sanity.sh
+bash src/scripts/check_sanity.sh
 python -m pytest
 ```
 
 ## Repository Layout
 
-- `src/opt_grasp/` — package source
-- `experiments/` — benchmark + validation entry scripts
-- `tests/` — regression tests
-- `workspace/assets/` — MuJoCo XML assets
-- `workspace/data/` — sensor/model datasets
-- `workspace/plots/` — generated outputs
-- `workspace/zarchival/` — legacy archive material
+- `src/robot_grasp/` — package source
+- `src/scripts/` — project utility scripts
+- `src/tests/` — regression tests
+- `run/` — benchmark + validation entry scripts
+- `data/assets/` — MuJoCo XML assets
+- `data/sensor_models/sensor_data/` — sensor/model datasets
+- `data/plots/` — generated outputs
+- `data/zarchival/` — legacy archive material

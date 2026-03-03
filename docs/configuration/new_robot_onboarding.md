@@ -1,12 +1,12 @@
 # New Robot Onboarding
 
-**Navigation:** [Project README](../../README.md) · [Quickstart](../getting-started/quickstart.md) · [Architecture](../runtime/architecture.md) · [Configuration](configuration.md)
+**Navigation:** [Project README](../README.md) · [Quickstart](../getting-started/quickstart.md) · [Architecture](../runtime/architecture.md) · [Configuration](configuration.md)
 
 This guide covers how to bring a new robot XML into OPT quickly and safely.
 
 ## Automatic Behavior on First Load
 
-When a new XML is selected in `experiments/benchmarks/tuning_ui.py`, runtime attempts automatic inference for:
+When a new XML is selected in `run/benchmarks/run_ui.py`, runtime attempts automatic inference for:
 
 - profile match from XML content,
 - scenario/camera defaults,
@@ -32,7 +32,7 @@ Good naming often avoids any Python changes.
 
 ### Step 2: Add a profile for deterministic defaults
 
-Edit `src/opt_grasp/config/robot_profiles.py`:
+Edit `src/robot_grasp/config/robot_profiles.py`:
 
 1. add `RobotProfile` metadata,
 2. add XML signature tokens,

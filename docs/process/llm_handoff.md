@@ -1,6 +1,6 @@
 # LLM Handoff
 
-**Navigation:** [Project README](../../README.md) · [Quickstart](../getting-started/quickstart.md) · [Architecture](../runtime/architecture.md) · [Controllers](../control/controllers.md) · [Configuration](../configuration/configuration.md) · [Docs Maintenance](docs_maintenance.md)
+**Navigation:** [Project README](../README.md) · [Quickstart](../getting-started/quickstart.md) · [Architecture](../runtime/architecture.md) · [Controllers](../control/controllers.md) · [Configuration](../configuration/configuration.md) · [Docs Maintenance](docs_maintenance.md)
 
 This file is the lightweight handoff contract for AI-assisted edits across sessions/windows.
 
@@ -16,10 +16,10 @@ Use this format when passing work to another window/agent:
 ## Minimum Validation by Area
 
 - Runtime/UI edits:
-  - `bash scripts/check_sanity.sh`
-  - `python -m pytest tests/test_physics_thread_gripper_mapping.py tests/test_shared_state_controller_io.py`
+  - `bash src/scripts/check_sanity.sh`
+  - `python -m pytest src/tests/test_physics_thread_gripper_mapping.py src/tests/test_shared_state_controller_io.py`
 - Configuration/profile schema edits:
-  - `python -m pytest tests/test_robot_profile_defaults.py tests/test_shared_state_controller_io.py`
+  - `python -m pytest src/tests/test_robot_profile_defaults.py src/tests/test_shared_state_controller_io.py`
 
 ## Notes
 

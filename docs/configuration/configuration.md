@@ -1,10 +1,10 @@
 # Configuration
 
-**Navigation:** [Project README](../../README.md) · [Quickstart](../getting-started/quickstart.md) · [Architecture](../runtime/architecture.md) · [Controllers](../control/controllers.md) · [New Robot Onboarding](new_robot_onboarding.md)
+**Navigation:** [Project README](../README.md) · [Quickstart](../getting-started/quickstart.md) · [Architecture](../runtime/architecture.md) · [Controllers](../control/controllers.md) · [New Robot Onboarding](new_robot_onboarding.md)
 
 ## Scenario Configuration
 
-Scenario definitions live in `src/opt_grasp/config/scenarios.py` as `ScenarioDefinition` entries.
+Scenario definitions live in `src/robot_grasp/config/scenarios.py` as `ScenarioDefinition` entries.
 
 Canonical scenarios:
 
@@ -20,11 +20,11 @@ To add a scenario:
 1. Define time/keyframe channels.
 2. Add a new entry in `SCENARIO_REGISTRY`.
 3. Add optional force-target and default camera metadata.
-4. Validate behavior through `experiments/benchmarks/tuning_ui.py`.
+4. Validate behavior through `run/benchmarks/run_ui.py`.
 
 ## Robot Profiles and XML Matching
 
-`src/opt_grasp/config/robot_profiles.py` controls:
+`src/robot_grasp/config/robot_profiles.py` controls:
 
 - XML signature-based profile resolution,
 - default camera + scenario selection,
@@ -45,17 +45,17 @@ To add support for a new robot family:
 
 Profile files:
 
-- `src/opt_grasp/config/controller/*.json`
+- `src/robot_grasp/config/controller/*.json`
 
 Setup recipe files:
 
-- `src/opt_grasp/config/controller/setup_recipes/*.json`
+- `src/robot_grasp/config/controller/setup_recipes/*.json`
 
 Last-used sidecar metadata:
 
-- `src/opt_grasp/config/controller/.last_profile.json`
-- `src/opt_grasp/config/controller/.last_xml.json`
-- `src/opt_grasp/config/controller/setup_recipes/.last_setup_recipe.json`
+- `src/robot_grasp/config/controller/.last_profile.json`
+- `src/robot_grasp/config/controller/.last_xml.json`
+- `src/robot_grasp/config/controller/setup_recipes/.last_setup_recipe.json`
 
 Persistence schema key:
 
@@ -103,6 +103,6 @@ Common keys:
 
 ## Important Paths
 
-- XML assets: `workspace/assets/`
-- Sensor datasets: `workspace/data/sensors/`
-- Plot outputs: `workspace/plots/`
+- XML assets: `data/assets/`
+- Sensor datasets: `data/sensor_models/sensor_data/`
+- Plot outputs: `data/plots/`

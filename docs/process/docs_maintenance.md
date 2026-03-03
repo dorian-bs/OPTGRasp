@@ -1,6 +1,6 @@
 # Docs Maintenance
 
-**Navigation:** [Project README](../../README.md) · [Quickstart](../getting-started/quickstart.md) · [Architecture](../runtime/architecture.md) · [Controllers](../control/controllers.md) · [Configuration](../configuration/configuration.md) · [New Robot Onboarding](../configuration/new_robot_onboarding.md) · [LLM Handoff](llm_handoff.md) · [Roadmap](roadmap.md)
+**Navigation:** [Project README](../README.md) · [Quickstart](../getting-started/quickstart.md) · [Architecture](../runtime/architecture.md) · [Controllers](../control/controllers.md) · [Configuration](../configuration/configuration.md) · [New Robot Onboarding](../configuration/new_robot_onboarding.md) · [LLM Handoff](llm_handoff.md) · [Roadmap](roadmap.md)
 
 ## Documentation Contract
 
@@ -57,7 +57,7 @@ Before merging doc updates:
 - Commands are valid for current repo layout
 - New persisted fields are documented
 - No stale references to removed modules/scripts
-- Source paths match current tree (`src/opt_grasp/ui/ui_manager.py`, `src/opt_grasp/ui/runtime/physics_thread.py`)
+- Source paths match current tree (`src/robot_grasp/ui/ui_manager.py`, `src/robot_grasp/ui/runtime/physics_thread.py`)
 
 ## Optional Structure Growth
 

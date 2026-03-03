@@ -3,7 +3,7 @@ requires = ["setuptools>=42", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "opt_grasp"
+name = "robot_grasp"
 version = "0.1.0"
 description = "A MuJoCo-based tactile sensor modeling and grasping control framework."
 dependencies = [
@@ -23,7 +23,7 @@ dependencies = [
 
 [tool.setuptools.packages.find]
 where = ["src"]
-include = ["opt_grasp", "opt_grasp.*"]
+include = ["robot_grasp", "robot_grasp.*"]
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
+testpaths = ["src/tests"]
