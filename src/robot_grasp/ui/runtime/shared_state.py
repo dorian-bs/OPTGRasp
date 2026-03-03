@@ -120,7 +120,7 @@ class SharedState:
         self.adc_y_min = 0.0
         self.adc_y_max = 4500.0
         self.torque_auto_ylim = True
-        self.torque_y_min = 0.0
+        self.torque_y_min = -1.0
         self.torque_y_max = 1.0
         self.diag_auto_ylim = True
         self.diag_y_min = -0.7

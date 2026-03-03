@@ -2290,7 +2290,6 @@ class UIManager:
                         plot_cfg["torque_max"],
                         pad_ratio=plot_cfg["auto_pad_ratio"],
                     )
-                    torque_lo = max(0.0, float(torque_lo))
                     if torque_hi <= torque_lo:
                         torque_hi = torque_lo + 1e-3
                     dpg.set_axis_limits("y_axis_t", torque_lo, torque_hi)

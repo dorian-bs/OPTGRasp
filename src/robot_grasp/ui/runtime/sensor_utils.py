@@ -110,7 +110,8 @@ def torque_scalar(obs, key):
     if arr.size == 0:
         return None
     if arr.size >= 3:
-        return float(np.linalg.norm(arr))
+        axis = int(np.argmax(np.abs(arr)))
+        return float(arr[axis])
     if arr.size >= 2:
         return float(arr[1])
     return float(arr[0])

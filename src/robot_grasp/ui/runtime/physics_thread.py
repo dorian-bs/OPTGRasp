@@ -1324,11 +1324,10 @@ class PhysicsThread(threading.Thread):
                 if val is None:
                     val = self._obs_scalar(obs, channel)
                 if val is None:
-                    mag_val = 0.0
+                    signed_val = 0.0
                 else:
                     signed_val = float(val) * float(self.sensor_force_signs.get(channel, 1.0))
-                    mag_val = abs(float(signed_val))
-                self.state.torque_data[channel].append(float(mag_val))
+                self.state.torque_data[channel].append(float(signed_val))
 
             self.state.debug_info = {
                 "mode": str(control_mode),

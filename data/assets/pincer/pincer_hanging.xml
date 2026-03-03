@@ -4,6 +4,8 @@
 
     <custom>
         <numeric name="gripper_force_sign" data="-1"/>
+        <numeric name="sensor_sign_torque_right_j1" data="-1"/>
+        <numeric name="sensor_sign_torque_right_j2" data="-1"/>
     </custom>
 
     <visual>

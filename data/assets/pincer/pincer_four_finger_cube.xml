@@ -2,6 +2,13 @@
     <compiler angle="degree" autolimits="true"/>
     <option gravity="0 0 -9.81" timestep="0.002" integrator="implicitfast"/>
 
+    <custom>
+        <numeric name="sensor_sign_torque_left_j1" data="-1"/>
+        <numeric name="sensor_sign_torque_left_j2" data="-1"/>
+        <numeric name="sensor_sign_torque_front_j1" data="-1"/>
+        <numeric name="sensor_sign_torque_front_j2" data="-1"/>
+    </custom>
+
     <visual>
         <headlight diffuse="0.6 0.6 0.6" ambient="0.3 0.3 0.3" specular="0 0 0"/>
         <rgba haze="0.15 0.25 0.35 1"/>

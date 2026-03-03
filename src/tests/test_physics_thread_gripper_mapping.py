@@ -101,13 +101,13 @@ class TestPhysicsThreadGripperMapping(unittest.TestCase):
         self.assertAlmostEqual(offsets[7], -0.4)
         self.assertAlmostEqual(offsets[8], -0.6)
 
-    def test_torque_scalar_uses_vector_magnitude_for_3d_torque(self):
+    def test_torque_scalar_uses_signed_dominant_component_for_3d_torque(self):
         obs = {
             "torque_front_j1": np.array([0.7, 0.0, 0.0], dtype=np.float64),
             "torque_back_j1": np.array([0.0, 0.0, -0.8], dtype=np.float64),
         }
         self.assertAlmostEqual(PhysicsThread._torque_scalar(obs, "torque_front_j1"), 0.7)
-        self.assertAlmostEqual(PhysicsThread._torque_scalar(obs, "torque_back_j1"), 0.8)
+        self.assertAlmostEqual(PhysicsThread._torque_scalar(obs, "torque_back_j1"), -0.8)
 
     def test_aggregate_tactile_force_multi_finger_penalizes_imbalance(self):
         # With four channels where two fingers are weak, the aggregate should

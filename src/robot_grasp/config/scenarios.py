@@ -360,14 +360,7 @@ def infer_sensor_force_signs(
         sign_map[str(name)] = float(default_sign)
 
     root = parse_xml_root(xml_rel_path)
-    if root is None:
-        sign_map["__tactile__"] = float(default_sign)
-        return sign_map
-
-    numeric_values = read_custom_numerics(root)
-    if not numeric_values:
-        sign_map["__tactile__"] = float(default_sign)
-        return sign_map
+    numeric_values = read_custom_numerics(root) if root is not None else {}
 
     global_sign = _sgn(numeric_values.get("sensor_force_sign", numeric_values.get("force_sensor_sign", default_sign)))
     tactile_sign = _sgn(numeric_values.get("tactile_force_sign", numeric_values.get("touch_force_sign", global_sign)))
