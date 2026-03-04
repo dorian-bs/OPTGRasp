@@ -32,6 +32,8 @@ class ForceIntentPolicyConfig:
     observer_windup_target_threshold: float = 0.10
     observer_windup_force_threshold: float = 0.10
 
+    open_loop_force_tolerance: float = 0.05
+
 
 class ForceIntentPolicy:
     def __init__(self, config: ForceIntentPolicyConfig | None = None):
@@ -136,3 +138,49 @@ class ForceIntentPolicy:
             float(target_f0) < float(self.config.observer_windup_target_threshold)
             or float(current_force) < float(self.config.observer_windup_force_threshold)
         )
+
+    def open_loop_direct_command(
+        self,
+        last_output: float,
+        ideal_force: float,
+        target_f0: float,
+        dt: float,
+        output_limit: float,
+        max_velocity: float,
+    ):
+        if float(dt) <= 0.0:
+            target = max(0.0, float(target_f0))
+            measured = max(0.0, float(ideal_force))
+            tol = max(0.0, float(self.config.open_loop_force_tolerance))
+            if target <= tol:
+                target_met = bool(measured <= tol)
+            else:
+                target_met = bool(measured >= target)
+            return 0.0, float(last_output), target_met
+
+        output_limit = max(1e-6, float(abs(output_limit)))
+        measured = max(0.0, float(ideal_force))
+        target = max(0.0, float(target_f0))
+        tol = max(0.0, float(self.config.open_loop_force_tolerance))
+
+        force_error = float(target - measured)
+        if target <= tol:
+            target_met = bool(measured <= tol)
+        else:
+            target_met = bool(measured >= target)
+
+        if target_met:
+            desired_cmd = float(last_output)
+        else:
+            force_scale = max(1e-6, float(self.config.pre_contact_force_scale))
+            correction = (force_error / force_scale) * output_limit
+            desired_cmd = float(last_output) + float(correction)
+
+        command_du = float(desired_cmd - float(last_output))
+
+        updated_output = float(desired_cmd)
+        if target >= tol:
+            updated_output = max(0.0, updated_output)
+
+        new_output = float(np.clip(updated_output, -output_limit, output_limit))
+        return command_du, new_output, target_met

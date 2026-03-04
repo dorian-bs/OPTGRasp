@@ -135,6 +135,10 @@ class PhysicsThread(threading.Thread):
         self._smart_force_alpha_contact = 0.35
         self._smart_force_alpha_free = 0.12
         self._smart_force_deadband = 0.015
+        self._direct_open_loop_output = 0.0
+        self._direct_open_loop_target_met = False
+        self._direct_open_loop_feedback_force = 0.0
+        self._effective_force_output_limit_value = 0.0
 
     def _plugin_gripper_tokens(self):
         plugin = getattr(self, "control_plugin", None)
@@ -313,6 +317,68 @@ class PhysicsThread(threading.Thread):
         self.lift_cmd_state = nxt
         self.lift_cmd_vel = v_next
         return nxt
+
+    def _gripper_control_indices(self):
+        if isinstance(self.gripper_topology, BilateralTopology):
+            indices = list(self.gripper_topology.left_indices) + list(self.gripper_topology.right_indices)
+            indices += list(self.additional_gripper_indices)
+        elif isinstance(self.gripper_topology, MultiActuatorTopology):
+            indices = list(self.gripper_topology.actuator_indices)
+        elif isinstance(self.gripper_topology, SingleActuatorTopology):
+            indices = [int(self.gripper_topology.gripper_index)]
+        elif self.gripper_actuator_idx is not None:
+            indices = [int(self.gripper_actuator_idx)]
+        else:
+            indices = []
+
+        if self.env is None or self.env.model is None:
+            return [int(i) for i in indices]
+
+        try:
+            nu = int(self.env.model.nu)
+        except (AttributeError, TypeError, ValueError):
+            return [int(i) for i in indices]
+
+        unique = []
+        seen = set()
+        for idx in indices:
+            i = int(idx)
+            if i < 0 or i >= nu or i in seen:
+                continue
+            seen.add(i)
+            unique.append(i)
+        return unique
+
+    def _actuator_is_ctrl_limited(self, actuator_idx):
+        if self.env is None or self.env.model is None:
+            return None
+        try:
+            return bool(int(self.env.model.actuator_ctrllimited[int(actuator_idx)]))
+        except (AttributeError, TypeError, ValueError, IndexError):
+            return None
+
+    def _effective_force_output_limit(self, base_limit, target_force):
+        limit = float(max(1e-6, abs(float(base_limit))))
+        target_mag = float(max(0.0, abs(float(target_force))))
+        if target_mag <= limit:
+            return limit
+
+        indices = self._gripper_control_indices()
+        if not indices:
+            return limit
+
+        limited_flags = []
+        for idx in indices:
+            is_limited = self._actuator_is_ctrl_limited(idx)
+            if is_limited is None:
+                return limit
+            limited_flags.append(bool(is_limited))
+
+        if any(limited_flags):
+            return limit
+
+        margin = max(0.05, 0.05 * target_mag)
+        return float(max(limit, target_mag + margin))
 
     def _map_gripper_command_to_ctrl(self, grip_cmd, actuator_idx=None):
         idx = self.gripper_actuator_idx if actuator_idx is None else actuator_idx
@@ -654,6 +720,10 @@ class PhysicsThread(threading.Thread):
         self._post_reset_warmup_remaining = int(max(1, round(self.post_reset_warmup_s * self.control_rate)))
         self._smart_force_filtered = 0.0
         self._smart_force_contact = False
+        self._direct_open_loop_output = 0.0
+        self._direct_open_loop_target_met = False
+        self._direct_open_loop_feedback_force = 0.0
+        self._effective_force_output_limit_value = 0.0
 
     def init_controllers(self):
         """Instantiate the active controller from current UI configuration."""
@@ -678,6 +748,10 @@ class PhysicsThread(threading.Thread):
 
         self.ctrl.release_contact_hysteresis = float(np.clip(release_hysteresis, 0.0, 0.2))
         self.ctrl.release_transition_ramp_time = float(np.clip(release_ramp_time, 0.0, 0.6))
+        self._direct_open_loop_output = 0.0
+        self._direct_open_loop_target_met = False
+        self._direct_open_loop_feedback_force = 0.0
+        self._effective_force_output_limit_value = float(max(1e-6, abs(float(getattr(self.ctrl, "output_limit", 0.6)))))
 
     def sync_controller_params(self):
         """Push live UI parameters into controllers and return a control config.
@@ -689,7 +763,7 @@ class PhysicsThread(threading.Thread):
             ctrl_type = self.state.controller_type
             control_mode = getattr(self.state, "control_mode", "Force")
             force_command_mode = str(getattr(self.state, "force_command_mode", "Closed-loop") or "Closed-loop")
-            if force_command_mode not in {"Closed-loop", "Direct"}:
+            if force_command_mode not in {"Closed-loop", "Open-loop"}:
                 force_command_mode = "Closed-loop"
             target = self.state.target_force
             pos_target = getattr(self.state, "position_target", 0.0)
@@ -1291,7 +1365,7 @@ class PhysicsThread(threading.Thread):
             return None
         return float(max(max_candidates))
 
-    def _compute_gripper_commands(self, control_cfg, measured_force):
+    def _compute_gripper_commands(self, control_cfg, measured_force, ideal_force=None):
         target = control_cfg["target_force"]
         ctrl_type = control_cfg["control_type"]
         control_mode = control_cfg["control_mode"]
@@ -1301,9 +1375,48 @@ class PhysicsThread(threading.Thread):
         if control_mode == "Position":
             grip_cmd = float(position_target)
             grip_cmd = float(self.gripper_force_sign * float(grip_cmd))
+            self._direct_open_loop_output = 0.0
+            self._direct_open_loop_target_met = False
+            self._direct_open_loop_feedback_force = 0.0
+            self._effective_force_output_limit_value = 0.0
         else:
-            if force_command_mode == "Direct":
-                grip_cmd = float(self.gripper_force_sign * float(target))
+            base_limit = float(getattr(self.ctrl, "output_limit", control_cfg.get("out_limit", 0.6)))
+            effective_limit = self._effective_force_output_limit(base_limit, target)
+            if hasattr(self.ctrl, "output_limit"):
+                self.ctrl.output_limit = float(effective_limit)
+            self._effective_force_output_limit_value = float(effective_limit)
+
+            if force_command_mode == "Open-loop":
+                feedback_force = measured_force if ideal_force is None else ideal_force
+                feedback_force = max(0.0, float(feedback_force))
+                self._direct_open_loop_feedback_force = float(feedback_force)
+
+                intent_policy = getattr(self.ctrl, "intent_policy", None)
+                if intent_policy is None or not hasattr(intent_policy, "open_loop_direct_command"):
+                    self._direct_open_loop_target_met = False
+                    grip_cmd = float(self.gripper_force_sign * float(target))
+                else:
+                    command_du, new_output, target_met = intent_policy.open_loop_direct_command(
+                        last_output=float(self._direct_open_loop_output),
+                        ideal_force=float(feedback_force),
+                        target_f0=float(target),
+                        dt=1.0 / self.control_rate,
+                        output_limit=float(effective_limit),
+                        max_velocity=float(getattr(self.ctrl, "max_velocity", 2.0)),
+                    )
+                    self._direct_open_loop_output = float(new_output)
+                    self._direct_open_loop_target_met = bool(target_met)
+                    if hasattr(self.ctrl, "last_p"):
+                        self.ctrl.last_p = float(command_du)
+                    if hasattr(self.ctrl, "last_i"):
+                        self.ctrl.last_i = 0.0
+                    if hasattr(self.ctrl, "last_d"):
+                        self.ctrl.last_d = 0.0
+                    if hasattr(self.ctrl, "last_error"):
+                        self.ctrl.last_error = float(max(0.0, float(target)) - feedback_force)
+                    if hasattr(self.ctrl, "last_output"):
+                        self.ctrl.last_output = float(new_output)
+                    grip_cmd = float(self.gripper_force_sign * float(new_output))
             else:
                 if ctrl_type == "PID":
                     grip_cmd = self.ctrl.update(measured_force, 1.0 / self.control_rate, target)
@@ -1311,6 +1424,9 @@ class PhysicsThread(threading.Thread):
                     horizon_targets = [target] * getattr(self.ctrl, "N", 4)
                     grip_cmd = self.ctrl.update(measured_force, 1.0 / self.control_rate, target_force=horizon_targets)
                 grip_cmd = float(self.gripper_force_sign * float(grip_cmd))
+                self._direct_open_loop_output = float(grip_cmd) * float(self.gripper_force_sign)
+                self._direct_open_loop_target_met = False
+                self._direct_open_loop_feedback_force = 0.0
         return float(grip_cmd)
 
     def _neutralize_force_mode_gripper_action(self, action, control_mode):
@@ -1470,6 +1586,9 @@ class PhysicsThread(threading.Thread):
                 "raw_force_aggregate": float(raw_smart_force),
                 "raw_force_peak": float(raw_peak_force),
                 "ideal_force": float(raw_ideal_force),
+                "open_loop_feedback_force": float(self._direct_open_loop_feedback_force),
+                "open_loop_target_met": bool(self._direct_open_loop_target_met),
+                "effective_force_output_limit": float(self._effective_force_output_limit_value),
                 "grip_cmd": float(grip_cmd),
                 "position_target": float(position_target),
                 "lift_target": float(control_cfg.get("lift_target", 0.0)),
@@ -1566,7 +1685,11 @@ class PhysicsThread(threading.Thread):
                 tactile_ideal_force_map = {k: 0.0 for k in tactile_ideal_force_map.keys()}
             self._latest_tactile_force_map = dict(tactile_force_map)
 
-            grip_cmd = self._compute_gripper_commands(control_cfg, smart_force)
+            grip_cmd = self._compute_gripper_commands(
+                control_cfg,
+                measured_force=smart_force,
+                ideal_force=raw_ideal_force,
+            )
             action = self.scenario_player.sample(self.sys_time)
 
             if controller_override_active:

@@ -984,7 +984,7 @@ class UIManager:
             value = scenario_label_to_id(str(app_data))
         elif user_data == "force_command_mode":
             value = str(app_data)
-            if value not in {"Closed-loop", "Direct"}:
+            if value not in {"Closed-loop", "Open-loop"}:
                 value = "Closed-loop"
         elif user_data == "sensor_sign_mode":
             value = str(app_data).strip().lower()
@@ -1352,7 +1352,7 @@ class UIManager:
         with self.state.lock:
             if control_mode in {"Force", "Position"}:
                 self.state.control_mode = control_mode
-            if force_command_mode in {"Closed-loop", "Direct"}:
+            if force_command_mode in {"Closed-loop", "Open-loop"}:
                 self.state.force_command_mode = force_command_mode
             if sensor_sign_mode in {"raw", "normalized"}:
                 self.state.sensor_sign_mode = sensor_sign_mode
@@ -1943,7 +1943,7 @@ class UIManager:
                                 with dpg.collapsing_header(label="Controller Mode", default_open=True):
                                     dpg.add_combo(["Force", "Position"], default_value=self.state.control_mode, label="Control Mode",
                                                   callback=self._set_var, user_data="control_mode", width=compact_combo_w, tag="ui_control_mode")
-                                    dpg.add_combo(["Closed-loop", "Direct"], default_value=str(getattr(self.state, "force_command_mode", "Closed-loop") or "Closed-loop"), label="Force Command",
+                                    dpg.add_combo(["Closed-loop", "Open-loop"], default_value=str(getattr(self.state, "force_command_mode", "Closed-loop") or "Closed-loop"), label="Force Command",
                                                   callback=self._set_var, user_data="force_command_mode", width=compact_combo_w, tag="ui_force_command_mode")
                                     dpg.add_combo(["PID", "MPC"], default_value=self.state.controller_type, label="Controller Type",
                                                   callback=self._set_var, user_data="controller_type", width=compact_combo_w, tag="ui_controller_type")

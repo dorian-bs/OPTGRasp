@@ -4,6 +4,7 @@ from unittest import mock
 
 import numpy as np
 
+from robot_grasp.control.force_intent import ForceIntentPolicy, ForceIntentPolicyConfig
 from robot_grasp.control.topology import MultiActuatorTopology
 from robot_grasp.ui.runtime.physics_thread import PhysicsThread
 from robot_grasp.ui.runtime.shared_state import SharedState
@@ -41,12 +42,12 @@ class TestPhysicsThreadGripperMapping(unittest.TestCase):
         mapped = worker._map_gripper_command_to_ctrl(0.5)
         self.assertAlmostEqual(mapped, 1.0)
 
-    def test_direct_force_mode_bypasses_controller_updates(self):
+    def test_open_loop_force_mode_bypasses_controller_updates(self):
         worker = self._build_thread(out_limit=1.0)
 
         class _NoCallController:
             def update(self, *args, **kwargs):
-                raise AssertionError("controller update should not be called in Direct mode")
+                raise AssertionError("controller update should not be called in Open-loop mode")
 
         worker.ctrl = _NoCallController()
         worker.gripper_force_sign = 1.0
@@ -56,13 +57,160 @@ class TestPhysicsThreadGripperMapping(unittest.TestCase):
                 "target_force": 1.6,
                 "control_type": "PID",
                 "control_mode": "Force",
-                "force_command_mode": "Direct",
+                "force_command_mode": "Open-loop",
                 "position_target": 0.0,
             },
             measured_force=0.25,
         )
 
         self.assertAlmostEqual(grip_cmd, 1.6)
+
+    def test_open_loop_force_mode_uses_ideal_force_feedback_for_target_gating(self):
+        worker = self._build_thread(out_limit=1.0)
+
+        worker.ctrl = SimpleNamespace(
+            output_limit=0.6,
+            max_velocity=2.0,
+            intent_policy=ForceIntentPolicy(ForceIntentPolicyConfig()),
+            last_p=0.0,
+            last_i=0.0,
+            last_d=0.0,
+            last_error=0.0,
+            last_output=0.0,
+        )
+        worker.gripper_force_sign = 1.0
+
+        cfg = {
+            "target_force": 1.0,
+            "control_type": "PID",
+            "control_mode": "Force",
+            "force_command_mode": "Open-loop",
+            "position_target": 0.0,
+        }
+
+        cmd_met = worker._compute_gripper_commands(
+            control_cfg=cfg,
+            measured_force=0.0,
+            ideal_force=1.2,
+        )
+        self.assertAlmostEqual(cmd_met, 0.0)
+        self.assertTrue(worker._direct_open_loop_target_met)
+
+        cmd_unmet = worker._compute_gripper_commands(
+            control_cfg=cfg,
+            measured_force=3.0,
+            ideal_force=0.0,
+        )
+        self.assertGreater(cmd_unmet, 0.0)
+        self.assertFalse(worker._direct_open_loop_target_met)
+
+    def test_open_loop_policy_converges_without_steady_state_offset(self):
+        policy = ForceIntentPolicy(ForceIntentPolicyConfig())
+        target = 2.0
+        output = 0.0
+        target_met = False
+
+        for _ in range(500):
+            measured = float(output)
+            _du, output, target_met = policy.open_loop_direct_command(
+                last_output=float(output),
+                ideal_force=float(measured),
+                target_f0=float(target),
+                dt=1.0 / 50.0,
+                output_limit=2.1,
+                max_velocity=2.0,
+            )
+
+        self.assertTrue(target_met)
+        self.assertGreaterEqual(float(output), 1.99)
+
+    def test_closed_loop_force_mode_auto_scales_output_limit_for_unlimited_actuator(self):
+        worker = self._build_thread(out_limit=0.55)
+        worker.env = SimpleNamespace(
+            model=SimpleNamespace(
+                nu=1,
+                actuator_ctrllimited=np.array([0], dtype=np.int32),
+                actuator_ctrlrange=np.array([[0.0, 0.0]], dtype=np.float64),
+            )
+        )
+
+        class _TrackingController:
+            def __init__(self):
+                self.output_limit = 0.55
+                self.max_velocity = 2.0
+                self.last_p = 0.0
+                self.last_i = 0.0
+                self.last_d = 0.0
+                self.last_error = 0.0
+                self.last_output = 0.0
+                self.seen_limit = None
+
+            def update(self, measurement, dt, target_force=None):
+                self.seen_limit = float(self.output_limit)
+                self.last_output = float(self.output_limit)
+                return float(self.output_limit)
+
+        worker.ctrl = _TrackingController()
+        worker.gripper_force_sign = 1.0
+
+        grip_cmd = worker._compute_gripper_commands(
+            control_cfg={
+                "target_force": 2.0,
+                "control_type": "PID",
+                "control_mode": "Force",
+                "force_command_mode": "Closed-loop",
+                "position_target": 0.0,
+            },
+            measured_force=0.0,
+        )
+
+        self.assertIsNotNone(worker.ctrl.seen_limit)
+        self.assertGreater(worker.ctrl.seen_limit, 2.0)
+        self.assertAlmostEqual(grip_cmd, worker.ctrl.seen_limit)
+
+    def test_closed_loop_force_mode_keeps_user_limit_for_limited_actuator(self):
+        worker = self._build_thread(out_limit=0.55)
+        worker.env = SimpleNamespace(
+            model=SimpleNamespace(
+                nu=1,
+                actuator_ctrllimited=np.array([1], dtype=np.int32),
+                actuator_ctrlrange=np.array([[-1.0, 1.0]], dtype=np.float64),
+            )
+        )
+
+        class _TrackingController:
+            def __init__(self):
+                self.output_limit = 0.55
+                self.max_velocity = 2.0
+                self.last_p = 0.0
+                self.last_i = 0.0
+                self.last_d = 0.0
+                self.last_error = 0.0
+                self.last_output = 0.0
+                self.seen_limit = None
+
+            def update(self, measurement, dt, target_force=None):
+                self.seen_limit = float(self.output_limit)
+                self.last_output = float(self.output_limit)
+                return float(self.output_limit)
+
+        worker.ctrl = _TrackingController()
+        worker.gripper_force_sign = 1.0
+
+        grip_cmd = worker._compute_gripper_commands(
+            control_cfg={
+                "target_force": 2.0,
+                "control_type": "PID",
+                "control_mode": "Force",
+                "force_command_mode": "Closed-loop",
+                "position_target": 0.0,
+            },
+            measured_force=0.0,
+        )
+
+        self.assertIsNotNone(worker.ctrl.seen_limit)
+        self.assertAlmostEqual(worker.ctrl.seen_limit, 0.55)
+        self.assertAlmostEqual(grip_cmd, 0.55)
 
     def test_multi_topology_weights_are_applied_per_finger(self):
         worker = self._build_thread(out_limit=1.0)

@@ -438,7 +438,7 @@ class SharedState:
             self.controller_type = data.get("controller_type", "PID")
             self.control_mode = data.get("control_mode", "Force")
             self.force_command_mode = str(data.get("force_command_mode", "Closed-loop") or "Closed-loop")
-            if self.force_command_mode not in {"Closed-loop", "Direct"}:
+            if self.force_command_mode not in {"Closed-loop", "Open-loop"}:
                 self.force_command_mode = "Closed-loop"
             self.target_force = data.get("target_force", 0.0)
             self.position_target = float(data.get("position_target", 0.0))
