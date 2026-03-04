@@ -64,9 +64,13 @@ def _default_generic_sign(xml_rel_path: str) -> float:
     return -1.0 if float(generic_override) < 0.0 else 1.0
 
 
-def _gripper_like_indices(names: Sequence[str], excluded: Sequence[int]) -> List[int]:
+def _gripper_like_indices(
+    names: Sequence[str],
+    excluded: Sequence[int],
+    gripper_tokens: Optional[Sequence[str]] = None,
+) -> List[int]:
     excluded_set = {int(i) for i in excluded}
-    tokens = ("finger", "grip", "claw", "j1", "j2", "prox", "dist")
+    tokens = tuple(str(tok).lower() for tok in (gripper_tokens or ("finger", "grip", "claw", "j1", "j2", "prox", "dist")))
     return [
         int(idx)
         for idx, name in enumerate(names)
@@ -95,6 +99,7 @@ def infer_gripper_topology(
     xml_rel_path: str,
     lift_actuator_idx: Optional[int] = None,
     fallback_gripper_idx: Optional[int] = None,
+    gripper_tokens: Optional[Sequence[str]] = None,
 ) -> Optional[GripperTopology]:
     try:
         nu = int(model.nu)
@@ -128,7 +133,7 @@ def infer_gripper_topology(
         )
 
     if mode_override != "single":
-        gripper_like = _gripper_like_indices(names, excluded)
+        gripper_like = _gripper_like_indices(names, excluded, gripper_tokens=gripper_tokens)
         if len(gripper_like) >= 2:
             ordered = sorted(gripper_like, key=lambda i: _name_rank(names[i]))
             left_sign, right_sign = _default_side_signs(xml_rel_path)
@@ -145,10 +150,11 @@ def infer_gripper_topology(
     if fallback_gripper_idx is not None:
         return SingleActuatorTopology(gripper_index=int(fallback_gripper_idx))
 
+    fallback_tokens = tuple(str(tok).lower() for tok in (gripper_tokens or ("grip", "finger", "claw")))
     for idx, name in enumerate(names):
         if idx in excluded:
             continue
-        if "grip" in name or "finger" in name or "claw" in name:
+        if any(tok in name for tok in fallback_tokens):
             return SingleActuatorTopology(gripper_index=int(idx))
 
     if nu == 1:

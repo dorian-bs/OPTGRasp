@@ -39,6 +39,17 @@ Edit `src/robot_grasp/config/robot_profiles.py`:
 3. add default camera/scenario,
 4. add sensor rule overrides if needed.
 
+### Step 2b: Add a control plugin manifest (recommended)
+
+Edit `src/robot_grasp/config/robot_control_plugins.py` and add a `RobotControlPlugin` entry for the new family:
+
+- `profile_ids` and/or `xml_tokens` for selection,
+- `tactile_sensor_tokens` for force channel discovery,
+- `gripper_actuator_tokens` for topology and additional-finger detection,
+- `preferred_grasp_site_tokens` and task actuator exclusion hints for future task-space stacks.
+
+This keeps runtime behavior declarative and avoids hard-coding robot-specific names in the physics loop.
+
 ### Step 3: Add XML custom numerics (optional)
 
 Use `<custom><numeric .../></custom>` for polarity/topology/sign overrides, including per-sensor sign keys.

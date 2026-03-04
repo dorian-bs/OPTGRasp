@@ -30,6 +30,10 @@ from robot_grasp.config.scenarios import (
     infer_sensor_force_signs,
 )
 from robot_grasp.config.robot_profiles import infer_sensor_layout, profile_detection_report
+from robot_grasp.config.robot_control_plugins import (
+    plugin_detection_report,
+    resolve_robot_control_plugin,
+)
 from robot_grasp.control.topology import (
     BilateralTopology,
     MultiActuatorTopology,
@@ -109,6 +113,8 @@ class PhysicsThread(threading.Thread):
         # Snapshot of how the current XML was interpreted by profile detection.
         # This is refreshed on each env load/reset in `init_env`.
         self.compatibility_info = {}
+        self.plugin_info = {}
+        self.control_plugin = resolve_robot_control_plugin("")
         self._last_xml_rel_path = None
         self._paused_last_render_ts = 0.0
         self._paused_last_camera_sig = None
@@ -129,6 +135,20 @@ class PhysicsThread(threading.Thread):
         self._smart_force_alpha_contact = 0.35
         self._smart_force_alpha_free = 0.12
         self._smart_force_deadband = 0.015
+
+    def _plugin_gripper_tokens(self):
+        plugin = getattr(self, "control_plugin", None)
+        tokens = tuple(getattr(plugin, "gripper_actuator_tokens", tuple()) or tuple())
+        if tokens:
+            return tuple(str(tok).lower() for tok in tokens if str(tok))
+        return ("finger", "grip", "claw", "j1", "j2", "prox", "dist")
+
+    def _plugin_tactile_tokens(self):
+        plugin = getattr(self, "control_plugin", None)
+        tokens = tuple(getattr(plugin, "tactile_sensor_tokens", tuple()) or tuple())
+        if tokens:
+            return tuple(str(tok).lower() for tok in tokens if str(tok))
+        return ("tactile", "touch", "fingertip")
 
     def _detect_actuator_layout(self):
         self.lift_actuator_idx = None
@@ -157,10 +177,11 @@ class PhysicsThread(threading.Thread):
                     self.lift_actuator_idx = idx
 
             if nu < 5:
+                gripper_tokens = self._plugin_gripper_tokens()
                 for idx in range(nu):
                     name = mujoco.mj_id2name(self.env.model, mujoco.mjtObj.mjOBJ_ACTUATOR, idx)
                     lname = str(name or "").lower()
-                    if "finger" in lname or "grip" in lname:
+                    if any(tok in lname for tok in gripper_tokens):
                         self.gripper_actuator_idx = idx
                         break
                 if self.gripper_actuator_idx is None and nu == 1:
@@ -213,7 +234,7 @@ class PhysicsThread(threading.Thread):
         elif isinstance(self.gripper_topology, MultiActuatorTopology):
             assigned.update(int(i) for i in self.gripper_topology.actuator_indices)
 
-        gripper_tokens = ("finger", "grip", "claw", "j1", "j2", "prox", "dist")
+        gripper_tokens = self._plugin_gripper_tokens()
         for idx in range(nu):
             idx = int(idx)
             if self.lift_actuator_idx is not None and idx == int(self.lift_actuator_idx):
@@ -428,9 +449,10 @@ class PhysicsThread(threading.Thread):
             if sensor_name not in active_config:
                 active_config[sensor_name] = {"model": "ideal"}
 
+        tactile_tokens = self._plugin_tactile_tokens()
         tactile_candidates = [
             s for s in sorted(available_sensors)
-            if ("tactile" in str(s).lower()) or ("touch" in str(s).lower())
+            if any(tok in str(s).lower() for tok in tactile_tokens)
         ]
         for tactile_name in tactile_candidates:
             if tactile_name not in active_config:
@@ -446,9 +468,10 @@ class PhysicsThread(threading.Thread):
         return has_include, active_config
 
     def _apply_sensor_state_buffers(self, active_config):
+        tactile_tokens = self._plugin_tactile_tokens()
         tactile_channels = sorted([
             s for s in self.active_sensor_names
-            if ("tactile" in str(s).lower() or "touch" in str(s).lower())
+            if any(tok in str(s).lower() for tok in tactile_tokens)
         ])
         torque_channels = sorted([
             s for s in self.active_sensor_names
@@ -563,6 +586,7 @@ class PhysicsThread(threading.Thread):
             xml_rel_path=xml_rel_path,
             lift_actuator_idx=self.lift_actuator_idx,
             fallback_gripper_idx=self.gripper_actuator_idx,
+            gripper_tokens=self._plugin_gripper_tokens(),
         )
         self._refresh_additional_gripper_actuators()
         self._refresh_lift_control_bounds()
@@ -598,12 +622,20 @@ class PhysicsThread(threading.Thread):
         print(f"[Physics] Loading env: {xml_rel_path}")
         # Compute a per-XML compatibility summary used for both logs and UI debug.
         self.compatibility_info = profile_detection_report(xml_rel_path)
+        self.control_plugin = resolve_robot_control_plugin(xml_rel_path)
+        self.plugin_info = plugin_detection_report(xml_rel_path)
         print(
             "[Compatibility] "
             f"profile={self.compatibility_info.get('detected_profile_id') or 'none'} "
             f"resolved={self.compatibility_info.get('profile_resolved')} "
             f"camera={self.compatibility_info.get('camera_profile')} "
             f"fallback_defaults={self.compatibility_info.get('using_fallback_defaults')}"
+        )
+        print(
+            "[ControlPlugin] "
+            f"id={self.plugin_info.get('plugin_id')} "
+            f"generic={self.plugin_info.get('plugin_is_generic')} "
+            f"profile_match={self.plugin_info.get('plugin_profile_match')}"
         )
         xml_path = f'{ASSETS_DIR}/{xml_rel_path}'
         has_include, active_config = self._build_active_sensor_config(xml_rel_path, xml_path)
@@ -1407,6 +1439,9 @@ class PhysicsThread(threading.Thread):
                 "compat_profile_resolved": bool(self.compatibility_info.get("profile_resolved", False)),
                 "compat_camera_profile": str(self.compatibility_info.get("camera_profile") or "workspace_default"),
                 "compat_fallback_defaults": bool(self.compatibility_info.get("using_fallback_defaults", True)),
+                "control_plugin_id": str(self.plugin_info.get("plugin_id") or "generic"),
+                "control_plugin_generic": bool(self.plugin_info.get("plugin_is_generic", True)),
+                "control_plugin_profile_match": bool(self.plugin_info.get("plugin_profile_match", False)),
             }
 
             self.state.plot_data["ctrl_error"].append(self.ctrl.last_error)

@@ -944,6 +944,9 @@ class UIManager:
         compat_resolved = bool(debug_info.get("compat_profile_resolved", False))
         compat_camera = debug_info.get("compat_camera_profile", "workspace_default")
         compat_fallback = bool(debug_info.get("compat_fallback_defaults", True))
+        plugin_id = str(debug_info.get("control_plugin_id", "generic"))
+        plugin_generic = bool(debug_info.get("control_plugin_generic", True))
+        plugin_profile_match = bool(debug_info.get("control_plugin_profile_match", False))
 
         dpg.set_value("ui_dbg_mode", f"mode: {mode_val}")
         dpg.set_value("ui_dbg_ctrl", f"controller: {ctrl_val}")
@@ -966,6 +969,7 @@ class UIManager:
         dpg.set_value("ui_dbg_channels", f"active torque channels: {len(channels)}")
         dpg.set_value("ui_dbg_profile", f"detected profile: {compat_profile} (resolved={compat_resolved})")
         dpg.set_value("ui_dbg_camera", f"camera profile: {compat_camera} (fallback_defaults={compat_fallback})")
+        dpg.set_value("ui_dbg_plugin", f"control plugin: {plugin_id} (generic={plugin_generic}, profile_match={plugin_profile_match})")
 
         if offsets:
             lines = [f"{k}: {v:+.5f}" for k, v in offsets.items()]
@@ -2174,6 +2178,7 @@ class UIManager:
                                 dpg.add_text("active torque channels: -", tag="ui_dbg_channels")
                                 dpg.add_text("detected profile: -", tag="ui_dbg_profile")
                                 dpg.add_text("camera profile: -", tag="ui_dbg_camera")
+                                dpg.add_text("control plugin: -", tag="ui_dbg_plugin")
                                 dpg.add_text("joint offsets", color=(220, 220, 220, 255))
                                 dpg.add_text("-", tag="ui_dbg_offsets")
 
