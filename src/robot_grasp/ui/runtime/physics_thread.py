@@ -965,6 +965,47 @@ class PhysicsThread(threading.Thread):
         channel_sign = float(self.sensor_force_signs.get(channel, self.tactile_force_sign))
         return float(channel_sign * force_value)
 
+    def _raw_sensor_scalar(self, sensor_name):
+        if self.env is None or self.env.model is None or self.env.data is None:
+            return None
+
+        sensor_name = str(sensor_name or "")
+        if not sensor_name:
+            return None
+
+        try:
+            sensor_id = mujoco.mj_name2id(self.env.model, mujoco.mjtObj.mjOBJ_SENSOR, sensor_name)
+        except (AttributeError, TypeError, ValueError, RuntimeError):
+            return None
+        if sensor_id < 0:
+            return None
+
+        try:
+            adr = int(self.env.model.sensor_adr[sensor_id])
+            dim = int(self.env.model.sensor_dim[sensor_id])
+        except (AttributeError, TypeError, ValueError, IndexError):
+            return None
+        if dim <= 0:
+            return None
+
+        try:
+            raw = np.array(self.env.data.sensordata[adr:adr + dim], dtype=np.float64).flatten()
+        except (AttributeError, TypeError, ValueError, IndexError):
+            return None
+        if raw.size == 0:
+            return None
+        if raw.size >= 3:
+            axis = int(np.argmax(np.abs(raw)))
+            return float(raw[axis])
+        return float(raw[0])
+
+    def _ideal_tactile_force(self, channel):
+        raw_force = self._raw_sensor_scalar(channel)
+        if raw_force is None:
+            return None
+        channel_sign = float(self.sensor_force_signs.get(channel, self.tactile_force_sign))
+        return float(channel_sign * float(raw_force))
+
     @staticmethod
     def _aggregate_tactile_force(force_values):
         if not force_values:
@@ -991,6 +1032,7 @@ class PhysicsThread(threading.Thread):
     def _compute_force_observation(self, obs):
         tactile_adc = {}
         tactile_force = {}
+        tactile_ideal_force = {}
 
         for channel in self._active_tactile_channels(obs):
             scalar = self._obs_scalar(obs, channel)
@@ -998,8 +1040,12 @@ class PhysicsThread(threading.Thread):
                 continue
             tactile_adc[channel] = float(scalar)
             tactile_force[channel] = self._tactile_force_from_adc(channel, scalar)
+            ideal_force = self._ideal_tactile_force(channel)
+            if ideal_force is not None:
+                tactile_ideal_force[channel] = float(ideal_force)
 
         raw_smart_force = self._aggregate_tactile_force(list(tactile_force.values()))
+        raw_ideal_force = self._aggregate_tactile_force(list(tactile_ideal_force.values()))
         peak_force = float(max((abs(float(v)) for v in tactile_force.values()), default=0.0))
         smart_force = self._stabilize_smart_force(raw_smart_force, peak_force)
         return (
@@ -1008,6 +1054,8 @@ class PhysicsThread(threading.Thread):
             float(peak_force),
             dict(tactile_adc),
             dict(tactile_force),
+            float(raw_ideal_force),
+            dict(tactile_ideal_force),
         )
 
     def _stabilize_smart_force(self, raw_force, peak_force):
@@ -1366,12 +1414,14 @@ class PhysicsThread(threading.Thread):
         target,
         smart_force,
         raw_smart_force,
+        raw_ideal_force,
         raw_peak_force,
         grip_cmd,
         control_cfg,
         joint_offset_named,
         tactile_adc_map,
         tactile_force_map,
+        tactile_ideal_force_map,
     ):
         """Append runtime traces and publish a UI-consumable debug snapshot.
 
@@ -1391,6 +1441,7 @@ class PhysicsThread(threading.Thread):
             self.state.plot_data["force_filtered"].append(float(smart_force))
             self.state.plot_data["force_raw_aggregate"].append(float(raw_smart_force))
             self.state.plot_data["force_raw_peak"].append(float(raw_peak_force))
+            self.state.plot_data["force_ideal"].append(float(raw_ideal_force))
 
             for channel in self.state.tactile_channels:
                 val = self._obs_scalar(obs, channel)
@@ -1418,6 +1469,7 @@ class PhysicsThread(threading.Thread):
                 "smart_force": float(smart_force),
                 "raw_force_aggregate": float(raw_smart_force),
                 "raw_force_peak": float(raw_peak_force),
+                "ideal_force": float(raw_ideal_force),
                 "grip_cmd": float(grip_cmd),
                 "position_target": float(position_target),
                 "lift_target": float(control_cfg.get("lift_target", 0.0)),
@@ -1432,6 +1484,7 @@ class PhysicsThread(threading.Thread):
                 "active_tactile_channels": list(getattr(self.state, "tactile_channels", [])),
                 "tactile_adc_map": {k: float(v) for k, v in sorted((tactile_adc_map or {}).items())},
                 "tactile_force_map": {k: float(v) for k, v in sorted((tactile_force_map or {}).items())},
+                "tactile_ideal_force_map": {k: float(v) for k, v in sorted((tactile_ideal_force_map or {}).items())},
                 "active_torque_channels": list(self.state.torque_channels),
                 "joint_offsets": joint_offset_named,
                 # Compatibility summary (from `profile_detection_report` in init_env).
@@ -1500,15 +1553,17 @@ class PhysicsThread(threading.Thread):
             controller_override_active = control_mode in {"Force", "Position"}
 
             obs = self.env._get_observations() if (self.env is not None) else {}
-            smart_force, raw_smart_force, peak_force, tactile_adc_map, tactile_force_map = self._compute_force_observation(obs)
+            smart_force, raw_smart_force, peak_force, tactile_adc_map, tactile_force_map, raw_ideal_force, tactile_ideal_force_map = self._compute_force_observation(obs)
             if self._post_reset_warmup_remaining > 0:
                 self._post_reset_warmup_remaining -= 1
                 for channel in list(tactile_adc_map.keys()):
                     tactile_adc_map[channel] = self._adc_zero_baseline(channel, fallback_adc=tactile_adc_map[channel])
                 smart_force = 0.0
                 raw_smart_force = 0.0
+                raw_ideal_force = 0.0
                 peak_force = 0.0
                 tactile_force_map = {k: 0.0 for k in tactile_force_map.keys()}
+                tactile_ideal_force_map = {k: 0.0 for k in tactile_ideal_force_map.keys()}
             self._latest_tactile_force_map = dict(tactile_force_map)
 
             grip_cmd = self._compute_gripper_commands(control_cfg, smart_force)
@@ -1534,12 +1589,14 @@ class PhysicsThread(threading.Thread):
                 target=target,
                 smart_force=smart_force,
                 raw_smart_force=raw_smart_force,
+                raw_ideal_force=raw_ideal_force,
                 raw_peak_force=peak_force,
                 grip_cmd=grip_cmd,
                 control_cfg=control_cfg,
                 joint_offset_named=joint_offset_named,
                 tactile_adc_map=tactile_adc_map,
                 tactile_force_map=tactile_force_map,
+                tactile_ideal_force_map=tactile_ideal_force_map,
             )
 
             scenario_t_max = self._scenario_max_time()
