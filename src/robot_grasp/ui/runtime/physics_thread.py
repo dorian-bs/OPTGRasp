@@ -634,6 +634,8 @@ class PhysicsThread(threading.Thread):
             q, r = self.state.mpc_q, self.state.mpc_r
             lf, ld = self.state.mpc_lf, self.state.mpc_ld
             target = self.state.target_force
+            release_hysteresis = float(getattr(self.state, "release_contact_hysteresis", 0.02))
+            release_ramp_time = float(getattr(self.state, "release_transition_ramp_time", 0.15))
             
         if t_type == "PID":
             self.ctrl = PIDController(kp, ki, kd, target, limit, m_vel)
@@ -641,6 +643,9 @@ class PhysicsThread(threading.Thread):
             self.ctrl = RobustGraspMPC(horizon=H, output_limit=limit, max_velocity=m_vel)
             self.ctrl.Q, self.ctrl.R = q, r
             self.ctrl.L_f, self.ctrl.L_d = lf, ld
+
+        self.ctrl.release_contact_hysteresis = float(np.clip(release_hysteresis, 0.0, 0.2))
+        self.ctrl.release_transition_ramp_time = float(np.clip(release_ramp_time, 0.0, 0.6))
 
     def sync_controller_params(self):
         """Push live UI parameters into controllers and return a control config.
@@ -664,6 +669,8 @@ class PhysicsThread(threading.Thread):
             cross_gain = float(getattr(self.state, "topology_cross_coupling", 0.10))
             self.ctrl.output_limit = self.state.out_limit
             self.ctrl.max_velocity = self.state.max_vel
+            self.ctrl.release_contact_hysteresis = float(np.clip(getattr(self.state, "release_contact_hysteresis", 0.02), 0.0, 0.2))
+            self.ctrl.release_transition_ramp_time = float(np.clip(getattr(self.state, "release_transition_ramp_time", 0.15), 0.0, 0.6))
             if ctrl_type == "PID":
                 self.ctrl.kp = self.state.pid_kp
                 self.ctrl.ki = self.state.pid_ki

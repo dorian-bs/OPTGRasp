@@ -26,6 +26,8 @@ class TestSharedStateControllerIO(unittest.TestCase):
                 }
                 state.pid_kp = 0.123
                 state.mpc_horizon = 7
+                state.release_contact_hysteresis = 0.037
+                state.release_transition_ramp_time = 0.22
                 state.scenario_id = "lift_cycle"
 
                 state.save_controller()
@@ -44,6 +46,8 @@ class TestSharedStateControllerIO(unittest.TestCase):
                 state.xml_control_values = {}
                 state.pid_kp = 0.0
                 state.mpc_horizon = 4
+                state.release_contact_hysteresis = 0.0
+                state.release_transition_ramp_time = 0.0
                 state.scenario_id = "manual_hold"
 
                 state.load_controller("unit_test_profile")
@@ -57,6 +61,8 @@ class TestSharedStateControllerIO(unittest.TestCase):
                 self.assertAlmostEqual(state.xml_control_values["cmd_left_j1"], -0.2)
                 self.assertAlmostEqual(state.pid_kp, 0.123)
                 self.assertEqual(state.mpc_horizon, 7)
+                self.assertAlmostEqual(state.release_contact_hysteresis, 0.037)
+                self.assertAlmostEqual(state.release_transition_ramp_time, 0.22)
                 self.assertEqual(state.scenario_id, "lift_cycle")
 
                 last_profile_path = cfg_dir / ".last_profile.json"

@@ -86,6 +86,8 @@ class SharedState:
         # Generic controller output constraints
         self.out_limit = 0.6
         self.max_vel = 2.0
+        self.release_contact_hysteresis = 0.02
+        self.release_transition_ramp_time = 0.15
 
         # Topology-aware effort distribution across finger joints
         self.topology_prox_weight = 0.4
@@ -368,6 +370,8 @@ class SharedState:
                 "mpc_horizon": self.mpc_horizon,
                 "out_limit": self.out_limit,
                 "max_vel": self.max_vel,
+                "release_contact_hysteresis": self.release_contact_hysteresis,
+                "release_transition_ramp_time": self.release_transition_ramp_time,
                 "topology_prox_weight": self.topology_prox_weight,
                 "topology_dist_weight": self.topology_dist_weight,
                 "topology_balance_gain": self.topology_balance_gain,
@@ -486,6 +490,8 @@ class SharedState:
             self.mpc_horizon = data.get("mpc_horizon", 4)
             self.out_limit = data.get("out_limit", 0.6)
             self.max_vel = data.get("max_vel", 2.0)
+            self.release_contact_hysteresis = data.get("release_contact_hysteresis", 0.02)
+            self.release_transition_ramp_time = data.get("release_transition_ramp_time", 0.15)
             self.topology_prox_weight = data.get("topology_prox_weight", 0.4)
             self.topology_dist_weight = data.get("topology_dist_weight", 0.6)
             self.topology_balance_gain = data.get("topology_balance_gain", 0.12)
@@ -518,6 +524,17 @@ class SharedState:
             except (TypeError, ValueError):
                 self.gravity_scale = 1.0
             self.gravity_scale = max(0.10, min(2.00, self.gravity_scale))
+            try:
+                self.release_contact_hysteresis = float(self.release_contact_hysteresis)
+            except (TypeError, ValueError):
+                self.release_contact_hysteresis = 0.02
+            self.release_contact_hysteresis = max(0.0, min(0.2, self.release_contact_hysteresis))
+
+            try:
+                self.release_transition_ramp_time = float(self.release_transition_ramp_time)
+            except (TypeError, ValueError):
+                self.release_transition_ramp_time = 0.15
+            self.release_transition_ramp_time = max(0.0, min(0.6, self.release_transition_ramp_time))
 
             try:
                 self.plot_auto_pad_ratio = float(self.plot_auto_pad_ratio)

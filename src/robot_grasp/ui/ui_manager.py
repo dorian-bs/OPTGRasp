@@ -990,6 +990,10 @@ class UIManager:
             value = float(np.clip(float(app_data), lo, hi))
         elif user_data == "gravity_scale":
             value = float(np.clip(float(app_data), 0.10, 2.00))
+        elif user_data == "release_contact_hysteresis":
+            value = float(np.clip(float(app_data), 0.0, 0.2))
+        elif user_data == "release_transition_ramp_time":
+            value = float(np.clip(float(app_data), 0.0, 0.6))
         elif user_data == "plot_auto_pad_ratio":
             value = float(np.clip(float(app_data), 0.0, 0.6))
 
@@ -1124,6 +1128,8 @@ class UIManager:
             dpg.configure_item("ui_pid_group", show=(is_closed_loop_force and controller_type == "PID"))
         if dpg.does_item_exist("ui_mpc_group"):
             dpg.configure_item("ui_mpc_group", show=(is_closed_loop_force and controller_type == "MPC"))
+        if dpg.does_item_exist("ui_release_smoothing_group"):
+            dpg.configure_item("ui_release_smoothing_group", show=is_closed_loop_force)
 
     def _capture_manual_control_snapshot(self):
         with self.state.lock:
@@ -1144,6 +1150,8 @@ class UIManager:
                 "mpc_horizon": int(getattr(self.state, "mpc_horizon", 4)),
                 "out_limit": float(getattr(self.state, "out_limit", 0.6)),
                 "max_vel": float(getattr(self.state, "max_vel", 2.0)),
+                "release_contact_hysteresis": float(getattr(self.state, "release_contact_hysteresis", 0.02)),
+                "release_transition_ramp_time": float(getattr(self.state, "release_transition_ramp_time", 0.15)),
                 "topology_prox_weight": float(getattr(self.state, "topology_prox_weight", 0.4)),
                 "topology_dist_weight": float(getattr(self.state, "topology_dist_weight", 0.6)),
                 "topology_balance_gain": float(getattr(self.state, "topology_balance_gain", 0.12)),
@@ -1158,7 +1166,8 @@ class UIManager:
             for field in (
                 "target_force", "force_command_mode", "sensor_sign_mode", "position_target",
                 "lift_target", "pid_kp", "pid_ki", "pid_kd", "mpc_q", "mpc_r", "mpc_lf", "mpc_ld",
-                "out_limit", "max_vel", "topology_prox_weight", "topology_dist_weight",
+                "out_limit", "max_vel", "release_contact_hysteresis", "release_transition_ramp_time",
+                "topology_prox_weight", "topology_dist_weight",
                 "topology_balance_gain", "topology_cross_coupling",
             ):
                 if field in snapshot:
@@ -1204,6 +1213,8 @@ class UIManager:
                 "ui_mpc_r": self.state.mpc_r,
                 "ui_mpc_lf": self.state.mpc_lf,
                 "ui_mpc_ld": self.state.mpc_ld,
+                "ui_release_contact_hysteresis": float(getattr(self.state, "release_contact_hysteresis", 0.02)),
+                "ui_release_transition_ramp_time": float(getattr(self.state, "release_transition_ramp_time", 0.15)),
                 "ui_topology_prox": self.state.topology_prox_weight,
                 "ui_topology_dist": self.state.topology_dist_weight,
                 "ui_topology_bal": self.state.topology_balance_gain,
@@ -1523,6 +1534,8 @@ class UIManager:
             self.state.mpc_lf = 0.3
             self.state.mpc_ld = 0.1
             self.state.mpc_horizon = 4
+            self.state.release_contact_hysteresis = 0.02
+            self.state.release_transition_ramp_time = 0.15
 
         if dpg.does_item_exist("ui_pid_kp"):
             dpg.set_value("ui_pid_kp", 0.02)
@@ -1540,6 +1553,10 @@ class UIManager:
             dpg.set_value("ui_mpc_ld", 0.1)
         if dpg.does_item_exist("ui_mpc_horizon"):
             dpg.set_value("ui_mpc_horizon", 4)
+        if dpg.does_item_exist("ui_release_contact_hysteresis"):
+            dpg.set_value("ui_release_contact_hysteresis", 0.02)
+        if dpg.does_item_exist("ui_release_transition_ramp_time"):
+            dpg.set_value("ui_release_transition_ramp_time", 0.15)
 
         self._request_sim_reset(preserve_camera=True)
         
@@ -1959,7 +1976,7 @@ class UIManager:
                                         tag="ui_lift_target",
                                     )
                                     with dpg.group(horizontal=True):
-                                        dpg.add_button(label="Reset Controls", callback=self._trigger_reset_controls, width=198)
+                                        dpg.add_button(label="Reset", callback=self._trigger_reset_controls, width=198)
 
                                 with dpg.collapsing_header(label="Additional Actuators", default_open=False, tag="ui_xml_control_section"):
                                     dpg.add_text("No additional actuator controls for this XML.", tag="ui_xml_control_empty")
@@ -1975,6 +1992,7 @@ class UIManager:
                                     dpg.add_slider_float(label="Kd", default_value=self.state.pid_kd,
                                                          min_value=self.state.pid_kd_min, max_value=self.state.pid_kd_max,
                                                          format="%.6f", callback=self._set_var, user_data="pid_kd", width=compact_slider_w, tag="ui_pid_kd")
+                                    dpg.add_button(label="Reset", callback=self._reset_controller, width=compact_action_btn_w)
 
                                 with dpg.collapsing_header(label="MPC Params", default_open=False, tag="ui_mpc_group"):
                                     dpg.add_slider_float(label="Tracking Cost (Q)", default_value=100.0, min_value=1.0, max_value=1000.0,
@@ -1987,6 +2005,31 @@ class UIManager:
                                                          format="%.2f", callback=self._set_var, user_data="mpc_ld", width=compact_slider_w, tag="ui_mpc_ld")
                                     dpg.add_slider_int(label="Horizon (N)", default_value=4, min_value=2, max_value=12,
                                                        callback=self._set_var, user_data="mpc_horizon", width=compact_slider_w, tag="ui_mpc_horizon")
+                                    dpg.add_button(label="Reset", callback=self._reset_controller, width=compact_action_btn_w)
+
+                                with dpg.collapsing_header(label="Release Smoothing", default_open=False, tag="ui_release_smoothing_group"):
+                                    dpg.add_slider_float(
+                                        label="Hysteresis",
+                                        default_value=float(getattr(self.state, "release_contact_hysteresis", 0.02)),
+                                        min_value=0.0,
+                                        max_value=0.2,
+                                        format="%.3f N",
+                                        callback=self._set_var,
+                                        user_data="release_contact_hysteresis",
+                                        width=compact_slider_w,
+                                        tag="ui_release_contact_hysteresis",
+                                    )
+                                    dpg.add_slider_float(
+                                        label="Ramp Time",
+                                        default_value=float(getattr(self.state, "release_transition_ramp_time", 0.15)),
+                                        min_value=0.0,
+                                        max_value=0.6,
+                                        format="%.3f s",
+                                        callback=self._set_var,
+                                        user_data="release_transition_ramp_time",
+                                        width=compact_slider_w,
+                                        tag="ui_release_transition_ramp_time",
+                                    )
 
                                 saved_configs = self.state.get_saved_configs()
                                 if not saved_configs:
@@ -2002,7 +2045,6 @@ class UIManager:
                                         dpg.add_button(label="Save", callback=self._save_controller, width=icon_btn_w)
                                         dpg.add_button(label="Load", callback=self._load_selected_controller, width=icon_btn_w)
                                         dpg.add_button(label="Delete", callback=self._delete_controller, width=icon_btn_w)
-                                        dpg.add_button(label="Reset Controller", callback=self._reset_controller, width=compact_action_btn_w)
 
                         with dpg.collapsing_header(label="Advanced", default_open=False):
                             with dpg.tree_node(label="Sensor Sign", default_open=False):

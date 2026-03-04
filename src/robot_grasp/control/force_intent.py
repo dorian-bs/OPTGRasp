@@ -19,6 +19,8 @@ class ForceIntentPolicyConfig:
     release_target_threshold: float = -1e-6
     release_contact_threshold: float = 0.10
     release_contact_velocity_scale: float = 0.35
+    release_contact_hysteresis: float = 0.02
+    release_transition_ramp_time: float = 0.15
     release_hold_nonnegative: bool = True
     release_full_scale_force: float = 2.0
     release_base_open: float = 0.20
@@ -34,6 +36,8 @@ class ForceIntentPolicyConfig:
 class ForceIntentPolicy:
     def __init__(self, config: ForceIntentPolicyConfig | None = None):
         self.config = config if config is not None else ForceIntentPolicyConfig()
+        self._release_in_contact = False
+        self._release_transition_elapsed = max(0.0, float(self.config.release_transition_ramp_time))
 
     def normalize_target_sequence(self, target_force, horizon: int):
         horizon = int(max(1, horizon))
@@ -69,13 +73,48 @@ class ForceIntentPolicy:
         ratio = float(self.config.release_base_open) + (float(self.config.release_extra_open) * eased)
         return float(np.clip(ratio, 0.0, 1.0))
 
+    def _release_contact_and_velocity_scale(self, current_force: float, dt: float):
+        threshold = float(self.config.release_contact_threshold)
+        hysteresis = max(0.0, float(self.config.release_contact_hysteresis))
+        on_threshold = threshold + 0.5 * hysteresis
+        off_threshold = max(0.0, threshold - 0.5 * hysteresis)
+
+        force_val = max(0.0, float(current_force))
+        was_in_contact = self._release_in_contact
+
+        if was_in_contact:
+            self._release_in_contact = force_val > off_threshold
+        else:
+            self._release_in_contact = force_val > on_threshold
+
+        ramp_time = max(0.0, float(self.config.release_transition_ramp_time))
+        if self._release_in_contact:
+            self._release_transition_elapsed = 0.0
+        else:
+            if was_in_contact:
+                self._release_transition_elapsed = 0.0
+            else:
+                self._release_transition_elapsed = min(
+                    ramp_time,
+                    self._release_transition_elapsed + max(0.0, float(dt)),
+                )
+
+        contact_scale = float(np.clip(self.config.release_contact_velocity_scale, 0.0, 1.0))
+        if self._release_in_contact:
+            velocity_scale = contact_scale
+        elif ramp_time <= 1e-6:
+            velocity_scale = 1.0
+        else:
+            alpha = float(np.clip(self._release_transition_elapsed / ramp_time, 0.0, 1.0))
+            velocity_scale = contact_scale + (1.0 - contact_scale) * alpha
+
+        return self._release_in_contact, float(np.clip(velocity_scale, 0.0, 1.0))
+
     def release_command(self, last_output: float, current_force: float, target_f0: float, dt: float, output_limit: float, max_velocity: float):
         desired_open = -float(output_limit) * self.release_open_ratio(target_f0)
 
-        in_contact = float(current_force) > float(self.config.release_contact_threshold)
-        max_du = float(max_velocity) * float(dt)
-        if in_contact:
-            max_du *= float(self.config.release_contact_velocity_scale)
+        in_contact, velocity_scale = self._release_contact_and_velocity_scale(current_force, dt)
+        max_du = float(max_velocity) * float(dt) * float(velocity_scale)
 
         desired_change = desired_open - float(last_output)
         command_du = float(np.clip(desired_change, -max_du, max_du))
