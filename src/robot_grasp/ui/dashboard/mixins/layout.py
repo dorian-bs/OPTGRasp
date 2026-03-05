@@ -254,15 +254,15 @@ class UILayoutMixin:
                                     dpg.add_button(label="Reset", callback=self._reset_controller, width=compact_action_btn_w)
 
                                 with dpg.collapsing_header(label="MPC Params", default_open=False, tag="ui_mpc_group"):
-                                    dpg.add_slider_float(label="Tracking Cost (Q)", default_value=100.0, min_value=1.0, max_value=1000.0,
+                                    dpg.add_slider_float(label="Tracking Cost (Q)", default_value=float(getattr(self.state, "mpc_q", 100.0)), min_value=1.0, max_value=1000.0,
                                                          format="%.1f", callback=self._set_var, user_data="mpc_q", width=compact_slider_w, tag="ui_mpc_q")
-                                    dpg.add_slider_float(label="Slew Cost (R)", default_value=1.0, min_value=0.1, max_value=100.0,
+                                    dpg.add_slider_float(label="Slew Cost (R)", default_value=float(getattr(self.state, "mpc_r", 1.0)), min_value=0.1, max_value=100.0,
                                                          format="%.1f", callback=self._set_var, user_data="mpc_r", width=compact_slider_w, tag="ui_mpc_r")
-                                    dpg.add_slider_float(label="Observer L_f", default_value=0.3, min_value=0.0, max_value=1.0,
+                                    dpg.add_slider_float(label="Observer L_f", default_value=float(getattr(self.state, "mpc_lf", 0.3)), min_value=0.0, max_value=1.0,
                                                          format="%.2f", callback=self._set_var, user_data="mpc_lf", width=compact_slider_w, tag="ui_mpc_lf")
-                                    dpg.add_slider_float(label="Observer L_d", default_value=0.2, min_value=0.0, max_value=1.0,
+                                    dpg.add_slider_float(label="Observer L_d", default_value=float(getattr(self.state, "mpc_ld", 0.1)), min_value=0.0, max_value=1.0,
                                                          format="%.2f", callback=self._set_var, user_data="mpc_ld", width=compact_slider_w, tag="ui_mpc_ld")
-                                    dpg.add_slider_int(label="Horizon (N)", default_value=4, min_value=2, max_value=12,
+                                    dpg.add_slider_int(label="Horizon (N)", default_value=int(getattr(self.state, "mpc_horizon", 4)), min_value=2, max_value=12,
                                                        callback=self._set_var, user_data="mpc_horizon", width=compact_slider_w, tag="ui_mpc_horizon")
                                     dpg.add_button(label="Reset", callback=self._reset_controller, width=compact_action_btn_w)
 
@@ -480,12 +480,9 @@ class UILayoutMixin:
         dpg.show_viewport()
         self._apply_responsive_layout(force=True)
         self._refresh_xml_control_schema(self.state.xml_file, reset_values=False)
-        self._sync_sensor_config_controls(self.state.xml_file, reset_values=False)
-        self._update_pid_slider_bounds(self.state.xml_file)
         self._refresh_setup_recipe_list()
-        self._sync_xml_secondary_controls()
+        self._sync_ui_from_state()
         self._set_plot_layout(str(getattr(self.state, "plot_layout_preset", "all")))
-        self._sync_controller_ui_visibility()
 
     def build(self):
         dpg.create_context()
