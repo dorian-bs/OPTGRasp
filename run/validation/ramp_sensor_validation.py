@@ -1,79 +1,83 @@
-import os
+"""Ramp-profile validation application for modeled sensor response."""
+
 import time
-import numpy as np
+
 import mujoco
 from mujoco import viewer
 
-from robot_grasp.config.settings import ROOT_DIR, ASSETS_DIR, DATA_DIR, CONFIG_DIR, PLOTS_DIR
+from robot_grasp.analysis.plotting.sensor_validation import plot_ramp_validation
+from robot_grasp.core.paths import ASSETS_DIR, DATA_DIR, PLOTS_DIR
+from robot_grasp.sensing.models import ModeledDataSensor
 
-from robot_grasp.sensors.models import ModeledDataSensor
-from robot_grasp.validation.plotting.sensor_validation import plot_ramp_validation
 
-# --- 1. CONFIGURATION ---
-SHOW_VIEWER = False
-XML_PATH = ASSETS_DIR / 'validation/sensor_validation.xml'
-SENSOR = 'sensor_N1_normal'
-SENSOR_DATA_FILE = f'{DATA_DIR}/sensor_data/{SENSOR}.mat'
-PLOT_SAVE_PATH = f'{PLOTS_DIR}/validations/ramp_validation_{SENSOR}.png'
+def main() -> None:
+    """Run a ramp-force simulation and generate validation plots."""
 
-if not XML_PATH.exists():
-    raise FileNotFoundError(f"MuJoCo XML file not found: {XML_PATH}")
+    show_viewer = False
+    xml_path = ASSETS_DIR / "validation/sensor_validation.xml"
+    sensor = "sensor_N1_normal"
+    sensor_data_file = f"{DATA_DIR}/sensor_data/{sensor}.mat"
+    plot_save_path = f"{PLOTS_DIR}/validations/ramp_validation_{sensor}.png"
 
-MAX_SIMULATION_TIME = 6.0
-LOG_INTERVAL = 0.05  # Sampling interval (50ms / 20Hz)
-SENSOR_CHANNEL = 0
+    if not xml_path.exists():
+        raise FileNotFoundError(f"MuJoCo XML file not found: {xml_path}")
 
-# --- 2. DATA INITIALIZATION ---
-print(f"Initializing Sim2Real digital twin from {SENSOR_DATA_FILE}...")
-modeled_sensor = ModeledDataSensor(SENSOR_DATA_FILE, channel_idx=SENSOR_CHANNEL, method='isotonic', clean_data=True)
+    max_simulation_time = 6.0
+    log_interval = 0.05
+    sensor_channel = 0
 
-# --- 3. MUJOCO SETUP ---
-model = mujoco.MjModel.from_xml_path(str(XML_PATH))
-data = mujoco.MjData(model)
-sensor_adr = model.sensor_adr[mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_SENSOR, "tactile_tip")]
+    print(f"Initializing Sim2Real digital twin from {sensor_data_file}...")
+    modeled_sensor = ModeledDataSensor(sensor_data_file, channel_idx=sensor_channel, method="isotonic", clean_data=True)
 
-history_time, history_cmd_force, history_ideal_force, history_adc = [], [], [], []
-last_log_time = 0.0
+    model = mujoco.MjModel.from_xml_path(str(xml_path))
+    data = mujoco.MjData(model)
+    sensor_adr = model.sensor_adr[mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_SENSOR, "tactile_tip")]
 
-def simulation_step():
-    global last_log_time
-    t = data.time
-    
-    # State machine for predefined force ramp profile
-    if t < 1.0: command = 0.5
-    elif t < 4.0: command = 0.5 + (2.0 * (t - 1.0))
-    elif t < 5.0: command = 6.5
-    else: command = 0.0
+    history_time, history_cmd_force, history_ideal_force, history_adc = [], [], [], []
+    last_log_time = 0.0
 
-    data.ctrl[0] = command
-    mujoco.mj_step(model, data)
-    
-    ideal_force = data.sensordata[sensor_adr]
-    simulated_adc = modeled_sensor.read(ideal_force)
-    
-    if t - last_log_time >= LOG_INTERVAL:
-        last_log_time = t
-        history_time.append(t)
-        history_cmd_force.append(abs(command))
-        history_ideal_force.append(ideal_force)
-        history_adc.append(simulated_adc)
+    def simulation_step() -> None:
+        nonlocal last_log_time
+        sim_time = data.time
+        if sim_time < 1.0:
+            command = 0.5
+        elif sim_time < 4.0:
+            command = 0.5 + (2.0 * (sim_time - 1.0))
+        elif sim_time < 5.0:
+            command = 6.5
+        else:
+            command = 0.0
 
-# --- 4. SIMULATION LOOP ---
-print(f"Starting ramp profile validation. Duration: {MAX_SIMULATION_TIME:.1f}s | Viewer: {SHOW_VIEWER}")
+        data.ctrl[0] = command
+        mujoco.mj_step(model, data)
 
-if SHOW_VIEWER:
-    with viewer.launch_passive(model, data) as v:
-        v.cam.azimuth, v.cam.elevation, v.cam.distance = 90, -20, 0.5
-        v.cam.lookat[:] = [0.1, 0, 0.05]
-        while v.is_running() and data.time < MAX_SIMULATION_TIME:
-            step_start = time.time()
+        ideal_force = data.sensordata[sensor_adr]
+        simulated_adc = modeled_sensor.read(ideal_force)
+
+        if sim_time - last_log_time >= log_interval:
+            last_log_time = sim_time
+            history_time.append(sim_time)
+            history_cmd_force.append(abs(command))
+            history_ideal_force.append(ideal_force)
+            history_adc.append(simulated_adc)
+
+    print(f"Starting ramp profile validation. Duration: {max_simulation_time:.1f}s | Viewer: {show_viewer}")
+    if show_viewer:
+        with viewer.launch_passive(model, data) as launched_viewer:
+            launched_viewer.cam.azimuth, launched_viewer.cam.elevation, launched_viewer.cam.distance = 90, -20, 0.5
+            launched_viewer.cam.lookat[:] = [0.1, 0, 0.05]
+            while launched_viewer.is_running() and data.time < max_simulation_time:
+                step_start = time.time()
+                simulation_step()
+                launched_viewer.sync()
+                time.sleep(max(0, model.opt.timestep - (time.time() - step_start)))
+    else:
+        while data.time < max_simulation_time:
             simulation_step()
-            v.sync()
-            time.sleep(max(0, model.opt.timestep - (time.time() - step_start)))
-else:
-    while data.time < MAX_SIMULATION_TIME:
-        simulation_step()
 
-# --- 5. VISUALIZATION ---
-print("Simulation complete. Generating validation graphs...")
-plot_ramp_validation(history_time, history_cmd_force, history_ideal_force, history_adc, PLOT_SAVE_PATH)
+    print("Simulation complete. Generating validation graphs...")
+    plot_ramp_validation(history_time, history_cmd_force, history_ideal_force, history_adc, plot_save_path)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,6 +1,6 @@
 import unittest
 
-from robot_grasp.config.robot_profiles import (
+from robot_grasp.robots.profiles import (
     default_camera_for_xml,
     default_controller_profile_for_xml,
     default_scenario_for_xml,

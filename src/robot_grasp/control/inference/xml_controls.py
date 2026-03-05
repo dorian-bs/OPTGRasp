@@ -1,11 +1,13 @@
+"""Runtime actuator control schema inference from robot XML."""
+
 from __future__ import annotations
 
 from typing import Dict, List, Optional, Tuple
 
 import mujoco
 
-from robot_grasp.config.settings import ASSETS_DIR
-from robot_grasp.shared.xml import parse_xml_root
+from robot_grasp.core.paths import ASSETS_DIR
+from robot_grasp.core.xml import parse_xml_root
 
 
 def _parse_ctrlrange(ctrlrange: str) -> Optional[Tuple[float, float]]:
@@ -54,6 +56,8 @@ def _spec_from_row(
 
 
 def infer_model_actuator_controls(xml_rel_path: str) -> List[Dict[str, object]]:
+    """Infer actuator controls from compiled MuJoCo model metadata."""
+
     try:
         model = mujoco.MjModel.from_xml_path(str(ASSETS_DIR / str(xml_rel_path)))
     except Exception:
@@ -105,6 +109,8 @@ def infer_model_actuator_controls(xml_rel_path: str) -> List[Dict[str, object]]:
 
 
 def infer_xml_actuator_controls(xml_rel_path: str) -> List[Dict[str, object]]:
+    """Infer actuator controls directly from raw XML when model compile is unavailable."""
+
     root = parse_xml_root(xml_rel_path)
     if root is None:
         return []
@@ -138,6 +144,8 @@ def infer_xml_actuator_controls(xml_rel_path: str) -> List[Dict[str, object]]:
 
 
 def infer_runtime_actuator_controls(xml_rel_path: str) -> List[Dict[str, object]]:
+    """Return runtime actuator control specs using model-first XML-fallback strategy."""
+
     model_specs = infer_model_actuator_controls(xml_rel_path)
     if model_specs:
         return model_specs

@@ -1,64 +1,77 @@
-# Docs Maintenance
+# Documentation Maintenance
 
-**Navigation:** [Project README](../../README.md) · [Quickstart](../getting-started/quickstart.md) · [Architecture](../runtime/architecture.md) · [Controllers](../control/controllers.md) · [Configuration](../configuration/configuration.md) · [New Robot Onboarding](../configuration/new_robot_onboarding.md)
+**Navigation:** [README](../../README.md) · [Code Reference](../reference/code_reference.md) · [Quickstart](../getting-started/quickstart.md)
 
-## Documentation Contract
+This project uses a layered documentation model:
 
-This docs set is modular by design. Keep each file focused:
+1. Product-level docs (`README`, `quickstart`, architecture).
+2. Domain docs (control/config/onboarding).
+3. Code reference docs (file/class/function roles).
+4. In-code docstrings (module/class/function level).
 
-- `docs/getting-started/quickstart.md`: install, run commands, quality gates
-- `docs/runtime/architecture.md`: runtime/module ownership
-- `docs/control/controllers.md`: PID/MPC behavior and controller knobs
-- `docs/configuration/configuration.md`: scenarios, profiles, schema, XML overrides
-- `docs/configuration/new_robot_onboarding.md`: first-load defaults and profile onboarding flow
-- `docs/process/llm_handoff.md`: cross-window AI handoff, triage shortcuts, validation defaults
-- `docs/process/roadmap.md`: long-range implementation planning
+## 1) Required Documentation per Change
 
-## Editing Rules
+### App or CLI entrypoint changed
 
-1. Update only affected topic files
-2. Avoid duplicate explanations across files
-3. Keep commands copy-pasteable from repository root
-4. Prefer behavior statements verified from source code
-5. Keep section names stable to reduce link churn
-
-## Required Updates by Change Type
-
-### Command or script changed
-
+- Update `README.md`
 - Update `docs/getting-started/quickstart.md`
+- Update `docs/reference/code_reference.md`
 
-### Runtime flow/module ownership changed
+### Runtime or thread contract changed
 
 - Update `docs/runtime/architecture.md`
+- Update `docs/reference/code_reference.md`
 
-### Controller logic or knobs changed
+### Control parameters/logic changed
 
 - Update `docs/control/controllers.md`
-- If persisted fields changed, update `docs/configuration/configuration.md`
+- Update `docs/configuration/configuration.md` if persistence keys changed
 
-### Scenario/profile/schema/XML override changed
+### Robot/profile/scenario/config changed
 
 - Update `docs/configuration/configuration.md`
+- Update `docs/configuration/new_robot_onboarding.md` if onboarding behavior changed
 
-### New robot defaulting/onboarding changed
+## 2) In-Code Documentation Standard
 
-- Update `docs/configuration/new_robot_onboarding.md`
+### Module docstring
 
-### AI handoff or workflow contract changed
+Each non-trivial module should answer:
 
-- Update `docs/process/llm_handoff.md`
+- what this module owns
+- what it does not own
+- where it is called from
 
-## Minimal Review Checklist
+### Class docstring
 
-Before merging doc updates:
+Each runtime-facing class should document:
 
-- Links between docs files resolve
-- Commands are valid for current repo layout
-- New persisted fields are documented
-- No stale references to removed modules/scripts
-- Source paths match current tree (`src/robot_grasp/ui/dashboard/manager.py`, `src/robot_grasp/ui/runtime/physics/thread.py`)
+- responsibility in one sentence
+- key inputs/dependencies
+- side effects and thread-safety assumptions
 
-## Optional Structure Growth
+### Function docstring
 
-Current structure is already split by topic. Keep this separation and avoid moving files back to a flat layout.
+Each public function should document:
+
+- intent (verb-first)
+- arguments meaning
+- return value semantics
+- any runtime assumptions
+
+## 3) Doc Quality Checklist
+
+Before merge:
+
+1. No stale paths/import namespaces.
+2. Commands run from repository root.
+3. Entrypoint model (`run/*` executable scripts) is preserved in docs.
+4. Docs and code use the same names for fields/options/scenarios.
+5. New APIs appear in `docs/reference/code_reference.md`.
+
+## 4) Style Rules
+
+- Keep sections short and task-driven.
+- Prefer file paths over vague module names.
+- Avoid repeating the same explanation in multiple docs.
+- Use one source of truth per topic.

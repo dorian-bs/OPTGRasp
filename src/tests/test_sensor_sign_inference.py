@@ -1,7 +1,7 @@
 import unittest
 from unittest import mock
 
-from robot_grasp.config import scenarios
+from robot_grasp.benchmarks import scenarios
 
 
 class TestSensorSignInference(unittest.TestCase):

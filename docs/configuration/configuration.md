@@ -1,108 +1,81 @@
 # Configuration
 
-**Navigation:** [Project README](../../README.md) · [Quickstart](../getting-started/quickstart.md) · [Architecture](../runtime/architecture.md) · [Controllers](../control/controllers.md) · [Configuration](../configuration/configuration.md) · [New Robot Onboarding](../configuration/new_robot_onboarding.md)
+**Navigation:** [README](../../README.md) · [Quickstart](../getting-started/quickstart.md) · [Code Reference](../reference/code_reference.md) · [New Robot Onboarding](../configuration/new_robot_onboarding.md)
 
-## Scenario Configuration
+## 1) Configuration Sources
 
-Scenario definitions live in `src/robot_grasp/config/scenarios/registry.py` as `ScenarioDefinition` entries.
+- Controller profiles: `src/robot_grasp/config/controller/*.json`
+- Setup recipes: `src/robot_grasp/config/controller/setup_recipes/*.json`
+- Last-used metadata:
+  - `src/robot_grasp/config/controller/.last_profile.json`
+  - `src/robot_grasp/config/controller/.last_xml.json`
+  - `src/robot_grasp/config/controller/setup_recipes/.last_setup_recipe.json`
 
-Scenarios:
+## 2) Scenario Configuration
+
+Scenario registry lives in `src/robot_grasp/benchmarks/scenarios/registry.py`.
+
+Base scenarios include:
 
 - `manual_hold`
 - `lift_cycle`
 - `squeeze_hold`
 - `grip_pulses`
 
-Legacy aliases are mapped internally (for example `bench_lift`, `bench_lift_pos`, `squeezing`).
+Legacy aliases are still mapped for compatibility.
 
-To add a scenario:
+## 3) Robot Profile Resolution
 
-1. Define time/keyframe channels.
-2. Add a new entry in `SCENARIO_REGISTRY` (`registry.py`).
-3. Add optional force-target and default camera metadata.
-4. Validate behavior through `run/benchmarks/run_ui.py`.
+`src/robot_grasp/robots/profiles.py` controls:
 
-## Robot Profiles and XML Matching
+- XML signature matching
+- profile defaults (camera/scenario)
+- sensor naming/layout rules
+- actuator/binding defaults
 
-`src/robot_grasp/config/robot_profiles.py` controls:
+`src/robot_grasp/robots/control_plugins.py` adds declarative control selection hints for robot families.
 
-- XML signature-based profile resolution,
-- default camera + scenario selection,
-- actuator binding inference,
-- sensor token rules.
+## 4) Persisted State Groups
 
-Runtime emits compatibility/debug context (profile resolved, fallback status, camera profile) in console and UI debug panel.
+`SharedState` persistence stores:
 
-To add support for a new robot family:
+- controller path and targets
+- PID/MPC parameter groups
+- output/rate limits
+- topology distribution fields
+- XML actuator values
+- sensor model overrides
+- plot layout/range settings
 
-1. Add/update `RobotProfile` metadata.
-2. Add signature tokens for XML matching.
-3. Add default camera/scenario if needed.
-4. Extend sensor rules for naming differences.
-5. Validate in UI debug and control/plot behavior.
+`schema_version` is required for forward migration handling.
 
-## Controller Profile Persistence
+## 5) XML-Driven Controls
 
-Profile files:
+Runtime actuator controls are inferred from XML `<actuator>` definitions:
 
-- `src/robot_grasp/config/controller/*.json`
+- control names from actuator `name`
+- bounds from actuator `ctrlrange`
+- include-aware parsing for XML `<include>` structures
 
-Setup recipe files:
+Position mode uses these inferred actuator controls directly.
 
-- `src/robot_grasp/config/controller/setup_recipes/*.json`
+## 6) XML Custom Numeric Keys
 
-Last-used sidecar metadata:
-
-- `src/robot_grasp/config/controller/.last_profile.json`
-- `src/robot_grasp/config/controller/.last_xml.json`
-- `src/robot_grasp/config/controller/setup_recipes/.last_setup_recipe.json`
-
-Persistence schema key:
-
-- `schema_version`
-
-Key persisted groups:
-
-- control path and targets,
-- PID/MPC parameters,
-- shared limits,
-- topology distribution,
-- scenario coupling fields,
-- XML actuator values,
-- sensor model overrides,
-- plot layout and y-range settings.
-
-Protected defaults:
-
-- `default_config.json`
-- `default_setup_recipe.json`
-
-## XML-Driven Runtime Controls
-
-The actuator panel is derived from active XML `<actuator>` entries:
-
-- one slider per actuator (by actuator `name`),
-- bounds from actuator `ctrlrange`,
-- include-aware behavior when XML uses `<include>`.
-
-Position mode commands are sourced from these XML-derived slider values.
-
-## XML Custom Numeric Overrides
-
-Read from `<custom><numeric .../></custom>` and consumed by runtime/profile helpers.
+Read from `<custom><numeric .../></custom>` via `core/xml.py`.
 
 Common keys:
 
-- force polarity: `gripper_force_sign`, `gripper_left_sign`, `gripper_right_sign`
-- topology override: `gripper_topology`
-- sensor sign overrides:
-  - global: `sensor_force_sign`, `force_sensor_sign`
-  - tactile: `tactile_force_sign`, `touch_force_sign`
-  - torque/tendon: `torque_force_sign`, `tendon_force_sign`
-  - per-sensor: `sensor_sign_<normalized_sensor_name>`
+- Gripper sign: `gripper_force_sign`, `gripper_left_sign`, `gripper_right_sign`
+- Topology override: `gripper_topology`
+- Sensor sign defaults: `sensor_force_sign`, `force_sensor_sign`
+- Modality sign overrides: `tactile_force_sign`, `touch_force_sign`, `torque_force_sign`, `tendon_force_sign`
+- Per-sensor sign override: `sensor_sign_<normalized_sensor_name>`
 
-## Important Paths
+## 7) Change Protocol
 
-- XML assets: `data/assets/`
-- Sensor datasets: `data/sensor_models/sensor_data/`
-- Plot outputs: `data/plots/`
+When modifying configuration schema:
+
+1. Update persistence defaults/migration in `SharedState`.
+2. Update relevant profile/setup JSON defaults.
+3. Update this document and `docs/control/controllers.md` if control fields changed.
+4. Validate by loading/saving a profile and setup recipe in UI.

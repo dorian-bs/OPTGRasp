@@ -1,8 +1,10 @@
+"""Actuator-limit inference helpers from robot XML metadata."""
+
 from __future__ import annotations
 
 from typing import Dict, Iterable, Optional, Tuple
 
-from robot_grasp.shared.xml import parse_xml_root
+from robot_grasp.core.xml import parse_xml_root
 
 
 def _parse_ctrlrange(ctrlrange: str) -> Optional[Tuple[float, float]]:
@@ -31,6 +33,8 @@ def infer_position_actuator_ctrlrange(
     actuator_tokens: Iterable[str],
     joint_tokens: Iterable[str],
 ) -> Optional[Tuple[float, float]]:
+    """Infer position actuator bounds by token matching actuator/joint names."""
+
     root = parse_xml_root(xml_rel_path)
     if root is None:
         return None
@@ -61,6 +65,8 @@ def infer_position_actuator_ctrlrange(
 
 
 def infer_lift_target_bounds(xml_rel_path: str, default_bounds=(-0.15, 0.10)) -> Tuple[float, float]:
+    """Infer lift target bounds from XML position actuators with fallback defaults."""
+
     ctrl = infer_position_actuator_ctrlrange(
         xml_rel_path=xml_rel_path,
         actuator_tokens=("lift",),
@@ -72,6 +78,11 @@ def infer_lift_target_bounds(xml_rel_path: str, default_bounds=(-0.15, 0.10)) ->
 
 
 def infer_pid_gain_bounds(xml_rel_path: str) -> Dict[str, Tuple[float, float]]:
+    """Return UI/runtime PID gain bounds.
+
+    XML path is accepted for future specialization and kept for API stability.
+    """
+
     _ = xml_rel_path
     bounds = {
         "kp": (0.0, 0.5),

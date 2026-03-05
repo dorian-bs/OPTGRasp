@@ -3,8 +3,8 @@
 import numpy as np
 import mujoco
 
-from robot_grasp.config.settings import DATA_DIR
-from robot_grasp.ui.runtime.utils.sensors import (
+from robot_grasp.core.paths import DATA_DIR
+from robot_grasp.sensing.utils import (
     available_sensor_names_from_xml,
     compute_side_torque_mean,
     obs_scalar,

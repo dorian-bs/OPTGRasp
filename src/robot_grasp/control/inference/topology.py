@@ -1,3 +1,5 @@
+"""Gripper topology inference from compiled MuJoCo model and XML hints."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -5,11 +7,13 @@ from typing import List, Optional, Sequence, Tuple, Union
 
 import mujoco
 
-from robot_grasp.shared.xml import read_custom_numeric
+from robot_grasp.core.xml import read_custom_numeric
 
 
 @dataclass(frozen=True)
 class BilateralTopology:
+    """Left/right grouped actuator topology with per-side command directions."""
+
     left_indices: List[int]
     right_indices: List[int]
     left_dirs: List[float]
@@ -18,11 +22,15 @@ class BilateralTopology:
 
 @dataclass(frozen=True)
 class SingleActuatorTopology:
+    """Single gripper actuator topology."""
+
     gripper_index: int
 
 
 @dataclass(frozen=True)
 class MultiActuatorTopology:
+    """Ungrouped multi-actuator topology with per-actuator directions."""
+
     actuator_indices: List[int]
     actuator_dirs: List[float]
 
@@ -101,6 +109,8 @@ def infer_gripper_topology(
     fallback_gripper_idx: Optional[int] = None,
     gripper_tokens: Optional[Sequence[str]] = None,
 ) -> Optional[GripperTopology]:
+    """Infer gripper actuator topology and direction mapping for runtime control."""
+
     try:
         nu = int(model.nu)
     except (AttributeError, TypeError, ValueError):

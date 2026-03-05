@@ -1,8 +1,8 @@
 import dearpygui.dearpygui as dpg
 import numpy as np
 
-from robot_grasp.config.robot_profiles import default_controller_profile_for_xml
-from robot_grasp.config.scenarios import default_camera_for_xml, default_scenario_for_xml, scenario_id_to_label
+from robot_grasp.robots.profiles import default_controller_profile_for_xml
+from robot_grasp.benchmarks.scenarios import default_camera_for_xml, default_scenario_for_xml, scenario_id_to_label
 
 
 class UILifecycleMixin:

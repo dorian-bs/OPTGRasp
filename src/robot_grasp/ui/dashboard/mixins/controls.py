@@ -1,11 +1,11 @@
 import dearpygui.dearpygui as dpg
 import numpy as np
 
-from robot_grasp.config.scenarios import scenario_id_to_label, scenario_label_to_id
-from robot_grasp.config.settings import ASSETS_DIR, DATA_DIR
+from robot_grasp.benchmarks.scenarios import scenario_id_to_label, scenario_label_to_id
+from robot_grasp.core.paths import ASSETS_DIR, DATA_DIR
 from robot_grasp.control.inference.actuator_limits import infer_lift_target_bounds, infer_pid_gain_bounds
 from robot_grasp.control.inference.xml_controls import infer_runtime_actuator_controls
-from robot_grasp.ui.runtime.utils.sensors import available_sensor_names_from_xml, list_sensor_model_options
+from robot_grasp.sensing.utils import available_sensor_names_from_xml, list_sensor_model_options
 
 
 class UIControlsMixin:

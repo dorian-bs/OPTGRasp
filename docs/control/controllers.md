@@ -1,56 +1,66 @@
 # Controllers
 
-**Navigation:** [Project README](../../README.md) · [Quickstart](../getting-started/quickstart.md) · [Architecture](../runtime/architecture.md) · [Controllers](../control/controllers.md) · [Configuration](../configuration/configuration.md) · [New Robot Onboarding](../configuration/new_robot_onboarding.md)
+**Navigation:** [README](../../README.md) · [Architecture](../runtime/architecture.md) · [Code Reference](../reference/code_reference.md) · [Configuration](../configuration/configuration.md)
 
-## Implementations
+## 1) Control Stack
 
-- PID: `PIDController` in `src/robot_grasp/control/feedback/pid.py`
-- MPC: `RobustGraspMPC` in `src/robot_grasp/control/feedback/mpc.py`
+Control output generation is layered:
 
-## PID Behavior
+1. `force_intent.py` decides target phase behavior (approach/contact/release intent).
+2. Controller (`PIDController` or `RobustGraspMPC`) computes scalar force command.
+3. Topology logic maps scalar command to actuator commands (single, bilateral, multi-actuator).
+4. Runtime clamps and publishes commands into MuJoCo controls.
 
-Current implementation includes:
+## 2) Implementations
 
-- output saturation (`output_limit`),
-- slew-rate limiting (`max_velocity`),
-- integral-output clamp (`integral_output_limit`),
-- non-negative integral buffer,
-- contact-aware filtering/shaping logic.
+- PID implementation: `src/robot_grasp/control/feedback/pid.py`
+- MPC implementation: `src/robot_grasp/control/feedback/mpc.py`
+- Intent policy: `src/robot_grasp/control/policies/force_intent.py`
+- Topology inference: `src/robot_grasp/control/inference/topology.py`
+- XML control extraction: `src/robot_grasp/control/inference/xml_controls.py`
 
-PID is used by force-control workflows and shares limits/targets with runtime state.
+## 3) Runtime Parameters
 
-## MPC Behavior
+### Path selection
 
-Current implementation includes:
+- `controller_type` (PID or MPC)
+- `control_mode`
+- `force_command_mode`
 
-- offset-free nonlinear formulation with disturbance estimate,
-- CasADi `Opti` + IPOPT horizon optimization,
-- hard bounds on command magnitude and slew,
-- pre-contact symmetric behavior,
-- release/open handling for negative force targets,
-- warm-start and bounded fallback output on solve failure,
-- post-reset warm-up suppression to reduce startup transients.
+### PID parameters
 
-## Shared Control Knobs
+- `pid_kp`, `pid_ki`, `pid_kd`
 
-Persisted fields consumed by runtime + UI:
+### MPC parameters
 
-- Control path: `controller_type`, `control_mode`, `force_command_mode`
-- PID gains: `pid_kp`, `pid_ki`, `pid_kd`
-- MPC params: `mpc_horizon`, `mpc_q`, `mpc_r`, `mpc_lf`, `mpc_ld`
-- Shared constraints: `out_limit`, `max_vel`
-- Topology distribution: `topology_prox_weight`, `topology_dist_weight`, `topology_balance_gain`, `topology_cross_coupling`
+- `mpc_horizon`, `mpc_q`, `mpc_r`, `mpc_lf`, `mpc_ld`
 
-Scenario coupling:
+### Shared constraints
 
-- `scenario_auto_target_force` controls whether scripted scenarios inject runtime force targets.
+- `out_limit` (amplitude bound)
+- `max_vel` (slew/rate limit)
 
-## Change Checklist
+### Topology distribution
 
-When modifying controller behavior:
+- `topology_prox_weight`
+- `topology_dist_weight`
+- `topology_balance_gain`
+- `topology_cross_coupling`
 
-1. Update `src/robot_grasp/control/feedback/pid.py` and/or `src/robot_grasp/control/feedback/mpc.py`.
-2. Update `SharedState` load/save defaults for new/changed fields.
-3. Update UI controls in `src/robot_grasp/ui/dashboard/` if required.
-4. Run focused tests for persistence and profile compatibility.
-5. Update this file and `../configuration/configuration.md` for schema-level changes.
+## 4) Practical Tuning Sequence
+
+1. Choose scenario + XML profile.
+2. Calibrate sign/topology inference in debug view.
+3. Tune `out_limit` and `max_vel` first.
+4. Tune PID or MPC gains/weights second.
+5. Validate with scripted scenarios and saved setup recipes.
+
+## 5) When You Change Controllers
+
+Required updates:
+
+1. Update controller implementation in `control/feedback/`.
+2. If fields changed, update persistence in `SharedState`.
+3. Update UI controls in dashboard mixins if needed.
+4. Update this document and `docs/configuration/configuration.md`.
+5. Run `python -m pytest src/tests -q`.

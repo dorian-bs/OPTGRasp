@@ -1,3 +1,10 @@
+"""Force-intent policy shared by PID and MPC controllers.
+
+This module centralizes phase selection and command shaping rules for
+pre-contact, release, and tracking behavior so controller implementations
+share the same high-level intent logic.
+"""
+
 from dataclasses import dataclass
 from enum import Enum
 
@@ -5,6 +12,8 @@ import numpy as np
 
 
 class ForceControlPhase(str, Enum):
+    """High-level controller phase used by force-control policies."""
+
     PRECONTACT = "precontact"
     RELEASE = "release"
     TRACK = "track"
@@ -12,6 +21,8 @@ class ForceControlPhase(str, Enum):
 
 @dataclass
 class ForceIntentPolicyConfig:
+    """Configuration values for force-intent decisions and command shaping."""
+
     pre_contact_force_threshold: float = 0.05
     pre_contact_force_scale: float = 2.0
     pre_contact_velocity_scale: float = 1.0
@@ -34,10 +45,14 @@ class ForceIntentPolicyConfig:
 
 
 class ForceIntentPolicy:
+    """Policy helper that maps force targets/measurements to control intent."""
+
     def __init__(self, config: ForceIntentPolicyConfig | None = None):
         self.config = config if config is not None else ForceIntentPolicyConfig()
 
     def normalize_target_sequence(self, target_force, horizon: int):
+        """Normalize scalar or vector target force input to a fixed horizon array."""
+
         horizon = int(max(1, horizon))
         if not isinstance(target_force, (list, tuple, np.ndarray)):
             return np.full(horizon, float(target_force), dtype=np.float64)
@@ -50,6 +65,8 @@ class ForceIntentPolicy:
         return target_force_seq[:horizon]
 
     def select_phase(self, current_force: float, target_f0: float):
+        """Select force-control phase from current measured force and target."""
+
         if float(current_force) < float(self.config.pre_contact_force_threshold):
             return ForceControlPhase.PRECONTACT
         if float(target_f0) < float(self.config.release_target_threshold):
@@ -57,6 +74,8 @@ class ForceIntentPolicy:
         return ForceControlPhase.TRACK
 
     def precontact_command(self, last_output: float, target_f0: float, dt: float, output_limit: float, max_velocity: float):
+        """Compute bounded open-loop command increment for pre-contact motion."""
+
         force_scale = max(1e-6, float(self.config.pre_contact_force_scale))
         desired_cmd = float(np.tanh(float(target_f0) / force_scale)) * float(output_limit)
         max_du = (float(max_velocity) * float(self.config.pre_contact_velocity_scale)) * float(dt)
@@ -65,6 +84,8 @@ class ForceIntentPolicy:
         return command_du, new_output
 
     def release_open_ratio(self, target_f0: float):
+        """Map negative release target magnitude to normalized opening ratio."""
+
         scale = max(1e-6, float(self.config.release_full_scale_force))
         norm = float(np.clip(abs(float(target_f0)) / scale, 0.0, 1.0))
         eased = float(1.0 - np.exp(-float(self.config.release_curve_gain) * norm))
@@ -72,6 +93,8 @@ class ForceIntentPolicy:
         return float(np.clip(ratio, 0.0, 1.0))
 
     def release_command(self, last_output: float, current_force: float, target_f0: float, dt: float, output_limit: float, max_velocity: float):
+        """Compute release/open command with contact-aware velocity limiting."""
+
         desired_open = -float(output_limit) * self.release_open_ratio(target_f0)
 
         in_contact = max(0.0, float(current_force)) > float(self.config.release_contact_threshold)
@@ -89,11 +112,15 @@ class ForceIntentPolicy:
         return command_du, new_output, in_contact
 
     def low_force_velocity_limit(self, max_velocity: float, target_f0: float):
+        """Return reduced velocity limit for near-zero force targets."""
+
         if float(target_f0) < float(self.config.low_force_target_threshold):
             return float(max_velocity) * float(self.config.low_force_velocity_scale)
         return float(max_velocity)
 
     def should_damp_observer(self, target_f0: float, current_force: float):
+        """Return whether observer correction should be damped near open-loop regions."""
+
         return (
             float(target_f0) < float(self.config.observer_windup_target_threshold)
             or float(current_force) < float(self.config.observer_windup_force_threshold)
@@ -108,6 +135,8 @@ class ForceIntentPolicy:
         output_limit: float,
         max_velocity: float,
     ):
+        """Compute direct open-loop command toward target force with safety bounds."""
+
         if float(dt) <= 0.0:
             target = max(0.0, float(target_f0))
             measured = max(0.0, float(ideal_force))

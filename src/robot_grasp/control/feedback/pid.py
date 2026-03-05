@@ -10,6 +10,8 @@ from robot_grasp.control.policies.force_intent import (
 
 
 class PIDController:
+    """Contact-aware PID force controller with bounded output and slew limits."""
+
     def __init__(
         self,
         kp,
@@ -20,6 +22,8 @@ class PIDController:
         max_velocity=2.0,
         integral_output_limit=None,
     ):
+        """Initialize controller gains, limits, and force-intent policy hooks."""
+
         self.kp = kp
         self.ki = ki
         self.kd = kd
@@ -68,6 +72,8 @@ class PIDController:
         self.intent_policy = ForceIntentPolicy(ForceIntentPolicyConfig())
 
     def _sync_intent_policy(self):
+        """Propagate runtime-tunable release/pre-contact fields to intent policy."""
+
         cfg = self.intent_policy.config
         cfg.pre_contact_force_threshold = float(self.pre_contact_force_threshold)
         cfg.pre_contact_force_scale = float(self.pre_contact_force_scale)
@@ -83,6 +89,8 @@ class PIDController:
         cfg.release_curve_gain = float(self.release_curve_gain)
 
     def update(self, measurement, dt, target_force=None):
+        """Update PID state and return new bounded command output."""
+
         if dt <= 0.0:
             return self.last_output
 

@@ -16,14 +16,14 @@ import threading
 import numpy as np
 import mujoco
 
-from robot_grasp.config.settings import ASSETS_DIR
+from robot_grasp.core.paths import ASSETS_DIR
 from robot_grasp.control.feedback.pid import PIDController
 from robot_grasp.control.feedback.mpc import RobustGraspMPC
-from robot_grasp.config.scenarios import (
+from robot_grasp.benchmarks.scenarios import (
     ScenarioPlayer,
 )
-from robot_grasp.config.robot_profiles import infer_sensor_layout, profile_detection_report
-from robot_grasp.config.robot_control_plugins import (
+from robot_grasp.robots.profiles import infer_sensor_layout, profile_detection_report
+from robot_grasp.robots.control_plugins import (
     plugin_detection_report,
     resolve_robot_control_plugin,
 )

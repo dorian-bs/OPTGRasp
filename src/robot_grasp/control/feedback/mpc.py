@@ -11,6 +11,8 @@ from robot_grasp.control.policies.force_intent import (
 
 
 class RobustGraspMPC:
+    """Robust nonlinear MPC force controller with observer and intent phases."""
+
     def __init__(
         self,
         block_mass=0.01,
@@ -21,6 +23,8 @@ class RobustGraspMPC:
         output_limit=0.5,
         max_velocity=2.0,
     ):
+        """Initialize MPC model, policy parameters, and optimization problem."""
+
         self.m = block_mass
         self.mu = friction_coeff
         self.dt = dt
@@ -119,6 +123,8 @@ class RobustGraspMPC:
         self.opti.solver("ipopt", p_opts, s_opts)
 
     def _sync_intent_policy(self):
+        """Copy live controller tuning fields into the shared intent policy."""
+
         cfg = self.intent_policy.config
         cfg.pre_contact_force_threshold = float(self.pre_contact_force_threshold)
         cfg.pre_contact_force_scale = float(self.pre_contact_force_scale)
@@ -139,17 +145,25 @@ class RobustGraspMPC:
         cfg.observer_windup_force_threshold = float(self.observer_windup_force_threshold)
 
     def _normalize_target_sequence(self, target_force):
+        """Normalize target force input to fixed prediction horizon length."""
+
         return self.intent_policy.normalize_target_sequence(target_force, self.N)
 
     def _select_phase(self, current_force, target_f0):
+        """Select current force-control phase."""
+
         return self.intent_policy.select_phase(current_force, target_f0)
 
     def _set_release_observer_state(self, current_force, damp=0.5):
+        """Reset/damp observer states when entering release/open-loop transitions."""
+
         self.F_est = max(0.0, float(current_force))
         self.d_est *= float(np.clip(damp, 0.0, 1.0))
         self._observer_error_filtered *= float(np.clip(damp, 0.0, 1.0))
 
     def _handle_precontact_phase(self, current_force, target_f0, dt):
+        """Compute pre-contact command update and maintain observer compatibility."""
+
         command_du, new_output = self.intent_policy.precontact_command(
             last_output=self.last_output,
             target_f0=target_f0,
@@ -171,9 +185,13 @@ class RobustGraspMPC:
         return self.last_output
 
     def _release_open_ratio(self, target_f0):
+        """Return normalized open ratio for negative release target magnitude."""
+
         return self.intent_policy.release_open_ratio(target_f0)
 
     def _handle_release_phase(self, current_force, target_f0, dt):
+        """Compute release/open command update with contact-aware gating."""
+
         optimal_du, new_output, _ = self.intent_policy.release_command(
             last_output=self.last_output,
             current_force=current_force,
@@ -197,6 +215,8 @@ class RobustGraspMPC:
         return self.last_output
 
     def update(self, current_force, dt, z_accel=0.0, target_force=1.5):
+        """Solve one MPC step and return bounded control output."""
+
         if dt <= 0.0:
             return self.last_output
         self._sync_intent_policy()

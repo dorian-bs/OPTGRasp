@@ -1,71 +1,31 @@
-# Manipulator Sensor Optimization
+# OPT — Manipulator Sensor Optimization
 
-MuJoCo-based framework for tactile sensing and grasp control on pincer-like manipulators.
+OPT is a MuJoCo-based framework for tactile sensing, grasp control, and morphology/sensor co-design experiments on robotic grippers.
 
-## Documentation
+The codebase now follows a strict structure:
 
-Getting started:
+- `run/*` = executable app entrypoints
+- `src/robot_grasp/*` = domain modules (control, sensing, simulation, analysis, etc.)
 
-- Setup and daily commands: [docs/getting-started/quickstart.md](docs/getting-started/quickstart.md)
+## Documentation Map
 
-Technical references:
+### Start here
 
-- Runtime/module map: [docs/runtime/architecture.md](docs/runtime/architecture.md)
-- PID/MPC behavior and tuning knobs: [docs/control/controllers.md](docs/control/controllers.md)
-- Scenarios, profiles, persistence, XML overrides: [docs/configuration/configuration.md](docs/configuration/configuration.md)
-- New robot onboarding: [docs/configuration/new_robot_onboarding.md](docs/configuration/new_robot_onboarding.md)
+- [Quickstart](docs/getting-started/quickstart.md)
+- [Architecture](docs/runtime/architecture.md)
 
-Additional references:
+### Engineering references
 
-- AI handoff playbook: [docs/process/llm_handoff.md](docs/process/llm_handoff.md)
-- Docs maintenance contract: [docs/process/docs_maintenance.md](docs/process/docs_maintenance.md)
-- Long-range roadmap: [docs/process/roadmap.md](docs/process/roadmap.md)
+- [Code Reference (files, classes, functions)](docs/reference/code_reference.md)
+- [Controllers](docs/control/controllers.md)
+- [Configuration](docs/configuration/configuration.md)
+- [New Robot Onboarding](docs/configuration/new_robot_onboarding.md)
 
-### Project Tree
+### Team/process references
 
-```text
-project/
-├── README.md                              (project overview)
-├── pyproject.toml                         (package/build config)
-├── requirements.txt                       (Python dependencies)
-├── setup.cfg                              (tooling/lint/test config)
-├── docs/                                  (user and developer documentation)
-│   └── (see linked docs above)
-├── src/                                   (main source tree)
-│   ├── robot_grasp/                       (core package)
-│   │   ├── config/
-│   │   ├── control/
-│   │   ├── envs/
-│   │   ├── sensors/
-│   │   ├── ui/
-│   │   └── utils/
-│   ├── scripts/                           (project utility scripts)
-│   │   └── check_sanity.sh
-│   └── tests/                             (regression tests)
-├── run/                                   (entry points for experiments)
-│   ├── benchmarks/                        (interactive UI + benchmark scripts)
-│   │   ├── run_ui.py
-│   │   └── bench_lift.py
-│   └── validation/                        (sensor/fit validation scripts)
-│       ├── ramp_sensor_validation.py
-│       ├── empirical_sensor_validation.py
-│       └── compare_reg_method.py
-└── data/                                  (assets, datasets, generated outputs)
-    ├── assets/                            (MuJoCo XML assets)
-    ├── sensor_models/                     (sensor/model datasets)
-    ├── plots/                             (generated plots/reports)
-    └── zarchival/                         (legacy archive, usually ignore)
-```
-
-## What this project provides
-
-- Sensor modeling from empirical tactile/torque datasets
-- Interactive tuning UI for scenario + controller iteration
-- Force and position control workflows
-- PID and robust nonlinear MPC controllers
-- Repeatable benchmark/validation scripts
-
-Core package code is in `src/robot_grasp`; executable scripts are in `run`.
+- [Docs Maintenance](docs/process/docs_maintenance.md)
+- [LLM Handoff](docs/process/llm_handoff.md)
+- [Roadmap](docs/process/roadmap.md)
 
 ## Quick Start
 
@@ -79,27 +39,48 @@ pip install -e .
 python run/benchmarks/run_ui.py
 ```
 
-If viewer/OpenGL is unstable, use `mjpython` for interactive scripts.
+If MuJoCo viewer/OpenGL is unstable, use `mjpython` for interactive scripts.
 
-## Common Commands
-
-### Interactive testing UI
+## Most Used Commands
 
 ```bash
+# Interactive UI
 python run/benchmarks/run_ui.py
-```
 
-### Validation scripts
-
-```bash
+# Validation scripts
 python run/validation/ramp_sensor_validation.py
 python run/validation/empirical_sensor_validation.py
 python run/validation/compare_reg_method.py
-```
 
-### Local checks
-
-```bash
+# Quality checks
 bash src/scripts/check_sanity.sh
-python -m pytest
+python -m pytest src/tests -q
 ```
+
+## Repository Layout (High-Level)
+
+```text
+src/robot_grasp/
+├── core/           # Shared primitives (paths, XML parsing)
+├── control/        # PID/MPC + control inference + policies
+├── sensing/        # Sensor models and channel utilities
+├── simulation/     # Environment + XML build helpers
+├── robots/         # Robot profiles and control plugin manifests
+├── benchmarks/     # Scenario registry and deterministic runners
+├── analysis/       # Plotting/reporting utilities
+├── design_space/   # Co-design manifests and validation contracts
+├── evaluation/     # Objective/fitness interfaces
+├── optimization/   # Optimization interfaces
+└── ui/             # Dashboard + physics runtime loops
+
+run/
+├── benchmarks/     # Executable benchmark/UI scripts
+└── validation/     # Executable validation scripts
+```
+
+## Scope of This Project
+
+- Interactive tuning of force/position grasp control
+- Sensor behavior modeling from empirical datasets
+- Benchmark scenario execution and diagnostics
+- Design-space contract validation for co-design experiments

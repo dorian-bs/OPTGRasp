@@ -6,14 +6,14 @@ import xml.etree.ElementTree as ET
 import numpy as np
 import mujoco
 
-from robot_grasp.runtime.xml_builder import build_active_xml
-from robot_grasp.envs.pinch_env import PinchTaskEnv
-from robot_grasp.config.scenarios import (
+from robot_grasp.simulation.xml_builder import build_active_xml
+from robot_grasp.simulation.envs.pinch_task import PinchTaskEnv
+from robot_grasp.benchmarks.scenarios import (
     default_camera_for_xml,
     infer_gripper_force_sign,
     infer_sensor_force_signs,
 )
-from robot_grasp.config.robot_profiles import infer_sensor_layout
+from robot_grasp.robots.profiles import infer_sensor_layout
 
 
 class PhysicsThreadEnvMixin:

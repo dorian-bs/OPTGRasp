@@ -2,7 +2,7 @@ import unittest
 from types import SimpleNamespace
 from unittest import mock
 
-from robot_grasp.config.robot_control_plugins import (
+from robot_grasp.robots.control_plugins import (
     plugin_detection_report,
     resolve_robot_control_plugin,
 )

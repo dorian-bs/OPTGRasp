@@ -1,8 +1,8 @@
 # Quickstart
 
-**Navigation:** [Project README](../../README.md) · [Quickstart](../getting-started/quickstart.md) · [Architecture](../runtime/architecture.md) · [Controllers](../control/controllers.md) · [Configuration](../configuration/configuration.md) · [New Robot Onboarding](../configuration/new_robot_onboarding.md)
+**Navigation:** [README](../../README.md) · [Architecture](../runtime/architecture.md) · [Code Reference](../reference/code_reference.md) · [Configuration](../configuration/configuration.md)
 
-## 1) Environment Setup
+## 1) Setup Environment
 
 Run from repository root:
 
@@ -13,23 +13,19 @@ pip install -r requirements.txt
 pip install -e .
 ```
 
-If MuJoCo viewer/OpenGL is unstable on your machine, run interactive scripts with `mjpython`.
+For unstable OpenGL/viewer environments, prefer `mjpython` for interactive scripts.
 
-## 2) Launch Interactive Tuning
+## 2) Run Main App
+
+Entrypoint:
 
 ```bash
 python run/benchmarks/run_ui.py
 ```
 
-Recommended setup recipes in the UI:
+## 3) Run Validation Apps
 
-- `bench_lift_ui.json`
-- `bench_lift_pos_ui.json`
-- `squeezing_ui.json`
-
-Recipes are loaded from `src/robot_grasp/config/controller/setup_recipes/`.
-
-## 3) Run Validation Scripts
+Entrypoints:
 
 ```bash
 python run/validation/ramp_sensor_validation.py
@@ -37,38 +33,30 @@ python run/validation/empirical_sensor_validation.py
 python run/validation/compare_reg_method.py
 ```
 
-## 4) Quality Gates
-
-Sanity compile checks:
+## 4) Quality Checks
 
 ```bash
 bash src/scripts/check_sanity.sh
+python -m pytest src/tests -q
 ```
 
-Focused regression tests:
+Targeted tests:
 
 ```bash
-python -m pytest src/tests/test_physics_thread_gripper_mapping.py src/tests/test_robot_profile_defaults.py src/tests/test_shared_state_controller_io.py
+python -m pytest src/tests/test_shared_state_controller_io.py src/tests/test_robot_profile_defaults.py -q
 ```
 
-Full test run:
+## 5) Important Paths
 
-```bash
-python -m pytest
-```
-
-Pytest discovery is scoped to `src/tests/` by `pyproject.toml`.
-
-## 5) Output and Config Locations
-
-- Plots: `data/plots/`
+- Assets/XML: `data/assets/`
 - Sensor datasets: `data/sensor_models/sensor_data/`
-- Controller profiles: `src/robot_grasp/config/controller/*.json`
-- Setup recipes: `src/robot_grasp/config/controller/setup_recipes/*.json`
+- Plot outputs: `data/plots/`
+- Controller configs: `src/robot_grasp/config/controller/`
+- Setup recipes: `src/robot_grasp/config/controller/setup_recipes/`
 
-## 6) Core Entry Points
+## 6) Runtime Anchors
 
-- Runtime loop: `src/robot_grasp/ui/runtime/physics/thread.py`
-- Shared runtime state: `src/robot_grasp/ui/runtime/shared/state.py`
+- UI entry: `run/benchmarks/run_ui.py`
+- Shared state: `src/robot_grasp/ui/runtime/shared/state.py`
+- Physics loop: `src/robot_grasp/ui/runtime/physics/thread.py`
 - UI manager: `src/robot_grasp/ui/dashboard/manager.py`
-- Interactive launcher: `run/benchmarks/run_ui.py`

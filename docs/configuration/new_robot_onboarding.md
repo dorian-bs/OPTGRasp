@@ -1,76 +1,67 @@
 # New Robot Onboarding
 
-**Navigation:** [Project README](../../README.md) · [Quickstart](../getting-started/quickstart.md) · [Architecture](../runtime/architecture.md) · [Controllers](../control/controllers.md) · [Configuration](../configuration/configuration.md) · [New Robot Onboarding](../configuration/new_robot_onboarding.md)
+**Navigation:** [README](../../README.md) · [Configuration](../configuration/configuration.md) · [Code Reference](../reference/code_reference.md) · [Architecture](../runtime/architecture.md)
 
-This guide covers how to bring a new robot XML into OPT quickly and safely.
+This guide explains the fastest deterministic path to support a new robot XML.
 
-## Automatic Behavior on First Load
+## 1) First-Load Behavior
 
-When a new XML is selected in `run/benchmarks/run_ui.py`, runtime attempts automatic inference for:
+When a new XML is loaded, OPT attempts to infer:
 
-- profile match from XML content,
-- scenario/camera defaults,
-- actuator topology and bindings,
-- lift bounds,
-- sensor channels/layout.
+- robot profile
+- default scenario/camera
+- actuator topology + control directions
+- lift bounds
+- tactile/torque channel layout
 
-Fallbacks are applied when profile resolution is incomplete.
+Inference works best when XML naming is consistent.
 
-## Fast Onboarding Workflow
+## 2) Onboarding Workflow
 
-### Step 1: Start with naming hygiene (no code edits)
+### Step A — XML naming hygiene
 
-Use explicit names in XML for actuators/joints/sensors:
+Prefer explicit names in XML:
 
 - side tokens: `left`, `right`, `_l`, `_r`
-- gripper tokens: `finger`, `grip`, `claw`
+- gripper tokens: `grip`, `finger`, `claw`
 - lift tokens: `lift`
-- tactile tokens: `tactile`, `touch`, `fingertip`, `tip`, `pad`
+- tactile tokens: `touch`, `tactile`, `fingertip`, `pad`
 - torque tokens: `torque`, `tendon`, `joint_torque`
 
-Good naming often avoids any Python changes.
+### Step B — Add robot profile
 
-### Step 2: Add a profile for deterministic defaults
+Update `src/robot_grasp/robots/profiles.py`:
 
-Edit `src/robot_grasp/config/robot_profiles.py`:
+1. define profile metadata
+2. add XML signature tokens
+3. set default scenario/camera
+4. set sensor naming/layout overrides if needed
 
-1. add `RobotProfile` metadata,
-2. add XML signature tokens,
-3. add default camera/scenario,
-4. add sensor rule overrides if needed.
+### Step C — Add control plugin (recommended)
 
-### Step 2b: Add a control plugin manifest (recommended)
+Update `src/robot_grasp/robots/control_plugins.py` with a plugin manifest entry:
 
-Edit `src/robot_grasp/config/robot_control_plugins.py` and add a `RobotControlPlugin` entry for the new family:
+- profile/token selectors
+- gripper actuator token hints
+- tactile sensor token hints
+- optional grasp-site/task hints
 
-- `profile_ids` and/or `xml_tokens` for selection,
-- `tactile_sensor_tokens` for force channel discovery,
-- `gripper_actuator_tokens` for topology and additional-finger detection,
-- `preferred_grasp_site_tokens` and task actuator exclusion hints for future task-space stacks.
+### Step D — Add XML numeric overrides (optional)
 
-This keeps runtime behavior declarative and avoids hard-coding robot-specific names in the physics loop.
+Use `<custom><numeric .../></custom>` keys to force signs/topology where inference is ambiguous.
 
-### Step 3: Add XML custom numerics (optional)
+## 3) Verification Checklist
 
-Use `<custom><numeric .../></custom>` for polarity/topology/sign overrides, including per-sensor sign keys.
+1. Load XML in UI and inspect debug compatibility fields.
+2. Verify actuator direction in both force and position control.
+3. Verify tactile/torque channels populate expected plots.
+4. Save/reload setup recipe and confirm persistence behavior.
+5. Run `python -m pytest src/tests -q`.
 
-## What to Verify in UI/Debug
+## 4) Typical Failure Modes
 
-- compatibility report fields (resolved profile and fallback status),
-- correct camera and scenario defaults,
-- correct actuator motion directions,
-- expected torque/tactile channels in plots.
+- ambiguous naming causing generic fallback mappings
+- missing sensor model `.mat` data for modeled sensor runs
+- XML load/parse issues with includes or path resolution
 
-## Common Failure Cases
-
-- XML parse/load failure in MuJoCo,
-- missing `.mat` file for non-ideal sensor model,
-- ambiguous names leading to generic fallback mappings.
-
-## Validation Checklist
-
-1. Load XML and inspect debug compatibility fields.
-2. Exercise force/position controls and confirm intended motion.
-3. Confirm sensor channels and plots are populated correctly.
-4. Save/reload a setup recipe and verify persisted behavior.
-5. If mapping is still off, add profile tokens/rules and retest.
+If mapping remains unstable, tighten profile tokens and plugin selectors before adding runtime code branches.

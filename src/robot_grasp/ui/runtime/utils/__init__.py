@@ -1,7 +1,7 @@
 """Runtime utility helpers."""
 
 from .control import distribute_side_command, normalize_pair
-from .sensors import (
+from robot_grasp.sensing.utils import (
     available_sensor_names_from_xml,
     compute_side_torque_mean,
     list_sensor_model_options,
