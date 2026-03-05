@@ -47,11 +47,37 @@ class ModeledDataSensor(BaseSensor):
             data = sio.loadmat(mat_file_path)
             forces = data['forces'].flatten()
             measurements = data['measurements']
-            
+
+            try:
+                requested_channel_idx = int(channel_idx)
+            except (TypeError, ValueError):
+                requested_channel_idx = 0
+
             if measurements.ndim > 1 and measurements.shape[1] > 1:
-                measurements = measurements[:, channel_idx]
+                max_channel_idx = int(measurements.shape[1] - 1)
+                safe_channel_idx = int(np.clip(requested_channel_idx, 0, max_channel_idx))
+                if safe_channel_idx != requested_channel_idx:
+                    warnings.warn(
+                        (
+                            f"Requested channel {requested_channel_idx} is out of range for "
+                            f"'{mat_file_path}' (available: 0..{max_channel_idx}). "
+                            f"Using channel {safe_channel_idx} instead."
+                        ),
+                        RuntimeWarning,
+                    )
+                measurements = measurements[:, safe_channel_idx]
+                self.channel_idx = safe_channel_idx
             else:
+                if requested_channel_idx != 0:
+                    warnings.warn(
+                        (
+                            f"Requested channel {requested_channel_idx} for '{mat_file_path}', "
+                            "but dataset is single-channel. Using channel 0 instead."
+                        ),
+                        RuntimeWarning,
+                    )
                 measurements = measurements.flatten()
+                self.channel_idx = 0
                 
         except Exception as e:
             raise FileNotFoundError(f"Failed to load {mat_file_path}. Error: {e}")
