@@ -308,7 +308,7 @@ class UIPersistenceMixin:
             self.state.mpc_q = float(np.clip(mpc_q_default, 1.0, 1000.0))
             self.state.mpc_r = float(np.clip(mpc_r_default, 0.1, 100.0))
             self.state.mpc_lf = float(np.clip(mpc_lf_default, 0.0, 1.0))
-            self.state.mpc_ld = float(np.clip(mpc_ld_default, 0.0, 1.0))
+            self.state.mpc_ld = float(np.clip(mpc_ld_default, 0.0, 0.2))
             self.state.mpc_horizon = int(np.clip(mpc_horizon_default, 2, 12))
             self.state.release_contact_hysteresis = float(np.clip(release_hysteresis_default, 0.0, 0.2))
             self.state.release_transition_ramp_time = float(np.clip(release_ramp_default, 0.0, 0.6))

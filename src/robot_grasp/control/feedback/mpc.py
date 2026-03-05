@@ -37,7 +37,7 @@ class RobustGraspMPC:
         self.R = 1.0
 
         self.L_f = 0.3
-        self.L_d = 0.2
+        self.L_d = 0.1
 
         self.F_est = 0.0
         self.d_est = 0.0
@@ -70,6 +70,10 @@ class RobustGraspMPC:
         self.low_force_velocity_scale = 0.25
         self.observer_windup_target_threshold = 0.10
         self.observer_windup_force_threshold = 0.10
+        self.observer_error_alpha = 0.20
+        self.observer_disturbance_leak = 0.02
+        self.observer_disturbance_limit = 3.0
+        self._observer_error_filtered = 0.0
 
         self.intent_policy = ForceIntentPolicy(ForceIntentPolicyConfig())
 
@@ -147,6 +151,7 @@ class RobustGraspMPC:
     def _set_release_observer_state(self, current_force, damp=0.5):
         self.F_est = max(0.0, float(current_force))
         self.d_est *= float(np.clip(damp, 0.0, 1.0))
+        self._observer_error_filtered *= float(np.clip(damp, 0.0, 1.0))
 
     def _handle_precontact_phase(self, current_force, target_f0, dt):
         command_du, new_output = self.intent_policy.precontact_command(
@@ -214,6 +219,7 @@ class RobustGraspMPC:
             self.F_est = max(0.0, float(current_force))
             self.d_est = 0.0
             self.last_dU = 0.0
+            self._observer_error_filtered = 0.0
 
         if self.last_dU is not None:
             stiffness_est = self.k0 + self.k1 * self.F_est
@@ -221,15 +227,28 @@ class RobustGraspMPC:
 
             meas_error = current_force - F_model
 
-            self.F_est = F_model + self.L_f * meas_error
-            self.d_est = self.d_est + self.L_d * meas_error
+            observer_alpha = float(np.clip(float(getattr(self, "observer_error_alpha", 0.20)), 0.01, 1.0))
+            disturbance_leak = float(np.clip(float(getattr(self, "observer_disturbance_leak", 0.02)), 0.0, 0.20))
+            disturbance_limit = max(0.05, float(getattr(self, "observer_disturbance_limit", 3.0)))
+            ld_eff = float(np.clip(float(getattr(self, "L_d", 0.1)), 0.0, 0.2))
+
+            self._observer_error_filtered = (
+                (1.0 - observer_alpha) * self._observer_error_filtered
+                + observer_alpha * meas_error
+            )
+
+            self.F_est = F_model + self.L_f * self._observer_error_filtered
+            d_est_next = ((1.0 - disturbance_leak) * self.d_est) + (ld_eff * self._observer_error_filtered)
+            self.d_est = float(np.clip(d_est_next, -disturbance_limit, disturbance_limit))
 
             target_f0 = target_force_seq[0]
             if self.intent_policy.should_damp_observer(target_f0, current_force):
                 self.d_est *= 0.1
+                self._observer_error_filtered *= 0.5
         else:
             self.F_est = current_force
             self.d_est = 0.0
+            self._observer_error_filtered = 0.0
 
         safe_mu = max(self.mu, 1e-6)
         calculated_slip = (self.m * (9.81 + z_accel)) / (2.0 * safe_mu)

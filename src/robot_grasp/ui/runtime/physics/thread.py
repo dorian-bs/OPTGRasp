@@ -564,7 +564,10 @@ class PhysicsThread(PhysicsThreadEnvMixin, PhysicsThreadSensorMixin, PhysicsThre
             kp, ki, kd = self.state.pid_kp, self.state.pid_ki, self.state.pid_kd
             H = int(self.state.mpc_horizon)
             q, r = self.state.mpc_q, self.state.mpc_r
-            lf, ld = self.state.mpc_lf, self.state.mpc_ld
+            lf = float(np.clip(float(self.state.mpc_lf), 0.0, 1.0))
+            ld = float(np.clip(float(self.state.mpc_ld), 0.0, 0.2))
+            self.state.mpc_lf = lf
+            self.state.mpc_ld = ld
             target = self.state.target_force
             release_hysteresis = float(getattr(self.state, "release_contact_hysteresis", 0.02))
             release_ramp_time = float(getattr(self.state, "release_transition_ramp_time", 0.15))
@@ -612,6 +615,8 @@ class PhysicsThread(PhysicsThreadEnvMixin, PhysicsThreadSensorMixin, PhysicsThre
                 self.ctrl.ki = self.state.pid_ki
                 self.ctrl.kd = self.state.pid_kd
             else:
+                self.state.mpc_lf = float(np.clip(float(self.state.mpc_lf), 0.0, 1.0))
+                self.state.mpc_ld = float(np.clip(float(self.state.mpc_ld), 0.0, 0.2))
                 self.ctrl.Q = self.state.mpc_q
                 self.ctrl.R = self.state.mpc_r
                 self.ctrl.L_f = self.state.mpc_lf

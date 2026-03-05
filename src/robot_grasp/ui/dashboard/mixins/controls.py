@@ -498,11 +498,19 @@ class UIControlsMixin:
             value = float(np.clip(float(app_data), 0.0, 0.2))
         elif user_data == "release_transition_ramp_time":
             value = float(np.clip(float(app_data), 0.0, 0.6))
+        elif user_data == "mpc_lf":
+            value = float(np.clip(float(app_data), 0.0, 1.0))
+        elif user_data == "mpc_ld":
+            value = float(np.clip(float(app_data), 0.0, 0.2))
         elif user_data == "plot_auto_pad_ratio":
             value = float(np.clip(float(app_data), 0.0, 0.6))
 
         with self.state.lock:
             setattr(self.state, user_data, value)
+
+        if user_data == "mpc_ld":
+            self._set_ui_value_if_exists("ui_mpc_ld", value)
+            self._set_ui_value_if_exists("ui_mpc_ld_exact", value)
 
         if user_data == "xml_file":
             self._handle_xml_file_change(str(app_data))
@@ -686,6 +694,7 @@ class UIControlsMixin:
                 "ui_mpc_r": self.state.mpc_r,
                 "ui_mpc_lf": self.state.mpc_lf,
                 "ui_mpc_ld": self.state.mpc_ld,
+                "ui_mpc_ld_exact": self.state.mpc_ld,
                 "ui_release_contact_hysteresis": float(getattr(self.state, "release_contact_hysteresis", 0.02)),
                 "ui_release_transition_ramp_time": float(getattr(self.state, "release_transition_ramp_time", 0.15)),
                 "ui_topology_prox": self.state.topology_prox_weight,

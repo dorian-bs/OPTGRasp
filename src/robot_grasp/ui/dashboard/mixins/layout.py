@@ -260,8 +260,11 @@ class UILayoutMixin:
                                                          format="%.1f", callback=self._set_var, user_data="mpc_r", width=compact_slider_w, tag="ui_mpc_r")
                                     dpg.add_slider_float(label="Observer L_f", default_value=float(getattr(self.state, "mpc_lf", 0.3)), min_value=0.0, max_value=1.0,
                                                          format="%.2f", callback=self._set_var, user_data="mpc_lf", width=compact_slider_w, tag="ui_mpc_lf")
-                                    dpg.add_slider_float(label="Observer L_d", default_value=float(getattr(self.state, "mpc_ld", 0.1)), min_value=0.0, max_value=1.0,
-                                                         format="%.2f", callback=self._set_var, user_data="mpc_ld", width=compact_slider_w, tag="ui_mpc_ld")
+                                    dpg.add_slider_float(label="Observer L_d", default_value=float(getattr(self.state, "mpc_ld", 0.1)), min_value=0.0, max_value=0.2,
+                                                         format="%.4f", callback=self._set_var, user_data="mpc_ld", width=compact_slider_w, tag="ui_mpc_ld")
+                                    dpg.add_input_float(label="Observer L_d (Exact)", default_value=float(getattr(self.state, "mpc_ld", 0.1)),
+                                                        step=0.001, step_fast=0.01, format="%.5f",
+                                                        callback=self._set_var, user_data="mpc_ld", width=compact_slider_w, tag="ui_mpc_ld_exact")
                                     dpg.add_slider_int(label="Horizon (N)", default_value=int(getattr(self.state, "mpc_horizon", 4)), min_value=2, max_value=12,
                                                        callback=self._set_var, user_data="mpc_horizon", width=compact_slider_w, tag="ui_mpc_horizon")
                                     dpg.add_button(label="Reset", callback=self._reset_controller, width=compact_action_btn_w)

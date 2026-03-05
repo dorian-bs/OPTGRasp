@@ -531,6 +531,24 @@ class SharedState:
             self.release_contact_hysteresis = max(0.0, min(0.2, self.release_contact_hysteresis))
 
             try:
+                self.mpc_lf = float(self.mpc_lf)
+            except (TypeError, ValueError):
+                self.mpc_lf = 0.3
+            self.mpc_lf = max(0.0, min(1.0, self.mpc_lf))
+
+            try:
+                self.mpc_ld = float(self.mpc_ld)
+            except (TypeError, ValueError):
+                self.mpc_ld = 0.1
+            self.mpc_ld = max(0.0, min(0.2, self.mpc_ld))
+
+            try:
+                self.mpc_horizon = int(self.mpc_horizon)
+            except (TypeError, ValueError):
+                self.mpc_horizon = 4
+            self.mpc_horizon = max(2, min(12, self.mpc_horizon))
+
+            try:
                 self.release_transition_ramp_time = float(self.release_transition_ramp_time)
             except (TypeError, ValueError):
                 self.release_transition_ramp_time = 0.15
