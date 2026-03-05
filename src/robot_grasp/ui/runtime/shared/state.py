@@ -113,6 +113,7 @@ class SharedState:
         # Plot view controls
         self.plot_time_window = 6.0
         self.plot_full_history = False
+        self.plot_show_legends = True
         self.plot_auto_pad_ratio = 0.10
         self.plot_layout_preset = "all"
         self.force_auto_ylim = True
@@ -376,6 +377,7 @@ class SharedState:
                 "topology_cross_coupling": self.topology_cross_coupling,
                 "plot_time_window": self.plot_time_window,
                 "plot_full_history": self.plot_full_history,
+                "plot_show_legends": bool(getattr(self, "plot_show_legends", True)),
                 "force_auto_ylim": self.force_auto_ylim,
                 "force_y_min": self.force_y_min,
                 "force_y_max": self.force_y_max,
@@ -495,6 +497,7 @@ class SharedState:
             self.topology_cross_coupling = data.get("topology_cross_coupling", 0.05)
             self.plot_time_window = data.get("plot_time_window", 6.0)
             self.plot_full_history = data.get("plot_full_history", False)
+            self.plot_show_legends = bool(data.get("plot_show_legends", True))
             self.force_auto_ylim = data.get("force_auto_ylim", True)
             self.force_y_min = data.get("force_y_min", -1.0)
             self.force_y_max = data.get("force_y_max", 6.0)

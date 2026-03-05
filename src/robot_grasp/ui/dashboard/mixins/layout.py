@@ -134,14 +134,6 @@ class UILayoutMixin:
                             )
 
                             with dpg.collapsing_header(label="Setup & Simulation", default_open=False, tag="ui_env_setup_sim_section"):
-                                dpg.add_checkbox(
-                                    label="Auto Scenario Force Target",
-                                    default_value=bool(getattr(self.state, "scenario_auto_target_force", True)),
-                                    callback=self._set_var,
-                                    user_data="scenario_auto_target_force",
-                                    tag="ui_scenario_auto_target_force",
-                                )
-
                                 saved_setup_recipes = self.state.get_saved_setup_recipes()
                                 default_setup_recipe = self.state.get_last_used_setup_recipe()
                                 if default_setup_recipe not in saved_setup_recipes and saved_setup_recipes:
@@ -190,10 +182,24 @@ class UILayoutMixin:
                                     tag="ui_plot_full_history",
                                 )
                                 dpg.add_checkbox(
+                                    label="Show Legends",
+                                    default_value=bool(getattr(self.state, "plot_show_legends", True)),
+                                    callback=self._set_var,
+                                    user_data="plot_show_legends",
+                                    tag="ui_plot_show_legends",
+                                )
+                                dpg.add_checkbox(
                                     label="Show Previous Run on Plots",
                                     default_value=bool(getattr(self, "show_previous_run_overlay", False)),
                                     callback=self._toggle_previous_run_overlay,
                                     tag="ui_plot_prev_run_overlay",
+                                )
+                                dpg.add_checkbox(
+                                    label="Auto Scenario Force Target",
+                                    default_value=bool(getattr(self.state, "scenario_auto_target_force", True)),
+                                    callback=self._set_var,
+                                    user_data="scenario_auto_target_force",
+                                    tag="ui_scenario_auto_target_force",
                                 )
 
                             with dpg.collapsing_header(label="Sensor Models", default_open=False, tag="ui_sensor_models_section"):
@@ -436,7 +442,7 @@ class UILayoutMixin:
                 with dpg.child_window(border=False, autosize_x=True, height=-1, tag=self.right_panel_tag):
                     with dpg.group(horizontal=True):
                         with dpg.plot(label="Force Tracking", height=400, width=540, tag="plot_force_tracking", show=self.state.show_force_plot):
-                            dpg.add_plot_legend()
+                            dpg.add_plot_legend(tag="legend_force", show=bool(getattr(self.state, "plot_show_legends", True)))
                             dpg.add_plot_axis(dpg.mvXAxis, label="Time (s)", tag="x_axis_f")
                             dpg.add_plot_axis(dpg.mvYAxis, label="Force (N)", tag="y_axis_f")
                             dpg.set_axis_limits("y_axis_f", self.state.force_y_min, self.state.force_y_max)
@@ -452,7 +458,7 @@ class UILayoutMixin:
                             dpg.add_line_series([], [], label="Prev Ideal Aggregate", parent="y_axis_f", tag="s_prev_force_ideal", show=False)
 
                         with dpg.plot(label="Raw Sensors (ADC)", height=400, width=540, tag="plot_adc", show=self.state.show_adc_plot):
-                            dpg.add_plot_legend()
+                            dpg.add_plot_legend(tag="legend_adc", show=bool(getattr(self.state, "plot_show_legends", True)))
                             dpg.add_plot_axis(dpg.mvXAxis, label="Time (s)", tag="x_axis_a")
                             dpg.add_plot_axis(dpg.mvYAxis, label="Sensor ADC", tag="y_axis_a")
                             dpg.set_axis_limits("y_axis_a", self.state.adc_y_min, self.state.adc_y_max)
@@ -462,14 +468,14 @@ class UILayoutMixin:
 
                     with dpg.group(horizontal=True):
                         with dpg.plot(label="Joint Torques", height=400, width=540, tag="plot_torque", show=self.state.show_torque_plot):
-                            dpg.add_plot_legend()
+                            dpg.add_plot_legend(tag="legend_torque", show=bool(getattr(self.state, "plot_show_legends", True)))
                             dpg.add_plot_axis(dpg.mvXAxis, label="Time (s)", tag="x_axis_t")
                             dpg.add_plot_axis(dpg.mvYAxis, label="Torque (Nm)", tag="y_axis_t")
                             dpg.set_axis_limits("y_axis_t", self.state.torque_y_min, self.state.torque_y_max)
                             dpg.add_line_series([], [], label="Prev Mean Torque", parent="y_axis_t", tag="s_prev_torque_mean", show=False)
 
                         with dpg.plot(label="Controller Diagnostics", height=400, width=540, tag="plot_diag", show=self.state.show_diag_plot):
-                            dpg.add_plot_legend()
+                            dpg.add_plot_legend(tag="legend_diag", show=bool(getattr(self.state, "plot_show_legends", True)))
                             dpg.add_plot_axis(dpg.mvXAxis, label="Time (s)", tag="x_axis_diag")
                             dpg.add_plot_axis(dpg.mvYAxis, label="Cmd / Error", tag="y_axis_diag")
                             dpg.set_axis_limits("y_axis_diag", -0.7, 0.7)

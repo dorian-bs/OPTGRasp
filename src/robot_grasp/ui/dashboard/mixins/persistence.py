@@ -40,6 +40,7 @@ class UIPersistenceMixin:
                     "plot_defaults": {
                         "plot_time_window": float(getattr(self.state, "plot_time_window", 6.0)),
                         "plot_full_history": bool(getattr(self.state, "plot_full_history", False)),
+                        "plot_show_legends": bool(getattr(self.state, "plot_show_legends", True)),
                         "plot_auto_pad_ratio": float(getattr(self.state, "plot_auto_pad_ratio", 0.10)),
                         "plot_layout_preset": str(getattr(self.state, "plot_layout_preset", "all") or "all"),
                         "show_force_plot": bool(getattr(self.state, "show_force_plot", True)),
@@ -130,6 +131,7 @@ class UIPersistenceMixin:
                 for key in (
                     "plot_time_window",
                     "plot_full_history",
+                    "plot_show_legends",
                     "plot_auto_pad_ratio",
                     "show_force_plot",
                     "show_adc_plot",

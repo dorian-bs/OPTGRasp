@@ -516,6 +516,8 @@ class UIControlsMixin:
             self._request_full_env_reset(preserve_camera=True)
         elif user_data == "sensor_sign_mode":
             self._request_full_env_reset(preserve_camera=True)
+        elif user_data == "plot_show_legends":
+            self._sync_plot_legend_visibility()
         if user_data in ("control_mode", "controller_type", "force_command_mode"):
             self._sync_controller_ui_visibility()
 
@@ -720,6 +722,7 @@ class UIControlsMixin:
                 "ui_topology_cross": self.state.topology_cross_coupling,
                 "ui_plot_time_window": self.state.plot_time_window,
                 "ui_plot_full_history": self.state.plot_full_history,
+                "ui_plot_show_legends": bool(getattr(self.state, "plot_show_legends", True)),
                 "ui_force_auto_ylim": self.state.force_auto_ylim,
                 "ui_force_y_min": self.state.force_y_min,
                 "ui_force_y_max": self.state.force_y_max,
@@ -750,6 +753,7 @@ class UIControlsMixin:
             self._set_ui_value_if_exists(tag, value)
         self._sync_controller_ui_visibility()
         self._sync_plot_visibility()
+        self._sync_plot_legend_visibility()
         self._sync_position_target_slider_bounds()
         self._sync_xml_secondary_controls()
         self._sync_sensor_config_controls(self.state.xml_file, reset_values=False)

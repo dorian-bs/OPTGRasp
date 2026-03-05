@@ -130,6 +130,13 @@ class UIPlottingMixin:
         for tag, visible in plot_map.items():
             if dpg.does_item_exist(tag):
                 dpg.configure_item(tag, show=visible)
+        self._sync_plot_legend_visibility()
+
+    def _sync_plot_legend_visibility(self):
+        show_legends = bool(getattr(self.state, "plot_show_legends", True))
+        for legend_tag in ("legend_force", "legend_adc", "legend_torque", "legend_diag"):
+            if dpg.does_item_exist(legend_tag):
+                dpg.configure_item(legend_tag, show=show_legends)
 
     def _toggle_plot_item(self, sender, app_data, user_data):
         state_attr = str(user_data)
