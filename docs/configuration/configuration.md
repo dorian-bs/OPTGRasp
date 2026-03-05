@@ -4,7 +4,7 @@
 
 ## Scenario Configuration
 
-Scenario definitions live in `src/robot_grasp/config/scenarios.py` as `ScenarioDefinition` entries.
+Scenario definitions live in `src/robot_grasp/config/scenarios/registry.py` as `ScenarioDefinition` entries.
 
 Scenarios:
 
@@ -18,7 +18,7 @@ Legacy aliases are mapped internally (for example `bench_lift`, `bench_lift_pos`
 To add a scenario:
 
 1. Define time/keyframe channels.
-2. Add a new entry in `SCENARIO_REGISTRY`.
+2. Add a new entry in `SCENARIO_REGISTRY` (`registry.py`).
 3. Add optional force-target and default camera metadata.
 4. Validate behavior through `run/benchmarks/run_ui.py`.
 

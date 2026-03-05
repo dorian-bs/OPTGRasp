@@ -5,7 +5,7 @@ from typing import Dict, List, Optional, Tuple
 import mujoco
 
 from robot_grasp.config.settings import ASSETS_DIR
-from robot_grasp.utils.xml_config import parse_xml_root
+from robot_grasp.shared.xml import parse_xml_root
 
 
 def _parse_ctrlrange(ctrlrange: str) -> Optional[Tuple[float, float]]:
@@ -54,12 +54,6 @@ def _spec_from_row(
 
 
 def infer_model_actuator_controls(xml_rel_path: str) -> List[Dict[str, object]]:
-    """
-    Include-aware actuator schema inference.
-
-    Loads the MuJoCo model from XML path, so `<include>` trees and compiled
-    actuator metadata are resolved exactly as runtime will see them.
-    """
     try:
         model = mujoco.MjModel.from_xml_path(str(ASSETS_DIR / str(xml_rel_path)))
     except Exception:
@@ -111,18 +105,6 @@ def infer_model_actuator_controls(xml_rel_path: str) -> List[Dict[str, object]]:
 
 
 def infer_xml_actuator_controls(xml_rel_path: str) -> List[Dict[str, object]]:
-    """
-    Builds an XML-defined control schema from the <actuator> section.
-
-    Returns a list of dict specs with fields:
-      - actuator_name: str
-      - actuator_type: str
-      - joint_name: str
-      - min_value: float
-      - max_value: float
-      - default_value: float
-      - is_lift: bool
-    """
     root = parse_xml_root(xml_rel_path)
     if root is None:
         return []
@@ -156,13 +138,6 @@ def infer_xml_actuator_controls(xml_rel_path: str) -> List[Dict[str, object]]:
 
 
 def infer_runtime_actuator_controls(xml_rel_path: str) -> List[Dict[str, object]]:
-    """
-    Public actuator schema inference for UI/runtime.
-
-    Priority:
-      1) compiled MuJoCo model (include-aware)
-      2) direct XML actuator parsing
-    """
     model_specs = infer_model_actuator_controls(xml_rel_path)
     if model_specs:
         return model_specs

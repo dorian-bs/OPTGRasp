@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from functools import lru_cache
 from typing import Dict, List, Optional, Sequence, Tuple
 
-from robot_grasp.utils.xml_config import parse_xml_root
+from robot_grasp.shared.xml import parse_xml_root
 
 
 @dataclass(frozen=True)

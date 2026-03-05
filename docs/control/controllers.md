@@ -4,8 +4,8 @@
 
 ## Implementations
 
-- PID: `PIDController` in `src/robot_grasp/control/controllers.py`
-- MPC: `RobustGraspMPC` in `src/robot_grasp/control/controllers.py`
+- PID: `PIDController` in `src/robot_grasp/control/feedback/pid.py`
+- MPC: `RobustGraspMPC` in `src/robot_grasp/control/feedback/mpc.py`
 
 ## PID Behavior
 
@@ -49,7 +49,7 @@ Scenario coupling:
 
 When modifying controller behavior:
 
-1. Update `src/robot_grasp/control/controllers.py`.
+1. Update `src/robot_grasp/control/feedback/pid.py` and/or `src/robot_grasp/control/feedback/mpc.py`.
 2. Update `SharedState` load/save defaults for new/changed fields.
 3. Update UI controls in `src/robot_grasp/ui/dashboard/` if required.
 4. Run focused tests for persistence and profile compatibility.

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Dict, Iterable, Optional, Tuple
 
-from robot_grasp.utils.xml_config import parse_xml_root
+from robot_grasp.shared.xml import parse_xml_root
 
 
 def _parse_ctrlrange(ctrlrange: str) -> Optional[Tuple[float, float]]:
@@ -72,7 +72,6 @@ def infer_lift_target_bounds(xml_rel_path: str, default_bounds=(-0.15, 0.10)) ->
 
 
 def infer_pid_gain_bounds(xml_rel_path: str) -> Dict[str, Tuple[float, float]]:
-    """Returns generic PID slider bounds shared across robot XMLs."""
     _ = xml_rel_path
     bounds = {
         "kp": (0.0, 0.5),

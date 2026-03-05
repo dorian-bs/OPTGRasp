@@ -17,7 +17,8 @@ import numpy as np
 import mujoco
 
 from robot_grasp.config.settings import ASSETS_DIR
-from robot_grasp.control.controllers import PIDController, RobustGraspMPC
+from robot_grasp.control.feedback.pid import PIDController
+from robot_grasp.control.feedback.mpc import RobustGraspMPC
 from robot_grasp.config.scenarios import (
     ScenarioPlayer,
 )
@@ -26,7 +27,7 @@ from robot_grasp.config.robot_control_plugins import (
     plugin_detection_report,
     resolve_robot_control_plugin,
 )
-from robot_grasp.control.topology import (
+from robot_grasp.control.inference.topology import (
     BilateralTopology,
     MultiActuatorTopology,
     SingleActuatorTopology,

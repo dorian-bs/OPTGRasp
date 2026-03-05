@@ -52,3 +52,8 @@ class UIManager(
         self.sensor_row_tags = {}
         self.sensor_model_combo_tags = {}
         self.sensor_channel_input_tags = {}
+        with self.state.lock:
+            self._startup_controller_profile = str(getattr(self.state, "active_profile", "default_config.json") or "default_config.json")
+            startup_controller_type = str(getattr(self.state, "controller_type", "PID") or "PID")
+        self._startup_controller_snapshot = self._capture_manual_control_snapshot()
+        self._startup_controller_snapshot["controller_type"] = startup_controller_type

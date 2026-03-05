@@ -7,7 +7,7 @@ from mujoco import viewer
 from robot_grasp.config.settings import ROOT_DIR, ASSETS_DIR, DATA_DIR, CONFIG_DIR, PLOTS_DIR
 
 from robot_grasp.sensors.models import ModeledDataSensor
-from robot_grasp.utils.plot_utils import plot_ramp_validation
+from robot_grasp.validation.plotting.sensor_validation import plot_ramp_validation
 
 # --- 1. CONFIGURATION ---
 SHOW_VIEWER = False

@@ -13,7 +13,7 @@ from sklearn.pipeline import make_pipeline
 from sklearn.model_selection import GridSearchCV
 
 from robot_grasp.sensors.models import ModeledDataSensor
-from robot_grasp.utils.plot_utils import plot_regression_comparison
+from robot_grasp.validation.plotting.sensor_validation import plot_regression_comparison
 
 # --- 1. CONFIGURATION ---
 XML_PATH = ASSETS_DIR / 'validation/sensor_validation.xml'

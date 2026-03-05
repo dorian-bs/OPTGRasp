@@ -6,7 +6,7 @@ import xml.etree.ElementTree as ET
 import numpy as np
 import mujoco
 
-from robot_grasp.utils.xml_generator import generate_active_xml
+from robot_grasp.runtime.xml_builder import build_active_xml
 from robot_grasp.envs.pinch_env import PinchTaskEnv
 from robot_grasp.config.scenarios import (
     default_camera_for_xml,
@@ -120,7 +120,7 @@ class PhysicsThreadEnvMixin:
             self.state.debug_info = {}
 
     def _create_env_instance(self, has_include, active_config, xml_path, gravity_scale=1.0):
-        xml_string = generate_active_xml(
+        xml_string = build_active_xml(
             xml_path,
             self.active_sensor_names,
             gravity_scale=gravity_scale,

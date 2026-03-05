@@ -4,8 +4,8 @@ from unittest import mock
 
 import numpy as np
 
-from robot_grasp.control.force_intent import ForceIntentPolicy, ForceIntentPolicyConfig
-from robot_grasp.control.topology import MultiActuatorTopology
+from robot_grasp.control.policies.force_intent import ForceIntentPolicy, ForceIntentPolicyConfig
+from robot_grasp.control.inference.topology import MultiActuatorTopology
 from robot_grasp.ui.runtime.physics import PhysicsThread
 from robot_grasp.ui.runtime.shared import SharedState
 

@@ -6,7 +6,7 @@ from robot_grasp.config.robot_control_plugins import (
     plugin_detection_report,
     resolve_robot_control_plugin,
 )
-from robot_grasp.control.topology import BilateralTopology, MultiActuatorTopology, infer_gripper_topology
+from robot_grasp.control.inference.topology import BilateralTopology, MultiActuatorTopology, infer_gripper_topology
 
 
 class TestRobotControlPlugins(unittest.TestCase):
@@ -33,7 +33,7 @@ class TestRobotControlPlugins(unittest.TestCase):
         }
 
         with mock.patch(
-            "robot_grasp.control.topology.mujoco.mj_id2name",
+            "robot_grasp.control.inference.topology.mujoco.mj_id2name",
             side_effect=lambda _m, _obj, idx: names.get(int(idx), ""),
         ):
             topology = infer_gripper_topology(

@@ -1,0 +1,291 @@
+"""Robust nonlinear MPC feedback controller for force control."""
+
+import numpy as np
+import casadi as ca
+
+from robot_grasp.control.policies.force_intent import (
+    ForceControlPhase,
+    ForceIntentPolicy,
+    ForceIntentPolicyConfig,
+)
+
+
+class RobustGraspMPC:
+    def __init__(
+        self,
+        block_mass=0.01,
+        friction_coeff=1.0,
+        dt=0.02,
+        horizon=4,
+        safety_margin=1.5,
+        output_limit=0.5,
+        max_velocity=2.0,
+    ):
+        self.m = block_mass
+        self.mu = friction_coeff
+        self.dt = dt
+        self.N = horizon
+        self.safety_margin = safety_margin
+
+        self.output_limit = output_limit
+        self.max_velocity = max_velocity
+
+        self.k0 = 800.0
+        self.k1 = 100.0
+
+        self.Q = 1.0
+        self.R = 1.0
+
+        self.L_f = 0.3
+        self.L_d = 0.2
+
+        self.F_est = 0.0
+        self.d_est = 0.0
+
+        self.last_output = 0.0
+        self.last_error = 0.0
+        self.last_p = 0.0
+        self.last_i = 0.0
+        self.last_d = 0.0
+        self.last_total = 0.0
+        self.last_dU = None
+        self.was_releasing = False
+
+        self.pre_contact_force_threshold = 0.05
+        self.pre_contact_force_scale = 2.0
+        self.pre_contact_velocity_scale = 1.0
+
+        self.release_target_threshold = -1e-6
+        self.release_contact_threshold = 0.10
+        self.release_contact_velocity_scale = 0.35
+        self.release_contact_hysteresis = 0.02
+        self.release_transition_ramp_time = 0.15
+        self.release_hold_nonnegative = True
+        self.release_full_scale_force = 2.0
+        self.release_base_open = 0.20
+        self.release_extra_open = 0.50
+        self.release_curve_gain = 2.5
+
+        self.low_force_target_threshold = 0.10
+        self.low_force_velocity_scale = 0.25
+        self.observer_windup_target_threshold = 0.10
+        self.observer_windup_force_threshold = 0.10
+
+        self.intent_policy = ForceIntentPolicy(ForceIntentPolicyConfig())
+
+        self.opti = ca.Opti()
+
+        self.dU = self.opti.variable(self.N)
+        self.F_pred = self.opti.variable(self.N + 1)
+
+        self.f_curr_p = self.opti.parameter()
+        self.d_est_p = self.opti.parameter()
+        self.f_ref_p = self.opti.parameter(self.N)
+        self.u_curr_p = self.opti.parameter()
+        self.max_du_p = self.opti.parameter()
+        self.min_f_p = self.opti.parameter(self.N)
+
+        cost = 0.0
+        self.opti.subject_to(self.F_pred[0] == self.f_curr_p)
+
+        U_k = self.u_curr_p
+
+        for k in range(self.N):
+            stiffness = self.k0 + self.k1 * self.F_pred[k]
+            f_next = self.F_pred[k] + stiffness * self.dU[k] + self.d_est_p
+
+            self.opti.subject_to(self.F_pred[k + 1] == f_next)
+
+            stiffness_ref = self.k0 + self.k1 * self.f_ref_p[k]
+            dU_s = -self.d_est_p / ca.fmax(stiffness_ref, 1.0)
+
+            cost += self.Q * (self.F_pred[k + 1] - self.f_ref_p[k]) ** 2 + self.R * (self.dU[k] - dU_s) ** 2
+
+            self.opti.subject_to(self.dU[k] >= -self.max_du_p)
+            self.opti.subject_to(self.dU[k] <= self.max_du_p)
+
+            U_k = U_k + self.dU[k]
+            self.opti.subject_to(U_k >= -self.output_limit)
+            self.opti.subject_to(U_k <= self.output_limit)
+
+            self.opti.subject_to(self.F_pred[k + 1] >= self.min_f_p[k])
+
+        self.opti.minimize(cost)
+
+        p_opts = {"expand": True, "print_time": False}
+        s_opts = {"max_iter": 100, "print_level": 0, "tol": 1e-3, "acceptable_tol": 1e-2}
+        self.opti.solver("ipopt", p_opts, s_opts)
+
+    def _sync_intent_policy(self):
+        cfg = self.intent_policy.config
+        cfg.pre_contact_force_threshold = float(self.pre_contact_force_threshold)
+        cfg.pre_contact_force_scale = float(self.pre_contact_force_scale)
+        cfg.pre_contact_velocity_scale = float(self.pre_contact_velocity_scale)
+
+        cfg.release_target_threshold = float(self.release_target_threshold)
+        cfg.release_contact_threshold = float(self.release_contact_threshold)
+        cfg.release_contact_velocity_scale = float(self.release_contact_velocity_scale)
+        cfg.release_contact_hysteresis = float(self.release_contact_hysteresis)
+        cfg.release_transition_ramp_time = float(self.release_transition_ramp_time)
+        cfg.release_hold_nonnegative = bool(self.release_hold_nonnegative)
+        cfg.release_full_scale_force = float(self.release_full_scale_force)
+        cfg.release_base_open = float(self.release_base_open)
+        cfg.release_extra_open = float(self.release_extra_open)
+        cfg.release_curve_gain = float(self.release_curve_gain)
+
+        cfg.low_force_target_threshold = float(self.low_force_target_threshold)
+        cfg.low_force_velocity_scale = float(self.low_force_velocity_scale)
+        cfg.observer_windup_target_threshold = float(self.observer_windup_target_threshold)
+        cfg.observer_windup_force_threshold = float(self.observer_windup_force_threshold)
+
+    def _normalize_target_sequence(self, target_force):
+        return self.intent_policy.normalize_target_sequence(target_force, self.N)
+
+    def _select_phase(self, current_force, target_f0):
+        return self.intent_policy.select_phase(current_force, target_f0)
+
+    def _set_release_observer_state(self, current_force, damp=0.5):
+        self.F_est = max(0.0, float(current_force))
+        self.d_est *= float(np.clip(damp, 0.0, 1.0))
+
+    def _handle_precontact_phase(self, current_force, target_f0, dt):
+        command_du, new_output = self.intent_policy.precontact_command(
+            last_output=self.last_output,
+            target_f0=target_f0,
+            dt=dt,
+            output_limit=self.output_limit,
+            max_velocity=self.max_velocity,
+        )
+
+        self.last_dU = float(command_du)
+        self.last_output = float(new_output)
+        self._set_release_observer_state(current_force, damp=0.5)
+
+        self.last_error = float(target_f0 - current_force)
+        self.last_p = command_du
+        self.last_i = float(self.d_est)
+        self.last_d = 0.0
+        self.last_total = self.last_output
+        self.was_releasing = float(target_f0) < float(self.release_target_threshold)
+        return self.last_output
+
+    def _release_open_ratio(self, target_f0):
+        return self.intent_policy.release_open_ratio(target_f0)
+
+    def _handle_release_phase(self, current_force, target_f0, dt):
+        optimal_du, new_output, _ = self.intent_policy.release_command(
+            last_output=self.last_output,
+            current_force=current_force,
+            target_f0=target_f0,
+            dt=dt,
+            output_limit=self.output_limit,
+            max_velocity=self.max_velocity,
+        )
+
+        self.last_dU = float(optimal_du)
+        self.last_output = float(new_output)
+
+        self._set_release_observer_state(current_force, damp=0.5)
+
+        self.last_error = float(target_f0 - current_force)
+        self.last_p = optimal_du
+        self.last_i = float(self.d_est)
+        self.last_d = 0.0
+        self.last_total = self.last_output
+        self.was_releasing = True
+        return self.last_output
+
+    def update(self, current_force, dt, z_accel=0.0, target_force=1.5):
+        if dt <= 0.0:
+            return self.last_output
+        self._sync_intent_policy()
+        current_force = max(0.0, float(current_force))
+        target_force_seq = self._normalize_target_sequence(target_force)
+        target_f0 = float(target_force_seq[0])
+
+        phase = self._select_phase(current_force, target_f0)
+        if phase == ForceControlPhase.PRECONTACT:
+            return self._handle_precontact_phase(current_force, target_f0, dt)
+        if phase == ForceControlPhase.RELEASE:
+            return self._handle_release_phase(current_force, target_f0, dt)
+
+        if self.was_releasing:
+            self.was_releasing = False
+            self.F_est = max(0.0, float(current_force))
+            self.d_est = 0.0
+            self.last_dU = 0.0
+
+        if self.last_dU is not None:
+            stiffness_est = self.k0 + self.k1 * self.F_est
+            F_model = self.F_est + stiffness_est * self.last_dU + self.d_est
+
+            meas_error = current_force - F_model
+
+            self.F_est = F_model + self.L_f * meas_error
+            self.d_est = self.d_est + self.L_d * meas_error
+
+            target_f0 = target_force_seq[0]
+            if self.intent_policy.should_damp_observer(target_f0, current_force):
+                self.d_est *= 0.1
+        else:
+            self.F_est = current_force
+            self.d_est = 0.0
+
+        safe_mu = max(self.mu, 1e-6)
+        calculated_slip = (self.m * (9.81 + z_accel)) / (2.0 * safe_mu)
+        f_min_slip = min(calculated_slip, 4.0)
+        base_f_req = f_min_slip * self.safety_margin
+
+        f_ref_horizon = np.zeros(self.N)
+        f_req_horizon = np.zeros(self.N)
+
+        dynamic_velocity_limit = self.intent_policy.low_force_velocity_limit(self.max_velocity, target_force_seq[0])
+
+        for k in range(self.N):
+            if target_force_seq[k] < self.intent_policy.config.low_force_target_threshold:
+                f_ref_horizon[k] = target_force_seq[k]
+                f_req_horizon[k] = 0.0
+            else:
+                f_ref_horizon[k] = max(target_force_seq[k], base_f_req)
+                f_req_horizon[k] = base_f_req
+
+        max_du = dynamic_velocity_limit * dt
+
+        self.opti.set_value(self.f_curr_p, float(self.F_est))
+        self.opti.set_value(self.d_est_p, float(self.d_est))
+        self.opti.set_value(self.f_ref_p, f_ref_horizon)
+        self.opti.set_value(self.u_curr_p, float(self.last_output))
+        self.opti.set_value(self.max_du_p, float(max_du))
+        self.opti.set_value(self.min_f_p, f_req_horizon)
+
+        try:
+            prev_dU = self.opti.debug.value(self.dU)
+            if isinstance(prev_dU, np.ndarray) and len(prev_dU) > 1:
+                shifted_dU = np.append(prev_dU[1:], prev_dU[-1])
+            else:
+                shifted_dU = np.zeros(self.N)
+            self.opti.set_initial(self.dU, shifted_dU)
+        except (RuntimeError, TypeError, ValueError):
+            self.opti.set_initial(self.dU, np.zeros(self.N))
+
+        try:
+            sol = self.opti.solve()
+            dU_vals = np.array(sol.value(self.dU)).flatten()
+            optimal_du = float(dU_vals[0])
+        except (RuntimeError, TypeError, ValueError, IndexError):
+            fallback_err = float(f_ref_horizon[0] - max(0.0, current_force))
+            optimal_du = float(np.clip(0.05 * fallback_err, -max_du, max_du))
+
+        self.last_dU = optimal_du
+
+        raw_output = self.last_output + optimal_du
+
+        self.last_output = float(np.clip(raw_output, -self.output_limit, self.output_limit))
+
+        self.last_error = float(f_ref_horizon[0] - current_force)
+        self.last_p = optimal_du
+        self.last_i = float(self.d_est)
+        self.last_d = float(current_force - self.F_est)
+        self.last_total = self.last_output
+
+        return self.last_output

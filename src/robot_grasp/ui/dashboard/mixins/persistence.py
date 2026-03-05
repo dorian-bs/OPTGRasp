@@ -272,39 +272,54 @@ class UIPersistenceMixin:
         self._set_ui_value_if_exists("ui_save_name", candidate)
 
     def _reset_controller(self):
+        snapshot = getattr(self, "_startup_controller_snapshot", None)
+
+        def _snapshot_float(field, fallback):
+            if not isinstance(snapshot, dict):
+                return float(fallback)
+            try:
+                return float(snapshot.get(field, fallback))
+            except (TypeError, ValueError):
+                return float(fallback)
+
+        def _snapshot_int(field, fallback):
+            if not isinstance(snapshot, dict):
+                return int(fallback)
+            try:
+                return int(snapshot.get(field, fallback))
+            except (TypeError, ValueError):
+                return int(fallback)
+
         with self.state.lock:
-            self.state.pid_kp = 0.02
-            self.state.pid_ki = 0.001
-            self.state.pid_kd = 0.002
-            self.state.mpc_q = 100.0
-            self.state.mpc_r = 1.0
-            self.state.mpc_lf = 0.3
-            self.state.mpc_ld = 0.1
-            self.state.mpc_horizon = 4
-            self.state.release_contact_hysteresis = 0.02
-            self.state.release_transition_ramp_time = 0.15
+            pid_kp_default = _snapshot_float("pid_kp", 0.02)
+            pid_ki_default = _snapshot_float("pid_ki", 0.001)
+            pid_kd_default = _snapshot_float("pid_kd", 0.002)
+            mpc_q_default = _snapshot_float("mpc_q", 100.0)
+            mpc_r_default = _snapshot_float("mpc_r", 1.0)
+            mpc_lf_default = _snapshot_float("mpc_lf", 0.3)
+            mpc_ld_default = _snapshot_float("mpc_ld", 0.1)
+            mpc_horizon_default = _snapshot_int("mpc_horizon", 4)
+            release_hysteresis_default = _snapshot_float("release_contact_hysteresis", 0.02)
+            release_ramp_default = _snapshot_float("release_transition_ramp_time", 0.15)
 
-        if dpg.does_item_exist("ui_pid_kp"):
-            dpg.set_value("ui_pid_kp", 0.02)
-        if dpg.does_item_exist("ui_pid_ki"):
-            dpg.set_value("ui_pid_ki", 0.001)
-        if dpg.does_item_exist("ui_pid_kd"):
-            dpg.set_value("ui_pid_kd", 0.002)
-        if dpg.does_item_exist("ui_mpc_q"):
-            dpg.set_value("ui_mpc_q", 100.0)
-        if dpg.does_item_exist("ui_mpc_r"):
-            dpg.set_value("ui_mpc_r", 1.0)
-        if dpg.does_item_exist("ui_mpc_lf"):
-            dpg.set_value("ui_mpc_lf", 0.3)
-        if dpg.does_item_exist("ui_mpc_ld"):
-            dpg.set_value("ui_mpc_ld", 0.1)
-        if dpg.does_item_exist("ui_mpc_horizon"):
-            dpg.set_value("ui_mpc_horizon", 4)
-        if dpg.does_item_exist("ui_release_contact_hysteresis"):
-            dpg.set_value("ui_release_contact_hysteresis", 0.02)
-        if dpg.does_item_exist("ui_release_transition_ramp_time"):
-            dpg.set_value("ui_release_transition_ramp_time", 0.15)
+            self.state.pid_kp = float(np.clip(pid_kp_default, float(getattr(self.state, "pid_kp_min", 0.0)), float(getattr(self.state, "pid_kp_max", 0.5))))
+            self.state.pid_ki = float(np.clip(pid_ki_default, float(getattr(self.state, "pid_ki_min", 0.0)), float(getattr(self.state, "pid_ki_max", 0.2))))
+            self.state.pid_kd = float(np.clip(pid_kd_default, float(getattr(self.state, "pid_kd_min", 0.0)), float(getattr(self.state, "pid_kd_max", 0.1))))
+            self.state.mpc_q = float(np.clip(mpc_q_default, 1.0, 1000.0))
+            self.state.mpc_r = float(np.clip(mpc_r_default, 0.1, 100.0))
+            self.state.mpc_lf = float(np.clip(mpc_lf_default, 0.0, 1.0))
+            self.state.mpc_ld = float(np.clip(mpc_ld_default, 0.0, 1.0))
+            self.state.mpc_horizon = int(np.clip(mpc_horizon_default, 2, 12))
+            self.state.release_contact_hysteresis = float(np.clip(release_hysteresis_default, 0.0, 0.2))
+            self.state.release_transition_ramp_time = float(np.clip(release_ramp_default, 0.0, 0.6))
 
+            startup_controller_type = ""
+            if isinstance(snapshot, dict):
+                startup_controller_type = str(snapshot.get("controller_type", "") or "")
+            if startup_controller_type in {"PID", "MPC"}:
+                self.state.controller_type = startup_controller_type
+
+        self._sync_ui_from_state()
         self._request_sim_reset(preserve_camera=True)
 
     def _load_controller(self, sender, app_data):

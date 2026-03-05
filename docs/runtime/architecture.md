@@ -116,18 +116,28 @@ sequenceDiagram
 
 ### Control and configuration
 
-- `src/robot_grasp/control/controllers.py` — PID + robust nonlinear MPC
-- `src/robot_grasp/control/topology.py` — actuator topology/direction inference
-- `src/robot_grasp/control/actuator_limits.py` — bounds inference
-- `src/robot_grasp/control/xml_controls.py` — runtime actuator schema extraction
-- `src/robot_grasp/config/scenarios.py` — scenario registry, aliases, interpolation, bindings
+- `src/robot_grasp/control/feedback/pid.py` — PID force controller
+- `src/robot_grasp/control/feedback/mpc.py` — robust nonlinear MPC force controller
+- `src/robot_grasp/control/policies/force_intent.py` — phase selection and release/pre-contact policy
+- `src/robot_grasp/control/inference/topology.py` — actuator topology/direction inference
+- `src/robot_grasp/control/inference/actuator_limits.py` — bounds inference
+- `src/robot_grasp/control/inference/xml_controls.py` — runtime actuator schema extraction
+- `src/robot_grasp/config/scenarios/registry.py` — scenario registry, aliases, labels
+- `src/robot_grasp/config/scenarios/player.py` — interpolation and actuator mapping
+- `src/robot_grasp/config/scenarios/signs.py` — force/sensor sign inference
+- `src/robot_grasp/config/scenarios/binding.py` — robot binding inference
 - `src/robot_grasp/config/robot_profiles.py` — XML signature-based defaults and profile rules
 
-### Utilities
+### Shared and runtime utilities
 
-- `src/robot_grasp/utils/xml_config.py` — custom numeric parsing
-- `src/robot_grasp/utils/xml_generator.py` — XML generation helpers
-- `src/robot_grasp/utils/sim_runner.py` — script/runner utilities
+- `src/robot_grasp/shared/xml.py` — shared XML/custom numeric parsing
+- `src/robot_grasp/runtime/xml_builder.py` — runtime XML generation helpers
+
+### Validation modules
+
+- `src/robot_grasp/validation/plotting/sensor_validation.py` — validation plots used by `run/validation/*`
+- `src/robot_grasp/validation/plotting/controller_diagnostics.py` — controller/benchmark diagnostic plots
+- `src/robot_grasp/validation/runners/task_runner.py` — scripted validation/optimization runner
 
 ## Integration Entrypoint
 
