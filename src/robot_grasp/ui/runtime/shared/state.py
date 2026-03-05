@@ -17,12 +17,13 @@ import threading
 import collections
 from pathlib import Path
 from robot_grasp.core.paths import CONTROLLER_CONFIG_DIR
+from . import defaults as ui_defaults
 
 MAX_HISTORY = None
 CONTROLLER_CONFIG_SCHEMA_VERSION = 1
 SETUP_RECIPE_SCHEMA_VERSION = 1
-PROTECTED_CONTROLLER_CONFIGS = {"default_config.json"}
-PROTECTED_SETUP_RECIPES = {"default_setup_recipe.json"}
+PROTECTED_CONTROLLER_CONFIGS = {ui_defaults.DEFAULT_CONTROLLER_CONFIG_FILENAME}
+PROTECTED_SETUP_RECIPES = {ui_defaults.DEFAULT_SETUP_RECIPE_FILENAME}
 
 class SharedState:
     """Holds all user-adjustable runtime settings and live telemetry buffers.
@@ -34,110 +35,110 @@ class SharedState:
     def __init__(self):
         self.lock = threading.Lock()
         # Simulation playback
-        self.mode = "run"
+        self.mode = ui_defaults.DEFAULT_MODE
         self.reset_flag = False
         self.preserve_camera_on_reset = False
-        self.xml_file = ""
-        self.scenario_id = "manual_hold"
-        self.scenario_auto_target_force = True
-        self.gravity_scale = 1.0
+        self.xml_file = ui_defaults.DEFAULT_XML_FILE
+        self.scenario_id = ui_defaults.DEFAULT_SCENARIO_ID
+        self.scenario_auto_target_force = ui_defaults.DEFAULT_SCENARIO_AUTO_TARGET_FORCE
+        self.gravity_scale = ui_defaults.DEFAULT_GRAVITY_SCALE
 
         # Controller IO
-        self.save_name = "default_config"
-        self.loaded_configs = ["default_config"]
-        self.active_profile = "default_config.json"
+        self.save_name = ui_defaults.DEFAULT_CONTROLLER_CONFIG_NAME
+        self.loaded_configs = [ui_defaults.DEFAULT_CONTROLLER_CONFIG_NAME]
+        self.active_profile = ui_defaults.DEFAULT_CONTROLLER_CONFIG_FILENAME
         self.loaded_schema_version = CONTROLLER_CONFIG_SCHEMA_VERSION
         self.active_setup_recipe = ""
-        self.setup_recipe_name = "default_setup_recipe"
+        self.setup_recipe_name = ui_defaults.DEFAULT_SETUP_RECIPE_NAME
 
         # Controller settings
-        self.controller_type = "PID"
-        self.control_mode = "Force"
-        self.force_command_mode = "Closed-loop"
-        self.target_force = 0.0
-        self.position_target = 0.0
-        self.lift_target = -0.035
-        self.lift_target_min = -0.15
-        self.lift_target_max = 0.10
+        self.controller_type = ui_defaults.DEFAULT_CONTROLLER_TYPE
+        self.control_mode = ui_defaults.DEFAULT_CONTROL_MODE
+        self.force_command_mode = ui_defaults.DEFAULT_FORCE_COMMAND_MODE
+        self.target_force = ui_defaults.DEFAULT_TARGET_FORCE
+        self.position_target = ui_defaults.DEFAULT_POSITION_TARGET
+        self.lift_target = ui_defaults.DEFAULT_LIFT_TARGET
+        self.lift_target_min = ui_defaults.DEFAULT_LIFT_TARGET_MIN
+        self.lift_target_max = ui_defaults.DEFAULT_LIFT_TARGET_MAX
         self.xml_control_specs = []
         self.xml_control_values = {}
         self.lift_control_name = ""
         self.sensor_model_overrides = {}
-        self.sensor_sign_mode = "normalized"
-        self.sensor_physics_enabled = True
-        self.sensor_deformation_enabled = True
-        self.sensor_noise_enabled = True
-        self.sensor_noise_scale = 1.0
+        self.sensor_sign_mode = ui_defaults.DEFAULT_SENSOR_SIGN_MODE
+        self.sensor_physics_enabled = ui_defaults.DEFAULT_SENSOR_PHYSICS_ENABLED
+        self.sensor_deformation_enabled = ui_defaults.DEFAULT_SENSOR_DEFORMATION_ENABLED
+        self.sensor_noise_enabled = ui_defaults.DEFAULT_SENSOR_NOISE_ENABLED
+        self.sensor_noise_scale = ui_defaults.DEFAULT_SENSOR_NOISE_SCALE
 
         # PID
-        self.pid_kp = 0.02
-        self.pid_ki = 0.001
-        self.pid_kd = 0.002
-        self.pid_kp_min = 0.0
-        self.pid_kp_max = 0.5
-        self.pid_ki_min = 0.0
-        self.pid_ki_max = 0.2
-        self.pid_kd_min = 0.0
-        self.pid_kd_max = 0.1
+        self.pid_kp = ui_defaults.DEFAULT_PID_KP
+        self.pid_ki = ui_defaults.DEFAULT_PID_KI
+        self.pid_kd = ui_defaults.DEFAULT_PID_KD
+        self.pid_kp_min = ui_defaults.DEFAULT_PID_KP_MIN
+        self.pid_kp_max = ui_defaults.DEFAULT_PID_KP_MAX
+        self.pid_ki_min = ui_defaults.DEFAULT_PID_KI_MIN
+        self.pid_ki_max = ui_defaults.DEFAULT_PID_KI_MAX
+        self.pid_kd_min = ui_defaults.DEFAULT_PID_KD_MIN
+        self.pid_kd_max = ui_defaults.DEFAULT_PID_KD_MAX
 
         # MPC
-        self.mpc_q = 100.0
-        self.mpc_r = 1.0
-        self.mpc_lf = 0.3
-        self.mpc_ld = 0.1
-        self.mpc_horizon = 4
+        self.mpc_q = ui_defaults.DEFAULT_MPC_Q
+        self.mpc_r = ui_defaults.DEFAULT_MPC_R
+        self.mpc_lf = ui_defaults.DEFAULT_MPC_LF
+        self.mpc_ld = ui_defaults.DEFAULT_MPC_LD
+        self.mpc_horizon = ui_defaults.DEFAULT_MPC_HORIZON
 
         # Generic controller output constraints
-        self.out_limit = 0.6
-        self.max_vel = 2.0
-        self.sensor_saturation_limits_enabled = True
+        self.out_limit = ui_defaults.DEFAULT_OUT_LIMIT
+        self.max_vel = ui_defaults.DEFAULT_MAX_VEL
+        self.sensor_saturation_limits_enabled = ui_defaults.DEFAULT_SENSOR_SATURATION_LIMITS_ENABLED
 
         # Topology-aware effort distribution across finger joints
-        self.topology_prox_weight = 0.4
-        self.topology_dist_weight = 0.6
-        self.topology_balance_gain = 0.12
-        self.topology_cross_coupling = 0.05
+        self.topology_prox_weight = ui_defaults.DEFAULT_TOPOLOGY_PROX_WEIGHT
+        self.topology_dist_weight = ui_defaults.DEFAULT_TOPOLOGY_DIST_WEIGHT
+        self.topology_balance_gain = ui_defaults.DEFAULT_TOPOLOGY_BALANCE_GAIN
+        self.topology_cross_coupling = ui_defaults.DEFAULT_TOPOLOGY_CROSS_COUPLING
 
         # Render Buffer for UI
-        self.render_w = 400
-        self.render_h = 400
+        self.render_w = ui_defaults.DEFAULT_RENDER_W
+        self.render_h = ui_defaults.DEFAULT_RENDER_H
         self.frame_buffer = None
         self.frame_ready = False
 
         # Camera settings for MuJoCo preview
-        self.camera_mode = "auto"
-        self.camera_id = 0
-        self.camera_azimuth = -90.0
-        self.camera_elevation = -15.0
-        self.camera_distance = 0.5
-        self.camera_lookat_x = 0.0
-        self.camera_lookat_y = 0.0
-        self.camera_lookat_z = 0.05
+        self.camera_mode = ui_defaults.DEFAULT_CAMERA_MODE
+        self.camera_id = ui_defaults.DEFAULT_CAMERA_ID
+        self.camera_azimuth = ui_defaults.DEFAULT_CAMERA_AZIMUTH
+        self.camera_elevation = ui_defaults.DEFAULT_CAMERA_ELEVATION
+        self.camera_distance = ui_defaults.DEFAULT_CAMERA_DISTANCE
+        self.camera_lookat_x = ui_defaults.DEFAULT_CAMERA_LOOKAT_X
+        self.camera_lookat_y = ui_defaults.DEFAULT_CAMERA_LOOKAT_Y
+        self.camera_lookat_z = ui_defaults.DEFAULT_CAMERA_LOOKAT_Z
 
         # Plot view controls
-        self.plot_time_window = 6.0
-        self.plot_full_history = False
-        self.plot_show_legends = True
-        self.plot_auto_pad_ratio = 0.10
-        self.plot_layout_preset = "all"
-        self.force_auto_ylim = True
-        self.force_y_min = -1.0
-        self.force_y_max = 6.0
-        self.adc_auto_ylim = True
-        self.adc_y_min = 0.0
-        self.adc_y_max = 4500.0
-        self.torque_auto_ylim = True
-        self.torque_y_min = -1.0
-        self.torque_y_max = 1.0
-        self.diag_auto_ylim = True
-        self.diag_y_min = -0.7
-        self.diag_y_max = 0.7
+        self.plot_time_window = ui_defaults.DEFAULT_PLOT_TIME_WINDOW
+        self.plot_full_history = ui_defaults.DEFAULT_PLOT_FULL_HISTORY
+        self.plot_show_legends = ui_defaults.DEFAULT_PLOT_SHOW_LEGENDS
+        self.plot_auto_pad_ratio = ui_defaults.DEFAULT_PLOT_AUTO_PAD_RATIO
+        self.plot_layout_preset = ui_defaults.DEFAULT_PLOT_LAYOUT_PRESET
+        self.force_auto_ylim = ui_defaults.DEFAULT_FORCE_AUTO_YLIM
+        self.force_y_min = ui_defaults.DEFAULT_FORCE_Y_MIN
+        self.force_y_max = ui_defaults.DEFAULT_FORCE_Y_MAX
+        self.adc_auto_ylim = ui_defaults.DEFAULT_ADC_AUTO_YLIM
+        self.adc_y_min = ui_defaults.DEFAULT_ADC_Y_MIN
+        self.adc_y_max = ui_defaults.DEFAULT_ADC_Y_MAX
+        self.torque_auto_ylim = ui_defaults.DEFAULT_TORQUE_AUTO_YLIM
+        self.torque_y_min = ui_defaults.DEFAULT_TORQUE_Y_MIN
+        self.torque_y_max = ui_defaults.DEFAULT_TORQUE_Y_MAX
+        self.diag_auto_ylim = ui_defaults.DEFAULT_DIAG_AUTO_YLIM
+        self.diag_y_min = ui_defaults.DEFAULT_DIAG_Y_MIN
+        self.diag_y_max = ui_defaults.DEFAULT_DIAG_Y_MAX
 
         # Plot layout visibility
-        self.show_force_plot = True
-        self.show_adc_plot = True
-        self.show_torque_plot = True
-        self.show_diag_plot = True
+        self.show_force_plot = ui_defaults.DEFAULT_SHOW_FORCE_PLOT
+        self.show_adc_plot = ui_defaults.DEFAULT_SHOW_ADC_PLOT
+        self.show_torque_plot = ui_defaults.DEFAULT_SHOW_TORQUE_PLOT
+        self.show_diag_plot = ui_defaults.DEFAULT_SHOW_DIAG_PLOT
 
         # Live Plot Buffers
         self.plot_data = {
@@ -186,7 +187,7 @@ class SharedState:
     def _normalize_setup_recipe_name(name):
         file_name = str(name or "").strip()
         if not file_name:
-            file_name = "default_setup_recipe"
+            file_name = ui_defaults.DEFAULT_SETUP_RECIPE_NAME
         if not file_name.endswith('.json'):
             file_name += '.json'
         return file_name
@@ -200,7 +201,7 @@ class SharedState:
         """Normalize profile name to a non-empty `.json` filename."""
         file_name = str(name or "").strip()
         if not file_name:
-            file_name = "default_config"
+            file_name = ui_defaults.DEFAULT_CONTROLLER_CONFIG_NAME
         if not file_name.endswith('.json'):
             file_name += '.json'
         return file_name
@@ -343,7 +344,7 @@ class SharedState:
             if str(getattr(self, "active_setup_recipe", "")) == file_name:
                 self.active_setup_recipe = ""
             if str(getattr(self, "setup_recipe_name", "")) == str(Path(file_name).stem):
-                self.setup_recipe_name = "default_setup_recipe"
+                self.setup_recipe_name = ui_defaults.DEFAULT_SETUP_RECIPE_NAME
         return True
 
     def save_controller(self):
@@ -363,7 +364,7 @@ class SharedState:
                 "lift_target": self.lift_target,
                 "xml_control_values": self.xml_control_values,
                 "sensor_model_overrides": self.sensor_model_overrides,
-                "sensor_sign_mode": str(getattr(self, "sensor_sign_mode", "raw") or "raw"),
+                "sensor_sign_mode": str(getattr(self, "sensor_sign_mode", ui_defaults.DEFAULT_SENSOR_SIGN_MODE_FALLBACK) or ui_defaults.DEFAULT_SENSOR_SIGN_MODE_FALLBACK),
                 "pid_kp": self.pid_kp,
                 "pid_ki": self.pid_ki,
                 "pid_kd": self.pid_kd,
@@ -374,18 +375,18 @@ class SharedState:
                 "mpc_horizon": self.mpc_horizon,
                 "out_limit": self.out_limit,
                 "max_vel": self.max_vel,
-                "sensor_saturation_limits_enabled": bool(getattr(self, "sensor_saturation_limits_enabled", True)),
-                "sensor_physics_enabled": bool(getattr(self, "sensor_physics_enabled", True)),
-                "sensor_deformation_enabled": bool(getattr(self, "sensor_deformation_enabled", True)),
-                "sensor_noise_enabled": bool(getattr(self, "sensor_noise_enabled", True)),
-                "sensor_noise_scale": float(getattr(self, "sensor_noise_scale", 1.0)),
+                "sensor_saturation_limits_enabled": bool(getattr(self, "sensor_saturation_limits_enabled", ui_defaults.DEFAULT_SENSOR_SATURATION_LIMITS_ENABLED)),
+                "sensor_physics_enabled": bool(getattr(self, "sensor_physics_enabled", ui_defaults.DEFAULT_SENSOR_PHYSICS_ENABLED)),
+                "sensor_deformation_enabled": bool(getattr(self, "sensor_deformation_enabled", ui_defaults.DEFAULT_SENSOR_DEFORMATION_ENABLED)),
+                "sensor_noise_enabled": bool(getattr(self, "sensor_noise_enabled", ui_defaults.DEFAULT_SENSOR_NOISE_ENABLED)),
+                "sensor_noise_scale": float(getattr(self, "sensor_noise_scale", ui_defaults.DEFAULT_SENSOR_NOISE_SCALE)),
                 "topology_prox_weight": self.topology_prox_weight,
                 "topology_dist_weight": self.topology_dist_weight,
                 "topology_balance_gain": self.topology_balance_gain,
                 "topology_cross_coupling": self.topology_cross_coupling,
                 "plot_time_window": self.plot_time_window,
                 "plot_full_history": self.plot_full_history,
-                "plot_show_legends": bool(getattr(self, "plot_show_legends", True)),
+                "plot_show_legends": bool(getattr(self, "plot_show_legends", ui_defaults.DEFAULT_PLOT_SHOW_LEGENDS)),
                 "force_auto_ylim": self.force_auto_ylim,
                 "force_y_min": self.force_y_min,
                 "force_y_max": self.force_y_max,
@@ -443,14 +444,14 @@ class SharedState:
 
         with self.lock:
             self.loaded_schema_version = int(data.get("schema_version", 0) or 0)
-            self.controller_type = data.get("controller_type", "PID")
-            self.control_mode = data.get("control_mode", "Force")
-            self.force_command_mode = str(data.get("force_command_mode", "Closed-loop") or "Closed-loop")
-            if self.force_command_mode not in {"Closed-loop", "Open-loop"}:
-                self.force_command_mode = "Closed-loop"
-            self.target_force = data.get("target_force", 0.0)
-            self.position_target = float(data.get("position_target", 0.0))
-            self.lift_target = data.get("lift_target", -0.035)
+            self.controller_type = data.get("controller_type", ui_defaults.DEFAULT_CONTROLLER_TYPE)
+            self.control_mode = data.get("control_mode", ui_defaults.DEFAULT_CONTROL_MODE)
+            self.force_command_mode = str(data.get("force_command_mode", ui_defaults.DEFAULT_FORCE_COMMAND_MODE) or ui_defaults.DEFAULT_FORCE_COMMAND_MODE)
+            if self.force_command_mode not in ui_defaults.FORCE_COMMAND_MODES:
+                self.force_command_mode = ui_defaults.DEFAULT_FORCE_COMMAND_MODE
+            self.target_force = data.get("target_force", ui_defaults.DEFAULT_TARGET_FORCE)
+            self.position_target = float(data.get("position_target", ui_defaults.DEFAULT_POSITION_TARGET))
+            self.lift_target = data.get("lift_target", ui_defaults.DEFAULT_LIFT_TARGET)
             loaded_xml_controls = data.get("xml_control_values", {})
             if isinstance(loaded_xml_controls, dict):
                 parsed_values = {}
@@ -487,84 +488,84 @@ class SharedState:
                         **extra_cfg,
                     }
             self.sensor_model_overrides = parsed_overrides
-            self.sensor_sign_mode = str(data.get("sensor_sign_mode", "normalized") or "normalized").strip().lower()
-            if self.sensor_sign_mode not in {"raw", "normalized"}:
-                self.sensor_sign_mode = "normalized"
-            self.pid_kp = data.get("pid_kp", 0.02)
-            self.pid_ki = data.get("pid_ki", 0.001)
-            self.pid_kd = data.get("pid_kd", 0.002)
-            self.mpc_q = data.get("mpc_q", 100.0)
-            self.mpc_r = data.get("mpc_r", 1.0)
-            self.mpc_lf = data.get("mpc_lf", 0.3)
-            self.mpc_ld = data.get("mpc_ld", 0.1)
-            self.mpc_horizon = data.get("mpc_horizon", 4)
-            self.out_limit = data.get("out_limit", 0.6)
-            self.max_vel = data.get("max_vel", 2.0)
-            self.sensor_saturation_limits_enabled = bool(data.get("sensor_saturation_limits_enabled", True))
-            self.sensor_physics_enabled = bool(data.get("sensor_physics_enabled", True))
-            self.sensor_deformation_enabled = bool(data.get("sensor_deformation_enabled", True))
-            self.sensor_noise_enabled = bool(data.get("sensor_noise_enabled", True))
+            self.sensor_sign_mode = str(data.get("sensor_sign_mode", ui_defaults.DEFAULT_SENSOR_SIGN_MODE) or ui_defaults.DEFAULT_SENSOR_SIGN_MODE).strip().lower()
+            if self.sensor_sign_mode not in ui_defaults.SENSOR_SIGN_MODES:
+                self.sensor_sign_mode = ui_defaults.DEFAULT_SENSOR_SIGN_MODE
+            self.pid_kp = data.get("pid_kp", ui_defaults.DEFAULT_PID_KP)
+            self.pid_ki = data.get("pid_ki", ui_defaults.DEFAULT_PID_KI)
+            self.pid_kd = data.get("pid_kd", ui_defaults.DEFAULT_PID_KD)
+            self.mpc_q = data.get("mpc_q", ui_defaults.DEFAULT_MPC_Q)
+            self.mpc_r = data.get("mpc_r", ui_defaults.DEFAULT_MPC_R)
+            self.mpc_lf = data.get("mpc_lf", ui_defaults.DEFAULT_MPC_LF)
+            self.mpc_ld = data.get("mpc_ld", ui_defaults.DEFAULT_MPC_LD)
+            self.mpc_horizon = data.get("mpc_horizon", ui_defaults.DEFAULT_MPC_HORIZON)
+            self.out_limit = data.get("out_limit", ui_defaults.DEFAULT_OUT_LIMIT)
+            self.max_vel = data.get("max_vel", ui_defaults.DEFAULT_MAX_VEL)
+            self.sensor_saturation_limits_enabled = bool(data.get("sensor_saturation_limits_enabled", ui_defaults.DEFAULT_SENSOR_SATURATION_LIMITS_ENABLED))
+            self.sensor_physics_enabled = bool(data.get("sensor_physics_enabled", ui_defaults.DEFAULT_SENSOR_PHYSICS_ENABLED))
+            self.sensor_deformation_enabled = bool(data.get("sensor_deformation_enabled", ui_defaults.DEFAULT_SENSOR_DEFORMATION_ENABLED))
+            self.sensor_noise_enabled = bool(data.get("sensor_noise_enabled", ui_defaults.DEFAULT_SENSOR_NOISE_ENABLED))
             try:
-                self.sensor_noise_scale = float(data.get("sensor_noise_scale", 1.0))
+                self.sensor_noise_scale = float(data.get("sensor_noise_scale", ui_defaults.DEFAULT_SENSOR_NOISE_SCALE))
             except (TypeError, ValueError):
-                self.sensor_noise_scale = 1.0
-            self.topology_prox_weight = data.get("topology_prox_weight", 0.4)
-            self.topology_dist_weight = data.get("topology_dist_weight", 0.6)
-            self.topology_balance_gain = data.get("topology_balance_gain", 0.12)
-            self.topology_cross_coupling = data.get("topology_cross_coupling", 0.05)
-            self.plot_time_window = data.get("plot_time_window", 6.0)
-            self.plot_full_history = data.get("plot_full_history", False)
-            self.plot_show_legends = bool(data.get("plot_show_legends", True))
-            self.force_auto_ylim = data.get("force_auto_ylim", True)
-            self.force_y_min = data.get("force_y_min", -1.0)
-            self.force_y_max = data.get("force_y_max", 6.0)
-            self.adc_auto_ylim = data.get("adc_auto_ylim", True)
-            self.adc_y_min = data.get("adc_y_min", 0.0)
-            self.adc_y_max = data.get("adc_y_max", 4500.0)
-            self.torque_auto_ylim = data.get("torque_auto_ylim", True)
-            self.torque_y_min = data.get("torque_y_min", -1.0)
-            self.torque_y_max = data.get("torque_y_max", 1.0)
-            self.diag_auto_ylim = data.get("diag_auto_ylim", True)
-            self.diag_y_min = data.get("diag_y_min", -0.7)
-            self.diag_y_max = data.get("diag_y_max", 0.7)
-            self.show_force_plot = data.get("show_force_plot", True)
-            self.show_adc_plot = data.get("show_adc_plot", True)
-            self.show_torque_plot = data.get("show_torque_plot", True)
-            self.show_diag_plot = data.get("show_diag_plot", True)
-            self.scenario_id = data.get("scenario_id", "manual_hold")
-            self.scenario_auto_target_force = bool(data.get("scenario_auto_target_force", True))
-            self.gravity_scale = data.get("gravity_scale", 1.0)
-            self.plot_auto_pad_ratio = data.get("plot_auto_pad_ratio", 0.10)
-            self.plot_layout_preset = data.get("plot_layout_preset", "all")
+                self.sensor_noise_scale = ui_defaults.DEFAULT_SENSOR_NOISE_SCALE
+            self.topology_prox_weight = data.get("topology_prox_weight", ui_defaults.DEFAULT_TOPOLOGY_PROX_WEIGHT)
+            self.topology_dist_weight = data.get("topology_dist_weight", ui_defaults.DEFAULT_TOPOLOGY_DIST_WEIGHT)
+            self.topology_balance_gain = data.get("topology_balance_gain", ui_defaults.DEFAULT_TOPOLOGY_BALANCE_GAIN)
+            self.topology_cross_coupling = data.get("topology_cross_coupling", ui_defaults.DEFAULT_TOPOLOGY_CROSS_COUPLING)
+            self.plot_time_window = data.get("plot_time_window", ui_defaults.DEFAULT_PLOT_TIME_WINDOW)
+            self.plot_full_history = data.get("plot_full_history", ui_defaults.DEFAULT_PLOT_FULL_HISTORY)
+            self.plot_show_legends = bool(data.get("plot_show_legends", ui_defaults.DEFAULT_PLOT_SHOW_LEGENDS))
+            self.force_auto_ylim = data.get("force_auto_ylim", ui_defaults.DEFAULT_FORCE_AUTO_YLIM)
+            self.force_y_min = data.get("force_y_min", ui_defaults.DEFAULT_FORCE_Y_MIN)
+            self.force_y_max = data.get("force_y_max", ui_defaults.DEFAULT_FORCE_Y_MAX)
+            self.adc_auto_ylim = data.get("adc_auto_ylim", ui_defaults.DEFAULT_ADC_AUTO_YLIM)
+            self.adc_y_min = data.get("adc_y_min", ui_defaults.DEFAULT_ADC_Y_MIN)
+            self.adc_y_max = data.get("adc_y_max", ui_defaults.DEFAULT_ADC_Y_MAX)
+            self.torque_auto_ylim = data.get("torque_auto_ylim", ui_defaults.DEFAULT_TORQUE_AUTO_YLIM)
+            self.torque_y_min = data.get("torque_y_min", ui_defaults.DEFAULT_TORQUE_Y_MIN)
+            self.torque_y_max = data.get("torque_y_max", ui_defaults.DEFAULT_TORQUE_Y_MAX)
+            self.diag_auto_ylim = data.get("diag_auto_ylim", ui_defaults.DEFAULT_DIAG_AUTO_YLIM)
+            self.diag_y_min = data.get("diag_y_min", ui_defaults.DEFAULT_DIAG_Y_MIN)
+            self.diag_y_max = data.get("diag_y_max", ui_defaults.DEFAULT_DIAG_Y_MAX)
+            self.show_force_plot = data.get("show_force_plot", ui_defaults.DEFAULT_SHOW_FORCE_PLOT)
+            self.show_adc_plot = data.get("show_adc_plot", ui_defaults.DEFAULT_SHOW_ADC_PLOT)
+            self.show_torque_plot = data.get("show_torque_plot", ui_defaults.DEFAULT_SHOW_TORQUE_PLOT)
+            self.show_diag_plot = data.get("show_diag_plot", ui_defaults.DEFAULT_SHOW_DIAG_PLOT)
+            self.scenario_id = data.get("scenario_id", ui_defaults.DEFAULT_SCENARIO_ID)
+            self.scenario_auto_target_force = bool(data.get("scenario_auto_target_force", ui_defaults.DEFAULT_SCENARIO_AUTO_TARGET_FORCE))
+            self.gravity_scale = data.get("gravity_scale", ui_defaults.DEFAULT_GRAVITY_SCALE)
+            self.plot_auto_pad_ratio = data.get("plot_auto_pad_ratio", ui_defaults.DEFAULT_PLOT_AUTO_PAD_RATIO)
+            self.plot_layout_preset = data.get("plot_layout_preset", ui_defaults.DEFAULT_PLOT_LAYOUT_PRESET)
             try:
                 self.gravity_scale = float(self.gravity_scale)
             except (TypeError, ValueError):
-                self.gravity_scale = 1.0
-            self.gravity_scale = max(0.10, min(2.00, self.gravity_scale))
+                self.gravity_scale = ui_defaults.DEFAULT_GRAVITY_SCALE
+            self.gravity_scale = max(ui_defaults.GRAVITY_SCALE_MIN, min(ui_defaults.GRAVITY_SCALE_MAX, self.gravity_scale))
 
             try:
                 self.mpc_lf = float(self.mpc_lf)
             except (TypeError, ValueError):
-                self.mpc_lf = 0.3
-            self.mpc_lf = max(0.0, min(1.0, self.mpc_lf))
+                self.mpc_lf = ui_defaults.DEFAULT_MPC_LF
+            self.mpc_lf = max(ui_defaults.MPC_LF_MIN, min(ui_defaults.MPC_LF_MAX, self.mpc_lf))
 
             try:
                 self.mpc_ld = float(self.mpc_ld)
             except (TypeError, ValueError):
-                self.mpc_ld = 0.1
-            self.mpc_ld = max(0.0, min(0.2, self.mpc_ld))
+                self.mpc_ld = ui_defaults.DEFAULT_MPC_LD
+            self.mpc_ld = max(ui_defaults.MPC_LD_MIN, min(ui_defaults.MPC_LD_MAX, self.mpc_ld))
 
             try:
                 self.mpc_horizon = int(self.mpc_horizon)
             except (TypeError, ValueError):
-                self.mpc_horizon = 4
-            self.mpc_horizon = max(2, min(12, self.mpc_horizon))
+                self.mpc_horizon = ui_defaults.DEFAULT_MPC_HORIZON
+            self.mpc_horizon = max(ui_defaults.MPC_HORIZON_MIN, min(ui_defaults.MPC_HORIZON_MAX, self.mpc_horizon))
 
             try:
                 self.plot_auto_pad_ratio = float(self.plot_auto_pad_ratio)
             except (TypeError, ValueError):
-                self.plot_auto_pad_ratio = 0.10
-            self.plot_auto_pad_ratio = max(0.0, min(0.6, self.plot_auto_pad_ratio))
+                self.plot_auto_pad_ratio = ui_defaults.DEFAULT_PLOT_AUTO_PAD_RATIO
+            self.plot_auto_pad_ratio = max(ui_defaults.PLOT_AUTO_PAD_RATIO_MIN, min(ui_defaults.PLOT_AUTO_PAD_RATIO_MAX, self.plot_auto_pad_ratio))
 
             self.sensor_physics_enabled = bool(self.sensor_physics_enabled)
             self.sensor_deformation_enabled = bool(self.sensor_deformation_enabled)
@@ -572,11 +573,11 @@ class SharedState:
             try:
                 self.sensor_noise_scale = float(self.sensor_noise_scale)
             except (TypeError, ValueError):
-                self.sensor_noise_scale = 1.0
-            self.sensor_noise_scale = max(0.0, min(4.0, self.sensor_noise_scale))
+                self.sensor_noise_scale = ui_defaults.DEFAULT_SENSOR_NOISE_SCALE
+            self.sensor_noise_scale = max(ui_defaults.SENSOR_NOISE_SCALE_MIN, min(ui_defaults.SENSOR_NOISE_SCALE_MAX, self.sensor_noise_scale))
 
-            if str(self.plot_layout_preset) not in {"all", "control", "sensors", "force", "position", "validation"}:
-                self.plot_layout_preset = "all"
+            if str(self.plot_layout_preset) not in ui_defaults.PLOT_LAYOUT_PRESETS:
+                self.plot_layout_preset = ui_defaults.DEFAULT_PLOT_LAYOUT_PRESET
             self.save_name = Path(name).stem
         self._set_last_used_profile(name)
 
@@ -599,9 +600,9 @@ class SharedState:
 
         with self.lock:
             if str(getattr(self, "active_profile", "")) == file_name:
-                self.active_profile = "default_config.json"
+                self.active_profile = ui_defaults.DEFAULT_CONTROLLER_CONFIG_FILENAME
             if str(getattr(self, "save_name", "")) == str(Path(file_name).stem):
-                self.save_name = "default_config"
+                self.save_name = ui_defaults.DEFAULT_CONTROLLER_CONFIG_NAME
         return True
 
     @staticmethod

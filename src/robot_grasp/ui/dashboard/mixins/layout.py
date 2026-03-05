@@ -2,6 +2,7 @@ import dearpygui.dearpygui as dpg
 import numpy as np
 
 from robot_grasp.benchmarks.scenarios import list_scenario_labels, scenario_id_to_label
+from robot_grasp.ui.runtime.shared import defaults as ui_defaults
 
 
 class UILayoutMixin:
@@ -151,7 +152,7 @@ class UILayoutMixin:
                                     tag="ui_setup_recipe_combo",
                                 )
                                 dpg.add_input_text(
-                                    default_value=str(getattr(self.state, "setup_recipe_name", "default_setup_recipe")),
+                                    default_value=str(getattr(self.state, "setup_recipe_name", ui_defaults.DEFAULT_SETUP_RECIPE_NAME)),
                                     width=compact_combo_w,
                                     callback=self._set_var,
                                     user_data="setup_recipe_name",
@@ -164,9 +165,9 @@ class UILayoutMixin:
 
                                 dpg.add_slider_float(
                                     label="Gravity Scale",
-                                    default_value=float(getattr(self.state, "gravity_scale", 1.0)),
-                                    min_value=0.10,
-                                    max_value=2.00,
+                                    default_value=float(getattr(self.state, "gravity_scale", ui_defaults.DEFAULT_GRAVITY_SCALE)),
+                                    min_value=ui_defaults.GRAVITY_SCALE_MIN,
+                                    max_value=ui_defaults.GRAVITY_SCALE_MAX,
                                     format="%.2fx",
                                     callback=self._set_var,
                                     user_data="gravity_scale",
@@ -176,14 +177,14 @@ class UILayoutMixin:
                                 dpg.add_button(label="Reset Gravity", callback=self._reset_gravity_scale, width=compact_action_btn_w)
                                 dpg.add_checkbox(
                                     label="Full History",
-                                    default_value=bool(getattr(self.state, "plot_full_history", True)),
+                                    default_value=bool(getattr(self.state, "plot_full_history", ui_defaults.DEFAULT_PLOT_FULL_HISTORY)),
                                     callback=self._set_var,
                                     user_data="plot_full_history",
                                     tag="ui_plot_full_history",
                                 )
                                 dpg.add_checkbox(
                                     label="Show Legends",
-                                    default_value=bool(getattr(self.state, "plot_show_legends", True)),
+                                    default_value=bool(getattr(self.state, "plot_show_legends", ui_defaults.DEFAULT_PLOT_SHOW_LEGENDS)),
                                     callback=self._set_var,
                                     user_data="plot_show_legends",
                                     tag="ui_plot_show_legends",
@@ -196,7 +197,7 @@ class UILayoutMixin:
                                 )
                                 dpg.add_checkbox(
                                     label="Auto Scenario Force Target",
-                                    default_value=bool(getattr(self.state, "scenario_auto_target_force", True)),
+                                    default_value=bool(getattr(self.state, "scenario_auto_target_force", ui_defaults.DEFAULT_SCENARIO_AUTO_TARGET_FORCE)),
                                     callback=self._set_var,
                                     user_data="scenario_auto_target_force",
                                     tag="ui_scenario_auto_target_force",
@@ -205,30 +206,30 @@ class UILayoutMixin:
                             with dpg.collapsing_header(label="Sensor Models", default_open=False, tag="ui_sensor_models_section"):
                                 dpg.add_checkbox(
                                     label="Enable Sensor Physics",
-                                    default_value=bool(getattr(self.state, "sensor_physics_enabled", True)),
+                                    default_value=bool(getattr(self.state, "sensor_physics_enabled", ui_defaults.DEFAULT_SENSOR_PHYSICS_ENABLED)),
                                     callback=self._set_var,
                                     user_data="sensor_physics_enabled",
                                     tag="ui_sensor_physics_enabled",
                                 )
                                 dpg.add_checkbox(
                                     label="Enable Finger Deformation",
-                                    default_value=bool(getattr(self.state, "sensor_deformation_enabled", True)),
+                                    default_value=bool(getattr(self.state, "sensor_deformation_enabled", ui_defaults.DEFAULT_SENSOR_DEFORMATION_ENABLED)),
                                     callback=self._set_var,
                                     user_data="sensor_deformation_enabled",
                                     tag="ui_sensor_deformation_enabled",
                                 )
                                 dpg.add_checkbox(
                                     label="Enable Sensor Noise",
-                                    default_value=bool(getattr(self.state, "sensor_noise_enabled", False)),
+                                    default_value=bool(getattr(self.state, "sensor_noise_enabled", ui_defaults.DEFAULT_SENSOR_NOISE_ENABLED)),
                                     callback=self._set_var,
                                     user_data="sensor_noise_enabled",
                                     tag="ui_sensor_noise_enabled",
                                 )
                                 dpg.add_slider_float(
                                     label="Noise Scale",
-                                    default_value=float(getattr(self.state, "sensor_noise_scale", 1.0)),
-                                    min_value=0.0,
-                                    max_value=4.0,
+                                    default_value=float(getattr(self.state, "sensor_noise_scale", ui_defaults.DEFAULT_SENSOR_NOISE_SCALE)),
+                                    min_value=ui_defaults.SENSOR_NOISE_SCALE_MIN,
+                                    max_value=ui_defaults.SENSOR_NOISE_SCALE_MAX,
                                     format="%.2f",
                                     callback=self._set_var,
                                     user_data="sensor_noise_scale",
@@ -237,7 +238,7 @@ class UILayoutMixin:
                                 )
                                 dpg.add_checkbox(
                                     label="Remove Sensor Saturation Limits",
-                                    default_value=not bool(getattr(self.state, "sensor_saturation_limits_enabled", True)),
+                                    default_value=not bool(getattr(self.state, "sensor_saturation_limits_enabled", ui_defaults.DEFAULT_SENSOR_SATURATION_LIMITS_ENABLED)),
                                     callback=self._set_remove_sensor_saturation_limits,
                                     tag="ui_chk_remove_sensor_saturation",
                                 )
@@ -251,9 +252,9 @@ class UILayoutMixin:
                         with dpg.tab_bar(tag="ui_controller_tab_bar"):
                             with dpg.tab(label="Controller", tag="ui_controller_tab"):
                                 with dpg.collapsing_header(label="Controller Mode", default_open=True):
-                                    dpg.add_combo(["Force", "Position"], default_value=self.state.control_mode, label="Control Mode",
+                                    dpg.add_combo(list(ui_defaults.CONTROL_MODE_ITEMS), default_value=self.state.control_mode, label="Control Mode",
                                                   callback=self._set_var, user_data="control_mode", width=compact_combo_w, tag="ui_control_mode")
-                                    dpg.add_combo(["Closed-loop", "Open-loop"], default_value=str(getattr(self.state, "force_command_mode", "Closed-loop") or "Closed-loop"), label="Force Command",
+                                    dpg.add_combo(list(ui_defaults.FORCE_COMMAND_MODE_ITEMS), default_value=str(getattr(self.state, "force_command_mode", ui_defaults.DEFAULT_FORCE_COMMAND_MODE) or ui_defaults.DEFAULT_FORCE_COMMAND_MODE), label="Force Command",
                                                   callback=self._set_var, user_data="force_command_mode", width=compact_combo_w, tag="ui_force_command_mode")
                                     dpg.add_combo(["PID", "MPC"], default_value=self.state.controller_type, label="Controller Type",
                                                   callback=self._set_var, user_data="controller_type", width=compact_combo_w, tag="ui_controller_type")
@@ -272,7 +273,7 @@ class UILayoutMixin:
                                     )
                                     dpg.add_slider_float(
                                         label="Finger Target",
-                                        default_value=float(getattr(self.state, "position_target", 0.0)),
+                                        default_value=float(getattr(self.state, "position_target", ui_defaults.DEFAULT_POSITION_TARGET)),
                                         min_value=-1.0,
                                         max_value=1.0,
                                         format="%.4f",
@@ -283,9 +284,9 @@ class UILayoutMixin:
                                     )
                                     dpg.add_slider_float(
                                         label="Lift Target",
-                                        default_value=float(getattr(self.state, "lift_target", 0.0)),
-                                        min_value=float(getattr(self.state, "lift_target_min", -0.15)),
-                                        max_value=float(getattr(self.state, "lift_target_max", 0.10)),
+                                        default_value=float(getattr(self.state, "lift_target", ui_defaults.DEFAULT_LIFT_TARGET)),
+                                        min_value=float(getattr(self.state, "lift_target_min", ui_defaults.DEFAULT_LIFT_TARGET_MIN)),
+                                        max_value=float(getattr(self.state, "lift_target_max", ui_defaults.DEFAULT_LIFT_TARGET_MAX)),
                                         format="%.4f m",
                                         callback=self._set_lift_slider,
                                         width=compact_slider_w,
@@ -311,24 +312,24 @@ class UILayoutMixin:
                                     dpg.add_button(label="Reset", callback=self._reset_controller, width=compact_action_btn_w)
 
                                 with dpg.collapsing_header(label="MPC Params", default_open=False, tag="ui_mpc_group"):
-                                    dpg.add_slider_float(label="Tracking Cost (Q)", default_value=float(getattr(self.state, "mpc_q", 100.0)), min_value=1.0, max_value=1000.0,
+                                    dpg.add_slider_float(label="Tracking Cost (Q)", default_value=float(getattr(self.state, "mpc_q", ui_defaults.DEFAULT_MPC_Q)), min_value=1.0, max_value=1000.0,
                                                          format="%.1f", callback=self._set_var, user_data="mpc_q", width=compact_slider_w, tag="ui_mpc_q")
-                                    dpg.add_slider_float(label="Slew Cost (R)", default_value=float(getattr(self.state, "mpc_r", 1.0)), min_value=0.1, max_value=100.0,
+                                    dpg.add_slider_float(label="Slew Cost (R)", default_value=float(getattr(self.state, "mpc_r", ui_defaults.DEFAULT_MPC_R)), min_value=0.1, max_value=100.0,
                                                          format="%.1f", callback=self._set_var, user_data="mpc_r", width=compact_slider_w, tag="ui_mpc_r")
-                                    dpg.add_slider_float(label="Observer L_f", default_value=float(getattr(self.state, "mpc_lf", 0.3)), min_value=0.0, max_value=1.0,
+                                    dpg.add_slider_float(label="Observer L_f", default_value=float(getattr(self.state, "mpc_lf", ui_defaults.DEFAULT_MPC_LF)), min_value=ui_defaults.MPC_LF_MIN, max_value=ui_defaults.MPC_LF_MAX,
                                                          format="%.2f", callback=self._set_var, user_data="mpc_lf", width=compact_slider_w, tag="ui_mpc_lf")
-                                    dpg.add_slider_float(label="Observer L_d", default_value=float(getattr(self.state, "mpc_ld", 0.1)), min_value=0.0, max_value=0.2,
+                                    dpg.add_slider_float(label="Observer L_d", default_value=float(getattr(self.state, "mpc_ld", ui_defaults.DEFAULT_MPC_LD)), min_value=ui_defaults.MPC_LD_MIN, max_value=ui_defaults.MPC_LD_MAX,
                                                          format="%.4f", callback=self._set_var, user_data="mpc_ld", width=compact_slider_w, tag="ui_mpc_ld")
-                                    dpg.add_input_float(label="Observer L_d (Exact)", default_value=float(getattr(self.state, "mpc_ld", 0.1)),
+                                    dpg.add_input_float(label="Observer L_d (Exact)", default_value=float(getattr(self.state, "mpc_ld", ui_defaults.DEFAULT_MPC_LD)),
                                                         step=0.001, step_fast=0.01, format="%.5f",
                                                         callback=self._set_var, user_data="mpc_ld", width=compact_slider_w, tag="ui_mpc_ld_exact")
-                                    dpg.add_slider_int(label="Horizon (N)", default_value=int(getattr(self.state, "mpc_horizon", 4)), min_value=2, max_value=12,
+                                    dpg.add_slider_int(label="Horizon (N)", default_value=int(getattr(self.state, "mpc_horizon", ui_defaults.DEFAULT_MPC_HORIZON)), min_value=ui_defaults.MPC_HORIZON_MIN, max_value=ui_defaults.MPC_HORIZON_MAX,
                                                        callback=self._set_var, user_data="mpc_horizon", width=compact_slider_w, tag="ui_mpc_horizon")
                                     dpg.add_button(label="Reset", callback=self._reset_controller, width=compact_action_btn_w)
 
                                 saved_configs = self.state.get_saved_configs()
                                 if not saved_configs:
-                                    saved_configs = ["default_config"]
+                                    saved_configs = [ui_defaults.DEFAULT_CONTROLLER_CONFIG_NAME]
                                 selected_profile = self.state.active_profile if self.state.active_profile in saved_configs else saved_configs[0]
 
                                 with dpg.collapsing_header(label="Profile I/O", default_open=False):
@@ -343,20 +344,20 @@ class UILayoutMixin:
 
                         with dpg.collapsing_header(label="Advanced", default_open=False):
                             with dpg.tree_node(label="Sensor Sign", default_open=False):
-                                dpg.add_combo(["raw", "normalized"], default_value=str(getattr(self.state, "sensor_sign_mode", "raw") or "raw"), label="Mode",
+                                dpg.add_combo(list(ui_defaults.SENSOR_SIGN_MODE_ITEMS), default_value=str(getattr(self.state, "sensor_sign_mode", ui_defaults.DEFAULT_SENSOR_SIGN_MODE_FALLBACK) or ui_defaults.DEFAULT_SENSOR_SIGN_MODE_FALLBACK), label="Mode",
                                               callback=self._set_var, user_data="sensor_sign_mode", width=compact_combo_w, tag="ui_sensor_sign_mode")
 
                             with dpg.tree_node(label="Topology Model", default_open=False):
                                 with dpg.tree_node(label="Joint Distribution", default_open=False):
-                                    dpg.add_slider_float(label="Proximal Weight", default_value=0.6, min_value=0.0, max_value=1.0,
+                                    dpg.add_slider_float(label="Proximal Weight", default_value=float(getattr(self.state, "topology_prox_weight", ui_defaults.DEFAULT_TOPOLOGY_PROX_WEIGHT)), min_value=0.0, max_value=1.0,
                                                          format="%.2f", callback=self._set_var, user_data="topology_prox_weight", width=compact_slider_w, tag="ui_topology_prox")
-                                    dpg.add_slider_float(label="Distal Weight", default_value=0.4, min_value=0.0, max_value=1.0,
+                                    dpg.add_slider_float(label="Distal Weight", default_value=float(getattr(self.state, "topology_dist_weight", ui_defaults.DEFAULT_TOPOLOGY_DIST_WEIGHT)), min_value=0.0, max_value=1.0,
                                                          format="%.2f", callback=self._set_var, user_data="topology_dist_weight", width=compact_slider_w, tag="ui_topology_dist")
 
                                 with dpg.tree_node(label="Finger Coupling", default_open=False):
-                                    dpg.add_slider_float(label="Balance Gain", default_value=0.15, min_value=0.0, max_value=1.0,
+                                    dpg.add_slider_float(label="Balance Gain", default_value=float(getattr(self.state, "topology_balance_gain", ui_defaults.DEFAULT_TOPOLOGY_BALANCE_GAIN)), min_value=0.0, max_value=1.0,
                                                          format="%.2f", callback=self._set_var, user_data="topology_balance_gain", width=compact_slider_w, tag="ui_topology_bal")
-                                    dpg.add_slider_float(label="Cross Coupling", default_value=0.10, min_value=0.0, max_value=1.0,
+                                    dpg.add_slider_float(label="Cross Coupling", default_value=float(getattr(self.state, "topology_cross_coupling", ui_defaults.DEFAULT_TOPOLOGY_CROSS_COUPLING)), min_value=0.0, max_value=1.0,
                                                          format="%.2f", callback=self._set_var, user_data="topology_cross_coupling", width=compact_slider_w, tag="ui_topology_cross")
 
                             with dpg.tree_node(label="Visualization", default_open=False):
@@ -395,8 +396,8 @@ class UILayoutMixin:
                                     dpg.add_slider_float(label="Time Window (s)", default_value=self.state.plot_time_window, tag="ui_plot_time_window",
                                                          min_value=1.0, max_value=30.0,
                                                          callback=self._set_var, user_data="plot_time_window", width=compact_slider_w)
-                                    dpg.add_slider_float(label="Auto Y Padding", default_value=float(getattr(self.state, "plot_auto_pad_ratio", 0.10)), tag="ui_plot_auto_pad_ratio",
-                                                         min_value=0.00, max_value=0.60,
+                                    dpg.add_slider_float(label="Auto Y Padding", default_value=float(getattr(self.state, "plot_auto_pad_ratio", ui_defaults.DEFAULT_PLOT_AUTO_PAD_RATIO)), tag="ui_plot_auto_pad_ratio",
+                                                         min_value=ui_defaults.PLOT_AUTO_PAD_RATIO_MIN, max_value=ui_defaults.PLOT_AUTO_PAD_RATIO_MAX,
                                                          format="%.2f",
                                                          callback=self._set_var, user_data="plot_auto_pad_ratio", width=compact_slider_w)
 
@@ -438,8 +439,8 @@ class UILayoutMixin:
 
                                 with dpg.tree_node(label="Plot Layout", default_open=False):
                                     dpg.add_combo(
-                                        ["all", "control", "sensors", "force", "position", "validation"],
-                                        default_value=str(getattr(self.state, "plot_layout_preset", "all") or "all"),
+                                        list(ui_defaults.PLOT_LAYOUT_PRESET_ITEMS),
+                                        default_value=str(getattr(self.state, "plot_layout_preset", ui_defaults.DEFAULT_PLOT_LAYOUT_PRESET) or ui_defaults.DEFAULT_PLOT_LAYOUT_PRESET),
                                         label="Layout Preset",
                                         callback=self._set_plot_layout_preset,
                                         width=compact_combo_w,
@@ -528,7 +529,7 @@ class UILayoutMixin:
         self._refresh_xml_control_schema(self.state.xml_file, reset_values=False)
         self._refresh_setup_recipe_list()
         self._sync_ui_from_state()
-        self._set_plot_layout(str(getattr(self.state, "plot_layout_preset", "all")))
+        self._set_plot_layout(str(getattr(self.state, "plot_layout_preset", ui_defaults.DEFAULT_PLOT_LAYOUT_PRESET)))
 
     def build(self):
         dpg.create_context()

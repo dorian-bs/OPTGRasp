@@ -1,5 +1,6 @@
 import dearpygui.dearpygui as dpg
 import numpy as np
+from robot_grasp.ui.runtime.shared import defaults as ui_defaults
 
 
 class UIPersistenceMixin:
@@ -10,47 +11,47 @@ class UIPersistenceMixin:
                 "pieces": {
                     "xml_map": {
                         "xml_file": str(getattr(self.state, "xml_file", "") or ""),
-                        "gravity_scale": float(getattr(self.state, "gravity_scale", 1.0)),
+                        "gravity_scale": float(getattr(self.state, "gravity_scale", ui_defaults.DEFAULT_GRAVITY_SCALE)),
                     },
                     "scenario": {
-                        "scenario_id": str(getattr(self.state, "scenario_id", "manual_hold") or "manual_hold"),
+                        "scenario_id": str(getattr(self.state, "scenario_id", ui_defaults.DEFAULT_SCENARIO_ID) or ui_defaults.DEFAULT_SCENARIO_ID),
                     },
                     "controller_profile": {
                         "profile_name": str(getattr(self.state, "active_profile", "") or ""),
                     },
                     "control": {
-                        "control_mode": str(getattr(self.state, "control_mode", "Force") or "Force"),
-                        "force_command_mode": str(getattr(self.state, "force_command_mode", "Closed-loop") or "Closed-loop"),
-                        "sensor_sign_mode": str(getattr(self.state, "sensor_sign_mode", "raw") or "raw"),
+                        "control_mode": str(getattr(self.state, "control_mode", ui_defaults.DEFAULT_CONTROL_MODE) or ui_defaults.DEFAULT_CONTROL_MODE),
+                        "force_command_mode": str(getattr(self.state, "force_command_mode", ui_defaults.DEFAULT_FORCE_COMMAND_MODE) or ui_defaults.DEFAULT_FORCE_COMMAND_MODE),
+                        "sensor_sign_mode": str(getattr(self.state, "sensor_sign_mode", ui_defaults.DEFAULT_SENSOR_SIGN_MODE_FALLBACK) or ui_defaults.DEFAULT_SENSOR_SIGN_MODE_FALLBACK),
                     },
                     "sensor_models": {
                         "overrides": dict(getattr(self.state, "sensor_model_overrides", {}) or {}),
-                        "saturation_limits_enabled": bool(getattr(self.state, "sensor_saturation_limits_enabled", True)),
-                        "physics_enabled": bool(getattr(self.state, "sensor_physics_enabled", True)),
-                        "deformation_enabled": bool(getattr(self.state, "sensor_deformation_enabled", True)),
-                        "noise_enabled": bool(getattr(self.state, "sensor_noise_enabled", True)),
-                        "noise_scale": float(getattr(self.state, "sensor_noise_scale", 1.0)),
+                        "saturation_limits_enabled": bool(getattr(self.state, "sensor_saturation_limits_enabled", ui_defaults.DEFAULT_SENSOR_SATURATION_LIMITS_ENABLED)),
+                        "physics_enabled": bool(getattr(self.state, "sensor_physics_enabled", ui_defaults.DEFAULT_SENSOR_PHYSICS_ENABLED)),
+                        "deformation_enabled": bool(getattr(self.state, "sensor_deformation_enabled", ui_defaults.DEFAULT_SENSOR_DEFORMATION_ENABLED)),
+                        "noise_enabled": bool(getattr(self.state, "sensor_noise_enabled", ui_defaults.DEFAULT_SENSOR_NOISE_ENABLED)),
+                        "noise_scale": float(getattr(self.state, "sensor_noise_scale", ui_defaults.DEFAULT_SENSOR_NOISE_SCALE)),
                     },
                     "camera_defaults": {
-                        "azimuth": float(getattr(self.state, "camera_azimuth", -90.0)),
-                        "elevation": float(getattr(self.state, "camera_elevation", -18.0)),
-                        "distance": float(getattr(self.state, "camera_distance", 0.6)),
+                        "azimuth": float(getattr(self.state, "camera_azimuth", ui_defaults.DEFAULT_RECIPE_CAMERA_AZIMUTH)),
+                        "elevation": float(getattr(self.state, "camera_elevation", ui_defaults.DEFAULT_RECIPE_CAMERA_ELEVATION)),
+                        "distance": float(getattr(self.state, "camera_distance", ui_defaults.DEFAULT_RECIPE_CAMERA_DISTANCE)),
                         "lookat": [
-                            float(getattr(self.state, "camera_lookat_x", 0.0)),
-                            float(getattr(self.state, "camera_lookat_y", 0.0)),
-                            float(getattr(self.state, "camera_lookat_z", 0.10)),
+                            float(getattr(self.state, "camera_lookat_x", ui_defaults.DEFAULT_RECIPE_CAMERA_LOOKAT_X)),
+                            float(getattr(self.state, "camera_lookat_y", ui_defaults.DEFAULT_RECIPE_CAMERA_LOOKAT_Y)),
+                            float(getattr(self.state, "camera_lookat_z", ui_defaults.DEFAULT_RECIPE_CAMERA_LOOKAT_Z)),
                         ],
                     },
                     "plot_defaults": {
-                        "plot_time_window": float(getattr(self.state, "plot_time_window", 6.0)),
-                        "plot_full_history": bool(getattr(self.state, "plot_full_history", False)),
-                        "plot_show_legends": bool(getattr(self.state, "plot_show_legends", True)),
-                        "plot_auto_pad_ratio": float(getattr(self.state, "plot_auto_pad_ratio", 0.10)),
-                        "plot_layout_preset": str(getattr(self.state, "plot_layout_preset", "all") or "all"),
-                        "show_force_plot": bool(getattr(self.state, "show_force_plot", True)),
-                        "show_adc_plot": bool(getattr(self.state, "show_adc_plot", True)),
-                        "show_torque_plot": bool(getattr(self.state, "show_torque_plot", True)),
-                        "show_diag_plot": bool(getattr(self.state, "show_diag_plot", True)),
+                        "plot_time_window": float(getattr(self.state, "plot_time_window", ui_defaults.DEFAULT_PLOT_TIME_WINDOW)),
+                        "plot_full_history": bool(getattr(self.state, "plot_full_history", ui_defaults.DEFAULT_PLOT_FULL_HISTORY)),
+                        "plot_show_legends": bool(getattr(self.state, "plot_show_legends", ui_defaults.DEFAULT_PLOT_SHOW_LEGENDS)),
+                        "plot_auto_pad_ratio": float(getattr(self.state, "plot_auto_pad_ratio", ui_defaults.DEFAULT_PLOT_AUTO_PAD_RATIO)),
+                        "plot_layout_preset": str(getattr(self.state, "plot_layout_preset", ui_defaults.DEFAULT_PLOT_LAYOUT_PRESET) or ui_defaults.DEFAULT_PLOT_LAYOUT_PRESET),
+                        "show_force_plot": bool(getattr(self.state, "show_force_plot", ui_defaults.DEFAULT_SHOW_FORCE_PLOT)),
+                        "show_adc_plot": bool(getattr(self.state, "show_adc_plot", ui_defaults.DEFAULT_SHOW_ADC_PLOT)),
+                        "show_torque_plot": bool(getattr(self.state, "show_torque_plot", ui_defaults.DEFAULT_SHOW_TORQUE_PLOT)),
+                        "show_diag_plot": bool(getattr(self.state, "show_diag_plot", ui_defaults.DEFAULT_SHOW_DIAG_PLOT)),
                     },
                 },
             }
@@ -83,8 +84,8 @@ class UIPersistenceMixin:
             try:
                 gravity_scale = float(gravity_scale)
             except (TypeError, ValueError):
-                gravity_scale = 1.0
-            gravity_scale = float(np.clip(gravity_scale, 0.10, 2.00))
+                gravity_scale = ui_defaults.DEFAULT_GRAVITY_SCALE
+            gravity_scale = float(np.clip(gravity_scale, ui_defaults.GRAVITY_SCALE_MIN, ui_defaults.GRAVITY_SCALE_MAX))
             with self.state.lock:
                 self.state.gravity_scale = gravity_scale
 
@@ -97,11 +98,11 @@ class UIPersistenceMixin:
         force_command_mode = str(control_piece.get("force_command_mode", "") or "")
         sensor_sign_mode = str(control_piece.get("sensor_sign_mode", "") or "").strip().lower()
         with self.state.lock:
-            if control_mode in {"Force", "Position"}:
+            if control_mode in ui_defaults.CONTROL_MODES:
                 self.state.control_mode = control_mode
-            if force_command_mode in {"Closed-loop", "Open-loop"}:
+            if force_command_mode in ui_defaults.FORCE_COMMAND_MODES:
                 self.state.force_command_mode = force_command_mode
-            if sensor_sign_mode in {"raw", "normalized"}:
+            if sensor_sign_mode in ui_defaults.SENSOR_SIGN_MODES:
                 self.state.sensor_sign_mode = sensor_sign_mode
 
         raw_sensor_overrides = sensor_piece.get("overrides", {}) if isinstance(sensor_piece, dict) else {}
@@ -125,14 +126,14 @@ class UIPersistenceMixin:
                 }
         with self.state.lock:
             self.state.sensor_model_overrides = parsed_sensor_overrides
-            self.state.sensor_saturation_limits_enabled = bool(sensor_piece.get("saturation_limits_enabled", True))
-            self.state.sensor_physics_enabled = bool(sensor_piece.get("physics_enabled", True))
-            self.state.sensor_deformation_enabled = bool(sensor_piece.get("deformation_enabled", True))
-            self.state.sensor_noise_enabled = bool(sensor_piece.get("noise_enabled", True))
+            self.state.sensor_saturation_limits_enabled = bool(sensor_piece.get("saturation_limits_enabled", ui_defaults.DEFAULT_SENSOR_SATURATION_LIMITS_ENABLED))
+            self.state.sensor_physics_enabled = bool(sensor_piece.get("physics_enabled", ui_defaults.DEFAULT_SENSOR_PHYSICS_ENABLED))
+            self.state.sensor_deformation_enabled = bool(sensor_piece.get("deformation_enabled", ui_defaults.DEFAULT_SENSOR_DEFORMATION_ENABLED))
+            self.state.sensor_noise_enabled = bool(sensor_piece.get("noise_enabled", ui_defaults.DEFAULT_SENSOR_NOISE_ENABLED))
             try:
-                self.state.sensor_noise_scale = float(np.clip(float(sensor_piece.get("noise_scale", 1.0)), 0.0, 4.0))
+                self.state.sensor_noise_scale = float(np.clip(float(sensor_piece.get("noise_scale", ui_defaults.DEFAULT_SENSOR_NOISE_SCALE)), ui_defaults.SENSOR_NOISE_SCALE_MIN, ui_defaults.SENSOR_NOISE_SCALE_MAX))
             except (TypeError, ValueError):
-                self.state.sensor_noise_scale = 1.0
+                self.state.sensor_noise_scale = ui_defaults.DEFAULT_SENSOR_NOISE_SCALE
         self._sync_sensor_config_controls(self.state.xml_file, reset_values=False)
         self._sync_sensor_saturation_button_state()
 
@@ -154,7 +155,7 @@ class UIPersistenceMixin:
                     if key in plot_piece:
                         setattr(self.state, key, plot_piece[key])
                 if "plot_layout_preset" in plot_piece:
-                    self.state.plot_layout_preset = str(plot_piece.get("plot_layout_preset", "all") or "all")
+                    self.state.plot_layout_preset = str(plot_piece.get("plot_layout_preset", ui_defaults.DEFAULT_PLOT_LAYOUT_PRESET) or ui_defaults.DEFAULT_PLOT_LAYOUT_PRESET)
 
         profile_name = str(profile_piece.get("profile_name", "") or "")
         if profile_name and profile_name in self.state.get_saved_configs():
@@ -166,7 +167,7 @@ class UIPersistenceMixin:
             self.state.setup_recipe_name = str(recipe_name).replace(".json", "")
 
         self._sync_ui_from_state()
-        self._set_plot_layout(str(getattr(self.state, "plot_layout_preset", "all")))
+        self._set_plot_layout(str(getattr(self.state, "plot_layout_preset", ui_defaults.DEFAULT_PLOT_LAYOUT_PRESET)))
         self._set_ui_value_if_exists("ui_setup_recipe_combo", self.state.active_setup_recipe)
         self._request_full_env_reset(preserve_camera=True)
 
@@ -184,7 +185,7 @@ class UIPersistenceMixin:
         with self.state.lock:
             recipe_name = str(getattr(self.state, "setup_recipe_name", "") or "").strip()
         if not recipe_name:
-            recipe_name = "default_setup_recipe"
+            recipe_name = ui_defaults.DEFAULT_SETUP_RECIPE_NAME
         payload = self._build_setup_recipe_payload()
         if self.state.save_setup_recipe(recipe_name, payload):
             self._refresh_setup_recipe_list()
@@ -196,7 +197,7 @@ class UIPersistenceMixin:
         if not self.state.is_protected_setup_recipe_name(current_name):
             return
 
-        base_name = "default_setup_recipe_copy"
+        base_name = f"{ui_defaults.DEFAULT_SETUP_RECIPE_NAME}_copy"
         saved_recipes = set(self.state.get_saved_setup_recipes())
         candidate = base_name
         suffix = 1
@@ -240,8 +241,8 @@ class UIPersistenceMixin:
 
     def _reset_gravity_scale(self, sender=None, app_data=None, user_data=None):
         with self.state.lock:
-            self.state.gravity_scale = 1.0
-        self._set_ui_value_if_exists("ui_gravity_scale", 1.0)
+            self.state.gravity_scale = ui_defaults.DEFAULT_GRAVITY_SCALE
+        self._set_ui_value_if_exists("ui_gravity_scale", ui_defaults.DEFAULT_GRAVITY_SCALE)
         self._request_full_env_reset(preserve_camera=True)
 
     def _save_controller(self, sender, app_data):
@@ -265,7 +266,7 @@ class UIPersistenceMixin:
         if self.state.delete_controller(selected):
             self._refresh_config_list()
             configs = self.state.get_saved_configs()
-            next_selection = configs[0] if configs else "default_config.json"
+            next_selection = configs[0] if configs else ui_defaults.DEFAULT_CONTROLLER_CONFIG_FILENAME
             self._set_ui_value_if_exists("ui_config_combo", next_selection)
             with self.state.lock:
                 self.state.save_name = str(next_selection).replace(".json", "")
@@ -277,7 +278,7 @@ class UIPersistenceMixin:
         if not self.state.is_protected_controller_config_name(current_name):
             return
 
-        base_name = "default_config_copy"
+        base_name = f"{ui_defaults.DEFAULT_CONTROLLER_CONFIG_NAME}_copy"
         saved_configs = set(self.state.get_saved_configs())
         candidate = base_name
         suffix = 1
@@ -309,23 +310,23 @@ class UIPersistenceMixin:
                 return int(fallback)
 
         with self.state.lock:
-            pid_kp_default = _snapshot_float("pid_kp", 0.02)
-            pid_ki_default = _snapshot_float("pid_ki", 0.001)
-            pid_kd_default = _snapshot_float("pid_kd", 0.002)
-            mpc_q_default = _snapshot_float("mpc_q", 100.0)
-            mpc_r_default = _snapshot_float("mpc_r", 1.0)
-            mpc_lf_default = _snapshot_float("mpc_lf", 0.3)
-            mpc_ld_default = _snapshot_float("mpc_ld", 0.1)
-            mpc_horizon_default = _snapshot_int("mpc_horizon", 4)
+            pid_kp_default = _snapshot_float("pid_kp", ui_defaults.DEFAULT_PID_KP)
+            pid_ki_default = _snapshot_float("pid_ki", ui_defaults.DEFAULT_PID_KI)
+            pid_kd_default = _snapshot_float("pid_kd", ui_defaults.DEFAULT_PID_KD)
+            mpc_q_default = _snapshot_float("mpc_q", ui_defaults.DEFAULT_MPC_Q)
+            mpc_r_default = _snapshot_float("mpc_r", ui_defaults.DEFAULT_MPC_R)
+            mpc_lf_default = _snapshot_float("mpc_lf", ui_defaults.DEFAULT_MPC_LF)
+            mpc_ld_default = _snapshot_float("mpc_ld", ui_defaults.DEFAULT_MPC_LD)
+            mpc_horizon_default = _snapshot_int("mpc_horizon", ui_defaults.DEFAULT_MPC_HORIZON)
 
             self.state.pid_kp = float(np.clip(pid_kp_default, float(getattr(self.state, "pid_kp_min", 0.0)), float(getattr(self.state, "pid_kp_max", 0.5))))
             self.state.pid_ki = float(np.clip(pid_ki_default, float(getattr(self.state, "pid_ki_min", 0.0)), float(getattr(self.state, "pid_ki_max", 0.2))))
             self.state.pid_kd = float(np.clip(pid_kd_default, float(getattr(self.state, "pid_kd_min", 0.0)), float(getattr(self.state, "pid_kd_max", 0.1))))
             self.state.mpc_q = float(np.clip(mpc_q_default, 1.0, 1000.0))
             self.state.mpc_r = float(np.clip(mpc_r_default, 0.1, 100.0))
-            self.state.mpc_lf = float(np.clip(mpc_lf_default, 0.0, 1.0))
-            self.state.mpc_ld = float(np.clip(mpc_ld_default, 0.0, 0.2))
-            self.state.mpc_horizon = int(np.clip(mpc_horizon_default, 2, 12))
+            self.state.mpc_lf = float(np.clip(mpc_lf_default, ui_defaults.MPC_LF_MIN, ui_defaults.MPC_LF_MAX))
+            self.state.mpc_ld = float(np.clip(mpc_ld_default, ui_defaults.MPC_LD_MIN, ui_defaults.MPC_LD_MAX))
+            self.state.mpc_horizon = int(np.clip(mpc_horizon_default, ui_defaults.MPC_HORIZON_MIN, ui_defaults.MPC_HORIZON_MAX))
 
             startup_controller_type = ""
             if isinstance(snapshot, dict):
@@ -339,12 +340,12 @@ class UIPersistenceMixin:
     def _load_controller(self, sender, app_data):
         if app_data:
             with self.state.lock:
-                prev_gravity = float(getattr(self.state, "gravity_scale", 1.0))
+                prev_gravity = float(getattr(self.state, "gravity_scale", ui_defaults.DEFAULT_GRAVITY_SCALE))
             self.state.load_controller(app_data)
             self._ensure_editable_save_name()
             self._sync_ui_from_state()
             with self.state.lock:
-                curr_gravity = float(getattr(self.state, "gravity_scale", 1.0))
+                curr_gravity = float(getattr(self.state, "gravity_scale", ui_defaults.DEFAULT_GRAVITY_SCALE))
             if abs(curr_gravity - prev_gravity) > 1e-9:
                 self._request_sim_reset(preserve_camera=True)
 
@@ -358,7 +359,7 @@ class UIPersistenceMixin:
     def _refresh_config_list(self):
         configs = self.state.get_saved_configs()
         if not configs:
-            configs = ["default_config"]
+            configs = [ui_defaults.DEFAULT_CONTROLLER_CONFIG_NAME]
         if not dpg.does_item_exist("ui_config_combo"):
             return
         dpg.configure_item("ui_config_combo", items=configs)

@@ -7,6 +7,7 @@ from robot_grasp.control.inference.actuator_limits import infer_lift_target_boun
 from robot_grasp.control.inference.xml_controls import infer_runtime_actuator_controls
 from robot_grasp.sensing.utils import available_sensor_names_from_xml, list_sensor_model_options
 from robot_grasp.sensing.presets import auto_sensor_overrides_for_xml
+from robot_grasp.ui.runtime.shared import defaults as ui_defaults
 
 
 class UIControlsMixin:
@@ -17,8 +18,8 @@ class UIControlsMixin:
         lift_name = str(lift_spec.get("actuator_name", "")).strip()
         if not lift_name:
             return
-        lo = float(lift_spec.get("min_value", -0.15))
-        hi = float(lift_spec.get("max_value", 0.10))
+        lo = float(lift_spec.get("min_value", ui_defaults.DEFAULT_LIFT_TARGET_MIN))
+        hi = float(lift_spec.get("max_value", ui_defaults.DEFAULT_LIFT_TARGET_MAX))
         target = float(np.clip(float(value), lo, hi))
         with self.state.lock:
             self.state.lift_target = target
@@ -34,8 +35,8 @@ class UIControlsMixin:
         lift_name = str(lift_spec.get("actuator_name", "")).strip()
         if not lift_name:
             return
-        lo = float(lift_spec.get("min_value", -0.15))
-        hi = float(lift_spec.get("max_value", 0.10))
+        lo = float(lift_spec.get("min_value", ui_defaults.DEFAULT_LIFT_TARGET_MIN))
+        hi = float(lift_spec.get("max_value", ui_defaults.DEFAULT_LIFT_TARGET_MAX))
         with self.state.lock:
             values = dict(getattr(self.state, "xml_control_values", {}) or {})
             curr = float(values.get(lift_name, getattr(self.state, "lift_target", 0.0)))
@@ -138,8 +139,8 @@ class UIControlsMixin:
             if lift_name and lift_name in values:
                 lift_spec = next((s for s in specs if s.get("actuator_name") == lift_name), None)
                 if lift_spec is not None:
-                    lo = float(lift_spec.get("min_value", -0.15))
-                    hi = float(lift_spec.get("max_value", 0.10))
+                    lo = float(lift_spec.get("min_value", ui_defaults.DEFAULT_LIFT_TARGET_MIN))
+                    hi = float(lift_spec.get("max_value", ui_defaults.DEFAULT_LIFT_TARGET_MAX))
                     self.state.lift_target_min = lo
                     self.state.lift_target_max = hi
                     self.state.lift_target = float(np.clip(float(values[lift_name]), lo, hi))
@@ -149,9 +150,9 @@ class UIControlsMixin:
         self._sync_xml_secondary_controls()
         if dpg.does_item_exist("ui_lift_target"):
             with self.state.lock:
-                lo = float(getattr(self.state, "lift_target_min", -0.15))
-                hi = float(getattr(self.state, "lift_target_max", 0.10))
-                lift_value = float(getattr(self.state, "lift_target", 0.0))
+                lo = float(getattr(self.state, "lift_target_min", ui_defaults.DEFAULT_LIFT_TARGET_MIN))
+                hi = float(getattr(self.state, "lift_target_max", ui_defaults.DEFAULT_LIFT_TARGET_MAX))
+                lift_value = float(getattr(self.state, "lift_target", ui_defaults.DEFAULT_LIFT_TARGET))
             dpg.configure_item("ui_lift_target", min_value=lo, max_value=hi)
             dpg.set_value("ui_lift_target", float(np.clip(lift_value, lo, hi)))
 
@@ -166,8 +167,8 @@ class UIControlsMixin:
 
             lift_name = str(getattr(self.state, "lift_control_name", "") or "")
             if actuator_name == lift_name:
-                lo = float(getattr(self.state, "lift_target_min", -0.15))
-                hi = float(getattr(self.state, "lift_target_max", 0.10))
+                lo = float(getattr(self.state, "lift_target_min", ui_defaults.DEFAULT_LIFT_TARGET_MIN))
+                hi = float(getattr(self.state, "lift_target_max", ui_defaults.DEFAULT_LIFT_TARGET_MAX))
                 self.state.lift_target = float(np.clip(value, lo, hi))
 
     def _is_secondary_xml_spec(self, spec):
@@ -426,7 +427,7 @@ class UIControlsMixin:
 
     def _sync_main_command_ui_visibility(self):
         with self.state.lock:
-            control_mode = str(getattr(self.state, "control_mode", "Force"))
+            control_mode = str(getattr(self.state, "control_mode", ui_defaults.DEFAULT_CONTROL_MODE))
 
         show_force = control_mode == "Force"
         show_position = control_mode == "Position"
@@ -496,25 +497,25 @@ class UIControlsMixin:
             value = scenario_label_to_id(str(app_data))
         elif user_data == "force_command_mode":
             value = str(app_data)
-            if value not in {"Closed-loop", "Open-loop"}:
-                value = "Closed-loop"
+            if value not in ui_defaults.FORCE_COMMAND_MODES:
+                value = ui_defaults.DEFAULT_FORCE_COMMAND_MODE
         elif user_data == "sensor_sign_mode":
             value = str(app_data).strip().lower()
-            if value not in {"raw", "normalized"}:
-                value = "raw"
+            if value not in ui_defaults.SENSOR_SIGN_MODES:
+                value = ui_defaults.DEFAULT_SENSOR_SIGN_MODE_FALLBACK
         elif user_data == "position_target":
             lo, hi = self._position_target_bounds
             value = float(np.clip(float(app_data), lo, hi))
         elif user_data == "gravity_scale":
-            value = float(np.clip(float(app_data), 0.10, 2.00))
+            value = float(np.clip(float(app_data), ui_defaults.GRAVITY_SCALE_MIN, ui_defaults.GRAVITY_SCALE_MAX))
         elif user_data == "mpc_lf":
-            value = float(np.clip(float(app_data), 0.0, 1.0))
+            value = float(np.clip(float(app_data), ui_defaults.MPC_LF_MIN, ui_defaults.MPC_LF_MAX))
         elif user_data == "mpc_ld":
-            value = float(np.clip(float(app_data), 0.0, 0.2))
+            value = float(np.clip(float(app_data), ui_defaults.MPC_LD_MIN, ui_defaults.MPC_LD_MAX))
         elif user_data == "plot_auto_pad_ratio":
-            value = float(np.clip(float(app_data), 0.0, 0.6))
+            value = float(np.clip(float(app_data), ui_defaults.PLOT_AUTO_PAD_RATIO_MIN, ui_defaults.PLOT_AUTO_PAD_RATIO_MAX))
         elif user_data == "sensor_noise_scale":
-            value = float(np.clip(float(app_data), 0.0, 4.0))
+            value = float(np.clip(float(app_data), ui_defaults.SENSOR_NOISE_SCALE_MIN, ui_defaults.SENSOR_NOISE_SCALE_MAX))
 
         with self.state.lock:
             setattr(self.state, user_data, value)
@@ -548,7 +549,7 @@ class UIControlsMixin:
         if not dpg.does_item_exist("ui_btn_pause"):
             return
         with self.state.lock:
-            mode_str = str(getattr(self.state, "mode", "run"))
+            mode_str = str(getattr(self.state, "mode", ui_defaults.DEFAULT_MODE))
         dpg.set_item_label("ui_btn_pause", "Pause Sim" if mode_str == "run" else "Resume Sim")
 
     def _set_remove_sensor_saturation_limits(self, sender=None, app_data=None, user_data=None):
@@ -557,7 +558,7 @@ class UIControlsMixin:
 
         changed = False
         with self.state.lock:
-            old_enabled = bool(getattr(self.state, "sensor_saturation_limits_enabled", True))
+            old_enabled = bool(getattr(self.state, "sensor_saturation_limits_enabled", ui_defaults.DEFAULT_SENSOR_SATURATION_LIMITS_ENABLED))
             if old_enabled != new_enabled:
                 self.state.sensor_saturation_limits_enabled = bool(new_enabled)
                 changed = True
@@ -574,7 +575,7 @@ class UIControlsMixin:
             return
 
         with self.state.lock:
-            enabled = bool(getattr(self.state, "sensor_saturation_limits_enabled", True))
+            enabled = bool(getattr(self.state, "sensor_saturation_limits_enabled", ui_defaults.DEFAULT_SENSOR_SATURATION_LIMITS_ENABLED))
 
         dpg.set_value("ui_chk_remove_sensor_saturation", not enabled)
 
@@ -620,12 +621,12 @@ class UIControlsMixin:
 
             lift_name = str(getattr(self.state, "lift_control_name", "") or "")
             if lift_name and lift_name in values:
-                lo = float(getattr(self.state, "lift_target_min", -0.15))
-                hi = float(getattr(self.state, "lift_target_max", 0.10))
+                lo = float(getattr(self.state, "lift_target_min", ui_defaults.DEFAULT_LIFT_TARGET_MIN))
+                hi = float(getattr(self.state, "lift_target_max", ui_defaults.DEFAULT_LIFT_TARGET_MAX))
                 self.state.lift_target = float(np.clip(values[lift_name], lo, hi))
             else:
-                lo = float(getattr(self.state, "lift_target_min", -0.15))
-                hi = float(getattr(self.state, "lift_target_max", 0.10))
+                lo = float(getattr(self.state, "lift_target_min", ui_defaults.DEFAULT_LIFT_TARGET_MIN))
+                hi = float(getattr(self.state, "lift_target_max", ui_defaults.DEFAULT_LIFT_TARGET_MAX))
                 self.state.lift_target = float(np.clip(0.0, lo, hi))
 
         self._set_ui_value_if_exists("ui_target_force", current_target_force)
@@ -636,13 +637,13 @@ class UIControlsMixin:
 
     def _sync_controller_ui_visibility(self):
         with self.state.lock:
-            control_mode = str(getattr(self.state, "control_mode", "Force"))
-            controller_type = str(getattr(self.state, "controller_type", "PID"))
-            force_command_mode = str(getattr(self.state, "force_command_mode", "Closed-loop") or "Closed-loop")
+            control_mode = str(getattr(self.state, "control_mode", ui_defaults.DEFAULT_CONTROL_MODE))
+            controller_type = str(getattr(self.state, "controller_type", ui_defaults.DEFAULT_CONTROLLER_TYPE))
+            force_command_mode = str(getattr(self.state, "force_command_mode", ui_defaults.DEFAULT_FORCE_COMMAND_MODE) or ui_defaults.DEFAULT_FORCE_COMMAND_MODE)
 
         self._sync_main_command_ui_visibility()
         is_force_mode = (control_mode == "Force")
-        is_closed_loop_force = is_force_mode and (force_command_mode == "Closed-loop")
+        is_closed_loop_force = is_force_mode and (force_command_mode == ui_defaults.DEFAULT_FORCE_COMMAND_MODE)
 
         if dpg.does_item_exist("ui_controller_type"):
             dpg.configure_item("ui_controller_type", show=is_closed_loop_force)
@@ -656,31 +657,31 @@ class UIControlsMixin:
     def _capture_manual_control_snapshot(self):
         with self.state.lock:
             return {
-                "target_force": float(getattr(self.state, "target_force", 0.0)),
-                "force_command_mode": str(getattr(self.state, "force_command_mode", "Closed-loop") or "Closed-loop"),
-                "sensor_sign_mode": str(getattr(self.state, "sensor_sign_mode", "raw") or "raw"),
-                "position_target": float(getattr(self.state, "position_target", 0.0)),
-                "lift_target": float(getattr(self.state, "lift_target", 0.0)),
+                "target_force": float(getattr(self.state, "target_force", ui_defaults.DEFAULT_TARGET_FORCE)),
+                "force_command_mode": str(getattr(self.state, "force_command_mode", ui_defaults.DEFAULT_FORCE_COMMAND_MODE) or ui_defaults.DEFAULT_FORCE_COMMAND_MODE),
+                "sensor_sign_mode": str(getattr(self.state, "sensor_sign_mode", ui_defaults.DEFAULT_SENSOR_SIGN_MODE_FALLBACK) or ui_defaults.DEFAULT_SENSOR_SIGN_MODE_FALLBACK),
+                "position_target": float(getattr(self.state, "position_target", ui_defaults.DEFAULT_POSITION_TARGET)),
+                "lift_target": float(getattr(self.state, "lift_target", ui_defaults.DEFAULT_LIFT_TARGET)),
                 "xml_control_values": dict(getattr(self.state, "xml_control_values", {}) or {}),
-                "pid_kp": float(getattr(self.state, "pid_kp", 0.02)),
-                "pid_ki": float(getattr(self.state, "pid_ki", 0.001)),
-                "pid_kd": float(getattr(self.state, "pid_kd", 0.002)),
-                "mpc_q": float(getattr(self.state, "mpc_q", 100.0)),
-                "mpc_r": float(getattr(self.state, "mpc_r", 1.0)),
-                "mpc_lf": float(getattr(self.state, "mpc_lf", 0.3)),
-                "mpc_ld": float(getattr(self.state, "mpc_ld", 0.1)),
-                "mpc_horizon": int(getattr(self.state, "mpc_horizon", 4)),
-                "out_limit": float(getattr(self.state, "out_limit", 0.6)),
-                "max_vel": float(getattr(self.state, "max_vel", 2.0)),
-                "sensor_saturation_limits_enabled": bool(getattr(self.state, "sensor_saturation_limits_enabled", True)),
-                "sensor_physics_enabled": bool(getattr(self.state, "sensor_physics_enabled", True)),
-                "sensor_deformation_enabled": bool(getattr(self.state, "sensor_deformation_enabled", True)),
-                "sensor_noise_enabled": bool(getattr(self.state, "sensor_noise_enabled", True)),
-                "sensor_noise_scale": float(getattr(self.state, "sensor_noise_scale", 1.0)),
-                "topology_prox_weight": float(getattr(self.state, "topology_prox_weight", 0.4)),
-                "topology_dist_weight": float(getattr(self.state, "topology_dist_weight", 0.6)),
-                "topology_balance_gain": float(getattr(self.state, "topology_balance_gain", 0.12)),
-                "topology_cross_coupling": float(getattr(self.state, "topology_cross_coupling", 0.05)),
+                "pid_kp": float(getattr(self.state, "pid_kp", ui_defaults.DEFAULT_PID_KP)),
+                "pid_ki": float(getattr(self.state, "pid_ki", ui_defaults.DEFAULT_PID_KI)),
+                "pid_kd": float(getattr(self.state, "pid_kd", ui_defaults.DEFAULT_PID_KD)),
+                "mpc_q": float(getattr(self.state, "mpc_q", ui_defaults.DEFAULT_MPC_Q)),
+                "mpc_r": float(getattr(self.state, "mpc_r", ui_defaults.DEFAULT_MPC_R)),
+                "mpc_lf": float(getattr(self.state, "mpc_lf", ui_defaults.DEFAULT_MPC_LF)),
+                "mpc_ld": float(getattr(self.state, "mpc_ld", ui_defaults.DEFAULT_MPC_LD)),
+                "mpc_horizon": int(getattr(self.state, "mpc_horizon", ui_defaults.DEFAULT_MPC_HORIZON)),
+                "out_limit": float(getattr(self.state, "out_limit", ui_defaults.DEFAULT_OUT_LIMIT)),
+                "max_vel": float(getattr(self.state, "max_vel", ui_defaults.DEFAULT_MAX_VEL)),
+                "sensor_saturation_limits_enabled": bool(getattr(self.state, "sensor_saturation_limits_enabled", ui_defaults.DEFAULT_SENSOR_SATURATION_LIMITS_ENABLED)),
+                "sensor_physics_enabled": bool(getattr(self.state, "sensor_physics_enabled", ui_defaults.DEFAULT_SENSOR_PHYSICS_ENABLED)),
+                "sensor_deformation_enabled": bool(getattr(self.state, "sensor_deformation_enabled", ui_defaults.DEFAULT_SENSOR_DEFORMATION_ENABLED)),
+                "sensor_noise_enabled": bool(getattr(self.state, "sensor_noise_enabled", ui_defaults.DEFAULT_SENSOR_NOISE_ENABLED)),
+                "sensor_noise_scale": float(getattr(self.state, "sensor_noise_scale", ui_defaults.DEFAULT_SENSOR_NOISE_SCALE)),
+                "topology_prox_weight": float(getattr(self.state, "topology_prox_weight", ui_defaults.DEFAULT_TOPOLOGY_PROX_WEIGHT)),
+                "topology_dist_weight": float(getattr(self.state, "topology_dist_weight", ui_defaults.DEFAULT_TOPOLOGY_DIST_WEIGHT)),
+                "topology_balance_gain": float(getattr(self.state, "topology_balance_gain", ui_defaults.DEFAULT_TOPOLOGY_BALANCE_GAIN)),
+                "topology_cross_coupling": float(getattr(self.state, "topology_cross_coupling", ui_defaults.DEFAULT_TOPOLOGY_CROSS_COUPLING)),
             }
 
     def _restore_manual_control_snapshot(self, snapshot):
@@ -727,8 +728,8 @@ class UIControlsMixin:
             updates = {
                 "ui_target_force": self.state.target_force,
                 "ui_control_mode": self.state.control_mode,
-                "ui_force_command_mode": str(getattr(self.state, "force_command_mode", "Closed-loop") or "Closed-loop"),
-                "ui_sensor_sign_mode": str(getattr(self.state, "sensor_sign_mode", "raw") or "raw"),
+                "ui_force_command_mode": str(getattr(self.state, "force_command_mode", ui_defaults.DEFAULT_FORCE_COMMAND_MODE) or ui_defaults.DEFAULT_FORCE_COMMAND_MODE),
+                "ui_sensor_sign_mode": str(getattr(self.state, "sensor_sign_mode", ui_defaults.DEFAULT_SENSOR_SIGN_MODE_FALLBACK) or ui_defaults.DEFAULT_SENSOR_SIGN_MODE_FALLBACK),
                 "ui_controller_type": self.state.controller_type,
                 "ui_position_target": self.state.position_target,
                 "ui_lift_target": self.state.lift_target,
@@ -744,13 +745,13 @@ class UIControlsMixin:
                 "ui_topology_dist": self.state.topology_dist_weight,
                 "ui_topology_bal": self.state.topology_balance_gain,
                 "ui_topology_cross": self.state.topology_cross_coupling,
-                "ui_sensor_physics_enabled": bool(getattr(self.state, "sensor_physics_enabled", True)),
-                "ui_sensor_deformation_enabled": bool(getattr(self.state, "sensor_deformation_enabled", True)),
-                "ui_sensor_noise_enabled": bool(getattr(self.state, "sensor_noise_enabled", True)),
-                "ui_sensor_noise_scale": float(getattr(self.state, "sensor_noise_scale", 1.0)),
+                "ui_sensor_physics_enabled": bool(getattr(self.state, "sensor_physics_enabled", ui_defaults.DEFAULT_SENSOR_PHYSICS_ENABLED)),
+                "ui_sensor_deformation_enabled": bool(getattr(self.state, "sensor_deformation_enabled", ui_defaults.DEFAULT_SENSOR_DEFORMATION_ENABLED)),
+                "ui_sensor_noise_enabled": bool(getattr(self.state, "sensor_noise_enabled", ui_defaults.DEFAULT_SENSOR_NOISE_ENABLED)),
+                "ui_sensor_noise_scale": float(getattr(self.state, "sensor_noise_scale", ui_defaults.DEFAULT_SENSOR_NOISE_SCALE)),
                 "ui_plot_time_window": self.state.plot_time_window,
                 "ui_plot_full_history": self.state.plot_full_history,
-                "ui_plot_show_legends": bool(getattr(self.state, "plot_show_legends", True)),
+                "ui_plot_show_legends": bool(getattr(self.state, "plot_show_legends", ui_defaults.DEFAULT_PLOT_SHOW_LEGENDS)),
                 "ui_force_auto_ylim": self.state.force_auto_ylim,
                 "ui_force_y_min": self.state.force_y_min,
                 "ui_force_y_max": self.state.force_y_max,
@@ -768,10 +769,10 @@ class UIControlsMixin:
                 "ui_show_torque_plot": self.state.show_torque_plot,
                 "ui_show_diag_plot": self.state.show_diag_plot,
                 "ui_scenario_combo": scenario_id_to_label(self.state.scenario_id),
-                "ui_gravity_scale": float(getattr(self.state, "gravity_scale", 1.0)),
+                "ui_gravity_scale": float(getattr(self.state, "gravity_scale", ui_defaults.DEFAULT_GRAVITY_SCALE)),
                 "ui_setup_recipe_name": self.state.setup_recipe_name,
-                "ui_plot_auto_pad_ratio": float(getattr(self.state, "plot_auto_pad_ratio", 0.10)),
-                "ui_plot_layout_preset": str(getattr(self.state, "plot_layout_preset", "all")),
+                "ui_plot_auto_pad_ratio": float(getattr(self.state, "plot_auto_pad_ratio", ui_defaults.DEFAULT_PLOT_AUTO_PAD_RATIO)),
+                "ui_plot_layout_preset": str(getattr(self.state, "plot_layout_preset", ui_defaults.DEFAULT_PLOT_LAYOUT_PRESET)),
                 "ui_save_name": str(getattr(self.state, "save_name", "") or ""),
             }
             if hasattr(self.state, "mpc_horizon"):

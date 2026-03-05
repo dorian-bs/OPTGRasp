@@ -15,6 +15,7 @@ from robot_grasp.benchmarks.scenarios import (
 )
 from robot_grasp.robots.profiles import infer_sensor_layout
 from robot_grasp.sensing.presets import auto_sensor_overrides_for_xml
+from robot_grasp.ui.runtime.shared import defaults as ui_defaults
 
 
 class PhysicsThreadEnvMixin:
@@ -66,11 +67,11 @@ class PhysicsThreadEnvMixin:
         self.sensor_layout = infer_sensor_layout(xml_rel_path, sorted(available_sensors))
         with self.state.lock:
             sensor_overrides = dict(getattr(self.state, "sensor_model_overrides", {}) or {})
-            saturation_limits_enabled = bool(getattr(self.state, "sensor_saturation_limits_enabled", True))
-            sensor_physics_enabled = bool(getattr(self.state, "sensor_physics_enabled", True))
-            sensor_deformation_enabled = bool(getattr(self.state, "sensor_deformation_enabled", True))
-            sensor_noise_enabled = bool(getattr(self.state, "sensor_noise_enabled", True))
-            sensor_noise_scale = float(np.clip(float(getattr(self.state, "sensor_noise_scale", 1.0)), 0.0, 4.0))
+            saturation_limits_enabled = bool(getattr(self.state, "sensor_saturation_limits_enabled", ui_defaults.DEFAULT_SENSOR_SATURATION_LIMITS_ENABLED))
+            sensor_physics_enabled = bool(getattr(self.state, "sensor_physics_enabled", ui_defaults.DEFAULT_SENSOR_PHYSICS_ENABLED))
+            sensor_deformation_enabled = bool(getattr(self.state, "sensor_deformation_enabled", ui_defaults.DEFAULT_SENSOR_DEFORMATION_ENABLED))
+            sensor_noise_enabled = bool(getattr(self.state, "sensor_noise_enabled", ui_defaults.DEFAULT_SENSOR_NOISE_ENABLED))
+            sensor_noise_scale = float(np.clip(float(getattr(self.state, "sensor_noise_scale", ui_defaults.DEFAULT_SENSOR_NOISE_SCALE)), ui_defaults.SENSOR_NOISE_SCALE_MIN, ui_defaults.SENSOR_NOISE_SCALE_MAX))
 
         active_config = {
             k: _normalize_cfg(v)
@@ -206,7 +207,7 @@ class PhysicsThreadEnvMixin:
                 self.state.force_y_min, self.state.force_y_max = force_bounds
             self.state.debug_info = {}
 
-    def _create_env_instance(self, has_include, active_config, xml_path, gravity_scale=1.0, sensor_saturation_limits_enabled=True):
+    def _create_env_instance(self, has_include, active_config, xml_path, gravity_scale=ui_defaults.DEFAULT_GRAVITY_SCALE, sensor_saturation_limits_enabled=ui_defaults.DEFAULT_SENSOR_SATURATION_LIMITS_ENABLED):
         xml_string = build_active_xml(
             xml_path,
             self.active_sensor_names,
@@ -231,7 +232,7 @@ class PhysicsThreadEnvMixin:
     def _refresh_sensor_signs(self, xml_rel_path):
         self.gripper_force_sign = float(infer_gripper_force_sign(xml_rel_path))
         with self.state.lock:
-            sign_mode = str(getattr(self.state, "sensor_sign_mode", "raw") or "raw").strip().lower()
+            sign_mode = str(getattr(self.state, "sensor_sign_mode", ui_defaults.DEFAULT_SENSOR_SIGN_MODE_FALLBACK) or ui_defaults.DEFAULT_SENSOR_SIGN_MODE_FALLBACK).strip().lower()
 
         if sign_mode == "normalized":
             self.sensor_force_signs = infer_sensor_force_signs(

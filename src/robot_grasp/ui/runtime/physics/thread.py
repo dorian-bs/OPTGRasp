@@ -42,6 +42,7 @@ from robot_grasp.ui.runtime.physics.mixins import (
     PhysicsThreadLoopMixin,
     PhysicsThreadSensorMixin,
 )
+from robot_grasp.ui.runtime.shared import defaults as ui_defaults
 
 class PhysicsThread(PhysicsThreadEnvMixin, PhysicsThreadSensorMixin, PhysicsThreadLoopMixin, threading.Thread):
     """Owns the real-time runtime loop used by the UI.
@@ -476,7 +477,7 @@ class PhysicsThread(PhysicsThreadEnvMixin, PhysicsThreadSensorMixin, PhysicsThre
     def _apply_sensor_state_buffers(self, active_config):
         return PhysicsThreadEnvMixin._apply_sensor_state_buffers(self, active_config)
 
-    def _create_env_instance(self, has_include, active_config, xml_path, gravity_scale=1.0, sensor_saturation_limits_enabled=True):
+    def _create_env_instance(self, has_include, active_config, xml_path, gravity_scale=ui_defaults.DEFAULT_GRAVITY_SCALE, sensor_saturation_limits_enabled=ui_defaults.DEFAULT_SENSOR_SATURATION_LIMITS_ENABLED):
         return PhysicsThreadEnvMixin._create_env_instance(
             self,
             has_include,
@@ -518,8 +519,8 @@ class PhysicsThread(PhysicsThreadEnvMixin, PhysicsThreadSensorMixin, PhysicsThre
             xml_rel_path = self.state.xml_file
             render_w = self.state.render_w
             render_h = self.state.render_h
-            scenario_id = getattr(self.state, "scenario_id", "manual_hold")
-            gravity_scale = float(getattr(self.state, "gravity_scale", 1.0))
+            scenario_id = getattr(self.state, "scenario_id", ui_defaults.DEFAULT_SCENARIO_ID)
+            gravity_scale = float(getattr(self.state, "gravity_scale", ui_defaults.DEFAULT_GRAVITY_SCALE))
             preserve_camera_on_reset = bool(getattr(self.state, "preserve_camera_on_reset", False))
             
         print(f"[Physics] Loading env: {xml_rel_path}")
@@ -577,8 +578,8 @@ class PhysicsThread(PhysicsThreadEnvMixin, PhysicsThreadSensorMixin, PhysicsThre
             kp, ki, kd = self.state.pid_kp, self.state.pid_ki, self.state.pid_kd
             H = int(self.state.mpc_horizon)
             q, r = self.state.mpc_q, self.state.mpc_r
-            lf = float(np.clip(float(self.state.mpc_lf), 0.0, 1.0))
-            ld = float(np.clip(float(self.state.mpc_ld), 0.0, 0.2))
+            lf = float(np.clip(float(self.state.mpc_lf), ui_defaults.MPC_LF_MIN, ui_defaults.MPC_LF_MAX))
+            ld = float(np.clip(float(self.state.mpc_ld), ui_defaults.MPC_LD_MIN, ui_defaults.MPC_LD_MAX))
             self.state.mpc_lf = lf
             self.state.mpc_ld = ld
             target = self.state.target_force
@@ -593,7 +594,7 @@ class PhysicsThread(PhysicsThreadEnvMixin, PhysicsThreadSensorMixin, PhysicsThre
         self._direct_open_loop_output = 0.0
         self._direct_open_loop_target_met = False
         self._direct_open_loop_feedback_force = 0.0
-        self._effective_force_output_limit_value = float(max(1e-6, abs(float(getattr(self.ctrl, "output_limit", 0.6)))))
+        self._effective_force_output_limit_value = float(max(1e-6, abs(float(getattr(self.ctrl, "output_limit", ui_defaults.DEFAULT_OUT_LIMIT)))))
 
     def sync_controller_params(self):
         """Push live UI parameters into controllers and return a control config.
@@ -603,18 +604,18 @@ class PhysicsThread(PhysicsThreadEnvMixin, PhysicsThreadSensorMixin, PhysicsThre
         """
         with self.state.lock:
             ctrl_type = self.state.controller_type
-            control_mode = getattr(self.state, "control_mode", "Force")
-            force_command_mode = str(getattr(self.state, "force_command_mode", "Closed-loop") or "Closed-loop")
-            if force_command_mode not in {"Closed-loop", "Open-loop"}:
-                force_command_mode = "Closed-loop"
+            control_mode = getattr(self.state, "control_mode", ui_defaults.DEFAULT_CONTROL_MODE)
+            force_command_mode = str(getattr(self.state, "force_command_mode", ui_defaults.DEFAULT_FORCE_COMMAND_MODE) or ui_defaults.DEFAULT_FORCE_COMMAND_MODE)
+            if force_command_mode not in ui_defaults.FORCE_COMMAND_MODES:
+                force_command_mode = ui_defaults.DEFAULT_FORCE_COMMAND_MODE
             target = self.state.target_force
-            pos_target = getattr(self.state, "position_target", 0.0)
-            lift_target = float(getattr(self.state, "lift_target", -0.035))
+            pos_target = getattr(self.state, "position_target", ui_defaults.DEFAULT_POSITION_TARGET)
+            lift_target = float(getattr(self.state, "lift_target", ui_defaults.DEFAULT_LIFT_TARGET))
             xml_control_values = dict(getattr(self.state, "xml_control_values", {}) or {})
-            prox_w = float(getattr(self.state, "topology_prox_weight", 0.6))
-            dist_w = float(getattr(self.state, "topology_dist_weight", 0.4))
-            bal_gain = float(getattr(self.state, "topology_balance_gain", 0.15))
-            cross_gain = float(getattr(self.state, "topology_cross_coupling", 0.10))
+            prox_w = float(getattr(self.state, "topology_prox_weight", ui_defaults.DEFAULT_TOPOLOGY_PROX_WEIGHT))
+            dist_w = float(getattr(self.state, "topology_dist_weight", ui_defaults.DEFAULT_TOPOLOGY_DIST_WEIGHT))
+            bal_gain = float(getattr(self.state, "topology_balance_gain", ui_defaults.DEFAULT_TOPOLOGY_BALANCE_GAIN))
+            cross_gain = float(getattr(self.state, "topology_cross_coupling", ui_defaults.DEFAULT_TOPOLOGY_CROSS_COUPLING))
             self.ctrl.output_limit = self.state.out_limit
             self.ctrl.max_velocity = self.state.max_vel
             if ctrl_type == "PID":
@@ -622,8 +623,8 @@ class PhysicsThread(PhysicsThreadEnvMixin, PhysicsThreadSensorMixin, PhysicsThre
                 self.ctrl.ki = self.state.pid_ki
                 self.ctrl.kd = self.state.pid_kd
             else:
-                self.state.mpc_lf = float(np.clip(float(self.state.mpc_lf), 0.0, 1.0))
-                self.state.mpc_ld = float(np.clip(float(self.state.mpc_ld), 0.0, 0.2))
+                self.state.mpc_lf = float(np.clip(float(self.state.mpc_lf), ui_defaults.MPC_LF_MIN, ui_defaults.MPC_LF_MAX))
+                self.state.mpc_ld = float(np.clip(float(self.state.mpc_ld), ui_defaults.MPC_LD_MIN, ui_defaults.MPC_LD_MAX))
                 self.ctrl.Q = self.state.mpc_q
                 self.ctrl.R = self.state.mpc_r
                 self.ctrl.L_f = self.state.mpc_lf
@@ -917,7 +918,7 @@ class PhysicsThread(PhysicsThreadEnvMixin, PhysicsThreadSensorMixin, PhysicsThre
         target = control_cfg["target_force"]
         ctrl_type = control_cfg["control_type"]
         control_mode = control_cfg["control_mode"]
-        force_command_mode = str(control_cfg.get("force_command_mode", "Closed-loop") or "Closed-loop")
+        force_command_mode = str(control_cfg.get("force_command_mode", ui_defaults.DEFAULT_FORCE_COMMAND_MODE) or ui_defaults.DEFAULT_FORCE_COMMAND_MODE)
         position_target = control_cfg["position_target"]
 
         if control_mode == "Position":
@@ -928,7 +929,7 @@ class PhysicsThread(PhysicsThreadEnvMixin, PhysicsThreadSensorMixin, PhysicsThre
             self._direct_open_loop_feedback_force = 0.0
             self._effective_force_output_limit_value = 0.0
         else:
-            base_limit = float(getattr(self.ctrl, "output_limit", control_cfg.get("out_limit", 0.6)))
+            base_limit = float(getattr(self.ctrl, "output_limit", control_cfg.get("out_limit", ui_defaults.DEFAULT_OUT_LIMIT)))
             effective_limit = self._effective_force_output_limit(base_limit, target)
             if hasattr(self.ctrl, "output_limit"):
                 self.ctrl.output_limit = float(effective_limit)
@@ -950,7 +951,7 @@ class PhysicsThread(PhysicsThreadEnvMixin, PhysicsThreadSensorMixin, PhysicsThre
                         target_f0=float(target),
                         dt=1.0 / self.control_rate,
                         output_limit=float(effective_limit),
-                        max_velocity=float(getattr(self.ctrl, "max_velocity", 2.0)),
+                        max_velocity=float(getattr(self.ctrl, "max_velocity", ui_defaults.DEFAULT_MAX_VEL)),
                     )
                     self._direct_open_loop_output = float(new_output)
                     self._direct_open_loop_target_met = bool(target_met)
@@ -969,7 +970,7 @@ class PhysicsThread(PhysicsThreadEnvMixin, PhysicsThreadSensorMixin, PhysicsThre
                 if ctrl_type == "PID":
                     grip_cmd = self.ctrl.update(measured_force, 1.0 / self.control_rate, target)
                 else:
-                    horizon_targets = [target] * getattr(self.ctrl, "N", 4)
+                    horizon_targets = [target] * getattr(self.ctrl, "N", ui_defaults.DEFAULT_MPC_HORIZON)
                     grip_cmd = self.ctrl.update(measured_force, 1.0 / self.control_rate, target_force=horizon_targets)
                 grip_cmd = float(self.gripper_force_sign * float(grip_cmd))
                 self._direct_open_loop_output = float(grip_cmd) * float(self.gripper_force_sign)
@@ -1011,7 +1012,7 @@ class PhysicsThread(PhysicsThreadEnvMixin, PhysicsThreadSensorMixin, PhysicsThre
             return
 
         lift_idx = int(self.lift_actuator_idx)
-        if self._active_scenario_id == "manual_hold":
+        if self._active_scenario_id == ui_defaults.DEFAULT_SCENARIO_ID:
             desired_lift = float(control_cfg.get("lift_target", action[lift_idx])) + float(self.lift_zero_offset)
             action[lift_idx] = self._step_lift_command(desired_lift, 1.0 / self.control_rate)
         else:
@@ -1141,9 +1142,9 @@ class PhysicsThread(PhysicsThreadEnvMixin, PhysicsThreadSensorMixin, PhysicsThre
 
             control_cfg = self.sync_controller_params()
             target = float(control_cfg.get("target_force", 0.0))
-            control_mode = str(control_cfg.get("control_mode", "Force") or "Force")
+            control_mode = str(control_cfg.get("control_mode", ui_defaults.DEFAULT_CONTROL_MODE) or ui_defaults.DEFAULT_CONTROL_MODE)
             xml_control_values = dict(control_cfg.get("xml_control_values", {}) or {})
-            controller_override_active = control_mode in {"Force", "Position"}
+            controller_override_active = control_mode in ui_defaults.CONTROL_MODES
 
             obs = self.env._get_observations() if (self.env is not None) else {}
             smart_force, raw_smart_force, peak_force, tactile_adc_map, tactile_force_map, raw_ideal_force, tactile_ideal_force_map = self._compute_force_observation(obs)

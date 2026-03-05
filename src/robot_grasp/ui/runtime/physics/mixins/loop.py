@@ -4,6 +4,7 @@ import time
 
 import numpy as np
 import mujoco
+from robot_grasp.ui.runtime.shared import defaults as ui_defaults
 
 
 class PhysicsThreadLoopMixin:
@@ -40,14 +41,14 @@ class PhysicsThreadLoopMixin:
             return
         try:
             with self.state.lock:
-                camera_mode = getattr(self.state, "camera_mode", "auto")
-                camera_id = int(getattr(self.state, "camera_id", 0))
-                azimuth = float(getattr(self.state, "camera_azimuth", 90.0))
-                elevation = float(getattr(self.state, "camera_elevation", -15.0))
-                distance = float(getattr(self.state, "camera_distance", 0.5))
-                lookat_x = float(getattr(self.state, "camera_lookat_x", 0.0))
-                lookat_y = float(getattr(self.state, "camera_lookat_y", 0.0))
-                lookat_z = float(getattr(self.state, "camera_lookat_z", 0.05))
+                camera_mode = getattr(self.state, "camera_mode", ui_defaults.DEFAULT_CAMERA_MODE)
+                camera_id = int(getattr(self.state, "camera_id", ui_defaults.DEFAULT_CAMERA_ID))
+                azimuth = float(getattr(self.state, "camera_azimuth", ui_defaults.DEFAULT_CAMERA_AZIMUTH))
+                elevation = float(getattr(self.state, "camera_elevation", ui_defaults.DEFAULT_CAMERA_ELEVATION))
+                distance = float(getattr(self.state, "camera_distance", ui_defaults.DEFAULT_CAMERA_DISTANCE))
+                lookat_x = float(getattr(self.state, "camera_lookat_x", ui_defaults.DEFAULT_CAMERA_LOOKAT_X))
+                lookat_y = float(getattr(self.state, "camera_lookat_y", ui_defaults.DEFAULT_CAMERA_LOOKAT_Y))
+                lookat_z = float(getattr(self.state, "camera_lookat_z", ui_defaults.DEFAULT_CAMERA_LOOKAT_Z))
 
             if self.free_camera is None:
                 self.free_camera = mujoco.MjvCamera()
@@ -101,7 +102,7 @@ class PhysicsThreadLoopMixin:
                 "mode": self.state.mode,
                 "reset_flag": self.state.reset_flag,
                 "controller_type": self.state.controller_type,
-                "scenario_id": getattr(self.state, "scenario_id", "manual_hold"),
+                "scenario_id": getattr(self.state, "scenario_id", ui_defaults.DEFAULT_SCENARIO_ID),
                 "xml_rel_path": self.state.xml_file,
             }
 
@@ -165,7 +166,7 @@ class PhysicsThreadLoopMixin:
         scenario = getattr(self.scenario_player, "scenario", None)
         if scenario is None:
             return
-        if str(getattr(self.scenario_player, "scenario_id", "manual_hold")) == "manual_hold":
+        if str(getattr(self.scenario_player, "scenario_id", ui_defaults.DEFAULT_SCENARIO_ID)) == ui_defaults.DEFAULT_SCENARIO_ID:
             return
 
         t_force = getattr(scenario, "target_force_times", None)
@@ -179,17 +180,17 @@ class PhysicsThreadLoopMixin:
         desired_target = float(max(0.0, desired_target))
 
         with self.state.lock:
-            control_mode = str(getattr(self.state, "control_mode", "Force") or "Force")
+            control_mode = str(getattr(self.state, "control_mode", ui_defaults.DEFAULT_CONTROL_MODE) or ui_defaults.DEFAULT_CONTROL_MODE)
             ui_active = bool(getattr(self.state, "ui_target_force_active", False))
-            auto_target_enabled = bool(getattr(self.state, "scenario_auto_target_force", True))
-            if control_mode != "Force" or ui_active or (not auto_target_enabled):
+            auto_target_enabled = bool(getattr(self.state, "scenario_auto_target_force", ui_defaults.DEFAULT_SCENARIO_AUTO_TARGET_FORCE))
+            if control_mode != ui_defaults.DEFAULT_CONTROL_MODE or ui_active or (not auto_target_enabled):
                 return
             self.state.target_force = desired_target
 
     def _scenario_max_time(self):
         scenario = getattr(self.scenario_player, "scenario", None)
-        scenario_id = str(getattr(self.scenario_player, "scenario_id", "manual_hold"))
-        if scenario is None or scenario_id == "manual_hold":
+        scenario_id = str(getattr(self.scenario_player, "scenario_id", ui_defaults.DEFAULT_SCENARIO_ID))
+        if scenario is None or scenario_id == ui_defaults.DEFAULT_SCENARIO_ID:
             return None
 
         max_candidates = []
@@ -227,7 +228,7 @@ class PhysicsThreadLoopMixin:
         """
         ctrl_type = control_cfg["control_type"]
         control_mode = control_cfg["control_mode"]
-        force_command_mode = str(control_cfg.get("force_command_mode", "Closed-loop") or "Closed-loop")
+        force_command_mode = str(control_cfg.get("force_command_mode", ui_defaults.DEFAULT_FORCE_COMMAND_MODE) or ui_defaults.DEFAULT_FORCE_COMMAND_MODE)
         position_target = control_cfg["position_target"]
 
         with self.state.lock:
@@ -277,7 +278,7 @@ class PhysicsThreadLoopMixin:
                 "lift_zero_offset": float(self.lift_zero_offset),
                 "gripper_force_sign": float(self.gripper_force_sign),
                 "tactile_force_sign": float(self.tactile_force_sign),
-                "sensor_sign_mode": str(getattr(self.state, "sensor_sign_mode", "raw")),
+                "sensor_sign_mode": str(getattr(self.state, "sensor_sign_mode", ui_defaults.DEFAULT_SENSOR_SIGN_MODE_FALLBACK)),
                 "gripper_topology": str(type(self.gripper_topology).__name__),
                 "scenario_id": str(self._active_scenario_id),
                 "active_tactile_channels": list(getattr(self.state, "tactile_channels", [])),

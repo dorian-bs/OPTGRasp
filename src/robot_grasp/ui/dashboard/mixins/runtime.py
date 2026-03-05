@@ -1,6 +1,7 @@
 import time
 
 import dearpygui.dearpygui as dpg
+from robot_grasp.ui.runtime.shared import defaults as ui_defaults
 
 
 class UIRuntimeMixin:
@@ -31,7 +32,7 @@ class UIRuntimeMixin:
         while dpg.is_dearpygui_running():
             try:
                 t_arr = []
-                mode = "run"
+                mode = ui_defaults.DEFAULT_MODE
                 forces = {"tgt": [], "filt": [], "raw_agg": [], "raw_peak": [], "ideal": []}
                 tactile_channels = []
                 tactile_data = {}
@@ -39,27 +40,27 @@ class UIRuntimeMixin:
                 torque_data = {}
                 debug_info = {}
                 plot_cfg = {
-                    "time_window": 6.0,
-                    "full_history": False,
-                    "auto_pad_ratio": 0.10,
-                    "force_auto": True,
-                    "force_min": -1.0,
-                    "force_max": 6.0,
-                    "adc_auto": True,
-                    "adc_min": 0.0,
-                    "adc_max": 4500.0,
-                    "torque_auto": True,
-                    "torque_min": -1.0,
-                    "torque_max": 1.0,
-                    "diag_auto": True,
-                    "diag_min": -0.7,
-                    "diag_max": 0.7,
+                    "time_window": ui_defaults.DEFAULT_PLOT_TIME_WINDOW,
+                    "full_history": ui_defaults.DEFAULT_PLOT_FULL_HISTORY,
+                    "auto_pad_ratio": ui_defaults.DEFAULT_PLOT_AUTO_PAD_RATIO,
+                    "force_auto": ui_defaults.DEFAULT_FORCE_AUTO_YLIM,
+                    "force_min": ui_defaults.DEFAULT_FORCE_Y_MIN,
+                    "force_max": ui_defaults.DEFAULT_FORCE_Y_MAX,
+                    "adc_auto": ui_defaults.DEFAULT_ADC_AUTO_YLIM,
+                    "adc_min": ui_defaults.DEFAULT_ADC_Y_MIN,
+                    "adc_max": ui_defaults.DEFAULT_ADC_Y_MAX,
+                    "torque_auto": ui_defaults.DEFAULT_TORQUE_AUTO_YLIM,
+                    "torque_min": ui_defaults.DEFAULT_TORQUE_Y_MIN,
+                    "torque_max": ui_defaults.DEFAULT_TORQUE_Y_MAX,
+                    "diag_auto": ui_defaults.DEFAULT_DIAG_AUTO_YLIM,
+                    "diag_min": ui_defaults.DEFAULT_DIAG_Y_MIN,
+                    "diag_max": ui_defaults.DEFAULT_DIAG_Y_MAX,
                 }
                 diag = {"err": [], "tot": [], "p": [], "i": [], "d": []}
 
                 with self.state.lock:
                     t_arr = list(self.state.plot_data["time"])
-                    mode = str(getattr(self.state, "mode", "run"))
+                    mode = str(getattr(self.state, "mode", ui_defaults.DEFAULT_MODE))
 
                     if self.state.frame_ready and self.state.frame_buffer is not None:
                         dpg.set_value(self.tex_tag, self.state.frame_buffer)
@@ -78,21 +79,21 @@ class UIRuntimeMixin:
                     torque_data = {k: list(v) for k, v in getattr(self.state, "torque_data", {}).items() if k in torque_channels}
                     debug_info = dict(getattr(self.state, "debug_info", {}))
                     plot_cfg = {
-                        "time_window": float(getattr(self.state, "plot_time_window", 6.0)),
-                        "full_history": bool(getattr(self.state, "plot_full_history", False)),
-                        "auto_pad_ratio": float(getattr(self.state, "plot_auto_pad_ratio", 0.10)),
-                        "force_auto": bool(getattr(self.state, "force_auto_ylim", True)),
-                        "force_min": float(getattr(self.state, "force_y_min", -1.0)),
-                        "force_max": float(getattr(self.state, "force_y_max", 6.0)),
-                        "adc_auto": bool(getattr(self.state, "adc_auto_ylim", True)),
-                        "adc_min": float(getattr(self.state, "adc_y_min", 0.0)),
-                        "adc_max": float(getattr(self.state, "adc_y_max", 4500.0)),
-                        "torque_auto": bool(getattr(self.state, "torque_auto_ylim", True)),
-                        "torque_min": float(getattr(self.state, "torque_y_min", -1.0)),
-                        "torque_max": float(getattr(self.state, "torque_y_max", 1.0)),
-                        "diag_auto": bool(getattr(self.state, "diag_auto_ylim", True)),
-                        "diag_min": float(getattr(self.state, "diag_y_min", -0.7)),
-                        "diag_max": float(getattr(self.state, "diag_y_max", 0.7)),
+                        "time_window": float(getattr(self.state, "plot_time_window", ui_defaults.DEFAULT_PLOT_TIME_WINDOW)),
+                        "full_history": bool(getattr(self.state, "plot_full_history", ui_defaults.DEFAULT_PLOT_FULL_HISTORY)),
+                        "auto_pad_ratio": float(getattr(self.state, "plot_auto_pad_ratio", ui_defaults.DEFAULT_PLOT_AUTO_PAD_RATIO)),
+                        "force_auto": bool(getattr(self.state, "force_auto_ylim", ui_defaults.DEFAULT_FORCE_AUTO_YLIM)),
+                        "force_min": float(getattr(self.state, "force_y_min", ui_defaults.DEFAULT_FORCE_Y_MIN)),
+                        "force_max": float(getattr(self.state, "force_y_max", ui_defaults.DEFAULT_FORCE_Y_MAX)),
+                        "adc_auto": bool(getattr(self.state, "adc_auto_ylim", ui_defaults.DEFAULT_ADC_AUTO_YLIM)),
+                        "adc_min": float(getattr(self.state, "adc_y_min", ui_defaults.DEFAULT_ADC_Y_MIN)),
+                        "adc_max": float(getattr(self.state, "adc_y_max", ui_defaults.DEFAULT_ADC_Y_MAX)),
+                        "torque_auto": bool(getattr(self.state, "torque_auto_ylim", ui_defaults.DEFAULT_TORQUE_AUTO_YLIM)),
+                        "torque_min": float(getattr(self.state, "torque_y_min", ui_defaults.DEFAULT_TORQUE_Y_MIN)),
+                        "torque_max": float(getattr(self.state, "torque_y_max", ui_defaults.DEFAULT_TORQUE_Y_MAX)),
+                        "diag_auto": bool(getattr(self.state, "diag_auto_ylim", ui_defaults.DEFAULT_DIAG_AUTO_YLIM)),
+                        "diag_min": float(getattr(self.state, "diag_y_min", ui_defaults.DEFAULT_DIAG_Y_MIN)),
+                        "diag_max": float(getattr(self.state, "diag_y_max", ui_defaults.DEFAULT_DIAG_Y_MAX)),
                     }
                     diag = {
                         "err": list(self.state.plot_data["ctrl_error"]),

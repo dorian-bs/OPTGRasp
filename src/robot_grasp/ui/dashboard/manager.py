@@ -8,6 +8,7 @@ from .mixins import (
     UIPlottingMixin,
     UIRuntimeMixin,
 )
+from robot_grasp.ui.runtime.shared import defaults as ui_defaults
 
 
 class UIManager(
@@ -55,7 +56,7 @@ class UIManager(
         self.previous_run_snapshot = None
         self.show_previous_run_overlay = False
         with self.state.lock:
-            self._startup_controller_profile = str(getattr(self.state, "active_profile", "default_config.json") or "default_config.json")
-            startup_controller_type = str(getattr(self.state, "controller_type", "PID") or "PID")
+            self._startup_controller_profile = str(getattr(self.state, "active_profile", ui_defaults.DEFAULT_CONTROLLER_CONFIG_FILENAME) or ui_defaults.DEFAULT_CONTROLLER_CONFIG_FILENAME)
+            startup_controller_type = str(getattr(self.state, "controller_type", ui_defaults.DEFAULT_CONTROLLER_TYPE) or ui_defaults.DEFAULT_CONTROLLER_TYPE)
         self._startup_controller_snapshot = self._capture_manual_control_snapshot()
         self._startup_controller_snapshot["controller_type"] = startup_controller_type
