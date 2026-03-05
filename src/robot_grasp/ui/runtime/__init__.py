@@ -1,4 +1,4 @@
-from .shared_state import SharedState
-from .physics_thread import PhysicsThread
+from .shared import SharedState
+from .physics import PhysicsThread
 
 __all__ = ["SharedState", "PhysicsThread"]

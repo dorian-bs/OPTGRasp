@@ -13,7 +13,7 @@ from robot_grasp.config.scenarios import (
 from robot_grasp.config.robot_profiles import default_controller_profile_for_xml
 from robot_grasp.control.actuator_limits import infer_lift_target_bounds, infer_pid_gain_bounds
 from robot_grasp.control.xml_controls import infer_runtime_actuator_controls
-from robot_grasp.ui.runtime.sensor_utils import available_sensor_names_from_xml, list_sensor_model_options
+from robot_grasp.ui.runtime.utils.sensors import available_sensor_names_from_xml, list_sensor_model_options
 
 class UIManager:
     def __init__(self, state, available_xmls):

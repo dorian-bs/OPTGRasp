@@ -1,0 +1,303 @@
+"""Rendering, scenario synchronization, and debug publishing mixin."""
+
+import time
+
+import numpy as np
+import mujoco
+
+
+class PhysicsThreadLoopMixin:
+    def _snapshot_env_state(self):
+        snap = {
+            "qpos": np.array(self.env.data.qpos, copy=True),
+            "qvel": np.array(self.env.data.qvel, copy=True),
+            "ctrl": np.array(self.env.data.ctrl, copy=True),
+            "time": float(self.env.data.time),
+            "sys_time": float(self.sys_time),
+            "lift_cmd_state": self.lift_cmd_state,
+            "lift_cmd_vel": float(self.lift_cmd_vel),
+        }
+        if self.env.model.na > 0:
+            snap["act"] = np.array(self.env.data.act, copy=True)
+        else:
+            snap["act"] = None
+        return snap
+
+    def _restore_env_state(self, snap):
+        self.env.data.qpos[:] = snap["qpos"]
+        self.env.data.qvel[:] = snap["qvel"]
+        self.env.data.ctrl[:] = snap["ctrl"]
+        if snap.get("act") is not None and self.env.model.na > 0:
+            self.env.data.act[:] = snap["act"]
+        self.env.data.time = float(snap.get("time", 0.0))
+        mujoco.mj_forward(self.env.model, self.env.data)
+        self.sys_time = float(snap.get("sys_time", self.sys_time))
+        self.lift_cmd_state = snap.get("lift_cmd_state", self.lift_cmd_state)
+        self.lift_cmd_vel = float(snap.get("lift_cmd_vel", self.lift_cmd_vel))
+
+    def capture_frame(self):
+        if self.renderer is None:
+            return
+        try:
+            with self.state.lock:
+                camera_mode = getattr(self.state, "camera_mode", "auto")
+                camera_id = int(getattr(self.state, "camera_id", 0))
+                azimuth = float(getattr(self.state, "camera_azimuth", 90.0))
+                elevation = float(getattr(self.state, "camera_elevation", -15.0))
+                distance = float(getattr(self.state, "camera_distance", 0.5))
+                lookat_x = float(getattr(self.state, "camera_lookat_x", 0.0))
+                lookat_y = float(getattr(self.state, "camera_lookat_y", 0.0))
+                lookat_z = float(getattr(self.state, "camera_lookat_z", 0.05))
+
+            if self.free_camera is None:
+                self.free_camera = mujoco.MjvCamera()
+                mujoco.mjv_defaultCamera(self.free_camera)
+
+            self.free_camera.azimuth = azimuth
+            self.free_camera.elevation = elevation
+            self.free_camera.distance = max(0.01, distance)
+            self.free_camera.lookat[:] = np.array([lookat_x, lookat_y, lookat_z], dtype=np.float64)
+
+            use_fixed = False
+            if camera_mode == "fixed":
+                use_fixed = self.env.model.ncam > 0
+            elif camera_mode == "free":
+                use_fixed = False
+            else:
+                use_fixed = self.env.model.ncam > 0
+
+            if use_fixed:
+                max_cam = max(0, self.env.model.ncam - 1)
+                cam_id = int(np.clip(camera_id, 0, max_cam))
+                self.renderer.update_scene(self.env.data, camera=cam_id)
+            else:
+                self.renderer.update_scene(self.env.data, camera=self.free_camera)
+
+            pixels = self.renderer.render()  # (H, W, 3) uint8
+
+            # DearPyGui dynamics textures expect RGBA float32 from 0.0 to 1.0
+            rgba = np.ones((self.state.render_h, self.state.render_w, 4), dtype=np.float32)
+            rgba[:, :, :3] = pixels / 255.0
+            flat = rgba.flatten()
+
+            with self.state.lock:
+                self.state.frame_buffer = flat
+                self.state.frame_ready = True
+
+        except (AttributeError, RuntimeError, TypeError, ValueError):
+            # Only print occasionally to not flood console
+            pass
+
+    def _wait_for_xml_selection(self):
+        while True:
+            with self.state.lock:
+                if self.state.xml_file:
+                    return
+            time.sleep(0.1)
+
+    def _loop_state_snapshot(self):
+        with self.state.lock:
+            return {
+                "mode": self.state.mode,
+                "reset_flag": self.state.reset_flag,
+                "controller_type": self.state.controller_type,
+                "scenario_id": getattr(self.state, "scenario_id", "manual_hold"),
+                "xml_rel_path": self.state.xml_file,
+            }
+
+    def _camera_signature(self):
+        with self.state.lock:
+            return (
+                str(getattr(self.state, "camera_mode", "free")),
+                int(getattr(self.state, "camera_id", 0)),
+                round(float(getattr(self.state, "camera_azimuth", 0.0)), 4),
+                round(float(getattr(self.state, "camera_elevation", 0.0)), 4),
+                round(float(getattr(self.state, "camera_distance", 0.0)), 4),
+                round(float(getattr(self.state, "camera_lookat_x", 0.0)), 4),
+                round(float(getattr(self.state, "camera_lookat_y", 0.0)), 4),
+                round(float(getattr(self.state, "camera_lookat_z", 0.0)), 4),
+            )
+
+    def _refresh_paused_frame_if_needed(self):
+        now = time.time()
+        cam_sig = self._camera_signature()
+        camera_changed = (cam_sig != self._paused_last_camera_sig)
+        periodic_refresh_due = (now - self._paused_last_render_ts) >= 0.12
+        if camera_changed or periodic_refresh_due:
+            self.capture_frame()
+            self._paused_last_render_ts = now
+            self._paused_last_camera_sig = cam_sig
+        time.sleep(0.03)
+
+    def _sync_scenario_if_needed(self, scenario_id, xml_rel_path):
+        if scenario_id != self._active_scenario_id:
+            self.scenario_player.configure(
+                scenario_id=scenario_id,
+                xml_rel_path=xml_rel_path,
+                nu=self.env.model.nu,
+            )
+            self._active_scenario_id = self.scenario_player.scenario_id
+            self._scenario_settle_started_at = None
+
+    def _scenario_should_pause(self, scenario_t_max, target, smart_force, peak_force):
+        if scenario_t_max is None:
+            self._scenario_settle_started_at = None
+            return False
+
+        stop_time = float(scenario_t_max) + float(max(0.0, self.scenario_stop_tail_s))
+        if float(self.sys_time) <= stop_time:
+            self._scenario_settle_started_at = None
+            return False
+
+        target_near_zero = abs(float(target)) <= float(self.scenario_settle_target_eps)
+        measured_peak = max(abs(float(smart_force)), abs(float(peak_force)))
+        measured_near_zero = measured_peak <= float(self.scenario_settle_force_eps)
+
+        if target_near_zero and measured_near_zero:
+            if self._scenario_settle_started_at is None:
+                self._scenario_settle_started_at = float(self.sys_time)
+            return (float(self.sys_time) - float(self._scenario_settle_started_at)) >= float(self.scenario_settle_hold_s)
+
+        self._scenario_settle_started_at = None
+        return False
+
+    def _sync_target_force_from_scenario(self):
+        scenario = getattr(self.scenario_player, "scenario", None)
+        if scenario is None:
+            return
+        if str(getattr(self.scenario_player, "scenario_id", "manual_hold")) == "manual_hold":
+            return
+
+        t_force = getattr(scenario, "target_force_times", None)
+        v_force = getattr(scenario, "target_force_values", None)
+        if t_force is None or v_force is None:
+            return
+        if len(t_force) == 0 or len(v_force) == 0:
+            return
+
+        desired_target = float(np.interp(self.sys_time, t_force, v_force))
+        desired_target = float(max(0.0, desired_target))
+
+        with self.state.lock:
+            control_mode = str(getattr(self.state, "control_mode", "Force") or "Force")
+            ui_active = bool(getattr(self.state, "ui_target_force_active", False))
+            auto_target_enabled = bool(getattr(self.state, "scenario_auto_target_force", True))
+            if control_mode != "Force" or ui_active or (not auto_target_enabled):
+                return
+            self.state.target_force = desired_target
+
+    def _scenario_max_time(self):
+        scenario = getattr(self.scenario_player, "scenario", None)
+        scenario_id = str(getattr(self.scenario_player, "scenario_id", "manual_hold"))
+        if scenario is None or scenario_id == "manual_hold":
+            return None
+
+        max_candidates = []
+        times = getattr(scenario, "times", None)
+        if times is not None and len(times) > 0:
+            max_candidates.append(float(times[-1]))
+        t_force = getattr(scenario, "target_force_times", None)
+        if t_force is not None and len(t_force) > 0:
+            max_candidates.append(float(t_force[-1]))
+
+        if not max_candidates:
+            return None
+        return float(max(max_candidates))
+
+    def _append_plot_and_debug(
+        self,
+        obs,
+        target,
+        smart_force,
+        raw_smart_force,
+        raw_ideal_force,
+        raw_peak_force,
+        grip_cmd,
+        control_cfg,
+        joint_offset_named,
+        tactile_adc_map,
+        tactile_force_map,
+        tactile_ideal_force_map,
+    ):
+        """Append runtime traces and publish a UI-consumable debug snapshot.
+
+        Compatibility keys included here are displayed in the Debug panel to help
+        users understand whether a robot XML matched a known profile or used
+        generic fallback defaults.
+        """
+        ctrl_type = control_cfg["control_type"]
+        control_mode = control_cfg["control_mode"]
+        force_command_mode = str(control_cfg.get("force_command_mode", "Closed-loop") or "Closed-loop")
+        position_target = control_cfg["position_target"]
+
+        with self.state.lock:
+            self.state.plot_data["time"].append(self.sys_time)
+            self.state.plot_data["target_force"].append(target)
+            self.state.plot_data["meas_force"].append(smart_force)
+            self.state.plot_data["force_filtered"].append(float(smart_force))
+            self.state.plot_data["force_raw_aggregate"].append(float(raw_smart_force))
+            self.state.plot_data["force_raw_peak"].append(float(raw_peak_force))
+            self.state.plot_data["force_ideal"].append(float(raw_ideal_force))
+
+            for channel in self.state.tactile_channels:
+                val = self._obs_scalar(obs, channel)
+                self.state.tactile_data[channel].append(float(0.0 if val is None else val))
+                force_val = None
+                if isinstance(tactile_force_map, dict):
+                    force_val = tactile_force_map.get(channel)
+                self.state.tactile_force_data[channel].append(float(0.0 if force_val is None else force_val))
+
+            for channel in self.state.torque_channels:
+                val = self._torque_scalar(obs, channel)
+                if val is None:
+                    val = self._obs_scalar(obs, channel)
+                if val is None:
+                    torque_val = 0.0
+                else:
+                    torque_val = float(val) * float(self.sensor_force_signs.get(channel, 1.0))
+                self.state.torque_data[channel].append(float(torque_val))
+
+            self.state.debug_info = {
+                "mode": str(control_mode),
+                "force_command_mode": str(force_command_mode),
+                "controller": str(ctrl_type),
+                "target_force": float(target),
+                "smart_force": float(smart_force),
+                "raw_force_aggregate": float(raw_smart_force),
+                "raw_force_peak": float(raw_peak_force),
+                "ideal_force": float(raw_ideal_force),
+                "open_loop_feedback_force": float(self._direct_open_loop_feedback_force),
+                "open_loop_target_met": bool(self._direct_open_loop_target_met),
+                "effective_force_output_limit": float(self._effective_force_output_limit_value),
+                "grip_cmd": float(grip_cmd),
+                "position_target": float(position_target),
+                "lift_target": float(control_cfg.get("lift_target", 0.0)),
+                "lift_cmd": float(self.lift_cmd_state if self.lift_cmd_state is not None else 0.0),
+                "lift_cmd_vel": float(self.lift_cmd_vel),
+                "lift_zero_offset": float(self.lift_zero_offset),
+                "gripper_force_sign": float(self.gripper_force_sign),
+                "tactile_force_sign": float(self.tactile_force_sign),
+                "sensor_sign_mode": str(getattr(self.state, "sensor_sign_mode", "raw")),
+                "gripper_topology": str(type(self.gripper_topology).__name__),
+                "scenario_id": str(self._active_scenario_id),
+                "active_tactile_channels": list(getattr(self.state, "tactile_channels", [])),
+                "tactile_adc_map": {k: float(v) for k, v in sorted((tactile_adc_map or {}).items())},
+                "tactile_force_map": {k: float(v) for k, v in sorted((tactile_force_map or {}).items())},
+                "tactile_ideal_force_map": {k: float(v) for k, v in sorted((tactile_ideal_force_map or {}).items())},
+                "active_torque_channels": list(self.state.torque_channels),
+                "joint_offsets": joint_offset_named,
+                # Compatibility summary (from `profile_detection_report` in init_env).
+                "compat_profile": str(self.compatibility_info.get("detected_profile_id") or "none"),
+                "compat_profile_resolved": bool(self.compatibility_info.get("profile_resolved", False)),
+                "compat_camera_profile": str(self.compatibility_info.get("camera_profile") or "workspace_default"),
+                "compat_fallback_defaults": bool(self.compatibility_info.get("using_fallback_defaults", True)),
+                "control_plugin_id": str(self.plugin_info.get("plugin_id") or "generic"),
+                "control_plugin_generic": bool(self.plugin_info.get("plugin_is_generic", True)),
+                "control_plugin_profile_match": bool(self.plugin_info.get("plugin_profile_match", False)),
+            }
+
+            self.state.plot_data["ctrl_error"].append(self.ctrl.last_error)
+            self.state.plot_data["ctrl_total"].append(self.ctrl.last_output)
+            self.state.plot_data["ctrl_p"].append(self.ctrl.last_p)
+            self.state.plot_data["ctrl_i"].append(self.ctrl.last_i)
+            self.state.plot_data["ctrl_d"].append(self.ctrl.last_d)

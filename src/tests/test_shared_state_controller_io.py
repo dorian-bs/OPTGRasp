@@ -4,8 +4,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from robot_grasp.ui.runtime import shared_state as shared_state_module
-from robot_grasp.ui.runtime.shared_state import SharedState
+from robot_grasp.ui.runtime.shared import state as shared_state_module
+from robot_grasp.ui.runtime.shared import SharedState
 
 
 class TestSharedStateControllerIO(unittest.TestCase):

@@ -3,7 +3,7 @@ import numpy as np
 from pathlib import Path
 from robot_grasp.config.settings import DATA_DIR
 from robot_grasp.sensors.models import IdealSensor, ModeledDataSensor
-from robot_grasp.ui.runtime.sensor_utils import resolve_sensor_model_mat_path
+from robot_grasp.ui.runtime.utils.sensors import resolve_sensor_model_mat_path
 
 class PinchTaskEnv:
     def __init__(self, xml_string, sensor_config, xml_path=None):
