@@ -51,6 +51,9 @@ class UICommonMixin:
             pad = span * pad_ratio
             lo -= pad
             hi += pad
+
+        top_headroom = max(0.5, span * 0.05)
+        hi += top_headroom
         return lo, hi
 
     @staticmethod

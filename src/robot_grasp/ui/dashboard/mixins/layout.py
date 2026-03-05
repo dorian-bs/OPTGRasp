@@ -203,11 +203,43 @@ class UILayoutMixin:
                                 )
 
                             with dpg.collapsing_header(label="Sensor Models", default_open=False, tag="ui_sensor_models_section"):
-                                dpg.add_button(
+                                dpg.add_checkbox(
+                                    label="Enable Sensor Physics",
+                                    default_value=bool(getattr(self.state, "sensor_physics_enabled", True)),
+                                    callback=self._set_var,
+                                    user_data="sensor_physics_enabled",
+                                    tag="ui_sensor_physics_enabled",
+                                )
+                                dpg.add_checkbox(
+                                    label="Enable Finger Deformation",
+                                    default_value=bool(getattr(self.state, "sensor_deformation_enabled", True)),
+                                    callback=self._set_var,
+                                    user_data="sensor_deformation_enabled",
+                                    tag="ui_sensor_deformation_enabled",
+                                )
+                                dpg.add_checkbox(
+                                    label="Enable Sensor Noise",
+                                    default_value=bool(getattr(self.state, "sensor_noise_enabled", True)),
+                                    callback=self._set_var,
+                                    user_data="sensor_noise_enabled",
+                                    tag="ui_sensor_noise_enabled",
+                                )
+                                dpg.add_slider_float(
+                                    label="Noise Scale",
+                                    default_value=float(getattr(self.state, "sensor_noise_scale", 1.0)),
+                                    min_value=0.0,
+                                    max_value=4.0,
+                                    format="%.2f",
+                                    callback=self._set_var,
+                                    user_data="sensor_noise_scale",
+                                    width=compact_slider_w,
+                                    tag="ui_sensor_noise_scale",
+                                )
+                                dpg.add_checkbox(
                                     label="Remove Sensor Saturation Limits",
-                                    callback=self._remove_sensor_saturation_limits,
-                                    width=compact_action_btn_w,
-                                    tag="ui_btn_remove_sensor_saturation",
+                                    default_value=not bool(getattr(self.state, "sensor_saturation_limits_enabled", True)),
+                                    callback=self._set_remove_sensor_saturation_limits,
+                                    tag="ui_chk_remove_sensor_saturation",
                                 )
                                 dpg.add_text(
                                     "No MuJoCo sensors found for this XML.",

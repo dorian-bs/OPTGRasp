@@ -1,4 +1,26 @@
-from robot_grasp.sensing.models import BaseSensor, IdealSensor, ModeledDataSensor
+from robot_grasp.sensing.models import (
+    ACSensorPhysicsParams,
+    ACModeledSensor,
+    BaseSensor,
+    DeformationState,
+    FingerDeformationModel,
+    FingerDeformationParams,
+    IdealSensor,
+    ModeledDataSensor,
+    SensorNoiseModel,
+    SensorNoiseParams,
+)
+from robot_grasp.sensing.factory import (
+    build_sensor_processor,
+    infer_default_sensor_context,
+    infer_is_ac_model,
+    infer_sensor_family,
+)
+from robot_grasp.sensing.presets import (
+    auto_sensor_overrides_for_xml,
+    recommended_model_for_sensor,
+    sensor_preset_for_model,
+)
 from robot_grasp.sensing.utils import (
     available_sensor_names_from_xml,
     compute_side_torque_mean,
@@ -15,6 +37,20 @@ __all__ = [
     "BaseSensor",
     "IdealSensor",
     "ModeledDataSensor",
+    "ACModeledSensor",
+    "FingerDeformationModel",
+    "FingerDeformationParams",
+    "DeformationState",
+    "SensorNoiseModel",
+    "SensorNoiseParams",
+    "ACSensorPhysicsParams",
+    "build_sensor_processor",
+    "infer_sensor_family",
+    "infer_is_ac_model",
+    "infer_default_sensor_context",
+    "sensor_preset_for_model",
+    "recommended_model_for_sensor",
+    "auto_sensor_overrides_for_xml",
     "list_sensor_model_options",
     "resolve_sensor_model_mat_path",
     "available_sensor_names_from_xml",

@@ -6,6 +6,7 @@ from robot_grasp.core.paths import ASSETS_DIR, DATA_DIR
 from robot_grasp.control.inference.actuator_limits import infer_lift_target_bounds, infer_pid_gain_bounds
 from robot_grasp.control.inference.xml_controls import infer_runtime_actuator_controls
 from robot_grasp.sensing.utils import available_sensor_names_from_xml, list_sensor_model_options
+from robot_grasp.sensing.presets import auto_sensor_overrides_for_xml
 
 
 class UIControlsMixin:
@@ -275,9 +276,11 @@ class UIControlsMixin:
                     channel_idx = int(cfg.get("channel", 0))
                 except (TypeError, ValueError):
                     channel_idx = 0
+                extra_cfg = {k: v for k, v in cfg.items() if k not in {"model", "channel"}}
                 normalized[str(sensor_name)] = {
                     "model": model_name,
                     "channel": max(0, channel_idx),
+                    **extra_cfg,
                 }
 
         with self.state.lock:
@@ -298,9 +301,11 @@ class UIControlsMixin:
                 channel_idx = int(prev.get("channel", 0))
             except (TypeError, ValueError):
                 channel_idx = 0
+            extra_cfg = {k: v for k, v in prev.items() if k not in {"model", "channel"}}
             overrides[sensor_name] = {
                 "model": model_name,
                 "channel": max(0, channel_idx),
+                **extra_cfg,
             }
             self.state.sensor_model_overrides = overrides
 
@@ -320,9 +325,11 @@ class UIControlsMixin:
             overrides = dict(getattr(self.state, "sensor_model_overrides", {}) or {})
             prev = dict(overrides.get(sensor_name, {}) or {})
             model_name = str(prev.get("model", self._default_model_for_sensor_name(sensor_name)) or "ideal")
+            extra_cfg = {k: v for k, v in prev.items() if k not in {"model", "channel"}}
             overrides[sensor_name] = {
                 "model": model_name,
                 "channel": channel_idx,
+                **extra_cfg,
             }
             self.state.sensor_model_overrides = overrides
 
@@ -355,12 +362,18 @@ class UIControlsMixin:
         with self.state.lock:
             overrides = dict(getattr(self.state, "sensor_model_overrides", {}) or {})
 
+        recommended = auto_sensor_overrides_for_xml(
+            xml_rel_path=str(xml_rel_path or ""),
+            available_sensors=list(sensor_names),
+        )
+
         model_items = self._sensor_model_items()
         for sensor_name in sensor_names:
             cfg = dict(overrides.get(sensor_name, {}) or {})
-            model_name = str(cfg.get("model", self._default_model_for_sensor_name(sensor_name)) or "ideal")
+            rec_cfg = dict(recommended.get(sensor_name, {}) or {})
+            model_name = str(cfg.get("model", rec_cfg.get("model", self._default_model_for_sensor_name(sensor_name))) or "ideal")
             try:
-                channel_idx = int(cfg.get("channel", 0))
+                channel_idx = int(cfg.get("channel", rec_cfg.get("channel", 0)))
             except (TypeError, ValueError):
                 channel_idx = 0
             channel_idx = max(0, channel_idx)
@@ -500,6 +513,8 @@ class UIControlsMixin:
             value = float(np.clip(float(app_data), 0.0, 0.2))
         elif user_data == "plot_auto_pad_ratio":
             value = float(np.clip(float(app_data), 0.0, 0.6))
+        elif user_data == "sensor_noise_scale":
+            value = float(np.clip(float(app_data), 0.0, 4.0))
 
         with self.state.lock:
             setattr(self.state, user_data, value)
@@ -515,6 +530,8 @@ class UIControlsMixin:
         elif user_data == "gravity_scale":
             self._request_full_env_reset(preserve_camera=True)
         elif user_data == "sensor_sign_mode":
+            self._request_full_env_reset(preserve_camera=True)
+        elif user_data in {"sensor_physics_enabled", "sensor_deformation_enabled", "sensor_noise_enabled", "sensor_noise_scale"}:
             self._request_full_env_reset(preserve_camera=True)
         elif user_data == "plot_show_legends":
             self._sync_plot_legend_visibility()
@@ -534,30 +551,32 @@ class UIControlsMixin:
             mode_str = str(getattr(self.state, "mode", "run"))
         dpg.set_item_label("ui_btn_pause", "Pause Sim" if mode_str == "run" else "Resume Sim")
 
-    def _remove_sensor_saturation_limits(self, sender=None, app_data=None, user_data=None):
+    def _set_remove_sensor_saturation_limits(self, sender=None, app_data=None, user_data=None):
+        remove_limits = bool(app_data)
+        new_enabled = not remove_limits
+
         changed = False
         with self.state.lock:
-            if bool(getattr(self.state, "sensor_saturation_limits_enabled", True)):
-                self.state.sensor_saturation_limits_enabled = False
+            old_enabled = bool(getattr(self.state, "sensor_saturation_limits_enabled", True))
+            if old_enabled != new_enabled:
+                self.state.sensor_saturation_limits_enabled = bool(new_enabled)
                 changed = True
 
         self._sync_sensor_saturation_button_state()
         if changed:
             self._request_full_env_reset(preserve_camera=True)
 
+    def _remove_sensor_saturation_limits(self, sender=None, app_data=None, user_data=None):
+        self._set_remove_sensor_saturation_limits(sender=sender, app_data=True, user_data=user_data)
+
     def _sync_sensor_saturation_button_state(self):
-        if not dpg.does_item_exist("ui_btn_remove_sensor_saturation"):
+        if not dpg.does_item_exist("ui_chk_remove_sensor_saturation"):
             return
 
         with self.state.lock:
             enabled = bool(getattr(self.state, "sensor_saturation_limits_enabled", True))
 
-        if enabled:
-            dpg.set_item_label("ui_btn_remove_sensor_saturation", "Remove Sensor Saturation Limits")
-            dpg.configure_item("ui_btn_remove_sensor_saturation", enabled=True)
-        else:
-            dpg.set_item_label("ui_btn_remove_sensor_saturation", "Sensor Saturation Limits Removed")
-            dpg.configure_item("ui_btn_remove_sensor_saturation", enabled=False)
+        dpg.set_value("ui_chk_remove_sensor_saturation", not enabled)
 
     def _trigger_reset(self):
         self._capture_previous_run_snapshot()
@@ -654,6 +673,10 @@ class UIControlsMixin:
                 "out_limit": float(getattr(self.state, "out_limit", 0.6)),
                 "max_vel": float(getattr(self.state, "max_vel", 2.0)),
                 "sensor_saturation_limits_enabled": bool(getattr(self.state, "sensor_saturation_limits_enabled", True)),
+                "sensor_physics_enabled": bool(getattr(self.state, "sensor_physics_enabled", True)),
+                "sensor_deformation_enabled": bool(getattr(self.state, "sensor_deformation_enabled", True)),
+                "sensor_noise_enabled": bool(getattr(self.state, "sensor_noise_enabled", True)),
+                "sensor_noise_scale": float(getattr(self.state, "sensor_noise_scale", 1.0)),
                 "topology_prox_weight": float(getattr(self.state, "topology_prox_weight", 0.4)),
                 "topology_dist_weight": float(getattr(self.state, "topology_dist_weight", 0.6)),
                 "topology_balance_gain": float(getattr(self.state, "topology_balance_gain", 0.12)),
@@ -669,6 +692,7 @@ class UIControlsMixin:
                 "target_force", "force_command_mode", "sensor_sign_mode", "position_target",
                 "lift_target", "pid_kp", "pid_ki", "pid_kd", "mpc_q", "mpc_r", "mpc_lf", "mpc_ld",
                 "out_limit", "max_vel", "sensor_saturation_limits_enabled",
+                "sensor_physics_enabled", "sensor_deformation_enabled", "sensor_noise_enabled", "sensor_noise_scale",
                 "topology_prox_weight", "topology_dist_weight",
                 "topology_balance_gain", "topology_cross_coupling",
             ):
@@ -720,6 +744,10 @@ class UIControlsMixin:
                 "ui_topology_dist": self.state.topology_dist_weight,
                 "ui_topology_bal": self.state.topology_balance_gain,
                 "ui_topology_cross": self.state.topology_cross_coupling,
+                "ui_sensor_physics_enabled": bool(getattr(self.state, "sensor_physics_enabled", True)),
+                "ui_sensor_deformation_enabled": bool(getattr(self.state, "sensor_deformation_enabled", True)),
+                "ui_sensor_noise_enabled": bool(getattr(self.state, "sensor_noise_enabled", True)),
+                "ui_sensor_noise_scale": float(getattr(self.state, "sensor_noise_scale", 1.0)),
                 "ui_plot_time_window": self.state.plot_time_window,
                 "ui_plot_full_history": self.state.plot_full_history,
                 "ui_plot_show_legends": bool(getattr(self.state, "plot_show_legends", True)),

@@ -26,6 +26,10 @@ class UIPersistenceMixin:
                     "sensor_models": {
                         "overrides": dict(getattr(self.state, "sensor_model_overrides", {}) or {}),
                         "saturation_limits_enabled": bool(getattr(self.state, "sensor_saturation_limits_enabled", True)),
+                        "physics_enabled": bool(getattr(self.state, "sensor_physics_enabled", True)),
+                        "deformation_enabled": bool(getattr(self.state, "sensor_deformation_enabled", True)),
+                        "noise_enabled": bool(getattr(self.state, "sensor_noise_enabled", True)),
+                        "noise_scale": float(getattr(self.state, "sensor_noise_scale", 1.0)),
                     },
                     "camera_defaults": {
                         "azimuth": float(getattr(self.state, "camera_azimuth", -90.0)),
@@ -113,13 +117,22 @@ class UIPersistenceMixin:
                     channel_idx = int(cfg.get("channel", 0))
                 except (TypeError, ValueError):
                     channel_idx = 0
+                extra_cfg = {k: v for k, v in cfg.items() if k not in {"model", "channel"}}
                 parsed_sensor_overrides[str(sensor_name)] = {
                     "model": model_name,
                     "channel": max(0, channel_idx),
+                    **extra_cfg,
                 }
         with self.state.lock:
             self.state.sensor_model_overrides = parsed_sensor_overrides
             self.state.sensor_saturation_limits_enabled = bool(sensor_piece.get("saturation_limits_enabled", True))
+            self.state.sensor_physics_enabled = bool(sensor_piece.get("physics_enabled", True))
+            self.state.sensor_deformation_enabled = bool(sensor_piece.get("deformation_enabled", True))
+            self.state.sensor_noise_enabled = bool(sensor_piece.get("noise_enabled", True))
+            try:
+                self.state.sensor_noise_scale = float(np.clip(float(sensor_piece.get("noise_scale", 1.0)), 0.0, 4.0))
+            except (TypeError, ValueError):
+                self.state.sensor_noise_scale = 1.0
         self._sync_sensor_config_controls(self.state.xml_file, reset_values=False)
         self._sync_sensor_saturation_button_state()
 

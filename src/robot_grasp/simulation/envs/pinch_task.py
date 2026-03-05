@@ -1,11 +1,9 @@
 """Pinch-task MuJoCo environment wrapper with configurable sensor processors."""
 
 import mujoco
-import numpy as np
-from pathlib import Path
+
 from robot_grasp.core.paths import DATA_DIR
-from robot_grasp.sensing.models import IdealSensor, ModeledDataSensor
-from robot_grasp.sensing.utils import resolve_sensor_model_mat_path
+from robot_grasp.sensing.factory import build_sensor_processor
 
 class PinchTaskEnv:
     """Environment wrapper used by runtime and validation workflows."""
@@ -21,45 +19,62 @@ class PinchTaskEnv:
             self.model = mujoco.MjModel.from_xml_string(xml_string)
         self.data = mujoco.MjData(self.model)
         
-        # We extract just the keys (the names) to use in our MuJoCo loops later
-        self.active_sensors = list(sensor_config.keys()) 
-        
+        self.active_sensors = list(sensor_config.keys())
+
         self.sensor_processors = {}
+        self.sensor_configs = {}
+        self.sensor_context = {}
+        self._default_sensor_context = {}
         self.sensor_saturation_limits_enabled = bool(sensor_saturation_limits_enabled)
-        
+
         for s_name, config_val in sensor_config.items():
-            
-            # Unpack dict if channels are specified, else assume it's just a string like before
-            if isinstance(config_val, dict):
-                s_type = config_val.get("model", "ideal")
-                channel = config_val.get("channel", 0)
-            else:
-                s_type = config_val
-                channel = 0
-            
-            # If the optimizer chose 'ideal' (or if it's a torque sensor)
-            if s_type.lower() == "ideal":
-                self.sensor_processors[s_name] = IdealSensor()
-                
-            else:
-                # Resolve model ID against recursive sensor database.
-                mat_path = resolve_sensor_model_mat_path(s_type, DATA_DIR)
-                
-                # A quick safety check to ensure the file actually exists
-                if mat_path is None or not Path(mat_path).exists():
-                    raise FileNotFoundError(f"Missing data file: {mat_path}. Please add it to data/sensor_models/sensor_data/.")
-                
-                self.sensor_processors[s_name] = ModeledDataSensor(
-                    str(mat_path),
-                    channel_idx=channel,
-                    saturate_limits=self.sensor_saturation_limits_enabled,
-                )
+            processor, normalized_cfg, default_ctx = build_sensor_processor(
+                sensor_name=s_name,
+                config_value=config_val,
+                data_dir=DATA_DIR,
+                saturate_limits=self.sensor_saturation_limits_enabled,
+            )
+            self.sensor_processors[s_name] = processor
+            self.sensor_configs[s_name] = normalized_cfg
+            self._default_sensor_context[s_name] = dict(default_ctx)
+
+    def set_sensor_context(self, sensor_name=None, **context):
+        """Update runtime context for one sensor or all modeled sensors."""
+
+        if sensor_name is None:
+            for name in self.active_sensors:
+                base = dict(self.sensor_context.get(name, {}))
+                base.update(context)
+                self.sensor_context[name] = base
+            return
+
+        key = str(sensor_name)
+        if key not in self.active_sensors:
+            return
+        base = dict(self.sensor_context.get(key, {}))
+        base.update(context)
+        self.sensor_context[key] = base
+
+    def clear_sensor_context(self, sensor_name=None):
+        """Clear runtime context for one sensor or for all sensors."""
+
+        if sensor_name is None:
+            self.sensor_context = {}
+            return
+
+        key = str(sensor_name)
+        if key in self.sensor_context:
+            self.sensor_context.pop(key, None)
 
     def reset(self):
         """Reset MuJoCo state and return initial observations."""
 
         mujoco.mj_resetData(self.model, self.data)
         mujoco.mj_forward(self.model, self.data)
+        for processor in self.sensor_processors.values():
+            if hasattr(processor, "reset"):
+                processor.reset()
+        self.sensor_context = {}
         return self._get_observations()
 
     def step(self, action=None):
@@ -79,21 +94,26 @@ class PinchTaskEnv:
     def _get_observations(self):
         """Extracts data from MuJoCo and applies the Sim2Real MATLAB filters."""
         obs = {}
+        dt = float(getattr(self.model.opt, "timestep", 0.002))
+        sim_time = float(self.data.time)
+
         for name in self.active_sensors:
             sensor_id = mujoco.mj_name2id(self.model, mujoco.mjtObj.mjOBJ_SENSOR, name)
             if sensor_id < 0:
                 continue
             adr = self.model.sensor_adr[sensor_id]
             dim = self.model.sensor_dim[sensor_id]
-            
+
             raw_val = self.data.sensordata[adr:adr+dim].copy()
-            
-            # Apply our MATLAB-based noise/saturation filter
+
             if dim == 1:
-                obs[name] = self.sensor_processors[name].read(raw_val[0])
+                ctx = dict(self._default_sensor_context.get(name, {}))
+                ctx.update(self.sensor_context.get(name, {}))
+                ctx.setdefault("sim_time", sim_time)
+                obs[name] = self.sensor_processors[name].read(raw_val[0], dt=dt, context=ctx)
             else:
-                obs[name] = raw_val # Keep Torque 3D arrays as ideal for now
-                
+                obs[name] = raw_val
+
         return obs
 
     def _compute_fitness(self, obs):

@@ -14,6 +14,7 @@ from robot_grasp.benchmarks.scenarios import (
     infer_sensor_force_signs,
 )
 from robot_grasp.robots.profiles import infer_sensor_layout
+from robot_grasp.sensing.presets import auto_sensor_overrides_for_xml
 
 
 class PhysicsThreadEnvMixin:
@@ -26,35 +27,72 @@ class PhysicsThreadEnvMixin:
             return False
 
     def _build_active_sensor_config(self, xml_rel_path, xml_path):
+        def _normalize_cfg(raw_cfg, default_model="ideal"):
+            if isinstance(raw_cfg, dict):
+                model_name = str(raw_cfg.get("model", default_model) or default_model).strip() or default_model
+                try:
+                    channel_idx = int(raw_cfg.get("channel", 0))
+                except (TypeError, ValueError):
+                    channel_idx = 0
+                extra = {k: v for k, v in raw_cfg.items() if k not in {"model", "channel"}}
+                return {
+                    "model": model_name,
+                    "channel": max(0, channel_idx),
+                    **extra,
+                }
+
+            model_name = str(raw_cfg or default_model).strip() or default_model
+            return {
+                "model": model_name,
+                "channel": 0,
+            }
+
         has_include = self._xml_has_include(xml_path)
         available_sensors = self._available_sensor_names_from_xml(xml_path)
         self.sensor_layout = infer_sensor_layout(xml_rel_path, sorted(available_sensors))
         with self.state.lock:
             sensor_overrides = dict(getattr(self.state, "sensor_model_overrides", {}) or {})
             saturation_limits_enabled = bool(getattr(self.state, "sensor_saturation_limits_enabled", True))
+            sensor_physics_enabled = bool(getattr(self.state, "sensor_physics_enabled", True))
+            sensor_deformation_enabled = bool(getattr(self.state, "sensor_deformation_enabled", True))
+            sensor_noise_enabled = bool(getattr(self.state, "sensor_noise_enabled", True))
+            sensor_noise_scale = float(np.clip(float(getattr(self.state, "sensor_noise_scale", 1.0)), 0.0, 4.0))
 
-        active_config = {k: v for k, v in self.test_config.items() if k in available_sensors}
+        active_config = {
+            k: _normalize_cfg(v)
+            for k, v in self.test_config.items()
+            if k in available_sensors
+        }
+
+        auto_overrides = auto_sensor_overrides_for_xml(
+            xml_rel_path=xml_rel_path,
+            available_sensors=sorted(available_sensors),
+            tactile_tokens=self._plugin_tactile_tokens(),
+        )
+        for sensor_name, auto_cfg in auto_overrides.items():
+            if sensor_name not in available_sensors:
+                continue
+            active_config[str(sensor_name)] = _normalize_cfg(auto_cfg, default_model="N1_normal")
 
         for sensor_name, raw_cfg in sensor_overrides.items():
             if sensor_name not in available_sensors or not isinstance(raw_cfg, dict):
                 continue
 
-            model_name = str(raw_cfg.get("model", "") or "").strip()
+            parsed_cfg = _normalize_cfg(raw_cfg, default_model="ideal")
+            model_name = str(parsed_cfg.get("model", "") or "").strip()
             if not model_name:
                 continue
-            try:
-                channel_idx = int(raw_cfg.get("channel", 0))
-            except (TypeError, ValueError):
-                channel_idx = 0
-
-            active_config[str(sensor_name)] = {
-                "model": model_name,
-                "channel": max(0, channel_idx),
-            }
+            active_config[str(sensor_name)] = parsed_cfg
 
         for sensor_name in self.sensor_layout.torque_channels:
             if sensor_name not in active_config:
-                active_config[sensor_name] = {"model": "ideal"}
+                active_config[sensor_name] = {
+                    "model": "ideal",
+                    "channel": 0,
+                    "enable_physics": False,
+                    "enable_deformation": False,
+                    "enable_noise": False,
+                }
 
         tactile_tokens = self._plugin_tactile_tokens()
         tactile_candidates = [
@@ -63,13 +101,34 @@ class PhysicsThreadEnvMixin:
         ]
         for tactile_name in tactile_candidates:
             if tactile_name not in active_config:
-                active_config[tactile_name] = {"model": "N1_normal", "channel": 0}
+                active_config[tactile_name] = {
+                    "model": "N1_normal",
+                    "channel": 0,
+                }
 
         if not active_config:
             active_config = {
                 "tactile_left_tip": {"model": "N1_normal", "channel": 0},
                 "tactile_right_tip": {"model": "N1_normal", "channel": 0},
             }
+
+        for sensor_name, cfg in list(active_config.items()):
+            if not isinstance(cfg, dict):
+                cfg = _normalize_cfg(cfg)
+
+            model_name = str(cfg.get("model", "ideal") or "ideal").strip().lower()
+            if model_name == "ideal":
+                cfg.setdefault("enable_physics", False)
+                cfg.setdefault("enable_deformation", False)
+                cfg.setdefault("enable_noise", False)
+            else:
+                cfg.setdefault("enable_physics", sensor_physics_enabled)
+                cfg.setdefault("enable_deformation", bool(sensor_physics_enabled and sensor_deformation_enabled))
+                cfg.setdefault("enable_noise", bool(sensor_physics_enabled and sensor_noise_enabled))
+                cfg.setdefault("noise_scale", max(0.0, float(sensor_noise_scale)))
+                cfg.setdefault("processor", "auto")
+
+            active_config[sensor_name] = cfg
 
         self.active_sensor_names = list(active_config.keys())
         return has_include, active_config, saturation_limits_enabled

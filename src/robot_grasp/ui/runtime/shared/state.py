@@ -64,6 +64,10 @@ class SharedState:
         self.lift_control_name = ""
         self.sensor_model_overrides = {}
         self.sensor_sign_mode = "normalized"
+        self.sensor_physics_enabled = True
+        self.sensor_deformation_enabled = True
+        self.sensor_noise_enabled = True
+        self.sensor_noise_scale = 1.0
 
         # PID
         self.pid_kp = 0.02
@@ -371,6 +375,10 @@ class SharedState:
                 "out_limit": self.out_limit,
                 "max_vel": self.max_vel,
                 "sensor_saturation_limits_enabled": bool(getattr(self, "sensor_saturation_limits_enabled", True)),
+                "sensor_physics_enabled": bool(getattr(self, "sensor_physics_enabled", True)),
+                "sensor_deformation_enabled": bool(getattr(self, "sensor_deformation_enabled", True)),
+                "sensor_noise_enabled": bool(getattr(self, "sensor_noise_enabled", True)),
+                "sensor_noise_scale": float(getattr(self, "sensor_noise_scale", 1.0)),
                 "topology_prox_weight": self.topology_prox_weight,
                 "topology_dist_weight": self.topology_dist_weight,
                 "topology_balance_gain": self.topology_balance_gain,
@@ -472,9 +480,11 @@ class SharedState:
                         channel_idx = int(cfg.get("channel", 0))
                     except (TypeError, ValueError):
                         channel_idx = 0
+                    extra_cfg = {k: v for k, v in cfg.items() if k not in {"model", "channel"}}
                     parsed_overrides[str(sensor_name)] = {
                         "model": model_name,
                         "channel": max(0, channel_idx),
+                        **extra_cfg,
                     }
             self.sensor_model_overrides = parsed_overrides
             self.sensor_sign_mode = str(data.get("sensor_sign_mode", "normalized") or "normalized").strip().lower()
@@ -491,6 +501,13 @@ class SharedState:
             self.out_limit = data.get("out_limit", 0.6)
             self.max_vel = data.get("max_vel", 2.0)
             self.sensor_saturation_limits_enabled = bool(data.get("sensor_saturation_limits_enabled", True))
+            self.sensor_physics_enabled = bool(data.get("sensor_physics_enabled", True))
+            self.sensor_deformation_enabled = bool(data.get("sensor_deformation_enabled", True))
+            self.sensor_noise_enabled = bool(data.get("sensor_noise_enabled", True))
+            try:
+                self.sensor_noise_scale = float(data.get("sensor_noise_scale", 1.0))
+            except (TypeError, ValueError):
+                self.sensor_noise_scale = 1.0
             self.topology_prox_weight = data.get("topology_prox_weight", 0.4)
             self.topology_dist_weight = data.get("topology_dist_weight", 0.6)
             self.topology_balance_gain = data.get("topology_balance_gain", 0.12)
@@ -548,6 +565,15 @@ class SharedState:
             except (TypeError, ValueError):
                 self.plot_auto_pad_ratio = 0.10
             self.plot_auto_pad_ratio = max(0.0, min(0.6, self.plot_auto_pad_ratio))
+
+            self.sensor_physics_enabled = bool(self.sensor_physics_enabled)
+            self.sensor_deformation_enabled = bool(self.sensor_deformation_enabled)
+            self.sensor_noise_enabled = bool(self.sensor_noise_enabled)
+            try:
+                self.sensor_noise_scale = float(self.sensor_noise_scale)
+            except (TypeError, ValueError):
+                self.sensor_noise_scale = 1.0
+            self.sensor_noise_scale = max(0.0, min(4.0, self.sensor_noise_scale))
 
             if str(self.plot_layout_preset) not in {"all", "control", "sensors", "force", "position", "validation"}:
                 self.plot_layout_preset = "all"
