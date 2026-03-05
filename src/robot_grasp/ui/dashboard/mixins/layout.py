@@ -176,7 +176,7 @@ class UILayoutMixin:
                                 dpg.add_button(label="Reset Gravity", callback=self._reset_gravity_scale, width=compact_action_btn_w)
                                 dpg.add_checkbox(
                                     label="Full History",
-                                    default_value=bool(getattr(self.state, "plot_full_history", False)),
+                                    default_value=bool(getattr(self.state, "plot_full_history", True)),
                                     callback=self._set_var,
                                     user_data="plot_full_history",
                                     tag="ui_plot_full_history",
@@ -219,7 +219,7 @@ class UILayoutMixin:
                                 )
                                 dpg.add_checkbox(
                                     label="Enable Sensor Noise",
-                                    default_value=bool(getattr(self.state, "sensor_noise_enabled", True)),
+                                    default_value=bool(getattr(self.state, "sensor_noise_enabled", False)),
                                     callback=self._set_var,
                                     user_data="sensor_noise_enabled",
                                     tag="ui_sensor_noise_enabled",

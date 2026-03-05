@@ -1,0 +1,11 @@
+<sensor_geometry id="A1_surface_ring8" dof="surface" tip_radius_m="0.0095" spread_sigma_m="0.0038">
+  <site name="center" pos="0 0 0" area_scale="1.2" normal_gain="1.15" shear_gain="0.30" sensitivity="1.05" />
+  <site name="north" pos="0 0.0082 0" area_scale="1.0" normal_gain="1.00" shear_gain="0.45" sensitivity="1.00" />
+  <site name="south" pos="0 -0.0082 0" area_scale="1.0" normal_gain="1.00" shear_gain="0.45" sensitivity="1.00" />
+  <site name="east" pos="0.0082 0 0" area_scale="1.0" normal_gain="1.00" shear_gain="0.45" sensitivity="1.00" />
+  <site name="west" pos="-0.0082 0 0" area_scale="1.0" normal_gain="1.00" shear_gain="0.45" sensitivity="1.00" />
+  <site name="ne" pos="0.0058 0.0058 0" area_scale="0.85" normal_gain="0.95" shear_gain="0.40" sensitivity="0.95" />
+  <site name="nw" pos="-0.0058 0.0058 0" area_scale="0.85" normal_gain="0.95" shear_gain="0.40" sensitivity="0.95" />
+  <site name="se" pos="0.0058 -0.0058 0" area_scale="0.85" normal_gain="0.95" shear_gain="0.40" sensitivity="0.95" />
+  <site name="sw" pos="-0.0058 -0.0058 0" area_scale="0.85" normal_gain="0.95" shear_gain="0.40" sensitivity="0.95" />
+</sensor_geometry>

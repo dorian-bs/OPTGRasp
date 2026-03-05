@@ -6,6 +6,8 @@ from pathlib import Path
 import numpy as np
 import scipy.io as sio
 
+from robot_grasp.sensing.electrical_catalog import ELECTRICAL_MODEL_IDS
+
 
 def _sensor_db_root(data_dir):
     return Path(data_dir) / "sensor_data"
@@ -21,7 +23,7 @@ def list_sensor_model_options(data_dir):
     """
     root = _sensor_db_root(data_dir)
     if not root.exists():
-        return []
+        return sorted(set(ELECTRICAL_MODEL_IDS), key=lambda s: s.lower())
 
     models = []
     for mat_path in root.rglob("*.mat"):
@@ -41,6 +43,7 @@ def list_sensor_model_options(data_dir):
             model_id = f"{str(rel_parent).replace('\\\\', '/')}/{stem}"
         models.append(str(model_id))
 
+    models.extend(list(ELECTRICAL_MODEL_IDS))
     return sorted(set(models), key=lambda s: s.lower())
 
 

@@ -47,6 +47,20 @@ class PhysicsThreadEnvMixin:
                 "channel": 0,
             }
 
+        def _cfg_bool(cfg, key, default):
+            val = cfg.get(key, default)
+            if isinstance(val, bool):
+                return val
+            if isinstance(val, (int, float)):
+                return bool(val)
+            if isinstance(val, str):
+                txt = val.strip().lower()
+                if txt in {"1", "true", "yes", "y", "on"}:
+                    return True
+                if txt in {"0", "false", "no", "n", "off"}:
+                    return False
+            return bool(default)
+
         has_include = self._xml_has_include(xml_path)
         available_sensors = self._available_sensor_names_from_xml(xml_path)
         self.sensor_layout = infer_sensor_layout(xml_rel_path, sorted(available_sensors))
@@ -118,14 +132,27 @@ class PhysicsThreadEnvMixin:
 
             model_name = str(cfg.get("model", "ideal") or "ideal").strip().lower()
             if model_name == "ideal":
-                cfg.setdefault("enable_physics", False)
-                cfg.setdefault("enable_deformation", False)
-                cfg.setdefault("enable_noise", False)
+                cfg["enable_physics"] = False
+                cfg["enable_deformation"] = False
+                cfg["enable_noise"] = False
             else:
-                cfg.setdefault("enable_physics", sensor_physics_enabled)
-                cfg.setdefault("enable_deformation", bool(sensor_physics_enabled and sensor_deformation_enabled))
-                cfg.setdefault("enable_noise", bool(sensor_physics_enabled and sensor_noise_enabled))
-                cfg.setdefault("noise_scale", max(0.0, float(sensor_noise_scale)))
+                per_sensor_physics = _cfg_bool(cfg, "enable_physics", True)
+                effective_physics = bool(sensor_physics_enabled and per_sensor_physics)
+
+                per_sensor_deformation = _cfg_bool(cfg, "enable_deformation", effective_physics)
+                effective_deformation = bool(effective_physics and sensor_deformation_enabled and per_sensor_deformation)
+
+                per_sensor_noise = _cfg_bool(cfg, "enable_noise", effective_physics)
+                effective_noise = bool(effective_physics and sensor_noise_enabled and per_sensor_noise)
+
+                cfg["enable_physics"] = effective_physics
+                cfg["enable_deformation"] = effective_deformation
+                cfg["enable_noise"] = effective_noise
+                try:
+                    per_sensor_noise_scale = float(cfg.get("noise_scale", sensor_noise_scale))
+                except (TypeError, ValueError):
+                    per_sensor_noise_scale = float(sensor_noise_scale)
+                cfg["noise_scale"] = max(0.0, float(per_sensor_noise_scale))
                 cfg.setdefault("processor", "auto")
 
             active_config[sensor_name] = cfg

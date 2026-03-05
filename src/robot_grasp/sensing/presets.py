@@ -12,6 +12,110 @@ from robot_grasp.sensing.factory import infer_sensor_family, infer_is_ac_model
 _GENERIC_MODEL = "N1_normal"
 
 
+_ELECTRICAL_PRESETS: Dict[str, Dict[str, object]] = {
+    "A1_electrical_surface": {
+        "processor": "electrical_capacitive",
+        "enable_physics": True,
+        "enable_deformation": True,
+        "enable_noise": True,
+        "noise": {
+            "gaussian_std": 5.0,
+            "flicker_std": 2.1,
+            "drift_std_per_s": 0.20,
+            "outlier_prob_per_s": 0.012,
+            "outlier_std": 11.0,
+        },
+        "deformation": {
+            "stiffness_n_per_m": 1450.0,
+            "max_deflection_m": 0.014,
+            "loading_tau_s": 0.050,
+            "unloading_tau_s": 0.110,
+            "hysteresis_ratio": 0.34,
+        },
+        "geometry": {
+            "model": "A1_surface_ring8",
+        },
+        "electrical": {
+            "circuit": "capacitive_ac",
+            "excitation_v": 3.3,
+            "adc_gain": 980.0,
+            "adc_offset": 240.0,
+            "drive_frequency_hz": 95000.0,
+            "demod_resistance_ohm": 22000.0,
+            "dielectric_gap_m": 70e-6,
+            "electrode_area_m2": 14e-6,
+            "epsilon_r": 3.2,
+            "parasitic_cap_f": 45e-12,
+            "mechanical_deflection_per_newton_m": 1.8e-6,
+        },
+    },
+    "F1_electrical_bridge": {
+        "processor": "electrical_piezoresistive",
+        "enable_physics": True,
+        "enable_deformation": True,
+        "enable_noise": True,
+        "noise": {
+            "gaussian_std": 2.6,
+            "flicker_std": 1.0,
+            "drift_std_per_s": 0.05,
+            "outlier_prob_per_s": 0.006,
+            "outlier_std": 6.0,
+        },
+        "deformation": {
+            "stiffness_n_per_m": 6100.0,
+            "max_deflection_m": 0.008,
+            "loading_tau_s": 0.020,
+            "unloading_tau_s": 0.040,
+            "hysteresis_ratio": 0.12,
+        },
+        "geometry": {
+            "model": "F1_triax_3site",
+        },
+        "electrical": {
+            "circuit": "piezoresistive_bridge",
+            "excitation_v": 3.3,
+            "adc_gain": 1750.0,
+            "adc_offset": 160.0,
+            "resistance_ohm": 3500.0,
+            "gauge_factor": 2.4,
+            "strain_per_newton": 0.00032,
+        },
+    },
+    "R1_electrical_quadrant": {
+        "processor": "electrical_piezoresistive",
+        "enable_physics": True,
+        "enable_deformation": True,
+        "enable_noise": True,
+        "noise": {
+            "gaussian_std": 3.1,
+            "flicker_std": 1.2,
+            "drift_std_per_s": 0.08,
+            "outlier_prob_per_s": 0.01,
+            "outlier_std": 8.0,
+        },
+        "deformation": {
+            "stiffness_n_per_m": 2800.0,
+            "max_deflection_m": 0.011,
+            "loading_tau_s": 0.030,
+            "unloading_tau_s": 0.060,
+            "hysteresis_ratio": 0.20,
+        },
+        "geometry": {
+            "model": "R1_quadrant_4site",
+        },
+        "electrical": {
+            "circuit": "piezoresistive_bridge",
+            "excitation_v": 3.3,
+            "adc_gain": 1400.0,
+            "adc_offset": 190.0,
+            "resistance_ohm": 2800.0,
+            "gauge_factor": 2.0,
+            "strain_per_newton": 0.00042,
+        },
+    },
+}
+
+
 _FAMILY_PRESETS: Dict[str, Dict[str, object]] = {
     "N1": {
         "processor": "auto",
@@ -359,36 +463,36 @@ _FAMILY_PRESETS: Dict[str, Dict[str, object]] = {
 
 _PROFILE_ROLE_TO_MODEL: Dict[str, Dict[str, str]] = {
     "pincer": {
-        "left": "G1_normal",
-        "right": "Z1_normal",
-        "single": "G1_normal",
+        "left": "N1_normal",
+        "right": "N1_normal",
+        "single": "N1_normal",
         "default": "N1_normal",
     },
     "pincer_hanging": {
-        "left": "A2_normal",
-        "right": "Z1_normal",
-        "single": "A2_normal",
+        "left": "N1_normal",
+        "right": "N1_normal",
+        "single": "N1_normal",
         "default": "N1_normal",
     },
     "pincer_three_finger": {
-        "left": "A2_normal",
+        "left": "N1_normal",
         "middle": "N1_normal",
-        "right": "Z1_normal",
-        "single": "A2_normal",
+        "right": "N1_normal",
+        "single": "N1_normal",
         "default": "N1_normal",
     },
     "pincer_four_finger_cube": {
-        "left": "A2_normal",
-        "front": "G1_normal",
-        "right": "Z1_normal",
+        "left": "N1_normal",
+        "front": "N1_normal",
+        "right": "N1_normal",
         "back": "N1_normal",
-        "single": "G1_normal",
+        "single": "N1_normal",
         "default": "N1_normal",
     },
     "robotiq_2f85": {
-        "left": "F2_normal",
-        "right": "Z1_normal",
-        "single": "F2_normal",
+        "left": "N1_normal",
+        "right": "N1_normal",
+        "single": "N1_normal",
         "default": "N1_normal",
     },
 }
@@ -428,6 +532,14 @@ def sensor_preset_for_model(model_name: str, sensor_name: str = "") -> Dict[str,
     """Return a ready-to-use preset dictionary for a concrete model id."""
 
     model = str(model_name or "").strip() or _GENERIC_MODEL
+    if model in _ELECTRICAL_PRESETS:
+        preset = copy.deepcopy(_ELECTRICAL_PRESETS[model])
+        preset["model"] = model
+        preset.setdefault("channel", 0)
+        if sensor_name:
+            preset["sensor_name"] = str(sensor_name)
+        return preset
+
     family = infer_sensor_family(model)
     preset = copy.deepcopy(_FAMILY_PRESETS.get(family, _FAMILY_PRESETS.get("N1", {})))
 

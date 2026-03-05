@@ -1,6 +1,7 @@
 """Pinch-task MuJoCo environment wrapper with configurable sensor processors."""
 
 import mujoco
+import numpy as np
 
 from robot_grasp.core.paths import DATA_DIR
 from robot_grasp.sensing.factory import build_sensor_processor
@@ -25,6 +26,8 @@ class PinchTaskEnv:
         self.sensor_configs = {}
         self.sensor_context = {}
         self._default_sensor_context = {}
+        self._sensor_ids = {}
+        self._sensor_site_ids = {}
         self.sensor_saturation_limits_enabled = bool(sensor_saturation_limits_enabled)
 
         for s_name, config_val in sensor_config.items():
@@ -37,6 +40,85 @@ class PinchTaskEnv:
             self.sensor_processors[s_name] = processor
             self.sensor_configs[s_name] = normalized_cfg
             self._default_sensor_context[s_name] = dict(default_ctx)
+
+        self._refresh_sensor_metadata()
+
+    def _refresh_sensor_metadata(self):
+        self._sensor_ids = {}
+        self._sensor_site_ids = {}
+        for name in self.active_sensors:
+            sensor_id = mujoco.mj_name2id(self.model, mujoco.mjtObj.mjOBJ_SENSOR, str(name))
+            self._sensor_ids[name] = int(sensor_id)
+            if sensor_id < 0:
+                self._sensor_site_ids[name] = -1
+                continue
+
+            try:
+                obj_type = int(self.model.sensor_objtype[sensor_id])
+                obj_id = int(self.model.sensor_objid[sensor_id])
+            except (TypeError, ValueError, IndexError):
+                self._sensor_site_ids[name] = -1
+                continue
+
+            if obj_type == int(mujoco.mjtObj.mjOBJ_SITE) and obj_id >= 0:
+                self._sensor_site_ids[name] = obj_id
+            else:
+                self._sensor_site_ids[name] = -1
+
+    def _nearest_contact_for_site(self, site_id: int):
+        if site_id < 0:
+            return None
+        if int(getattr(self.data, "ncon", 0)) <= 0:
+            return None
+
+        site_pos = np.asarray(self.data.site_xpos[site_id], dtype=np.float64).reshape(3)
+        best_idx = -1
+        best_dist = float("inf")
+        best_pos = None
+
+        for idx in range(int(self.data.ncon)):
+            contact = self.data.contact[idx]
+            cpos = np.asarray(contact.pos[:3], dtype=np.float64).reshape(3)
+            dist = float(np.linalg.norm(cpos - site_pos))
+            if dist < best_dist:
+                best_idx = idx
+                best_dist = dist
+                best_pos = cpos
+
+        if best_idx < 0 or best_pos is None:
+            return None
+        if best_dist > 0.03:
+            return None
+        return best_idx, site_pos, best_pos
+
+    def _build_contact_context(self, sensor_name: str):
+        site_id = int(self._sensor_site_ids.get(sensor_name, -1))
+        nearest = self._nearest_contact_for_site(site_id)
+        if nearest is None:
+            return {}
+
+        contact_idx, site_pos, contact_pos = nearest
+        local_xy = np.array([0.0, 0.0], dtype=np.float64)
+
+        try:
+            site_rot = np.asarray(self.data.site_xmat[site_id], dtype=np.float64).reshape(3, 3)
+            local = site_rot.T @ (contact_pos - site_pos)
+            local_xy = np.asarray(local[:2], dtype=np.float64)
+        except (TypeError, ValueError, IndexError):
+            local_xy = np.array([0.0, 0.0], dtype=np.float64)
+
+        wrench = np.zeros(6, dtype=np.float64)
+        try:
+            mujoco.mj_contactForce(self.model, self.data, int(contact_idx), wrench)
+        except (TypeError, ValueError):
+            wrench[:] = 0.0
+
+        return {
+            "contact_xy": [float(local_xy[0]), float(local_xy[1])],
+            "contact_normal_force": float(max(0.0, wrench[0])),
+            "contact_tangent_force_xy": [float(wrench[1]), float(wrench[2])],
+            "contact_distance_m": float(np.linalg.norm(contact_pos - site_pos)),
+        }
 
     def set_sensor_context(self, sensor_name=None, **context):
         """Update runtime context for one sensor or all modeled sensors."""
@@ -98,7 +180,7 @@ class PinchTaskEnv:
         sim_time = float(self.data.time)
 
         for name in self.active_sensors:
-            sensor_id = mujoco.mj_name2id(self.model, mujoco.mjtObj.mjOBJ_SENSOR, name)
+            sensor_id = int(self._sensor_ids.get(name, -1))
             if sensor_id < 0:
                 continue
             adr = self.model.sensor_adr[sensor_id]
@@ -109,6 +191,7 @@ class PinchTaskEnv:
             if dim == 1:
                 ctx = dict(self._default_sensor_context.get(name, {}))
                 ctx.update(self.sensor_context.get(name, {}))
+                ctx.update(self._build_contact_context(name))
                 ctx.setdefault("sim_time", sim_time)
                 obs[name] = self.sensor_processors[name].read(raw_val[0], dt=dt, context=ctx)
             else:

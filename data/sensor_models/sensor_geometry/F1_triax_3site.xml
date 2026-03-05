@@ -1,0 +1,5 @@
+<sensor_geometry id="F1_triax_3site" dof="3d" tip_radius_m="0.0080" spread_sigma_m="0.0032">
+  <site name="center" pos="0 0 0" area_scale="1.4" normal_gain="1.20" shear_gain="0.25" sensitivity="1.10" />
+  <site name="x_plus" pos="0.0062 0 0" area_scale="0.85" normal_gain="0.90" shear_gain="0.75" sensitivity="1.00" />
+  <site name="y_plus" pos="0 0.0062 0" area_scale="0.85" normal_gain="0.90" shear_gain="0.75" sensitivity="1.00" />
+</sensor_geometry>
