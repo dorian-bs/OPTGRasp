@@ -1,0 +1,169 @@
+"""Unit tests for scenario registry lookup and player interpolation."""
+
+import unittest
+
+import numpy as np
+
+from robot_grasp.benchmarks.scenarios.registry import (
+    SCENARIO_REGISTRY,
+    get_scenario,
+    list_scenario_ids,
+    list_scenario_labels,
+    resolve_scenario_id,
+    scenario_id_to_label,
+    scenario_label_to_id,
+)
+from robot_grasp.benchmarks.scenarios.player import ScenarioPlayer
+from robot_grasp.benchmarks.scenarios.types import RobotBinding, ScenarioDefinition
+
+
+class TestScenarioRegistryLookup(unittest.TestCase):
+    """Registry queries return valid data."""
+
+    def test_list_scenario_ids_non_empty(self):
+        ids = list_scenario_ids()
+        self.assertGreater(len(ids), 0)
+        self.assertIn("manual_hold", ids)
+
+    def test_list_scenario_labels_matches_ids(self):
+        ids = list_scenario_ids()
+        labels = list_scenario_labels()
+        self.assertEqual(len(ids), len(labels))
+
+    def test_get_scenario_returns_definition(self):
+        scenario = get_scenario("manual_hold")
+        self.assertIsInstance(scenario, ScenarioDefinition)
+        self.assertEqual(scenario.scenario_id, "manual_hold")
+
+    def test_get_all_registered_scenarios_have_required_fields(self):
+        for sid in list_scenario_ids():
+            s = get_scenario(sid)
+            self.assertIsNotNone(s.times)
+            self.assertIsNotNone(s.values)
+            self.assertIsNotNone(s.channels)
+            self.assertEqual(len(s.times), s.values.shape[0])
+            self.assertEqual(len(s.channels), s.values.shape[1])
+
+
+class TestScenarioIdResolution(unittest.TestCase):
+    """Alias resolution and fallback behavior."""
+
+    def test_direct_id(self):
+        self.assertEqual(resolve_scenario_id("lift_cycle"), "lift_cycle")
+        self.assertEqual(resolve_scenario_id("squeeze_hold"), "squeeze_hold")
+
+    def test_legacy_alias(self):
+        self.assertEqual(resolve_scenario_id("bench_lift"), "lift_cycle")
+        self.assertEqual(resolve_scenario_id("squeezing"), "squeeze_hold")
+
+    def test_unknown_id_falls_back_to_manual_hold(self):
+        self.assertEqual(resolve_scenario_id("nonexistent_scenario"), "manual_hold")
+
+    def test_empty_string_falls_back(self):
+        self.assertEqual(resolve_scenario_id(""), "manual_hold")
+
+    def test_none_falls_back(self):
+        self.assertEqual(resolve_scenario_id(None), "manual_hold")
+
+
+class TestScenarioLabelMapping(unittest.TestCase):
+    """Label <-> id conversion."""
+
+    def test_id_to_label(self):
+        label = scenario_id_to_label("lift_cycle")
+        self.assertEqual(label, "Lift Cycle")
+
+    def test_label_to_id(self):
+        sid = scenario_label_to_id("Lift Cycle")
+        self.assertEqual(sid, "lift_cycle")
+
+    def test_unknown_label_falls_back(self):
+        sid = scenario_label_to_id("Nonexistent Label")
+        self.assertEqual(sid, "manual_hold")
+
+    def test_roundtrip(self):
+        for sid in list_scenario_ids():
+            label = scenario_id_to_label(sid)
+            back = scenario_label_to_id(label)
+            self.assertEqual(back, sid)
+
+
+class TestScenarioForceTargets(unittest.TestCase):
+    """Scenarios with force targets have valid time-series data."""
+
+    def test_lift_cycle_has_force_targets(self):
+        s = get_scenario("lift_cycle")
+        self.assertIsNotNone(s.target_force_times)
+        self.assertIsNotNone(s.target_force_values)
+        self.assertEqual(len(s.target_force_times), len(s.target_force_values))
+
+    def test_manual_hold_has_no_force_targets(self):
+        s = get_scenario("manual_hold")
+        self.assertIsNone(s.target_force_times)
+        self.assertIsNone(s.target_force_values)
+
+
+class TestScenarioPlayer(unittest.TestCase):
+    """Scenario player interpolation logic."""
+
+    def _make_simple_scenario(self):
+        """Build a minimal 2-channel scenario for testing."""
+        return ScenarioDefinition(
+            scenario_id="test",
+            label="Test",
+            channels=("ch_a", "ch_b"),
+            times=np.array([0.0, 1.0, 2.0]),
+            values=np.array([
+                [0.0, 0.0],
+                [1.0, -1.0],
+                [0.0, 0.0],
+            ]),
+        )
+
+    def test_sample_returns_correct_length(self):
+        player = ScenarioPlayer()
+        player.scenario = self._make_simple_scenario()
+        player.binding = RobotBinding(binding_id="test", channel_to_index={"ch_a": 0, "ch_b": 1})
+        player.nu = 3
+        action = player.sample(0.5)
+        self.assertEqual(len(action), 3)
+
+    def test_sample_interpolates_midpoint(self):
+        player = ScenarioPlayer()
+        player.scenario = self._make_simple_scenario()
+        player.binding = RobotBinding(binding_id="test", channel_to_index={"ch_a": 0, "ch_b": 1})
+        player.nu = 2
+        action = player.sample(0.5)
+        # At t=0.5: ch_a linearly from 0→1 is 0.5, ch_b from 0→-1 is -0.5
+        self.assertAlmostEqual(action[0], 0.5, places=4)
+        self.assertAlmostEqual(action[1], -0.5, places=4)
+
+    def test_sample_at_exact_keyframe(self):
+        player = ScenarioPlayer()
+        player.scenario = self._make_simple_scenario()
+        player.binding = RobotBinding(binding_id="test", channel_to_index={"ch_a": 0, "ch_b": 1})
+        player.nu = 2
+        action = player.sample(1.0)
+        self.assertAlmostEqual(action[0], 1.0, places=4)
+        self.assertAlmostEqual(action[1], -1.0, places=4)
+
+    def test_sample_with_no_binding_returns_zeros(self):
+        player = ScenarioPlayer()
+        player.binding = None
+        player.nu = 3
+        action = player.sample(0.5)
+        np.testing.assert_array_equal(action, np.zeros(3))
+
+    def test_sample_unmapped_channels_ignored(self):
+        player = ScenarioPlayer()
+        player.scenario = self._make_simple_scenario()
+        # Only map ch_a, not ch_b
+        player.binding = RobotBinding(binding_id="test", channel_to_index={"ch_a": 0})
+        player.nu = 2
+        action = player.sample(1.0)
+        self.assertAlmostEqual(action[0], 1.0, places=4)
+        self.assertAlmostEqual(action[1], 0.0, places=4)
+
+
+if __name__ == "__main__":
+    unittest.main()

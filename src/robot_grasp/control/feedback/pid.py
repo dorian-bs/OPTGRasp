@@ -1,5 +1,10 @@
 """PID feedback controller for force control."""
 
+from __future__ import annotations
+
+import logging
+from typing import Union
+
 import numpy as np
 
 from robot_grasp.control.policies.force_intent import (
@@ -8,20 +13,22 @@ from robot_grasp.control.policies.force_intent import (
     ForceIntentPolicyConfig,
 )
 
+logger = logging.getLogger(__name__)
+
 
 class PIDController:
     """Contact-aware PID force controller with bounded output and slew limits."""
 
     def __init__(
         self,
-        kp,
-        ki,
-        kd,
-        setpoint,
-        output_limit=0.5,
-        max_velocity=2.0,
-        integral_output_limit=None,
-    ):
+        kp: float,
+        ki: float,
+        kd: float,
+        setpoint: float,
+        output_limit: float = 0.5,
+        max_velocity: float = 2.0,
+        integral_output_limit: float | None = None,
+    ) -> None:
         """Initialize controller gains, limits, and force-intent policy hooks."""
 
         self.kp = kp
@@ -88,7 +95,7 @@ class PIDController:
         cfg.release_extra_open = float(self.release_extra_open)
         cfg.release_curve_gain = float(self.release_curve_gain)
 
-    def update(self, measurement, dt, target_force=None):
+    def update(self, measurement: float, dt: float, target_force: Union[float, list, np.ndarray, None] = None) -> float:
         """Update PID state and return new bounded command output."""
 
         if dt <= 0.0:

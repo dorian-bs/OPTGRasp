@@ -1,5 +1,10 @@
 """Robust nonlinear MPC feedback controller for force control."""
 
+from __future__ import annotations
+
+import logging
+from typing import Union
+
 import numpy as np
 import casadi as ca
 
@@ -9,20 +14,22 @@ from robot_grasp.control.policies.force_intent import (
     ForceIntentPolicyConfig,
 )
 
+logger = logging.getLogger(__name__)
+
 
 class RobustGraspMPC:
     """Robust nonlinear MPC force controller with observer and intent phases."""
 
     def __init__(
         self,
-        block_mass=0.01,
-        friction_coeff=1.0,
-        dt=0.02,
-        horizon=4,
-        safety_margin=1.5,
-        output_limit=0.5,
-        max_velocity=2.0,
-    ):
+        block_mass: float = 0.01,
+        friction_coeff: float = 1.0,
+        dt: float = 0.02,
+        horizon: int = 4,
+        safety_margin: float = 1.5,
+        output_limit: float = 0.5,
+        max_velocity: float = 2.0,
+    ) -> None:
         """Initialize MPC model, policy parameters, and optimization problem."""
 
         self.m = block_mass
@@ -271,7 +278,7 @@ class RobustGraspMPC:
         self.was_releasing = True
         return self.last_output
 
-    def update(self, current_force, dt, z_accel=0.0, target_force=1.5):
+    def update(self, current_force: float, dt: float, z_accel: float = 0.0, target_force: Union[float, list, np.ndarray] = 1.5) -> float:
         """Solve one MPC step and return bounded control output."""
 
         if dt <= 0.0:
@@ -372,6 +379,7 @@ class RobustGraspMPC:
         except (RuntimeError, TypeError, ValueError, IndexError):
             fallback_err = float(f_ref_horizon[0] - max(0.0, current_force))
             optimal_du = float(np.clip(0.05 * fallback_err, -max_du, max_du))
+            logger.debug("MPC solve failed, using proportional fallback (err=%.4f)", fallback_err)
 
         self.last_dU = optimal_du
 

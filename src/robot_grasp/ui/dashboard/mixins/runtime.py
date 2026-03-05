@@ -1,7 +1,10 @@
+import logging
 import time
 
 import dearpygui.dearpygui as dpg
 from robot_grasp.ui.runtime.shared import defaults as ui_defaults
+
+logger = logging.getLogger(__name__)
 
 
 class UIRuntimeMixin:
@@ -290,6 +293,6 @@ class UIRuntimeMixin:
                 if mode == "pause":
                     time.sleep(0.01)
             except Exception as e:
-                print("GUI Thread non-fatal Exception:", e)
+                logger.warning("GUI thread non-fatal exception: %s", e, exc_info=True)
 
         dpg.destroy_context()

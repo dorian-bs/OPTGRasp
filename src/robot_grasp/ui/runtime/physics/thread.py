@@ -11,10 +11,13 @@ High-level responsibilities:
 - Expose runtime diagnostics in `state.debug_info` for user-facing debugging.
 """
 
+import logging
 import time
 import threading
 import numpy as np
 import mujoco
+
+logger = logging.getLogger(__name__)
 
 from robot_grasp.core.paths import ASSETS_DIR
 from robot_grasp.control.feedback.pid import PIDController

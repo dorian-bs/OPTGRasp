@@ -10,7 +10,6 @@ import os
 from robot_grasp.ui.runtime.shared import SharedState
 from robot_grasp.ui.runtime.physics import PhysicsThread
 from robot_grasp.ui.dashboard import UIManager
-from robot_grasp.benchmarks.scenarios import default_scenario_for_xml
 from robot_grasp.control.inference.actuator_limits import infer_lift_target_bounds
 from robot_grasp.core.paths import ASSETS_DIR
 
@@ -55,12 +54,11 @@ def main() -> None:
 
     state.set_last_used_xml(state.xml_file)
     state.lift_target_min, state.lift_target_max = infer_lift_target_bounds(state.xml_file)
-    state.scenario_id = default_scenario_for_xml(state.xml_file)
+    state.scenario_id = "manual_hold"
 
     state.target_force = 0.0
     state.position_target = 0.0
     state.lift_target = 0.0
-    state.scenario_id = "manual_hold"
 
     physics_worker = PhysicsThread(state)
     physics_worker.start()

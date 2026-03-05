@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import logging
 from typing import Dict, List, Optional, Tuple
 
 import mujoco
+
+logger = logging.getLogger(__name__)
 
 from robot_grasp.core.paths import ASSETS_DIR
 from robot_grasp.core.xml import parse_xml_root
@@ -61,18 +64,21 @@ def infer_model_actuator_controls(xml_rel_path: str) -> List[Dict[str, object]]:
     try:
         model = mujoco.MjModel.from_xml_path(str(ASSETS_DIR / str(xml_rel_path)))
     except Exception:
+        logger.warning("Failed to compile MuJoCo model from '%s'", xml_rel_path, exc_info=True)
         return []
 
     specs: List[Dict[str, object]] = []
     try:
         nu = int(model.nu)
     except Exception:
+        logger.warning("Failed to read actuator count from model for '%s'", xml_rel_path, exc_info=True)
         return []
 
     for idx in range(nu):
         try:
             actuator_name = mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_ACTUATOR, idx) or f"actuator_{idx}"
         except Exception:
+            logger.debug("Could not resolve actuator name for index %d", idx, exc_info=True)
             actuator_name = f"actuator_{idx}"
 
         joint_name = ""
@@ -84,12 +90,14 @@ def infer_model_actuator_controls(xml_rel_path: str) -> List[Dict[str, object]]:
                 if jname:
                     joint_name = str(jname)
         except Exception:
+            logger.debug("Could not resolve joint name for actuator %d", idx, exc_info=True)
             joint_name = ""
 
         try:
             ctrl_lo = float(model.actuator_ctrlrange[idx, 0])
             ctrl_hi = float(model.actuator_ctrlrange[idx, 1])
         except Exception:
+            logger.debug("Could not read ctrlrange for actuator %d, using defaults", idx, exc_info=True)
             ctrl_lo, ctrl_hi = -1.0, 1.0
 
         if ctrl_hi < ctrl_lo:

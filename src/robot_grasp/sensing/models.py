@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import logging
 import math
 import warnings
 from dataclasses import dataclass
 from typing import Any, Mapping
 
 import numpy as np
+
+logger = logging.getLogger(__name__)
 import scipy.io as sio
 from scipy.interpolate import interp1d, UnivariateSpline
 from scipy.signal import savgol_filter
@@ -619,6 +622,7 @@ class ModeledDataSensor(BaseSensor):
         try:
             zero_adc = float(np.asarray(self.transfer_function(np.array([0.0]))).reshape(-1)[0])
         except Exception:
+            logger.debug("Zero-force ADC calibration failed for '%s', using min_val", getattr(self, 'mat_file_path', '?'), exc_info=True)
             zero_adc = float(self.min_val)
 
         if self.saturate_limits:
@@ -627,6 +631,7 @@ class ModeledDataSensor(BaseSensor):
         try:
             baseline_force = float(self.inverse_transfer_function(zero_adc))
         except Exception:
+            logger.debug("Inverse transfer calibration failed for '%s', using 0.0", getattr(self, 'mat_file_path', '?'), exc_info=True)
             baseline_force = 0.0
 
         return float(zero_adc), float(baseline_force)

@@ -1,5 +1,9 @@
+import logging
+
 import dearpygui.dearpygui as dpg
 import numpy as np
+
+logger = logging.getLogger(__name__)
 
 from robot_grasp.benchmarks.scenarios import scenario_id_to_label, scenario_label_to_id
 from robot_grasp.core.paths import ASSETS_DIR, DATA_DIR
@@ -444,6 +448,7 @@ class UIControlsMixin:
         try:
             is_active = bool(dpg.is_item_active("ui_target_force"))
         except Exception:
+            logger.debug("Could not query ui_target_force active state", exc_info=True)
             is_active = False
 
         with self.state.lock:
@@ -456,6 +461,7 @@ class UIControlsMixin:
         try:
             slider_val = float(dpg.get_value("ui_target_force"))
         except Exception:
+            logger.debug("Could not read ui_target_force slider value", exc_info=True)
             slider_val = target_force
 
         if abs(slider_val - target_force) > 1e-9:
