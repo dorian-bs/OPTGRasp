@@ -88,15 +88,6 @@ class RobustGraspMPC:
         self.contact_transition_blend_exponent = 2.0
         self._last_phase = ForceControlPhase.PRECONTACT
 
-        # Target sign-flip guard (e.g. fast negative -> positive transitions).
-        # Forces a short neutral crossing and temporarily reduces MPC slew.
-        self.sign_flip_target_deadband = 0.05
-        self.sign_flip_guard_duration = 0.14
-        self.sign_flip_neutral_velocity_scale = 0.18
-        self.sign_flip_track_velocity_scale = 0.35
-        self._sign_flip_guard_remaining = 0.0
-        self._last_nonzero_target_sign = 0
-
         self.opti = ca.Opti()
 
         self.dU = self.opti.variable(self.N)
@@ -220,70 +211,6 @@ class RobustGraspMPC:
         shaped = float(alpha ** blend_exp)
         return float(min_blend + ((1.0 - min_blend) * shaped))
 
-    def _target_sign(self, target_value):
-        """Return -1/0/+1 with deadband around zero to avoid chatter."""
-
-        deadband = float(max(0.0, self.sign_flip_target_deadband))
-        val = float(target_value)
-        if val > deadband:
-            return 1
-        if val < -deadband:
-            return -1
-        return 0
-
-    def _update_sign_flip_guard(self, target_f0, dt):
-        """Track target polarity changes and maintain sign-flip guard timer."""
-
-        dt = max(0.0, float(dt))
-        current_sign = int(self._target_sign(target_f0))
-        prev_sign = int(self._last_nonzero_target_sign)
-
-        if prev_sign != 0 and current_sign != 0 and current_sign != prev_sign:
-            self._sign_flip_guard_remaining = max(
-                float(self._sign_flip_guard_remaining),
-                float(max(0.0, self.sign_flip_guard_duration)),
-            )
-
-        if current_sign != 0:
-            self._last_nonzero_target_sign = current_sign
-
-        active = float(self._sign_flip_guard_remaining) > 1e-9
-        if active and dt > 0.0:
-            self._sign_flip_guard_remaining = max(0.0, float(self._sign_flip_guard_remaining) - dt)
-
-        return bool(active), int(current_sign if current_sign != 0 else self._last_nonzero_target_sign)
-
-    def _neutral_crossing_step(self, target_sign, dt, target_f0, current_force):
-        """During sign-flip guard, softly drive output toward 0 before reversing."""
-
-        target_sign = int(target_sign)
-        if target_sign == 0 or dt <= 0.0:
-            return None
-
-        current_output = float(self.last_output)
-        needs_neutral_cross = ((target_sign > 0) and (current_output < -1e-9)) or (
-            (target_sign < 0) and (current_output > 1e-9)
-        )
-        if not needs_neutral_cross:
-            return None
-
-        vel_scale = float(np.clip(float(self.sign_flip_neutral_velocity_scale), 0.01, 1.0))
-        max_du = float(max(1e-6, float(self.max_velocity) * vel_scale * float(dt)))
-        desired_du = -current_output
-        command_du = float(np.clip(desired_du, -max_du, max_du))
-        new_output = float(np.clip(current_output + command_du, -self.output_limit, self.output_limit))
-
-        self.last_dU = float(command_du)
-        self.last_output = float(new_output)
-        self.last_error = float(target_f0 - current_force)
-        self.last_p = float(command_du)
-        self.last_i = float(self.d_est)
-        self.last_d = 0.0
-        self.last_total = float(new_output)
-
-        self._set_release_observer_state(current_force, damp=0.35)
-        return float(new_output)
-
     def _set_release_observer_state(self, current_force, damp=0.5):
         """Reset/damp observer states when entering release/open-loop transitions."""
 
@@ -354,17 +281,6 @@ class RobustGraspMPC:
         target_force_seq = self._normalize_target_sequence(target_force)
         target_f0 = float(target_force_seq[0])
 
-        sign_flip_guard_active, effective_target_sign = self._update_sign_flip_guard(target_f0, dt)
-        if sign_flip_guard_active:
-            guarded_output = self._neutral_crossing_step(
-                effective_target_sign,
-                dt,
-                target_f0,
-                current_force,
-            )
-            if guarded_output is not None:
-                return float(guarded_output)
-
         phase = self._select_phase_with_hysteresis(current_force, target_f0)
         if phase == ForceControlPhase.PRECONTACT:
             return self._handle_precontact_phase(current_force, target_f0, dt)
@@ -421,10 +337,6 @@ class RobustGraspMPC:
 
         dynamic_velocity_limit = self.intent_policy.low_force_velocity_limit(self.max_velocity, target_force_seq[0])
         dynamic_velocity_limit = float(dynamic_velocity_limit) * float(contact_blend)
-        if sign_flip_guard_active:
-            dynamic_velocity_limit = float(dynamic_velocity_limit) * float(
-                np.clip(float(self.sign_flip_track_velocity_scale), 0.05, 1.0)
-            )
 
         for k in range(self.N):
             if target_force_seq[k] < self.intent_policy.config.low_force_target_threshold:
