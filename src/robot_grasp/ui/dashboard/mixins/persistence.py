@@ -1,0 +1,338 @@
+import dearpygui.dearpygui as dpg
+import numpy as np
+
+
+class UIPersistenceMixin:
+    def _build_setup_recipe_payload(self):
+        with self.state.lock:
+            return {
+                "schema_version": 1,
+                "pieces": {
+                    "xml_map": {
+                        "xml_file": str(getattr(self.state, "xml_file", "") or ""),
+                        "gravity_scale": float(getattr(self.state, "gravity_scale", 1.0)),
+                    },
+                    "scenario": {
+                        "scenario_id": str(getattr(self.state, "scenario_id", "manual_hold") or "manual_hold"),
+                    },
+                    "controller_profile": {
+                        "profile_name": str(getattr(self.state, "active_profile", "") or ""),
+                    },
+                    "control": {
+                        "control_mode": str(getattr(self.state, "control_mode", "Force") or "Force"),
+                        "force_command_mode": str(getattr(self.state, "force_command_mode", "Closed-loop") or "Closed-loop"),
+                        "sensor_sign_mode": str(getattr(self.state, "sensor_sign_mode", "raw") or "raw"),
+                    },
+                    "sensor_models": {
+                        "overrides": dict(getattr(self.state, "sensor_model_overrides", {}) or {}),
+                    },
+                    "camera_defaults": {
+                        "azimuth": float(getattr(self.state, "camera_azimuth", -90.0)),
+                        "elevation": float(getattr(self.state, "camera_elevation", -18.0)),
+                        "distance": float(getattr(self.state, "camera_distance", 0.6)),
+                        "lookat": [
+                            float(getattr(self.state, "camera_lookat_x", 0.0)),
+                            float(getattr(self.state, "camera_lookat_y", 0.0)),
+                            float(getattr(self.state, "camera_lookat_z", 0.10)),
+                        ],
+                    },
+                    "plot_defaults": {
+                        "plot_time_window": float(getattr(self.state, "plot_time_window", 6.0)),
+                        "plot_full_history": bool(getattr(self.state, "plot_full_history", False)),
+                        "plot_auto_pad_ratio": float(getattr(self.state, "plot_auto_pad_ratio", 0.10)),
+                        "plot_layout_preset": str(getattr(self.state, "plot_layout_preset", "all") or "all"),
+                        "show_force_plot": bool(getattr(self.state, "show_force_plot", True)),
+                        "show_adc_plot": bool(getattr(self.state, "show_adc_plot", True)),
+                        "show_torque_plot": bool(getattr(self.state, "show_torque_plot", True)),
+                        "show_diag_plot": bool(getattr(self.state, "show_diag_plot", True)),
+                    },
+                },
+            }
+
+    def _apply_setup_recipe(self, recipe_name):
+        recipe = self.state.load_setup_recipe(recipe_name)
+        if not isinstance(recipe, dict):
+            return
+
+        manual_snapshot = self._capture_manual_control_snapshot()
+        pieces = recipe.get("pieces", recipe)
+        if not isinstance(pieces, dict):
+            pieces = {}
+
+        xml_piece = pieces.get("xml_map", {}) if isinstance(pieces.get("xml_map", {}), dict) else {}
+        scenario_piece = pieces.get("scenario", {}) if isinstance(pieces.get("scenario", {}), dict) else {}
+        profile_piece = pieces.get("controller_profile", {}) if isinstance(pieces.get("controller_profile", {}), dict) else {}
+        control_piece = pieces.get("control", {}) if isinstance(pieces.get("control", {}), dict) else {}
+        sensor_piece = pieces.get("sensor_models", {}) if isinstance(pieces.get("sensor_models", {}), dict) else {}
+        camera_piece = pieces.get("camera_defaults", {}) if isinstance(pieces.get("camera_defaults", {}), dict) else {}
+        plot_piece = pieces.get("plot_defaults", {}) if isinstance(pieces.get("plot_defaults", {}), dict) else {}
+
+        selected_xml = str(xml_piece.get("xml_file", "") or "")
+        if selected_xml in self.available_xmls:
+            self._set_ui_value_if_exists("ui_xml_file", selected_xml)
+            self._handle_xml_file_change(selected_xml)
+
+        gravity_scale = xml_piece.get("gravity_scale", None)
+        if gravity_scale is not None:
+            try:
+                gravity_scale = float(gravity_scale)
+            except (TypeError, ValueError):
+                gravity_scale = 1.0
+            gravity_scale = float(np.clip(gravity_scale, 0.10, 2.00))
+            with self.state.lock:
+                self.state.gravity_scale = gravity_scale
+
+        scenario_id = str(scenario_piece.get("scenario_id", "") or "")
+        if scenario_id:
+            with self.state.lock:
+                self.state.scenario_id = scenario_id
+
+        control_mode = str(control_piece.get("control_mode", "") or "")
+        force_command_mode = str(control_piece.get("force_command_mode", "") or "")
+        sensor_sign_mode = str(control_piece.get("sensor_sign_mode", "") or "").strip().lower()
+        with self.state.lock:
+            if control_mode in {"Force", "Position"}:
+                self.state.control_mode = control_mode
+            if force_command_mode in {"Closed-loop", "Open-loop"}:
+                self.state.force_command_mode = force_command_mode
+            if sensor_sign_mode in {"raw", "normalized"}:
+                self.state.sensor_sign_mode = sensor_sign_mode
+
+        raw_sensor_overrides = sensor_piece.get("overrides", {}) if isinstance(sensor_piece, dict) else {}
+        parsed_sensor_overrides = {}
+        if isinstance(raw_sensor_overrides, dict):
+            for sensor_name, cfg in raw_sensor_overrides.items():
+                if not isinstance(sensor_name, str) or not isinstance(cfg, dict):
+                    continue
+                model_name = str(cfg.get("model", "") or "").strip()
+                if not model_name:
+                    continue
+                try:
+                    channel_idx = int(cfg.get("channel", 0))
+                except (TypeError, ValueError):
+                    channel_idx = 0
+                parsed_sensor_overrides[str(sensor_name)] = {
+                    "model": model_name,
+                    "channel": max(0, channel_idx),
+                }
+        with self.state.lock:
+            self.state.sensor_model_overrides = parsed_sensor_overrides
+        self._sync_sensor_config_controls(self.state.xml_file, reset_values=False)
+
+        if camera_piece:
+            self._apply_default_camera_config(camera_piece)
+
+        if plot_piece:
+            with self.state.lock:
+                for key in (
+                    "plot_time_window",
+                    "plot_full_history",
+                    "plot_auto_pad_ratio",
+                    "show_force_plot",
+                    "show_adc_plot",
+                    "show_torque_plot",
+                    "show_diag_plot",
+                ):
+                    if key in plot_piece:
+                        setattr(self.state, key, plot_piece[key])
+                if "plot_layout_preset" in plot_piece:
+                    self.state.plot_layout_preset = str(plot_piece.get("plot_layout_preset", "all") or "all")
+
+        profile_name = str(profile_piece.get("profile_name", "") or "")
+        if profile_name and profile_name in self.state.get_saved_configs():
+            self._load_controller(None, profile_name)
+
+        self._restore_manual_control_snapshot(manual_snapshot)
+        self.state._set_last_used_setup_recipe(recipe_name)
+        with self.state.lock:
+            self.state.setup_recipe_name = str(recipe_name).replace(".json", "")
+
+        self._sync_ui_from_state()
+        self._set_plot_layout(str(getattr(self.state, "plot_layout_preset", "all")))
+        self._set_ui_value_if_exists("ui_setup_recipe_combo", self.state.active_setup_recipe)
+        self._request_full_env_reset(preserve_camera=True)
+
+    def _refresh_setup_recipe_list(self):
+        recipes = self.state.get_saved_setup_recipes()
+        if not dpg.does_item_exist("ui_setup_recipe_combo"):
+            return
+        dpg.configure_item("ui_setup_recipe_combo", items=recipes)
+        selected = dpg.get_value("ui_setup_recipe_combo")
+        if selected not in recipes and recipes:
+            dpg.set_value("ui_setup_recipe_combo", recipes[0])
+
+    def _save_setup_recipe(self, sender, app_data):
+        self._ensure_editable_setup_recipe_name()
+        with self.state.lock:
+            recipe_name = str(getattr(self.state, "setup_recipe_name", "") or "").strip()
+        if not recipe_name:
+            recipe_name = "default_setup_recipe"
+        payload = self._build_setup_recipe_payload()
+        if self.state.save_setup_recipe(recipe_name, payload):
+            self._refresh_setup_recipe_list()
+            self._set_ui_value_if_exists("ui_setup_recipe_combo", self.state.active_setup_recipe)
+
+    def _ensure_editable_setup_recipe_name(self):
+        with self.state.lock:
+            current_name = str(getattr(self.state, "setup_recipe_name", "") or "")
+        if not self.state.is_protected_setup_recipe_name(current_name):
+            return
+
+        base_name = "default_setup_recipe_copy"
+        saved_recipes = set(self.state.get_saved_setup_recipes())
+        candidate = base_name
+        suffix = 1
+        while self.state._normalize_setup_recipe_name(candidate) in saved_recipes:
+            candidate = f"{base_name}_{suffix}"
+            suffix += 1
+
+        with self.state.lock:
+            self.state.setup_recipe_name = candidate
+        self._set_ui_value_if_exists("ui_setup_recipe_name", candidate)
+
+    def _load_setup_recipe(self, sender, app_data):
+        selected = str(app_data or "")
+        if not selected and dpg.does_item_exist("ui_setup_recipe_combo"):
+            selected = str(dpg.get_value("ui_setup_recipe_combo") or "")
+        if not selected:
+            return
+        self._apply_setup_recipe(selected)
+
+    def _delete_setup_recipe(self, sender=None, app_data=None, user_data=None):
+        selected = ""
+        if dpg.does_item_exist("ui_setup_recipe_combo"):
+            selected = str(dpg.get_value("ui_setup_recipe_combo") or "")
+
+        if not selected:
+            with self.state.lock:
+                selected = str(getattr(self.state, "setup_recipe_name", "") or "")
+
+        if not selected:
+            return
+
+        if self.state.delete_setup_recipe(selected):
+            self._refresh_setup_recipe_list()
+            recipes = self.state.get_saved_setup_recipes()
+            next_selection = recipes[0] if recipes else ""
+            self._set_ui_value_if_exists("ui_setup_recipe_combo", next_selection)
+            if next_selection:
+                with self.state.lock:
+                    self.state.setup_recipe_name = str(next_selection).replace(".json", "")
+                self._set_ui_value_if_exists("ui_setup_recipe_name", self.state.setup_recipe_name)
+
+    def _reset_gravity_scale(self, sender=None, app_data=None, user_data=None):
+        with self.state.lock:
+            self.state.gravity_scale = 1.0
+        self._set_ui_value_if_exists("ui_gravity_scale", 1.0)
+        self._request_full_env_reset(preserve_camera=True)
+
+    def _save_controller(self, sender, app_data):
+        self._ensure_editable_save_name()
+        if self.state.save_controller():
+            self._refresh_config_list()
+            self._set_ui_value_if_exists("ui_config_combo", self.state.active_profile)
+
+    def _delete_controller(self, sender=None, app_data=None, user_data=None):
+        selected = ""
+        if dpg.does_item_exist("ui_config_combo"):
+            selected = str(dpg.get_value("ui_config_combo") or "")
+
+        if not selected:
+            with self.state.lock:
+                selected = str(getattr(self.state, "save_name", "") or "")
+
+        if not selected:
+            return
+
+        if self.state.delete_controller(selected):
+            self._refresh_config_list()
+            configs = self.state.get_saved_configs()
+            next_selection = configs[0] if configs else "default_config.json"
+            self._set_ui_value_if_exists("ui_config_combo", next_selection)
+            with self.state.lock:
+                self.state.save_name = str(next_selection).replace(".json", "")
+            self._set_ui_value_if_exists("ui_save_name", self.state.save_name)
+
+    def _ensure_editable_save_name(self):
+        with self.state.lock:
+            current_name = str(getattr(self.state, "save_name", "") or "")
+        if not self.state.is_protected_controller_config_name(current_name):
+            return
+
+        base_name = "default_config_copy"
+        saved_configs = set(self.state.get_saved_configs())
+        candidate = base_name
+        suffix = 1
+        while self.state._normalize_controller_config_name(candidate) in saved_configs:
+            candidate = f"{base_name}_{suffix}"
+            suffix += 1
+
+        with self.state.lock:
+            self.state.save_name = candidate
+        self._set_ui_value_if_exists("ui_save_name", candidate)
+
+    def _reset_controller(self):
+        with self.state.lock:
+            self.state.pid_kp = 0.02
+            self.state.pid_ki = 0.001
+            self.state.pid_kd = 0.002
+            self.state.mpc_q = 100.0
+            self.state.mpc_r = 1.0
+            self.state.mpc_lf = 0.3
+            self.state.mpc_ld = 0.1
+            self.state.mpc_horizon = 4
+            self.state.release_contact_hysteresis = 0.02
+            self.state.release_transition_ramp_time = 0.15
+
+        if dpg.does_item_exist("ui_pid_kp"):
+            dpg.set_value("ui_pid_kp", 0.02)
+        if dpg.does_item_exist("ui_pid_ki"):
+            dpg.set_value("ui_pid_ki", 0.001)
+        if dpg.does_item_exist("ui_pid_kd"):
+            dpg.set_value("ui_pid_kd", 0.002)
+        if dpg.does_item_exist("ui_mpc_q"):
+            dpg.set_value("ui_mpc_q", 100.0)
+        if dpg.does_item_exist("ui_mpc_r"):
+            dpg.set_value("ui_mpc_r", 1.0)
+        if dpg.does_item_exist("ui_mpc_lf"):
+            dpg.set_value("ui_mpc_lf", 0.3)
+        if dpg.does_item_exist("ui_mpc_ld"):
+            dpg.set_value("ui_mpc_ld", 0.1)
+        if dpg.does_item_exist("ui_mpc_horizon"):
+            dpg.set_value("ui_mpc_horizon", 4)
+        if dpg.does_item_exist("ui_release_contact_hysteresis"):
+            dpg.set_value("ui_release_contact_hysteresis", 0.02)
+        if dpg.does_item_exist("ui_release_transition_ramp_time"):
+            dpg.set_value("ui_release_transition_ramp_time", 0.15)
+
+        self._request_sim_reset(preserve_camera=True)
+
+    def _load_controller(self, sender, app_data):
+        if app_data:
+            with self.state.lock:
+                prev_gravity = float(getattr(self.state, "gravity_scale", 1.0))
+            self.state.load_controller(app_data)
+            self._ensure_editable_save_name()
+            self._sync_ui_from_state()
+            with self.state.lock:
+                curr_gravity = float(getattr(self.state, "gravity_scale", 1.0))
+            if abs(curr_gravity - prev_gravity) > 1e-9:
+                self._request_sim_reset(preserve_camera=True)
+
+    def _load_selected_controller(self, sender=None, app_data=None, user_data=None):
+        selected = ""
+        if dpg.does_item_exist("ui_config_combo"):
+            selected = str(dpg.get_value("ui_config_combo") or "")
+        if selected:
+            self._load_controller(None, selected)
+
+    def _refresh_config_list(self):
+        configs = self.state.get_saved_configs()
+        if not configs:
+            configs = ["default_config"]
+        if not dpg.does_item_exist("ui_config_combo"):
+            return
+        dpg.configure_item("ui_config_combo", items=configs)
+        current = dpg.get_value("ui_config_combo")
+        if current not in configs:
+            dpg.set_value("ui_config_combo", configs[0])

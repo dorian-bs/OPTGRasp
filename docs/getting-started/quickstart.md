@@ -68,7 +68,7 @@ Pytest discovery is scoped to `src/tests/` by `pyproject.toml`.
 
 ## 6) Core Entry Points
 
-- Runtime loop: `src/robot_grasp/ui/runtime/physics_thread.py`
-- Shared runtime state: `src/robot_grasp/ui/runtime/shared_state.py`
-- UI manager: `src/robot_grasp/ui/ui_manager.py`
+- Runtime loop: `src/robot_grasp/ui/runtime/physics/thread.py`
+- Shared runtime state: `src/robot_grasp/ui/runtime/shared/state.py`
+- UI manager: `src/robot_grasp/ui/dashboard/manager.py`
 - Interactive launcher: `run/benchmarks/run_ui.py`

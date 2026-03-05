@@ -20,7 +20,7 @@ High-level flow:
 ## UI Simulation Flow (Sequence + Data Exchange)
 
 The diagram below reflects the actual call path used by `run/benchmarks/run_ui.py`,
-`src/robot_grasp/ui/ui_manager.py`, and `src/robot_grasp/ui/runtime/physics_thread.py`.
+`src/robot_grasp/ui/dashboard/manager.py`, and `src/robot_grasp/ui/runtime/physics/thread.py`.
 
 ```mermaid
 sequenceDiagram
@@ -97,19 +97,21 @@ sequenceDiagram
 
 ### Interactive runtime
 
-- `src/robot_grasp/ui/runtime/shared_state.py`
+- `src/robot_grasp/ui/runtime/shared/state.py`
   - thread-safe state, persistence, and schema compatibility
-- `src/robot_grasp/ui/runtime/physics_thread.py`
+- `src/robot_grasp/ui/runtime/physics/thread.py`
   - environment init, scenario sampling, control action composition, stepping, telemetry publish
-- `src/robot_grasp/ui/runtime/sensor_utils.py`
+- `src/robot_grasp/ui/runtime/utils/sensors.py`
   - sensor parsing, channel extraction, normalization utilities
-- `src/robot_grasp/ui/runtime/control_utils.py`
+- `src/robot_grasp/ui/runtime/utils/control.py`
   - action conversion/distribution helpers for control modes and topology
 
 ### UI
 
-- `src/robot_grasp/ui/ui_manager.py`
-  - widget construction, callbacks, plot refresh, camera interaction, layout responsiveness
+- `src/robot_grasp/ui/dashboard/manager.py`
+  - UI composition root wiring dashboard mixins
+- `src/robot_grasp/ui/dashboard/mixins/`
+  - widget construction, callbacks, plot refresh, camera interaction, and layout responsiveness
   - XML-driven actuator sliders and per-sensor model override controls
 
 ### Control and configuration

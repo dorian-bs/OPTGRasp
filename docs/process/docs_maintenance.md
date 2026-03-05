@@ -57,7 +57,7 @@ Before merging doc updates:
 - Commands are valid for current repo layout
 - New persisted fields are documented
 - No stale references to removed modules/scripts
-- Source paths match current tree (`src/robot_grasp/ui/ui_manager.py`, `src/robot_grasp/ui/runtime/physics_thread.py`)
+- Source paths match current tree (`src/robot_grasp/ui/dashboard/manager.py`, `src/robot_grasp/ui/runtime/physics/thread.py`)
 
 ## Optional Structure Growth
 

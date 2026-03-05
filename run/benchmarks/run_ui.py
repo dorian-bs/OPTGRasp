@@ -1,7 +1,7 @@
 import os
 from robot_grasp.ui.runtime.shared import SharedState
 from robot_grasp.ui.runtime.physics import PhysicsThread
-from robot_grasp.ui.ui_manager import UIManager
+from robot_grasp.ui.dashboard import UIManager
 from robot_grasp.config.scenarios import default_scenario_for_xml
 from robot_grasp.control.actuator_limits import infer_lift_target_bounds
 from robot_grasp.config.settings import ASSETS_DIR

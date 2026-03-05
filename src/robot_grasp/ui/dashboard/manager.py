@@ -1,0 +1,54 @@
+from .mixins import (
+    UICameraMixin,
+    UICommonMixin,
+    UIControlsMixin,
+    UILayoutMixin,
+    UILifecycleMixin,
+    UIPersistenceMixin,
+    UIPlottingMixin,
+    UIRuntimeMixin,
+)
+
+
+class UIManager(
+    UICommonMixin,
+    UIPlottingMixin,
+    UIControlsMixin,
+    UILifecycleMixin,
+    UIPersistenceMixin,
+    UICameraMixin,
+    UILayoutMixin,
+    UIRuntimeMixin,
+):
+    def __init__(self, state, available_xmls):
+        self.state = state
+        self.available_xmls = available_xmls
+        self.tex_tag = "mujoco_render_texture"
+        self.camera_image_tag = "ui_camera_image"
+        self.camera_panel_tag = "ui_camera_panel"
+        self.camera_handlers_tag = "ui_camera_handlers"
+        self._camera_drag_active = False
+        self._camera_last_drag_delta = (0.0, 0.0)
+        self._camera_last_mouse_pos = None
+        self.dynamic_torque_tags = {}
+        self.dynamic_torque_checks = {}
+        self.dynamic_adc_tags = {}
+        self.dynamic_force_tags = {}
+        self.torque_channel_visibility = {}
+        self.torque_selector_group_tag = "ui_torque_selector_group"
+        self.camera_panel_height_regular = 500
+        self.camera_image_size_regular = 400
+        self.dashboard_window_tag = "ui_dashboard_window"
+        self.left_panel_tag = "ui_left_panel"
+        self.right_panel_tag = "ui_right_panel"
+        self._responsive_layout_sig = None
+        self._last_plotted_t = None
+        self.xml_control_group_tag = "ui_xml_control_group"
+        self.xml_control_slider_tags = {}
+        self.xml_secondary_control_tags = {}
+        self._position_target_bounds = (-1.0, 1.0)
+        self.sensor_control_group_tag = "ui_sensor_control_group"
+        self.sensor_empty_text_tag = "ui_sensor_control_empty"
+        self.sensor_row_tags = {}
+        self.sensor_model_combo_tags = {}
+        self.sensor_channel_input_tags = {}

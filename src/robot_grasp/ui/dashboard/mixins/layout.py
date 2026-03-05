@@ -1,0 +1,501 @@
+import dearpygui.dearpygui as dpg
+import numpy as np
+
+from robot_grasp.config.scenarios import list_scenario_labels, scenario_id_to_label
+
+
+class UILayoutMixin:
+    def _get_viewport_height(self):
+        fn_names = [
+            "get_viewport_client_height",
+            "get_viewport_height",
+        ]
+        for fn_name in fn_names:
+            if hasattr(dpg, fn_name):
+                try:
+                    val = int(getattr(dpg, fn_name)())
+                    if val > 0:
+                        return val
+                except Exception:
+                    continue
+        return 900
+
+    def _get_viewport_width(self):
+        fn_names = [
+            "get_viewport_client_width",
+            "get_viewport_width",
+        ]
+        for fn_name in fn_names:
+            if hasattr(dpg, fn_name):
+                try:
+                    val = int(getattr(dpg, fn_name)())
+                    if val > 0:
+                        return val
+                except Exception:
+                    continue
+        return 1600
+
+    def _apply_responsive_layout(self, force=False):
+        vw = max(900, int(self._get_viewport_width()))
+        vh = max(640, int(self._get_viewport_height()))
+
+        left_ratio = 0.30 if vw < 1300 else 0.27
+        left_w = int(np.clip(vw * left_ratio, 400, 460))
+
+        right_w = max(620, vw - left_w - 36)
+        gap = 12
+        plot_w = max(280, int((right_w - gap) / 2))
+        plot_h = max(220, int((vh - 72) / 2))
+
+        panel_base = self.camera_panel_height_regular
+        panel_h = int(np.clip(panel_base, 320, max(340, int(vh * 0.62))))
+        image_cap = self.camera_image_size_regular
+        image_s = int(np.clip(min(image_cap, left_w - 20), 240, image_cap))
+        helper_wrap = max(220, image_s - 10)
+
+        sig = (vw, vh, left_w, plot_w, plot_h, panel_h, image_s)
+        if (not force) and (sig == self._responsive_layout_sig):
+            return
+
+        if dpg.does_item_exist(self.dashboard_window_tag):
+            dpg.configure_item(self.dashboard_window_tag, width=vw, height=vh)
+        if dpg.does_item_exist(self.left_panel_tag):
+            dpg.configure_item(self.left_panel_tag, width=left_w)
+        if dpg.does_item_exist(self.camera_panel_tag):
+            dpg.configure_item(self.camera_panel_tag, height=panel_h)
+        if dpg.does_item_exist(self.camera_image_tag):
+            dpg.configure_item(self.camera_image_tag, width=image_s, height=image_s)
+        if dpg.does_item_exist("ui_camera_help"):
+            dpg.configure_item("ui_camera_help", wrap=helper_wrap)
+
+        for plot_tag in ("plot_force_tracking", "plot_adc", "plot_torque", "plot_diag"):
+            if dpg.does_item_exist(plot_tag):
+                dpg.configure_item(plot_tag, width=plot_w, height=plot_h)
+
+        self._responsive_layout_sig = sig
+
+    def _build_global_theme(self):
+        with dpg.theme() as global_theme:
+            with dpg.theme_component(dpg.mvAll):
+                dpg.add_theme_color(dpg.mvThemeCol_WindowBg, (25, 25, 25, 255))
+            with dpg.theme_component(dpg.mvPlot):
+                dpg.add_theme_color(dpg.mvPlotCol_PlotBg, (18, 18, 18, 255), category=dpg.mvThemeCat_Plots)
+        dpg.bind_theme(global_theme)
+
+    def _build_texture_registry(self):
+        h, w = self.state.render_h, self.state.render_w
+        with dpg.texture_registry(show=False):
+            dummy_tex = np.zeros(w * h * 4, dtype=np.float32)
+            dpg.add_dynamic_texture(width=w, height=h, default_value=dummy_tex, tag=self.tex_tag)
+
+    def _build_dashboard_window(self, compact_slider_w, compact_combo_w, compact_action_btn_w):
+        icon_btn_w = 50
+        with dpg.window(label="Tuning Dashboard", width=1600, height=900, no_collapse=True, no_close=True, no_move=True, tag=self.dashboard_window_tag):
+            with dpg.group(horizontal=True):
+                with dpg.child_window(width=420, border=True, tag=self.left_panel_tag):
+                    with dpg.child_window(height=500, border=False, no_scrollbar=True, no_scroll_with_mouse=True, tag=self.camera_panel_tag):
+                        dpg.add_text("LIVE SIMULATION PREVIEW")
+                        dpg.add_separator()
+
+                        dpg.add_image(self.tex_tag, width=400, height=400, tag=self.camera_image_tag)
+                        dpg.add_text(
+                            "Shift+drag: orbit | Ctrl+drag: zoom | Shift+Ctrl+drag: up/down | Ctrl+P: pause/resume | Ctrl+R: reset",
+                            color=(170, 170, 170, 255),
+                            wrap=390,
+                            tag="ui_camera_help",
+                        )
+
+                        with dpg.handler_registry(tag=self.camera_handlers_tag):
+                            dpg.add_mouse_move_handler(callback=self._on_camera_mouse_move)
+                            dpg.add_mouse_wheel_handler(callback=self._on_camera_mouse_wheel)
+                            if hasattr(dpg, "add_key_press_handler") and hasattr(dpg, "mvKey_P"):
+                                dpg.add_key_press_handler(key=dpg.mvKey_P, callback=self._on_shortcut_pause)
+                            if hasattr(dpg, "add_key_press_handler") and hasattr(dpg, "mvKey_R"):
+                                dpg.add_key_press_handler(key=dpg.mvKey_R, callback=self._on_shortcut_reset)
+
+                        with dpg.group(horizontal=True):
+                            dpg.add_button(label="Pause Sim", callback=self._toggle_mode, width=190, tag="ui_btn_pause")
+                            dpg.add_button(label="Reset Env", callback=self._trigger_reset, width=190)
+
+                    with dpg.child_window(height=-1, autosize_x=True, border=False, horizontal_scrollbar=False, tag="ui_controls_scroll"):
+                        self._refresh_xml_control_schema(self.state.xml_file, reset_values=False)
+
+                        with dpg.collapsing_header(label="Environment", default_open=True, tag="ui_environment_rollup"):
+                            dpg.add_combo(self.available_xmls, default_value=self.state.xml_file,
+                                          label="XML Map", callback=self._set_var, user_data="xml_file", width=compact_combo_w, tag="ui_xml_file")
+                            dpg.add_combo(
+                                list_scenario_labels(),
+                                default_value=scenario_id_to_label(self.state.scenario_id),
+                                label="Scenario",
+                                callback=self._set_var,
+                                user_data="scenario_id",
+                                width=compact_combo_w,
+                                tag="ui_scenario_combo",
+                            )
+
+                            with dpg.collapsing_header(label="Setup & Simulation", default_open=False, tag="ui_env_setup_sim_section"):
+                                dpg.add_checkbox(
+                                    label="Auto Scenario Force Target",
+                                    default_value=bool(getattr(self.state, "scenario_auto_target_force", True)),
+                                    callback=self._set_var,
+                                    user_data="scenario_auto_target_force",
+                                    tag="ui_scenario_auto_target_force",
+                                )
+
+                                saved_setup_recipes = self.state.get_saved_setup_recipes()
+                                default_setup_recipe = self.state.get_last_used_setup_recipe()
+                                if default_setup_recipe not in saved_setup_recipes and saved_setup_recipes:
+                                    default_setup_recipe = saved_setup_recipes[0]
+                                if default_setup_recipe:
+                                    self.state.active_setup_recipe = default_setup_recipe
+                                recipe_items = saved_setup_recipes if saved_setup_recipes else [""]
+
+                                dpg.add_combo(
+                                    recipe_items,
+                                    default_value=default_setup_recipe if saved_setup_recipes else "",
+                                    label="Setup Recipe",
+                                    callback=self._load_setup_recipe,
+                                    width=compact_combo_w,
+                                    tag="ui_setup_recipe_combo",
+                                )
+                                dpg.add_input_text(
+                                    default_value=str(getattr(self.state, "setup_recipe_name", "default_setup_recipe")),
+                                    width=compact_combo_w,
+                                    callback=self._set_var,
+                                    user_data="setup_recipe_name",
+                                    tag="ui_setup_recipe_name",
+                                )
+                                with dpg.group(horizontal=True):
+                                    dpg.add_button(label="Save", callback=self._save_setup_recipe, width=icon_btn_w)
+                                    dpg.add_button(label="Load", callback=self._load_setup_recipe, width=icon_btn_w)
+                                    dpg.add_button(label="Delete", callback=self._delete_setup_recipe, width=icon_btn_w)
+
+                                dpg.add_slider_float(
+                                    label="Gravity Scale",
+                                    default_value=float(getattr(self.state, "gravity_scale", 1.0)),
+                                    min_value=0.10,
+                                    max_value=2.00,
+                                    format="%.2fx",
+                                    callback=self._set_var,
+                                    user_data="gravity_scale",
+                                    width=compact_slider_w,
+                                    tag="ui_gravity_scale",
+                                )
+                                dpg.add_button(label="Reset Gravity", callback=self._reset_gravity_scale, width=compact_action_btn_w)
+
+                            with dpg.collapsing_header(label="Sensor Models", default_open=False, tag="ui_sensor_models_section"):
+                                dpg.add_text(
+                                    "No MuJoCo sensors found for this XML.",
+                                    color=(150, 150, 150, 255),
+                                    tag=self.sensor_empty_text_tag,
+                                )
+                                dpg.add_group(tag=self.sensor_control_group_tag)
+
+                        with dpg.tab_bar(tag="ui_controller_tab_bar"):
+                            with dpg.tab(label="Controller", tag="ui_controller_tab"):
+                                with dpg.collapsing_header(label="Controller Mode", default_open=True):
+                                    dpg.add_combo(["Force", "Position"], default_value=self.state.control_mode, label="Control Mode",
+                                                  callback=self._set_var, user_data="control_mode", width=compact_combo_w, tag="ui_control_mode")
+                                    dpg.add_combo(["Closed-loop", "Open-loop"], default_value=str(getattr(self.state, "force_command_mode", "Closed-loop") or "Closed-loop"), label="Force Command",
+                                                  callback=self._set_var, user_data="force_command_mode", width=compact_combo_w, tag="ui_force_command_mode")
+                                    dpg.add_combo(["PID", "MPC"], default_value=self.state.controller_type, label="Controller Type",
+                                                  callback=self._set_var, user_data="controller_type", width=compact_combo_w, tag="ui_controller_type")
+
+                                with dpg.collapsing_header(label="Main Commands", default_open=True):
+                                    dpg.add_slider_float(
+                                        label="Force Target",
+                                        default_value=self.state.target_force,
+                                        min_value=-5.0,
+                                        max_value=5.0,
+                                        format="%.2f N",
+                                        callback=self._set_var,
+                                        user_data="target_force",
+                                        width=compact_slider_w,
+                                        tag="ui_target_force",
+                                    )
+                                    dpg.add_slider_float(
+                                        label="Finger Target",
+                                        default_value=float(getattr(self.state, "position_target", 0.0)),
+                                        min_value=-1.0,
+                                        max_value=1.0,
+                                        format="%.4f",
+                                        callback=self._set_var,
+                                        user_data="position_target",
+                                        width=compact_slider_w,
+                                        tag="ui_position_target",
+                                    )
+                                    dpg.add_slider_float(
+                                        label="Lift Target",
+                                        default_value=float(getattr(self.state, "lift_target", 0.0)),
+                                        min_value=float(getattr(self.state, "lift_target_min", -0.15)),
+                                        max_value=float(getattr(self.state, "lift_target_max", 0.10)),
+                                        format="%.4f m",
+                                        callback=self._set_lift_slider,
+                                        width=compact_slider_w,
+                                        tag="ui_lift_target",
+                                    )
+                                    with dpg.group(horizontal=True):
+                                        dpg.add_button(label="Reset", callback=self._trigger_reset_controls, width=198)
+
+                                with dpg.collapsing_header(label="Additional Actuators", default_open=False, tag="ui_xml_control_section"):
+                                    dpg.add_text("No additional actuator controls for this XML.", tag="ui_xml_control_empty")
+                                    dpg.add_group(tag=self.xml_control_group_tag)
+
+                                with dpg.collapsing_header(label="PID Gains", default_open=False, tag="ui_pid_group"):
+                                    dpg.add_slider_float(label="Kp", default_value=self.state.pid_kp,
+                                                         min_value=self.state.pid_kp_min, max_value=self.state.pid_kp_max,
+                                                         format="%.5f", callback=self._set_var, user_data="pid_kp", width=compact_slider_w, tag="ui_pid_kp")
+                                    dpg.add_slider_float(label="Ki", default_value=self.state.pid_ki,
+                                                         min_value=self.state.pid_ki_min, max_value=self.state.pid_ki_max,
+                                                         format="%.6f", callback=self._set_var, user_data="pid_ki", width=compact_slider_w, tag="ui_pid_ki")
+                                    dpg.add_slider_float(label="Kd", default_value=self.state.pid_kd,
+                                                         min_value=self.state.pid_kd_min, max_value=self.state.pid_kd_max,
+                                                         format="%.6f", callback=self._set_var, user_data="pid_kd", width=compact_slider_w, tag="ui_pid_kd")
+                                    dpg.add_button(label="Reset", callback=self._reset_controller, width=compact_action_btn_w)
+
+                                with dpg.collapsing_header(label="MPC Params", default_open=False, tag="ui_mpc_group"):
+                                    dpg.add_slider_float(label="Tracking Cost (Q)", default_value=100.0, min_value=1.0, max_value=1000.0,
+                                                         format="%.1f", callback=self._set_var, user_data="mpc_q", width=compact_slider_w, tag="ui_mpc_q")
+                                    dpg.add_slider_float(label="Slew Cost (R)", default_value=1.0, min_value=0.1, max_value=100.0,
+                                                         format="%.1f", callback=self._set_var, user_data="mpc_r", width=compact_slider_w, tag="ui_mpc_r")
+                                    dpg.add_slider_float(label="Observer L_f", default_value=0.3, min_value=0.0, max_value=1.0,
+                                                         format="%.2f", callback=self._set_var, user_data="mpc_lf", width=compact_slider_w, tag="ui_mpc_lf")
+                                    dpg.add_slider_float(label="Observer L_d", default_value=0.2, min_value=0.0, max_value=1.0,
+                                                         format="%.2f", callback=self._set_var, user_data="mpc_ld", width=compact_slider_w, tag="ui_mpc_ld")
+                                    dpg.add_slider_int(label="Horizon (N)", default_value=4, min_value=2, max_value=12,
+                                                       callback=self._set_var, user_data="mpc_horizon", width=compact_slider_w, tag="ui_mpc_horizon")
+                                    dpg.add_button(label="Reset", callback=self._reset_controller, width=compact_action_btn_w)
+
+                                with dpg.collapsing_header(label="Release Smoothing", default_open=False, tag="ui_release_smoothing_group"):
+                                    dpg.add_slider_float(
+                                        label="Hysteresis",
+                                        default_value=float(getattr(self.state, "release_contact_hysteresis", 0.02)),
+                                        min_value=0.0,
+                                        max_value=0.2,
+                                        format="%.3f N",
+                                        callback=self._set_var,
+                                        user_data="release_contact_hysteresis",
+                                        width=compact_slider_w,
+                                        tag="ui_release_contact_hysteresis",
+                                    )
+                                    dpg.add_slider_float(
+                                        label="Ramp Time",
+                                        default_value=float(getattr(self.state, "release_transition_ramp_time", 0.15)),
+                                        min_value=0.0,
+                                        max_value=0.6,
+                                        format="%.3f s",
+                                        callback=self._set_var,
+                                        user_data="release_transition_ramp_time",
+                                        width=compact_slider_w,
+                                        tag="ui_release_transition_ramp_time",
+                                    )
+
+                                saved_configs = self.state.get_saved_configs()
+                                if not saved_configs:
+                                    saved_configs = ["default_config"]
+                                selected_profile = self.state.active_profile if self.state.active_profile in saved_configs else saved_configs[0]
+
+                                with dpg.collapsing_header(label="Profile I/O", default_open=False):
+                                    dpg.add_combo(saved_configs, default_value=selected_profile, label="Load Profile",
+                                                  callback=self._load_controller, width=compact_combo_w, tag="ui_config_combo")
+                                    dpg.add_input_text(default_value=self.state.save_name, width=compact_combo_w,
+                                                       callback=self._set_var, user_data="save_name", tag="ui_save_name")
+                                    with dpg.group(horizontal=True):
+                                        dpg.add_button(label="Save", callback=self._save_controller, width=icon_btn_w)
+                                        dpg.add_button(label="Load", callback=self._load_selected_controller, width=icon_btn_w)
+                                        dpg.add_button(label="Delete", callback=self._delete_controller, width=icon_btn_w)
+
+                        with dpg.collapsing_header(label="Advanced", default_open=False):
+                            with dpg.tree_node(label="Sensor Sign", default_open=False):
+                                dpg.add_combo(["raw", "normalized"], default_value=str(getattr(self.state, "sensor_sign_mode", "raw") or "raw"), label="Mode",
+                                              callback=self._set_var, user_data="sensor_sign_mode", width=compact_combo_w, tag="ui_sensor_sign_mode")
+
+                            with dpg.tree_node(label="Topology Model", default_open=False):
+                                with dpg.tree_node(label="Joint Distribution", default_open=False):
+                                    dpg.add_slider_float(label="Proximal Weight", default_value=0.6, min_value=0.0, max_value=1.0,
+                                                         format="%.2f", callback=self._set_var, user_data="topology_prox_weight", width=compact_slider_w, tag="ui_topology_prox")
+                                    dpg.add_slider_float(label="Distal Weight", default_value=0.4, min_value=0.0, max_value=1.0,
+                                                         format="%.2f", callback=self._set_var, user_data="topology_dist_weight", width=compact_slider_w, tag="ui_topology_dist")
+
+                                with dpg.tree_node(label="Finger Coupling", default_open=False):
+                                    dpg.add_slider_float(label="Balance Gain", default_value=0.15, min_value=0.0, max_value=1.0,
+                                                         format="%.2f", callback=self._set_var, user_data="topology_balance_gain", width=compact_slider_w, tag="ui_topology_bal")
+                                    dpg.add_slider_float(label="Cross Coupling", default_value=0.10, min_value=0.0, max_value=1.0,
+                                                         format="%.2f", callback=self._set_var, user_data="topology_cross_coupling", width=compact_slider_w, tag="ui_topology_cross")
+
+                            with dpg.tree_node(label="Visualization", default_open=False):
+                                with dpg.tree_node(label="Camera", default_open=False):
+                                    dpg.add_combo(["auto", "free", "fixed"], default_value=self.state.camera_mode, label="Mode",
+                                                  callback=self._set_var, user_data="camera_mode", width=compact_combo_w, tag="ui_camera_mode")
+                                    dpg.add_slider_int(label="Fixed Camera ID", default_value=self.state.camera_id, min_value=0, max_value=32,
+                                                       callback=self._set_var, user_data="camera_id", width=compact_slider_w)
+
+                                    with dpg.tree_node(label="Pose", default_open=False):
+                                        dpg.add_slider_float(label="Azimuth", default_value=self.state.camera_azimuth, min_value=-180.0, max_value=180.0,
+                                                             callback=self._set_var, user_data="camera_azimuth", width=compact_slider_w, tag="ui_camera_azimuth")
+                                        dpg.add_slider_float(label="Elevation", default_value=self.state.camera_elevation, min_value=-89.0, max_value=89.0,
+                                                             callback=self._set_var, user_data="camera_elevation", width=compact_slider_w, tag="ui_camera_elevation")
+                                        dpg.add_slider_float(label="Distance", default_value=self.state.camera_distance, min_value=0.05, max_value=3.0,
+                                                             callback=self._set_var, user_data="camera_distance", width=compact_slider_w, tag="ui_camera_distance")
+
+                                    with dpg.tree_node(label="LookAt", default_open=False):
+                                        dpg.add_slider_float(label="LookAt X", default_value=self.state.camera_lookat_x, min_value=-1.0, max_value=1.0,
+                                                             callback=self._set_var, user_data="camera_lookat_x", width=compact_slider_w, tag="ui_camera_lookat_x")
+                                        dpg.add_slider_float(label="LookAt Y", default_value=self.state.camera_lookat_y, min_value=-1.0, max_value=1.0,
+                                                             callback=self._set_var, user_data="camera_lookat_y", width=compact_slider_w, tag="ui_camera_lookat_y")
+                                        dpg.add_slider_float(label="LookAt Z", default_value=self.state.camera_lookat_z, min_value=-1.0, max_value=1.0,
+                                                             callback=self._set_var, user_data="camera_lookat_z", width=compact_slider_w, tag="ui_camera_lookat_z")
+
+                                with dpg.tree_node(label="Plot Channels", default_open=False):
+                                    with dpg.group(horizontal=True):
+                                        dpg.add_button(label="Show all", callback=self._preset_torque_all, width=88)
+                                        dpg.add_button(label="Hide all", callback=self._preset_torque_none, width=88)
+                                        dpg.add_button(label="Left only", callback=self._preset_torque_left, width=88)
+                                        dpg.add_button(label="Right only", callback=self._preset_torque_right, width=88)
+                                    with dpg.child_window(height=100, autosize_x=True, border=True, horizontal_scrollbar=False):
+                                        dpg.add_group(tag=self.torque_selector_group_tag)
+
+                                with dpg.tree_node(label="Plot View", default_open=False):
+                                    dpg.add_slider_float(label="Time Window (s)", default_value=self.state.plot_time_window, tag="ui_plot_time_window",
+                                                         min_value=1.0, max_value=30.0,
+                                                         callback=self._set_var, user_data="plot_time_window", width=compact_slider_w)
+                                    dpg.add_slider_float(label="Auto Y Padding", default_value=float(getattr(self.state, "plot_auto_pad_ratio", 0.10)), tag="ui_plot_auto_pad_ratio",
+                                                         min_value=0.00, max_value=0.60,
+                                                         format="%.2f",
+                                                         callback=self._set_var, user_data="plot_auto_pad_ratio", width=compact_slider_w)
+                                    dpg.add_checkbox(label="∞ Full History", default_value=self.state.plot_full_history,
+                                                     callback=self._set_var, user_data="plot_full_history", tag="ui_plot_full_history")
+
+                                    with dpg.tree_node(label="Force Axis", default_open=False):
+                                        dpg.add_checkbox(label="Auto Y", default_value=self.state.force_auto_ylim,
+                                                         callback=self._set_var, user_data="force_auto_ylim", tag="ui_force_auto_ylim")
+                                        with dpg.group(horizontal=True):
+                                            dpg.add_input_float(label="Y Min", default_value=self.state.force_y_min,
+                                                                callback=self._set_var, user_data="force_y_min", width=150, tag="ui_force_y_min")
+                                            dpg.add_input_float(label="Y Max", default_value=self.state.force_y_max,
+                                                                callback=self._set_var, user_data="force_y_max", width=150, tag="ui_force_y_max")
+
+                                    with dpg.tree_node(label="ADC Axis", default_open=False):
+                                        dpg.add_checkbox(label="Auto Y", default_value=self.state.adc_auto_ylim,
+                                                         callback=self._set_var, user_data="adc_auto_ylim", tag="ui_adc_auto_ylim")
+                                        with dpg.group(horizontal=True):
+                                            dpg.add_input_float(label="Y Min", default_value=self.state.adc_y_min,
+                                                                callback=self._set_var, user_data="adc_y_min", width=150, tag="ui_adc_y_min")
+                                            dpg.add_input_float(label="Y Max", default_value=self.state.adc_y_max,
+                                                                callback=self._set_var, user_data="adc_y_max", width=150, tag="ui_adc_y_max")
+
+                                    with dpg.tree_node(label="Torque Axis", default_open=False):
+                                        dpg.add_checkbox(label="Auto Y", default_value=self.state.torque_auto_ylim,
+                                                         callback=self._set_var, user_data="torque_auto_ylim", tag="ui_torque_auto_ylim")
+                                        with dpg.group(horizontal=True):
+                                            dpg.add_input_float(label="Y Min", default_value=self.state.torque_y_min,
+                                                                callback=self._set_var, user_data="torque_y_min", width=150, tag="ui_torque_y_min")
+                                            dpg.add_input_float(label="Y Max", default_value=self.state.torque_y_max,
+                                                                callback=self._set_var, user_data="torque_y_max", width=150, tag="ui_torque_y_max")
+
+                                    with dpg.tree_node(label="Diag Axis", default_open=False):
+                                        dpg.add_checkbox(label="Auto Y", default_value=self.state.diag_auto_ylim,
+                                                         callback=self._set_var, user_data="diag_auto_ylim", tag="ui_diag_auto_ylim")
+                                        with dpg.group(horizontal=True):
+                                            dpg.add_input_float(label="Y Min", default_value=self.state.diag_y_min,
+                                                                callback=self._set_var, user_data="diag_y_min", width=150, tag="ui_diag_y_min")
+                                            dpg.add_input_float(label="Y Max", default_value=self.state.diag_y_max,
+                                                                callback=self._set_var, user_data="diag_y_max", width=150, tag="ui_diag_y_max")
+
+                                with dpg.tree_node(label="Plot Layout", default_open=False):
+                                    dpg.add_combo(
+                                        ["all", "control", "sensors", "force", "position", "validation"],
+                                        default_value=str(getattr(self.state, "plot_layout_preset", "all") or "all"),
+                                        label="Layout Preset",
+                                        callback=self._set_plot_layout_preset,
+                                        width=compact_combo_w,
+                                        tag="ui_plot_layout_preset",
+                                    )
+                                    with dpg.group(horizontal=True):
+                                        dpg.add_checkbox(label="Force Plot", default_value=self.state.show_force_plot,
+                                                         callback=self._toggle_plot_item, user_data="show_force_plot", tag="ui_show_force_plot")
+                                        dpg.add_checkbox(label="ADC Plot", default_value=self.state.show_adc_plot,
+                                                         callback=self._toggle_plot_item, user_data="show_adc_plot", tag="ui_show_adc_plot")
+                                    with dpg.group(horizontal=True):
+                                        dpg.add_checkbox(label="Torque Plot", default_value=self.state.show_torque_plot,
+                                                         callback=self._toggle_plot_item, user_data="show_torque_plot", tag="ui_show_torque_plot")
+                                        dpg.add_checkbox(label="Diag Plot", default_value=self.state.show_diag_plot,
+                                                         callback=self._toggle_plot_item, user_data="show_diag_plot", tag="ui_show_diag_plot")
+
+                            with dpg.tree_node(label="Debug", default_open=False):
+                                dpg.add_text("mode: -", tag="ui_dbg_mode")
+                                dpg.add_text("controller: -", tag="ui_dbg_ctrl")
+                                dpg.add_text("scenario: -", tag="ui_dbg_scenario")
+                                dpg.add_text("target/filtered/rawAgg/rawPeak: -", tag="ui_dbg_force")
+                                dpg.add_text("tactile channels/force: -", tag="ui_dbg_force_lr")
+                                dpg.add_text("grip cmd: -", tag="ui_dbg_cmd")
+                                dpg.add_text("position target: -", tag="ui_dbg_pos")
+                                dpg.add_text("active torque channels: -", tag="ui_dbg_channels")
+                                dpg.add_text("detected profile: -", tag="ui_dbg_profile")
+                                dpg.add_text("camera profile: -", tag="ui_dbg_camera")
+                                dpg.add_text("control plugin: -", tag="ui_dbg_plugin")
+                                dpg.add_text("joint offsets", color=(220, 220, 220, 255))
+                                dpg.add_text("-", tag="ui_dbg_offsets")
+
+                with dpg.child_window(border=False, autosize_x=True, height=-1, tag=self.right_panel_tag):
+                    with dpg.group(horizontal=True):
+                        with dpg.plot(label="Force Tracking", height=400, width=540, tag="plot_force_tracking", show=self.state.show_force_plot):
+                            dpg.add_plot_legend()
+                            dpg.add_plot_axis(dpg.mvXAxis, label="Time (s)", tag="x_axis_f")
+                            dpg.add_plot_axis(dpg.mvYAxis, label="Force (N)", tag="y_axis_f")
+                            dpg.set_axis_limits("y_axis_f", self.state.force_y_min, self.state.force_y_max)
+                            dpg.add_line_series([], [], label="Target", parent="y_axis_f", tag="s_target")
+                            dpg.add_line_series([], [], label="Controller Input (Filtered Aggregate)", parent="y_axis_f", tag="s_force_filt")
+                            dpg.add_line_series([], [], label="Tip Aggregate (Raw)", parent="y_axis_f", tag="s_force_raw_agg")
+                            dpg.add_line_series([], [], label="Tip Peak (Raw Max)", parent="y_axis_f", tag="s_force_raw_peak")
+                            dpg.add_line_series([], [], label="Ideal Aggregate (Raw MuJoCo)", parent="y_axis_f", tag="s_force_ideal")
+
+                        with dpg.plot(label="Raw Sensors (ADC)", height=400, width=540, tag="plot_adc", show=self.state.show_adc_plot):
+                            dpg.add_plot_legend()
+                            dpg.add_plot_axis(dpg.mvXAxis, label="Time (s)", tag="x_axis_a")
+                            dpg.add_plot_axis(dpg.mvYAxis, label="Sensor ADC", tag="y_axis_a")
+                            dpg.set_axis_limits("y_axis_a", self.state.adc_y_min, self.state.adc_y_max)
+
+                    dpg.add_spacer(height=6)
+
+                    with dpg.group(horizontal=True):
+                        with dpg.plot(label="Joint Torques", height=400, width=540, tag="plot_torque", show=self.state.show_torque_plot):
+                            dpg.add_plot_legend()
+                            dpg.add_plot_axis(dpg.mvXAxis, label="Time (s)", tag="x_axis_t")
+                            dpg.add_plot_axis(dpg.mvYAxis, label="Torque (Nm)", tag="y_axis_t")
+                            dpg.set_axis_limits("y_axis_t", self.state.torque_y_min, self.state.torque_y_max)
+
+                        with dpg.plot(label="Controller Diagnostics", height=400, width=540, tag="plot_diag", show=self.state.show_diag_plot):
+                            dpg.add_plot_legend()
+                            dpg.add_plot_axis(dpg.mvXAxis, label="Time (s)", tag="x_axis_diag")
+                            dpg.add_plot_axis(dpg.mvYAxis, label="Cmd / Error", tag="y_axis_diag")
+                            dpg.set_axis_limits("y_axis_diag", -0.7, 0.7)
+                            dpg.add_line_series([], [], label="Error", parent="y_axis_diag", tag="s_err")
+                            dpg.add_line_series([], [], label="Total Output", parent="y_axis_diag", tag="s_tot")
+                            dpg.add_line_series([], [], label="P / dU", parent="y_axis_diag", tag="s_p")
+                            dpg.add_line_series([], [], label="I / d_est", parent="y_axis_diag", tag="s_i")
+                            dpg.add_line_series([], [], label="D Component", parent="y_axis_diag", tag="s_d")
+
+    def _finalize_build(self):
+        dpg.show_viewport()
+        self._apply_responsive_layout(force=True)
+        self._refresh_xml_control_schema(self.state.xml_file, reset_values=False)
+        self._sync_sensor_config_controls(self.state.xml_file, reset_values=False)
+        self._update_pid_slider_bounds(self.state.xml_file)
+        self._refresh_setup_recipe_list()
+        self._sync_xml_secondary_controls()
+        self._set_plot_layout(str(getattr(self.state, "plot_layout_preset", "all")))
+        self._sync_controller_ui_visibility()
+
+    def build(self):
+        dpg.create_context()
+        dpg.create_viewport(title='OPT Control Tuning Dashboard', width=1600, height=900)
+        dpg.setup_dearpygui()
+        compact_slider_w = 220
+        compact_combo_w = 220
+        compact_action_btn_w = 170
+
+        self._build_global_theme()
+        self._build_texture_registry()
+        self._build_dashboard_window(compact_slider_w, compact_combo_w, compact_action_btn_w)
+        self._finalize_build()

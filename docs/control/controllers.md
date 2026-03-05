@@ -51,6 +51,6 @@ When modifying controller behavior:
 
 1. Update `src/robot_grasp/control/controllers.py`.
 2. Update `SharedState` load/save defaults for new/changed fields.
-3. Update UI controls in `src/robot_grasp/ui/ui_manager.py` if required.
+3. Update UI controls in `src/robot_grasp/ui/dashboard/` if required.
 4. Run focused tests for persistence and profile compatibility.
 5. Update this file and `../configuration/configuration.md` for schema-level changes.
