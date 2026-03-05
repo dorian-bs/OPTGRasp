@@ -494,10 +494,6 @@ class UIControlsMixin:
             value = float(np.clip(float(app_data), lo, hi))
         elif user_data == "gravity_scale":
             value = float(np.clip(float(app_data), 0.10, 2.00))
-        elif user_data == "release_contact_hysteresis":
-            value = float(np.clip(float(app_data), 0.0, 0.2))
-        elif user_data == "release_transition_ramp_time":
-            value = float(np.clip(float(app_data), 0.0, 0.6))
         elif user_data == "mpc_lf":
             value = float(np.clip(float(app_data), 0.0, 1.0))
         elif user_data == "mpc_ld":
@@ -536,7 +532,33 @@ class UIControlsMixin:
             mode_str = str(getattr(self.state, "mode", "run"))
         dpg.set_item_label("ui_btn_pause", "Pause Sim" if mode_str == "run" else "Resume Sim")
 
+    def _remove_sensor_saturation_limits(self, sender=None, app_data=None, user_data=None):
+        changed = False
+        with self.state.lock:
+            if bool(getattr(self.state, "sensor_saturation_limits_enabled", True)):
+                self.state.sensor_saturation_limits_enabled = False
+                changed = True
+
+        self._sync_sensor_saturation_button_state()
+        if changed:
+            self._request_full_env_reset(preserve_camera=True)
+
+    def _sync_sensor_saturation_button_state(self):
+        if not dpg.does_item_exist("ui_btn_remove_sensor_saturation"):
+            return
+
+        with self.state.lock:
+            enabled = bool(getattr(self.state, "sensor_saturation_limits_enabled", True))
+
+        if enabled:
+            dpg.set_item_label("ui_btn_remove_sensor_saturation", "Remove Sensor Saturation Limits")
+            dpg.configure_item("ui_btn_remove_sensor_saturation", enabled=True)
+        else:
+            dpg.set_item_label("ui_btn_remove_sensor_saturation", "Sensor Saturation Limits Removed")
+            dpg.configure_item("ui_btn_remove_sensor_saturation", enabled=False)
+
     def _trigger_reset(self):
+        self._capture_previous_run_snapshot()
         with self.state.lock:
             for deque_buf in self.state.plot_data.values():
                 deque_buf.clear()
@@ -609,8 +631,6 @@ class UIControlsMixin:
             dpg.configure_item("ui_pid_group", show=(is_closed_loop_force and controller_type == "PID"))
         if dpg.does_item_exist("ui_mpc_group"):
             dpg.configure_item("ui_mpc_group", show=(is_closed_loop_force and controller_type == "MPC"))
-        if dpg.does_item_exist("ui_release_smoothing_group"):
-            dpg.configure_item("ui_release_smoothing_group", show=is_closed_loop_force)
 
     def _capture_manual_control_snapshot(self):
         with self.state.lock:
@@ -631,8 +651,7 @@ class UIControlsMixin:
                 "mpc_horizon": int(getattr(self.state, "mpc_horizon", 4)),
                 "out_limit": float(getattr(self.state, "out_limit", 0.6)),
                 "max_vel": float(getattr(self.state, "max_vel", 2.0)),
-                "release_contact_hysteresis": float(getattr(self.state, "release_contact_hysteresis", 0.02)),
-                "release_transition_ramp_time": float(getattr(self.state, "release_transition_ramp_time", 0.15)),
+                "sensor_saturation_limits_enabled": bool(getattr(self.state, "sensor_saturation_limits_enabled", True)),
                 "topology_prox_weight": float(getattr(self.state, "topology_prox_weight", 0.4)),
                 "topology_dist_weight": float(getattr(self.state, "topology_dist_weight", 0.6)),
                 "topology_balance_gain": float(getattr(self.state, "topology_balance_gain", 0.12)),
@@ -647,7 +666,7 @@ class UIControlsMixin:
             for field in (
                 "target_force", "force_command_mode", "sensor_sign_mode", "position_target",
                 "lift_target", "pid_kp", "pid_ki", "pid_kd", "mpc_q", "mpc_r", "mpc_lf", "mpc_ld",
-                "out_limit", "max_vel", "release_contact_hysteresis", "release_transition_ramp_time",
+                "out_limit", "max_vel", "sensor_saturation_limits_enabled",
                 "topology_prox_weight", "topology_dist_weight",
                 "topology_balance_gain", "topology_cross_coupling",
             ):
@@ -695,8 +714,6 @@ class UIControlsMixin:
                 "ui_mpc_lf": self.state.mpc_lf,
                 "ui_mpc_ld": self.state.mpc_ld,
                 "ui_mpc_ld_exact": self.state.mpc_ld,
-                "ui_release_contact_hysteresis": float(getattr(self.state, "release_contact_hysteresis", 0.02)),
-                "ui_release_transition_ramp_time": float(getattr(self.state, "release_transition_ramp_time", 0.15)),
                 "ui_topology_prox": self.state.topology_prox_weight,
                 "ui_topology_dist": self.state.topology_dist_weight,
                 "ui_topology_bal": self.state.topology_balance_gain,
@@ -737,3 +754,10 @@ class UIControlsMixin:
         self._sync_xml_secondary_controls()
         self._sync_sensor_config_controls(self.state.xml_file, reset_values=False)
         self._update_pid_slider_bounds(self.state.xml_file)
+        self._sync_sensor_saturation_button_state()
+        if dpg.does_item_exist("ui_plot_prev_run_overlay"):
+            self._suppress_prev_overlay_callback = True
+            try:
+                dpg.set_value("ui_plot_prev_run_overlay", bool(getattr(self, "show_previous_run_overlay", False)))
+            finally:
+                self._suppress_prev_overlay_callback = False

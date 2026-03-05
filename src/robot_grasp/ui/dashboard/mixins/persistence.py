@@ -25,6 +25,7 @@ class UIPersistenceMixin:
                     },
                     "sensor_models": {
                         "overrides": dict(getattr(self.state, "sensor_model_overrides", {}) or {}),
+                        "saturation_limits_enabled": bool(getattr(self.state, "sensor_saturation_limits_enabled", True)),
                     },
                     "camera_defaults": {
                         "azimuth": float(getattr(self.state, "camera_azimuth", -90.0)),
@@ -117,7 +118,9 @@ class UIPersistenceMixin:
                 }
         with self.state.lock:
             self.state.sensor_model_overrides = parsed_sensor_overrides
+            self.state.sensor_saturation_limits_enabled = bool(sensor_piece.get("saturation_limits_enabled", True))
         self._sync_sensor_config_controls(self.state.xml_file, reset_values=False)
+        self._sync_sensor_saturation_button_state()
 
         if camera_piece:
             self._apply_default_camera_config(camera_piece)
@@ -299,8 +302,6 @@ class UIPersistenceMixin:
             mpc_lf_default = _snapshot_float("mpc_lf", 0.3)
             mpc_ld_default = _snapshot_float("mpc_ld", 0.1)
             mpc_horizon_default = _snapshot_int("mpc_horizon", 4)
-            release_hysteresis_default = _snapshot_float("release_contact_hysteresis", 0.02)
-            release_ramp_default = _snapshot_float("release_transition_ramp_time", 0.15)
 
             self.state.pid_kp = float(np.clip(pid_kp_default, float(getattr(self.state, "pid_kp_min", 0.0)), float(getattr(self.state, "pid_kp_max", 0.5))))
             self.state.pid_ki = float(np.clip(pid_ki_default, float(getattr(self.state, "pid_ki_min", 0.0)), float(getattr(self.state, "pid_ki_max", 0.2))))
@@ -310,8 +311,6 @@ class UIPersistenceMixin:
             self.state.mpc_lf = float(np.clip(mpc_lf_default, 0.0, 1.0))
             self.state.mpc_ld = float(np.clip(mpc_ld_default, 0.0, 0.2))
             self.state.mpc_horizon = int(np.clip(mpc_horizon_default, 2, 12))
-            self.state.release_contact_hysteresis = float(np.clip(release_hysteresis_default, 0.0, 0.2))
-            self.state.release_transition_ramp_time = float(np.clip(release_ramp_default, 0.0, 0.6))
 
             startup_controller_type = ""
             if isinstance(snapshot, dict):

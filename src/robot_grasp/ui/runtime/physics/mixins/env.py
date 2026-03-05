@@ -31,6 +31,7 @@ class PhysicsThreadEnvMixin:
         self.sensor_layout = infer_sensor_layout(xml_rel_path, sorted(available_sensors))
         with self.state.lock:
             sensor_overrides = dict(getattr(self.state, "sensor_model_overrides", {}) or {})
+            saturation_limits_enabled = bool(getattr(self.state, "sensor_saturation_limits_enabled", True))
 
         active_config = {k: v for k, v in self.test_config.items() if k in available_sensors}
 
@@ -71,7 +72,7 @@ class PhysicsThreadEnvMixin:
             }
 
         self.active_sensor_names = list(active_config.keys())
-        return has_include, active_config
+        return has_include, active_config, saturation_limits_enabled
 
     def _apply_sensor_state_buffers(self, active_config):
         tactile_tokens = self._plugin_tactile_tokens()
@@ -119,7 +120,7 @@ class PhysicsThreadEnvMixin:
                 self.state.force_y_min, self.state.force_y_max = force_bounds
             self.state.debug_info = {}
 
-    def _create_env_instance(self, has_include, active_config, xml_path, gravity_scale=1.0):
+    def _create_env_instance(self, has_include, active_config, xml_path, gravity_scale=1.0, sensor_saturation_limits_enabled=True):
         xml_string = build_active_xml(
             xml_path,
             self.active_sensor_names,
@@ -128,9 +129,18 @@ class PhysicsThreadEnvMixin:
             fingertip_solimp="0.95 0.99 0.001 0.5 2"
         )
         if has_include:
-            self.env = PinchTaskEnv(xml_string, active_config, xml_path=xml_path)
+            self.env = PinchTaskEnv(
+                xml_string,
+                active_config,
+                xml_path=xml_path,
+                sensor_saturation_limits_enabled=sensor_saturation_limits_enabled,
+            )
         else:
-            self.env = PinchTaskEnv(xml_string, active_config)
+            self.env = PinchTaskEnv(
+                xml_string,
+                active_config,
+                sensor_saturation_limits_enabled=sensor_saturation_limits_enabled,
+            )
 
     def _refresh_sensor_signs(self, xml_rel_path):
         self.gripper_force_sign = float(infer_gripper_force_sign(xml_rel_path))

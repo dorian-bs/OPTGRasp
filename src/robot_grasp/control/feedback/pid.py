@@ -59,8 +59,6 @@ class PIDController:
         self.release_target_threshold = -1e-6
         self.release_contact_threshold = 0.10
         self.release_contact_velocity_scale = 0.35
-        self.release_contact_hysteresis = 0.02
-        self.release_transition_ramp_time = 0.15
         self.release_hold_nonnegative = True
         self.release_full_scale_force = 2.0
         self.release_base_open = 0.20
@@ -78,8 +76,6 @@ class PIDController:
         cfg.release_target_threshold = float(self.release_target_threshold)
         cfg.release_contact_threshold = float(self.release_contact_threshold)
         cfg.release_contact_velocity_scale = float(self.release_contact_velocity_scale)
-        cfg.release_contact_hysteresis = float(self.release_contact_hysteresis)
-        cfg.release_transition_ramp_time = float(self.release_transition_ramp_time)
         cfg.release_hold_nonnegative = bool(self.release_hold_nonnegative)
         cfg.release_full_scale_force = float(self.release_full_scale_force)
         cfg.release_base_open = float(self.release_base_open)

@@ -476,8 +476,15 @@ class PhysicsThread(PhysicsThreadEnvMixin, PhysicsThreadSensorMixin, PhysicsThre
     def _apply_sensor_state_buffers(self, active_config):
         return PhysicsThreadEnvMixin._apply_sensor_state_buffers(self, active_config)
 
-    def _create_env_instance(self, has_include, active_config, xml_path, gravity_scale=1.0):
-        return PhysicsThreadEnvMixin._create_env_instance(self, has_include, active_config, xml_path, gravity_scale=gravity_scale)
+    def _create_env_instance(self, has_include, active_config, xml_path, gravity_scale=1.0, sensor_saturation_limits_enabled=True):
+        return PhysicsThreadEnvMixin._create_env_instance(
+            self,
+            has_include,
+            active_config,
+            xml_path,
+            gravity_scale=gravity_scale,
+            sensor_saturation_limits_enabled=sensor_saturation_limits_enabled,
+        )
 
     def _refresh_sensor_signs(self, xml_rel_path):
         return PhysicsThreadEnvMixin._refresh_sensor_signs(self, xml_rel_path)
@@ -534,9 +541,15 @@ class PhysicsThread(PhysicsThreadEnvMixin, PhysicsThreadSensorMixin, PhysicsThre
             f"profile_match={self.plugin_info.get('plugin_profile_match')}"
         )
         xml_path = f'{ASSETS_DIR}/{xml_rel_path}'
-        has_include, active_config = self._build_active_sensor_config(xml_rel_path, xml_path)
+        has_include, active_config, sensor_saturation_limits_enabled = self._build_active_sensor_config(xml_rel_path, xml_path)
         self._apply_sensor_state_buffers(active_config)
-        self._create_env_instance(has_include, active_config, xml_path, gravity_scale=gravity_scale)
+        self._create_env_instance(
+            has_include,
+            active_config,
+            xml_path,
+            gravity_scale=gravity_scale,
+            sensor_saturation_limits_enabled=sensor_saturation_limits_enabled,
+        )
         self._refresh_sensor_signs(xml_rel_path)
         self._init_renderer(render_w, render_h)
         self._post_env_reset_updates(xml_rel_path, scenario_id)
@@ -569,8 +582,6 @@ class PhysicsThread(PhysicsThreadEnvMixin, PhysicsThreadSensorMixin, PhysicsThre
             self.state.mpc_lf = lf
             self.state.mpc_ld = ld
             target = self.state.target_force
-            release_hysteresis = float(getattr(self.state, "release_contact_hysteresis", 0.02))
-            release_ramp_time = float(getattr(self.state, "release_transition_ramp_time", 0.15))
             
         if t_type == "PID":
             self.ctrl = PIDController(kp, ki, kd, target, limit, m_vel)
@@ -579,8 +590,6 @@ class PhysicsThread(PhysicsThreadEnvMixin, PhysicsThreadSensorMixin, PhysicsThre
             self.ctrl.Q, self.ctrl.R = q, r
             self.ctrl.L_f, self.ctrl.L_d = lf, ld
 
-        self.ctrl.release_contact_hysteresis = float(np.clip(release_hysteresis, 0.0, 0.2))
-        self.ctrl.release_transition_ramp_time = float(np.clip(release_ramp_time, 0.0, 0.6))
         self._direct_open_loop_output = 0.0
         self._direct_open_loop_target_met = False
         self._direct_open_loop_feedback_force = 0.0
@@ -608,8 +617,6 @@ class PhysicsThread(PhysicsThreadEnvMixin, PhysicsThreadSensorMixin, PhysicsThre
             cross_gain = float(getattr(self.state, "topology_cross_coupling", 0.10))
             self.ctrl.output_limit = self.state.out_limit
             self.ctrl.max_velocity = self.state.max_vel
-            self.ctrl.release_contact_hysteresis = float(np.clip(getattr(self.state, "release_contact_hysteresis", 0.02), 0.0, 0.2))
-            self.ctrl.release_transition_ramp_time = float(np.clip(getattr(self.state, "release_transition_ramp_time", 0.15), 0.0, 0.6))
             if ctrl_type == "PID":
                 self.ctrl.kp = self.state.pid_kp
                 self.ctrl.ki = self.state.pid_ki

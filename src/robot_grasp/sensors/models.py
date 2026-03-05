@@ -28,7 +28,7 @@ class ModeledDataSensor(BaseSensor):
     Sim2Real Sensor model utilizing empirical MATLAB datasets.
     Supports Polynomial, Spline, Linear, and Isotonic Regression.
     """
-    def __init__(self, mat_file_path, channel_idx=0, poly_degree=3, noise=False, method='isotonic', clean_data=True):
+    def __init__(self, mat_file_path, channel_idx=0, poly_degree=3, noise=False, method='isotonic', clean_data=True, saturate_limits=True):
         """
         Args:
             mat_file_path (str): Path to empirical .mat data.
@@ -40,6 +40,7 @@ class ModeledDataSensor(BaseSensor):
         """
         self.method = method
         self.noise_enabled = noise
+        self.saturate_limits = bool(saturate_limits)
         self.force_deadzone = 0.02
 
         # 1. Load MATLAB data
@@ -126,12 +127,38 @@ class ModeledDataSensor(BaseSensor):
         # ---------------------------------------------------------
         if self.method == 'isotonic':
             # Isotonic Regression: Forces the curve to be strictly increasing.
-            # out_of_bounds='clip' handles MuJoCo pushing harder than the training data.
-            iso_reg = IsotonicRegression(out_of_bounds='clip')
+            out_of_bounds = 'clip' if self.saturate_limits else 'nan'
+            iso_reg = IsotonicRegression(out_of_bounds=out_of_bounds)
             iso_reg.fit(forces_sorted, measurements_sorted)
-            
-            # Isotonic predict method acts as our transfer function
-            self.transfer_function = iso_reg.predict
+
+            if self.saturate_limits:
+                self.transfer_function = iso_reg.predict
+            else:
+                x_thr = np.asarray(getattr(iso_reg, "X_thresholds_", []), dtype=np.float64)
+                y_thr = np.asarray(getattr(iso_reg, "y_thresholds_", []), dtype=np.float64)
+
+                def _iso_predict_extrap(values):
+                    x = np.asarray(values, dtype=np.float64)
+                    if x_thr.size < 2 or y_thr.size < 2:
+                        return iso_reg.predict(x)
+
+                    y = np.interp(x, x_thr, y_thr)
+
+                    left_mask = x < float(x_thr[0])
+                    if np.any(left_mask):
+                        left_den = float(x_thr[1] - x_thr[0])
+                        left_slope = 0.0 if abs(left_den) <= 1e-12 else float((y_thr[1] - y_thr[0]) / left_den)
+                        y[left_mask] = float(y_thr[0]) + (x[left_mask] - float(x_thr[0])) * left_slope
+
+                    right_mask = x > float(x_thr[-1])
+                    if np.any(right_mask):
+                        right_den = float(x_thr[-1] - x_thr[-2])
+                        right_slope = 0.0 if abs(right_den) <= 1e-12 else float((y_thr[-1] - y_thr[-2]) / right_den)
+                        y[right_mask] = float(y_thr[-1]) + (x[right_mask] - float(x_thr[-1])) * right_slope
+
+                    return y
+
+                self.transfer_function = _iso_predict_extrap
             
         elif self.method == 'poly':
             with warnings.catch_warnings():
@@ -172,9 +199,11 @@ class ModeledDataSensor(BaseSensor):
         forces_unique_inv = forces_sorted_inv[unique_inv_indices]
         
         self.inverse_transfer_function = interp1d(
-            meas_unique_inv, forces_unique_inv, 
-            kind='linear', bounds_error=False, 
-            fill_value=(forces_unique_inv[0], forces_unique_inv[-1])
+            meas_unique_inv,
+            forces_unique_inv,
+            kind='linear',
+            bounds_error=False,
+            fill_value=(forces_unique_inv[0], forces_unique_inv[-1]) if self.saturate_limits else 'extrapolate',
         )
 
         # ---------------------------------------------------------
@@ -188,7 +217,10 @@ class ModeledDataSensor(BaseSensor):
         except Exception:
             zero_adc = float(self.min_val)
 
-        self.zero_adc = float(np.clip(zero_adc, self.min_val, self.max_val))
+        if self.saturate_limits:
+            self.zero_adc = float(np.clip(zero_adc, self.min_val, self.max_val))
+        else:
+            self.zero_adc = float(zero_adc)
 
         try:
             baseline_force = float(self.inverse_transfer_function(self.zero_adc))
@@ -202,8 +234,9 @@ class ModeledDataSensor(BaseSensor):
         
         if self.noise_enabled:
             reading += np.random.normal(0, self.noise_std, size=reading.shape)
-            
-        reading = np.clip(reading, self.min_val, self.max_val)
+
+        if self.saturate_limits:
+            reading = np.clip(reading, self.min_val, self.max_val)
         return reading[0] if len(reading) == 1 else reading
     
     def infer_force(self, reading):

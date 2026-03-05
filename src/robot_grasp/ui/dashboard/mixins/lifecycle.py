@@ -57,6 +57,7 @@ class UILifecycleMixin:
             self.state.reset_flag = True
 
     def _request_full_env_reset(self, preserve_camera=True):
+        self._capture_previous_run_snapshot()
         with self.state.lock:
             for deque_buf in self.state.plot_data.values():
                 deque_buf.clear()

@@ -182,8 +182,27 @@ class UILayoutMixin:
                                     tag="ui_gravity_scale",
                                 )
                                 dpg.add_button(label="Reset Gravity", callback=self._reset_gravity_scale, width=compact_action_btn_w)
+                                dpg.add_checkbox(
+                                    label="Full History",
+                                    default_value=bool(getattr(self.state, "plot_full_history", False)),
+                                    callback=self._set_var,
+                                    user_data="plot_full_history",
+                                    tag="ui_plot_full_history",
+                                )
+                                dpg.add_checkbox(
+                                    label="Show Previous Run on Plots",
+                                    default_value=bool(getattr(self, "show_previous_run_overlay", False)),
+                                    callback=self._toggle_previous_run_overlay,
+                                    tag="ui_plot_prev_run_overlay",
+                                )
 
                             with dpg.collapsing_header(label="Sensor Models", default_open=False, tag="ui_sensor_models_section"):
+                                dpg.add_button(
+                                    label="Remove Sensor Saturation Limits",
+                                    callback=self._remove_sensor_saturation_limits,
+                                    width=compact_action_btn_w,
+                                    tag="ui_btn_remove_sensor_saturation",
+                                )
                                 dpg.add_text(
                                     "No MuJoCo sensors found for this XML.",
                                     color=(150, 150, 150, 255),
@@ -269,30 +288,6 @@ class UILayoutMixin:
                                                        callback=self._set_var, user_data="mpc_horizon", width=compact_slider_w, tag="ui_mpc_horizon")
                                     dpg.add_button(label="Reset", callback=self._reset_controller, width=compact_action_btn_w)
 
-                                with dpg.collapsing_header(label="Release Smoothing", default_open=False, tag="ui_release_smoothing_group"):
-                                    dpg.add_slider_float(
-                                        label="Hysteresis",
-                                        default_value=float(getattr(self.state, "release_contact_hysteresis", 0.02)),
-                                        min_value=0.0,
-                                        max_value=0.2,
-                                        format="%.3f N",
-                                        callback=self._set_var,
-                                        user_data="release_contact_hysteresis",
-                                        width=compact_slider_w,
-                                        tag="ui_release_contact_hysteresis",
-                                    )
-                                    dpg.add_slider_float(
-                                        label="Ramp Time",
-                                        default_value=float(getattr(self.state, "release_transition_ramp_time", 0.15)),
-                                        min_value=0.0,
-                                        max_value=0.6,
-                                        format="%.3f s",
-                                        callback=self._set_var,
-                                        user_data="release_transition_ramp_time",
-                                        width=compact_slider_w,
-                                        tag="ui_release_transition_ramp_time",
-                                    )
-
                                 saved_configs = self.state.get_saved_configs()
                                 if not saved_configs:
                                     saved_configs = ["default_config"]
@@ -366,8 +361,6 @@ class UILayoutMixin:
                                                          min_value=0.00, max_value=0.60,
                                                          format="%.2f",
                                                          callback=self._set_var, user_data="plot_auto_pad_ratio", width=compact_slider_w)
-                                    dpg.add_checkbox(label="∞ Full History", default_value=self.state.plot_full_history,
-                                                     callback=self._set_var, user_data="plot_full_history", tag="ui_plot_full_history")
 
                                     with dpg.tree_node(label="Force Axis", default_open=False):
                                         dpg.add_checkbox(label="Auto Y", default_value=self.state.force_auto_ylim,
@@ -452,12 +445,18 @@ class UILayoutMixin:
                             dpg.add_line_series([], [], label="Tip Aggregate (Raw)", parent="y_axis_f", tag="s_force_raw_agg")
                             dpg.add_line_series([], [], label="Tip Peak (Raw Max)", parent="y_axis_f", tag="s_force_raw_peak")
                             dpg.add_line_series([], [], label="Ideal Aggregate (Raw MuJoCo)", parent="y_axis_f", tag="s_force_ideal")
+                            dpg.add_line_series([], [], label="Prev Target", parent="y_axis_f", tag="s_prev_target", show=False)
+                            dpg.add_line_series([], [], label="Prev Controller Input", parent="y_axis_f", tag="s_prev_force_filt", show=False)
+                            dpg.add_line_series([], [], label="Prev Tip Aggregate", parent="y_axis_f", tag="s_prev_force_raw_agg", show=False)
+                            dpg.add_line_series([], [], label="Prev Tip Peak", parent="y_axis_f", tag="s_prev_force_raw_peak", show=False)
+                            dpg.add_line_series([], [], label="Prev Ideal Aggregate", parent="y_axis_f", tag="s_prev_force_ideal", show=False)
 
                         with dpg.plot(label="Raw Sensors (ADC)", height=400, width=540, tag="plot_adc", show=self.state.show_adc_plot):
                             dpg.add_plot_legend()
                             dpg.add_plot_axis(dpg.mvXAxis, label="Time (s)", tag="x_axis_a")
                             dpg.add_plot_axis(dpg.mvYAxis, label="Sensor ADC", tag="y_axis_a")
                             dpg.set_axis_limits("y_axis_a", self.state.adc_y_min, self.state.adc_y_max)
+                            dpg.add_line_series([], [], label="Prev Mean ADC", parent="y_axis_a", tag="s_prev_adc_mean", show=False)
 
                     dpg.add_spacer(height=6)
 
@@ -467,6 +466,7 @@ class UILayoutMixin:
                             dpg.add_plot_axis(dpg.mvXAxis, label="Time (s)", tag="x_axis_t")
                             dpg.add_plot_axis(dpg.mvYAxis, label="Torque (Nm)", tag="y_axis_t")
                             dpg.set_axis_limits("y_axis_t", self.state.torque_y_min, self.state.torque_y_max)
+                            dpg.add_line_series([], [], label="Prev Mean Torque", parent="y_axis_t", tag="s_prev_torque_mean", show=False)
 
                         with dpg.plot(label="Controller Diagnostics", height=400, width=540, tag="plot_diag", show=self.state.show_diag_plot):
                             dpg.add_plot_legend()
@@ -478,6 +478,11 @@ class UILayoutMixin:
                             dpg.add_line_series([], [], label="P / dU", parent="y_axis_diag", tag="s_p")
                             dpg.add_line_series([], [], label="I / d_est", parent="y_axis_diag", tag="s_i")
                             dpg.add_line_series([], [], label="D Component", parent="y_axis_diag", tag="s_d")
+                            dpg.add_line_series([], [], label="Prev Error", parent="y_axis_diag", tag="s_prev_err", show=False)
+                            dpg.add_line_series([], [], label="Prev Total Output", parent="y_axis_diag", tag="s_prev_tot", show=False)
+                            dpg.add_line_series([], [], label="Prev P / dU", parent="y_axis_diag", tag="s_prev_p", show=False)
+                            dpg.add_line_series([], [], label="Prev I / d_est", parent="y_axis_diag", tag="s_prev_i", show=False)
+                            dpg.add_line_series([], [], label="Prev D Component", parent="y_axis_diag", tag="s_prev_d", show=False)
 
     def _finalize_build(self):
         dpg.show_viewport()

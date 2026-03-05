@@ -1,3 +1,4 @@
+import numpy as np
 import dearpygui.dearpygui as dpg
 
 
@@ -274,11 +275,23 @@ class UIPlottingMixin:
             "s_force_raw_agg",
             "s_force_raw_peak",
             "s_force_ideal",
+            "s_prev_target",
+            "s_prev_force_filt",
+            "s_prev_force_raw_agg",
+            "s_prev_force_raw_peak",
+            "s_prev_force_ideal",
             "s_err",
             "s_tot",
             "s_p",
             "s_i",
             "s_d",
+            "s_prev_err",
+            "s_prev_tot",
+            "s_prev_p",
+            "s_prev_i",
+            "s_prev_d",
+            "s_prev_adc_mean",
+            "s_prev_torque_mean",
         ):
             if dpg.does_item_exist(tag):
                 dpg.set_value(tag, empty_xy)
@@ -295,4 +308,84 @@ class UIPlottingMixin:
             if dpg.does_item_exist(tag):
                 dpg.set_value(tag, empty_xy)
 
+        self._last_plotted_t = None
+
+    @staticmethod
+    def _mean_series_by_time(channel_data):
+        if not isinstance(channel_data, dict) or not channel_data:
+            return []
+
+        series = [list(values) for values in channel_data.values() if isinstance(values, list) and values]
+        if not series:
+            return []
+
+        n = min(len(values) for values in series)
+        if n <= 0:
+            return []
+
+        arr = np.array([values[-n:] for values in series], dtype=np.float64)
+        return list(np.mean(arr, axis=0))
+
+    def _capture_previous_run_snapshot(self):
+        with self.state.lock:
+            prev_t = list(self.state.plot_data.get("time", []))
+            if len(prev_t) < 2:
+                return
+
+            snapshot = {
+                "time": prev_t,
+                "forces": {
+                    "tgt": list(self.state.plot_data.get("target_force", [])),
+                    "filt": list(self.state.plot_data.get("force_filtered", [])),
+                    "raw_agg": list(self.state.plot_data.get("force_raw_aggregate", [])),
+                    "raw_peak": list(self.state.plot_data.get("force_raw_peak", [])),
+                    "ideal": list(self.state.plot_data.get("force_ideal", [])),
+                },
+                "diag": {
+                    "err": list(self.state.plot_data.get("ctrl_error", [])),
+                    "tot": list(self.state.plot_data.get("ctrl_total", [])),
+                    "p": list(self.state.plot_data.get("ctrl_p", [])),
+                    "i": list(self.state.plot_data.get("ctrl_i", [])),
+                    "d": list(self.state.plot_data.get("ctrl_d", [])),
+                },
+                "adc": {
+                    key: list(values)
+                    for key, values in dict(getattr(self.state, "tactile_data", {}) or {}).items()
+                },
+                "torque": {
+                    key: list(values)
+                    for key, values in dict(getattr(self.state, "torque_data", {}) or {}).items()
+                },
+            }
+
+        snapshot["adc_mean"] = self._mean_series_by_time(snapshot["adc"])
+        snapshot["torque_mean"] = self._mean_series_by_time(snapshot["torque"])
+        self.previous_run_snapshot = snapshot
+
+    def _toggle_previous_run_overlay(self, sender=None, app_data=None, user_data=None):
+        if bool(getattr(self, "_suppress_prev_overlay_callback", False)):
+            return
+
+        prev_tags = (
+            "s_prev_target",
+            "s_prev_force_filt",
+            "s_prev_force_raw_agg",
+            "s_prev_force_raw_peak",
+            "s_prev_force_ideal",
+            "s_prev_adc_mean",
+            "s_prev_torque_mean",
+            "s_prev_err",
+            "s_prev_tot",
+            "s_prev_p",
+            "s_prev_i",
+            "s_prev_d",
+        )
+        requested_show = bool(app_data) if isinstance(app_data, bool) else (not bool(getattr(self, "show_previous_run_overlay", False)))
+        has_snapshot = isinstance(self.previous_run_snapshot, dict) and len(self.previous_run_snapshot.get("time", [])) >= 2
+        self.show_previous_run_overlay = bool(requested_show)
+        if (not self.show_previous_run_overlay) or (not has_snapshot):
+            for tag in prev_tags:
+                if dpg.does_item_exist(tag):
+                    dpg.configure_item(tag, show=False)
+                    dpg.set_value(tag, [[], []])
         self._last_plotted_t = None

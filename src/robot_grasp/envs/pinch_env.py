@@ -6,7 +6,7 @@ from robot_grasp.sensors.models import IdealSensor, ModeledDataSensor
 from robot_grasp.ui.runtime.utils.sensors import resolve_sensor_model_mat_path
 
 class PinchTaskEnv:
-    def __init__(self, xml_string, sensor_config, xml_path=None):
+    def __init__(self, xml_string, sensor_config, xml_path=None, sensor_saturation_limits_enabled=True):
         """
         sensor_config is a dictionary
         Example: {"tactile_left_tip": "N1", "tactile_right_tip": "G1", "torque_left_j1": "ideal"}
@@ -21,6 +21,7 @@ class PinchTaskEnv:
         self.active_sensors = list(sensor_config.keys()) 
         
         self.sensor_processors = {}
+        self.sensor_saturation_limits_enabled = bool(sensor_saturation_limits_enabled)
         
         for s_name, config_val in sensor_config.items():
             
@@ -44,7 +45,11 @@ class PinchTaskEnv:
                 if mat_path is None or not Path(mat_path).exists():
                     raise FileNotFoundError(f"Missing data file: {mat_path}. Please add it to data/sensor_models/sensor_data/.")
                 
-                self.sensor_processors[s_name] = ModeledDataSensor(str(mat_path), channel_idx=channel)
+                self.sensor_processors[s_name] = ModeledDataSensor(
+                    str(mat_path),
+                    channel_idx=channel,
+                    saturate_limits=self.sensor_saturation_limits_enabled,
+                )
 
     def reset(self):
         mujoco.mj_resetData(self.model, self.data)

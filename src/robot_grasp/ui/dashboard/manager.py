@@ -52,6 +52,8 @@ class UIManager(
         self.sensor_row_tags = {}
         self.sensor_model_combo_tags = {}
         self.sensor_channel_input_tags = {}
+        self.previous_run_snapshot = None
+        self.show_previous_run_overlay = False
         with self.state.lock:
             self._startup_controller_profile = str(getattr(self.state, "active_profile", "default_config.json") or "default_config.json")
             startup_controller_type = str(getattr(self.state, "controller_type", "PID") or "PID")
