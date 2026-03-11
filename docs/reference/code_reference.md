@@ -135,3 +135,7 @@ This page is the concise file/class/function reference for the active architectu
 ## 9) Literature Context
 
 - Fingertip benchmarking paper digest for future LLM sessions: `docs/reference/fingertip_benchmark_paper_2025_summary.md`
+
+## 10) Implementation Context
+
+- Fingertip benchmarking code-purpose digest for future LLM sessions: `docs/reference/fingertip_benchmark_implementation_summary.md`
