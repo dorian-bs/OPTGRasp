@@ -11,6 +11,7 @@ from robot_grasp.robotics.sensing.models import (
     ElectricalPhysicsSensor,
     FingerDeformationModel,
     FingerDeformationParams,
+    IdealSensor,
     ModeledDataSensor,
 )
 
@@ -162,6 +163,19 @@ class TestSensorPhysicsModels(unittest.TestCase):
         self.assertIsInstance(sensor, ElectricalPhysicsSensor)
         self.assertEqual(str(cfg.get("model")), "A1_electrical_surface")
         self.assertTrue(bool(ctx.get("is_electrical", False)))
+
+    def test_sensor_factory_uses_ideal_fallback_for_passive_family(self):
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            sensor, cfg, ctx = build_sensor_processor(
+                sensor_name="tactile_left_tip",
+                config_value={"model": "P1_normal", "channel": 0},
+                data_dir=tmp_dir,
+                saturate_limits=False,
+            )
+
+        self.assertIsInstance(sensor, IdealSensor)
+        self.assertEqual(str(cfg.get("model")), "P1_normal")
+        self.assertTrue(bool(ctx.get("is_passive", False)))
 
     def test_electrical_sensor_response_changes_with_contact_location(self):
         geometry_xml = """<sensor_geometry id='test_asym' dof='surface' tip_radius_m='0.01' spread_sigma_m='0.0025'>

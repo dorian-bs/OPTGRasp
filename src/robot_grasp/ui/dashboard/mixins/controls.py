@@ -229,9 +229,15 @@ class UIControlsMixin:
         filtered = []
         for model_name in models:
             lname = str(model_name).lower()
+            stem = str(model_name).replace("\\", "/").split("/")[-1]
+            if stem.lower().startswith("sensor_"):
+                stem = stem[7:]
+            family = stem.split("_", 1)[0].upper()
             if lname == "ideal":
                 continue
             if ("human" in lname) or ("temp" in lname):
+                continue
+            if family in {"P1", "P2", "T1", "T2"}:
                 continue
             filtered.append(model_name)
         return ["ideal"] + filtered

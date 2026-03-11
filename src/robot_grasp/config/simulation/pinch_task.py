@@ -1,23 +1,76 @@
 """Pinch-task MuJoCo environment wrapper with configurable sensor processors."""
 
+from pathlib import Path
+import xml.etree.ElementTree as ET
+
 import mujoco
 import numpy as np
 
 from robot_grasp.config.system.paths import DATA_DIR
 from robot_grasp.robotics.sensing.factory import build_sensor_processor
 
+
+def _is_relative_path(path_value):
+    """Return True when a MuJoCo file path should be resolved against XML dir."""
+
+    text = str(path_value or "").strip()
+    if not text:
+        return False
+    if text.startswith(("http://", "https://", "package://", "file://")):
+        return False
+    return not Path(text).is_absolute()
+
+
+def _prepare_xml_string_for_loading(xml_string, xml_path=None):
+    """Resolve relative XML file references against the source XML directory."""
+
+    if not xml_string or not xml_path:
+        return xml_string
+
+    try:
+        base_dir = Path(xml_path).expanduser().resolve().parent
+    except (OSError, RuntimeError, TypeError, ValueError):
+        return xml_string
+
+    try:
+        root = ET.fromstring(xml_string)
+    except ET.ParseError:
+        return xml_string
+
+    for compiler in root.iter("compiler"):
+        for attr_name in ("meshdir", "texturedir", "assetdir"):
+            attr_value = compiler.get(attr_name)
+            if _is_relative_path(attr_value):
+                compiler.set(attr_name, str((base_dir / str(attr_value)).resolve()))
+
+    for node in root.iter():
+        file_attr = node.get("file")
+        if not _is_relative_path(file_attr):
+            continue
+
+        # Keep basename-only mesh/texture filenames intact so MuJoCo can
+        # combine them with compiler meshdir/texturedir when provided.
+        tag = str(node.tag or "").strip().lower()
+        file_text = str(file_attr).strip()
+        has_explicit_subpath = ("/" in file_text) or ("\\" in file_text)
+        if tag == "include" or has_explicit_subpath:
+            node.set("file", str((base_dir / file_text).resolve()))
+
+    return ET.tostring(root, encoding="unicode")
+
 class PinchTaskEnv:
     """Environment wrapper used by runtime and validation workflows."""
 
-    def __init__(self, xml_string, sensor_config, xml_path=None, sensor_saturation_limits_enabled=True):
+    def __init__(self, xml_string, sensor_config, xml_path=None, sensor_saturation_limits_enabled=True, load_from_path=False):
         """
         sensor_config is a dictionary
         Example: {"tactile_left_tip": "N1", "tactile_right_tip": "G1", "torque_left_j1": "ideal"}
         """
-        if xml_path:
+        if load_from_path and xml_path:
             self.model = mujoco.MjModel.from_xml_path(str(xml_path))
         else:
-            self.model = mujoco.MjModel.from_xml_string(xml_string)
+            effective_xml = _prepare_xml_string_for_loading(xml_string, xml_path=xml_path)
+            self.model = mujoco.MjModel.from_xml_string(effective_xml)
         self.data = mujoco.MjData(self.model)
         
         self.active_sensors = list(sensor_config.keys())

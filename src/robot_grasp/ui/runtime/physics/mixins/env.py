@@ -95,11 +95,13 @@ class PhysicsThreadEnvMixin:
                 active_config,
                 xml_path=xml_path,
                 sensor_saturation_limits_enabled=sensor_saturation_limits_enabled,
+                load_from_path=True,
             )
         else:
             self.env = PinchTaskEnv(
                 xml_string,
                 active_config,
+                xml_path=xml_path,
                 sensor_saturation_limits_enabled=sensor_saturation_limits_enabled,
             )
 

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import warnings
 from pathlib import Path
 from typing import Any, Mapping
 
@@ -14,6 +15,7 @@ from robot_grasp.robotics.sensing.utils import resolve_sensor_model_mat_path
 
 
 AC_SENSOR_FAMILIES = {"A1", "A2", "F1", "F2", "G1", "R1", "Q1"}
+PASSIVE_SENSOR_FAMILIES = {"P1", "P2", "T1", "T2"}
 
 
 def infer_sensor_family(model_name: str) -> str:
@@ -35,10 +37,15 @@ def infer_is_electrical_model(model_name: str) -> bool:
     return is_electrical_model_id(model_name)
 
 
+def infer_is_passive_model(model_name: str) -> bool:
+    return infer_sensor_family(model_name) in PASSIVE_SENSOR_FAMILIES
+
+
 def infer_default_sensor_context(model_name: str) -> dict[str, Any]:
     model = str(model_name or "").strip().lower()
     family = infer_sensor_family(model_name)
     is_electrical = infer_is_electrical_model(model_name)
+    is_passive = infer_is_passive_model(model_name)
 
     ctx: dict[str, Any] = {
         "temperature_c": 25.0,
@@ -46,6 +53,7 @@ def infer_default_sensor_context(model_name: str) -> dict[str, Any]:
         "benchmark_mode": "normal",
         "is_ac": (family in AC_SENSOR_FAMILIES) and not is_electrical,
         "is_electrical": is_electrical,
+        "is_passive": is_passive,
     }
 
     if model.endswith("_human"):
@@ -104,6 +112,17 @@ def build_sensor_processor(
     normalized_cfg["channel"] = channel_idx
 
     if model_name.lower() == "ideal":
+        return IdealSensor(), normalized_cfg, infer_default_sensor_context(model_name)
+
+    if infer_is_passive_model(model_name):
+        warnings.warn(
+            (
+                f"Model '{model_name}' is a passive fingertip family and has no tactile sensor channels; "
+                "using IdealSensor fallback."
+            ),
+            RuntimeWarning,
+        )
+        normalized_cfg.setdefault("processor", "ideal")
         return IdealSensor(), normalized_cfg, infer_default_sensor_context(model_name)
 
     processor_hint = str(cfg.get("processor", cfg.get("sensor_type", "auto")) or "auto").strip().lower()
