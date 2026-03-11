@@ -43,29 +43,6 @@ class UICameraMixin:
                     continue
         return False
 
-    def _on_camera_mouse_down(self, sender, app_data):
-        if not dpg.does_item_exist(self.camera_image_tag):
-            return
-        if not self._is_camera_hovered_or_active():
-            return
-
-        self._camera_drag_active = True
-        self._camera_last_drag_delta = (0.0, 0.0)
-        self._camera_last_mouse_pos = dpg.get_mouse_pos(local=False)
-        with self.state.lock:
-            self.state.camera_mode = "free"
-        self._sync_camera_controls()
-
-    def _on_camera_mouse_release(self, sender, app_data):
-        self._camera_drag_active = False
-        self._camera_last_drag_delta = (0.0, 0.0)
-        self._camera_last_mouse_pos = None
-        if hasattr(dpg, "mvMouseButton_Left"):
-            try:
-                dpg.reset_mouse_drag_delta(dpg.mvMouseButton_Left)
-            except Exception:
-                pass
-
     def _is_camera_hovered_or_active(self):
         target_tag = self.camera_panel_tag if dpg.does_item_exist(self.camera_panel_tag) else self.camera_image_tag
         if not dpg.does_item_exist(target_tag):
@@ -82,17 +59,6 @@ class UICameraMixin:
             x0, y0 = dpg.get_item_rect_min(target_tag)
             x1, y1 = dpg.get_item_rect_max(target_tag)
             return (x0 <= mx <= x1) and (y0 <= my <= y1)
-        except Exception:
-            return False
-
-    def _is_left_mouse_down(self):
-        button = getattr(dpg, "mvMouseButton_Left", 0)
-        try:
-            return bool(dpg.is_mouse_button_down(button))
-        except Exception:
-            pass
-        try:
-            return bool(dpg.is_mouse_button_dragging(button))
         except Exception:
             return False
 
@@ -160,29 +126,6 @@ class UICameraMixin:
             self.state.camera_mode = "free"
             self.state.camera_lookat_z = float(np.clip(self.state.camera_lookat_z - (ddy * vertical_drag_sensitivity), -2.0, 2.0))
         self._sync_camera_controls()
-
-    def _on_camera_mouse_drag(self, sender, app_data):
-        if not self._camera_drag_active:
-            return
-        if not self._is_camera_hovered_or_active():
-            return
-
-        try:
-            if hasattr(dpg, "mvMouseButton_Left"):
-                drag_dx, drag_dy = dpg.get_mouse_drag_delta(dpg.mvMouseButton_Left)
-            else:
-                drag_dx, drag_dy = dpg.get_mouse_drag_delta(0)
-        except Exception:
-            return
-
-        last_dx, last_dy = self._camera_last_drag_delta
-        ddx = float(drag_dx) - float(last_dx)
-        ddy = float(drag_dy) - float(last_dy)
-        self._camera_last_drag_delta = (float(drag_dx), float(drag_dy))
-
-        if abs(ddx) < 1e-9 and abs(ddy) < 1e-9:
-            return
-        self._apply_camera_orbit_delta(ddx, ddy)
 
     def _on_camera_mouse_move(self, sender, app_data):
         self._poll_camera_orbit()

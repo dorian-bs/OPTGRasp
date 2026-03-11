@@ -16,7 +16,7 @@ import json
 import threading
 import collections
 from pathlib import Path
-from robot_grasp.core.paths import CONTROLLER_CONFIG_DIR
+from robot_grasp.config.system.paths import CONTROLLER_CONFIG_DIR
 from . import defaults as ui_defaults
 
 MAX_HISTORY = None

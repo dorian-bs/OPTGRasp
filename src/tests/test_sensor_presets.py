@@ -2,13 +2,13 @@ import unittest
 from types import SimpleNamespace
 from unittest import mock
 
-from robot_grasp.core.paths import DATA_DIR
-from robot_grasp.sensing.presets import (
+from robot_grasp.config.system.paths import DATA_DIR
+from robot_grasp.robotics.sensing.presets import (
     auto_sensor_overrides_for_xml,
     recommended_model_for_sensor,
     sensor_preset_for_model,
 )
-from robot_grasp.sensing.utils import list_sensor_model_options
+from robot_grasp.robotics.sensing.utils import list_sensor_model_options
 
 
 class TestSensorPresets(unittest.TestCase):
@@ -40,7 +40,7 @@ class TestSensorPresets(unittest.TestCase):
 
     def test_recommended_model_returns_valid_model_ids(self):
         profile = SimpleNamespace(profile_id="pincer_three_finger")
-        with mock.patch("robot_grasp.sensing.presets.resolve_robot_profile", return_value=profile):
+        with mock.patch("robot_grasp.robotics.sensing.presets.resolve_robot_profile", return_value=profile):
             left = recommended_model_for_sensor("pincer/any.xml", "tactile_left_tip", fallback_index=0, total=3)
             middle = recommended_model_for_sensor("pincer/any.xml", "tactile_middle_tip", fallback_index=1, total=3)
             right = recommended_model_for_sensor("pincer/any.xml", "tactile_right_tip", fallback_index=2, total=3)
@@ -60,8 +60,8 @@ class TestSensorPresets(unittest.TestCase):
         )
         profile = SimpleNamespace(profile_id="pincer")
 
-        with mock.patch("robot_grasp.sensing.presets.infer_sensor_layout", return_value=layout), mock.patch(
-            "robot_grasp.sensing.presets.resolve_robot_profile", return_value=profile
+        with mock.patch("robot_grasp.robotics.sensing.presets.infer_sensor_layout", return_value=layout), mock.patch(
+            "robot_grasp.robotics.sensing.presets.resolve_robot_profile", return_value=profile
         ):
             overrides = auto_sensor_overrides_for_xml(
                 xml_rel_path="pincer/pincer_hanging.xml",

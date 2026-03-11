@@ -11,9 +11,9 @@ from sklearn.model_selection import GridSearchCV
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import PolynomialFeatures
 
-from robot_grasp.analysis.plotting.sensor_validation import plot_regression_comparison
-from robot_grasp.core.paths import ASSETS_DIR, DATA_DIR, PLOTS_DIR
-from robot_grasp.sensing.models import ModeledDataSensor
+from robot_grasp.plotting.sensor_validation import plot_regression_comparison
+from robot_grasp.config.system.paths import ASSETS_DIR, DATA_DIR, PLOTS_DIR
+from robot_grasp.robotics.sensing.models import ModeledDataSensor
 
 
 def main() -> None:

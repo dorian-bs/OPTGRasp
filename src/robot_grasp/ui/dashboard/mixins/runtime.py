@@ -8,11 +8,6 @@ logger = logging.getLogger(__name__)
 
 
 class UIRuntimeMixin:
-    @staticmethod
-    def _set_series_visibility(tag, show):
-        if dpg.does_item_exist(tag):
-            dpg.configure_item(tag, show=bool(show))
-
     def _values_in_view(self, t_values, y_values, x_min, x_max):
         tx, ty = self._aligned_xy(t_values, y_values)
         if not tx:
@@ -173,7 +168,7 @@ class UIRuntimeMixin:
                         ("s_prev_force_raw_peak", list(prev_forces.get("raw_peak", []))),
                         ("s_prev_force_ideal", list(prev_forces.get("ideal", []))),
                     ):
-                        self._set_series_visibility(tag, has_prev)
+                        self._set_ui_visibility_if_exists(tag, has_prev)
                         if dpg.does_item_exist(tag):
                             dpg.set_value(tag, [prev_t, vals] if has_prev else [[], []])
 
@@ -205,7 +200,7 @@ class UIRuntimeMixin:
                         vals = tactile_data.get(channel, [])
                         tx, ty = self._aligned_xy(t_arr, vals)
                         dpg.set_value(tag, [tx, ty])
-                    self._set_series_visibility("s_prev_adc_mean", has_prev)
+                    self._set_ui_visibility_if_exists("s_prev_adc_mean", has_prev)
                     if dpg.does_item_exist("s_prev_adc_mean"):
                         dpg.set_value("s_prev_adc_mean", [prev_t, prev_adc_mean] if has_prev else [[], []])
 
@@ -240,7 +235,7 @@ class UIRuntimeMixin:
                         vals = torque_data.get(channel, [])
                         tx, ty = self._aligned_xy(t_arr, vals)
                         dpg.set_value(tag, [tx, ty])
-                    self._set_series_visibility("s_prev_torque_mean", has_prev)
+                    self._set_ui_visibility_if_exists("s_prev_torque_mean", has_prev)
                     if dpg.does_item_exist("s_prev_torque_mean"):
                         dpg.set_value("s_prev_torque_mean", [prev_t, prev_torque_mean] if has_prev else [[], []])
 
@@ -277,7 +272,7 @@ class UIRuntimeMixin:
                         ("s_prev_i", list(prev_diag.get("i", []))),
                         ("s_prev_d", list(prev_diag.get("d", []))),
                     ):
-                        self._set_series_visibility(tag, has_prev)
+                        self._set_ui_visibility_if_exists(tag, has_prev)
                         if dpg.does_item_exist(tag):
                             dpg.set_value(tag, [prev_t, vals] if has_prev else [[], []])
 

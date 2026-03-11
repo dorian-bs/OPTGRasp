@@ -1,8 +1,8 @@
 import dearpygui.dearpygui as dpg
 import numpy as np
 
-from robot_grasp.robots.profiles import default_controller_profile_for_xml
-from robot_grasp.benchmarks.scenarios import default_camera_for_xml, default_scenario_for_xml, scenario_id_to_label
+from robot_grasp.robotics.robots.profiles import default_controller_profile_for_xml
+from robot_grasp.config.scenarios import default_camera_for_xml, default_scenario_for_xml, scenario_id_to_label
 
 
 class UILifecycleMixin:
@@ -56,8 +56,10 @@ class UILifecycleMixin:
             self.state.preserve_camera_on_reset = bool(preserve_camera)
             self.state.reset_flag = True
 
-    def _request_full_env_reset(self, preserve_camera=True):
-        self._capture_previous_run_snapshot()
+    def _clear_runtime_traces(self, capture_previous_run=False):
+        if capture_previous_run:
+            self._capture_previous_run_snapshot()
+
         with self.state.lock:
             for deque_buf in self.state.plot_data.values():
                 deque_buf.clear()
@@ -67,6 +69,9 @@ class UILifecycleMixin:
             self.state.mode = "run"
 
         self._clear_plot_series()
+
+    def _request_full_env_reset(self, preserve_camera=True):
+        self._clear_runtime_traces(capture_previous_run=True)
         self._request_sim_reset(preserve_camera=preserve_camera)
         if dpg.does_item_exist("ui_btn_pause"):
             dpg.set_item_label("ui_btn_pause", "Pause Sim")

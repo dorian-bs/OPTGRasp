@@ -10,8 +10,8 @@ import os
 from robot_grasp.ui.runtime.shared import SharedState
 from robot_grasp.ui.runtime.physics import PhysicsThread
 from robot_grasp.ui.dashboard import UIManager
-from robot_grasp.control.inference.actuator_limits import infer_lift_target_bounds
-from robot_grasp.core.paths import ASSETS_DIR
+from robot_grasp.robotics.control.inference.actuator_limits import infer_lift_target_bounds
+from robot_grasp.config.system.paths import ASSETS_DIR
 
 
 def discover_xmls() -> list[str]:

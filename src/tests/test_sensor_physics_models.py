@@ -5,8 +5,8 @@ from unittest import mock
 
 import numpy as np
 
-from robot_grasp.sensing.factory import build_sensor_processor
-from robot_grasp.sensing.models import (
+from robot_grasp.robotics.sensing.factory import build_sensor_processor
+from robot_grasp.robotics.sensing.models import (
     ACModeledSensor,
     ElectricalPhysicsSensor,
     FingerDeformationModel,
@@ -53,7 +53,7 @@ class TestSensorPhysicsModels(unittest.TestCase):
             ),
         }
 
-        with mock.patch("robot_grasp.sensing.models.sio.loadmat", return_value=mat_data):
+        with mock.patch("robot_grasp.robotics.sensing.models.sio.loadmat", return_value=mat_data):
             sensor = ACModeledSensor(
                 "dummy.mat",
                 channel_idx=2,
@@ -94,8 +94,8 @@ class TestSensorPhysicsModels(unittest.TestCase):
             dummy_path = Path(tmp_dir) / "sensor_G1_normal.mat"
             dummy_path.write_bytes(b"mat")
 
-            with mock.patch("robot_grasp.sensing.factory.resolve_sensor_model_mat_path", return_value=dummy_path), mock.patch(
-                "robot_grasp.sensing.models.sio.loadmat", return_value=mat_data
+            with mock.patch("robot_grasp.robotics.sensing.factory.resolve_sensor_model_mat_path", return_value=dummy_path), mock.patch(
+                "robot_grasp.robotics.sensing.models.sio.loadmat", return_value=mat_data
             ):
                 ac_sensor, cfg, ctx = build_sensor_processor(
                     sensor_name="tactile_left_tip",
@@ -130,7 +130,7 @@ class TestSensorPhysicsModels(unittest.TestCase):
             ),
         }
 
-        with mock.patch("robot_grasp.sensing.models.sio.loadmat", return_value=mat_data):
+        with mock.patch("robot_grasp.robotics.sensing.models.sio.loadmat", return_value=mat_data):
             sensor = ACModeledSensor(
                 "dummy.mat",
                 channel_idx=0,

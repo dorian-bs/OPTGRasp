@@ -4,8 +4,8 @@ import unittest
 
 import numpy as np
 
-from robot_grasp.control.feedback.mpc import RobustGraspMPC
-from robot_grasp.control.policies.force_intent import ForceControlPhase
+from robot_grasp.robotics.control.mpc import RobustGraspMPC
+from robot_grasp.robotics.control.force_intent import ForceControlPhase
 
 
 class TestMPCBasic(unittest.TestCase):

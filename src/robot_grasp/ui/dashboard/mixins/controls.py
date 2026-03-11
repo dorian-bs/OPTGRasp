@@ -5,17 +5,17 @@ import numpy as np
 
 logger = logging.getLogger(__name__)
 
-from robot_grasp.benchmarks.scenarios import scenario_id_to_label, scenario_label_to_id
-from robot_grasp.core.paths import ASSETS_DIR, DATA_DIR
-from robot_grasp.control.inference.actuator_limits import infer_lift_target_bounds, infer_pid_gain_bounds
-from robot_grasp.control.inference.xml_controls import infer_runtime_actuator_controls
-from robot_grasp.sensing.utils import available_sensor_names_from_xml, list_sensor_model_options
-from robot_grasp.sensing.presets import auto_sensor_overrides_for_xml
+from robot_grasp.config.scenarios import scenario_id_to_label, scenario_label_to_id
+from robot_grasp.config.system.paths import ASSETS_DIR, DATA_DIR
+from robot_grasp.robotics.control.inference.actuator_limits import infer_lift_target_bounds, infer_pid_gain_bounds
+from robot_grasp.config.xml.controls import infer_runtime_actuator_controls
+from robot_grasp.robotics.sensing.utils import available_sensor_names_from_xml, list_sensor_model_options
+from robot_grasp.robotics.sensing.presets import auto_sensor_overrides_for_xml
 from robot_grasp.ui.runtime.shared import defaults as ui_defaults
 
 
 class UIControlsMixin:
-    def _set_lift_preset(self, value):
+    def _set_lift_slider(self, sender, app_data, user_data):
         lift_spec = self._find_lift_spec()
         if lift_spec is None:
             return
@@ -24,37 +24,13 @@ class UIControlsMixin:
             return
         lo = float(lift_spec.get("min_value", ui_defaults.DEFAULT_LIFT_TARGET_MIN))
         hi = float(lift_spec.get("max_value", ui_defaults.DEFAULT_LIFT_TARGET_MAX))
-        target = float(np.clip(float(value), lo, hi))
+        target = float(np.clip(float(app_data), lo, hi))
         with self.state.lock:
             self.state.lift_target = target
             values = dict(getattr(self.state, "xml_control_values", {}) or {})
             values[lift_name] = target
             self.state.xml_control_values = values
         self._set_ui_value_if_exists("ui_lift_target", target)
-
-    def _nudge_lift(self, delta):
-        lift_spec = self._find_lift_spec()
-        if lift_spec is None:
-            return
-        lift_name = str(lift_spec.get("actuator_name", "")).strip()
-        if not lift_name:
-            return
-        lo = float(lift_spec.get("min_value", ui_defaults.DEFAULT_LIFT_TARGET_MIN))
-        hi = float(lift_spec.get("max_value", ui_defaults.DEFAULT_LIFT_TARGET_MAX))
-        with self.state.lock:
-            values = dict(getattr(self.state, "xml_control_values", {}) or {})
-            curr = float(values.get(lift_name, getattr(self.state, "lift_target", 0.0)))
-            nxt = float(np.clip(curr + float(delta), lo, hi))
-            self.state.lift_target = nxt
-            values[lift_name] = nxt
-            self.state.xml_control_values = values
-        self._set_ui_value_if_exists("ui_lift_target", nxt)
-
-    def _set_lift_slider(self, sender, app_data, user_data):
-        self._set_lift_preset(float(app_data))
-
-    def _update_lift_slider_bounds(self, xml_rel_path):
-        self._refresh_xml_control_schema(xml_rel_path, reset_values=False)
 
     def _xml_control_specs(self):
         with self.state.lock:
@@ -491,12 +467,6 @@ class UIControlsMixin:
             dpg.configure_item("ui_pid_kd", min_value=float(kd_lo), max_value=float(kd_hi))
             dpg.set_value("ui_pid_kd", float(np.clip(dpg.get_value("ui_pid_kd"), kd_lo, kd_hi)))
 
-    def _preset_lift_down(self):
-        self._nudge_lift(-0.05)
-
-    def _preset_lift_up(self):
-        self._nudge_lift(0.05)
-
     def _set_var(self, sender, app_data, user_data):
         value = app_data
         if user_data == "scenario_id":
@@ -573,9 +543,6 @@ class UIControlsMixin:
         if changed:
             self._request_full_env_reset(preserve_camera=True)
 
-    def _remove_sensor_saturation_limits(self, sender=None, app_data=None, user_data=None):
-        self._set_remove_sensor_saturation_limits(sender=sender, app_data=True, user_data=user_data)
-
     def _sync_sensor_saturation_button_state(self):
         if not dpg.does_item_exist("ui_chk_remove_sensor_saturation"):
             return
@@ -586,24 +553,13 @@ class UIControlsMixin:
         dpg.set_value("ui_chk_remove_sensor_saturation", not enabled)
 
     def _trigger_reset(self):
-        self._capture_previous_run_snapshot()
-        with self.state.lock:
-            for deque_buf in self.state.plot_data.values():
-                deque_buf.clear()
-            for deque_buf in getattr(self.state, "torque_data", {}).values():
-                deque_buf.clear()
-            self.state.debug_info = {}
-
-        self._clear_plot_series()
+        self._clear_runtime_traces(capture_previous_run=True)
         self._reset_all_controls(zero_target_force=True)
         with self.state.lock:
-            self.state.mode = "run"
-            mode_str = "run"
             self.state.ui_target_force_active = False
-            self.state.preserve_camera_on_reset = True
-            self.state.reset_flag = True
+        self._request_sim_reset(preserve_camera=True)
         if dpg.does_item_exist("ui_btn_pause"):
-            dpg.set_item_label("ui_btn_pause", "Pause Sim" if mode_str == "run" else "Resume Sim")
+            dpg.set_item_label("ui_btn_pause", "Pause Sim")
 
     def _trigger_reset_controls(self, sender=None, app_data=None, user_data=None):
         self._reset_all_controls(zero_target_force=True)

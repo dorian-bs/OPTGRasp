@@ -1,7 +1,7 @@
 import dearpygui.dearpygui as dpg
 import numpy as np
 
-from robot_grasp.benchmarks.scenarios import list_scenario_labels, scenario_id_to_label
+from robot_grasp.config.scenarios import list_scenario_labels, scenario_id_to_label
 from robot_grasp.ui.runtime.shared import defaults as ui_defaults
 
 
@@ -385,10 +385,10 @@ class UILayoutMixin:
 
                                 with dpg.tree_node(label="Plot Channels", default_open=False):
                                     with dpg.group(horizontal=True):
-                                        dpg.add_button(label="Show all", callback=self._preset_torque_all, width=88)
-                                        dpg.add_button(label="Hide all", callback=self._preset_torque_none, width=88)
-                                        dpg.add_button(label="Left only", callback=self._preset_torque_left, width=88)
-                                        dpg.add_button(label="Right only", callback=self._preset_torque_right, width=88)
+                                        dpg.add_button(label="Show all", callback=self._set_torque_visibility_preset, user_data="all", width=88)
+                                        dpg.add_button(label="Hide all", callback=self._set_torque_visibility_preset, user_data="none", width=88)
+                                        dpg.add_button(label="Left only", callback=self._set_torque_visibility_preset, user_data="left", width=88)
+                                        dpg.add_button(label="Right only", callback=self._set_torque_visibility_preset, user_data="right", width=88)
                                     with dpg.child_window(height=100, autosize_x=True, border=True, horizontal_scrollbar=False):
                                         dpg.add_group(tag=self.torque_selector_group_tag)
 

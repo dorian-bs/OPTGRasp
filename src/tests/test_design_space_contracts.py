@@ -2,7 +2,7 @@
 
 import unittest
 
-from robot_grasp.design_space.contracts import (
+from robot_grasp.design.contracts import (
     DesignConstraints,
     DesignManifest,
     DesignSpaceContract,

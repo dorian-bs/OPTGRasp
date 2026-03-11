@@ -4,7 +4,7 @@ import unittest
 
 import numpy as np
 
-from robot_grasp.control.feedback.pid import PIDController
+from robot_grasp.robotics.control.pid import PIDController
 
 
 class TestPIDControllerBasic(unittest.TestCase):

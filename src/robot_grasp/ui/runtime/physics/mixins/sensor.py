@@ -3,12 +3,10 @@
 import numpy as np
 import mujoco
 
-from robot_grasp.core.paths import DATA_DIR
-from robot_grasp.sensing.utils import (
+from robot_grasp.config.system.paths import DATA_DIR
+from robot_grasp.robotics.sensing.utils import (
     available_sensor_names_from_xml,
-    compute_side_torque_mean,
     obs_scalar,
-    pick_tactile_pair,
     sensor_force_bounds,
     sensor_measurement_bounds,
     torque_scalar,
@@ -27,12 +25,6 @@ class PhysicsThreadSensorMixin:
     @staticmethod
     def _obs_scalar(obs, key):
         return obs_scalar(obs, key)
-
-    def _pick_tactile_pair(self, obs):
-        return pick_tactile_pair(obs, self.sensor_layout)
-
-    def _compute_side_torque_mean(self, obs, channels):
-        return compute_side_torque_mean(obs, channels, self.sensor_force_signs)
 
     @staticmethod
     def _sensor_measurement_bounds(active_config):

@@ -8,34 +8,6 @@ from robot_grasp.ui.runtime.shared import defaults as ui_defaults
 
 
 class PhysicsThreadLoopMixin:
-    def _snapshot_env_state(self):
-        snap = {
-            "qpos": np.array(self.env.data.qpos, copy=True),
-            "qvel": np.array(self.env.data.qvel, copy=True),
-            "ctrl": np.array(self.env.data.ctrl, copy=True),
-            "time": float(self.env.data.time),
-            "sys_time": float(self.sys_time),
-            "lift_cmd_state": self.lift_cmd_state,
-            "lift_cmd_vel": float(self.lift_cmd_vel),
-        }
-        if self.env.model.na > 0:
-            snap["act"] = np.array(self.env.data.act, copy=True)
-        else:
-            snap["act"] = None
-        return snap
-
-    def _restore_env_state(self, snap):
-        self.env.data.qpos[:] = snap["qpos"]
-        self.env.data.qvel[:] = snap["qvel"]
-        self.env.data.ctrl[:] = snap["ctrl"]
-        if snap.get("act") is not None and self.env.model.na > 0:
-            self.env.data.act[:] = snap["act"]
-        self.env.data.time = float(snap.get("time", 0.0))
-        mujoco.mj_forward(self.env.model, self.env.data)
-        self.sys_time = float(snap.get("sys_time", self.sys_time))
-        self.lift_cmd_state = snap.get("lift_cmd_state", self.lift_cmd_state)
-        self.lift_cmd_vel = float(snap.get("lift_cmd_vel", self.lift_cmd_vel))
-
     def capture_frame(self):
         if self.renderer is None:
             return

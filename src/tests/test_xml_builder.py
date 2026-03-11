@@ -5,7 +5,7 @@ import tempfile
 import unittest
 import xml.etree.ElementTree as ET
 
-from robot_grasp.simulation.xml_builder import build_active_xml
+from robot_grasp.config.xml.builder import build_active_xml
 
 
 # Minimal valid MuJoCo XML for testing

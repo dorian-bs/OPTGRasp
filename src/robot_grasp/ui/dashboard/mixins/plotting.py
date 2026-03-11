@@ -30,23 +30,6 @@ class UIPlottingMixin:
                 dpg.add_line_series([], [], label=channel, parent="y_axis_a", tag=tag)
             self.dynamic_adc_tags[channel] = tag
 
-    def _ensure_dynamic_force_series(self, channel_names):
-        active = set(channel_names)
-
-        for channel in list(self.dynamic_force_tags.keys()):
-            if channel not in active:
-                series_tag = self.dynamic_force_tags.pop(channel)
-                if dpg.does_item_exist(series_tag):
-                    dpg.delete_item(series_tag)
-
-        for channel in channel_names:
-            if channel in self.dynamic_force_tags:
-                continue
-            tag = f"s_force_dyn_{self._safe_tag(channel)}"
-            if not dpg.does_item_exist(tag):
-                dpg.add_line_series([], [], label=f"{channel} (Force)", parent="y_axis_f", tag=tag)
-            self.dynamic_force_tags[channel] = tag
-
     def _toggle_torque_channel(self, sender, app_data, user_data):
         channel = user_data
         visible = bool(app_data)
@@ -108,17 +91,9 @@ class UIPlottingMixin:
             if chk_tag and dpg.does_item_exist(chk_tag):
                 dpg.set_value(chk_tag, visible)
 
-    def _preset_torque_all(self):
-        self._apply_torque_visibility_preset("all")
-
-    def _preset_torque_none(self):
-        self._apply_torque_visibility_preset("none")
-
-    def _preset_torque_left(self):
-        self._apply_torque_visibility_preset("left")
-
-    def _preset_torque_right(self):
-        self._apply_torque_visibility_preset("right")
+    def _set_torque_visibility_preset(self, sender=None, app_data=None, user_data=None):
+        mode = str(user_data or "all").strip().lower()
+        self._apply_torque_visibility_preset(mode)
 
     def _sync_plot_visibility(self):
         plot_map = {
@@ -308,10 +283,6 @@ class UIPlottingMixin:
                 dpg.set_value(tag, empty_xy)
 
         for tag in self.dynamic_adc_tags.values():
-            if dpg.does_item_exist(tag):
-                dpg.set_value(tag, empty_xy)
-
-        for tag in self.dynamic_force_tags.values():
             if dpg.does_item_exist(tag):
                 dpg.set_value(tag, empty_xy)
 

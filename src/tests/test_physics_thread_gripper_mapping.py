@@ -4,8 +4,8 @@ from unittest import mock
 
 import numpy as np
 
-from robot_grasp.control.policies.force_intent import ForceIntentPolicy, ForceIntentPolicyConfig
-from robot_grasp.control.inference.topology import MultiActuatorTopology
+from robot_grasp.robotics.control.force_intent import ForceIntentPolicy, ForceIntentPolicyConfig
+from robot_grasp.robotics.control.inference.topology import MultiActuatorTopology
 from robot_grasp.ui.runtime.physics import PhysicsThread
 from robot_grasp.ui.runtime.shared import SharedState
 
@@ -232,7 +232,7 @@ class TestPhysicsThreadGripperMapping(unittest.TestCase):
         }
 
         with mock.patch(
-            "robot_grasp.ui.runtime.physics.thread.mujoco.mj_id2name",
+            "robot_grasp.ui.runtime.physics.mixins.actuation.mujoco.mj_id2name",
             side_effect=lambda _model, _obj, idx: name_map.get(int(idx), ""),
         ):
             offsets = worker._topology_joint_offsets(

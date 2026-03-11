@@ -1,26 +1,8 @@
-from .mixins import (
-    UICameraMixin,
-    UICommonMixin,
-    UIControlsMixin,
-    UILayoutMixin,
-    UILifecycleMixin,
-    UIPersistenceMixin,
-    UIPlottingMixin,
-    UIRuntimeMixin,
-)
+from .mixins import UIDashboardMixin
 from robot_grasp.ui.runtime.shared import defaults as ui_defaults
 
 
-class UIManager(
-    UICommonMixin,
-    UIPlottingMixin,
-    UIControlsMixin,
-    UILifecycleMixin,
-    UIPersistenceMixin,
-    UICameraMixin,
-    UILayoutMixin,
-    UIRuntimeMixin,
-):
+class UIManager(UIDashboardMixin):
     def __init__(self, state, available_xmls):
         self.state = state
         self.available_xmls = available_xmls
@@ -29,12 +11,10 @@ class UIManager(
         self.camera_panel_tag = "ui_camera_panel"
         self.camera_handlers_tag = "ui_camera_handlers"
         self._camera_drag_active = False
-        self._camera_last_drag_delta = (0.0, 0.0)
         self._camera_last_mouse_pos = None
         self.dynamic_torque_tags = {}
         self.dynamic_torque_checks = {}
         self.dynamic_adc_tags = {}
-        self.dynamic_force_tags = {}
         self.torque_channel_visibility = {}
         self.torque_selector_group_tag = "ui_torque_selector_group"
         self.camera_panel_height_regular = 500
@@ -45,7 +25,6 @@ class UIManager(
         self._responsive_layout_sig = None
         self._last_plotted_t = None
         self.xml_control_group_tag = "ui_xml_control_group"
-        self.xml_control_slider_tags = {}
         self.xml_secondary_control_tags = {}
         self._position_target_bounds = (-1.0, 1.0)
         self.sensor_control_group_tag = "ui_sensor_control_group"

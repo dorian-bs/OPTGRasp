@@ -3,7 +3,7 @@ from unittest import mock
 
 import numpy as np
 
-from robot_grasp.sensing.models import ModeledDataSensor
+from robot_grasp.robotics.sensing.models import ModeledDataSensor
 
 
 class TestSensorChannelBounds(unittest.TestCase):
@@ -21,7 +21,7 @@ class TestSensorChannelBounds(unittest.TestCase):
             ),
         }
 
-        with mock.patch("robot_grasp.sensing.models.sio.loadmat", return_value=mat_data):
+        with mock.patch("robot_grasp.robotics.sensing.models.sio.loadmat", return_value=mat_data):
             sensor = ModeledDataSensor(
                 "dummy.mat",
                 channel_idx=999,
@@ -39,7 +39,7 @@ class TestSensorChannelBounds(unittest.TestCase):
             "measurements": np.array([[10.0], [11.0], [12.0], [13.0]], dtype=np.float64),
         }
 
-        with mock.patch("robot_grasp.sensing.models.sio.loadmat", return_value=mat_data):
+        with mock.patch("robot_grasp.robotics.sensing.models.sio.loadmat", return_value=mat_data):
             sensor = ModeledDataSensor(
                 "dummy.mat",
                 channel_idx=42,
@@ -57,7 +57,7 @@ class TestSensorChannelBounds(unittest.TestCase):
             "measurements": np.array([[10.0], [11.0], [12.0], [13.0]], dtype=np.float64),
         }
 
-        with mock.patch("robot_grasp.sensing.models.sio.loadmat", return_value=mat_data):
+        with mock.patch("robot_grasp.robotics.sensing.models.sio.loadmat", return_value=mat_data):
             sensor = ModeledDataSensor(
                 "dummy.mat",
                 channel_idx=0,
