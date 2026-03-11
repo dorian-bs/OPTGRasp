@@ -69,6 +69,7 @@ class SharedState:
         self.sensor_deformation_enabled = ui_defaults.DEFAULT_SENSOR_DEFORMATION_ENABLED
         self.sensor_noise_enabled = ui_defaults.DEFAULT_SENSOR_NOISE_ENABLED
         self.sensor_noise_scale = ui_defaults.DEFAULT_SENSOR_NOISE_SCALE
+        self.sensor_sync_all_tips = ui_defaults.DEFAULT_SENSOR_SYNC_ALL_TIPS
 
         # PID
         self.pid_kp = ui_defaults.DEFAULT_PID_KP
@@ -380,6 +381,7 @@ class SharedState:
                 "sensor_deformation_enabled": bool(getattr(self, "sensor_deformation_enabled", ui_defaults.DEFAULT_SENSOR_DEFORMATION_ENABLED)),
                 "sensor_noise_enabled": bool(getattr(self, "sensor_noise_enabled", ui_defaults.DEFAULT_SENSOR_NOISE_ENABLED)),
                 "sensor_noise_scale": float(getattr(self, "sensor_noise_scale", ui_defaults.DEFAULT_SENSOR_NOISE_SCALE)),
+                "sensor_sync_all_tips": bool(getattr(self, "sensor_sync_all_tips", ui_defaults.DEFAULT_SENSOR_SYNC_ALL_TIPS)),
                 "topology_prox_weight": self.topology_prox_weight,
                 "topology_dist_weight": self.topology_dist_weight,
                 "topology_balance_gain": self.topology_balance_gain,
@@ -505,6 +507,7 @@ class SharedState:
             self.sensor_physics_enabled = bool(data.get("sensor_physics_enabled", ui_defaults.DEFAULT_SENSOR_PHYSICS_ENABLED))
             self.sensor_deformation_enabled = bool(data.get("sensor_deformation_enabled", ui_defaults.DEFAULT_SENSOR_DEFORMATION_ENABLED))
             self.sensor_noise_enabled = bool(data.get("sensor_noise_enabled", ui_defaults.DEFAULT_SENSOR_NOISE_ENABLED))
+            self.sensor_sync_all_tips = bool(data.get("sensor_sync_all_tips", ui_defaults.DEFAULT_SENSOR_SYNC_ALL_TIPS))
             try:
                 self.sensor_noise_scale = float(data.get("sensor_noise_scale", ui_defaults.DEFAULT_SENSOR_NOISE_SCALE))
             except (TypeError, ValueError):
@@ -570,6 +573,7 @@ class SharedState:
             self.sensor_physics_enabled = bool(self.sensor_physics_enabled)
             self.sensor_deformation_enabled = bool(self.sensor_deformation_enabled)
             self.sensor_noise_enabled = bool(self.sensor_noise_enabled)
+            self.sensor_sync_all_tips = bool(self.sensor_sync_all_tips)
             try:
                 self.sensor_noise_scale = float(self.sensor_noise_scale)
             except (TypeError, ValueError):

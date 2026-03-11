@@ -1,7 +1,9 @@
 import logging
+from pathlib import Path
 
 import dearpygui.dearpygui as dpg
 import numpy as np
+import scipy.io as sio
 
 logger = logging.getLogger(__name__)
 
@@ -9,12 +11,18 @@ from robot_grasp.config.scenarios import scenario_id_to_label, scenario_label_to
 from robot_grasp.config.system.paths import ASSETS_DIR, DATA_DIR
 from robot_grasp.robotics.control.inference.actuator_limits import infer_lift_target_bounds, infer_pid_gain_bounds
 from robot_grasp.config.xml.controls import infer_runtime_actuator_controls
-from robot_grasp.robotics.sensing.utils import available_sensor_names_from_xml, list_sensor_model_options
+from robot_grasp.robotics.sensing.utils import (
+    available_sensor_names_from_xml,
+    list_sensor_model_options,
+    resolve_sensor_model_mat_path,
+)
 from robot_grasp.robotics.sensing.presets import auto_sensor_overrides_for_xml
 from robot_grasp.ui.runtime.shared import defaults as ui_defaults
 
 
 class UIControlsMixin:
+    SENSOR_CONFIG_ITEMS = ("normal", "bent", "straight")
+
     def _set_lift_slider(self, sender, app_data, user_data):
         lift_spec = self._find_lift_spec()
         if lift_spec is None:
@@ -224,6 +232,152 @@ class UIControlsMixin:
         has_tactile = ("tactile" in lname) or ("touch" in lname)
         return bool(has_tip and has_tactile)
 
+    @classmethod
+    def _sanitize_sensor_config(cls, config_name):
+        cfg = str(config_name or "normal").strip().lower()
+        if cfg not in cls.SENSOR_CONFIG_ITEMS:
+            return "normal"
+        return cfg
+
+    @staticmethod
+    def _sensor_model_family(model_name):
+        stem = Path(str(model_name or "").strip()).stem
+        if stem.lower().startswith("sensor_"):
+            stem = stem[7:]
+        family = stem.split("_", 1)[0].upper() if stem else ""
+        return family or "IDEAL"
+
+    @classmethod
+    def _sensor_model_config(cls, model_name):
+        lname = str(model_name or "").strip().lower()
+        if lname.endswith("_bent"):
+            return "bent"
+        if lname.endswith("_straight"):
+            return "straight"
+        if lname.endswith("_normal"):
+            return "normal"
+        return "normal"
+
+    @classmethod
+    def _split_sensor_model_family_config(cls, model_name):
+        family = cls._sensor_model_family(model_name)
+        config_name = cls._sensor_model_config(model_name)
+        if family == "IDEAL":
+            return "ideal", "normal"
+        return family, config_name
+
+    @classmethod
+    def _build_sensor_model_name(cls, family_name, config_name):
+        family = str(family_name or "ideal").strip().upper()
+        if not family or family == "IDEAL":
+            return "ideal"
+        cfg = cls._sanitize_sensor_config(config_name)
+        return f"{family}_{cfg}"
+
+    def _sensor_family_items(self):
+        family_items = ["ideal"]
+        seen = {"IDEAL"}
+        for model_name in self._sensor_model_items():
+            family = self._sensor_model_family(model_name)
+            if family in seen:
+                continue
+            seen.add(family)
+            family_items.append(family)
+        return family_items
+
+    def _sensor_channel_combo_items(self, model_name, selected_channel=0):
+        try:
+            selected_idx = max(0, int(selected_channel))
+        except (TypeError, ValueError):
+            selected_idx = 0
+
+        model_key = str(model_name or "ideal").strip() or "ideal"
+        cached_max = self.sensor_channel_combo_cache.get(model_key)
+        default_max = 0 if model_key.lower() == "ideal" else 7
+        max_channel_idx = int(cached_max) if cached_max is not None else int(default_max)
+
+        if cached_max is None and model_key.lower() != "ideal":
+            mat_path = resolve_sensor_model_mat_path(model_key, DATA_DIR)
+            if mat_path is not None and Path(mat_path).exists():
+                try:
+                    data = sio.loadmat(str(mat_path))
+                    measurements = np.asarray(data.get("measurements", np.empty((0, 0))))
+                    if measurements.ndim <= 1:
+                        channel_count = 1 if measurements.size > 0 else 0
+                    else:
+                        channel_count = int(max(0, measurements.shape[1]))
+                    max_channel_idx = max(0, channel_count - 1)
+                except Exception:
+                    logger.debug("Could not infer channel count from %s", mat_path, exc_info=True)
+                    max_channel_idx = 0
+            self.sensor_channel_combo_cache[model_key] = int(max(default_max, max_channel_idx))
+
+        highest = max(int(max_channel_idx), int(selected_idx), 0)
+        return [str(i) for i in range(highest + 1)]
+
+    def _active_tip_sensor_names(self):
+        with self.state.lock:
+            overrides = dict(getattr(self.state, "sensor_model_overrides", {}) or {})
+
+        names = sorted([name for name in overrides.keys() if self._is_tactile_tip_sensor_name(name)])
+        if names:
+            return names
+
+        fallback = sorted([name for name in self.sensor_row_tags.keys() if self._is_tactile_tip_sensor_name(name)])
+        return fallback
+
+    def _update_tip_sensor_overrides(self, sensor_name, *, family_name=None, config_name=None, channel_idx=None):
+        src_sensor = str(sensor_name or "").strip()
+        if not src_sensor:
+            return []
+
+        with self.state.lock:
+            sync_all = bool(getattr(self.state, "sensor_sync_all_tips", ui_defaults.DEFAULT_SENSOR_SYNC_ALL_TIPS))
+            overrides = dict(getattr(self.state, "sensor_model_overrides", {}) or {})
+
+            tip_names = sorted([name for name in overrides.keys() if self._is_tactile_tip_sensor_name(name)])
+            for visible_name in self.sensor_row_tags.keys():
+                if self._is_tactile_tip_sensor_name(visible_name) and visible_name not in tip_names:
+                    tip_names.append(str(visible_name))
+            tip_names = sorted(set(tip_names))
+            if src_sensor not in tip_names:
+                tip_names.append(src_sensor)
+                tip_names = sorted(tip_names)
+
+            target_names = tip_names if sync_all else [src_sensor]
+
+            for target_sensor in target_names:
+                prev = dict(overrides.get(target_sensor, {}) or {})
+                prev_model = str(prev.get("model", self._default_model_for_sensor_name(target_sensor)) or "ideal").strip() or "ideal"
+                prev_family, prev_config = self._split_sensor_model_family_config(prev_model)
+
+                next_family = prev_family if family_name is None else ("ideal" if str(family_name).lower() == "ideal" else str(family_name).upper())
+                next_config = self._sanitize_sensor_config(prev.get("config", prev_config) if config_name is None else config_name)
+
+                if next_family == "ideal":
+                    next_config = "normal"
+
+                try:
+                    prev_channel_idx = int(prev.get("channel", 0))
+                except (TypeError, ValueError):
+                    prev_channel_idx = 0
+                next_channel_idx = max(0, int(prev_channel_idx if channel_idx is None else channel_idx))
+
+                model_name = self._build_sensor_model_name(next_family, next_config)
+                stored_family, stored_config = self._split_sensor_model_family_config(model_name)
+                extra_cfg = {k: v for k, v in prev.items() if k not in {"model", "channel", "family", "config"}}
+                overrides[target_sensor] = {
+                    "model": model_name,
+                    "channel": next_channel_idx,
+                    "family": stored_family,
+                    "config": stored_config,
+                    **extra_cfg,
+                }
+
+            self.state.sensor_model_overrides = overrides
+
+        return list(target_names)
+
     def _sensor_model_items(self):
         models = list_sensor_model_options(DATA_DIR)
         filtered = []
@@ -259,14 +413,18 @@ class UIControlsMixin:
                 model_name = str(cfg.get("model", "") or "").strip()
                 if not model_name:
                     continue
+                family_name, inferred_config = self._split_sensor_model_family_config(model_name)
+                config_name = self._sanitize_sensor_config(cfg.get("config", inferred_config))
                 try:
                     channel_idx = int(cfg.get("channel", 0))
                 except (TypeError, ValueError):
                     channel_idx = 0
-                extra_cfg = {k: v for k, v in cfg.items() if k not in {"model", "channel"}}
+                extra_cfg = {k: v for k, v in cfg.items() if k not in {"model", "channel", "family", "config"}}
                 normalized[str(sensor_name)] = {
                     "model": model_name,
                     "channel": max(0, channel_idx),
+                    "family": family_name,
+                    "config": config_name,
                     **extra_cfg,
                 }
 
@@ -279,22 +437,23 @@ class UIControlsMixin:
         sensor_name = str(user_data or "").strip()
         if not sensor_name:
             return
-        model_name = str(app_data or "ideal").strip() or "ideal"
-
+        selected_family = str(app_data or "ideal").strip() or "ideal"
+        self._update_tip_sensor_overrides(sensor_name, family_name=selected_family)
         with self.state.lock:
-            overrides = dict(getattr(self.state, "sensor_model_overrides", {}) or {})
-            prev = dict(overrides.get(sensor_name, {}) or {})
-            try:
-                channel_idx = int(prev.get("channel", 0))
-            except (TypeError, ValueError):
-                channel_idx = 0
-            extra_cfg = {k: v for k, v in prev.items() if k not in {"model", "channel"}}
-            overrides[sensor_name] = {
-                "model": model_name,
-                "channel": max(0, channel_idx),
-                **extra_cfg,
-            }
-            self.state.sensor_model_overrides = overrides
+            xml_rel = str(getattr(self.state, "xml_file", "") or "")
+        self._sync_sensor_config_controls(xml_rel_path=xml_rel, reset_values=False)
+
+        self._request_full_env_reset(preserve_camera=True)
+
+    def _set_sensor_config_override(self, sender, app_data, user_data):
+        sensor_name = str(user_data or "").strip()
+        if not sensor_name:
+            return
+        requested_config = self._sanitize_sensor_config(app_data)
+        self._update_tip_sensor_overrides(sensor_name, config_name=requested_config)
+        with self.state.lock:
+            xml_rel = str(getattr(self.state, "xml_file", "") or "")
+        self._sync_sensor_config_controls(xml_rel_path=xml_rel, reset_values=False)
 
         self._request_full_env_reset(preserve_camera=True)
 
@@ -306,23 +465,10 @@ class UIControlsMixin:
             channel_idx = int(app_data)
         except (TypeError, ValueError):
             channel_idx = 0
-        channel_idx = max(0, channel_idx)
-
+        self._update_tip_sensor_overrides(sensor_name, channel_idx=max(0, channel_idx))
         with self.state.lock:
-            overrides = dict(getattr(self.state, "sensor_model_overrides", {}) or {})
-            prev = dict(overrides.get(sensor_name, {}) or {})
-            model_name = str(prev.get("model", self._default_model_for_sensor_name(sensor_name)) or "ideal")
-            extra_cfg = {k: v for k, v in prev.items() if k not in {"model", "channel"}}
-            overrides[sensor_name] = {
-                "model": model_name,
-                "channel": channel_idx,
-                **extra_cfg,
-            }
-            self.state.sensor_model_overrides = overrides
-
-        input_tag = self.sensor_channel_input_tags.get(sensor_name)
-        if input_tag and dpg.does_item_exist(input_tag):
-            dpg.set_value(input_tag, channel_idx)
+            xml_rel = str(getattr(self.state, "xml_file", "") or "")
+        self._sync_sensor_config_controls(xml_rel_path=xml_rel, reset_values=False)
         self._request_full_env_reset(preserve_camera=True)
 
     def _sync_sensor_config_controls(self, xml_rel_path=None, reset_values=False):
@@ -344,6 +490,7 @@ class UIControlsMixin:
             if dpg.does_item_exist(row_tag):
                 dpg.delete_item(row_tag)
             self.sensor_model_combo_tags.pop(sensor_name, None)
+            self.sensor_config_combo_tags.pop(sensor_name, None)
             self.sensor_channel_input_tags.pop(sensor_name, None)
 
         with self.state.lock:
@@ -354,59 +501,86 @@ class UIControlsMixin:
             available_sensors=list(sensor_names),
         )
 
-        model_items = self._sensor_model_items()
+        family_items = self._sensor_family_items()
         for sensor_name in sensor_names:
             cfg = dict(overrides.get(sensor_name, {}) or {})
             rec_cfg = dict(recommended.get(sensor_name, {}) or {})
             model_name = str(cfg.get("model", rec_cfg.get("model", self._default_model_for_sensor_name(sensor_name))) or "ideal")
+            family_name, inferred_config = self._split_sensor_model_family_config(model_name)
+            config_name = self._sanitize_sensor_config(cfg.get("config", rec_cfg.get("config", inferred_config)))
             try:
                 channel_idx = int(cfg.get("channel", rec_cfg.get("channel", 0)))
             except (TypeError, ValueError):
                 channel_idx = 0
             channel_idx = max(0, channel_idx)
 
-            combo_items = list(model_items)
-            if model_name not in combo_items:
-                combo_items.append(model_name)
+            family_combo_items = list(family_items)
+            if family_name not in family_combo_items:
+                family_combo_items.append(family_name)
+            config_combo_items = list(self.SENSOR_CONFIG_ITEMS)
+            channel_combo_items = self._sensor_channel_combo_items(model_name, selected_channel=channel_idx)
+            channel_value = str(channel_idx)
+            if channel_value not in channel_combo_items:
+                channel_combo_items.append(channel_value)
+                channel_combo_items.sort(key=lambda x: int(x))
 
             row_tag = self.sensor_row_tags.get(sensor_name)
             combo_tag = self.sensor_model_combo_tags.get(sensor_name)
+            config_tag = self.sensor_config_combo_tags.get(sensor_name)
             chan_tag = self.sensor_channel_input_tags.get(sensor_name)
 
             if row_tag is None or not dpg.does_item_exist(row_tag):
                 row_tag = f"ui_sensor_row_{self._safe_tag(sensor_name)}"
-                combo_tag = f"ui_sensor_model_{self._safe_tag(sensor_name)}"
+                combo_tag = f"ui_sensor_family_{self._safe_tag(sensor_name)}"
+                config_tag = f"ui_sensor_config_{self._safe_tag(sensor_name)}"
                 chan_tag = f"ui_sensor_channel_{self._safe_tag(sensor_name)}"
                 self.sensor_row_tags[sensor_name] = row_tag
                 self.sensor_model_combo_tags[sensor_name] = combo_tag
+                self.sensor_config_combo_tags[sensor_name] = config_tag
                 self.sensor_channel_input_tags[sensor_name] = chan_tag
 
-                with dpg.group(horizontal=True, parent=self.sensor_control_group_tag, tag=row_tag):
+                with dpg.group(parent=self.sensor_control_group_tag, tag=row_tag):
                     dpg.add_text(sensor_name)
                     dpg.add_combo(
-                        combo_items,
-                        default_value=model_name,
-                        width=145,
+                        family_combo_items,
+                        label="Family",
+                        default_value=family_name,
+                        width=190,
                         callback=self._set_sensor_model_override,
                         user_data=sensor_name,
                         tag=combo_tag,
                     )
-                    dpg.add_input_int(
-                        label="Ch",
-                        default_value=channel_idx,
-                        min_value=0,
-                        min_clamped=True,
-                        width=80,
+                    dpg.add_combo(
+                        config_combo_items,
+                        label="Config",
+                        default_value=config_name,
+                        width=190,
+                        enabled=(family_name != "ideal"),
+                        callback=self._set_sensor_config_override,
+                        user_data=sensor_name,
+                        tag=config_tag,
+                    )
+                    dpg.add_combo(
+                        channel_combo_items,
+                        label="Channel",
+                        default_value=channel_value,
+                        width=190,
                         callback=self._set_sensor_channel_override,
                         user_data=sensor_name,
                         tag=chan_tag,
                     )
+                    dpg.add_separator()
             else:
                 if combo_tag and dpg.does_item_exist(combo_tag):
-                    dpg.configure_item(combo_tag, items=combo_items)
-                    dpg.set_value(combo_tag, model_name)
+                    dpg.configure_item(combo_tag, items=family_combo_items)
+                    dpg.set_value(combo_tag, family_name)
+                if config_tag and dpg.does_item_exist(config_tag):
+                    dpg.configure_item(config_tag, items=config_combo_items)
+                    dpg.set_value(config_tag, config_name)
+                    dpg.configure_item(config_tag, enabled=(family_name != "ideal"))
                 if chan_tag and dpg.does_item_exist(chan_tag):
-                    dpg.set_value(chan_tag, channel_idx)
+                    dpg.configure_item(chan_tag, items=channel_combo_items)
+                    dpg.set_value(chan_tag, channel_value)
 
         has_sensors = bool(sensor_names)
         self._set_ui_visibility_if_exists(self.sensor_empty_text_tag, not has_sensors)
@@ -646,6 +820,7 @@ class UIControlsMixin:
                 "sensor_deformation_enabled": bool(getattr(self.state, "sensor_deformation_enabled", ui_defaults.DEFAULT_SENSOR_DEFORMATION_ENABLED)),
                 "sensor_noise_enabled": bool(getattr(self.state, "sensor_noise_enabled", ui_defaults.DEFAULT_SENSOR_NOISE_ENABLED)),
                 "sensor_noise_scale": float(getattr(self.state, "sensor_noise_scale", ui_defaults.DEFAULT_SENSOR_NOISE_SCALE)),
+                "sensor_sync_all_tips": bool(getattr(self.state, "sensor_sync_all_tips", ui_defaults.DEFAULT_SENSOR_SYNC_ALL_TIPS)),
                 "topology_prox_weight": float(getattr(self.state, "topology_prox_weight", ui_defaults.DEFAULT_TOPOLOGY_PROX_WEIGHT)),
                 "topology_dist_weight": float(getattr(self.state, "topology_dist_weight", ui_defaults.DEFAULT_TOPOLOGY_DIST_WEIGHT)),
                 "topology_balance_gain": float(getattr(self.state, "topology_balance_gain", ui_defaults.DEFAULT_TOPOLOGY_BALANCE_GAIN)),
@@ -662,6 +837,7 @@ class UIControlsMixin:
                 "lift_target", "pid_kp", "pid_ki", "pid_kd", "mpc_q", "mpc_r", "mpc_lf", "mpc_ld",
                 "out_limit", "max_vel", "sensor_saturation_limits_enabled",
                 "sensor_physics_enabled", "sensor_deformation_enabled", "sensor_noise_enabled", "sensor_noise_scale",
+                "sensor_sync_all_tips",
                 "topology_prox_weight", "topology_dist_weight",
                 "topology_balance_gain", "topology_cross_coupling",
             ):
@@ -717,6 +893,7 @@ class UIControlsMixin:
                 "ui_sensor_deformation_enabled": bool(getattr(self.state, "sensor_deformation_enabled", ui_defaults.DEFAULT_SENSOR_DEFORMATION_ENABLED)),
                 "ui_sensor_noise_enabled": bool(getattr(self.state, "sensor_noise_enabled", ui_defaults.DEFAULT_SENSOR_NOISE_ENABLED)),
                 "ui_sensor_noise_scale": float(getattr(self.state, "sensor_noise_scale", ui_defaults.DEFAULT_SENSOR_NOISE_SCALE)),
+                "ui_sensor_sync_all_tips": bool(getattr(self.state, "sensor_sync_all_tips", ui_defaults.DEFAULT_SENSOR_SYNC_ALL_TIPS)),
                 "ui_plot_time_window": self.state.plot_time_window,
                 "ui_plot_full_history": self.state.plot_full_history,
                 "ui_plot_show_legends": bool(getattr(self.state, "plot_show_legends", ui_defaults.DEFAULT_PLOT_SHOW_LEGENDS)),

@@ -242,6 +242,13 @@ class UILayoutMixin:
                                     callback=self._set_remove_sensor_saturation_limits,
                                     tag="ui_chk_remove_sensor_saturation",
                                 )
+                                dpg.add_checkbox(
+                                    label="Sync Tip Sensor Selectors",
+                                    default_value=bool(getattr(self.state, "sensor_sync_all_tips", ui_defaults.DEFAULT_SENSOR_SYNC_ALL_TIPS)),
+                                    callback=self._set_var,
+                                    user_data="sensor_sync_all_tips",
+                                    tag="ui_sensor_sync_all_tips",
+                                )
                                 dpg.add_text(
                                     "No MuJoCo sensors found for this XML.",
                                     color=(150, 150, 150, 255),
