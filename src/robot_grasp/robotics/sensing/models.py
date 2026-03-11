@@ -441,7 +441,7 @@ class ModeledDataSensor(BaseSensor):
 
         self.transfer_function = self._build_transfer_function(
             method=self.method,
-            poly_degree=int(poly_degree),
+            poly_degree=self._resolve_poly_degree(poly_degree),
             forces=forces,
             forces_sorted=self._forces_sorted,
             measurements=measurements,
@@ -536,6 +536,16 @@ class ModeledDataSensor(BaseSensor):
 
         selected = measurements[:, safe_channel_idx]
         return forces, measurements, selected, safe_channel_idx
+
+    def _resolve_poly_degree(self, poly_degree: Any) -> int:
+        """Return a robust polynomial degree, only required for poly regression."""
+        if str(self.method).strip().lower() != "poly":
+            return 3
+        try:
+            degree = int(poly_degree)
+        except (TypeError, ValueError):
+            degree = 3
+        return max(1, degree)
 
     def _build_transfer_function(
         self,

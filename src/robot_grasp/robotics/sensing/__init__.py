@@ -41,6 +41,16 @@ from .utils import (
     sensor_measurement_bounds,
     torque_scalar,
 )
+from .benchmarking import (
+    BENCHMARK_MODES,
+    FingertipBenchmarkResult,
+    TEMPERATURE_SWEEP_C,
+    compute_hysteresis_index,
+    discover_fingertip_families,
+    estimate_effective_channel_count,
+    run_fingertip_benchmark,
+    write_benchmark_csv,
+)
 
 __all__ = [
     "BaseSensor",
@@ -76,4 +86,12 @@ __all__ = [
     "compute_side_torque_mean",
     "sensor_measurement_bounds",
     "sensor_force_bounds",
+    "BENCHMARK_MODES",
+    "TEMPERATURE_SWEEP_C",
+    "FingertipBenchmarkResult",
+    "discover_fingertip_families",
+    "estimate_effective_channel_count",
+    "compute_hysteresis_index",
+    "run_fingertip_benchmark",
+    "write_benchmark_csv",
 ]

@@ -131,3 +131,7 @@ This page is the concise file/class/function reference for the active architectu
 - Control behavior changes: update `docs/control/controllers.md`
 - Schema/persistence changes: update `docs/configuration/configuration.md`
 - File/class/function role changes: update this file
+
+## 9) Literature Context
+
+- Fingertip benchmarking paper digest for future LLM sessions: `docs/reference/fingertip_benchmark_paper_2025_summary.md`

@@ -27,7 +27,7 @@ def main() -> None:
     sensor_channel = 0
 
     print(f"Initializing Sim2Real digital twin from {sensor_data_file}...")
-    modeled_sensor = ModeledDataSensor(sensor_data_file, channel_idx=sensor_channel, method="isotonic", clean_data=True)
+    modeled_sensor = ModeledDataSensor(sensor_data_file, channel_idx=sensor_channel, method="isotonic", clean_data=False, noise=False)
 
     model = mujoco.MjModel.from_xml_path(str(xml_path))
     data = mujoco.MjData(model)
