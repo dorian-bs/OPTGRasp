@@ -1,116 +1,124 @@
-# 2025 Fingertip Benchmarking Paper Summary (LLM Context)
+# Hardman et al. (2025) Fingertip Benchmarking Summary (LLM Context)
 
 **Navigation:** [README](../../README.md) · [Code Reference](./code_reference.md) · [Quickstart](../getting-started/quickstart.md)
 
-## 1) Source
+## 1) Citation
 
 - Title: Automated Benchmarking of Variable-Property Soft Robotic Fingertips to Enable Task-Optimized Sensor Selection
 - Authors: David Hardman, Benhui Dai, Qinghua Guan, Antonia Georgopoulou, Fumiya Iida, Josie Hughes
-- Venue: Advanced Science (Open Access)
-- Publication date: 20 Aug 2025
+- Journal: Advanced Science (Open Access)
+- First published: 20 Aug 2025
 - DOI: `10.1002/advs.202509991`
 
-## 2) Why This Matters
+Suggested citation snippet:
 
-- The paper provides an empirical, automated benchmark pipeline for comparing fingertip options across mechanics and sensing, instead of relying on idealized simulation assumptions.
-- It demonstrates automated fingertip toolchange and self-configuration, which aligns with task-adaptive gripper workflows.
-- It reports concrete timing, force, thermal, human-touch, and localization metrics that can be used as design priors.
+Hardman D, Dai B, Guan Q, Georgopoulou A, Iida F, Hughes J. Automated Benchmarking of Variable-Property Soft Robotic Fingertips to Enable Task-Optimized Sensor Selection. Adv Sci. 2025; e09991. doi:10.1002/advs.202509991.
 
-## 3) System Overview
+## 2) One-Paragraph Takeaway
 
-- 15 identically shaped fingertips were benchmarked.
-- Geometry: cylindrical body (`diameter 25 mm`, `height 20 mm`) with hemisphere tip (`radius 12.5 mm`).
-- Fingertips connect via a magnetic toolchange interface with spring-loaded electrical contacts (up to 8 connections).
-- Single-finger and dual-finger setups were used; actuator/control electronics were external.
+This paper introduces an automated, self-configurable robotic fingertip benchmarking platform that physically evaluates 15 identically shaped fingertips across mechanical behavior, force responsivity, temperature response, human-touch coupling, and localization. A robotic finger can swap tips in `22 s`, connect electrical contacts automatically, and run a `<= 30.3 min` characterization cycle per fingertip (excluding long localization dataset collection). The reported spread across fingertip designs is large: force sensitivity can reach below `0.1 N`, conductive AC/EIT-style tips can show around `9x` stronger human-touch response than insulated touch, and localization reaches as low as `0.88 mm` mean error on a sustainable hydrogel design. The central design claim is that fingertips should be selected per task, environment, and lifecycle stage, not standardized as one identical sensor on every finger.
 
-## 4) Fingertip Families in the Study
+## 3) Core Contribution
 
-- DC sensors: `N1`, `B1`, `Z1`, `H1`.
-- AC sensors: `A1`, `A2`, `F1`, `F2`, `G1`, `R1`, `Q1`.
-- Passive fingertips: `P1`, `P2`, `T1`, `T2`.
+- Standardized physical benchmark platform for directly comparing very different fingertip technologies under one geometry.
+- Automated toolchange and test execution to reduce manual characterization bottlenecks.
+- Shareable framework for growing a reusable fingertip-characterization dataset.
+- Demonstrates task-level optimization in a dual-finger gripper by selecting different fingertips for different roles.
 
-Notes:
-- Most AC sensors use EIT-style multiplexed measurements (1680 channels/frame at 10 kHz excitation).
-- `Q1` is capacitive and does not use the same 1680-channel EIT pipeline.
+## 4) Hardware and Platform Setup
 
-## 5) Benchmark Axes Used for Selection
+- Common fingertip geometry: cylindrical body `25 mm` diameter and `20 mm` height with hemispherical tip radius `12.5 mm`.
+- Finger actuation: `3` internal N20 motors (`2` joints + `1` toolchange), MCP/PIP joints with `0-90 deg` travel limits.
+- Toolchange: magnetic alternating-polarity coupling, `22 s` connect/disconnect, `15`-tip rack, up to `8` spring-pin electrical contacts.
+- Instrumentation: Arduino Uno + drivers, EIT board, `10 kg` load cell, and Cartesian gantry for repeatable probing/heating.
 
-- Mechanical softness-rigidity behavior (including anisotropy and hysteresis).
-- Force responsivity and usable dynamic range.
-- Unimodal to multimodal sensing behavior.
-- Sensitivity to human touch (electrical coupling effects).
-- Temperature responsivity.
-- Location dependence and localization capability (for multiplexed AC gels).
+## 5) Fingertip Set (15 Total)
 
-## 6) Automated Benchmark Protocol (Core Numbers)
+- Passive (`4`): `P1`, `P2`, `T1`, `T2`.
+- DC sensors (`4`): `N1` (pneumatic), `B1` (piezoresistive textile), `Z1` (FSR pair), `H1` (3-axis Hall).
+- AC sensors (`7`): `A1`, `A2`, `F1`, `F2`, `G1`, `R1`, `Q1`.
+- EIT-style multiplexed group: `A1`, `A2`, `F1`, `F2`, `G1`, `R1` with up to `1680` channels/frame from an `8`-electrode pipeline.
+- `Q1` is capacitive and effectively returns `1` channel.
 
-- Toolchange mechanical and electrical connect/disconnect: `22 s`.
-- Full automated characterization (excluding localization dataset collection): `<= 30.3 min`.
-- Mechanical and force tests in 3 poses (normal, inward, outward): `<= 7.5 min` total.
-- Human-touch test at `0.2 N`: `<= 116 s`.
-- Temperature responsivity sequence: `20.5 min`.
-- Localization dataset collection (gels): `185 min` for 1000 probes.
+## 6) Sustainable Material Details Highlighted
 
-Force/displacement stop conditions:
-- Normal pose: reverse at first of `force > 6 N` or `displacement > 10 mm`.
-- Inward pose: `force > 2 N` or `displacement > 10 mm`.
-- Outward pose: `force > 2 N` or `displacement > 15 mm`.
+- `G1` hydrogel composition includes gelatin, glycerol, water, citric acid, and NaCl.
+- `A1` and `A2` organogels are acrylamide-based with glycerol/choline-chloride DES chemistry.
+- Sustainability motivation: biodegradable or low-toxicity sensing pathways and lifecycle replacement/recycling concepts.
 
-## 7) Key Quantitative Outcomes
+## 7) Benchmark Axes
 
-- Reported force sensitivities include responses below `0.1 N`.
-- Human-touch response can be up to approximately `9x` larger than equivalent insulated contact for some AC tips.
-- Localization on sustainable gels reached about `2.2 mm` average error on `A2` with fewer than 500 ranked channels.
-- Localization on sustainable gels reached down to `0.88 mm` average error on `G1`.
-- Demonstrated force-control interaction in dual-finger mode with roughly `+/-0.3 N` target-force accuracy after minimal calibration.
+- Mechanical behavior (`soft-rigid`, anisotropy, hysteresis).
+- Force responsivity (`sensitivity-robustness`).
+- Multimodality (`unimodal-multimodal`).
+- Human-touch responsivity (electrical coupling effects).
+- Localization capability (location-dependent sensing).
+- Temperature responsivity is also benchmarked as a practical multimodal channel.
 
-## 8) Sensor Behavior Patterns (Actionable)
+## 8) Automated Test Protocol and Timing
 
-- `N1` (pneumatic DC): clean and near-linear force response, but weak directional discrimination.
-- `Z1` and `B1` (DC pressure/resistive): location-specific responses where transducer placement dominates what is sensed.
-- `H1` (Hall): responds when internal magnets are displaced; directional sensitivity depends on motion pattern.
-- `A1` and `A2` (organogels, AC): large responses with strong compliance; notable loading-unloading differences tied to adhesion.
-- `F1` and `F2` (conductive TPU, AC): strong human-touch coupling signatures.
-- `G1` (gelatin hydrogel, AC): rich multiplexed signal content, strong localization potential, sustainable-material relevance.
-- `R1` (layered AC shell): broad force range but connection quality can dominate reliability.
-- `Q1` (capacitive): practical noise/connection sensitivity noted; less emphasized in final demonstrations.
+- Main characterization (change + benchmark): `<= 30.3 min` per fingertip (excluding localization dataset collection).
+- Toolchange connect/disconnect: `22 s`.
+- Mechanical + force tests over `3` orientations (`normal`, `inward`, `outward`): `<= 7.5 min`.
+- Human-touch routine at `0.2 N`: `<= 116 s`.
+- Temperature routine: approximately `24-38 C` sweep over `20.5 min`.
+- Localization dataset acquisition (`1000` points): approximately `185 min` and excluded from the `<= 30.3 min` total.
 
-## 9) Demonstrated Task Mappings
+Reversal criteria:
 
-- Human interactive input plus quantitative force output: compliant AC tip as command interface, stiffer DC tip as force actuator feedback channel.
-- Human-guided touch commands: conductive AC fingertips for touch-based directional control.
-- Contactless temperature reflex behavior: temperature-sensitive fingertip channels for thermal detection/self-protection logic.
-- Localization for payload delivery: one finger localizes target offset, second finger performs corrected placement.
+- `Normal`: reverse at `force > 6 N` OR `displacement > 10 mm`.
+- `Inward`: reverse at `force > 2 N` OR `displacement > 10 mm`.
+- `Outward`: reverse at `force > 2 N` OR `displacement > 15 mm`.
 
-## 10) Sustainability Notes
+## 9) Key Quantitative Results
 
-- Includes biodegradable or more sustainable conductive gel materials (`G1`, `A1`, `A2`) in the benchmark bank.
-- Highlights lifecycle adaptability: automatic replacement plus potential recast/recycle workflows.
-- Notes that full biodegradability was not yet achieved due to non-biodegradable base/electrode constituents.
+- Selected fingertips show measurable sensitivity below `0.1 N`.
+- Conductive AC designs can produce up to around `9x` stronger response to human touch versus insulated contact at comparable load.
+- Localization performance: `A2` around `2.2 mm` mean error with fewer than `500` ranked channels, and `G1` best reported around `0.88 mm` mean error.
+- Mixed-finger force demo achieved roughly `+/-0.3 N` force execution error after light calibration.
 
-## 11) Practical Guidance for OPT Work
+## 10) Behavioral Patterns by Sensor Type
 
-- Prefer empirically measured sensor behavior when defining model priors, bounds, and channel assumptions.
-- Keep mechanical characterization and sensing characterization coupled; mechanics acts as an information filter.
-- Treat sensor selection as task-specific and modality-specific, not one-size-fits-all.
-- For localization-heavy tasks, favor multiplexed AC fingertip families and channel-ranking workflows.
-- For robust low-dimensional control, use simpler DC channels where directional information demands are limited.
+- High compliance examples: `A1`, `A2`, `P2`.
+- Rigid/high-load transmission examples: `F1`, `F2`, `B1`.
+- Directional dependence examples: `B1`/`Z1` can be insensitive to some directions due to transducer placement; `H1` responds when internal magnet geometry changes under deformation.
+- AC/EIT-style sensors: high-dimensional and redundant outputs, stronger multimodal/localization potential, but require channel ranking and learned inference.
+- Simpler DC/pneumatic sensors: cleaner low-dimensional force signals with weaker location observability.
 
-## 12) Limits and Caveats
+## 11) Demonstrated Task-Level Use Cases
 
-- Results depend on this exact fingertip form factor and toolchange/electronics stack.
-- Localization runtime is significant if training from scratch for each new fingertip.
-- Some conclusions are sensitive to assembly quality (for example connection looseness).
-- Channel-rich sensors require nontrivial feature selection/modeling before deployment.
+- Delicate fruit picking versus rigid scoop-like manipulation by changing fingertips.
+- Human-in-the-loop interaction using touch-sensitive conductive tips.
+- Mixed-finger strategy: one compliant interactive fingertip for human input and one quantitative fingertip for force execution.
+- Contactless temperature responsivity use.
+- Localization-guided payload placement with offset correction.
 
-## 13) Copy-Paste Prompt Seed for Future LLM Sessions
+## 12) Data Processing and Modeling Notes
 
-Use this context file before proposing fingertip or sensor-model changes:
+- AC/EIT channels are ranked using PCA-derived response magnitude.
+- Localization model example: feedforward network with `tanh`, hidden layers `[100, 50, 20]`, train/val/test split `80/10/10`, inputs as selected channels and outputs as `(x, y)`.
+- Authors explicitly note the architecture was not fully optimized.
+
+## 13) Limits and Caveats
+
+- Practical issues such as loose electrical connections and noise were observed in some sensors.
+- Localization was demonstrated on selected sustainable gel designs, not all `15` fingertips.
+- Reported performance depends on this specific finger mechanics and fixture constraints.
+- Channel-rich sensing requires nontrivial downstream modeling for deployment.
+
+## 14) Practical Guidance for OPT and OPTGrasp
+
+- Do not reduce fingertip behavior to a single stiffness scalar.
+- Model directional compliance and hysteresis separately for `normal`, `inward`, and `outward` contacts.
+- Distinguish low-dimensional force sensors from high-dimensional skin-like sensors in controller and inference design.
+- Use objective-driven fingertip selection: delicate contact -> highly compliant tips; precise force tracking -> stable low-noise quantitative tips; human interaction/localization -> conductive high-channel tips.
+- Keep environmental and lifecycle adaptation explicit: replace/reconfigure tips rather than assuming one permanent tip.
+- Prefer empirical benchmark behavior over idealized simulation assumptions when setting priors and bounds.
+
+## 15) TL;DR for Future LLM Sessions
+
+Treat fingertip choice as a multi-objective design problem across mechanics, sensing modality, environment, and lifecycle. This paper provides practical benchmark anchors (`22 s` toolchange, `<= 30.3 min` characterization per tip, localization down to `0.88 mm`) and demonstrates that fingertip technologies are complementary rather than interchangeable.
+
+Use this file as canonical context before proposing fingertip or sensor-model changes:
 
 `docs/reference/fingertip_benchmark_paper_2025_summary.md`
-
-When making recommendations, preserve these constraints:
-
-- Use empirical benchmark behavior as primary evidence.
-- Separate mechanical filtering effects from transducer effects.
-- Explicitly state tradeoffs across force range, modality richness, directionality, touch coupling, temperature sensitivity, and localization needs.
