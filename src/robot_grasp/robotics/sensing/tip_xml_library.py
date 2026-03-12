@@ -16,115 +16,70 @@ _MODELED_FAMILIES = {"P1", "N1", "A2"}
 _IDEAL_TEMPLATE = """\
 <geom name="{side}_tip_shaft_geom" type="cylinder" fromto="0 0 0 0 0 {shaft_end_z}" size="{shaft_radius}" rgba="{shaft_rgba}"
       solref="{solref}" solimp="{solimp}" friction="{friction}" mass="{shaft_mass}"/>
-<geom name="{side}_tip_cap_geom" type="sphere" pos="0 0 {tip_z}" size="{cap_radius}" rgba="{cap_rgba}"
+<geom name="{side}_tip_cap_geom" type="sphere" pos="0 0 {cap_center_z}" size="{cap_radius}" rgba="{cap_rgba}"
       solref="{solref}" solimp="{solimp}" friction="{friction}" mass="{cap_mass}"/>
-<site name="site_touch_{side}_tip" pos="0 0 {tip_z}" size="{tip_site_size}" type="sphere" rgba="{touch_site_rgba}"/>
+<site name="site_touch_{side}_tip" pos="0 0 {touch_site_z}" size="{tip_site_size}" type="sphere" rgba="{touch_site_rgba}"/>
 """
 
 
 _P1_TEMPLATE = """\
 <flexcomp
-    name="{side}_p1_tip_shaft_soft"
-    type="cylinder"
+    name="{side}_p1_tip_soft"
+    type="{tip_shape}"
     dim="3"
     dof="trilinear"
-    count="{shaft_count}"
-    spacing="{shaft_spacing}"
-    pos="0 0 {shaft_pos_z}"
-    mass="{shaft_soft_mass}"
-    radius="{flex_radius}"
-    rgba="{shaft_rgba}">
-    <contact selfcollide="none" contype="{shaft_contype}" conaffinity="{conaffinity}"/>
+    count="{tip_count}"
+    spacing="{tip_spacing}"
+    pos="0 0 {tip_pos_z}"
+    mass="{tip_soft_mass}"
+    radius="{tip_radius}"
+    rgba="{tip_rgba}">
+    <contact selfcollide="none" contype="{tip_contype}" conaffinity="{conaffinity}"/>
     <elasticity young="{young}" poisson="{poisson}" damping="{damping}"/>
-    <pin gridrange="{shaft_pin_gridrange}"/>
+    <pin gridrange="{tip_pin_gridrange}"/>
 </flexcomp>
-<flexcomp
-    name="{side}_p1_tip_cap_soft"
-    type="ellipsoid"
-    dim="3"
-    dof="trilinear"
-    count="{cap_count}"
-    spacing="{cap_spacing}"
-    pos="0 0 {tip_z}"
-    mass="{cap_soft_mass}"
-    radius="{flex_radius}"
-    rgba="{cap_rgba}">
-    <contact selfcollide="none" contype="{cap_contype}" conaffinity="{conaffinity}"/>
-    <elasticity young="{young}" poisson="{poisson}" damping="{damping}"/>
-    <pin gridrange="{cap_pin_gridrange}"/>
-</flexcomp>
-<site name="site_touch_{side}_tip" pos="0 0 {tip_z}" size="{tip_site_size}" type="sphere" rgba="{touch_site_rgba}"/>
+<site name="site_touch_{side}_tip" pos="0 0 {touch_site_z}" size="{tip_site_size}" type="sphere" rgba="{touch_site_rgba}"/>
 """
 
 
 _N1_TEMPLATE = """\
 <flexcomp
-    name="{side}_n1_tip_shaft_soft"
-    type="cylinder"
+    name="{side}_n1_tip_soft"
+    type="{tip_shape}"
     dim="3"
     dof="trilinear"
-    count="{shaft_count}"
-    spacing="{shaft_spacing}"
-    pos="0 0 {shaft_pos_z}"
-    mass="{shaft_soft_mass}"
-    radius="{flex_radius}"
-    rgba="{shaft_rgba}">
-    <contact selfcollide="none" contype="{shaft_contype}" conaffinity="{conaffinity}"/>
+    count="{tip_count}"
+    spacing="{tip_spacing}"
+    pos="0 0 {tip_pos_z}"
+    mass="{tip_soft_mass}"
+    radius="{tip_radius}"
+    rgba="{tip_rgba}">
+    <contact selfcollide="none" contype="{tip_contype}" conaffinity="{conaffinity}"/>
     <elasticity young="{young}" poisson="{poisson}" damping="{damping}"/>
-    <pin gridrange="{shaft_pin_gridrange}"/>
+    <pin gridrange="{tip_pin_gridrange}"/>
 </flexcomp>
-<flexcomp
-    name="{side}_n1_tip_cap_soft"
-    type="ellipsoid"
-    dim="3"
-    dof="trilinear"
-    count="{cap_count}"
-    spacing="{cap_spacing}"
-    pos="0 0 {tip_z}"
-    mass="{cap_soft_mass}"
-    radius="{flex_radius}"
-    rgba="{cap_rgba}">
-    <contact selfcollide="none" contype="{cap_contype}" conaffinity="{conaffinity}"/>
-    <elasticity young="{young}" poisson="{poisson}" damping="{damping}"/>
-    <pin gridrange="{cap_pin_gridrange}"/>
-</flexcomp>
-<site name="site_touch_{side}_tip" pos="0 0 {tip_z}" size="{tip_site_size}" type="sphere" rgba="{touch_site_rgba}"/>
+<site name="site_touch_{side}_tip" pos="0 0 {touch_site_z}" size="{tip_site_size}" type="sphere" rgba="{touch_site_rgba}"/>
 <site name="{side}_n1_cavity_site" pos="0 0 {cavity_pos_z}" size="{n1_cavity_site_size}" rgba="{n1_cavity_site_rgba}"/>
 """
 
 
 _A2_TEMPLATE = """\
 <flexcomp
-    name="{side}_a2_tip_shaft_soft"
-    type="cylinder"
+    name="{side}_a2_tip_soft"
+    type="{tip_shape}"
     dim="3"
     dof="trilinear"
-    count="{shaft_count}"
-    spacing="{shaft_spacing}"
-    pos="0 0 {shaft_pos_z}"
-    mass="{shaft_soft_mass}"
-    radius="{flex_radius}"
-    rgba="{shaft_rgba}">
-    <contact selfcollide="none" contype="{shaft_contype}" conaffinity="{conaffinity}"/>
+    count="{tip_count}"
+    spacing="{tip_spacing}"
+    pos="0 0 {tip_pos_z}"
+    mass="{tip_soft_mass}"
+    radius="{tip_radius}"
+    rgba="{tip_rgba}">
+    <contact selfcollide="none" contype="{tip_contype}" conaffinity="{conaffinity}"/>
     <elasticity young="{young}" poisson="{poisson}" damping="{damping}"/>
-    <pin gridrange="{shaft_pin_gridrange}"/>
+    <pin gridrange="{tip_pin_gridrange}"/>
 </flexcomp>
-<flexcomp
-    name="{side}_a2_tip_cap_soft"
-    type="ellipsoid"
-    dim="3"
-    dof="trilinear"
-    count="{cap_count}"
-    spacing="{cap_spacing}"
-    pos="0 0 {tip_z}"
-    mass="{cap_soft_mass}"
-    radius="{flex_radius}"
-    rgba="{cap_rgba}">
-    <contact selfcollide="none" contype="{cap_contype}" conaffinity="{conaffinity}"/>
-    <elasticity young="{young}" poisson="{poisson}" damping="{damping}"/>
-    <pin gridrange="{cap_pin_gridrange}"/>
-</flexcomp>
-<site name="site_touch_{side}_tip" pos="0 0 {tip_z}" size="{tip_site_size}" type="sphere" rgba="{touch_site_rgba}"/>
+<site name="site_touch_{side}_tip" pos="0 0 {touch_site_z}" size="{tip_site_size}" type="sphere" rgba="{touch_site_rgba}"/>
 <site name="{side}_a2_surface_0" pos="{a2_surface_x} 0 {ring_z}" size="{a2_surface_site_size}" rgba="{a2_surface_0_rgba}"/>
 <site name="{side}_a2_surface_1" pos="0 {a2_surface_x} {ring_z}" size="{a2_surface_site_size}" rgba="{a2_surface_1_rgba}"/>
 <site name="{side}_a2_surface_2" pos="-{a2_surface_x} 0 {ring_z}" size="{a2_surface_site_size}" rgba="{a2_surface_2_rgba}"/>
@@ -180,6 +135,9 @@ def _default_params(side: str, family: str, axis_sign: int) -> dict[str, Any]:
         "family": family,
         "shaft_end_z": _fmt_signed(axis_sign, 0.055),
         "tip_z": _fmt_signed(axis_sign, 0.0675),
+        "cap_center_z": _fmt_signed(axis_sign, 0.055),
+        "touch_site_z": _fmt_signed(axis_sign, 0.0645),
+        "tip_pos_z": _fmt_signed(axis_sign, 0.03125),
         "shaft_pos_z": _fmt_signed(axis_sign, 0.0275),
         "cavity_pos_z": _fmt_signed(axis_sign, 0.0045),
         "ring_z": _fmt_signed(axis_sign, 0.0600),
@@ -190,10 +148,15 @@ def _default_params(side: str, family: str, axis_sign: int) -> dict[str, Any]:
         "solref": "0.02 1",
         "solimp": "0.9 0.95 0.001 0.5 2",
         "friction": "1.2 0.2 0.0002",
-        "touch_site_rgba": "1 1 0 0.92",
-        "tip_site_size": "0.0135",
-        "shaft_count": "3 3 4",
-        "shaft_spacing": "0.0125 0.0125 0.018333",
+        "touch_site_rgba": "1 1 0 0.25",
+        "tip_site_size": "0.003",
+        "tip_shape": "cylinder",
+        "tip_count": "5 5 7",
+        "tip_spacing": "0.00625 0.00625 0.0125",
+        "tip_soft_mass": "0.012",
+        "tip_radius": "0.0016",
+        "shaft_count": "5 5 5",
+        "shaft_spacing": "0.00625 0.00625 0.01375",
         "cap_count": "3 3 3",
         "cap_spacing": "0.0125 0.0125 0.0125",
         "shaft_soft_mass": "0.008",
@@ -201,8 +164,9 @@ def _default_params(side: str, family: str, axis_sign: int) -> dict[str, Any]:
         "flex_radius": "0.0016",
         "poisson": "0.35",
         "conaffinity": "1",
-        "shaft_pin_gridrange": "0 0 2 2 2 3",
-        "cap_pin_gridrange": "0 0 2 2 2 2",
+        "tip_pin_gridrange": "0 0 5 4 4 6" if axis_sign < 0 else "0 0 0 4 4 1",
+        "shaft_pin_gridrange": "0 0 3 4 4 4" if axis_sign < 0 else "0 0 0 4 4 1",
+        "cap_pin_gridrange": "0 0 1 2 2 1",
         "n1_cavity_site_size": "0.0016",
         "n1_cavity_site_rgba": "1 0.7 0.2 0.95",
         "a2_surface_x": "0.004",
@@ -214,11 +178,13 @@ def _default_params(side: str, family: str, axis_sign: int) -> dict[str, Any]:
     }
 
     if side == "left":
+        params["tip_contype"] = "2"
         params["shaft_contype"] = "2"
         params["cap_contype"] = "4"
         ideal_shaft_rgba = "0.45 0.78 0.92 1"
         ideal_cap_rgba = "0.45 0.78 0.92 1"
     else:
+        params["tip_contype"] = "8"
         params["shaft_contype"] = "8"
         params["cap_contype"] = "16"
         ideal_shaft_rgba = "0.35 0.78 0.55 1"
@@ -226,6 +192,7 @@ def _default_params(side: str, family: str, axis_sign: int) -> dict[str, Any]:
 
     params["shaft_rgba"] = ideal_shaft_rgba
     params["cap_rgba"] = ideal_cap_rgba
+    params["tip_rgba"] = ideal_cap_rgba
 
     if family == "N1":
         params["young"] = "2.0e4"
@@ -233,27 +200,33 @@ def _default_params(side: str, family: str, axis_sign: int) -> dict[str, Any]:
         if side == "left":
             params["shaft_rgba"] = "0.88 0.56 0.30 0.9"
             params["cap_rgba"] = "0.95 0.68 0.40 0.9"
+            params["tip_rgba"] = "0.92 0.62 0.35 0.9"
         else:
             params["shaft_rgba"] = "0.89 0.60 0.36 0.9"
             params["cap_rgba"] = "0.95 0.72 0.45 0.9"
+            params["tip_rgba"] = "0.92 0.66 0.40 0.9"
     elif family == "A2":
         params["young"] = "8.5e3"
         params["damping"] = "0.09"
         if side == "left":
             params["shaft_rgba"] = "0.28 0.68 0.85 0.86"
             params["cap_rgba"] = "0.38 0.78 0.92 0.86"
+            params["tip_rgba"] = "0.34 0.74 0.89 0.86"
         else:
             params["shaft_rgba"] = "0.32 0.72 0.88 0.86"
             params["cap_rgba"] = "0.42 0.82 0.94 0.86"
+            params["tip_rgba"] = "0.38 0.78 0.91 0.86"
     elif family == "P1":
         params["young"] = "3.2e4"
         params["damping"] = "0.07"
         if side == "left":
             params["shaft_rgba"] = "0.76 0.76 0.80 0.9"
             params["cap_rgba"] = "0.86 0.86 0.90 0.9"
+            params["tip_rgba"] = "0.82 0.82 0.86 0.9"
         else:
             params["shaft_rgba"] = "0.70 0.74 0.76 0.9"
             params["cap_rgba"] = "0.80 0.84 0.86 0.9"
+            params["tip_rgba"] = "0.76 0.79 0.81 0.9"
 
     return params
 

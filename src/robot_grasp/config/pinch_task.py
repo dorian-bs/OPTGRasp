@@ -177,6 +177,13 @@ class PinchTaskEnv:
             and str(sensor_name) in self._soft_touch_sensor_names
         )
 
+    def _is_modeled_soft_touch_sensor(self, sensor_name: str) -> bool:
+        family = self._sensor_family(sensor_name)
+        return (
+            str(sensor_name) in self._soft_touch_sensor_names
+            and family in {"P1", "N1", "A2"}
+        )
+
     def _n1_stiffness_n_per_m(self, sensor_name: str) -> float:
         cfg = self.sensor_configs.get(str(sensor_name), {})
         if not isinstance(cfg, dict):
@@ -239,21 +246,28 @@ class PinchTaskEnv:
 
     def _build_contact_context(self, sensor_name: str, raw_scalar=None):
         is_n1_soft = self._is_n1_soft_touch_sensor(sensor_name)
+        is_modeled_soft = self._is_modeled_soft_touch_sensor(sensor_name)
+
+        try:
+            raw_force = max(0.0, float(raw_scalar))
+        except (TypeError, ValueError):
+            raw_force = 0.0
 
         site_id = int(self._sensor_site_ids.get(sensor_name, -1))
         nearest = self._nearest_contact_for_site(site_id)
         if nearest is None:
-            if is_n1_soft:
-                try:
-                    raw_force = max(0.0, float(raw_scalar))
-                except (TypeError, ValueError):
-                    raw_force = 0.0
-                if raw_force > 0.0:
-                    stiffness = self._n1_stiffness_n_per_m(sensor_name)
-                    return {
-                        "compression_depth_m": float(raw_force / stiffness),
-                        "contact_normal_force": float(raw_force),
-                    }
+            if is_n1_soft and raw_force > 0.0:
+                stiffness = self._n1_stiffness_n_per_m(sensor_name)
+                return {
+                    "compression_depth_m": float(raw_force / stiffness),
+                    "contact_normal_force": float(raw_force),
+                    "effective_contact_force_n": float(raw_force),
+                }
+            if is_modeled_soft:
+                return {
+                    "contact_normal_force": float(raw_force),
+                    "effective_contact_force_n": float(raw_force),
+                }
             return {}
 
         contact_idx, site_pos, contact_pos = nearest
@@ -279,12 +293,9 @@ class PinchTaskEnv:
             wrench[:] = 0.0
 
         normal_force = float(max(0.0, wrench[0]))
+        effective_force = float(max(normal_force, raw_force)) if is_modeled_soft else normal_force
 
         if is_n1_soft and penetration_depth_m <= 0.0:
-            try:
-                raw_force = max(0.0, float(raw_scalar))
-            except (TypeError, ValueError):
-                raw_force = 0.0
             stiffness = self._n1_stiffness_n_per_m(sensor_name)
             fallback_depth = max(normal_force, raw_force) / stiffness
             penetration_depth_m = max(float(penetration_depth_m), float(fallback_depth))
@@ -295,6 +306,7 @@ class PinchTaskEnv:
             "contact_tangent_force_xy": [float(wrench[1]), float(wrench[2])],
             "contact_distance_m": float(np.linalg.norm(contact_pos - site_pos)),
             "compression_depth_m": float(penetration_depth_m),
+            "effective_contact_force_n": effective_force,
         }
 
     def set_sensor_context(self, sensor_name=None, **context):
@@ -370,9 +382,18 @@ class PinchTaskEnv:
                 ctx = dict(self._default_sensor_context.get(name, {}))
                 ctx.update(self.sensor_context.get(name, {}))
                 raw_scalar = float(raw_val[0]) if raw_val.size > 0 else 0.0
-                ctx.update(self._build_contact_context(name, raw_scalar=raw_scalar))
+                contact_ctx = self._build_contact_context(name, raw_scalar=raw_scalar)
+                ctx.update(contact_ctx)
                 ctx.setdefault("sim_time", sim_time)
-                reading = self.sensor_processors[name].read(raw_val[0], dt=dt, context=ctx)
+
+                effective_scalar = raw_scalar
+                if self._is_modeled_soft_touch_sensor(name):
+                    try:
+                        effective_scalar = float(contact_ctx.get("effective_contact_force_n", raw_scalar))
+                    except (TypeError, ValueError):
+                        effective_scalar = raw_scalar
+
+                reading = self.sensor_processors[name].read(effective_scalar, dt=dt, context=ctx)
                 obs[name] = reading
 
                 if hasattr(self.sensor_processors[name], "signal_vector"):

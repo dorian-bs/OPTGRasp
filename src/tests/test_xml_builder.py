@@ -111,8 +111,8 @@ class TestBuildActiveXmlTipInjection(unittest.TestCase):
         right_anchor = next(b for b in root.iter("body") if b.get("name") == "right_tip_block_anchor")
 
         left_flex_names = {node.get("name") for node in left_anchor.findall("flexcomp")}
-        self.assertIn("left_n1_tip_shaft_soft", left_flex_names)
-        self.assertIn("left_n1_tip_cap_soft", left_flex_names)
+        self.assertIn("left_n1_tip_soft", left_flex_names)
+        self.assertEqual(len(left_flex_names), 1)
 
         right_flex_nodes = right_anchor.findall("flexcomp")
         self.assertEqual(len(right_flex_nodes), 0)
@@ -143,14 +143,58 @@ class TestBuildActiveXmlTipInjection(unittest.TestCase):
         root = ET.fromstring(xml_str)
 
         left_anchor = next(b for b in root.iter("body") if b.get("name") == "left_tip_block_anchor")
-        shaft_soft = next(f for f in left_anchor.findall("flexcomp") if f.get("name") == "left_n1_tip_shaft_soft")
-        elasticity = shaft_soft.find("elasticity")
+        tip_soft = next(f for f in left_anchor.findall("flexcomp") if f.get("name") == "left_n1_tip_soft")
+        elasticity = tip_soft.find("elasticity")
         self.assertIsNotNone(elasticity)
         self.assertEqual(elasticity.get("young"), "5.5e4")
         self.assertEqual(elasticity.get("damping"), "0.11")
 
         tip_site = next(s for s in left_anchor.findall("site") if s.get("name") == "site_touch_left_tip")
         self.assertEqual(tip_site.get("size"), "0.0200")
+
+    def test_n1_single_tip_is_embedded_with_internal_touch_site(self):
+        cfg = {
+            "tactile_left_tip": {"model": "N1", "channel": 0},
+            "tactile_right_tip": {"model": "ideal", "channel": 0},
+        }
+        xml_str = build_active_xml(
+            self.tmpfile.name,
+            active_sensors=["tactile_left_tip", "tactile_right_tip"],
+            sensor_config=cfg,
+        )
+        root = ET.fromstring(xml_str)
+
+        left_anchor = next(b for b in root.iter("body") if b.get("name") == "left_tip_block_anchor")
+        tip_soft = next(f for f in left_anchor.findall("flexcomp") if f.get("name") == "left_n1_tip_soft")
+        tip_site = next(s for s in left_anchor.findall("site") if s.get("name") == "site_touch_left_tip")
+
+        self.assertEqual(tip_soft.get("pos"), "0 0 -0.03125")
+        self.assertEqual(tip_site.get("pos"), "0 0 -0.0645")
+
+    def test_positive_axis_uses_proximal_pin_layers(self):
+        xml_positive = _MODULAR_TIP_XML.replace("-0.055", "0.055").replace("-0.0675", "0.0675")
+        with tempfile.NamedTemporaryFile(suffix=".xml", delete=False, mode="w") as handle:
+            handle.write(xml_positive)
+            xml_path = handle.name
+
+        try:
+            cfg = {
+                "tactile_left_tip": {"model": "N1", "channel": 0},
+                "tactile_right_tip": {"model": "ideal", "channel": 0},
+            }
+            xml_str = build_active_xml(
+                xml_path,
+                active_sensors=["tactile_left_tip", "tactile_right_tip"],
+                sensor_config=cfg,
+            )
+            root = ET.fromstring(xml_str)
+
+            left_anchor = next(b for b in root.iter("body") if b.get("name") == "left_tip_block_anchor")
+            tip_soft = next(f for f in left_anchor.findall("flexcomp") if f.get("name") == "left_n1_tip_soft")
+
+            self.assertEqual(tip_soft.find("pin").get("gridrange"), "0 0 0 4 4 1")
+        finally:
+            os.unlink(xml_path)
 
 
 _NON_MODULAR_TIP_XML = """\
