@@ -9,23 +9,14 @@ The codebase now follows a strict structure:
 
 ## Documentation Map
 
-### Start here
+### Core docs (read in order)
 
-- [Quickstart](docs/getting-started/quickstart.md)
-- [Architecture](docs/runtime/architecture.md)
-
-### Engineering references
-
-- [Code Reference (files, classes, functions)](docs/reference/code_reference.md)
-- [Controllers](docs/control/controllers.md)
-- [Configuration](docs/configuration/configuration.md)
-- [New Robot Onboarding](docs/configuration/new_robot_onboarding.md)
-
-### Team/process references
-
-- [Docs Maintenance](docs/process/docs_maintenance.md)
-- [LLM Handoff](docs/process/llm_handoff.md)
-- [Roadmap](docs/process/roadmap.md)
+- [01 - Platform Guide](docs/01-platform-guide.md)
+- [02 - Architecture and Code Map](docs/02-architecture-and-code-map.md)
+- [03 - Configuration, Control, and Onboarding](docs/03-configuration-control-and-onboarding.md)
+- [04 - Paper Summary (Hardman et al., 2025)](docs/04-paper-summary-hardman-2025.md)
+- [05 - Sensor Modelling Roadmap](docs/05-sensor-modelling-roadmap.md)
+- [06 - Roadmap and Collaboration](docs/06-roadmap-and-collaboration.md)
 
 ## Quick Start
 
