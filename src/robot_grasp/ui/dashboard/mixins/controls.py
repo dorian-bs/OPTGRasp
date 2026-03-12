@@ -490,7 +490,7 @@ class UIControlsMixin:
                 self.sensor_model_combo_tags[sensor_name] = combo_tag
                 self.sensor_channel_input_tags[sensor_name] = chan_tag
 
-                with dpg.collapsing_header(
+                with dpg.tree_node(
                     label=sensor_name,
                     parent=self.sensor_control_group_tag,
                     tag=row_tag,
