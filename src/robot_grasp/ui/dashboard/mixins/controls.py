@@ -220,9 +220,7 @@ class UIControlsMixin:
 
     @staticmethod
     def _default_model_for_sensor_name(sensor_name):
-        lname = str(sensor_name or "").lower()
-        if any(token in lname for token in ("tactile", "touch", "tip")):
-            return "N1_normal"
+        _ = sensor_name
         return "ideal"
 
     @staticmethod
@@ -379,22 +377,7 @@ class UIControlsMixin:
         return list(target_names)
 
     def _sensor_model_items(self):
-        models = list_sensor_model_options(DATA_DIR)
-        filtered = []
-        for model_name in models:
-            lname = str(model_name).lower()
-            stem = str(model_name).replace("\\", "/").split("/")[-1]
-            if stem.lower().startswith("sensor_"):
-                stem = stem[7:]
-            family = stem.split("_", 1)[0].upper()
-            if lname == "ideal":
-                continue
-            if ("human" in lname) or ("temp" in lname):
-                continue
-            if family in {"P1", "P2", "T1", "T2"}:
-                continue
-            filtered.append(model_name)
-        return ["ideal"] + filtered
+        return ["ideal"]
 
     def _normalize_sensor_overrides_for_xml(self, xml_rel_path, reset_values=False):
         xml_rel = str(xml_rel_path or "").strip()

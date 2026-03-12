@@ -1,28 +1,10 @@
-from .models import (
-    ACSensorPhysicsParams,
-    ACModeledSensor,
-    BaseSensor,
-    DeformationState,
-    ElectricalPhysicsSensor,
-    ElectricalSensorPhysicsParams,
-    FingerDeformationModel,
-    FingerDeformationParams,
-    IdealSensor,
-    ModeledDataSensor,
-    SensorNoiseModel,
-    SensorNoiseParams,
-)
-from .geometry import (
-    SensorGeometrySite,
-    SensorGeometrySpec,
-    list_sensor_geometry_options,
-    load_sensor_geometry,
-)
+from .models import BaseSensor, IdealSensor
 from .factory import (
     build_sensor_processor,
     infer_default_sensor_context,
     infer_is_ac_model,
     infer_is_electrical_model,
+    infer_is_passive_model,
     infer_sensor_family,
 )
 from .presets import (
@@ -45,24 +27,11 @@ from .utils import (
 __all__ = [
     "BaseSensor",
     "IdealSensor",
-    "ModeledDataSensor",
-    "ACModeledSensor",
-    "ElectricalPhysicsSensor",
-    "FingerDeformationModel",
-    "FingerDeformationParams",
-    "DeformationState",
-    "SensorNoiseModel",
-    "SensorNoiseParams",
-    "ACSensorPhysicsParams",
-    "ElectricalSensorPhysicsParams",
-    "SensorGeometrySite",
-    "SensorGeometrySpec",
-    "load_sensor_geometry",
-    "list_sensor_geometry_options",
     "build_sensor_processor",
     "infer_sensor_family",
     "infer_is_ac_model",
     "infer_is_electrical_model",
+    "infer_is_passive_model",
     "infer_default_sensor_context",
     "sensor_preset_for_model",
     "recommended_model_for_sensor",

@@ -9,7 +9,7 @@ from mujoco import viewer
 
 from robot_grasp.plotting.sensor_validation import plot_empirical_validation
 from robot_grasp.config.system.paths import ASSETS_DIR, DATA_DIR, PLOTS_DIR
-from robot_grasp.robotics.sensing.models import ModeledDataSensor
+from robot_grasp.robotics.sensing.models import IdealSensor
 
 
 def main() -> None:
@@ -42,7 +42,9 @@ def main() -> None:
     real_times = np.arange(0, num_samples) * time_step
     max_simulation_time = real_times[-1]
 
-    modeled_sensor = ModeledDataSensor(sensor_data_file, channel_idx=sensor_channel, method="isotonic", clean_data=True)
+    _ = sensor_data_file
+    _ = sensor_channel
+    modeled_sensor = IdealSensor()
 
     model = mujoco.MjModel.from_xml_path(str(xml_path))
     data = mujoco.MjData(model)

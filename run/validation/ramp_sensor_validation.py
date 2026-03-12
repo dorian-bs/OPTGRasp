@@ -7,7 +7,7 @@ from mujoco import viewer
 
 from robot_grasp.plotting.sensor_validation import plot_ramp_validation
 from robot_grasp.config.system.paths import ASSETS_DIR, DATA_DIR, PLOTS_DIR
-from robot_grasp.robotics.sensing.models import ModeledDataSensor
+from robot_grasp.robotics.sensing.models import IdealSensor
 
 
 def main() -> None:
@@ -27,7 +27,9 @@ def main() -> None:
     sensor_channel = 0
 
     print(f"Initializing Sim2Real digital twin from {sensor_data_file}...")
-    modeled_sensor = ModeledDataSensor(sensor_data_file, channel_idx=sensor_channel, method="isotonic", clean_data=False, noise=False)
+    _ = sensor_data_file
+    _ = sensor_channel
+    modeled_sensor = IdealSensor()
 
     model = mujoco.MjModel.from_xml_path(str(xml_path))
     data = mujoco.MjData(model)

@@ -72,8 +72,8 @@ class PhysicsThread(
         
         # We rely on this basic configuration mapping that we previously established
         self.test_config = {
-            "tactile_left_tip":  {"model": "N1_normal", "channel": 0},
-            "tactile_right_tip": {"model": "N1_normal", "channel": 0},
+            "tactile_left_tip":  {"model": "ideal", "channel": 0},
+            "tactile_right_tip": {"model": "ideal", "channel": 0},
             "torque_left_j1":    {"model": "ideal"},
             "torque_left_j2":    {"model": "ideal"},
             "torque_right_j1":   {"model": "ideal"},

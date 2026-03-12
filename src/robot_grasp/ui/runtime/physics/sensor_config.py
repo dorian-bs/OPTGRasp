@@ -108,7 +108,7 @@ def build_active_sensor_config(
     for sensor_name, auto_cfg in auto_overrides.items():
         if sensor_name not in available_sensors:
             continue
-        active_config[str(sensor_name)] = normalize_sensor_config(auto_cfg, default_model="N1_normal")
+        active_config[str(sensor_name)] = normalize_sensor_config(auto_cfg, default_model="ideal")
 
     for sensor_name, raw_cfg in sensor_overrides.items():
         if sensor_name not in available_sensors or not isinstance(raw_cfg, dict):
@@ -139,14 +139,14 @@ def build_active_sensor_config(
     for tactile_name in tactile_candidates:
         if tactile_name not in active_config:
             active_config[tactile_name] = {
-                "model": "N1_normal",
+                "model": "ideal",
                 "channel": 0,
             }
 
     if not active_config:
         active_config = {
-            "tactile_left_tip": {"model": "N1_normal", "channel": 0},
-            "tactile_right_tip": {"model": "N1_normal", "channel": 0},
+            "tactile_left_tip": {"model": "ideal", "channel": 0},
+            "tactile_right_tip": {"model": "ideal", "channel": 0},
         }
 
     for sensor_name, cfg in list(active_config.items()):
@@ -154,31 +154,14 @@ def build_active_sensor_config(
             cfg = normalize_sensor_config(cfg)
 
         model_name = str(cfg.get("model", "ideal") or "ideal").strip().lower()
-        if model_name == "ideal":
-            cfg["enable_physics"] = False
-            cfg["enable_deformation"] = False
-            cfg["enable_noise"] = False
-        else:
-            per_sensor_physics = _cfg_bool(cfg, "enable_physics", True)
-            effective_physics = bool(sensor_physics_enabled and per_sensor_physics)
-
-            per_sensor_deformation = _cfg_bool(cfg, "enable_deformation", effective_physics)
-            effective_deformation = bool(
-                effective_physics and sensor_deformation_enabled and per_sensor_deformation
-            )
-
-            per_sensor_noise = _cfg_bool(cfg, "enable_noise", effective_physics)
-            effective_noise = bool(effective_physics and sensor_noise_enabled and per_sensor_noise)
-
-            cfg["enable_physics"] = effective_physics
-            cfg["enable_deformation"] = effective_deformation
-            cfg["enable_noise"] = effective_noise
-            try:
-                per_sensor_noise_scale = float(cfg.get("noise_scale", sensor_noise_scale))
-            except (TypeError, ValueError):
-                per_sensor_noise_scale = float(sensor_noise_scale)
-            cfg["noise_scale"] = max(0.0, float(per_sensor_noise_scale))
-            cfg.setdefault("processor", "auto")
+        _ = model_name
+        cfg["model"] = "ideal"
+        cfg["channel"] = 0
+        cfg["processor"] = "ideal"
+        cfg["enable_physics"] = False
+        cfg["enable_deformation"] = False
+        cfg["enable_noise"] = False
+        cfg["noise_scale"] = float(sensor_noise_scale)
 
         active_config[sensor_name] = cfg
 

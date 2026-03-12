@@ -13,7 +13,7 @@ from sklearn.preprocessing import PolynomialFeatures
 
 from robot_grasp.plotting.sensor_validation import plot_regression_comparison
 from robot_grasp.config.system.paths import ASSETS_DIR, DATA_DIR, PLOTS_DIR
-from robot_grasp.robotics.sensing.models import ModeledDataSensor
+from robot_grasp.robotics.sensing.models import IdealSensor
 
 
 def main() -> None:
@@ -71,17 +71,8 @@ def main() -> None:
         best_degree = grid_search.best_params_["polynomialfeatures__degree"]
         print(f"--> Optimal Polynomial Degree Selected: {best_degree}")
 
-        models_to_compare = {
-            f"Optimal (Poly-{best_degree})": {"method": "poly", "poly_degree": best_degree, "clean_data": True},
-            "Smooth (Spline)": {"method": "spline", "poly_degree": None, "clean_data": False},
-            "Linear (Interp)": {"method": "interp", "poly_degree": None, "clean_data": False},
-            "Isotonic (Raw Data)": {"method": "isotonic", "poly_degree": None, "clean_data": False},
-            "Isotonic (Cleaned Data)": {"method": "isotonic", "poly_degree": None, "clean_data": True},
-        }
-
         sensor_models = {
-            label: ModeledDataSensor(sensor_data_file, channel_idx=sensor_config["channel"], **config)
-            for label, config in models_to_compare.items()
+            "Ideal Baseline": IdealSensor(),
         }
 
         model = mujoco.MjModel.from_xml_path(str(xml_path))

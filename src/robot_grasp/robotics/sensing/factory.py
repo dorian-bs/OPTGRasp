@@ -1,4 +1,7 @@
-"""Factory helpers for building sensor processors from runtime config."""
+"""Factory helpers for building sensor processors from runtime config.
+
+This module is intentionally simplified to an ideal-only sensor baseline.
+"""
 
 from __future__ import annotations
 
@@ -6,16 +9,7 @@ import warnings
 from pathlib import Path
 from typing import Any, Mapping
 
-from robot_grasp.robotics.sensing.electrical_catalog import (
-    ELECTRICAL_PROCESSOR_HINTS,
-    is_electrical_model_id,
-)
-from robot_grasp.robotics.sensing.models import ACModeledSensor, ElectricalPhysicsSensor, IdealSensor, ModeledDataSensor
-from robot_grasp.robotics.sensing.utils import resolve_sensor_model_mat_path
-
-
-AC_SENSOR_FAMILIES = {"A1", "A2", "F1", "F2", "G1", "R1", "Q1"}
-PASSIVE_SENSOR_FAMILIES = {"P1", "P2", "T1", "T2"}
+from robot_grasp.robotics.sensing.models import IdealSensor
 
 
 def infer_sensor_family(model_name: str) -> str:
@@ -28,45 +22,30 @@ def infer_sensor_family(model_name: str) -> str:
 
 
 def infer_is_ac_model(model_name: str) -> bool:
-    if is_electrical_model_id(model_name):
-        return False
-    return infer_sensor_family(model_name) in AC_SENSOR_FAMILIES
+    _ = model_name
+    return False
 
 
 def infer_is_electrical_model(model_name: str) -> bool:
-    return is_electrical_model_id(model_name)
+    _ = model_name
+    return False
 
 
 def infer_is_passive_model(model_name: str) -> bool:
-    return infer_sensor_family(model_name) in PASSIVE_SENSOR_FAMILIES
+    _ = model_name
+    return False
 
 
 def infer_default_sensor_context(model_name: str) -> dict[str, Any]:
-    model = str(model_name or "").strip().lower()
-    family = infer_sensor_family(model_name)
-    is_electrical = infer_is_electrical_model(model_name)
-    is_passive = infer_is_passive_model(model_name)
-
-    ctx: dict[str, Any] = {
+    _ = model_name
+    return {
         "temperature_c": 25.0,
         "human_touch": False,
-        "benchmark_mode": "normal",
-        "is_ac": (family in AC_SENSOR_FAMILIES) and not is_electrical,
-        "is_electrical": is_electrical,
-        "is_passive": is_passive,
+        "benchmark_mode": "ideal",
+        "is_ac": False,
+        "is_electrical": False,
+        "is_passive": False,
     }
-
-    if model.endswith("_human"):
-        ctx["human_touch"] = True
-        ctx["benchmark_mode"] = "human"
-    elif model.endswith("_temp"):
-        ctx["benchmark_mode"] = "temp"
-    elif model.endswith("_bent"):
-        ctx["benchmark_mode"] = "bent"
-    elif model.endswith("_straight"):
-        ctx["benchmark_mode"] = "straight"
-
-    return ctx
 
 
 def _coerce_channel(cfg: Mapping[str, Any]) -> int:
@@ -76,124 +55,41 @@ def _coerce_channel(cfg: Mapping[str, Any]) -> int:
         return 0
 
 
-def _coerce_bool(cfg: Mapping[str, Any], key: str, default: bool) -> bool:
-    value = cfg.get(key, default)
-    if isinstance(value, bool):
-        return value
-    if isinstance(value, (int, float)):
-        return bool(value)
-    if isinstance(value, str):
-        txt = value.strip().lower()
-        if txt in {"1", "true", "yes", "y", "on"}:
-            return True
-        if txt in {"0", "false", "no", "n", "off"}:
-            return False
-    return bool(default)
-
-
 def build_sensor_processor(
     sensor_name: str,
     config_value: str | Mapping[str, Any],
     data_dir,
     saturate_limits: bool = True,
 ):
-    """Build one sensor processor and normalized config from UI/runtime settings."""
+    """Build one sensor processor and normalized config from UI/runtime settings.
+
+    The requested model is ignored for now and all sensors use `IdealSensor`.
+    """
+
+    _ = data_dir
+    _ = saturate_limits
+    _ = sensor_name
 
     if isinstance(config_value, Mapping):
         cfg = dict(config_value)
     else:
         cfg = {"model": str(config_value)}
 
-    model_name = str(cfg.get("model", "ideal") or "ideal").strip()
+    requested_model = str(cfg.get("model", "ideal") or "ideal").strip()
     channel_idx = _coerce_channel(cfg)
 
     normalized_cfg = dict(cfg)
-    normalized_cfg["model"] = model_name
+    normalized_cfg["model"] = "ideal"
     normalized_cfg["channel"] = channel_idx
+    normalized_cfg["processor"] = "ideal"
+    normalized_cfg["enable_physics"] = False
+    normalized_cfg["enable_deformation"] = False
+    normalized_cfg["enable_noise"] = False
 
-    if model_name.lower() == "ideal":
-        return IdealSensor(), normalized_cfg, infer_default_sensor_context(model_name)
-
-    if infer_is_passive_model(model_name):
+    if requested_model.lower() != "ideal":
         warnings.warn(
-            (
-                f"Model '{model_name}' is a passive fingertip family and has no tactile sensor channels; "
-                "using IdealSensor fallback."
-            ),
+            f"Sensor model '{requested_model}' requested but only ideal sensors are enabled. Falling back to 'ideal'.",
             RuntimeWarning,
         )
-        normalized_cfg.setdefault("processor", "ideal")
-        return IdealSensor(), normalized_cfg, infer_default_sensor_context(model_name)
 
-    processor_hint = str(cfg.get("processor", cfg.get("sensor_type", "auto")) or "auto").strip().lower()
-    use_electrical_model = processor_hint in ELECTRICAL_PROCESSOR_HINTS or infer_is_electrical_model(model_name)
-
-    enable_physics = _coerce_bool(cfg, "enable_physics", True)
-    enable_deformation = _coerce_bool(cfg, "enable_deformation", enable_physics)
-    enable_noise = _coerce_bool(cfg, "enable_noise", enable_physics)
-    try:
-        noise_scale = float(cfg.get("noise_scale", 1.0))
-    except (TypeError, ValueError):
-        noise_scale = 1.0
-
-    if use_electrical_model:
-        processor = ElectricalPhysicsSensor(
-            model_name=model_name,
-            data_dir=data_dir,
-            sensor_name=str(sensor_name or ""),
-            processor_hint=processor_hint,
-            electrical_config=cfg.get("electrical", {}),
-            geometry_config=cfg.get("geometry", {}),
-            noise=enable_noise,
-            noise_config=cfg.get("noise", {}),
-            noise_scale=max(0.0, float(noise_scale)),
-            deformation=cfg.get("deformation", {}),
-            enable_deformation=enable_deformation,
-            saturate_limits=bool(saturate_limits),
-        )
-        normalized_cfg.setdefault("processor", "electrical")
-        default_ctx = infer_default_sensor_context(model_name)
-        return processor, normalized_cfg, default_ctx
-
-    mat_path = resolve_sensor_model_mat_path(model_name, data_dir)
-    if mat_path is None or not Path(mat_path).exists():
-        raise FileNotFoundError(
-            f"Missing data file for modeled sensor '{model_name}': {mat_path}. "
-            "Please add it to data/sensor_models/sensor_data/."
-        )
-
-    use_ac_model = (
-        processor_hint in {"ac", "ac_modeled", "eit"}
-        or (processor_hint == "auto" and infer_is_ac_model(model_name))
-    )
-
-    try:
-        poly_degree = int(cfg.get("poly_degree", 3))
-    except (TypeError, ValueError):
-        poly_degree = 3
-
-    common_kwargs = {
-        "mat_file_path": str(mat_path),
-        "channel_idx": channel_idx,
-        "poly_degree": poly_degree,
-        "noise": enable_noise,
-        "method": str(cfg.get("method", "isotonic") or "isotonic"),
-        "clean_data": _coerce_bool(cfg, "clean_data", True),
-        "saturate_limits": bool(saturate_limits),
-        "deformation": cfg.get("deformation", {}),
-        "noise_config": cfg.get("noise", {}),
-        "sensor_name": str(sensor_name or ""),
-        "noise_scale": max(0.0, float(noise_scale)),
-        "enable_deformation": enable_deformation,
-    }
-
-    if use_ac_model:
-        processor = ACModeledSensor(
-            **common_kwargs,
-            ac_config=cfg.get("ac", {}),
-        )
-    else:
-        processor = ModeledDataSensor(**common_kwargs)
-
-    default_ctx = infer_default_sensor_context(model_name)
-    return processor, normalized_cfg, default_ctx
+    return IdealSensor(), normalized_cfg, infer_default_sensor_context("ideal")
