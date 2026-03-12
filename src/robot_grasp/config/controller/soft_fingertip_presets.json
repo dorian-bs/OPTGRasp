@@ -1,0 +1,181 @@
+{
+  "soft_fingertip_presets": {
+    "description": "MPC and sensor tuning presets for soft vs rigid fingertips",
+    "timestamp": "2026-03-12"
+  },
+  
+  "N1_soft": {
+    "label": "Analytical Pneumatic - Soft Flexcomp",
+    "description": "N1 sensor mounted in flexcomp body (100ms rise time, 1.0-1.5 kN/m stiffness)",
+    "enabled": true,
+    "mpc_params": {
+      "horizon": 3,
+      "mpc_q": 100,
+      "mpc_r": 3.0,
+      "mpc_lf": 0.12,
+      "mpc_ld": 0.05,
+      "contact_phase_enter_force": 0.06,
+      "contact_phase_exit_force": 0.02,
+      "contact_transition_settle_force": 0.20,
+      "contact_transition_blend_exponent": 1.5,
+      "contact_transition_min_blend": 0.25,
+      "pre_contact_velocity_scale": 0.5,
+      "observer_error_alpha": 0.15,
+      "observer_disturbance_leak": 0.01
+    },
+    "sensor_params": {
+      "stiffness_n_per_m": 1200,
+      "voltage_bias_v": 0.0,
+      "voltage_gain_v_per_m": 1500,
+      "voltage_quadratic_v_per_m2": 100,
+      "force_deadzone_n": 0.01,
+      "tau_soft_ms": 100,
+      "nonlin_factor": 0.3
+    }
+  },
+
+  "N1_rigid": {
+    "label": "Analytical Pneumatic - Rigid",
+    "description": "N1 sensor on rigid probe (10-20ms rise time, 2.5-3.5 kN/m stiffness)",
+    "enabled": true,
+    "mpc_params": {
+      "horizon": 4,
+      "mpc_q": 150,
+      "mpc_r": 2.0,
+      "mpc_lf": 0.30,
+      "mpc_ld": 0.10,
+      "contact_phase_enter_force": 0.08,
+      "contact_phase_exit_force": 0.03,
+      "contact_transition_settle_force": 0.25,
+      "contact_transition_blend_exponent": 2.0,
+      "contact_transition_min_blend": 0.20,
+      "pre_contact_velocity_scale": 1.0,
+      "observer_error_alpha": 0.20,
+      "observer_disturbance_leak": 0.02
+    },
+    "sensor_params": {
+      "stiffness_n_per_m": 3000,
+      "voltage_bias_v": 0.0,
+      "voltage_gain_v_per_m": 3000,
+      "voltage_quadratic_v_per_m2": 0,
+      "force_deadzone_n": 0.02,
+      "tau_soft_ms": 0,
+      "nonlin_factor": 0.0
+    }
+  },
+
+  "P1_soft": {
+    "label": "Passive Soft Mechanical",
+    "description": "Passive contact on soft gel fingertip (80-150ms rise time, 0.8-1.2 kN/m)",
+    "enabled": true,
+    "mpc_params": {
+      "horizon": 3,
+      "mpc_q": 120,
+      "mpc_r": 2.5,
+      "mpc_lf": 0.10,
+      "mpc_ld": 0.04,
+      "contact_phase_enter_force": 0.05,
+      "contact_phase_exit_force": 0.015,
+      "contact_transition_settle_force": 0.18,
+      "contact_transition_blend_exponent": 1.3,
+      "contact_transition_min_blend": 0.30,
+      "pre_contact_velocity_scale": 0.4,
+      "observer_error_alpha": 0.12,
+      "observer_disturbance_leak": 0.008
+    },
+    "sensor_params": {
+      "stiffness_nominal": 1000
+    }
+  },
+
+  "P1_rigid": {
+    "label": "Passive Rigid Mechanical",
+    "description": "Passive contact on rigid probe",
+    "enabled": true,
+    "mpc_params": {
+      "horizon": 4,
+      "mpc_q": 150,
+      "mpc_r": 2.0,
+      "mpc_lf": 0.30,
+      "mpc_ld": 0.10,
+      "contact_phase_enter_force": 0.08,
+      "contact_phase_exit_force": 0.03,
+      "contact_transition_settle_force": 0.25,
+      "contact_transition_blend_exponent": 2.0,
+      "contact_transition_min_blend": 0.20,
+      "pre_contact_velocity_scale": 1.0,
+      "observer_error_alpha": 0.20,
+      "observer_disturbance_leak": 0.02
+    },
+    "sensor_params": {
+      "stiffness_nominal": 3500
+    }
+  },
+
+  "A2_soft": {
+    "label": "Surrogate EIT - Soft Gel",
+    "description": "Organogel fingertip with 32-dim surrogate model (120ms rise, 1.0 kN/m)",
+    "enabled": true,
+    "mpc_params": {
+      "horizon": 3,
+      "mpc_q": 110,
+      "mpc_r": 2.8,
+      "mpc_lf": 0.12,
+      "mpc_ld": 0.05,
+      "contact_phase_enter_force": 0.06,
+      "contact_phase_exit_force": 0.02,
+      "contact_transition_settle_force": 0.22,
+      "contact_transition_blend_exponent": 1.5,
+      "contact_transition_min_blend": 0.25,
+      "pre_contact_velocity_scale": 0.5,
+      "observer_error_alpha": 0.14,
+      "observer_disturbance_leak": 0.01
+    },
+    "sensor_params": {
+      "output_dim": 32,
+      "input_scale_xy_m": 0.01,
+      "input_scale_depth_m": 0.006,
+      "output_scale": 1.0,
+      "scalar_mode": "l2",
+      "force_to_depth_m_per_n": 5e-4
+    }
+  },
+
+  "G1_soft": {
+    "label": "Surrogate Hydrogel",
+    "description": "Hydrogel fingertip (gelatin-based, 150ms rise, 0.8 kN/m, highest compliance)",
+    "enabled": false,
+    "notes": "Not yet implemented; same as A2_soft template",
+    "mpc_params": {
+      "horizon": 3,
+      "mpc_q": 100,
+      "mpc_r": 3.0,
+      "mpc_lf": 0.10,
+      "mpc_ld": 0.04,
+      "contact_phase_enter_force": 0.05,
+      "contact_phase_exit_force": 0.015,
+      "contact_transition_settle_force": 0.20,
+      "contact_transition_blend_exponent": 1.3,
+      "contact_transition_min_blend": 0.30,
+      "pre_contact_velocity_scale": 0.35,
+      "observer_error_alpha": 0.12,
+      "observer_disturbance_leak": 0.008
+    },
+    "sensor_params": {
+      "output_dim": 32,
+      "input_scale_xy_m": 0.01,
+      "input_scale_depth_m": 0.008,
+      "output_scale": 1.0,
+      "scalar_mode": "l2",
+      "force_to_depth_m_per_n": 8e-4
+    }
+  },
+
+  "usage_notes": {
+    "1_selection": "Choose preset based on fingertip type detected in XML (see _detect_soft_touch_sensor_names in pinch_task.py)",
+    "2_adaptive": "MPC controller auto-detects RIGID vs SOFT_ELASTIC at runtime; presets provide good starting point",
+    "3_tuning": "If force tracking still overshoots, reduce mpc_q or increase contact_transition_min_blend",
+    "4_slow_rise": "If response is too slow, increase observer_error_alpha (faster correction) up to 0.25",
+    "5_validation": "Use run/validation/empirical_sensor_validation.py to validate presets on actual XML scenarios"
+  }
+}
