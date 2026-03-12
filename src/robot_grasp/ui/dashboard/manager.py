@@ -15,6 +15,9 @@ class UIManager(UIDashboardMixin):
         self.dynamic_torque_tags = {}
         self.dynamic_torque_checks = {}
         self.dynamic_adc_tags = {}
+        self.dynamic_adc_curve_checks = {}
+        self.dynamic_torque_curve_checks = {}
+        self.plot_curve_labels = {}
         self.torque_channel_visibility = {}
         self.torque_selector_group_tag = "ui_torque_selector_group"
         self.camera_panel_height_regular = 500

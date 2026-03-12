@@ -22,6 +22,7 @@ from . import defaults as ui_defaults
 MAX_HISTORY = None
 CONTROLLER_CONFIG_SCHEMA_VERSION = 1
 SETUP_RECIPE_SCHEMA_VERSION = 1
+PLOT_PREFERENCES_SCHEMA_VERSION = 1
 PROTECTED_CONTROLLER_CONFIGS = {ui_defaults.DEFAULT_CONTROLLER_CONFIG_FILENAME}
 PROTECTED_SETUP_RECIPES = {ui_defaults.DEFAULT_SETUP_RECIPE_FILENAME}
 
@@ -136,6 +137,7 @@ class SharedState:
         self.show_adc_plot = ui_defaults.DEFAULT_SHOW_ADC_PLOT
         self.show_torque_plot = ui_defaults.DEFAULT_SHOW_TORQUE_PLOT
         self.show_diag_plot = ui_defaults.DEFAULT_SHOW_DIAG_PLOT
+        self.plot_curve_visibility = {}
 
         # Live Plot Buffers
         self.plot_data = {
@@ -154,12 +156,21 @@ class SharedState:
         self.debug_info = {}
         self.ui_target_force_active = False
 
+        self.load_plot_preferences()
+
     @staticmethod
     def _last_profile_path():
         """Return path to the file storing the last-used controller profile."""
         out_dir = CONTROLLER_CONFIG_DIR
         out_dir.mkdir(parents=True, exist_ok=True)
         return out_dir / ".last_profile.json"
+
+    @staticmethod
+    def _plot_preferences_path():
+        """Return path to the persistent UI plot-preferences file."""
+        out_dir = CONTROLLER_CONFIG_DIR
+        out_dir.mkdir(parents=True, exist_ok=True)
+        return out_dir / ".ui_plot_preferences.json"
 
     @staticmethod
     def _last_xml_path():
@@ -275,6 +286,44 @@ class SharedState:
         """List saved setup recipe files from the recipe directory."""
         out_dir = cls._setup_recipe_dir()
         return sorted([f.name for f in out_dir.glob('*.json') if not f.name.startswith('.')])
+
+    def load_plot_preferences(self):
+        """Load persistent UI plot preferences (best-effort)."""
+        path = self._plot_preferences_path()
+        if not path.exists():
+            return
+
+        try:
+            with open(path, 'r') as f:
+                data = json.load(f)
+        except (OSError, json.JSONDecodeError, TypeError, ValueError):
+            return
+
+        if not isinstance(data, dict):
+            return
+
+        raw_curve_visibility = data.get("plot_curve_visibility", {})
+        if isinstance(raw_curve_visibility, dict):
+            parsed = {}
+            for key, value in raw_curve_visibility.items():
+                if not isinstance(key, str):
+                    continue
+                parsed[str(key)] = bool(value)
+            with self.lock:
+                self.plot_curve_visibility = parsed
+
+    def save_plot_preferences(self):
+        """Persist UI plot preferences so they survive restarts."""
+        with self.lock:
+            payload = {
+                "schema_version": PLOT_PREFERENCES_SCHEMA_VERSION,
+                "plot_curve_visibility": {
+                    str(key): bool(value)
+                    for key, value in dict(getattr(self, "plot_curve_visibility", {}) or {}).items()
+                    if isinstance(key, str)
+                },
+            }
+        return self._write_json(self._plot_preferences_path(), payload)
 
     @classmethod
     def load_setup_recipe(cls, name):
@@ -397,6 +446,11 @@ class SharedState:
                 "show_adc_plot": self.show_adc_plot,
                 "show_torque_plot": self.show_torque_plot,
                 "show_diag_plot": self.show_diag_plot,
+                "plot_curve_visibility": {
+                    str(key): bool(value)
+                    for key, value in dict(getattr(self, "plot_curve_visibility", {}) or {}).items()
+                    if isinstance(key, str)
+                },
                 "scenario_id": self.scenario_id,
                 "scenario_auto_target_force": self.scenario_auto_target_force,
                 "gravity_scale": self.gravity_scale,
@@ -520,6 +574,14 @@ class SharedState:
             self.show_adc_plot = data.get("show_adc_plot", ui_defaults.DEFAULT_SHOW_ADC_PLOT)
             self.show_torque_plot = data.get("show_torque_plot", ui_defaults.DEFAULT_SHOW_TORQUE_PLOT)
             self.show_diag_plot = data.get("show_diag_plot", ui_defaults.DEFAULT_SHOW_DIAG_PLOT)
+            loaded_curve_visibility = data.get("plot_curve_visibility", None)
+            if isinstance(loaded_curve_visibility, dict):
+                parsed_curve_visibility = {}
+                for key, value in loaded_curve_visibility.items():
+                    if not isinstance(key, str):
+                        continue
+                    parsed_curve_visibility[str(key)] = bool(value)
+                self.plot_curve_visibility = parsed_curve_visibility
             self.scenario_id = data.get("scenario_id", ui_defaults.DEFAULT_SCENARIO_ID)
             self.scenario_auto_target_force = bool(data.get("scenario_auto_target_force", ui_defaults.DEFAULT_SCENARIO_AUTO_TARGET_FORCE))
             self.gravity_scale = data.get("gravity_scale", ui_defaults.DEFAULT_GRAVITY_SCALE)

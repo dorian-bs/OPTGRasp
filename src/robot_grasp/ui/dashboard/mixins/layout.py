@@ -39,22 +39,56 @@ class UILayoutMixin:
     def _apply_responsive_layout(self, force=False):
         vw = max(900, int(self._get_viewport_width()))
         vh = max(640, int(self._get_viewport_height()))
+        camera_pad = 0
+        button_gap = 4
 
         left_ratio = 0.30 if vw < 1300 else 0.27
         left_w = int(np.clip(vw * left_ratio, 400, 460))
 
-        right_w = max(620, vw - left_w - 36)
-        gap = 12
-        plot_w = max(280, int((right_w - gap) / 2))
-        plot_h = max(220, int((vh - 72) / 2))
+        left_inner_w = left_w
+        if dpg.does_item_exist(self.left_panel_tag):
+            try:
+                rect_w, _ = dpg.get_item_rect_size(self.left_panel_tag)
+                if rect_w > 64:
+                    left_inner_w = int(rect_w)
+            except Exception:
+                pass
 
-        panel_base = self.camera_panel_height_regular
-        panel_h = int(np.clip(panel_base, 320, max(340, int(vh * 0.62))))
+        camera_panel_w = left_inner_w
+        if dpg.does_item_exist(self.camera_panel_tag):
+            try:
+                rect_w, _ = dpg.get_item_rect_size(self.camera_panel_tag)
+                if rect_w > 64:
+                    camera_panel_w = int(rect_w)
+            except Exception:
+                pass
+
         image_cap = self.camera_image_size_regular
-        image_s = int(np.clip(min(image_cap, left_w - 20), 240, image_cap))
-        helper_wrap = max(220, image_s - 10)
+        image_available_w = max(240, camera_panel_w - (2 * camera_pad))
+        image_s = int(np.clip(image_available_w, 240, max(image_cap, image_available_w)))
+        panel_target_h = image_s + 88
+        panel_h = int(np.clip(panel_target_h, 320, max(340, int(vh * 0.62))))
+        helper_wrap = max(220, image_s)
+        button_w = max(120, int((camera_panel_w - (2 * camera_pad) - button_gap) / 2))
 
-        sig = (vw, vh, left_w, plot_w, plot_h, panel_h, image_s)
+        # Size plots from the actual graph panel when available so titles/axes fit
+        # without manual padding hacks or persistent edge gaps.
+        right_w = max(620, vw - left_w - 8)
+        right_h = max(460, vh - 24)
+        if dpg.does_item_exist(self.right_panel_tag):
+            try:
+                rect_w, rect_h = dpg.get_item_rect_size(self.right_panel_tag)
+                if rect_w > 64:
+                    right_w = int(rect_w)
+                if rect_h > 64:
+                    right_h = int(rect_h)
+            except Exception:
+                pass
+
+        plot_w = max(280, int(right_w / 2))
+        plot_h = max(220, int(right_h / 2))
+
+        sig = (vw, vh, left_w, left_inner_w, camera_panel_w, right_w, right_h, plot_w, plot_h, panel_h, image_s, button_w, camera_pad)
         if (not force) and (sig == self._responsive_layout_sig):
             return
 
@@ -68,6 +102,10 @@ class UILayoutMixin:
             dpg.configure_item(self.camera_image_tag, width=image_s, height=image_s)
         if dpg.does_item_exist("ui_camera_help"):
             dpg.configure_item("ui_camera_help", wrap=helper_wrap)
+        if dpg.does_item_exist("ui_btn_pause"):
+            dpg.configure_item("ui_btn_pause", width=button_w)
+        if dpg.does_item_exist("ui_btn_reset_env"):
+            dpg.configure_item("ui_btn_reset_env", width=button_w)
 
         for plot_tag in ("plot_force_tracking", "plot_adc", "plot_torque", "plot_diag"):
             if dpg.does_item_exist(plot_tag):
@@ -83,6 +121,25 @@ class UILayoutMixin:
                 dpg.add_theme_color(dpg.mvPlotCol_PlotBg, (18, 18, 18, 255), category=dpg.mvThemeCat_Plots)
         dpg.bind_theme(global_theme)
 
+        with dpg.theme() as right_panel_theme:
+            with dpg.theme_component(dpg.mvAll):
+                dpg.add_theme_style(dpg.mvStyleVar_WindowPadding, 0, 0)
+                dpg.add_theme_style(dpg.mvStyleVar_ItemSpacing, 0, 0)
+        self._right_panel_theme = right_panel_theme
+
+        with dpg.theme() as left_panel_theme:
+            with dpg.theme_component(dpg.mvChildWindow):
+                dpg.add_theme_style(dpg.mvStyleVar_WindowPadding, 0, 0)
+                dpg.add_theme_style(dpg.mvStyleVar_ItemSpacing, 0, 4)
+        self._left_panel_theme = left_panel_theme
+
+        with dpg.theme() as camera_panel_theme:
+            with dpg.theme_component(dpg.mvChildWindow):
+                dpg.add_theme_style(dpg.mvStyleVar_WindowPadding, 0, 4)
+            with dpg.theme_component(dpg.mvAll):
+                dpg.add_theme_style(dpg.mvStyleVar_ItemSpacing, 4, 4)
+        self._camera_panel_theme = camera_panel_theme
+
     def _build_texture_registry(self):
         h, w = self.state.render_h, self.state.render_w
         with dpg.texture_registry(show=False):
@@ -94,7 +151,9 @@ class UILayoutMixin:
         with dpg.window(label="Tuning Dashboard", width=1600, height=900, no_collapse=True, no_close=True, no_move=True, tag=self.dashboard_window_tag):
             with dpg.group(horizontal=True):
                 with dpg.child_window(width=420, border=True, tag=self.left_panel_tag):
+                    dpg.bind_item_theme(self.left_panel_tag, self._left_panel_theme)
                     with dpg.child_window(height=500, border=False, no_scrollbar=True, no_scroll_with_mouse=True, tag=self.camera_panel_tag):
+                        dpg.bind_item_theme(self.camera_panel_tag, self._camera_panel_theme)
                         dpg.add_text("LIVE SIMULATION PREVIEW")
                         dpg.add_separator()
 
@@ -116,117 +175,150 @@ class UILayoutMixin:
 
                         with dpg.group(horizontal=True):
                             dpg.add_button(label="Pause Sim", callback=self._toggle_mode, width=190, tag="ui_btn_pause")
-                            dpg.add_button(label="Reset Env", callback=self._trigger_reset, width=190)
+                            dpg.add_button(label="Reset Env", callback=self._trigger_reset, width=190, tag="ui_btn_reset_env")
 
                     with dpg.child_window(height=-1, autosize_x=True, border=False, horizontal_scrollbar=False, tag="ui_controls_scroll"):
                         self._refresh_xml_control_schema(self.state.xml_file, reset_values=False)
 
-                        with dpg.collapsing_header(label="Environment", default_open=True, tag="ui_environment_rollup"):
-                            dpg.add_combo(self.available_xmls, default_value=self.state.xml_file,
-                                          label="XML Map", callback=self._set_var, user_data="xml_file", width=compact_combo_w, tag="ui_xml_file")
-                            dpg.add_combo(
-                                list_scenario_labels(),
-                                default_value=scenario_id_to_label(self.state.scenario_id),
-                                label="Scenario",
-                                callback=self._set_var,
-                                user_data="scenario_id",
-                                width=compact_combo_w,
-                                tag="ui_scenario_combo",
-                            )
+                        with dpg.tab_bar(tag="ui_sim_config_tab_bar"):
+                            with dpg.tab(label="Sim Config", tag="ui_sim_config_tab"):
+                                with dpg.collapsing_header(label="Environment", default_open=True, tag="ui_environment_rollup"):
+                                    dpg.add_combo(self.available_xmls, default_value=self.state.xml_file,
+                                                  label="XML Map", callback=self._set_var, user_data="xml_file", width=compact_combo_w, tag="ui_xml_file")
+                                    dpg.add_combo(
+                                        list_scenario_labels(),
+                                        default_value=scenario_id_to_label(self.state.scenario_id),
+                                        label="Scenario",
+                                        callback=self._set_var,
+                                        user_data="scenario_id",
+                                        width=compact_combo_w,
+                                        tag="ui_scenario_combo",
+                                    )
 
-                            with dpg.collapsing_header(label="Setup & Simulation", default_open=False, tag="ui_env_setup_sim_section"):
-                                saved_setup_recipes = self.state.get_saved_setup_recipes()
-                                default_setup_recipe = self.state.get_last_used_setup_recipe()
-                                if default_setup_recipe not in saved_setup_recipes and saved_setup_recipes:
-                                    default_setup_recipe = saved_setup_recipes[0]
-                                if default_setup_recipe:
-                                    self.state.active_setup_recipe = default_setup_recipe
-                                recipe_items = saved_setup_recipes if saved_setup_recipes else [""]
+                                with dpg.collapsing_header(label="Setup & Simulation", default_open=False, tag="ui_env_setup_sim_section"):
+                                    saved_setup_recipes = self.state.get_saved_setup_recipes()
+                                    default_setup_recipe = self.state.get_last_used_setup_recipe()
+                                    if default_setup_recipe not in saved_setup_recipes and saved_setup_recipes:
+                                        default_setup_recipe = saved_setup_recipes[0]
+                                    if default_setup_recipe:
+                                        self.state.active_setup_recipe = default_setup_recipe
+                                    recipe_items = saved_setup_recipes if saved_setup_recipes else [""]
 
-                                dpg.add_combo(
-                                    recipe_items,
-                                    default_value=default_setup_recipe if saved_setup_recipes else "",
-                                    label="Setup Recipe",
-                                    callback=self._load_setup_recipe,
-                                    width=compact_combo_w,
-                                    tag="ui_setup_recipe_combo",
-                                )
-                                dpg.add_input_text(
-                                    default_value=str(getattr(self.state, "setup_recipe_name", ui_defaults.DEFAULT_SETUP_RECIPE_NAME)),
-                                    width=compact_combo_w,
-                                    callback=self._set_var,
-                                    user_data="setup_recipe_name",
-                                    tag="ui_setup_recipe_name",
-                                )
-                                with dpg.group(horizontal=True):
-                                    dpg.add_button(label="Save", callback=self._save_setup_recipe, width=icon_btn_w)
-                                    dpg.add_button(label="Load", callback=self._load_setup_recipe, width=icon_btn_w)
-                                    dpg.add_button(label="Delete", callback=self._delete_setup_recipe, width=icon_btn_w)
+                                    dpg.add_combo(
+                                        recipe_items,
+                                        default_value=default_setup_recipe if saved_setup_recipes else "",
+                                        label="Setup Recipe",
+                                        callback=self._load_setup_recipe,
+                                        width=compact_combo_w,
+                                        tag="ui_setup_recipe_combo",
+                                    )
+                                    dpg.add_input_text(
+                                        default_value=str(getattr(self.state, "setup_recipe_name", ui_defaults.DEFAULT_SETUP_RECIPE_NAME)),
+                                        width=compact_combo_w,
+                                        callback=self._set_var,
+                                        user_data="setup_recipe_name",
+                                        tag="ui_setup_recipe_name",
+                                    )
+                                    with dpg.group(horizontal=True):
+                                        dpg.add_button(label="Save", callback=self._save_setup_recipe, width=icon_btn_w)
+                                        dpg.add_button(label="Load", callback=self._load_setup_recipe, width=icon_btn_w)
+                                        dpg.add_button(label="Delete", callback=self._delete_setup_recipe, width=icon_btn_w)
 
-                                dpg.add_slider_float(
-                                    label="Gravity Scale",
-                                    default_value=float(getattr(self.state, "gravity_scale", ui_defaults.DEFAULT_GRAVITY_SCALE)),
-                                    min_value=ui_defaults.GRAVITY_SCALE_MIN,
-                                    max_value=ui_defaults.GRAVITY_SCALE_MAX,
-                                    format="%.2fx",
-                                    callback=self._set_var,
-                                    user_data="gravity_scale",
-                                    width=compact_slider_w,
-                                    tag="ui_gravity_scale",
-                                )
-                                dpg.add_button(label="Reset Gravity", callback=self._reset_gravity_scale, width=compact_action_btn_w)
-                                dpg.add_checkbox(
-                                    label="Full History",
-                                    default_value=bool(getattr(self.state, "plot_full_history", ui_defaults.DEFAULT_PLOT_FULL_HISTORY)),
-                                    callback=self._set_var,
-                                    user_data="plot_full_history",
-                                    tag="ui_plot_full_history",
-                                )
-                                dpg.add_checkbox(
-                                    label="Show Legends",
-                                    default_value=bool(getattr(self.state, "plot_show_legends", ui_defaults.DEFAULT_PLOT_SHOW_LEGENDS)),
-                                    callback=self._set_var,
-                                    user_data="plot_show_legends",
-                                    tag="ui_plot_show_legends",
-                                )
-                                dpg.add_checkbox(
-                                    label="Show Previous Run on Plots",
-                                    default_value=bool(getattr(self, "show_previous_run_overlay", False)),
-                                    callback=self._toggle_previous_run_overlay,
-                                    tag="ui_plot_prev_run_overlay",
-                                )
-                                dpg.add_checkbox(
-                                    label="Auto Scenario Force Target",
-                                    default_value=bool(getattr(self.state, "scenario_auto_target_force", ui_defaults.DEFAULT_SCENARIO_AUTO_TARGET_FORCE)),
-                                    callback=self._set_var,
-                                    user_data="scenario_auto_target_force",
-                                    tag="ui_scenario_auto_target_force",
-                                )
+                                    dpg.add_slider_float(
+                                        label="Gravity Scale",
+                                        default_value=float(getattr(self.state, "gravity_scale", ui_defaults.DEFAULT_GRAVITY_SCALE)),
+                                        min_value=ui_defaults.GRAVITY_SCALE_MIN,
+                                        max_value=ui_defaults.GRAVITY_SCALE_MAX,
+                                        format="%.2fx",
+                                        callback=self._set_var,
+                                        user_data="gravity_scale",
+                                        width=compact_slider_w,
+                                        tag="ui_gravity_scale",
+                                    )
+                                    dpg.add_button(label="Reset Gravity", callback=self._reset_gravity_scale, width=compact_action_btn_w)
+                                    dpg.add_checkbox(
+                                        label="Full History",
+                                        default_value=bool(getattr(self.state, "plot_full_history", ui_defaults.DEFAULT_PLOT_FULL_HISTORY)),
+                                        callback=self._set_var,
+                                        user_data="plot_full_history",
+                                        tag="ui_plot_full_history",
+                                    )
+                                    dpg.add_checkbox(
+                                        label="Show Legends",
+                                        default_value=bool(getattr(self.state, "plot_show_legends", ui_defaults.DEFAULT_PLOT_SHOW_LEGENDS)),
+                                        callback=self._set_var,
+                                        user_data="plot_show_legends",
+                                        tag="ui_plot_show_legends",
+                                    )
+                                    dpg.add_checkbox(
+                                        label="Show Previous Run on Plots",
+                                        default_value=bool(getattr(self, "show_previous_run_overlay", False)),
+                                        callback=self._toggle_previous_run_overlay,
+                                        tag="ui_plot_prev_run_overlay",
+                                    )
+                                    dpg.add_checkbox(
+                                        label="Auto Scenario Force Target",
+                                        default_value=bool(getattr(self.state, "scenario_auto_target_force", ui_defaults.DEFAULT_SCENARIO_AUTO_TARGET_FORCE)),
+                                        callback=self._set_var,
+                                        user_data="scenario_auto_target_force",
+                                        tag="ui_scenario_auto_target_force",
+                                    )
 
-                            with dpg.collapsing_header(label="Sensor Models", default_open=False, tag="ui_sensor_models_section"):
-                                dpg.add_checkbox(
-                                    label="Remove Sensor Saturation Limits",
-                                    default_value=not bool(getattr(self.state, "sensor_saturation_limits_enabled", ui_defaults.DEFAULT_SENSOR_SATURATION_LIMITS_ENABLED)),
-                                    callback=self._set_remove_sensor_saturation_limits,
-                                    tag="ui_chk_remove_sensor_saturation",
-                                )
-                                dpg.add_checkbox(
-                                    label="Sync Tip Sensor Selectors",
-                                    default_value=bool(getattr(self.state, "sensor_sync_all_tips", ui_defaults.DEFAULT_SENSOR_SYNC_ALL_TIPS)),
-                                    callback=self._set_var,
-                                    user_data="sensor_sync_all_tips",
-                                    tag="ui_sensor_sync_all_tips",
-                                )
-                                dpg.add_text(
-                                    "No MuJoCo sensors found for this XML.",
-                                    color=(150, 150, 150, 255),
-                                    tag=self.sensor_empty_text_tag,
-                                )
-                                dpg.add_group(tag=self.sensor_control_group_tag)
+                                with dpg.collapsing_header(label="Sensor Models", default_open=False, tag="ui_sensor_models_section"):
+                                    dpg.add_checkbox(
+                                        label="Remove Sensor Saturation Limits",
+                                        default_value=not bool(getattr(self.state, "sensor_saturation_limits_enabled", ui_defaults.DEFAULT_SENSOR_SATURATION_LIMITS_ENABLED)),
+                                        callback=self._set_remove_sensor_saturation_limits,
+                                        tag="ui_chk_remove_sensor_saturation",
+                                    )
+                                    dpg.add_checkbox(
+                                        label="Sync Tip Sensor Selectors",
+                                        default_value=bool(getattr(self.state, "sensor_sync_all_tips", ui_defaults.DEFAULT_SENSOR_SYNC_ALL_TIPS)),
+                                        callback=self._set_var,
+                                        user_data="sensor_sync_all_tips",
+                                        tag="ui_sensor_sync_all_tips",
+                                    )
+                                    dpg.add_text(
+                                        "No MuJoCo sensors found for this XML.",
+                                        color=(150, 150, 150, 255),
+                                        tag=self.sensor_empty_text_tag,
+                                    )
+                                    dpg.add_group(tag=self.sensor_control_group_tag)
+
+                                with dpg.collapsing_header(label="Plotted Curves", default_open=False, tag="ui_env_plotted_curves_section"):
+                                    curve_sections = [
+                                        ("Force Tracking", "ui_curve_section_force", "show_force_plot", "force"),
+                                        ("Raw Sensors", "ui_curve_section_adc", "show_adc_plot", "adc"),
+                                        ("Joint Torques", "ui_curve_section_torque", "show_torque_plot", "torque"),
+                                        ("Controller Diagnostics", "ui_curve_section_diag", "show_diag_plot", "diag"),
+                                    ]
+                                    for section_label, section_tag, state_attr, plot_key in curve_sections:
+                                        with dpg.tree_node(
+                                            label=section_label,
+                                            default_open=False,
+                                            tag=section_tag,
+                                            show=bool(getattr(self.state, state_attr, True)),
+                                        ):
+                                            for series_tag, series_label in self._static_curves_for_plot(plot_key):
+                                                dpg.add_checkbox(
+                                                    label=series_label,
+                                                    default_value=self._curve_default_visible(series_tag, fallback=True),
+                                                    callback=self._toggle_plot_curve_visibility,
+                                                    user_data=series_tag,
+                                                    tag=self._curve_checkbox_tag(series_tag),
+                                                )
+                                            if plot_key == "adc":
+                                                dpg.add_separator()
+                                                dpg.add_text("Active Sensor Channels", color=(180, 180, 180, 255))
+                                                dpg.add_group(tag=self._ADC_DYNAMIC_GROUP_TAG)
+                                            elif plot_key == "torque":
+                                                dpg.add_separator()
+                                                dpg.add_text("Active Torque Channels", color=(180, 180, 180, 255))
+                                                dpg.add_group(tag=self._TORQUE_DYNAMIC_GROUP_TAG)
 
                         with dpg.tab_bar(tag="ui_controller_tab_bar"):
                             with dpg.tab(label="Controller", tag="ui_controller_tab"):
-                                with dpg.collapsing_header(label="Controller Mode", default_open=True):
+                                with dpg.collapsing_header(label="Controller Mode", default_open=False):
                                     dpg.add_combo(list(ui_defaults.CONTROL_MODE_ITEMS), default_value=self.state.control_mode, label="Control Mode",
                                                   callback=self._set_var, user_data="control_mode", width=compact_combo_w, tag="ui_control_mode")
                                     dpg.add_combo(list(ui_defaults.FORCE_COMMAND_MODE_ITEMS), default_value=str(getattr(self.state, "force_command_mode", ui_defaults.DEFAULT_FORCE_COMMAND_MODE) or ui_defaults.DEFAULT_FORCE_COMMAND_MODE), label="Force Command",
@@ -447,7 +539,9 @@ class UILayoutMixin:
                                 dpg.add_text("joint offsets", color=(220, 220, 220, 255))
                                 dpg.add_text("-", tag="ui_dbg_offsets")
 
-                with dpg.child_window(border=False, autosize_x=True, height=-1, tag=self.right_panel_tag):
+                with dpg.child_window(border=False, width=-1, height=-1, no_scrollbar=True, no_scroll_with_mouse=True, horizontal_scrollbar=False, tag=self.right_panel_tag):
+                    dpg.bind_item_theme(self.right_panel_tag, self._right_panel_theme)
+                    adc_plot_label, adc_axis_label, adc_prev_label = self._sensor_measurement_labels()
                     with dpg.group(horizontal=True):
                         with dpg.plot(label="Force Tracking", height=400, width=540, tag="plot_force_tracking", show=self.state.show_force_plot):
                             dpg.add_plot_legend(tag="legend_force", show=bool(getattr(self.state, "plot_show_legends", True)))
@@ -465,14 +559,12 @@ class UILayoutMixin:
                             dpg.add_line_series([], [], label="Prev Tip Peak", parent="y_axis_f", tag="s_prev_force_raw_peak", show=False)
                             dpg.add_line_series([], [], label="Prev Ideal Aggregate", parent="y_axis_f", tag="s_prev_force_ideal", show=False)
 
-                        with dpg.plot(label="Raw Sensors (ADC)", height=400, width=540, tag="plot_adc", show=self.state.show_adc_plot):
+                        with dpg.plot(label=adc_plot_label, height=400, width=540, tag="plot_adc", show=self.state.show_adc_plot):
                             dpg.add_plot_legend(tag="legend_adc", show=bool(getattr(self.state, "plot_show_legends", True)))
                             dpg.add_plot_axis(dpg.mvXAxis, label="Time (s)", tag="x_axis_a")
-                            dpg.add_plot_axis(dpg.mvYAxis, label="Sensor ADC", tag="y_axis_a")
+                            dpg.add_plot_axis(dpg.mvYAxis, label=adc_axis_label, tag="y_axis_a")
                             dpg.set_axis_limits("y_axis_a", self.state.adc_y_min, self.state.adc_y_max)
-                            dpg.add_line_series([], [], label="Prev Mean ADC", parent="y_axis_a", tag="s_prev_adc_mean", show=False)
-
-                    dpg.add_spacer(height=6)
+                            dpg.add_line_series([], [], label=adc_prev_label, parent="y_axis_a", tag="s_prev_adc_mean", show=False)
 
                     with dpg.group(horizontal=True):
                         with dpg.plot(label="Joint Torques", height=400, width=540, tag="plot_torque", show=self.state.show_torque_plot):

@@ -158,3 +158,135 @@ The sensor modelling track is considered complete for V1.5 when:
 - At least one calibrated artifact/config exists per implemented family.
 - Validation outputs are reproducible and stored with explicit metadata (dataset, fit settings, seed, date).
 - Model fallbacks are explicit and documented (no silent behavior changes).
+
+## 9) N1 Equation Sheet: Contact To UI Curves
+
+This section is intentionally equation-first.
+
+### 9.1 Symbols
+
+- t: simulation time.
+- i: tactile channel index (for example left tip, right tip).
+- r_i(t): raw MuJoCo tactile scalar from sensordata.
+- d_i(t): compression depth estimate.
+- V_i(t): N1 modeled measurement (ADC-like output).
+- F_i(t): inferred force from N1 inversion.
+- s_i: runtime sign multiplier for channel i.
+- k_i: stiffness_n_per_m for channel i.
+
+### 9.2 Contact Context and Depth
+
+- Nearest contact is associated to tactile site.
+- If nearest contact distance > 0.03 m, channel context is no-contact.
+- Depth from penetration when available:
+
+  d_i(t) = max(0, penetration_depth_i(t))
+
+- N1 fallback depth when penetration is missing:
+
+  d_i(t) = max(F_n_i(t), r_i(t)) / k_i
+
+### 9.3 N1 Forward Model (ADC Plot Source)
+
+For each tactile channel:
+
+  V_i(t) = c0_i + c1_i * d_i(t) + c2_i * d_i(t)^2
+
+with optional clamp:
+
+  V_i(t) = clip(V_i(t), Vmin_i, Vmax_i)
+
+UI ADC channel traces are V_i(t).
+
+### 9.4 N1 Inverse Model (Force Path)
+
+Depth estimate from measured V_i(t):
+
+- If |c2_i| near 0:
+
+  d_hat_i(t) = (V_i(t) - c0_i) / c1_i
+
+- Else solve:
+
+  c2_i * d^2 + c1_i * d + (c0_i - V_i(t)) = 0
+
+Choose the smallest non-negative real root.
+
+Then force estimate:
+
+  F_i(t) = max(0, k_i * d_hat_i(t))
+
+Apply deadzone:
+
+  F_i(t) = 0 if F_i(t) <= deadzone_i
+
+Apply sign:
+
+  F_i_signed(t) = s_i * F_i(t)
+
+### 9.5 Multi-Channel Aggregate and Filter
+
+Raw aggregate over active tactile channels S(t):
+
+- |S| = 1:
+
+  F_raw_agg(t) = F_1_signed(t)
+
+- |S| = 2:
+
+  F_avg = mean(F_i_signed), F_max = max(F_i_signed), F_min = min(F_i_signed)
+
+  blend = clip(|F_max - F_min| / 1.2, 0, 1)
+
+  F_raw_agg(t) = blend * F_max + (1 - blend) * F_avg
+
+- |S| >= 3:
+
+  F_raw_agg(t) = 0.65 * percentile25(F_i_signed) + 0.35 * mean(F_i_signed)
+
+Peak channel force:
+
+  F_raw_peak(t) = max_i |F_i_signed(t)|
+
+Filtered smart force (controller-facing):
+
+- Contact hysteresis from peak force:
+  - enter if F_raw_peak > 0.08
+  - exit if F_raw_peak < 0.04
+- alpha = 0.35 in contact, alpha = 0.12 out of contact
+
+  F_filt(t) = alpha * F_raw_agg(t) + (1 - alpha) * F_filt(t - dt)
+
+Deadband outside contact:
+
+  F_filt(t) = 0 if |F_filt(t)| < 0.015 and not in contact
+
+### 9.6 Exact Mapping to UI Curves
+
+- Force Filtered curve:
+
+  y_force_filtered(t) = F_filt(t)
+
+- Force Raw Aggregate curve:
+
+  y_force_raw_aggregate(t) = F_raw_agg(t)
+
+- Force Raw Peak curve:
+
+  y_force_raw_peak(t) = F_raw_peak(t)
+
+- Force Ideal curve:
+
+  y_force_ideal(t) = aggregate_i(s_i * r_i(t))
+
+using the same channel aggregation rule as for F_raw_agg.
+
+- Per-channel ADC curves:
+
+  y_adc_i(t) = V_i(t)
+
+### 9.7 Mechanical vs Sensoring Roles
+
+- Flexcomp tip structure provides deformation mechanics and contact response.
+- Touch site is the sensing anchor for MuJoCo touch sampling and nearest-contact context.
+- N1 model consumes depth/context to produce V_i(t), then inversion recovers F_i(t) for control and force plotting.

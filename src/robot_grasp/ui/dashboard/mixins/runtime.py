@@ -425,6 +425,7 @@ class UIRuntimeMixin:
                     if debug_info:
                         self._update_debug_panel(debug_info)
 
+                    self._sync_plot_curve_visibility()
                     self._last_plotted_t = float(last_t)
 
                 self._poll_camera_orbit()

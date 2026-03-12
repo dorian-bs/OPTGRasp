@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "plot_curve_visibility": {
+    "s_prev_force_ideal": false,
+    "s_prev_force_raw_peak": false,
+    "s_prev_force_raw_agg": false,
+    "s_prev_force_filt": false,
+    "s_prev_target": false,
+    "s_force_raw_peak": false,
+    "s_prev_adc_mean": false,
+    "s_trq_dyn_tendon_suspension_frc": false,
+    "s_trq_dyn_tendon_suspension_pos": false,
+    "s_trq_dyn_tendon_suspension_vel": false,
+    "s_trq_dyn_torque_lift": false
+  }
+}

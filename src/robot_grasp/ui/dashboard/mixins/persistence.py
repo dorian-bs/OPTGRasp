@@ -49,6 +49,11 @@ class UIPersistenceMixin:
                         "show_adc_plot": bool(getattr(self.state, "show_adc_plot", ui_defaults.DEFAULT_SHOW_ADC_PLOT)),
                         "show_torque_plot": bool(getattr(self.state, "show_torque_plot", ui_defaults.DEFAULT_SHOW_TORQUE_PLOT)),
                         "show_diag_plot": bool(getattr(self.state, "show_diag_plot", ui_defaults.DEFAULT_SHOW_DIAG_PLOT)),
+                        "plot_curve_visibility": {
+                            str(key): bool(value)
+                            for key, value in dict(getattr(self.state, "plot_curve_visibility", {}) or {}).items()
+                            if isinstance(key, str)
+                        },
                     },
                 },
             }
@@ -145,6 +150,13 @@ class UIPersistenceMixin:
                 ):
                     if key in plot_piece:
                         setattr(self.state, key, plot_piece[key])
+                loaded_curve_visibility = plot_piece.get("plot_curve_visibility", None)
+                if isinstance(loaded_curve_visibility, dict):
+                    self.state.plot_curve_visibility = {
+                        str(key): bool(value)
+                        for key, value in loaded_curve_visibility.items()
+                        if isinstance(key, str)
+                    }
                 if "plot_layout_preset" in plot_piece:
                     self.state.plot_layout_preset = str(plot_piece.get("plot_layout_preset", ui_defaults.DEFAULT_PLOT_LAYOUT_PRESET) or ui_defaults.DEFAULT_PLOT_LAYOUT_PRESET)
 
@@ -156,6 +168,8 @@ class UIPersistenceMixin:
         self.state._set_last_used_setup_recipe(recipe_name)
         with self.state.lock:
             self.state.setup_recipe_name = str(recipe_name).replace(".json", "")
+
+        self.state.save_plot_preferences()
 
         self._sync_ui_from_state()
         self._set_plot_layout(str(getattr(self.state, "plot_layout_preset", ui_defaults.DEFAULT_PLOT_LAYOUT_PRESET)))
@@ -333,6 +347,7 @@ class UIPersistenceMixin:
             with self.state.lock:
                 prev_gravity = float(getattr(self.state, "gravity_scale", ui_defaults.DEFAULT_GRAVITY_SCALE))
             self.state.load_controller(app_data)
+            self.state.save_plot_preferences()
             self._ensure_editable_save_name()
             self._sync_ui_from_state()
             with self.state.lock:

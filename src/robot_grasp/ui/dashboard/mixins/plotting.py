@@ -3,6 +3,250 @@ import dearpygui.dearpygui as dpg
 
 
 class UIPlottingMixin:
+    _PLOT_CURVE_SPECS = {
+        "force": [
+            ("s_target", "Target"),
+            ("s_force_filt", "Controller Input (Filtered Aggregate)"),
+            ("s_force_raw_agg", "Tip Aggregate (Raw)"),
+            ("s_force_raw_peak", "Tip Peak (Raw Max)"),
+            ("s_force_ideal", "Ideal Aggregate (Raw MuJoCo)"),
+        ],
+        "adc": [],
+        "torque": [],
+        "diag": [
+            ("s_err", "Error"),
+            ("s_tot", "Total Output"),
+            ("s_p", "P / dU"),
+            ("s_i", "I / d_est"),
+            ("s_d", "D Component"),
+        ],
+    }
+
+    _PLOT_SECTION_VISIBILITY = (
+        ("ui_curve_section_force", "show_force_plot"),
+        ("ui_curve_section_adc", "show_adc_plot"),
+        ("ui_curve_section_torque", "show_torque_plot"),
+        ("ui_curve_section_diag", "show_diag_plot"),
+    )
+
+    _ADC_DYNAMIC_GROUP_TAG = "ui_curve_group_adc_dynamic"
+    _TORQUE_DYNAMIC_GROUP_TAG = "ui_curve_group_torque_dynamic"
+
+    def _static_curves_for_plot(self, plot_key):
+        return list(self._PLOT_CURVE_SPECS.get(str(plot_key), []))
+
+    def _curve_checkbox_tag(self, series_tag):
+        return f"ui_curve_vis_{self._safe_tag(series_tag)}"
+
+    def _curve_default_visible(self, series_tag, fallback=True):
+        with self.state.lock:
+            vis_map = dict(getattr(self.state, "plot_curve_visibility", {}) or {})
+        return bool(vis_map.get(str(series_tag), bool(fallback)))
+
+    def _remember_curve_label(self, series_tag, fallback_label=""):
+        if not isinstance(series_tag, str) or not series_tag:
+            return
+        current = ""
+        if dpg.does_item_exist(series_tag):
+            try:
+                current = str(dpg.get_item_label(series_tag) or "")
+            except Exception:
+                current = ""
+        if current:
+            self.plot_curve_labels[series_tag] = current
+            return
+        if series_tag in self.plot_curve_labels:
+            return
+        if fallback_label:
+            self.plot_curve_labels[series_tag] = str(fallback_label)
+
+    def _curve_label_for_tag(self, series_tag):
+        if series_tag in self.plot_curve_labels:
+            return str(self.plot_curve_labels[series_tag])
+
+        for curves in self._PLOT_CURVE_SPECS.values():
+            for tag, label in curves:
+                if tag == series_tag:
+                    return str(label)
+
+        if dpg.does_item_exist(series_tag):
+            try:
+                current = str(dpg.get_item_label(series_tag) or "")
+            except Exception:
+                current = ""
+            if current:
+                return current
+        return str(series_tag)
+
+    def _set_curve_visibility_state(self, series_tag, visible, persist=False):
+        with self.state.lock:
+            vis_map = dict(getattr(self.state, "plot_curve_visibility", {}) or {})
+            vis_map[str(series_tag)] = bool(visible)
+            self.state.plot_curve_visibility = vis_map
+
+        torque_channel = self._torque_channel_for_series_tag(series_tag)
+        if torque_channel:
+            self.torque_channel_visibility[torque_channel] = bool(visible)
+            chk_tag = self.dynamic_torque_checks.get(torque_channel)
+            if chk_tag and dpg.does_item_exist(chk_tag):
+                dpg.set_value(chk_tag, bool(visible))
+
+        if persist:
+            self.state.save_plot_preferences()
+
+    def _torque_channel_for_series_tag(self, series_tag):
+        for channel, tag in self.dynamic_torque_tags.items():
+            if tag == str(series_tag):
+                return channel
+        return None
+
+    def _apply_curve_visibility_to_series(self, series_tag):
+        if not dpg.does_item_exist(series_tag):
+            return
+
+        self._remember_curve_label(series_tag)
+        visible = self._curve_default_visible(series_tag, fallback=True)
+        label = self._curve_label_for_tag(series_tag)
+
+        dpg.configure_item(series_tag, show=bool(visible))
+        dpg.set_item_label(series_tag, label if visible else "")
+
+        chk_tag = self._curve_checkbox_tag(series_tag)
+        if dpg.does_item_exist(chk_tag):
+            dpg.set_value(chk_tag, bool(visible))
+
+    def _sync_plot_curve_visibility(self):
+        static_tags = []
+        for curves in self._PLOT_CURVE_SPECS.values():
+            static_tags.extend([tag for tag, _ in curves])
+
+        for series_tag in static_tags:
+            self._apply_curve_visibility_to_series(series_tag)
+
+        for series_tag in list(self.dynamic_adc_tags.values()):
+            self._apply_curve_visibility_to_series(series_tag)
+
+        for series_tag in list(self.dynamic_torque_tags.values()):
+            self._apply_curve_visibility_to_series(series_tag)
+
+    def _toggle_plot_curve_visibility(self, sender, app_data, user_data):
+        series_tag = str(user_data or "").strip()
+        if not series_tag:
+            return
+        visible = bool(app_data)
+        self._set_curve_visibility_state(series_tag, visible, persist=True)
+        self._apply_curve_visibility_to_series(series_tag)
+
+    def _sync_plotted_curve_section_visibility(self):
+        for section_tag, state_attr in self._PLOT_SECTION_VISIBILITY:
+            visible = bool(getattr(self.state, state_attr, True))
+            if dpg.does_item_exist(section_tag):
+                dpg.configure_item(section_tag, show=visible)
+
+    def _sync_dynamic_adc_curve_controls(self, channel_names):
+        parent_tag = self._ADC_DYNAMIC_GROUP_TAG
+        if not dpg.does_item_exist(parent_tag):
+            return
+
+        active = set(channel_names)
+        for channel in list(self.dynamic_adc_curve_checks.keys()):
+            if channel in active:
+                continue
+            chk_tag = self.dynamic_adc_curve_checks.pop(channel)
+            if dpg.does_item_exist(chk_tag):
+                dpg.delete_item(chk_tag)
+
+        for channel in channel_names:
+            series_tag = self.dynamic_adc_tags.get(channel)
+            if not series_tag:
+                continue
+            self._remember_curve_label(series_tag, fallback_label=channel)
+
+            chk_tag = self.dynamic_adc_curve_checks.get(channel)
+            if chk_tag is None or (not dpg.does_item_exist(chk_tag)):
+                chk_tag = self._curve_checkbox_tag(series_tag)
+                self.dynamic_adc_curve_checks[channel] = chk_tag
+                dpg.add_checkbox(
+                    label=channel,
+                    default_value=self._curve_default_visible(series_tag, fallback=True),
+                    callback=self._toggle_plot_curve_visibility,
+                    user_data=series_tag,
+                    parent=parent_tag,
+                    tag=chk_tag,
+                )
+            else:
+                dpg.set_value(chk_tag, self._curve_default_visible(series_tag, fallback=True))
+
+    def _sync_dynamic_torque_curve_controls(self, channel_names):
+        parent_tag = self._TORQUE_DYNAMIC_GROUP_TAG
+        if not dpg.does_item_exist(parent_tag):
+            return
+
+        active = set(channel_names)
+        for channel in list(self.dynamic_torque_curve_checks.keys()):
+            if channel in active:
+                continue
+            chk_tag = self.dynamic_torque_curve_checks.pop(channel)
+            if dpg.does_item_exist(chk_tag):
+                dpg.delete_item(chk_tag)
+
+        for channel in channel_names:
+            series_tag = self.dynamic_torque_tags.get(channel)
+            if not series_tag:
+                continue
+            self._remember_curve_label(series_tag, fallback_label=channel)
+
+            chk_tag = self.dynamic_torque_curve_checks.get(channel)
+            if chk_tag is None or (not dpg.does_item_exist(chk_tag)):
+                chk_tag = self._curve_checkbox_tag(series_tag)
+                self.dynamic_torque_curve_checks[channel] = chk_tag
+                dpg.add_checkbox(
+                    label=channel,
+                    default_value=self._curve_default_visible(series_tag, fallback=True),
+                    callback=self._toggle_plot_curve_visibility,
+                    user_data=series_tag,
+                    parent=parent_tag,
+                    tag=chk_tag,
+                )
+            else:
+                dpg.set_value(chk_tag, self._curve_default_visible(series_tag, fallback=True))
+
+    def _active_tactile_sensor_families(self):
+        with self.state.lock:
+            overrides = dict(getattr(self.state, "sensor_model_overrides", {}) or {})
+
+        families = set()
+        for sensor_name, cfg in overrides.items():
+            if (not isinstance(sensor_name, str)) or (not isinstance(cfg, dict)):
+                continue
+            if not self._is_tactile_tip_sensor_name(sensor_name):
+                continue
+            model_name = str(cfg.get("model", "ideal") or "ideal")
+            families.add(self._sensor_model_family(model_name))
+        return families
+
+    def _sensor_measurement_labels(self):
+        families = self._active_tactile_sensor_families()
+        if not families:
+            return "Raw Sensors", "Sensor Reading (a.u.)", "Prev Mean Reading"
+
+        if families.issubset({"IDEAL", "P1"}):
+            return "Raw Sensors (Force Proxy)", "Sensor Reading (N)", "Prev Mean Reading"
+        if families == {"N1"}:
+            return "Raw Sensors (Voltage)", "Sensor Voltage (V)", "Prev Mean Voltage"
+        if families == {"A2"}:
+            return "Raw Sensors (Signal)", "Sensor Signal (a.u.)", "Prev Mean Signal"
+        return "Raw Sensors (Mixed Units)", "Sensor Reading (mixed units)", "Prev Mean Reading"
+
+    def _sync_sensor_measurement_axis_labels(self):
+        plot_label, axis_label, prev_label = self._sensor_measurement_labels()
+        if dpg.does_item_exist("plot_adc"):
+            dpg.set_item_label("plot_adc", plot_label)
+        if dpg.does_item_exist("y_axis_a"):
+            dpg.set_item_label("y_axis_a", axis_label)
+        if dpg.does_item_exist("s_prev_adc_mean"):
+            dpg.set_item_label("s_prev_adc_mean", prev_label)
+
     def _ensure_dynamic_torque_series(self, channel_names):
         for channel in channel_names:
             if channel in self.dynamic_torque_tags:
@@ -11,7 +255,10 @@ class UIPlottingMixin:
             if not dpg.does_item_exist(tag):
                 dpg.add_line_series([], [], label=channel, parent="y_axis_t", tag=tag)
             self.dynamic_torque_tags[channel] = tag
-            self.torque_channel_visibility.setdefault(channel, True)
+            self.torque_channel_visibility.setdefault(channel, self._curve_default_visible(tag, fallback=True))
+            self._remember_curve_label(tag, fallback_label=channel)
+            self._apply_curve_visibility_to_series(tag)
+        self._sync_dynamic_torque_curve_controls(channel_names)
 
     def _ensure_dynamic_adc_series(self, channel_names):
         active = set(channel_names)
@@ -29,14 +276,19 @@ class UIPlottingMixin:
             if not dpg.does_item_exist(tag):
                 dpg.add_line_series([], [], label=channel, parent="y_axis_a", tag=tag)
             self.dynamic_adc_tags[channel] = tag
+            self._remember_curve_label(tag, fallback_label=channel)
+            self._apply_curve_visibility_to_series(tag)
+
+        self._sync_dynamic_adc_curve_controls(channel_names)
 
     def _toggle_torque_channel(self, sender, app_data, user_data):
         channel = user_data
         visible = bool(app_data)
         self.torque_channel_visibility[channel] = visible
         series_tag = self.dynamic_torque_tags.get(channel)
-        if series_tag and dpg.does_item_exist(series_tag):
-            dpg.configure_item(series_tag, show=visible)
+        if series_tag:
+            self._set_curve_visibility_state(series_tag, visible, persist=True)
+            self._apply_curve_visibility_to_series(series_tag)
 
     def _sync_torque_channel_controls(self, channel_names):
         active = set(channel_names)
@@ -55,11 +307,19 @@ class UIPlottingMixin:
                 self.torque_channel_visibility.pop(channel, None)
 
         for channel in channel_names:
+            series_tag = self.dynamic_torque_tags.get(channel)
+            default_vis = self.torque_channel_visibility.get(channel, True)
+            if series_tag:
+                default_vis = self._curve_default_visible(series_tag, fallback=default_vis)
+                self.torque_channel_visibility[channel] = default_vis
             if channel in self.dynamic_torque_checks:
+                chk_tag = self.dynamic_torque_checks[channel]
+                if dpg.does_item_exist(chk_tag):
+                    dpg.set_value(chk_tag, default_vis)
                 continue
+
             chk_tag = f"ui_chk_trq_{self._safe_tag(channel)}"
             self.dynamic_torque_checks[channel] = chk_tag
-            default_vis = self.torque_channel_visibility.get(channel, True)
             dpg.add_checkbox(
                 label=channel,
                 default_value=default_vis,
@@ -84,8 +344,9 @@ class UIPlottingMixin:
 
             self.torque_channel_visibility[channel] = visible
             series_tag = self.dynamic_torque_tags.get(channel)
-            if series_tag and dpg.does_item_exist(series_tag):
-                dpg.configure_item(series_tag, show=visible)
+            if series_tag:
+                self._set_curve_visibility_state(series_tag, visible, persist=True)
+                self._apply_curve_visibility_to_series(series_tag)
 
             chk_tag = self.dynamic_torque_checks.get(channel)
             if chk_tag and dpg.does_item_exist(chk_tag):
@@ -106,6 +367,8 @@ class UIPlottingMixin:
             if dpg.does_item_exist(tag):
                 dpg.configure_item(tag, show=visible)
         self._sync_plot_legend_visibility()
+        self._sync_plotted_curve_section_visibility()
+        self._sync_plot_curve_visibility()
 
     def _sync_plot_legend_visibility(self):
         show_legends = bool(getattr(self.state, "plot_show_legends", True))
@@ -380,3 +643,4 @@ class UIPlottingMixin:
                     dpg.configure_item(tag, show=False)
                     dpg.set_value(tag, [[], []])
         self._last_plotted_t = None
+        self._sync_plot_curve_visibility()

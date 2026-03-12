@@ -525,6 +525,7 @@ class UIControlsMixin:
 
         has_sensors = bool(sensor_names)
         self._set_ui_visibility_if_exists(self.sensor_empty_text_tag, not has_sensors)
+        self._sync_sensor_measurement_axis_labels()
 
     def _sync_main_command_ui_visibility(self):
         with self.state.lock:
@@ -856,6 +857,9 @@ class UIControlsMixin:
         self._sync_controller_ui_visibility()
         self._sync_plot_visibility()
         self._sync_plot_legend_visibility()
+        self._sync_plot_curve_visibility()
+        self._sync_plotted_curve_section_visibility()
+        self._sync_sensor_measurement_axis_labels()
         self._sync_position_target_slider_bounds()
         self._sync_xml_secondary_controls()
         self._sync_sensor_config_controls(self.state.xml_file, reset_values=False)
