@@ -160,7 +160,7 @@ class PhysicsThread(
             f"profile_match={self.plugin_info.get('plugin_profile_match')}"
         )
         xml_path = f'{ASSETS_DIR}/{xml_rel_path}'
-        has_include, active_config, sensor_saturation_limits_enabled = self._build_active_sensor_config(xml_rel_path, xml_path)
+        has_include, active_config, sensor_saturation_limits_enabled = self._resolve_active_sensor_config(xml_rel_path, xml_path)
         self._apply_sensor_state_buffers(active_config)
         self._create_env_instance(
             has_include,

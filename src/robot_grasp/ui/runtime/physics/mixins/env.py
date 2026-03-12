@@ -12,16 +12,13 @@ from robot_grasp.config.scenarios import (
     infer_gripper_force_sign,
     infer_sensor_force_signs,
 )
-from robot_grasp.ui.runtime.physics.sensor_config import build_active_sensor_config, xml_has_include
+from robot_grasp.ui.runtime.physics.sensor_config import build_active_sensor_config
+from robot_grasp.ui.runtime.shared.camera import apply_camera_config_to_state
 from robot_grasp.ui.runtime.shared import defaults as ui_defaults
 
 
 class PhysicsThreadEnvMixin:
-    @staticmethod
-    def _xml_has_include(xml_path):
-        return xml_has_include(xml_path)
-
-    def _build_active_sensor_config(self, xml_rel_path, xml_path):
+    def _resolve_active_sensor_config(self, xml_rel_path, xml_path):
         available_sensors = self._available_sensor_names_from_xml(xml_path)
         has_include, sensor_layout, active_config, active_sensor_names, saturation_limits_enabled = build_active_sensor_config(
             state=self.state,
@@ -146,16 +143,7 @@ class PhysicsThreadEnvMixin:
         if not camera_cfg:
             return
 
-        with self.state.lock:
-            self.state.camera_mode = "free"
-            self.state.camera_azimuth = float(camera_cfg.get("azimuth", self.state.camera_azimuth))
-            self.state.camera_elevation = float(camera_cfg.get("elevation", self.state.camera_elevation))
-            self.state.camera_distance = float(camera_cfg.get("distance", self.state.camera_distance))
-            lookat = camera_cfg.get("lookat", None)
-            if isinstance(lookat, (list, tuple)) and len(lookat) >= 3:
-                self.state.camera_lookat_x = float(lookat[0])
-                self.state.camera_lookat_y = float(lookat[1])
-                self.state.camera_lookat_z = float(lookat[2])
+        apply_camera_config_to_state(self.state, camera_cfg, allow_height_fallback=False)
 
     def _post_env_reset_updates(self, xml_rel_path, scenario_id):
         self.env.reset()

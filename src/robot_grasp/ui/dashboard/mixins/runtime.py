@@ -1,13 +1,155 @@
 import logging
+import re
 import time
 
 import dearpygui.dearpygui as dpg
+from robot_grasp.config.paths import ASSETS_DIR
+from robot_grasp.config.scenarios import default_camera_for_xml, default_scenario_for_xml, scenario_id_to_label
+from robot_grasp.robotics.robots.profiles import default_controller_profile_for_xml
+from robot_grasp.ui.runtime.shared.camera import apply_camera_config_to_state
 from robot_grasp.ui.runtime.shared import defaults as ui_defaults
 
 logger = logging.getLogger(__name__)
 
 
 class UIRuntimeMixin:
+    @staticmethod
+    def discover_xmls() -> list[str]:
+        """Discover user-selectable XML assets under the project assets directory."""
+
+        xmls: list[str] = []
+        for xml_path in ASSETS_DIR.rglob("*.xml"):
+            rel_path = xml_path.relative_to(ASSETS_DIR).as_posix()
+            if rel_path.startswith("mujoco_menagerie/"):
+                continue
+            xmls.append(rel_path)
+        xmls.sort()
+        return xmls
+
+    @staticmethod
+    def _safe_tag(name):
+        return re.sub(r"[^a-zA-Z0-9_]", "_", name)
+
+    @staticmethod
+    def _aligned_xy(t_arr, y_arr):
+        n = min(len(t_arr), len(y_arr))
+        if n <= 0:
+            return [], []
+        return t_arr[-n:], y_arr[-n:]
+
+    @staticmethod
+    def _set_ui_value_if_exists(tag, value):
+        if dpg.does_item_exist(tag):
+            dpg.set_value(tag, value)
+
+    @staticmethod
+    def _set_ui_visibility_if_exists(tag, show):
+        if dpg.does_item_exist(tag):
+            dpg.configure_item(tag, show=bool(show))
+
+    @staticmethod
+    def _compute_ylim(values, auto_mode, manual_min, manual_max, pad_ratio=0.1):
+        if not auto_mode:
+            lo = float(manual_min)
+            hi = float(manual_max)
+            if hi <= lo:
+                hi = lo + 1.0
+            return lo, hi
+
+        if not values:
+            lo = float(manual_min)
+            hi = float(manual_max)
+            if hi <= lo:
+                hi = lo + 1.0
+            return lo, hi
+
+        lo = float(min(values))
+        hi = float(max(values))
+        span = hi - lo
+        if span < 1e-6:
+            span = max(abs(hi), 1.0) * 0.2
+            lo -= span
+            hi += span
+        else:
+            pad = span * pad_ratio
+            lo -= pad
+            hi += pad
+
+        top_headroom = max(0.3, span * 0.05)
+        hi += top_headroom
+        return lo, hi
+
+    @staticmethod
+    def _compute_x_limits(last_t, plot_cfg):
+        if plot_cfg["full_history"]:
+            x_pad = max(0.2, min(1.5, 0.02 * max(1.0, last_t)))
+            return 0.0, last_t + x_pad
+
+        t_window = max(1.0, plot_cfg["time_window"])
+        x_pad = min(1.0, 0.08 * t_window)
+        return max(0.0, last_t - t_window), last_t + x_pad
+
+    def _apply_default_camera_config(self, camera_cfg):
+        apply_camera_config_to_state(
+            self.state,
+            camera_cfg,
+            allow_height_fallback=True,
+        )
+
+    def _load_linked_profile_for_xml(self, selected_xml):
+        linked_profile = default_controller_profile_for_xml(selected_xml)
+        if not linked_profile:
+            return
+        saved = self.state.get_saved_configs()
+        if linked_profile in saved:
+            self._load_controller(None, linked_profile)
+            if dpg.does_item_exist("ui_config_combo"):
+                dpg.set_value("ui_config_combo", linked_profile)
+
+    def _handle_xml_file_change(self, selected_xml):
+        self.state.set_last_used_xml(selected_xml)
+        self._refresh_xml_control_schema(selected_xml, reset_values=True)
+        self._sync_sensor_config_controls(selected_xml, reset_values=True)
+        self._update_pid_slider_bounds(selected_xml)
+
+        default_scenario = default_scenario_for_xml(selected_xml)
+        camera_cfg = default_camera_for_xml(selected_xml)
+        with self.state.lock:
+            self.state.preserve_camera_on_reset = False
+            self.state.scenario_id = default_scenario
+        self._apply_default_camera_config(camera_cfg)
+
+        if dpg.does_item_exist("ui_scenario_combo"):
+            dpg.set_value("ui_scenario_combo", scenario_id_to_label(default_scenario))
+        self._sync_camera_controls()
+        self._load_linked_profile_for_xml(selected_xml)
+        self._trigger_reset()
+
+    def _request_sim_reset(self, preserve_camera=True):
+        with self.state.lock:
+            self.state.preserve_camera_on_reset = bool(preserve_camera)
+            self.state.reset_flag = True
+
+    def _clear_runtime_traces(self, capture_previous_run=False):
+        if capture_previous_run:
+            self._capture_previous_run_snapshot()
+
+        with self.state.lock:
+            for deque_buf in self.state.plot_data.values():
+                deque_buf.clear()
+            for deque_buf in getattr(self.state, "torque_data", {}).values():
+                deque_buf.clear()
+            self.state.debug_info = {}
+            self.state.mode = "run"
+
+        self._clear_plot_series()
+
+    def _request_full_env_reset(self, preserve_camera=True):
+        self._clear_runtime_traces(capture_previous_run=True)
+        self._request_sim_reset(preserve_camera=preserve_camera)
+        if dpg.does_item_exist("ui_btn_pause"):
+            dpg.set_item_label("ui_btn_pause", "Pause Sim")
+
     def _values_in_view(self, t_values, y_values, x_min, x_max):
         tx, ty = self._aligned_xy(t_values, y_values)
         if not tx:
