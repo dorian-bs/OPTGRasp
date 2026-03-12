@@ -151,6 +151,12 @@ class PinchTaskEnv:
             return {}
 
         contact_idx, site_pos, contact_pos = nearest
+        penetration_depth_m = 0.0
+        try:
+            penetration_depth_m = max(0.0, -float(self.data.contact[int(contact_idx)].dist))
+        except (TypeError, ValueError, IndexError, AttributeError):
+            penetration_depth_m = 0.0
+
         local_xy = np.array([0.0, 0.0], dtype=np.float64)
 
         try:
@@ -171,6 +177,7 @@ class PinchTaskEnv:
             "contact_normal_force": float(max(0.0, wrench[0])),
             "contact_tangent_force_xy": [float(wrench[1]), float(wrench[2])],
             "contact_distance_m": float(np.linalg.norm(contact_pos - site_pos)),
+            "compression_depth_m": float(penetration_depth_m),
         }
 
     def set_sensor_context(self, sensor_name=None, **context):
@@ -229,6 +236,7 @@ class PinchTaskEnv:
     def _get_observations(self):
         """Extracts data from MuJoCo and applies the Sim2Real MATLAB filters."""
         obs = {}
+        sensor_signals = {}
         dt = float(getattr(self.model.opt, "timestep", 0.002))
         sim_time = float(self.data.time)
 
@@ -246,9 +254,18 @@ class PinchTaskEnv:
                 ctx.update(self.sensor_context.get(name, {}))
                 ctx.update(self._build_contact_context(name))
                 ctx.setdefault("sim_time", sim_time)
-                obs[name] = self.sensor_processors[name].read(raw_val[0], dt=dt, context=ctx)
+                reading = self.sensor_processors[name].read(raw_val[0], dt=dt, context=ctx)
+                obs[name] = reading
+
+                if hasattr(self.sensor_processors[name], "signal_vector"):
+                    signal = np.asarray(self.sensor_processors[name].signal_vector(), dtype=np.float64).reshape(-1)
+                    if signal.size > 0:
+                        sensor_signals[name] = signal
             else:
                 obs[name] = raw_val
+
+        if sensor_signals:
+            obs["__sensor_signals__"] = sensor_signals
 
         return obs
 

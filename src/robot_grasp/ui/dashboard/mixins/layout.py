@@ -205,38 +205,6 @@ class UILayoutMixin:
 
                             with dpg.collapsing_header(label="Sensor Models", default_open=False, tag="ui_sensor_models_section"):
                                 dpg.add_checkbox(
-                                    label="Enable Sensor Physics",
-                                    default_value=bool(getattr(self.state, "sensor_physics_enabled", ui_defaults.DEFAULT_SENSOR_PHYSICS_ENABLED)),
-                                    callback=self._set_var,
-                                    user_data="sensor_physics_enabled",
-                                    tag="ui_sensor_physics_enabled",
-                                )
-                                dpg.add_checkbox(
-                                    label="Enable Finger Deformation",
-                                    default_value=bool(getattr(self.state, "sensor_deformation_enabled", ui_defaults.DEFAULT_SENSOR_DEFORMATION_ENABLED)),
-                                    callback=self._set_var,
-                                    user_data="sensor_deformation_enabled",
-                                    tag="ui_sensor_deformation_enabled",
-                                )
-                                dpg.add_checkbox(
-                                    label="Enable Sensor Noise",
-                                    default_value=bool(getattr(self.state, "sensor_noise_enabled", ui_defaults.DEFAULT_SENSOR_NOISE_ENABLED)),
-                                    callback=self._set_var,
-                                    user_data="sensor_noise_enabled",
-                                    tag="ui_sensor_noise_enabled",
-                                )
-                                dpg.add_slider_float(
-                                    label="Noise Scale",
-                                    default_value=float(getattr(self.state, "sensor_noise_scale", ui_defaults.DEFAULT_SENSOR_NOISE_SCALE)),
-                                    min_value=ui_defaults.SENSOR_NOISE_SCALE_MIN,
-                                    max_value=ui_defaults.SENSOR_NOISE_SCALE_MAX,
-                                    format="%.2f",
-                                    callback=self._set_var,
-                                    user_data="sensor_noise_scale",
-                                    width=compact_slider_w,
-                                    tag="ui_sensor_noise_scale",
-                                )
-                                dpg.add_checkbox(
                                     label="Remove Sensor Saturation Limits",
                                     default_value=not bool(getattr(self.state, "sensor_saturation_limits_enabled", ui_defaults.DEFAULT_SENSOR_SATURATION_LIMITS_ENABLED)),
                                     callback=self._set_remove_sensor_saturation_limits,

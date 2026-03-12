@@ -128,6 +128,8 @@ class PhysicsThreadSensorMixin:
         tactile_adc = {}
         tactile_force = {}
         tactile_ideal_force = {}
+        signal_summaries = {}
+        raw_signal_map = obs.get("__sensor_signals__", {}) if isinstance(obs, dict) else {}
 
         for channel in self._active_tactile_channels(obs):
             scalar = self._obs_scalar(obs, channel)
@@ -138,6 +140,16 @@ class PhysicsThreadSensorMixin:
             ideal_force = self._ideal_tactile_force(channel)
             if ideal_force is not None:
                 tactile_ideal_force[channel] = float(ideal_force)
+
+            if isinstance(raw_signal_map, dict) and channel in raw_signal_map:
+                vec = np.asarray(raw_signal_map.get(channel), dtype=np.float64).reshape(-1)
+                if vec.size > 0:
+                    signal_summaries[channel] = {
+                        "dim": int(vec.size),
+                        "l2": float(np.linalg.norm(vec)),
+                        "mean": float(np.mean(vec)),
+                        "max_abs": float(np.max(np.abs(vec))),
+                    }
 
         raw_smart_force = self._aggregate_tactile_force(list(tactile_force.values()))
         raw_ideal_force = self._aggregate_tactile_force(list(tactile_ideal_force.values()))
@@ -151,6 +163,7 @@ class PhysicsThreadSensorMixin:
             dict(tactile_force),
             float(raw_ideal_force),
             dict(tactile_ideal_force),
+            dict(signal_summaries),
         )
 
     def _stabilize_smart_force(self, raw_force, peak_force):

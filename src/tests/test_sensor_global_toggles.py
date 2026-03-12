@@ -6,20 +6,16 @@ from unittest import mock
 from robot_grasp.ui.runtime.physics.sensor_config import build_active_sensor_config
 
 
-class TestSensorGlobalToggles(unittest.TestCase):
-    def _state(self, *, physics=True, deformation=True, noise=True):
+class TestSensorConfigBehavior(unittest.TestCase):
+    def _state(self):
         return SimpleNamespace(
             lock=threading.Lock(),
             sensor_model_overrides={},
             sensor_saturation_limits_enabled=True,
-            sensor_physics_enabled=bool(physics),
-            sensor_deformation_enabled=bool(deformation),
-            sensor_noise_enabled=bool(noise),
-            sensor_noise_scale=1.0,
         )
 
-    def test_global_noise_toggle_forces_noise_off(self):
-        state = self._state(physics=True, deformation=True, noise=False)
+    def test_n1_respects_per_sensor_enable_flags(self):
+        state = self._state()
         test_config = {
             "tactile_left_tip": {
                 "model": "N1_normal",
@@ -27,6 +23,7 @@ class TestSensorGlobalToggles(unittest.TestCase):
                 "enable_noise": True,
                 "enable_deformation": True,
                 "enable_physics": True,
+                "noise_scale": 0.15,
             }
         }
 
@@ -44,13 +41,17 @@ class TestSensorGlobalToggles(unittest.TestCase):
             )
 
         self.assertIn("tactile_left_tip", active_cfg)
-        self.assertFalse(bool(active_cfg["tactile_left_tip"].get("enable_noise", True)))
+        cfg = active_cfg["tactile_left_tip"]
+        self.assertTrue(bool(cfg.get("enable_physics", False)))
+        self.assertTrue(bool(cfg.get("enable_deformation", False)))
+        self.assertTrue(bool(cfg.get("enable_noise", False)))
+        self.assertAlmostEqual(float(cfg.get("noise_scale", 0.0)), 0.15)
 
-    def test_global_physics_toggle_forces_physics_and_noise_off(self):
-        state = self._state(physics=False, deformation=True, noise=True)
+    def test_p1_forces_deformation_and_noise_off(self):
+        state = self._state()
         test_config = {
             "tactile_left_tip": {
-                "model": "N1_normal",
+                "model": "P1_normal",
                 "channel": 0,
                 "enable_noise": True,
                 "enable_deformation": True,
@@ -72,7 +73,7 @@ class TestSensorGlobalToggles(unittest.TestCase):
             )
 
         cfg = active_cfg["tactile_left_tip"]
-        self.assertFalse(bool(cfg.get("enable_physics", True)))
+        self.assertTrue(bool(cfg.get("enable_physics", False)))
         self.assertFalse(bool(cfg.get("enable_deformation", True)))
         self.assertFalse(bool(cfg.get("enable_noise", True)))
 

@@ -65,10 +65,6 @@ class SharedState:
         self.lift_control_name = ""
         self.sensor_model_overrides = {}
         self.sensor_sign_mode = ui_defaults.DEFAULT_SENSOR_SIGN_MODE
-        self.sensor_physics_enabled = ui_defaults.DEFAULT_SENSOR_PHYSICS_ENABLED
-        self.sensor_deformation_enabled = ui_defaults.DEFAULT_SENSOR_DEFORMATION_ENABLED
-        self.sensor_noise_enabled = ui_defaults.DEFAULT_SENSOR_NOISE_ENABLED
-        self.sensor_noise_scale = ui_defaults.DEFAULT_SENSOR_NOISE_SCALE
         self.sensor_sync_all_tips = ui_defaults.DEFAULT_SENSOR_SYNC_ALL_TIPS
 
         # PID
@@ -377,10 +373,6 @@ class SharedState:
                 "out_limit": self.out_limit,
                 "max_vel": self.max_vel,
                 "sensor_saturation_limits_enabled": bool(getattr(self, "sensor_saturation_limits_enabled", ui_defaults.DEFAULT_SENSOR_SATURATION_LIMITS_ENABLED)),
-                "sensor_physics_enabled": bool(getattr(self, "sensor_physics_enabled", ui_defaults.DEFAULT_SENSOR_PHYSICS_ENABLED)),
-                "sensor_deformation_enabled": bool(getattr(self, "sensor_deformation_enabled", ui_defaults.DEFAULT_SENSOR_DEFORMATION_ENABLED)),
-                "sensor_noise_enabled": bool(getattr(self, "sensor_noise_enabled", ui_defaults.DEFAULT_SENSOR_NOISE_ENABLED)),
-                "sensor_noise_scale": float(getattr(self, "sensor_noise_scale", ui_defaults.DEFAULT_SENSOR_NOISE_SCALE)),
                 "sensor_sync_all_tips": bool(getattr(self, "sensor_sync_all_tips", ui_defaults.DEFAULT_SENSOR_SYNC_ALL_TIPS)),
                 "topology_prox_weight": self.topology_prox_weight,
                 "topology_dist_weight": self.topology_dist_weight,
@@ -504,14 +496,7 @@ class SharedState:
             self.out_limit = data.get("out_limit", ui_defaults.DEFAULT_OUT_LIMIT)
             self.max_vel = data.get("max_vel", ui_defaults.DEFAULT_MAX_VEL)
             self.sensor_saturation_limits_enabled = bool(data.get("sensor_saturation_limits_enabled", ui_defaults.DEFAULT_SENSOR_SATURATION_LIMITS_ENABLED))
-            self.sensor_physics_enabled = bool(data.get("sensor_physics_enabled", ui_defaults.DEFAULT_SENSOR_PHYSICS_ENABLED))
-            self.sensor_deformation_enabled = bool(data.get("sensor_deformation_enabled", ui_defaults.DEFAULT_SENSOR_DEFORMATION_ENABLED))
-            self.sensor_noise_enabled = bool(data.get("sensor_noise_enabled", ui_defaults.DEFAULT_SENSOR_NOISE_ENABLED))
             self.sensor_sync_all_tips = bool(data.get("sensor_sync_all_tips", ui_defaults.DEFAULT_SENSOR_SYNC_ALL_TIPS))
-            try:
-                self.sensor_noise_scale = float(data.get("sensor_noise_scale", ui_defaults.DEFAULT_SENSOR_NOISE_SCALE))
-            except (TypeError, ValueError):
-                self.sensor_noise_scale = ui_defaults.DEFAULT_SENSOR_NOISE_SCALE
             self.topology_prox_weight = data.get("topology_prox_weight", ui_defaults.DEFAULT_TOPOLOGY_PROX_WEIGHT)
             self.topology_dist_weight = data.get("topology_dist_weight", ui_defaults.DEFAULT_TOPOLOGY_DIST_WEIGHT)
             self.topology_balance_gain = data.get("topology_balance_gain", ui_defaults.DEFAULT_TOPOLOGY_BALANCE_GAIN)
@@ -570,15 +555,7 @@ class SharedState:
                 self.plot_auto_pad_ratio = ui_defaults.DEFAULT_PLOT_AUTO_PAD_RATIO
             self.plot_auto_pad_ratio = max(ui_defaults.PLOT_AUTO_PAD_RATIO_MIN, min(ui_defaults.PLOT_AUTO_PAD_RATIO_MAX, self.plot_auto_pad_ratio))
 
-            self.sensor_physics_enabled = bool(self.sensor_physics_enabled)
-            self.sensor_deformation_enabled = bool(self.sensor_deformation_enabled)
-            self.sensor_noise_enabled = bool(self.sensor_noise_enabled)
             self.sensor_sync_all_tips = bool(self.sensor_sync_all_tips)
-            try:
-                self.sensor_noise_scale = float(self.sensor_noise_scale)
-            except (TypeError, ValueError):
-                self.sensor_noise_scale = ui_defaults.DEFAULT_SENSOR_NOISE_SCALE
-            self.sensor_noise_scale = max(ui_defaults.SENSOR_NOISE_SCALE_MIN, min(ui_defaults.SENSOR_NOISE_SCALE_MAX, self.sensor_noise_scale))
 
             if str(self.plot_layout_preset) not in ui_defaults.PLOT_LAYOUT_PRESETS:
                 self.plot_layout_preset = ui_defaults.DEFAULT_PLOT_LAYOUT_PRESET

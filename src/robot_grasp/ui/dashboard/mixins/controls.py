@@ -220,7 +220,9 @@ class UIControlsMixin:
 
     @staticmethod
     def _default_model_for_sensor_name(sensor_name):
-        _ = sensor_name
+        lname = str(sensor_name or "").lower()
+        if any(token in lname for token in ("tactile", "touch", "tip")):
+            return "N1_normal"
         return "ideal"
 
     @staticmethod
@@ -377,7 +379,26 @@ class UIControlsMixin:
         return list(target_names)
 
     def _sensor_model_items(self):
-        return ["ideal"]
+        models = list_sensor_model_options(DATA_DIR)
+        filtered = []
+        for model_name in models:
+            lname = str(model_name).lower()
+            if ("human" in lname) or ("temp" in lname):
+                continue
+            filtered.append(str(model_name))
+
+        if "ideal" not in filtered:
+            filtered.insert(0, "ideal")
+
+        seen = set()
+        ordered = []
+        for model_name in filtered:
+            key = str(model_name).strip()
+            if not key or key in seen:
+                continue
+            seen.add(key)
+            ordered.append(key)
+        return ordered
 
     def _normalize_sensor_overrides_for_xml(self, xml_rel_path, reset_values=False):
         xml_rel = str(xml_rel_path or "").strip()
@@ -522,8 +543,12 @@ class UIControlsMixin:
                 self.sensor_config_combo_tags[sensor_name] = config_tag
                 self.sensor_channel_input_tags[sensor_name] = chan_tag
 
-                with dpg.group(parent=self.sensor_control_group_tag, tag=row_tag):
-                    dpg.add_text(sensor_name)
+                with dpg.collapsing_header(
+                    label=sensor_name,
+                    parent=self.sensor_control_group_tag,
+                    tag=row_tag,
+                    default_open=False,
+                ):
                     dpg.add_combo(
                         family_combo_items,
                         label="Family",
@@ -552,8 +577,8 @@ class UIControlsMixin:
                         user_data=sensor_name,
                         tag=chan_tag,
                     )
-                    dpg.add_separator()
             else:
+                dpg.configure_item(row_tag, label=sensor_name)
                 if combo_tag and dpg.does_item_exist(combo_tag):
                     dpg.configure_item(combo_tag, items=family_combo_items)
                     dpg.set_value(combo_tag, family_name)
@@ -653,8 +678,6 @@ class UIControlsMixin:
             value = float(np.clip(float(app_data), ui_defaults.MPC_LD_MIN, ui_defaults.MPC_LD_MAX))
         elif user_data == "plot_auto_pad_ratio":
             value = float(np.clip(float(app_data), ui_defaults.PLOT_AUTO_PAD_RATIO_MIN, ui_defaults.PLOT_AUTO_PAD_RATIO_MAX))
-        elif user_data == "sensor_noise_scale":
-            value = float(np.clip(float(app_data), ui_defaults.SENSOR_NOISE_SCALE_MIN, ui_defaults.SENSOR_NOISE_SCALE_MAX))
 
         with self.state.lock:
             setattr(self.state, user_data, value)
@@ -670,8 +693,6 @@ class UIControlsMixin:
         elif user_data == "gravity_scale":
             self._request_full_env_reset(preserve_camera=True)
         elif user_data == "sensor_sign_mode":
-            self._request_full_env_reset(preserve_camera=True)
-        elif user_data in {"sensor_physics_enabled", "sensor_deformation_enabled", "sensor_noise_enabled", "sensor_noise_scale"}:
             self._request_full_env_reset(preserve_camera=True)
         elif user_data == "plot_show_legends":
             self._sync_plot_legend_visibility()
@@ -799,10 +820,6 @@ class UIControlsMixin:
                 "out_limit": float(getattr(self.state, "out_limit", ui_defaults.DEFAULT_OUT_LIMIT)),
                 "max_vel": float(getattr(self.state, "max_vel", ui_defaults.DEFAULT_MAX_VEL)),
                 "sensor_saturation_limits_enabled": bool(getattr(self.state, "sensor_saturation_limits_enabled", ui_defaults.DEFAULT_SENSOR_SATURATION_LIMITS_ENABLED)),
-                "sensor_physics_enabled": bool(getattr(self.state, "sensor_physics_enabled", ui_defaults.DEFAULT_SENSOR_PHYSICS_ENABLED)),
-                "sensor_deformation_enabled": bool(getattr(self.state, "sensor_deformation_enabled", ui_defaults.DEFAULT_SENSOR_DEFORMATION_ENABLED)),
-                "sensor_noise_enabled": bool(getattr(self.state, "sensor_noise_enabled", ui_defaults.DEFAULT_SENSOR_NOISE_ENABLED)),
-                "sensor_noise_scale": float(getattr(self.state, "sensor_noise_scale", ui_defaults.DEFAULT_SENSOR_NOISE_SCALE)),
                 "sensor_sync_all_tips": bool(getattr(self.state, "sensor_sync_all_tips", ui_defaults.DEFAULT_SENSOR_SYNC_ALL_TIPS)),
                 "topology_prox_weight": float(getattr(self.state, "topology_prox_weight", ui_defaults.DEFAULT_TOPOLOGY_PROX_WEIGHT)),
                 "topology_dist_weight": float(getattr(self.state, "topology_dist_weight", ui_defaults.DEFAULT_TOPOLOGY_DIST_WEIGHT)),
@@ -819,7 +836,6 @@ class UIControlsMixin:
                 "target_force", "force_command_mode", "sensor_sign_mode", "position_target",
                 "lift_target", "pid_kp", "pid_ki", "pid_kd", "mpc_q", "mpc_r", "mpc_lf", "mpc_ld",
                 "out_limit", "max_vel", "sensor_saturation_limits_enabled",
-                "sensor_physics_enabled", "sensor_deformation_enabled", "sensor_noise_enabled", "sensor_noise_scale",
                 "sensor_sync_all_tips",
                 "topology_prox_weight", "topology_dist_weight",
                 "topology_balance_gain", "topology_cross_coupling",
@@ -872,10 +888,6 @@ class UIControlsMixin:
                 "ui_topology_dist": self.state.topology_dist_weight,
                 "ui_topology_bal": self.state.topology_balance_gain,
                 "ui_topology_cross": self.state.topology_cross_coupling,
-                "ui_sensor_physics_enabled": bool(getattr(self.state, "sensor_physics_enabled", ui_defaults.DEFAULT_SENSOR_PHYSICS_ENABLED)),
-                "ui_sensor_deformation_enabled": bool(getattr(self.state, "sensor_deformation_enabled", ui_defaults.DEFAULT_SENSOR_DEFORMATION_ENABLED)),
-                "ui_sensor_noise_enabled": bool(getattr(self.state, "sensor_noise_enabled", ui_defaults.DEFAULT_SENSOR_NOISE_ENABLED)),
-                "ui_sensor_noise_scale": float(getattr(self.state, "sensor_noise_scale", ui_defaults.DEFAULT_SENSOR_NOISE_SCALE)),
                 "ui_sensor_sync_all_tips": bool(getattr(self.state, "sensor_sync_all_tips", ui_defaults.DEFAULT_SENSOR_SYNC_ALL_TIPS)),
                 "ui_plot_time_window": self.state.plot_time_window,
                 "ui_plot_full_history": self.state.plot_full_history,

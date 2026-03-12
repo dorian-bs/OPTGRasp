@@ -1,12 +1,14 @@
-"""Minimal sensor abstractions for an ideal-only sensing baseline.
+"""Phase-1 sensor abstractions for P1, N1, and A2.
 
-The previous empirical/physics sensor modeling stack was intentionally removed.
-This module provides only the interfaces needed to keep runtime simulation stable
-while a new sensor pipeline is implemented from scratch.
+This module intentionally keeps the implementation compact and deterministic:
+- P1: passive mechanical proxy (no signal vector)
+- N1: analytical pneumatic single-channel voltage model
+- A2: lightweight surrogate vector model loaded from an optional NPZ artifact
 """
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any, Mapping
 
 import numpy as np
@@ -20,6 +22,11 @@ class BaseSensor:
 
     def infer_force(self, reading):
         raise NotImplementedError
+
+    def signal_vector(self) -> np.ndarray:
+        """Return the latest high-dimensional signal output for this sensor."""
+
+        return np.zeros((0,), dtype=np.float64)
 
     def reset(self) -> None:
         return None
@@ -41,3 +48,263 @@ class IdealSensor(BaseSensor):
         if arr.ndim == 0:
             return float(arr)
         return arr
+
+
+class PassiveMechanicalSensor(BaseSensor):
+    """Passive mechanical fingertip proxy (P1 family).
+
+    No electrical signal is produced; reading/inference are pass-through in force units.
+    """
+
+    def read(self, ideal_force, dt: float | None = None, context: Mapping[str, Any] | None = None):
+        _ = dt
+        _ = context
+        arr = np.asarray(ideal_force, dtype=np.float64)
+        if arr.ndim == 0:
+            return float(arr)
+        return arr
+
+    def infer_force(self, reading):
+        arr = np.asarray(reading, dtype=np.float64)
+        if arr.ndim == 0:
+            return float(arr)
+        return arr
+
+
+class AnalyticalPneumaticSensor(BaseSensor):
+    """Analytical single-channel pneumatic sensor (N1 family).
+
+    Voltage model:
+        V = c0 + c1 * d + c2 * d^2
+    where d is compression depth (meters).
+    """
+
+    def __init__(
+        self,
+        *,
+        stiffness_n_per_m: float = 3000.0,
+        voltage_bias_v: float = 0.0,
+        voltage_gain_v_per_m: float = 3000.0,
+        voltage_quadratic_v_per_m2: float = 0.0,
+        min_voltage_v: float | None = 0.0,
+        max_voltage_v: float | None = None,
+        force_deadzone_n: float = 0.02,
+    ):
+        self.stiffness_n_per_m = max(1e-6, float(stiffness_n_per_m))
+        self.c0 = float(voltage_bias_v)
+        self.c1 = float(voltage_gain_v_per_m)
+        self.c2 = float(voltage_quadratic_v_per_m2)
+        self.vmin = None if min_voltage_v is None else float(min_voltage_v)
+        self.vmax = None if max_voltage_v is None else float(max_voltage_v)
+        self.force_deadzone_n = max(0.0, float(force_deadzone_n))
+        self._last_voltage = 0.0
+
+    @staticmethod
+    def _coerce_depth_from_context(context: Mapping[str, Any] | None, fallback_depth_m: float) -> float:
+        if not isinstance(context, Mapping):
+            return max(0.0, float(fallback_depth_m))
+        try:
+            depth = float(context.get("compression_depth_m", fallback_depth_m))
+        except (TypeError, ValueError):
+            depth = float(fallback_depth_m)
+        return max(0.0, depth)
+
+    def read(self, ideal_force, dt: float | None = None, context: Mapping[str, Any] | None = None):
+        _ = dt
+        force_n = max(0.0, float(np.asarray(ideal_force, dtype=np.float64).reshape(-1)[0]))
+        fallback_depth = force_n / self.stiffness_n_per_m
+        depth_m = self._coerce_depth_from_context(context, fallback_depth)
+
+        voltage = self.c0 + (self.c1 * depth_m) + (self.c2 * depth_m * depth_m)
+        if self.vmin is not None:
+            voltage = max(self.vmin, voltage)
+        if self.vmax is not None:
+            voltage = min(self.vmax, voltage)
+
+        self._last_voltage = float(voltage)
+        return self._last_voltage
+
+    def infer_force(self, reading):
+        try:
+            voltage = float(np.asarray(reading, dtype=np.float64).reshape(-1)[0])
+        except (TypeError, ValueError, IndexError):
+            return 0.0
+
+        if abs(self.c2) <= 1e-12:
+            if abs(self.c1) <= 1e-12:
+                depth_m = 0.0
+            else:
+                depth_m = (voltage - self.c0) / self.c1
+        else:
+            a = self.c2
+            b = self.c1
+            c = self.c0 - voltage
+            disc = max(0.0, (b * b) - (4.0 * a * c))
+            root1 = (-b + np.sqrt(disc)) / (2.0 * a)
+            root2 = (-b - np.sqrt(disc)) / (2.0 * a)
+            candidates = [float(r) for r in (root1, root2) if np.isfinite(r)]
+            positives = [r for r in candidates if r >= 0.0]
+            depth_m = min(positives) if positives else 0.0
+
+        force_n = max(0.0, float(depth_m) * self.stiffness_n_per_m)
+        if force_n <= self.force_deadzone_n:
+            return 0.0
+        return float(force_n)
+
+    def signal_vector(self) -> np.ndarray:
+        return np.array([self._last_voltage], dtype=np.float64)
+
+
+class SurrogateSensor(BaseSensor):
+    """Data-driven surrogate signal model (A2 family).
+
+    Expected NPZ artifact format:
+    - output_dim (scalar)
+    - weights_0, biases_0, ..., weights_L, biases_L
+    """
+
+    def __init__(
+        self,
+        *,
+        artifact_path: str | Path | None = None,
+        output_dim: int = 32,
+        input_scale_xy_m: float = 0.01,
+        input_scale_depth_m: float = 0.004,
+        output_scale: float = 1.0,
+        scalar_mode: str = "l2",
+        force_to_depth_m_per_n: float = 3e-4,
+    ):
+        self.artifact_path = None if artifact_path is None else Path(artifact_path)
+        self.output_dim = max(1, int(output_dim))
+        self.input_scale_xy_m = max(1e-6, float(input_scale_xy_m))
+        self.input_scale_depth_m = max(1e-6, float(input_scale_depth_m))
+        self.output_scale = max(0.0, float(output_scale))
+        self.scalar_mode = str(scalar_mode or "l2").strip().lower()
+        self.force_to_depth_m_per_n = max(0.0, float(force_to_depth_m_per_n))
+
+        self._layers: list[tuple[np.ndarray, np.ndarray]] = []
+        self._last_signal = np.zeros((self.output_dim,), dtype=np.float64)
+        self._last_force_n = 0.0
+        self._load_artifact_if_available()
+
+    def _load_artifact_if_available(self) -> None:
+        if self.artifact_path is None or not self.artifact_path.exists():
+            return
+        try:
+            payload = np.load(str(self.artifact_path))
+        except (OSError, ValueError):
+            return
+
+        try:
+            loaded_output_dim = int(payload["output_dim"]) if "output_dim" in payload else self.output_dim
+        except (TypeError, ValueError):
+            loaded_output_dim = self.output_dim
+
+        layers: list[tuple[np.ndarray, np.ndarray]] = []
+        idx = 0
+        while True:
+            w_key = f"weights_{idx}"
+            b_key = f"biases_{idx}"
+            if (w_key not in payload) or (b_key not in payload):
+                break
+
+            w = np.asarray(payload[w_key], dtype=np.float64)
+            b = np.asarray(payload[b_key], dtype=np.float64).reshape(-1)
+            if w.ndim != 2 or b.ndim != 1:
+                break
+            if w.shape[1] != b.shape[0]:
+                break
+            layers.append((w, b))
+            idx += 1
+
+        if not layers:
+            return
+        if layers[0][0].shape[0] != 3:
+            return
+
+        self._layers = layers
+        self.output_dim = int(max(1, loaded_output_dim, layers[-1][0].shape[1]))
+        self._last_signal = np.zeros((self.output_dim,), dtype=np.float64)
+
+    @staticmethod
+    def _coerce_xy(context: Mapping[str, Any] | None) -> tuple[float, float]:
+        if not isinstance(context, Mapping):
+            return 0.0, 0.0
+        raw = context.get("contact_xy", [0.0, 0.0])
+        arr = np.asarray(raw, dtype=np.float64).reshape(-1)
+        x = float(arr[0]) if arr.size > 0 else 0.0
+        y = float(arr[1]) if arr.size > 1 else 0.0
+        return x, y
+
+    def _coerce_depth(self, context: Mapping[str, Any] | None) -> float:
+        if isinstance(context, Mapping):
+            try:
+                depth = float(context.get("compression_depth_m", 0.0))
+                return max(0.0, depth)
+            except (TypeError, ValueError):
+                pass
+        return max(0.0, self._last_force_n * self.force_to_depth_m_per_n)
+
+    def _forward_signal(self, features: np.ndarray) -> np.ndarray:
+        x = np.asarray(features, dtype=np.float64).reshape(3)
+
+        if self._layers:
+            out = x
+            for idx, (w, b) in enumerate(self._layers):
+                out = (out @ w) + b
+                if idx < (len(self._layers) - 1):
+                    out = np.tanh(out)
+            out = np.asarray(out, dtype=np.float64).reshape(-1)
+            if out.size != self.output_dim:
+                if out.size < self.output_dim:
+                    pad = np.zeros((self.output_dim - out.size,), dtype=np.float64)
+                    out = np.concatenate([out, pad])
+                else:
+                    out = out[: self.output_dim]
+            return self.output_scale * out
+
+        # Deterministic fallback when no artifact is provided.
+        idx = np.arange(self.output_dim, dtype=np.float64)
+        phase = (0.9 * x[0]) + (1.3 * x[1]) + (2.2 * x[2])
+        amp = max(0.0, x[2])
+        base = np.sin((idx + 1.0) * phase) + 0.5 * np.cos((idx + 1.0) * (phase + 0.37))
+        return self.output_scale * amp * base
+
+    def _scalarize(self, signal: np.ndarray) -> float:
+        if signal.size == 0:
+            return 0.0
+        if self.scalar_mode == "mean_abs":
+            return float(np.mean(np.abs(signal)))
+        if self.scalar_mode == "max_abs":
+            return float(np.max(np.abs(signal)))
+        # default: l2 norm normalized by sqrt(dim)
+        return float(np.linalg.norm(signal) / np.sqrt(float(signal.size)))
+
+    def read(self, ideal_force, dt: float | None = None, context: Mapping[str, Any] | None = None):
+        _ = dt
+        self._last_force_n = max(0.0, float(np.asarray(ideal_force, dtype=np.float64).reshape(-1)[0]))
+
+        x_m, y_m = self._coerce_xy(context)
+        depth_m = self._coerce_depth(context)
+        features = np.array(
+            [
+                x_m / self.input_scale_xy_m,
+                y_m / self.input_scale_xy_m,
+                depth_m / self.input_scale_depth_m,
+            ],
+            dtype=np.float64,
+        )
+
+        self._last_signal = self._forward_signal(features)
+        return self._scalarize(self._last_signal)
+
+    def infer_force(self, reading):
+        _ = reading
+        return float(self._last_force_n)
+
+    def signal_vector(self) -> np.ndarray:
+        return np.asarray(self._last_signal, dtype=np.float64).copy()
+
+    def reset(self) -> None:
+        self._last_force_n = 0.0
+        self._last_signal = np.zeros((self.output_dim,), dtype=np.float64)

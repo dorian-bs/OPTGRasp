@@ -1,18 +1,53 @@
-"""Sensing utility helpers for an ideal-only runtime baseline."""
+"""Sensing utility helpers for phase-1 model selection and runtime plumbing."""
 
 import xml.etree.ElementTree as ET
+from pathlib import Path
 
 import numpy as np
 
 
 def list_sensor_model_options(data_dir):
     _ = data_dir
-    return ["ideal"]
+    return ["ideal", "P1_normal", "N1_normal", "A2_normal"]
 
 
 def resolve_sensor_model_mat_path(model_name, data_dir):
-    _ = model_name
-    _ = data_dir
+    model_str = str(model_name or "").strip()
+    if not model_str or model_str.lower() == "ideal":
+        return None
+
+    root = Path(data_dir) / "sensor_data"
+    if not root.exists():
+        return None
+
+    normalized = model_str.replace("\\", "/").strip("/")
+    rel_parent = Path(normalized).parent
+    rel_stem = Path(normalized).stem
+    if rel_stem.lower().startswith("sensor_"):
+        rel_stem = rel_stem[len("sensor_") :]
+
+    if str(rel_parent) == ".":
+        direct_candidates = [
+            root / f"sensor_{rel_stem}.mat",
+            root / f"{rel_stem}.mat",
+        ]
+    else:
+        direct_candidates = [
+            root / rel_parent / f"sensor_{rel_stem}.mat",
+            root / rel_parent / f"{rel_stem}.mat",
+        ]
+
+    for path in direct_candidates:
+        if path.exists():
+            return path
+
+    target_sensor_name = f"sensor_{rel_stem}.mat".lower()
+    target_plain_name = f"{rel_stem}.mat".lower()
+    for path in root.rglob("*.mat"):
+        lname = path.name.lower()
+        if lname in {target_sensor_name, target_plain_name}:
+            return path
+
     return None
 
 

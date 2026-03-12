@@ -191,6 +191,7 @@ class PhysicsThreadLoopMixin:
         tactile_adc_map,
         tactile_force_map,
         tactile_ideal_force_map,
+        sensor_signal_summaries,
     ):
         """Append runtime traces and publish a UI-consumable debug snapshot.
 
@@ -257,6 +258,16 @@ class PhysicsThreadLoopMixin:
                 "tactile_adc_map": {k: float(v) for k, v in sorted((tactile_adc_map or {}).items())},
                 "tactile_force_map": {k: float(v) for k, v in sorted((tactile_force_map or {}).items())},
                 "tactile_ideal_force_map": {k: float(v) for k, v in sorted((tactile_ideal_force_map or {}).items())},
+                "sensor_signal_summaries": {
+                    str(k): {
+                        "dim": int(v.get("dim", 0)),
+                        "l2": float(v.get("l2", 0.0)),
+                        "mean": float(v.get("mean", 0.0)),
+                        "max_abs": float(v.get("max_abs", 0.0)),
+                    }
+                    for k, v in sorted((sensor_signal_summaries or {}).items())
+                    if isinstance(v, dict)
+                },
                 "active_torque_channels": list(self.state.torque_channels),
                 "joint_offsets": joint_offset_named,
                 # Compatibility summary (from `profile_detection_report` in init_env).

@@ -72,8 +72,8 @@ class PhysicsThread(
         
         # We rely on this basic configuration mapping that we previously established
         self.test_config = {
-            "tactile_left_tip":  {"model": "ideal", "channel": 0},
-            "tactile_right_tip": {"model": "ideal", "channel": 0},
+            "tactile_left_tip":  {"model": "N1_normal", "channel": 0},
+            "tactile_right_tip": {"model": "N1_normal", "channel": 0},
             "torque_left_j1":    {"model": "ideal"},
             "torque_left_j2":    {"model": "ideal"},
             "torque_right_j1":   {"model": "ideal"},
@@ -311,7 +311,16 @@ class PhysicsThread(
             controller_override_active = control_mode in ui_defaults.CONTROL_MODES
 
             obs = self.env._get_observations() if (self.env is not None) else {}
-            smart_force, raw_smart_force, peak_force, tactile_adc_map, tactile_force_map, raw_ideal_force, tactile_ideal_force_map = self._compute_force_observation(obs)
+            (
+                smart_force,
+                raw_smart_force,
+                peak_force,
+                tactile_adc_map,
+                tactile_force_map,
+                raw_ideal_force,
+                tactile_ideal_force_map,
+                sensor_signal_summaries,
+            ) = self._compute_force_observation(obs)
             if self._post_reset_warmup_remaining > 0:
                 self._post_reset_warmup_remaining -= 1
                 for channel in list(tactile_adc_map.keys()):
@@ -322,6 +331,7 @@ class PhysicsThread(
                 peak_force = 0.0
                 tactile_force_map = {k: 0.0 for k in tactile_force_map.keys()}
                 tactile_ideal_force_map = {k: 0.0 for k in tactile_ideal_force_map.keys()}
+                sensor_signal_summaries = {}
             self._latest_tactile_force_map = dict(tactile_force_map)
 
             grip_cmd = self._compute_gripper_commands(
@@ -359,6 +369,7 @@ class PhysicsThread(
                 tactile_adc_map=tactile_adc_map,
                 tactile_force_map=tactile_force_map,
                 tactile_ideal_force_map=tactile_ideal_force_map,
+                sensor_signal_summaries=sensor_signal_summaries,
             )
 
             scenario_t_max = self._scenario_max_time()

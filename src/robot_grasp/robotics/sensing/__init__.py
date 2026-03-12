@@ -1,4 +1,10 @@
-from .models import BaseSensor, IdealSensor
+from .models import (
+    AnalyticalPneumaticSensor,
+    BaseSensor,
+    IdealSensor,
+    PassiveMechanicalSensor,
+    SurrogateSensor,
+)
 from .factory import (
     build_sensor_processor,
     infer_default_sensor_context,
@@ -27,6 +33,9 @@ from .utils import (
 __all__ = [
     "BaseSensor",
     "IdealSensor",
+    "PassiveMechanicalSensor",
+    "AnalyticalPneumaticSensor",
+    "SurrogateSensor",
     "build_sensor_processor",
     "infer_sensor_family",
     "infer_is_ac_model",

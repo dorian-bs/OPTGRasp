@@ -207,6 +207,7 @@ class UIPlottingMixin:
         raw_peak = debug_info.get("raw_force_peak", 0.0)
         ideal = debug_info.get("ideal_force", 0.0)
         tactile_force_map = debug_info.get("tactile_force_map", {})
+        signal_summaries = debug_info.get("sensor_signal_summaries", {})
         grip_cmd = debug_info.get("grip_cmd", 0.0)
         ptarget = debug_info.get("position_target", 0.0)
         tactile_channels = debug_info.get("active_tactile_channels", [])
@@ -238,7 +239,19 @@ class UIPlottingMixin:
             dpg.set_value("ui_dbg_force_lr", f"tactile channels/force: {len(tactile_channels)}")
         dpg.set_value("ui_dbg_cmd", f"grip cmd: {float(grip_cmd):.4f}")
         dpg.set_value("ui_dbg_pos", f"position target: {ptarget:.4f}")
-        dpg.set_value("ui_dbg_channels", f"active torque channels: {len(channels)}")
+        if isinstance(signal_summaries, dict) and signal_summaries:
+            preview_items = []
+            for key, val in list(sorted(signal_summaries.items()))[:2]:
+                if not isinstance(val, dict):
+                    continue
+                preview_items.append(f"{key}[dim={int(val.get('dim', 0))}, l2={float(val.get('l2', 0.0)):.3f}]")
+            preview_text = ", ".join(preview_items) if preview_items else "-"
+            dpg.set_value(
+                "ui_dbg_channels",
+                f"active torque channels: {len(channels)} | signal vectors: {len(signal_summaries)} ({preview_text})",
+            )
+        else:
+            dpg.set_value("ui_dbg_channels", f"active torque channels: {len(channels)} | signal vectors: 0")
         dpg.set_value("ui_dbg_profile", f"detected profile: {compat_profile} (resolved={compat_resolved})")
         dpg.set_value("ui_dbg_camera", f"camera profile: {compat_camera} (fallback_defaults={compat_fallback})")
         dpg.set_value("ui_dbg_plugin", f"control plugin: {plugin_id} (generic={plugin_generic}, profile_match={plugin_profile_match})")

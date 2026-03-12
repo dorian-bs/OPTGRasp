@@ -27,10 +27,6 @@ class UIPersistenceMixin:
                     "sensor_models": {
                         "overrides": dict(getattr(self.state, "sensor_model_overrides", {}) or {}),
                         "saturation_limits_enabled": bool(getattr(self.state, "sensor_saturation_limits_enabled", ui_defaults.DEFAULT_SENSOR_SATURATION_LIMITS_ENABLED)),
-                        "physics_enabled": bool(getattr(self.state, "sensor_physics_enabled", ui_defaults.DEFAULT_SENSOR_PHYSICS_ENABLED)),
-                        "deformation_enabled": bool(getattr(self.state, "sensor_deformation_enabled", ui_defaults.DEFAULT_SENSOR_DEFORMATION_ENABLED)),
-                        "noise_enabled": bool(getattr(self.state, "sensor_noise_enabled", ui_defaults.DEFAULT_SENSOR_NOISE_ENABLED)),
-                        "noise_scale": float(getattr(self.state, "sensor_noise_scale", ui_defaults.DEFAULT_SENSOR_NOISE_SCALE)),
                         "sync_all_tips": bool(getattr(self.state, "sensor_sync_all_tips", ui_defaults.DEFAULT_SENSOR_SYNC_ALL_TIPS)),
                     },
                     "camera_defaults": {
@@ -128,14 +124,7 @@ class UIPersistenceMixin:
         with self.state.lock:
             self.state.sensor_model_overrides = parsed_sensor_overrides
             self.state.sensor_saturation_limits_enabled = bool(sensor_piece.get("saturation_limits_enabled", ui_defaults.DEFAULT_SENSOR_SATURATION_LIMITS_ENABLED))
-            self.state.sensor_physics_enabled = bool(sensor_piece.get("physics_enabled", ui_defaults.DEFAULT_SENSOR_PHYSICS_ENABLED))
-            self.state.sensor_deformation_enabled = bool(sensor_piece.get("deformation_enabled", ui_defaults.DEFAULT_SENSOR_DEFORMATION_ENABLED))
-            self.state.sensor_noise_enabled = bool(sensor_piece.get("noise_enabled", ui_defaults.DEFAULT_SENSOR_NOISE_ENABLED))
             self.state.sensor_sync_all_tips = bool(sensor_piece.get("sync_all_tips", ui_defaults.DEFAULT_SENSOR_SYNC_ALL_TIPS))
-            try:
-                self.state.sensor_noise_scale = float(np.clip(float(sensor_piece.get("noise_scale", ui_defaults.DEFAULT_SENSOR_NOISE_SCALE)), ui_defaults.SENSOR_NOISE_SCALE_MIN, ui_defaults.SENSOR_NOISE_SCALE_MAX))
-            except (TypeError, ValueError):
-                self.state.sensor_noise_scale = ui_defaults.DEFAULT_SENSOR_NOISE_SCALE
         self._sync_sensor_config_controls(self.state.xml_file, reset_values=False)
         self._sync_sensor_saturation_button_state()
 
