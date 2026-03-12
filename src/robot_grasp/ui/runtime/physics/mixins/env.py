@@ -78,14 +78,11 @@ class PhysicsThreadEnvMixin:
                 self.state.force_y_min, self.state.force_y_max = force_bounds
             self.state.debug_info = {}
 
-    def _create_env_instance(self, has_include, active_config, xml_path, gravity_scale=ui_defaults.DEFAULT_GRAVITY_SCALE, sensor_saturation_limits_enabled=ui_defaults.DEFAULT_SENSOR_SATURATION_LIMITS_ENABLED):
+    def _create_env_instance(self, has_include, active_config, xml_path, sensor_saturation_limits_enabled=ui_defaults.DEFAULT_SENSOR_SATURATION_LIMITS_ENABLED):
         xml_string = build_active_xml(
             xml_path,
             self.active_sensor_names,
-            gravity_scale=gravity_scale,
             sensor_config=active_config,
-            fingertip_solref="0.015 1",
-            fingertip_solimp="0.95 0.99 0.001 0.5 2"
         )
         if has_include:
             self.env = PinchTaskEnv(

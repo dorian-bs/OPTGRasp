@@ -22,8 +22,9 @@ class UIRuntimeMixin:
             rel_path = xml_path.relative_to(ASSETS_DIR).as_posix()
             if rel_path.startswith("mujoco_menagerie/") \
                or rel_path.startswith('pincer/more_finger') \
-               or rel_path.startswith('validation') \
-               or rel_path.startswith('robotiq_2f85'):
+               or rel_path.startswith('pincer/unused') \
+               or rel_path.startswith('robotiq_2f85') \
+               or rel_path.startswith('validation'):
                 continue
             xmls.append(rel_path)
         xmls.sort()

@@ -138,7 +138,6 @@ class PhysicsThread(
             render_w = self.state.render_w
             render_h = self.state.render_h
             scenario_id = getattr(self.state, "scenario_id", ui_defaults.DEFAULT_SCENARIO_ID)
-            gravity_scale = float(getattr(self.state, "gravity_scale", ui_defaults.DEFAULT_GRAVITY_SCALE))
             preserve_camera_on_reset = bool(getattr(self.state, "preserve_camera_on_reset", False))
             
         print(f"[Physics] Loading env: {xml_rel_path}")
@@ -166,7 +165,6 @@ class PhysicsThread(
             has_include,
             active_config,
             xml_path,
-            gravity_scale=gravity_scale,
             sensor_saturation_limits_enabled=sensor_saturation_limits_enabled,
         )
         self._refresh_sensor_signs(xml_rel_path)

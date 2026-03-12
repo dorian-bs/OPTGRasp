@@ -1,6 +1,0 @@
-<sensor_geometry id="R1_quadrant_4site" dof="2d" tip_radius_m="0.0075" spread_sigma_m="0.0030">
-  <site name="q1" pos="0.0038 0.0038 0" area_scale="1.0" normal_gain="1.0" shear_gain="0.35" sensitivity="1.00" />
-  <site name="q2" pos="-0.0038 0.0038 0" area_scale="1.0" normal_gain="1.0" shear_gain="0.35" sensitivity="1.00" />
-  <site name="q3" pos="-0.0038 -0.0038 0" area_scale="1.0" normal_gain="1.0" shear_gain="0.35" sensitivity="1.00" />
-  <site name="q4" pos="0.0038 -0.0038 0" area_scale="1.0" normal_gain="1.0" shear_gain="0.35" sensitivity="1.00" />
-</sensor_geometry>
