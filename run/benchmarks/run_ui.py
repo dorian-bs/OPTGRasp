@@ -1,34 +1,15 @@
 """Interactive UI application entrypoint.
 
 This module is the composition root for interactive runtime execution:
-it discovers available XML assets, restores persisted state defaults,
-starts the physics thread, and launches the dashboard UI.
+it restores persisted state defaults, starts the physics thread,
+and launches the dashboard UI.
 """
-
-import os
 
 from robot_grasp.ui.runtime.shared import SharedState
 from robot_grasp.ui.runtime.physics import PhysicsThread
 from robot_grasp.ui.dashboard import UIManager
+from robot_grasp.ui.dashboard.mixins.common import UICommonMixin
 from robot_grasp.robotics.control.inference.actuator_limits import infer_lift_target_bounds
-from robot_grasp.config.system.paths import ASSETS_DIR
-
-
-def discover_xmls() -> list[str]:
-    """Discover user-selectable XML assets under the project assets directory."""
-
-    xmls = []
-    for root, _, files in os.walk(ASSETS_DIR):
-        for filename in files:
-            if not filename.endswith(".xml"):
-                continue
-            full_path = os.path.join(root, filename)
-            rel_path = os.path.relpath(full_path, ASSETS_DIR)
-            if rel_path.startswith("mujoco_menagerie/"):
-                continue
-            xmls.append(rel_path)
-    xmls.sort()
-    return xmls
 
 
 def main() -> None:
@@ -42,9 +23,9 @@ def main() -> None:
     except Exception:
         pass
 
-    available_xmls = discover_xmls()
+    available_xmls = UICommonMixin.discover_xmls()
     if not available_xmls:
-        raise RuntimeError(f"No XML files found under assets directory: {ASSETS_DIR}")
+        raise RuntimeError("No XML files found under the project assets directory")
 
     last_xml = SharedState.get_last_used_xml()
     if isinstance(last_xml, str) and last_xml in available_xmls:
@@ -68,7 +49,7 @@ def main() -> None:
     ui.run()
 
 
-__all__ = ["discover_xmls", "main"]
+__all__ = ["main"]
 
 
 if __name__ == "__main__":

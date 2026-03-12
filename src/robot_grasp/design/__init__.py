@@ -6,9 +6,6 @@ from .contracts import (
     SensorParameter,
     validate_manifest,
 )
-from .experiments import ExperimentRegistry
-from .objectives import ObjectiveScore, ObjectiveWeights
-from .optimization import OptimizationResult, Optimizer
 
 __all__ = [
     "MorphologyParameter",
@@ -17,9 +14,4 @@ __all__ = [
     "DesignSpaceContract",
     "DesignManifest",
     "validate_manifest",
-    "ObjectiveScore",
-    "ObjectiveWeights",
-    "OptimizationResult",
-    "Optimizer",
-    "ExperimentRegistry",
 ]

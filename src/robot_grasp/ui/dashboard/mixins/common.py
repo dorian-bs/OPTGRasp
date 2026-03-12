@@ -1,8 +1,23 @@
 import dearpygui.dearpygui as dpg
 import re
 
+from robot_grasp.config.system.paths import ASSETS_DIR
+
 
 class UICommonMixin:
+    @staticmethod
+    def discover_xmls() -> list[str]:
+        """Discover user-selectable XML assets under the project assets directory."""
+
+        xmls: list[str] = []
+        for xml_path in ASSETS_DIR.rglob("*.xml"):
+            rel_path = xml_path.relative_to(ASSETS_DIR).as_posix()
+            if rel_path.startswith("mujoco_menagerie/"):
+                continue
+            xmls.append(rel_path)
+        xmls.sort()
+        return xmls
+
     @staticmethod
     def _safe_tag(name):
         return re.sub(r"[^a-zA-Z0-9_]", "_", name)

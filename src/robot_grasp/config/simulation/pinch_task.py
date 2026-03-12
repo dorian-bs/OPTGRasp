@@ -58,6 +58,70 @@ def _prepare_xml_string_for_loading(xml_string, xml_path=None):
 
     return ET.tostring(root, encoding="unicode")
 
+
+def _sensor_family_from_model(model_name):
+    model = str(model_name or "").strip()
+    if not model:
+        return ""
+    if model.lower() == "ideal":
+        return "IDEAL"
+    stem = Path(model).stem
+    if stem.lower().startswith("sensor_"):
+        stem = stem[len("sensor_") :]
+    return str(stem).split("_", 1)[0].upper()
+
+
+def _detect_soft_touch_sensor_names(xml_string):
+    """Return touch sensor names whose site is mounted in a body with flex/flexcomp."""
+
+    if not xml_string:
+        return set()
+
+    try:
+        root = ET.fromstring(xml_string)
+    except ET.ParseError:
+        return set()
+
+    sensor_block = root.find("sensor")
+    if sensor_block is None:
+        return set()
+
+    touch_site_to_name = {}
+    for sensor in sensor_block.findall("touch"):
+        sensor_name = str(sensor.get("name") or "").strip()
+        site_name = str(sensor.get("site") or "").strip()
+        if sensor_name and site_name:
+            touch_site_to_name[site_name] = sensor_name
+    if not touch_site_to_name:
+        return set()
+
+    soft_sites = set()
+
+    def _walk_body(body_elem, inherited_soft=False):
+        local_soft = inherited_soft or any(
+            str(child.tag or "").strip().lower() in {"flex", "flexcomp"}
+            for child in list(body_elem)
+        )
+
+        for site_elem in body_elem.findall("site"):
+            site_name = str(site_elem.get("name") or "").strip()
+            if local_soft and site_name:
+                soft_sites.add(site_name)
+
+        for child_body in body_elem.findall("body"):
+            _walk_body(child_body, inherited_soft=local_soft)
+
+    worldbody = root.find("worldbody")
+    if worldbody is not None:
+        for body in worldbody.findall("body"):
+            _walk_body(body, inherited_soft=False)
+
+    return {
+        touch_site_to_name[site_name]
+        for site_name in soft_sites
+        if site_name in touch_site_to_name
+    }
+
 class PinchTaskEnv:
     """Environment wrapper used by runtime and validation workflows."""
 
@@ -68,9 +132,14 @@ class PinchTaskEnv:
         """
         if load_from_path and xml_path:
             self.model = mujoco.MjModel.from_xml_path(str(xml_path))
+            try:
+                xml_for_metadata = Path(xml_path).expanduser().read_text(encoding="utf-8")
+            except (OSError, RuntimeError, TypeError, ValueError):
+                xml_for_metadata = ""
         else:
             effective_xml = _prepare_xml_string_for_loading(xml_string, xml_path=xml_path)
             self.model = mujoco.MjModel.from_xml_string(effective_xml)
+            xml_for_metadata = effective_xml
         self.data = mujoco.MjData(self.model)
         
         self.active_sensors = list(sensor_config.keys())
@@ -81,6 +150,7 @@ class PinchTaskEnv:
         self._default_sensor_context = {}
         self._sensor_ids = {}
         self._sensor_site_ids = {}
+        self._soft_touch_sensor_names = _detect_soft_touch_sensor_names(xml_for_metadata)
         self.sensor_saturation_limits_enabled = bool(sensor_saturation_limits_enabled)
 
         for s_name, config_val in sensor_config.items():
@@ -95,6 +165,29 @@ class PinchTaskEnv:
             self._default_sensor_context[s_name] = dict(default_ctx)
 
         self._refresh_sensor_metadata()
+
+    def _sensor_family(self, sensor_name: str) -> str:
+        cfg = self.sensor_configs.get(str(sensor_name), {})
+        model_name = cfg.get("model", "ideal") if isinstance(cfg, dict) else "ideal"
+        return _sensor_family_from_model(model_name)
+
+    def _is_n1_soft_touch_sensor(self, sensor_name: str) -> bool:
+        return (
+            self._sensor_family(sensor_name) == "N1"
+            and str(sensor_name) in self._soft_touch_sensor_names
+        )
+
+    def _n1_stiffness_n_per_m(self, sensor_name: str) -> float:
+        cfg = self.sensor_configs.get(str(sensor_name), {})
+        if not isinstance(cfg, dict):
+            return 3000.0
+        analytical = cfg.get("analytical", {})
+        if not isinstance(analytical, dict):
+            return 3000.0
+        try:
+            return max(1e-6, float(analytical.get("stiffness_n_per_m", 3000.0)))
+        except (TypeError, ValueError):
+            return 3000.0
 
     def _refresh_sensor_metadata(self):
         self._sensor_ids = {}
@@ -144,10 +237,23 @@ class PinchTaskEnv:
             return None
         return best_idx, site_pos, best_pos
 
-    def _build_contact_context(self, sensor_name: str):
+    def _build_contact_context(self, sensor_name: str, raw_scalar=None):
+        is_n1_soft = self._is_n1_soft_touch_sensor(sensor_name)
+
         site_id = int(self._sensor_site_ids.get(sensor_name, -1))
         nearest = self._nearest_contact_for_site(site_id)
         if nearest is None:
+            if is_n1_soft:
+                try:
+                    raw_force = max(0.0, float(raw_scalar))
+                except (TypeError, ValueError):
+                    raw_force = 0.0
+                if raw_force > 0.0:
+                    stiffness = self._n1_stiffness_n_per_m(sensor_name)
+                    return {
+                        "compression_depth_m": float(raw_force / stiffness),
+                        "contact_normal_force": float(raw_force),
+                    }
             return {}
 
         contact_idx, site_pos, contact_pos = nearest
@@ -172,9 +278,20 @@ class PinchTaskEnv:
         except (TypeError, ValueError):
             wrench[:] = 0.0
 
+        normal_force = float(max(0.0, wrench[0]))
+
+        if is_n1_soft and penetration_depth_m <= 0.0:
+            try:
+                raw_force = max(0.0, float(raw_scalar))
+            except (TypeError, ValueError):
+                raw_force = 0.0
+            stiffness = self._n1_stiffness_n_per_m(sensor_name)
+            fallback_depth = max(normal_force, raw_force) / stiffness
+            penetration_depth_m = max(float(penetration_depth_m), float(fallback_depth))
+
         return {
             "contact_xy": [float(local_xy[0]), float(local_xy[1])],
-            "contact_normal_force": float(max(0.0, wrench[0])),
+            "contact_normal_force": normal_force,
             "contact_tangent_force_xy": [float(wrench[1]), float(wrench[2])],
             "contact_distance_m": float(np.linalg.norm(contact_pos - site_pos)),
             "compression_depth_m": float(penetration_depth_m),
@@ -252,7 +369,8 @@ class PinchTaskEnv:
             if dim == 1:
                 ctx = dict(self._default_sensor_context.get(name, {}))
                 ctx.update(self.sensor_context.get(name, {}))
-                ctx.update(self._build_contact_context(name))
+                raw_scalar = float(raw_val[0]) if raw_val.size > 0 else 0.0
+                ctx.update(self._build_contact_context(name, raw_scalar=raw_scalar))
                 ctx.setdefault("sim_time", sim_time)
                 reading = self.sensor_processors[name].read(raw_val[0], dt=dt, context=ctx)
                 obs[name] = reading

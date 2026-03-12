@@ -5,7 +5,10 @@ import tempfile
 import unittest
 import xml.etree.ElementTree as ET
 
-from robot_grasp.config.simulation.pinch_task import _prepare_xml_string_for_loading
+from robot_grasp.config.simulation.pinch_task import (
+  _detect_soft_touch_sensor_names,
+  _prepare_xml_string_for_loading,
+)
 
 
 class TestPinchTaskXmlPathResolution(unittest.TestCase):
@@ -56,6 +59,44 @@ class TestPinchTaskXmlPathResolution(unittest.TestCase):
 </mujoco>
 """
         self.assertEqual(_prepare_xml_string_for_loading(xml_in, xml_path=None), xml_in)
+
+    def test_detect_soft_touch_sensor_names_finds_flexcomp_sites(self):
+        xml_in = """\
+<mujoco model="soft_tip_test">
+  <worldbody>
+    <body name="finger">
+      <body name="left_tip">
+        <site name="site_touch_left" pos="0 0 0" size="0.01" type="sphere"/>
+        <flexcomp name="left_soft" type="ellipsoid" count="3 3 3" spacing="0.005" mass="0.01" radius="0.001"/>
+      </body>
+      <body name="right_tip">
+        <site name="site_touch_right" pos="0 0 0" size="0.01" type="sphere"/>
+      </body>
+    </body>
+  </worldbody>
+  <sensor>
+    <touch name="tactile_left_tip" site="site_touch_left"/>
+    <touch name="tactile_right_tip" site="site_touch_right"/>
+  </sensor>
+</mujoco>
+"""
+        names = _detect_soft_touch_sensor_names(xml_in)
+        self.assertEqual(names, {"tactile_left_tip"})
+
+    def test_detect_soft_touch_sensor_names_returns_empty_without_sensor_block(self):
+        xml_in = """\
+<mujoco model="soft_tip_test">
+  <worldbody>
+    <body name="finger">
+      <body name="left_tip">
+        <site name="site_touch_left" pos="0 0 0" size="0.01" type="sphere"/>
+        <flexcomp name="left_soft" type="ellipsoid" count="3 3 3" spacing="0.005" mass="0.01" radius="0.001"/>
+      </body>
+    </body>
+  </worldbody>
+</mujoco>
+"""
+        self.assertEqual(_detect_soft_touch_sensor_names(xml_in), set())
 
 
 if __name__ == "__main__":
