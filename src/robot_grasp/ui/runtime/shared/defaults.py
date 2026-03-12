@@ -41,7 +41,7 @@ SENSOR_SIGN_MODES = {"raw", "normalized"}
 
 # Sensor model options
 DEFAULT_SENSOR_SATURATION_LIMITS_ENABLED = True
-DEFAULT_SENSOR_SYNC_ALL_TIPS = False
+DEFAULT_SENSOR_SYNC_ALL_TIPS = True
 
 # PID defaults and bounds
 DEFAULT_PID_KP = 0.02
