@@ -8,7 +8,6 @@
 Due to the extreme diversity of sensing modalities (EIT, Hall effect, pneumatic, FSR) and a lack of dense real-world data, a unified "one-size-fits-all" neural network approach will fail. Instead, the simulator will use a **Hybrid Modeling Architecture**:
 
 *   **Base Geometry:** All 15 fingertips share the exact same collision mesh: A 25mm diameter cylinder terminating in a 12.5mm radius hemisphere.
-*   **Toolchange Penalty:** For RL optimization, equipping a new sensor requires a discrete action `[0-14]` and incurs a hardcoded **22-second simulated time penalty** to prevent unrealistic rapid swapping.
 *   **Discarded Sensor:** `Q1` (Capacitive) is omitted from modeling due to documented loose connections and noisy responses in the source paper.
 
 The remaining 14 sensors are split into 4 specific modeling groups based on their physics and data availability.
