@@ -11,7 +11,6 @@ from robot_grasp.config.scenarios import scenario_id_to_label, scenario_label_to
 from robot_grasp.config.paths import ASSETS_DIR, DATA_DIR
 from robot_grasp.robotics.control.inference.actuator_limits import infer_lift_target_bounds, infer_pid_gain_bounds
 from robot_grasp.config.xml.controls import infer_runtime_actuator_controls
-from robot_grasp.config.xml.tip_injection import xml_supports_modeled_tip_blocks_from_path
 from robot_grasp.robotics.sensing.utils import (
     available_sensor_names_from_xml,
     list_sensor_model_options,
@@ -22,8 +21,6 @@ from robot_grasp.ui.runtime.shared import defaults as ui_defaults
 
 
 class UIControlsMixin:
-    SENSOR_CONFIG_ITEMS = ("normal", "bent", "straight")
-
     def _set_lift_slider(self, sender, app_data, user_data):
         lift_spec = self._find_lift_spec()
         if lift_spec is None:
@@ -223,7 +220,7 @@ class UIControlsMixin:
     def _default_model_for_sensor_name(sensor_name):
         lname = str(sensor_name or "").lower()
         if any(token in lname for token in ("tactile", "touch", "tip")):
-            return "N1_normal"
+            return "N1"
         return "ideal"
 
     @staticmethod
@@ -232,13 +229,6 @@ class UIControlsMixin:
         has_tip = "tip" in lname
         has_tactile = ("tactile" in lname) or ("touch" in lname)
         return bool(has_tip and has_tactile)
-
-    @classmethod
-    def _sanitize_sensor_config(cls, config_name):
-        cfg = str(config_name or "normal").strip().lower()
-        if cfg not in cls.SENSOR_CONFIG_ITEMS:
-            return "normal"
-        return cfg
 
     @staticmethod
     def _sensor_model_family(model_name):
@@ -249,31 +239,11 @@ class UIControlsMixin:
         return family or "IDEAL"
 
     @classmethod
-    def _sensor_model_config(cls, model_name):
-        lname = str(model_name or "").strip().lower()
-        if lname.endswith("_bent"):
-            return "bent"
-        if lname.endswith("_straight"):
-            return "straight"
-        if lname.endswith("_normal"):
-            return "normal"
-        return "normal"
-
-    @classmethod
-    def _split_sensor_model_family_config(cls, model_name):
-        family = cls._sensor_model_family(model_name)
-        config_name = cls._sensor_model_config(model_name)
-        if family == "IDEAL":
-            return "ideal", "normal"
-        return family, config_name
-
-    @classmethod
-    def _build_sensor_model_name(cls, family_name, config_name):
+    def _build_sensor_model_name(cls, family_name):
         family = str(family_name or "ideal").strip().upper()
         if not family or family == "IDEAL":
             return "ideal"
-        cfg = cls._sanitize_sensor_config(config_name)
-        return f"{family}_{cfg}"
+        return family
 
     def _sensor_family_items(self):
         family_items = ["ideal"]
@@ -327,7 +297,7 @@ class UIControlsMixin:
         fallback = sorted([name for name in self.sensor_row_tags.keys() if self._is_tactile_tip_sensor_name(name)])
         return fallback
 
-    def _update_tip_sensor_overrides(self, sensor_name, *, family_name=None, config_name=None, channel_idx=None):
+    def _update_tip_sensor_overrides(self, sensor_name, *, family_name=None, channel_idx=None):
         src_sensor = str(sensor_name or "").strip()
         if not src_sensor:
             return []
@@ -350,13 +320,9 @@ class UIControlsMixin:
             for target_sensor in target_names:
                 prev = dict(overrides.get(target_sensor, {}) or {})
                 prev_model = str(prev.get("model", self._default_model_for_sensor_name(target_sensor)) or "ideal").strip() or "ideal"
-                prev_family, prev_config = self._split_sensor_model_family_config(prev_model)
+                prev_family = self._sensor_model_family(prev_model)
 
                 next_family = prev_family if family_name is None else ("ideal" if str(family_name).lower() == "ideal" else str(family_name).upper())
-                next_config = self._sanitize_sensor_config(prev.get("config", prev_config) if config_name is None else config_name)
-
-                if next_family == "ideal":
-                    next_config = "normal"
 
                 try:
                     prev_channel_idx = int(prev.get("channel", 0))
@@ -364,14 +330,11 @@ class UIControlsMixin:
                     prev_channel_idx = 0
                 next_channel_idx = max(0, int(prev_channel_idx if channel_idx is None else channel_idx))
 
-                model_name = self._build_sensor_model_name(next_family, next_config)
-                stored_family, stored_config = self._split_sensor_model_family_config(model_name)
                 extra_cfg = {k: v for k, v in prev.items() if k not in {"model", "channel", "family", "config"}}
+                model_name = self._build_sensor_model_name(next_family)
                 overrides[target_sensor] = {
                     "model": model_name,
                     "channel": next_channel_idx,
-                    "family": stored_family,
-                    "config": stored_config,
                     **extra_cfg,
                 }
 
@@ -406,7 +369,6 @@ class UIControlsMixin:
         xml_path = ASSETS_DIR / xml_rel if xml_rel else None
         available = sorted(available_sensor_names_from_xml(xml_path)) if xml_path else []
         available_set = set(available)
-        modeled_tip_blocks_supported = xml_supports_modeled_tip_blocks_from_path(xml_path)
 
         with self.state.lock:
             existing = dict(getattr(self.state, "sensor_model_overrides", {}) or {})
@@ -420,21 +382,15 @@ class UIControlsMixin:
                 if not model_name:
                     continue
 
-                if modeled_tip_blocks_supported is False and self._is_tactile_tip_sensor_name(sensor_name):
-                    model_name = "ideal"
-
-                family_name, inferred_config = self._split_sensor_model_family_config(model_name)
-                config_name = self._sanitize_sensor_config(cfg.get("config", inferred_config))
+                family_name = self._sensor_model_family(model_name)
                 try:
                     channel_idx = int(cfg.get("channel", 0))
                 except (TypeError, ValueError):
                     channel_idx = 0
                 extra_cfg = {k: v for k, v in cfg.items() if k not in {"model", "channel", "family", "config"}}
                 normalized[str(sensor_name)] = {
-                    "model": model_name,
+                    "model": self._build_sensor_model_name(family_name),
                     "channel": max(0, channel_idx),
-                    "family": family_name,
-                    "config": config_name,
                     **extra_cfg,
                 }
 
@@ -449,18 +405,6 @@ class UIControlsMixin:
             return
         selected_family = str(app_data or "ideal").strip() or "ideal"
         self._update_tip_sensor_overrides(sensor_name, family_name=selected_family)
-        with self.state.lock:
-            xml_rel = str(getattr(self.state, "xml_file", "") or "")
-        self._sync_sensor_config_controls(xml_rel_path=xml_rel, reset_values=False)
-
-        self._request_full_env_reset(preserve_camera=True)
-
-    def _set_sensor_config_override(self, sender, app_data, user_data):
-        sensor_name = str(user_data or "").strip()
-        if not sensor_name:
-            return
-        requested_config = self._sanitize_sensor_config(app_data)
-        self._update_tip_sensor_overrides(sensor_name, config_name=requested_config)
         with self.state.lock:
             xml_rel = str(getattr(self.state, "xml_file", "") or "")
         self._sync_sensor_config_controls(xml_rel_path=xml_rel, reset_values=False)
@@ -490,7 +434,6 @@ class UIControlsMixin:
                 xml_rel_path = str(getattr(self.state, "xml_file", "") or "")
 
         xml_path = ASSETS_DIR / str(xml_rel_path or "") if str(xml_rel_path or "").strip() else None
-        modeled_tip_blocks_supported = xml_supports_modeled_tip_blocks_from_path(xml_path)
 
         sensor_names = self._normalize_sensor_overrides_for_xml(xml_rel_path, reset_values=reset_values)
         sensor_names = [s for s in sensor_names if self._is_tactile_tip_sensor_name(s)]
@@ -503,7 +446,6 @@ class UIControlsMixin:
             if dpg.does_item_exist(row_tag):
                 dpg.delete_item(row_tag)
             self.sensor_model_combo_tags.pop(sensor_name, None)
-            self.sensor_config_combo_tags.pop(sensor_name, None)
             self.sensor_channel_input_tags.pop(sensor_name, None)
 
         with self.state.lock:
@@ -514,17 +456,13 @@ class UIControlsMixin:
             available_sensors=list(sensor_names),
         )
 
-        family_items = ["ideal"] if modeled_tip_blocks_supported is False else self._sensor_family_items()
+        family_items = self._sensor_family_items()
         for sensor_name in sensor_names:
             cfg = dict(overrides.get(sensor_name, {}) or {})
             rec_cfg = dict(recommended.get(sensor_name, {}) or {})
             model_name = str(cfg.get("model", rec_cfg.get("model", self._default_model_for_sensor_name(sensor_name))) or "ideal")
 
-            if modeled_tip_blocks_supported is False:
-                model_name = "ideal"
-
-            family_name, inferred_config = self._split_sensor_model_family_config(model_name)
-            config_name = self._sanitize_sensor_config(cfg.get("config", rec_cfg.get("config", inferred_config)))
+            family_name = self._sensor_model_family(model_name)
             try:
                 channel_idx = int(cfg.get("channel", rec_cfg.get("channel", 0)))
             except (TypeError, ValueError):
@@ -534,7 +472,6 @@ class UIControlsMixin:
             family_combo_items = list(family_items)
             if family_name not in family_combo_items:
                 family_combo_items.append(family_name)
-            config_combo_items = list(self.SENSOR_CONFIG_ITEMS)
             channel_combo_items = self._sensor_channel_combo_items(model_name, selected_channel=channel_idx)
             channel_value = str(channel_idx)
             if channel_value not in channel_combo_items:
@@ -543,17 +480,14 @@ class UIControlsMixin:
 
             row_tag = self.sensor_row_tags.get(sensor_name)
             combo_tag = self.sensor_model_combo_tags.get(sensor_name)
-            config_tag = self.sensor_config_combo_tags.get(sensor_name)
             chan_tag = self.sensor_channel_input_tags.get(sensor_name)
 
             if row_tag is None or not dpg.does_item_exist(row_tag):
                 row_tag = f"ui_sensor_row_{self._safe_tag(sensor_name)}"
                 combo_tag = f"ui_sensor_family_{self._safe_tag(sensor_name)}"
-                config_tag = f"ui_sensor_config_{self._safe_tag(sensor_name)}"
                 chan_tag = f"ui_sensor_channel_{self._safe_tag(sensor_name)}"
                 self.sensor_row_tags[sensor_name] = row_tag
                 self.sensor_model_combo_tags[sensor_name] = combo_tag
-                self.sensor_config_combo_tags[sensor_name] = config_tag
                 self.sensor_channel_input_tags[sensor_name] = chan_tag
 
                 with dpg.collapsing_header(
@@ -572,16 +506,6 @@ class UIControlsMixin:
                         tag=combo_tag,
                     )
                     dpg.add_combo(
-                        config_combo_items,
-                        label="Config",
-                        default_value=config_name,
-                        width=190,
-                        enabled=(family_name != "ideal"),
-                        callback=self._set_sensor_config_override,
-                        user_data=sensor_name,
-                        tag=config_tag,
-                    )
-                    dpg.add_combo(
                         channel_combo_items,
                         label="Channel",
                         default_value=channel_value,
@@ -595,10 +519,6 @@ class UIControlsMixin:
                 if combo_tag and dpg.does_item_exist(combo_tag):
                     dpg.configure_item(combo_tag, items=family_combo_items)
                     dpg.set_value(combo_tag, family_name)
-                if config_tag and dpg.does_item_exist(config_tag):
-                    dpg.configure_item(config_tag, items=config_combo_items)
-                    dpg.set_value(config_tag, config_name)
-                    dpg.configure_item(config_tag, enabled=(family_name != "ideal"))
                 if chan_tag and dpg.does_item_exist(chan_tag):
                     dpg.configure_item(chan_tag, items=channel_combo_items)
                     dpg.set_value(chan_tag, channel_value)

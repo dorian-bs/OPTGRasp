@@ -115,7 +115,7 @@ class UIPersistenceMixin:
                     channel_idx = int(cfg.get("channel", 0))
                 except (TypeError, ValueError):
                     channel_idx = 0
-                extra_cfg = {k: v for k, v in cfg.items() if k not in {"model", "channel"}}
+                extra_cfg = {k: v for k, v in cfg.items() if k not in {"model", "channel", "family", "config"}}
                 parsed_sensor_overrides[str(sensor_name)] = {
                     "model": model_name,
                     "channel": max(0, channel_idx),

@@ -15,30 +15,36 @@ class TestSensorPresets(unittest.TestCase):
     def test_model_options_include_phase1_families(self):
         options = list_sensor_model_options(DATA_DIR)
         self.assertIn("ideal", options)
-        self.assertIn("P1_normal", options)
-        self.assertIn("N1_normal", options)
-        self.assertIn("A2_normal", options)
+        self.assertIn("P1", options)
+        self.assertIn("N1", options)
+        self.assertIn("A2", options)
 
     def test_sensor_preset_returns_phase1_n1_defaults(self):
-        cfg = sensor_preset_for_model("N1_normal", sensor_name="tactile_left_tip")
-        self.assertEqual(cfg.get("model"), "N1_normal")
+        cfg = sensor_preset_for_model("N1", sensor_name="tactile_left_tip")
+        self.assertEqual(cfg.get("model"), "N1")
         self.assertEqual(cfg.get("processor"), "analytical")
         self.assertEqual(int(cfg.get("channel", -1)), 0)
-        self.assertTrue(bool(cfg.get("enable_physics", False)))
-        self.assertFalse(bool(cfg.get("enable_deformation", True)))
-        self.assertFalse(bool(cfg.get("enable_noise", True)))
+        self.assertNotIn("enable_physics", cfg)
+        self.assertNotIn("enable_deformation", cfg)
+        self.assertNotIn("enable_noise", cfg)
         self.assertIn("analytical", cfg)
 
     def test_sensor_preset_returns_phase1_a2_defaults(self):
-        cfg = sensor_preset_for_model("A2_normal", sensor_name="tactile_left_tip")
-        self.assertEqual(cfg.get("model"), "A2_normal")
+        cfg = sensor_preset_for_model("A2", sensor_name="tactile_left_tip")
+        self.assertEqual(cfg.get("model"), "A2")
         self.assertEqual(cfg.get("processor"), "surrogate")
         self.assertIn("surrogate", cfg)
+
+    def test_legacy_variant_names_are_no_longer_supported(self):
+        n1_cfg = sensor_preset_for_model("N1_bent", sensor_name="tactile_left_tip")
+        a2_cfg = sensor_preset_for_model("A2_straight", sensor_name="tactile_left_tip")
+        self.assertEqual(n1_cfg.get("model"), "ideal")
+        self.assertEqual(a2_cfg.get("model"), "ideal")
 
     def test_recommended_model_is_n1_for_tactile(self):
         self.assertEqual(
             recommended_model_for_sensor("pincer/any.xml", "tactile_left_tip", fallback_index=0, total=2),
-            "N1_normal",
+            "N1",
         )
 
     def test_auto_overrides_map_tactile_channels_to_n1(self):
@@ -57,8 +63,8 @@ class TestSensorPresets(unittest.TestCase):
 
         self.assertIn("tactile_left_tip", overrides)
         self.assertIn("tactile_right_tip", overrides)
-        self.assertEqual(str(overrides["tactile_left_tip"].get("model")), "N1_normal")
-        self.assertEqual(str(overrides["tactile_right_tip"].get("model")), "N1_normal")
+        self.assertEqual(str(overrides["tactile_left_tip"].get("model")), "N1")
+        self.assertEqual(str(overrides["tactile_right_tip"].get("model")), "N1")
 
 
 if __name__ == "__main__":

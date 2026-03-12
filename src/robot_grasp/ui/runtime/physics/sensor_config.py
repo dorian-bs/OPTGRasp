@@ -5,7 +5,6 @@ from typing import Any, Mapping, Sequence
 
 from robot_grasp.robotics.robots.profiles import infer_sensor_layout
 from robot_grasp.robotics.sensing.presets import auto_sensor_overrides_for_xml
-from robot_grasp.config.xml.tip_injection import xml_supports_modeled_tip_blocks_from_path
 from robot_grasp.ui.runtime.shared import defaults as ui_defaults
 
 
@@ -38,21 +37,6 @@ def normalize_sensor_config(raw_cfg: Any, default_model: str = "ideal") -> dict[
     }
 
 
-def _cfg_bool(cfg: Mapping[str, Any], key: str, default: bool) -> bool:
-    val = cfg.get(key, default)
-    if isinstance(val, bool):
-        return val
-    if isinstance(val, (int, float)):
-        return bool(val)
-    if isinstance(val, str):
-        txt = val.strip().lower()
-        if txt in {"1", "true", "yes", "y", "on"}:
-            return True
-        if txt in {"0", "false", "no", "n", "off"}:
-            return False
-    return bool(default)
-
-
 def _model_family(model_name: str) -> str:
     model = str(model_name or "").strip()
     if not model:
@@ -76,13 +60,6 @@ def _default_processor_for_model(model_name: str) -> str:
     if family == "IDEAL":
         return "ideal"
     return "auto"
-
-
-def _is_tactile_tip_sensor_name(sensor_name: str, tactile_tokens: Sequence[str]) -> bool:
-    lname = str(sensor_name or "").lower()
-    if "tip" not in lname:
-        return False
-    return any(str(tok).lower() in lname for tok in tactile_tokens)
 
 
 def build_active_sensor_config(
@@ -119,7 +96,7 @@ def build_active_sensor_config(
     for sensor_name, auto_cfg in auto_overrides.items():
         if sensor_name not in available_sensors:
             continue
-        active_config[str(sensor_name)] = normalize_sensor_config(auto_cfg, default_model="N1_normal")
+        active_config[str(sensor_name)] = normalize_sensor_config(auto_cfg, default_model="N1")
 
     for sensor_name, raw_cfg in sensor_overrides.items():
         if sensor_name not in available_sensors or not isinstance(raw_cfg, dict):
@@ -136,9 +113,6 @@ def build_active_sensor_config(
             active_config[sensor_name] = {
                 "model": "ideal",
                 "channel": 0,
-                "enable_physics": False,
-                "enable_deformation": False,
-                "enable_noise": False,
             }
 
     tactile_token_set = tuple(str(tok).lower() for tok in tactile_tokens if str(tok))
@@ -150,35 +124,21 @@ def build_active_sensor_config(
     for tactile_name in tactile_candidates:
         if tactile_name not in active_config:
             active_config[tactile_name] = {
-                "model": "N1_normal",
+                "model": "N1",
                 "channel": 0,
             }
 
     if not active_config:
         active_config = {
-            "tactile_left_tip": {"model": "N1_normal", "channel": 0},
-            "tactile_right_tip": {"model": "N1_normal", "channel": 0},
+            "tactile_left_tip": {"model": "N1", "channel": 0},
+            "tactile_right_tip": {"model": "N1", "channel": 0},
         }
-
-    modeled_tip_blocks_supported = xml_supports_modeled_tip_blocks_from_path(xml_path)
 
     for sensor_name, cfg in list(active_config.items()):
         if not isinstance(cfg, dict):
             cfg = normalize_sensor_config(cfg)
 
         model_name = str(cfg.get("model", "ideal") or "ideal").strip() or "ideal"
-        family = _model_family(model_name)
-
-        if (
-            modeled_tip_blocks_supported is False
-            and _is_tactile_tip_sensor_name(sensor_name, tactile_token_set)
-            and family != "IDEAL"
-        ):
-            model_name = "ideal"
-            family = "IDEAL"
-            cfg["model"] = model_name
-            cfg["channel"] = 0
-            cfg["processor"] = "ideal"
 
         cfg["model"] = model_name
         try:
@@ -186,38 +146,10 @@ def build_active_sensor_config(
         except (TypeError, ValueError):
             cfg["channel"] = 0
         cfg.setdefault("processor", _default_processor_for_model(model_name))
-
-        if family == "IDEAL":
-            cfg["enable_physics"] = False
-            cfg["enable_deformation"] = False
-            cfg["enable_noise"] = False
-        elif family == "P1":
-            per_sensor_physics = _cfg_bool(cfg, "enable_physics", True)
-            effective_physics = bool(per_sensor_physics)
-            cfg["enable_physics"] = effective_physics
-            cfg["enable_deformation"] = False
-            cfg["enable_noise"] = False
-        else:
-            per_sensor_physics = _cfg_bool(cfg, "enable_physics", True)
-            effective_physics = bool(per_sensor_physics)
-
-            per_sensor_deformation = _cfg_bool(cfg, "enable_deformation", False)
-            effective_deformation = bool(
-                effective_physics and per_sensor_deformation
-            )
-
-            per_sensor_noise = _cfg_bool(cfg, "enable_noise", False)
-            effective_noise = bool(effective_physics and per_sensor_noise)
-
-            cfg["enable_physics"] = effective_physics
-            cfg["enable_deformation"] = effective_deformation
-            cfg["enable_noise"] = effective_noise
-
-        try:
-            noise_scale = float(cfg.get("noise_scale", 1.0))
-        except (TypeError, ValueError):
-            noise_scale = 1.0
-        cfg["noise_scale"] = max(0.0, noise_scale)
+        cfg.pop("enable_physics", None)
+        cfg.pop("enable_deformation", None)
+        cfg.pop("enable_noise", None)
+        cfg.pop("noise_scale", None)
 
         active_config[sensor_name] = cfg
 

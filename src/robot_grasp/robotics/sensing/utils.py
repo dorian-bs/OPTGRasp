@@ -8,7 +8,7 @@ import numpy as np
 
 def list_sensor_model_options(data_dir):
     _ = data_dir
-    return ["ideal", "P1_normal", "N1_normal", "A2_normal"]
+    return ["ideal", "P1", "N1", "A2"]
 
 
 def resolve_sensor_model_mat_path(model_name, data_dir):

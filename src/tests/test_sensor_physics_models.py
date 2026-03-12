@@ -25,25 +25,25 @@ class TestSensorPhysicsModels(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp_dir:
             sensor, cfg, ctx = build_sensor_processor(
                 sensor_name="tactile_left_tip",
-                config_value={"model": "P1_normal", "channel": 2},
+                config_value={"model": "P1", "channel": 2},
                 data_dir=tmp_dir,
                 saturate_limits=False,
             )
 
         self.assertIsInstance(sensor, PassiveMechanicalSensor)
-        self.assertEqual(str(cfg.get("model")), "P1_normal")
+        self.assertEqual(str(cfg.get("model")), "P1")
         self.assertEqual(int(cfg.get("channel", -1)), 2)
         self.assertEqual(str(cfg.get("processor")), "passive")
-        self.assertTrue(bool(cfg.get("enable_physics", False)))
-        self.assertFalse(bool(cfg.get("enable_deformation", True)))
-        self.assertFalse(bool(cfg.get("enable_noise", True)))
+        self.assertNotIn("enable_physics", cfg)
+        self.assertNotIn("enable_deformation", cfg)
+        self.assertNotIn("enable_noise", cfg)
         self.assertTrue(bool(ctx.get("is_passive", False)))
 
     def test_factory_routes_analytical_n1(self):
         with tempfile.TemporaryDirectory() as tmp_dir:
             sensor, cfg, _ = build_sensor_processor(
                 sensor_name="tactile_left_tip",
-                config_value={"model": "N1_normal", "channel": 1},
+                config_value={"model": "N1", "channel": 1},
                 data_dir=tmp_dir,
                 saturate_limits=False,
             )
@@ -56,11 +56,26 @@ class TestSensorPhysicsModels(unittest.TestCase):
         self.assertGreaterEqual(inferred_force, 0.0)
         self.assertEqual(sensor.signal_vector().shape, (1,))
 
+    def test_factory_rejects_legacy_variant_suffixes(self):
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            with warnings.catch_warnings(record=True) as captured:
+                warnings.simplefilter("always")
+                sensor, cfg, _ = build_sensor_processor(
+                    sensor_name="tactile_left_tip",
+                    config_value={"model": "N1_straight", "channel": 0},
+                    data_dir=tmp_dir,
+                    saturate_limits=False,
+                )
+
+        self.assertIsInstance(sensor, IdealSensor)
+        self.assertEqual(str(cfg.get("model")), "ideal")
+        self.assertTrue(any("not implemented in phase-1 routing" in str(w.message) for w in captured))
+
     def test_factory_routes_surrogate_a2(self):
         with tempfile.TemporaryDirectory() as tmp_dir:
             sensor, cfg, ctx = build_sensor_processor(
                 sensor_name="tactile_right_tip",
-                config_value={"model": "A2_normal", "channel": 0},
+                config_value={"model": "A2", "channel": 0},
                 data_dir=tmp_dir,
                 saturate_limits=False,
             )
@@ -98,7 +113,7 @@ class TestSensorPhysicsModels(unittest.TestCase):
             sensor, cfg, _ = build_sensor_processor(
                 sensor_name="tactile_right_tip",
                 config_value={
-                    "model": "A2_normal",
+                    "model": "A2",
                     "surrogate": {
                         "artifact_path": "data/sensor_models/surrogate/A2_surrogate.npz",
                         "output_dim": 4,
@@ -132,10 +147,10 @@ class TestSensorPhysicsModels(unittest.TestCase):
         self.assertTrue(any("not implemented in phase-1 routing" in str(w.message) for w in captured))
 
     def test_inference_helpers_match_phase1_families(self):
-        self.assertTrue(infer_is_ac_model("A2_normal"))
+        self.assertTrue(infer_is_ac_model("A2"))
         self.assertFalse(infer_is_electrical_model("A1_electrical_surface"))
-        self.assertTrue(infer_is_passive_model("P1_normal"))
-        ctx = infer_default_sensor_context("N1_normal")
+        self.assertTrue(infer_is_passive_model("P1"))
+        ctx = infer_default_sensor_context("N1")
         self.assertEqual(ctx.get("benchmark_mode"), "analytical")
 
 

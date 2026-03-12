@@ -97,7 +97,7 @@ class TestBuildActiveXmlTipInjection(unittest.TestCase):
 
     def test_injects_family_specific_soft_tip_block(self):
         cfg = {
-            "tactile_left_tip": {"model": "N1_normal", "channel": 0},
+            "tactile_left_tip": {"model": "N1", "channel": 0},
             "tactile_right_tip": {"model": "ideal", "channel": 0},
         }
         xml_str = build_active_xml(
@@ -144,7 +144,7 @@ class TestBuildActiveXmlTipInjectionGate(unittest.TestCase):
         os.unlink(self.tmpfile.name)
 
     def test_non_modular_xml_is_left_unchanged(self):
-        cfg = {"tactile_left_tip": {"model": "A2_normal", "channel": 0}}
+        cfg = {"tactile_left_tip": {"model": "A2", "channel": 0}}
         xml_str = build_active_xml(
             self.tmpfile.name,
             active_sensors=["tactile_left_tip"],

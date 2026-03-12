@@ -31,7 +31,6 @@ class UIManager(UIDashboardMixin):
         self.sensor_empty_text_tag = "ui_sensor_control_empty"
         self.sensor_row_tags = {}
         self.sensor_model_combo_tags = {}
-        self.sensor_config_combo_tags = {}
         self.sensor_channel_input_tags = {}
         self.sensor_channel_combo_cache = {}
         self.previous_run_snapshot = None

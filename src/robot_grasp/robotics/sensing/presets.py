@@ -8,6 +8,9 @@ from pathlib import Path
 from robot_grasp.robotics.robots.profiles import infer_sensor_layout
 
 
+_MODELED_FAMILIES = {"P1", "N1", "A2"}
+
+
 def _canonical_model_name(model_name: str) -> str:
     stem = Path(str(model_name or "").strip()).stem
     if stem.lower().startswith("sensor_"):
@@ -17,18 +20,14 @@ def _canonical_model_name(model_name: str) -> str:
     if stem.lower() == "ideal":
         return "ideal"
 
-    family = stem.split("_", 1)[0].upper()
-    if family in {"P1", "N1", "A2"}:
-        suffix = stem.split("_", 1)[1].strip().lower() if "_" in stem else "normal"
-        if not suffix:
-            suffix = "normal"
-        return f"{family}_{suffix}"
+    upper = str(stem).upper()
+    if upper in _MODELED_FAMILIES:
+        return upper
     return stem
 
 
 def sensor_preset_for_model(model_name: str, sensor_name: str = "") -> Dict[str, object]:
     model = _canonical_model_name(model_name)
-    family = str(model).split("_", 1)[0].upper() if model != "ideal" else "IDEAL"
 
     cfg: Dict[str, object]
     if model == "ideal":
@@ -36,27 +35,18 @@ def sensor_preset_for_model(model_name: str, sensor_name: str = "") -> Dict[str,
             "model": "ideal",
             "channel": 0,
             "processor": "ideal",
-            "enable_physics": False,
-            "enable_deformation": False,
-            "enable_noise": False,
         }
-    elif family == "P1":
+    elif model == "P1":
         cfg = {
             "model": model,
             "channel": 0,
             "processor": "passive",
-            "enable_physics": True,
-            "enable_deformation": False,
-            "enable_noise": False,
         }
-    elif family == "N1":
+    elif model == "N1":
         cfg = {
             "model": model,
             "channel": 0,
             "processor": "analytical",
-            "enable_physics": True,
-            "enable_deformation": False,
-            "enable_noise": False,
             "analytical": {
                 "stiffness_n_per_m": 3000.0,
                 "voltage_bias_v": 0.0,
@@ -67,14 +57,11 @@ def sensor_preset_for_model(model_name: str, sensor_name: str = "") -> Dict[str,
                 "force_deadzone_n": 0.02,
             },
         }
-    elif family == "A2":
+    elif model == "A2":
         cfg = {
             "model": model,
             "channel": 0,
             "processor": "surrogate",
-            "enable_physics": True,
-            "enable_deformation": False,
-            "enable_noise": False,
             "surrogate": {
                 "artifact_path": "data/sensor_models/surrogate/A2_surrogate.npz",
                 "output_dim": 32,
@@ -90,9 +77,6 @@ def sensor_preset_for_model(model_name: str, sensor_name: str = "") -> Dict[str,
             "model": "ideal",
             "channel": 0,
             "processor": "ideal",
-            "enable_physics": False,
-            "enable_deformation": False,
-            "enable_noise": False,
         }
 
     if sensor_name:
@@ -106,7 +90,7 @@ def recommended_model_for_sensor(xml_rel_path: str, sensor_name: str, fallback_i
     _ = total
     lname = str(sensor_name or "").lower()
     if any(tok in lname for tok in ("tactile", "touch", "tip")):
-        return "N1_normal"
+        return "N1"
     return "ideal"
 
 

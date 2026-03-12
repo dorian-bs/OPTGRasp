@@ -17,6 +17,7 @@ from robot_grasp.robotics.sensing.models import (
 _PASSIVE_SENSOR_FAMILIES = {"P1"}
 _ANALYTICAL_SENSOR_FAMILIES = {"N1"}
 _SURROGATE_SENSOR_FAMILIES = {"A2"}
+_MODELED_SENSOR_FAMILIES = (_PASSIVE_SENSOR_FAMILIES | _ANALYTICAL_SENSOR_FAMILIES | _SURROGATE_SENSOR_FAMILIES)
 
 
 def infer_sensor_family(model_name: str) -> str:
@@ -29,7 +30,7 @@ def infer_sensor_family(model_name: str) -> str:
 
 
 def infer_is_ac_model(model_name: str) -> bool:
-    return infer_sensor_family(model_name) in _SURROGATE_SENSOR_FAMILIES
+    return _canonical_model_name(model_name) in _SURROGATE_SENSOR_FAMILIES
 
 
 def infer_is_electrical_model(model_name: str) -> bool:
@@ -38,11 +39,11 @@ def infer_is_electrical_model(model_name: str) -> bool:
 
 
 def infer_is_passive_model(model_name: str) -> bool:
-    return infer_sensor_family(model_name) in _PASSIVE_SENSOR_FAMILIES
+    return _canonical_model_name(model_name) in _PASSIVE_SENSOR_FAMILIES
 
 
 def _is_supported_family(family: str) -> bool:
-    return family in (_PASSIVE_SENSOR_FAMILIES | _ANALYTICAL_SENSOR_FAMILIES | _SURROGATE_SENSOR_FAMILIES)
+    return family in _MODELED_SENSOR_FAMILIES
 
 
 def _canonical_model_name(model_name: str) -> str:
@@ -53,31 +54,10 @@ def _canonical_model_name(model_name: str) -> str:
         return "ideal"
     if raw.lower() == "ideal":
         return "ideal"
-
-    family = infer_sensor_family(raw)
-    if not _is_supported_family(family):
-        return str(raw)
-
-    tokens = str(raw).split("_", 1)
-    suffix = str(tokens[1]).strip().lower() if len(tokens) > 1 else "normal"
-    if not suffix:
-        suffix = "normal"
-    return f"{family}_{suffix}"
-
-
-def _cfg_bool(cfg: Mapping[str, Any], key: str, default: bool) -> bool:
-    val = cfg.get(key, default)
-    if isinstance(val, bool):
-        return val
-    if isinstance(val, (int, float)):
-        return bool(val)
-    if isinstance(val, str):
-        txt = val.strip().lower()
-        if txt in {"1", "true", "yes", "y", "on"}:
-            return True
-        if txt in {"0", "false", "no", "n", "off"}:
-            return False
-    return bool(default)
+    upper = str(raw).upper()
+    if _is_supported_family(upper):
+        return upper
+    return str(raw)
 
 
 def _repo_root_from_data_dir(data_dir) -> Path:
@@ -116,22 +96,22 @@ def _resolve_surrogate_artifact_path(artifact_path: Any, data_dir) -> Path:
 
 
 def infer_default_sensor_context(model_name: str) -> dict[str, Any]:
-    family = infer_sensor_family(model_name)
+    canonical = _canonical_model_name(model_name)
     benchmark_mode = "ideal"
-    if family in _PASSIVE_SENSOR_FAMILIES:
+    if canonical in _PASSIVE_SENSOR_FAMILIES:
         benchmark_mode = "passive"
-    elif family in _ANALYTICAL_SENSOR_FAMILIES:
+    elif canonical in _ANALYTICAL_SENSOR_FAMILIES:
         benchmark_mode = "analytical"
-    elif family in _SURROGATE_SENSOR_FAMILIES:
+    elif canonical in _SURROGATE_SENSOR_FAMILIES:
         benchmark_mode = "surrogate"
 
     return {
         "temperature_c": 25.0,
         "human_touch": False,
         "benchmark_mode": benchmark_mode,
-        "is_ac": family in _SURROGATE_SENSOR_FAMILIES,
+        "is_ac": canonical in _SURROGATE_SENSOR_FAMILIES,
         "is_electrical": False,
-        "is_passive": family in _PASSIVE_SENSOR_FAMILIES,
+        "is_passive": canonical in _PASSIVE_SENSOR_FAMILIES,
         "compression_depth_m": 0.0,
     }
 
@@ -160,28 +140,25 @@ def build_sensor_processor(
         cfg = {"model": str(config_value)}
 
     requested_model = _canonical_model_name(str(cfg.get("model", "ideal") or "ideal"))
-    family = infer_sensor_family(requested_model)
     channel_idx = _coerce_channel(cfg)
 
     normalized_cfg = dict(cfg)
     normalized_cfg["model"] = requested_model
     normalized_cfg["channel"] = channel_idx
+    normalized_cfg.pop("enable_physics", None)
+    normalized_cfg.pop("enable_deformation", None)
+    normalized_cfg.pop("enable_noise", None)
+    normalized_cfg.pop("noise_scale", None)
 
     if requested_model.lower() == "ideal":
         normalized_cfg["processor"] = "ideal"
-        normalized_cfg["enable_physics"] = False
-        normalized_cfg["enable_deformation"] = False
-        normalized_cfg["enable_noise"] = False
         return IdealSensor(), normalized_cfg, infer_default_sensor_context("ideal")
 
-    if family in _PASSIVE_SENSOR_FAMILIES:
+    if requested_model in _PASSIVE_SENSOR_FAMILIES:
         normalized_cfg.setdefault("processor", "passive")
-        normalized_cfg["enable_physics"] = _cfg_bool(normalized_cfg, "enable_physics", True)
-        normalized_cfg["enable_deformation"] = False
-        normalized_cfg["enable_noise"] = False
         return PassiveMechanicalSensor(), normalized_cfg, infer_default_sensor_context(requested_model)
 
-    if family in _ANALYTICAL_SENSOR_FAMILIES:
+    if requested_model in _ANALYTICAL_SENSOR_FAMILIES:
         analytical_cfg = normalized_cfg.get("analytical", {})
         if not isinstance(analytical_cfg, Mapping):
             analytical_cfg = {}
@@ -196,12 +173,9 @@ def build_sensor_processor(
             force_deadzone_n=float(analytical_cfg.get("force_deadzone_n", 0.02)),
         )
         normalized_cfg.setdefault("processor", "analytical")
-        normalized_cfg["enable_physics"] = _cfg_bool(normalized_cfg, "enable_physics", True)
-        normalized_cfg["enable_deformation"] = _cfg_bool(normalized_cfg, "enable_deformation", False)
-        normalized_cfg["enable_noise"] = _cfg_bool(normalized_cfg, "enable_noise", False)
         return processor, normalized_cfg, infer_default_sensor_context(requested_model)
 
-    if family in _SURROGATE_SENSOR_FAMILIES:
+    if requested_model in _SURROGATE_SENSOR_FAMILIES:
         surrogate_cfg = normalized_cfg.get("surrogate", {})
         if not isinstance(surrogate_cfg, Mapping):
             surrogate_cfg = {}
@@ -231,9 +205,6 @@ def build_sensor_processor(
             surrogate_cfg_norm = dict(normalized_cfg["surrogate"])
             surrogate_cfg_norm["artifact_path"] = str(artifact_path)
             normalized_cfg["surrogate"] = surrogate_cfg_norm
-        normalized_cfg["enable_physics"] = _cfg_bool(normalized_cfg, "enable_physics", True)
-        normalized_cfg["enable_deformation"] = _cfg_bool(normalized_cfg, "enable_deformation", False)
-        normalized_cfg["enable_noise"] = _cfg_bool(normalized_cfg, "enable_noise", False)
         return processor, normalized_cfg, infer_default_sensor_context(requested_model)
 
     # Unknown families are intentionally degraded to ideal to keep runtime stable.
@@ -244,7 +215,4 @@ def build_sensor_processor(
         )
     normalized_cfg["model"] = "ideal"
     normalized_cfg["processor"] = "ideal"
-    normalized_cfg["enable_physics"] = False
-    normalized_cfg["enable_deformation"] = False
-    normalized_cfg["enable_noise"] = False
     return IdealSensor(), normalized_cfg, infer_default_sensor_context("ideal")

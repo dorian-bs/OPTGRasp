@@ -15,11 +15,11 @@ class TestSensorConfigBehavior(unittest.TestCase):
             sensor_saturation_limits_enabled=True,
         )
 
-    def test_n1_respects_per_sensor_enable_flags(self):
+    def test_n1_strips_deprecated_enable_flags(self):
         state = self._state()
         test_config = {
             "tactile_left_tip": {
-                "model": "N1_normal",
+                "model": "N1",
                 "channel": 0,
                 "enable_noise": True,
                 "enable_deformation": True,
@@ -43,16 +43,18 @@ class TestSensorConfigBehavior(unittest.TestCase):
 
         self.assertIn("tactile_left_tip", active_cfg)
         cfg = active_cfg["tactile_left_tip"]
-        self.assertTrue(bool(cfg.get("enable_physics", False)))
-        self.assertTrue(bool(cfg.get("enable_deformation", False)))
-        self.assertTrue(bool(cfg.get("enable_noise", False)))
-        self.assertAlmostEqual(float(cfg.get("noise_scale", 0.0)), 0.15)
+        self.assertEqual(str(cfg.get("model")), "N1")
+        self.assertEqual(str(cfg.get("processor")), "analytical")
+        self.assertNotIn("enable_physics", cfg)
+        self.assertNotIn("enable_deformation", cfg)
+        self.assertNotIn("enable_noise", cfg)
+        self.assertNotIn("noise_scale", cfg)
 
-    def test_p1_forces_deformation_and_noise_off(self):
+    def test_p1_strips_deprecated_enable_flags(self):
         state = self._state()
         test_config = {
             "tactile_left_tip": {
-                "model": "P1_normal",
+                "model": "P1",
                 "channel": 0,
                 "enable_noise": True,
                 "enable_deformation": True,
@@ -74,11 +76,13 @@ class TestSensorConfigBehavior(unittest.TestCase):
             )
 
         cfg = active_cfg["tactile_left_tip"]
-        self.assertTrue(bool(cfg.get("enable_physics", False)))
-        self.assertFalse(bool(cfg.get("enable_deformation", True)))
-        self.assertFalse(bool(cfg.get("enable_noise", True)))
+        self.assertEqual(str(cfg.get("model")), "P1")
+        self.assertEqual(str(cfg.get("processor")), "passive")
+        self.assertNotIn("enable_physics", cfg)
+        self.assertNotIn("enable_deformation", cfg)
+        self.assertNotIn("enable_noise", cfg)
 
-    def test_non_modular_xml_forces_tactile_to_ideal(self):
+    def test_non_modular_xml_keeps_selected_modeled_family(self):
         xml_non_modular = """\
 <mujoco model="plain_tip">
   <worldbody/>
@@ -91,7 +95,7 @@ class TestSensorConfigBehavior(unittest.TestCase):
             state = self._state()
             test_config = {
                 "tactile_left_tip": {
-                    "model": "N1_normal",
+                    "model": "N1",
                     "channel": 0,
                     "enable_noise": True,
                     "enable_deformation": True,
@@ -112,10 +116,11 @@ class TestSensorConfigBehavior(unittest.TestCase):
                 )
 
         cfg = active_cfg["tactile_left_tip"]
-        self.assertEqual(str(cfg.get("model")), "ideal")
-        self.assertFalse(bool(cfg.get("enable_physics", True)))
-        self.assertFalse(bool(cfg.get("enable_deformation", True)))
-        self.assertFalse(bool(cfg.get("enable_noise", True)))
+        self.assertEqual(str(cfg.get("model")), "N1")
+        self.assertEqual(str(cfg.get("processor")), "analytical")
+        self.assertNotIn("enable_physics", cfg)
+        self.assertNotIn("enable_deformation", cfg)
+        self.assertNotIn("enable_noise", cfg)
 
     def test_modular_xml_keeps_selected_modeled_family(self):
         xml_modular = """\
@@ -133,7 +138,7 @@ class TestSensorConfigBehavior(unittest.TestCase):
             state = self._state()
             test_config = {
                 "tactile_left_tip": {
-                    "model": "A2_normal",
+                    "model": "A2",
                     "channel": 0,
                     "enable_noise": False,
                     "enable_deformation": True,
@@ -154,8 +159,9 @@ class TestSensorConfigBehavior(unittest.TestCase):
                 )
 
         cfg = active_cfg["tactile_left_tip"]
-        self.assertEqual(str(cfg.get("model")), "A2_normal")
-        self.assertTrue(bool(cfg.get("enable_physics", False)))
+        self.assertEqual(str(cfg.get("model")), "A2")
+        self.assertEqual(str(cfg.get("processor")), "surrogate")
+        self.assertNotIn("enable_physics", cfg)
 
 
 if __name__ == "__main__":
