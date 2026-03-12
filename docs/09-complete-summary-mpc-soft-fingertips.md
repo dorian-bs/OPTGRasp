@@ -118,7 +118,7 @@ Step 6-10: Soft rise catches up gradually
 #### 1. `src/robot_grasp/robotics/control/mpc.py`
 
 **Added**:
-- `ContactMode` enum (5 modes)
+- `ContactMode` enum (3 runtime modes)
 - `_detect_contact_mode()` method (force rise rate estimation)
 - `_update_observer_gains_for_mode()` method (adaptive L_f, L_d tuning)
 - Integration in `update()` method
@@ -128,12 +128,10 @@ Step 6-10: Soft rise catches up gradually
 class ContactMode(str, Enum):
     RIGID = "rigid"
     SOFT_ELASTIC = "soft_elastic"
-    SOFT_PLASTIC = "soft_plastic"
-    SLIPPING = "slipping"
     NO_CONTACT = "no_contact"
 
 def _detect_contact_mode(self, ... ):
-    # Measure: dF/dt = stiffness * dU / dt
+   # Measure: dF/dt = |F[k] - F[k-1]| / dt
     # Threshold: >0.05 N/s → RIGID, <0.02 N/s → SOFT
     # Hysteresis: 3 frames to switch
 
@@ -192,7 +190,7 @@ output = mpc.update(
 )
 
 # Inside update():
-1. Detect mode: dF/dt = stiffness * dU[prev] / dt
+1. Detect mode: dF/dt = |F[k] - F[k-1]| / dt
 2. If dF/dt < 0.02 N/s → SOFT_ELASTIC mode
 3. Apply: L_f=0.10, L_d=0.04 (slow observer)
 4. Apply: blend_exponent=1.5 (smooth transitions)
@@ -333,7 +331,13 @@ import json
 presets = json.load(open(Path(__file__).parent / "soft_fingertip_presets.json"))
 n1_soft_cfg = presets["N1_soft"]["mpc_params"]
 
-mpc = RobustGraspMPC(**n1_soft_cfg)
+mpc = RobustGraspMPC(soft_contact_enable=True)
+mpc.Q = float(n1_soft_cfg["mpc_q"])
+mpc.R = float(n1_soft_cfg["mpc_r"])
+mpc.nominal_observer_lf = float(n1_soft_cfg["mpc_lf"])
+mpc.nominal_observer_ld = float(n1_soft_cfg["mpc_ld"])
+mpc.L_f = mpc.nominal_observer_lf
+mpc.L_d = mpc.nominal_observer_ld
 ```
 
 ---

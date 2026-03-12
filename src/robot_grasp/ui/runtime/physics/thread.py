@@ -206,6 +206,8 @@ class PhysicsThread(
             self.ctrl = RobustGraspMPC(horizon=H, output_limit=limit, max_velocity=m_vel)
             self.ctrl.Q, self.ctrl.R = q, r
             self.ctrl.L_f, self.ctrl.L_d = lf, ld
+            self.ctrl.nominal_observer_lf = float(lf)
+            self.ctrl.nominal_observer_ld = float(ld)
 
         self._direct_open_loop_output = 0.0
         self._direct_open_loop_target_met = False
@@ -245,6 +247,8 @@ class PhysicsThread(
                 self.ctrl.R = self.state.mpc_r
                 self.ctrl.L_f = self.state.mpc_lf
                 self.ctrl.L_d = self.state.mpc_ld
+                self.ctrl.nominal_observer_lf = float(self.state.mpc_lf)
+                self.ctrl.nominal_observer_ld = float(self.state.mpc_ld)
             return {
                 "target_force": target,
                 "control_type": ctrl_type,

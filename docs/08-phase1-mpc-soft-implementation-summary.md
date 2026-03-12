@@ -15,19 +15,17 @@ Added automatic runtime detection of soft vs rigid contacts:
 
 ```python
 # In RobustGraspMPC.update():
-contact_mode = self._detect_contact_mode(current_force, F_est, last_dU, dt)
+contact_mode = self._detect_contact_mode(current_force, last_dU, dt)
 self._update_observer_gains_for_mode(contact_mode)
 ```
 
-**5 Modes**:
+**Runtime Modes (Phase 1)**:
 - `NO_CONTACT`: Force < 0.05 N
 - `RIGID`: Fast force rise (>0.05 N/s) — typical fingertips, metal probes
 - `SOFT_ELASTIC`: Slow force rise (<0.02 N/s) — gels, hydrogels, compliant materials
-- `SOFT_PLASTIC`: Plastic deformation — (future: hysteresis tracking)
-- `SLIPPING`: Tangential motion — (future: friction-aware control)
 
 **Algorithm**:
-- Measure force rise rate: `dF/dt = stiffness * dU / dt`
+- Measure force rise rate from observations: `dF/dt = |F[k] - F[k-1]| / dt`
 - Hysteresis: 3-frame minimum to prevent chattering
 - Runs automatically; no configuration needed
 
@@ -39,7 +37,6 @@ Observer parameters now adjust based on contact mode:
 |------|-----|-----|--------|
 | RIGID | 0.30 | 0.10 | Fast convergence (rigid contacts) |
 | SOFT_ELASTIC | 0.10 | 0.04 | Slow convergence (soft, compliant) |
-| SOFT_PLASTIC | 0.08 | 0.02 | Very conservative (high damping) |
 | NO_CONTACT | 0.05 | 0.00 | Minimal correction |
 
 **Impact**: Prevents observer from overshooting when soft material squishes slowly.
@@ -114,7 +111,7 @@ Each preset is fully tuned for optimal force tracking without overshoot.
 ### Backward Compatibility
 - ✓ 18/18 original MPC tests still pass
 - ✓ No breaking changes to API
-- ✓ Soft detection disabled by default backward compatible
+- ✓ Soft detection can be disabled for rigid-only behavior
 
 ---
 
@@ -167,7 +164,13 @@ from pathlib import Path
 presets = json.load(open("soft_fingertip_presets.json"))
 n1_soft_cfg = presets["N1_soft"]["mpc_params"]
 
-mpc = RobustGraspMPC(**n1_soft_cfg)
+mpc = RobustGraspMPC(soft_contact_enable=True)
+mpc.Q = float(n1_soft_cfg["mpc_q"])
+mpc.R = float(n1_soft_cfg["mpc_r"])
+mpc.nominal_observer_lf = float(n1_soft_cfg["mpc_lf"])
+mpc.nominal_observer_ld = float(n1_soft_cfg["mpc_ld"])
+mpc.L_f = mpc.nominal_observer_lf
+mpc.L_d = mpc.nominal_observer_ld
 ```
 
 ### Monitoring

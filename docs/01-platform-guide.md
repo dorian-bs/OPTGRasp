@@ -1,6 +1,6 @@
 # OPT Platform Guide
 
-**Navigation:** [Architecture and Code Map](./02-architecture-and-code-map.md) · [Configuration, Control, and Onboarding](./03-configuration-control-and-onboarding.md) · [Paper Summary](./04-paper-summary-hardman-2025.md) · [Sensor Modelling Roadmap](./05-sensor-modelling-roadmap.md) · [Roadmap and Collaboration](./06-roadmap-and-collaboration.md)
+**Navigation:** [Architecture and Code Map](./02-architecture-and-code-map.md) · [Configuration, Control, and Onboarding](./03-configuration-control-and-onboarding.md) · [Paper Summary](./04-paper-summary-hardman-2025.md) · [Sensor Modelling Roadmap](./05-sensor-modelling-roadmap.md) · [Control Modelling Roadmap (Compact)](./10-control-modelling-roadmap.md) · [Roadmap and Collaboration](./06-roadmap-and-collaboration.md)
 
 This guide is the fastest way to become productive in OPT.
 
@@ -75,6 +75,7 @@ OPT/
 
 - New contributor: continue with [02 - Architecture and Code Map](./02-architecture-and-code-map.md).
 - Controller/config work: jump to [03 - Configuration, Control, and Onboarding](./03-configuration-control-and-onboarding.md).
+- Controller development roadmap: use [10 - Control Modelling Roadmap (Compact)](./10-control-modelling-roadmap.md).
 - Paper and benchmark context: jump to [04 - Paper Summary (Hardman et al., 2025)](./04-paper-summary-hardman-2025.md).
 - Sensor model research/calibration: jump to [05 - Sensor Modelling Roadmap](./05-sensor-modelling-roadmap.md).
 - Planning/release coordination: use [06 - Roadmap and Collaboration](./06-roadmap-and-collaboration.md).

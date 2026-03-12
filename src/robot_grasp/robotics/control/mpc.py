@@ -23,8 +23,6 @@ class ContactMode(str, Enum):
 
     RIGID = "rigid"  # Fast force rise, high stiffness
     SOFT_ELASTIC = "soft_elastic"  # Slow force rise, low stiffness, elastic recovery
-    SOFT_PLASTIC = "soft_plastic"  # Slow force rise, hysteresis, permanent deformation
-    SLIPPING = "slipping"  # Tangential motion, reduced effective normal stiffness
     NO_CONTACT = "no_contact"  # Below contact threshold
 
 
@@ -61,6 +59,8 @@ class RobustGraspMPC:
 
         self.L_f = 0.3
         self.L_d = 0.1
+        self.nominal_observer_lf = float(self.L_f)
+        self.nominal_observer_ld = float(self.L_d)
 
         self.F_est = 0.0
         self.d_est = 0.0
@@ -111,14 +111,12 @@ class RobustGraspMPC:
         self.soft_contact_enable = bool(soft_contact_enable)
         self.contact_mode = ContactMode.NO_CONTACT
         self._last_contact_mode = ContactMode.NO_CONTACT
-        self._force_rise_rate_history = []  # Recent force rise rates for mode detection
+        self._last_contact_force = None
+        self._force_rise_rate_history = []  # Recent measured |dF/dt| for mode detection
         self._contact_mode_hysteresis_count = 0
 
         # Soft contact parameters (adaptive based on mode)
-        # These are defaults; will be updated by _update_observer_gains_for_mode()
-        self.soft_contact_stiffness_n_per_m = 1000.0  # Typical soft gel: 0.8-1.2 kN/m
-        self.soft_contact_time_constant_s = 0.100  # 100 ms typical rise time
-        self.soft_contact_nonlinearity_factor = 0.3  # Depth^2 effect
+        # Defaults can be overridden by runtime tuning/UI.
         self.soft_contact_force_rise_threshold = 0.05  # N/s - threshold between rigid/soft
 
         self.opti = ca.Opti()
@@ -244,28 +242,31 @@ class RobustGraspMPC:
         shaped = float(alpha ** blend_exp)
         return float(min_blend + ((1.0 - min_blend) * shaped))
 
-    def _detect_contact_mode(self, current_force: float, F_est: float, last_dU: float, dt: float) -> ContactMode:
-        """Detect contact mode (rigid vs soft) based on force rise rate and observer state.
+    def _detect_contact_mode(self, current_force: float, last_dU: float, dt: float) -> ContactMode:
+        """Detect contact mode (rigid vs soft) from measured force-rise behavior.
         
         Returns ContactMode enum classifying the contact type.
         """
-        if not self.soft_contact_enable:
-            return ContactMode.RIGID
-
         pre_contact_thr = float(max(0.0, self.intent_policy.config.pre_contact_force_threshold))
         if float(current_force) < pre_contact_thr:
+            self._last_contact_force = float(current_force)
+            self._force_rise_rate_history.clear()
+            self._contact_mode_hysteresis_count = 0
+            self._last_contact_mode = ContactMode.NO_CONTACT
             return ContactMode.NO_CONTACT
 
-        # Estimate force rise rate: dF/dt
-        if dt > 0.0 and self.last_dU is not None:
-            # Use estimated stiffness to infer force rise rate from command
-            stiffness = self.k0 + self.k1 * max(F_est, current_force)
-            estimated_dF_dt = stiffness * abs(float(last_dU)) / float(dt) if dt > 0 else 0.0
-        else:
-            estimated_dF_dt = 0.0
+        if dt <= 0.0:
+            return self._last_contact_mode if self._last_contact_mode != ContactMode.NO_CONTACT else ContactMode.RIGID
+
+        if self._last_contact_force is None:
+            self._last_contact_force = float(current_force)
+            return self._last_contact_mode if self._last_contact_mode != ContactMode.NO_CONTACT else ContactMode.RIGID
+
+        measured_dF_dt = abs(float(current_force) - float(self._last_contact_force)) / float(dt)
+        self._last_contact_force = float(current_force)
 
         # Track recent force rise rates
-        self._force_rise_rate_history.append(estimated_dF_dt)
+        self._force_rise_rate_history.append(measured_dF_dt)
         if len(self._force_rise_rate_history) > 10:
             self._force_rise_rate_history.pop(0)
 
@@ -273,7 +274,7 @@ class RobustGraspMPC:
         if len(self._force_rise_rate_history) >= 3:
             median_rise_rate = float(np.median(self._force_rise_rate_history))
         else:
-            median_rise_rate = estimated_dF_dt
+            median_rise_rate = measured_dF_dt
 
         # Threshold-based mode detection: slow rise → soft
         # Rigid: > 0.05 N/s, Soft: < 0.02 N/s
@@ -302,9 +303,9 @@ class RobustGraspMPC:
         Soft contacts require slower observer convergence to avoid overshooting.
         """
         if contact_mode == ContactMode.RIGID:
-            # Fast observer for rigid contacts
-            self.L_f = 0.30  # Force correction gain
-            self.L_d = 0.10  # Disturbance gain
+            # Nominal observer for rigid contacts.
+            self.L_f = float(self.nominal_observer_lf)
+            self.L_d = float(self.nominal_observer_ld)
             self.pre_contact_velocity_scale = 1.0
             self.contact_transition_blend_exponent = 2.0
         elif contact_mode == ContactMode.SOFT_ELASTIC:
@@ -313,12 +314,6 @@ class RobustGraspMPC:
             self.L_d = 0.04  # Reduced disturbance update
             self.pre_contact_velocity_scale = 0.50  # More careful approach
             self.contact_transition_blend_exponent = 1.5  # Smoother transition
-        elif contact_mode == ContactMode.SOFT_PLASTIC or contact_mode == ContactMode.SLIPPING:
-            # Very conservative for plastic/slipping (high damping, hysteresis)
-            self.L_f = 0.08
-            self.L_d = 0.02
-            self.pre_contact_velocity_scale = 0.35
-            self.contact_transition_blend_exponent = 1.0
         else:  # NO_CONTACT
             # Pre-contact: minimal correction
             self.L_f = 0.05
@@ -356,11 +351,6 @@ class RobustGraspMPC:
         self.was_releasing = float(target_f0) < float(self.release_target_threshold)
         return self.last_output
 
-    def _release_open_ratio(self, target_f0):
-        """Return normalized open ratio for negative release target magnitude."""
-
-        return self.intent_policy.release_open_ratio(target_f0)
-
     def _handle_release_phase(self, current_force, target_f0, dt):
         """Compute release/open command update with contact-aware gating."""
 
@@ -396,10 +386,12 @@ class RobustGraspMPC:
         target_force_seq = self._normalize_target_sequence(target_force)
         target_f0 = float(target_force_seq[0])
 
-        # Detect and adapt to contact mode (soft vs rigid)
-        if self.last_dU is not None:
-            self.contact_mode = self._detect_contact_mode(current_force, self.F_est, self.last_dU, dt)
+        # Detect and adapt to contact mode (soft vs rigid).
+        if self.soft_contact_enable and self.last_dU is not None:
+            self.contact_mode = self._detect_contact_mode(current_force, self.last_dU, dt)
             self._update_observer_gains_for_mode(self.contact_mode)
+        elif not self.soft_contact_enable:
+            self.contact_mode = ContactMode.RIGID
 
         phase = self._select_phase_with_hysteresis(current_force, target_f0)
         if phase == ForceControlPhase.PRECONTACT:

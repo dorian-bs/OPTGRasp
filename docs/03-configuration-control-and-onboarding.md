@@ -1,6 +1,6 @@
 # Configuration, Control, and Onboarding
 
-**Navigation:** [Platform Guide](./01-platform-guide.md) · [Architecture and Code Map](./02-architecture-and-code-map.md) · [Sensor Modelling Roadmap](./05-sensor-modelling-roadmap.md)
+**Navigation:** [Platform Guide](./01-platform-guide.md) · [Architecture and Code Map](./02-architecture-and-code-map.md) · [Sensor Modelling Roadmap](./05-sensor-modelling-roadmap.md) · [Control Modelling Roadmap (Compact)](./10-control-modelling-roadmap.md)
 
 This file consolidates configuration schema, controller behavior, and new-robot onboarding into one operational guide.
 

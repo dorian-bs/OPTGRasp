@@ -188,23 +188,28 @@ class TestMPCSoftContactDetection(unittest.TestCase):
     def test_rigid_contact_mode_fast_rise_rate(self):
         """Rapid force increase should trigger RIGID mode."""
         mpc = self._make_mpc()
-        mpc.k0 = 3000  # High stiffness (rigid)
-        # Simulate rigid contact with fast rise
-        for i in range(30):
-            mpc.update(current_force=0.001 + 0.015 * i, dt=0.02, target_force=1.0)
-        # Should detect RIGID mode (explicit force rise)
-        # Note: exact mode depends on history, but should be one of RIGID or SOFT_ELASTIC
-        self.assertIn(mpc.contact_mode, (ContactMode.RIGID, ContactMode.SOFT_ELASTIC))
+        # Simulate rigid contact with sustained fast measured rise rate.
+        for i in range(40):
+            mpc.update(current_force=0.06 + (0.02 * i), dt=0.02, target_force=1.0)
+        self.assertEqual(mpc.contact_mode, ContactMode.RIGID)
 
     def test_soft_contact_mode_slow_rise_rate(self):
         """Gradual force increase should eventually trigger SOFT_ELASTIC mode."""
         mpc = self._make_mpc()
-        mpc.k0 = 1000  # Low stiffness (soft)
-        # Simulate soft contact with slow rise
+        # Simulate soft contact with sustained slow measured rise rate.
         for i in range(80):
-            mpc.update(current_force=0.05 + 0.0005 * i, dt=0.02, target_force=0.15)
-        # Should detect SOFT_ELASTIC after enough steps
-        self.assertIn(mpc.contact_mode, (ContactMode.SOFT_ELASTIC, ContactMode.RIGID))
+            mpc.update(current_force=0.051 + (0.0002 * i), dt=0.02, target_force=0.15)
+        self.assertEqual(mpc.contact_mode, ContactMode.SOFT_ELASTIC)
+
+    def test_manual_observer_gains_preserved_when_soft_disabled(self):
+        """Manual rigid observer gains should not be overwritten when soft adaptation is off."""
+        mpc = self._make_mpc(soft_enable=False)
+        mpc.L_f = 0.22
+        mpc.L_d = 0.07
+        for _ in range(20):
+            mpc.update(current_force=0.2, dt=0.02, target_force=1.0)
+        self.assertAlmostEqual(mpc.L_f, 0.22, places=6)
+        self.assertAlmostEqual(mpc.L_d, 0.07, places=6)
 
     def test_observer_gains_adapt_to_rigid_mode(self):
         """In RIGID mode, observer gains should be fast."""

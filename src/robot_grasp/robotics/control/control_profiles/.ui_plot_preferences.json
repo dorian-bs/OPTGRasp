@@ -11,6 +11,9 @@
     "s_trq_dyn_tendon_suspension_frc": false,
     "s_trq_dyn_tendon_suspension_pos": false,
     "s_trq_dyn_tendon_suspension_vel": false,
-    "s_trq_dyn_torque_lift": false
+    "s_trq_dyn_torque_lift": false,
+    "s_force_filt": true,
+    "s_target": true,
+    "s_force_raw_agg": false
   }
 }
