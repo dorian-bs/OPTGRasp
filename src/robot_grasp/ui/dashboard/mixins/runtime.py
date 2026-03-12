@@ -20,7 +20,10 @@ class UIRuntimeMixin:
         xmls: list[str] = []
         for xml_path in ASSETS_DIR.rglob("*.xml"):
             rel_path = xml_path.relative_to(ASSETS_DIR).as_posix()
-            if rel_path.startswith("mujoco_menagerie/"):
+            if rel_path.startswith("mujoco_menagerie/") \
+               or rel_path.startswith('pincer/more_finger') \
+               or rel_path.startswith('validation') \
+               or rel_path.startswith('robotiq_2f85'):
                 continue
             xmls.append(rel_path)
         xmls.sort()

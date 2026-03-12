@@ -30,7 +30,7 @@
             <geom name="cube_geom" type="box" size="0.025 0.025 0.025" mass="0.01" rgba="0.2 0.6 0.8 1" friction="0.1 0.05 0.001" condim="6"/>
         </body>
 
-        <body name="base" pos="0 0 0.26">
+        <body name="base" pos="0 0 0.3">
             <joint name="lift_joint" type="slide" axis="0 0 1" range="-0.05 0.25" damping="10" armature="0.02" frictionloss="0.08"/>
             <geom type="box" size="0.08 0.03 0.03" rgba="0.3 0.3 0.3 1" mass="2.0"/>
             <site name="site_torque_lift" pos="0 0 0" size="0.002" rgba="1 1 1 1"/>
@@ -43,15 +43,40 @@
                 <body name="left_distal" pos="0 0 -0.1">
                     <joint name="left_j2" type="hinge" axis="0 1 0" range="-10 90" damping="1.2" armature="0.002" frictionloss="0.015"/>
                     <site name="site_torque_left_j2" pos="0 0 0" size="0.002" rgba="1 0 0 1"/>
-                    <geom name="left_dist_link_geom" type="capsule" fromto="0 0 0 0 0 -0.055" size="0.010" rgba="0.4 0.8 0.9 1" mass="0.05"/>
+                    <geom name="left_dist_link_geom" type="capsule" fromto="0 0 0 0 0 -0.055" size="0.010" rgba="0.4 0.8 0.9 1" mass="0.05" contype="0"/>
 
-                    <body name="left_soft_tip" pos="0.01 0 -0.0675">
-                        <inertial pos="0 0 0" mass="0.02" diaginertia="1e-5 1e-5 1e-5"/>
-                        <flexcomp name="left_fingertip_soft" type="ellipsoid" count="5 5 5" spacing="0.005 0.005 0.005"
-                                  mass="0.05" radius="0.001" rgba="0.85 0.25 0.25 1">
-                            <contact solref="0.01 1" solimp="0.9 0.95 0.001 0.5 2"/>
+                    <body name="left_soft_tip" pos="0 0 -0.055">
+                        <flexcomp
+                            name="left_tip_shaft_soft"
+                            type="cylinder"
+                            dim="3"
+                            dof="trilinear"
+                            count="3 3 4"
+                            spacing="0.0125 0.0125 0.018333"
+                            pos="0 0 -0.0275"
+                            mass="0.008"
+                            radius="0.0016"
+                            rgba="0.85 0.25 0.25 0.9">
+                            <contact selfcollide="none" contype="2" conaffinity="1"/>
+                            <elasticity young="2.2e4" poisson="0.35" damping="0.06"/>
+                            <pin gridrange="0 0 2 2 2 3"/>
                         </flexcomp>
-                        <site name="site_touch_left_soft" pos="0 0 0" size="0.0125" type="sphere" rgba="1 1 0 1"/>
+                        <flexcomp
+                            name="left_tip_cap_soft"
+                            type="ellipsoid"
+                            dim="3"
+                            dof="trilinear"
+                            count="3 3 3"
+                            spacing="0.0125 0.0125 0.0125"
+                            pos="0 0 -0.0675"
+                            mass="0.004"
+                            radius="0.0016"
+                            rgba="0.95 0.45 0.35 0.9">
+                            <contact selfcollide="none" contype="4" conaffinity="1"/>
+                            <elasticity young="2.2e4" poisson="0.35" damping="0.06"/>
+                            <pin gridrange="0 0 2 2 2 2"/>
+                        </flexcomp>
+                        <site name="site_touch_left_soft_tip" pos="0 0 -0.0675" size="0.0135" type="sphere" rgba="1 1 0 0.9"/>
                     </body>
                 </body>
             </body>
@@ -64,20 +89,50 @@
                 <body name="right_distal" pos="0 0 -0.1">
                     <joint name="right_j2" type="hinge" axis="0 1 0" range="-90 10" damping="1.2" armature="0.002" frictionloss="0.015"/>
                     <site name="site_torque_right_j2" pos="0 0 0" size="0.002" rgba="1 0 0 1"/>
-                    <geom name="right_dist_link_geom" type="capsule" fromto="0 0 0 0 0 -0.055" size="0.010" rgba="0.4 0.8 0.9 1" mass="0.05"/>
+                    <geom name="right_dist_link_geom" type="capsule" fromto="0 0 0 0 0 -0.055" size="0.010" rgba="0.4 0.8 0.9 1" mass="0.05" contype="0"/>
 
-                    <body name="right_soft_tip" pos="-0.01 0 -0.0675">
-                        <inertial pos="0 0 0" mass="0.02" diaginertia="1e-5 1e-5 1e-5"/>
-                        <flexcomp name="right_fingertip_soft" type="ellipsoid" count="5 5 5" spacing="0.005 0.005 0.005"
-                                  mass="0.05" radius="0.001" rgba="0.25 0.25 0.85 1">
-                            <contact solref="0.01 1" solimp="0.9 0.95 0.001 0.5 2"/>
+                    <body name="right_soft_tip" pos="0 0 -0.055">
+                        <flexcomp
+                            name="right_tip_shaft_soft"
+                            type="cylinder"
+                            dim="3"
+                            dof="trilinear"
+                            count="3 3 4"
+                            spacing="0.0125 0.0125 0.018333"
+                            pos="0 0 -0.0275"
+                            mass="0.008"
+                            radius="0.0016"
+                            rgba="0.25 0.25 0.85 0.9">
+                            <contact selfcollide="none" contype="8" conaffinity="1"/>
+                            <elasticity young="2.2e4" poisson="0.35" damping="0.06"/>
+                            <pin gridrange="0 0 2 2 2 3"/>
                         </flexcomp>
-                        <site name="site_touch_right_soft" pos="0 0 0" size="0.0125" type="sphere" rgba="1 1 0 1"/>
+                        <flexcomp
+                            name="right_tip_cap_soft"
+                            type="ellipsoid"
+                            dim="3"
+                            dof="trilinear"
+                            count="3 3 3"
+                            spacing="0.0125 0.0125 0.0125"
+                            pos="0 0 -0.0675"
+                            mass="0.004"
+                            radius="0.0016"
+                            rgba="0.45 0.45 0.95 0.9">
+                            <contact selfcollide="none" contype="16" conaffinity="1"/>
+                            <elasticity young="2.2e4" poisson="0.35" damping="0.06"/>
+                            <pin gridrange="0 0 2 2 2 2"/>
+                        </flexcomp>
+                        <site name="site_touch_right_soft_tip" pos="0 0 -0.0675" size="0.0135" type="sphere" rgba="1 1 0 0.9"/>
                     </body>
                 </body>
             </body>
         </body>
     </worldbody>
+
+    <contact>
+        <exclude body1="left_distal" body2="left_soft_tip"/>
+        <exclude body1="right_distal" body2="right_soft_tip"/>
+    </contact>
 
     <actuator>
         <position name="cmd_lift" joint="lift_joint" kp="1200" kv="120" ctrllimited="true" ctrlrange="-0.05 0.25" forcelimited="true" forcerange="-120 120"/>
@@ -88,8 +143,8 @@
     </actuator>
 
     <sensor>
-        <touch name="tactile_left_tip" site="site_touch_left_soft"/>
-        <touch name="tactile_right_tip" site="site_touch_right_soft"/>
+        <touch name="tactile_left_tip" site="site_touch_left_soft_tip"/>
+        <touch name="tactile_right_tip" site="site_touch_right_soft_tip"/>
 
         <torque name="torque_left_j1" site="site_torque_left_j1"/>
         <torque name="torque_left_j2" site="site_torque_left_j2"/>
