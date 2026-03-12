@@ -31,7 +31,6 @@ Entrypoints:
 python run/validation/ramp_sensor_validation.py
 python run/validation/empirical_sensor_validation.py
 python run/validation/compare_reg_method.py
-python run/validation/fingertip_benchmark.py
 ```
 
 ## 4) Quality Checks
