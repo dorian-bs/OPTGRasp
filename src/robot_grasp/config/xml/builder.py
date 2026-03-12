@@ -2,6 +2,8 @@
 
 import xml.etree.ElementTree as ET
 
+from .tip_injection import inject_modeled_tip_blocks
+
 
 def build_active_xml(base_xml_path, active_sensors, **kwargs):
     """Build active XML with selected sensors and optional runtime overrides."""
@@ -63,6 +65,10 @@ def build_active_xml(base_xml_path, active_sensors, **kwargs):
                     geom.set("solref", str(kwargs["fingertip_solref"]))
                 if "fingertip_solimp" in kwargs:
                     geom.set("solimp", str(kwargs["fingertip_solimp"]))
+
+    sensor_config = kwargs.get("sensor_config")
+    if isinstance(sensor_config, dict):
+        inject_modeled_tip_blocks(root, sensor_config=sensor_config)
 
     rough_string = ET.tostring(root, encoding="utf-8")
     return rough_string.decode("utf-8")

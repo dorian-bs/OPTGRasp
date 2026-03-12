@@ -5,6 +5,7 @@ from typing import Any, Mapping, Sequence
 
 from robot_grasp.robotics.robots.profiles import infer_sensor_layout
 from robot_grasp.robotics.sensing.presets import auto_sensor_overrides_for_xml
+from robot_grasp.config.xml.tip_injection import xml_supports_modeled_tip_blocks_from_path
 from robot_grasp.ui.runtime.shared import defaults as ui_defaults
 
 
@@ -75,6 +76,13 @@ def _default_processor_for_model(model_name: str) -> str:
     if family == "IDEAL":
         return "ideal"
     return "auto"
+
+
+def _is_tactile_tip_sensor_name(sensor_name: str, tactile_tokens: Sequence[str]) -> bool:
+    lname = str(sensor_name or "").lower()
+    if "tip" not in lname:
+        return False
+    return any(str(tok).lower() in lname for tok in tactile_tokens)
 
 
 def build_active_sensor_config(
@@ -152,12 +160,25 @@ def build_active_sensor_config(
             "tactile_right_tip": {"model": "N1_normal", "channel": 0},
         }
 
+    modeled_tip_blocks_supported = xml_supports_modeled_tip_blocks_from_path(xml_path)
+
     for sensor_name, cfg in list(active_config.items()):
         if not isinstance(cfg, dict):
             cfg = normalize_sensor_config(cfg)
 
         model_name = str(cfg.get("model", "ideal") or "ideal").strip() or "ideal"
         family = _model_family(model_name)
+
+        if (
+            modeled_tip_blocks_supported is False
+            and _is_tactile_tip_sensor_name(sensor_name, tactile_token_set)
+            and family != "IDEAL"
+        ):
+            model_name = "ideal"
+            family = "IDEAL"
+            cfg["model"] = model_name
+            cfg["channel"] = 0
+            cfg["processor"] = "ideal"
 
         cfg["model"] = model_name
         try:

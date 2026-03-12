@@ -147,5 +147,98 @@ class TestBuildActiveXmlFingertipOverride(unittest.TestCase):
             self.assertEqual(geom.get("solref"), "0.01 0.5")
 
 
+_MODULAR_TIP_XML = """\
+<mujoco model="modular_tip_test">
+    <custom>
+        <numeric name="supports_modeled_tip_blocks" data="1"/>
+    </custom>
+    <worldbody>
+        <body name="left_tip_block_anchor" pos="0 0 -0.055">
+            <geom name="left_tip_shaft_geom" type="cylinder" fromto="0 0 0 0 0 -0.055" size="0.0125"/>
+            <site name="site_touch_left_tip" pos="0 0 -0.0675" size="0.0135"/>
+        </body>
+        <body name="right_tip_block_anchor" pos="0 0 -0.055">
+            <geom name="right_tip_shaft_geom" type="cylinder" fromto="0 0 0 0 0 -0.055" size="0.0125"/>
+            <site name="site_touch_right_tip" pos="0 0 -0.0675" size="0.0135"/>
+        </body>
+    </worldbody>
+    <sensor>
+        <touch name="tactile_left_tip" site="site_touch_left_tip"/>
+        <touch name="tactile_right_tip" site="site_touch_right_tip"/>
+    </sensor>
+</mujoco>
+"""
+
+
+class TestBuildActiveXmlTipInjection(unittest.TestCase):
+    def setUp(self):
+        self.tmpfile = tempfile.NamedTemporaryFile(suffix=".xml", delete=False, mode="w")
+        self.tmpfile.write(_MODULAR_TIP_XML)
+        self.tmpfile.close()
+
+    def tearDown(self):
+        os.unlink(self.tmpfile.name)
+
+    def test_injects_family_specific_soft_tip_block(self):
+        cfg = {
+            "tactile_left_tip": {"model": "N1_normal", "channel": 0},
+            "tactile_right_tip": {"model": "ideal", "channel": 0},
+        }
+        xml_str = build_active_xml(
+            self.tmpfile.name,
+            active_sensors=["tactile_left_tip", "tactile_right_tip"],
+            sensor_config=cfg,
+        )
+        root = ET.fromstring(xml_str)
+
+        left_anchor = next(b for b in root.iter("body") if b.get("name") == "left_tip_block_anchor")
+        right_anchor = next(b for b in root.iter("body") if b.get("name") == "right_tip_block_anchor")
+
+        left_flex_names = {node.get("name") for node in left_anchor.findall("flexcomp")}
+        self.assertIn("left_n1_tip_shaft_soft", left_flex_names)
+        self.assertIn("left_n1_tip_cap_soft", left_flex_names)
+
+        right_flex_nodes = right_anchor.findall("flexcomp")
+        self.assertEqual(len(right_flex_nodes), 0)
+        right_geom_names = {node.get("name") for node in right_anchor.findall("geom")}
+        self.assertIn("right_tip_shaft_geom", right_geom_names)
+
+
+_NON_MODULAR_TIP_XML = """\
+<mujoco model="non_modular_tip_test">
+    <worldbody>
+        <body name="left_tip_block_anchor" pos="0 0 -0.055">
+            <geom name="left_tip_shaft_geom" type="cylinder" fromto="0 0 0 0 0 -0.055" size="0.0125"/>
+        </body>
+    </worldbody>
+    <sensor>
+        <touch name="tactile_left_tip" site="site_touch_left_tip"/>
+    </sensor>
+</mujoco>
+"""
+
+
+class TestBuildActiveXmlTipInjectionGate(unittest.TestCase):
+    def setUp(self):
+        self.tmpfile = tempfile.NamedTemporaryFile(suffix=".xml", delete=False, mode="w")
+        self.tmpfile.write(_NON_MODULAR_TIP_XML)
+        self.tmpfile.close()
+
+    def tearDown(self):
+        os.unlink(self.tmpfile.name)
+
+    def test_non_modular_xml_is_left_unchanged(self):
+        cfg = {"tactile_left_tip": {"model": "A2_normal", "channel": 0}}
+        xml_str = build_active_xml(
+            self.tmpfile.name,
+            active_sensors=["tactile_left_tip"],
+            sensor_config=cfg,
+        )
+        root = ET.fromstring(xml_str)
+        anchor = next(b for b in root.iter("body") if b.get("name") == "left_tip_block_anchor")
+        self.assertEqual(len(anchor.findall("flexcomp")), 0)
+        self.assertEqual(len(anchor.findall("geom")), 1)
+
+
 if __name__ == "__main__":
     unittest.main()

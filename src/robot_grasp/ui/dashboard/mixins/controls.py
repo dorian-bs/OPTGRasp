@@ -11,6 +11,7 @@ from robot_grasp.config.scenarios import scenario_id_to_label, scenario_label_to
 from robot_grasp.config.paths import ASSETS_DIR, DATA_DIR
 from robot_grasp.robotics.control.inference.actuator_limits import infer_lift_target_bounds, infer_pid_gain_bounds
 from robot_grasp.config.xml.controls import infer_runtime_actuator_controls
+from robot_grasp.config.xml.tip_injection import xml_supports_modeled_tip_blocks_from_path
 from robot_grasp.robotics.sensing.utils import (
     available_sensor_names_from_xml,
     list_sensor_model_options,
@@ -405,6 +406,7 @@ class UIControlsMixin:
         xml_path = ASSETS_DIR / xml_rel if xml_rel else None
         available = sorted(available_sensor_names_from_xml(xml_path)) if xml_path else []
         available_set = set(available)
+        modeled_tip_blocks_supported = xml_supports_modeled_tip_blocks_from_path(xml_path)
 
         with self.state.lock:
             existing = dict(getattr(self.state, "sensor_model_overrides", {}) or {})
@@ -417,6 +419,10 @@ class UIControlsMixin:
                 model_name = str(cfg.get("model", "") or "").strip()
                 if not model_name:
                     continue
+
+                if modeled_tip_blocks_supported is False and self._is_tactile_tip_sensor_name(sensor_name):
+                    model_name = "ideal"
+
                 family_name, inferred_config = self._split_sensor_model_family_config(model_name)
                 config_name = self._sanitize_sensor_config(cfg.get("config", inferred_config))
                 try:
@@ -483,6 +489,9 @@ class UIControlsMixin:
             with self.state.lock:
                 xml_rel_path = str(getattr(self.state, "xml_file", "") or "")
 
+        xml_path = ASSETS_DIR / str(xml_rel_path or "") if str(xml_rel_path or "").strip() else None
+        modeled_tip_blocks_supported = xml_supports_modeled_tip_blocks_from_path(xml_path)
+
         sensor_names = self._normalize_sensor_overrides_for_xml(xml_rel_path, reset_values=reset_values)
         sensor_names = [s for s in sensor_names if self._is_tactile_tip_sensor_name(s)]
         active_names = set(sensor_names)
@@ -505,11 +514,15 @@ class UIControlsMixin:
             available_sensors=list(sensor_names),
         )
 
-        family_items = self._sensor_family_items()
+        family_items = ["ideal"] if modeled_tip_blocks_supported is False else self._sensor_family_items()
         for sensor_name in sensor_names:
             cfg = dict(overrides.get(sensor_name, {}) or {})
             rec_cfg = dict(recommended.get(sensor_name, {}) or {})
             model_name = str(cfg.get("model", rec_cfg.get("model", self._default_model_for_sensor_name(sensor_name))) or "ideal")
+
+            if modeled_tip_blocks_supported is False:
+                model_name = "ideal"
+
             family_name, inferred_config = self._split_sensor_model_family_config(model_name)
             config_name = self._sanitize_sensor_config(cfg.get("config", rec_cfg.get("config", inferred_config)))
             try:

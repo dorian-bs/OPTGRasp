@@ -83,6 +83,7 @@ class PhysicsThreadEnvMixin:
             xml_path,
             self.active_sensor_names,
             gravity_scale=gravity_scale,
+            sensor_config=active_config,
             fingertip_solref="0.015 1",
             fingertip_solimp="0.95 0.99 0.001 0.5 2"
         )
