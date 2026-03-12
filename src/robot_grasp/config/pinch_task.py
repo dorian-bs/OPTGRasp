@@ -366,6 +366,7 @@ class PinchTaskEnv:
         """Extracts data from MuJoCo and applies the Sim2Real MATLAB filters."""
         obs = {}
         sensor_signals = {}
+        sensor_ideal_forces = {}
         dt = float(getattr(self.model.opt, "timestep", 0.002))
         sim_time = float(self.data.time)
 
@@ -393,6 +394,8 @@ class PinchTaskEnv:
                     except (TypeError, ValueError):
                         effective_scalar = raw_scalar
 
+                sensor_ideal_forces[name] = float(effective_scalar)
+
                 reading = self.sensor_processors[name].read(effective_scalar, dt=dt, context=ctx)
                 obs[name] = reading
 
@@ -405,6 +408,8 @@ class PinchTaskEnv:
 
         if sensor_signals:
             obs["__sensor_signals__"] = sensor_signals
+        if sensor_ideal_forces:
+            obs["__ideal_forces__"] = sensor_ideal_forces
 
         return obs
 

@@ -6,6 +6,7 @@ import unittest
 import xml.etree.ElementTree as ET
 
 from robot_grasp.config.pinch_task import (
+  PinchTaskEnv,
   _detect_soft_touch_sensor_names,
   _prepare_xml_string_for_loading,
 )
@@ -97,6 +98,38 @@ class TestPinchTaskXmlPathResolution(unittest.TestCase):
 </mujoco>
 """
         self.assertEqual(_detect_soft_touch_sensor_names(xml_in), set())
+
+    def test_get_observations_exports_modeled_ideal_force_map(self):
+        xml_in = """\
+<mujoco model="ideal_force_map_test">
+  <worldbody>
+    <body name="finger">
+      <geom name="pad" type="box" size="0.01 0.01 0.01" pos="0 0 0.01"/>
+      <site name="site_touch_left_tip" pos="0 0 0.02" size="0.003" type="sphere"/>
+    </body>
+  </worldbody>
+  <sensor>
+    <touch name="tactile_left_tip" site="site_touch_left_tip"/>
+  </sensor>
+</mujoco>
+"""
+        env = PinchTaskEnv(
+            xml_in,
+            sensor_config={"tactile_left_tip": {"model": "N1", "channel": 0}},
+            load_from_path=False,
+        )
+        env._is_modeled_soft_touch_sensor = lambda sensor_name: str(sensor_name) == "tactile_left_tip"
+        env._build_contact_context = lambda sensor_name, raw_scalar=None: {
+            "effective_contact_force_n": 1.9,
+            "compression_depth_m": 6e-4,
+        }
+
+        obs = env._get_observations()
+        ideal_map = obs.get("__ideal_forces__", {})
+
+        self.assertIsInstance(ideal_map, dict)
+        self.assertIn("tactile_left_tip", ideal_map)
+        self.assertAlmostEqual(float(ideal_map["tactile_left_tip"]), 1.9, places=6)
 
 
 if __name__ == "__main__":

@@ -104,6 +104,32 @@ class TestPhysicsThreadGripperMapping(unittest.TestCase):
         self.assertGreater(cmd_unmet, 0.0)
         self.assertFalse(worker._direct_open_loop_target_met)
 
+    def test_compute_force_observation_prefers_modeled_ideal_force_map(self):
+        worker = self._build_thread(out_limit=1.0)
+        worker.env = SimpleNamespace(sensor_processors={})
+        worker.sensor_force_signs = {"tactile_left_tip": 1.0}
+        worker.tactile_force_sign = 1.0
+
+        obs = {
+            "tactile_left_tip": 2.4,
+            "__ideal_forces__": {"tactile_left_tip": 1.75},
+        }
+
+        (
+            _smart_force,
+            _raw_smart_force,
+            _peak_force,
+            _tactile_adc_map,
+            _tactile_force_map,
+            raw_ideal_force,
+            tactile_ideal_force_map,
+            _sensor_signal_summaries,
+        ) = worker._compute_force_observation(obs)
+
+        self.assertAlmostEqual(float(raw_ideal_force), 1.75, places=6)
+        self.assertIn("tactile_left_tip", tactile_ideal_force_map)
+        self.assertAlmostEqual(float(tactile_ideal_force_map["tactile_left_tip"]), 1.75, places=6)
+
     def test_open_loop_policy_converges_without_steady_state_offset(self):
         policy = ForceIntentPolicy(ForceIntentPolicyConfig())
         target = 2.0

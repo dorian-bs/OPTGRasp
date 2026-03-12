@@ -23,6 +23,8 @@ _IDEAL_TEMPLATE = """\
 
 
 _P1_TEMPLATE = """\
+<geom name="{side}_distal_link_geom" type="cylinder" fromto="0 0 0 0 0 {distal_link_end_z}" size="{shaft_radius}" rgba="{shaft_rgba}"
+    solref="{solref}" solimp="{solimp}" friction="{friction}" mass="{distal_link_mass}"/>
 <flexcomp
     name="{side}_p1_tip_soft"
     type="{tip_shape}"
@@ -30,7 +32,7 @@ _P1_TEMPLATE = """\
     dof="trilinear"
     count="{tip_count}"
     spacing="{tip_spacing}"
-    pos="0 0 {tip_pos_z}"
+    pos="0 0 {tip_center_z}"
     mass="{tip_soft_mass}"
     radius="{tip_radius}"
     rgba="{tip_rgba}">
@@ -43,6 +45,8 @@ _P1_TEMPLATE = """\
 
 
 _N1_TEMPLATE = """\
+<geom name="{side}_distal_link_geom" type="cylinder" fromto="0 0 0 0 0 {distal_link_end_z}" size="{shaft_radius}" rgba="{shaft_rgba}"
+    solref="{solref}" solimp="{solimp}" friction="{friction}" mass="{distal_link_mass}"/>
 <flexcomp
     name="{side}_n1_tip_soft"
     type="{tip_shape}"
@@ -50,7 +54,7 @@ _N1_TEMPLATE = """\
     dof="trilinear"
     count="{tip_count}"
     spacing="{tip_spacing}"
-    pos="0 0 {tip_pos_z}"
+    pos="0 0 {tip_center_z}"
     mass="{tip_soft_mass}"
     radius="{tip_radius}"
     rgba="{tip_rgba}">
@@ -64,6 +68,8 @@ _N1_TEMPLATE = """\
 
 
 _A2_TEMPLATE = """\
+<geom name="{side}_distal_link_geom" type="cylinder" fromto="0 0 0 0 0 {distal_link_end_z}" size="{shaft_radius}" rgba="{shaft_rgba}"
+    solref="{solref}" solimp="{solimp}" friction="{friction}" mass="{distal_link_mass}"/>
 <flexcomp
     name="{side}_a2_tip_soft"
     type="{tip_shape}"
@@ -71,7 +77,7 @@ _A2_TEMPLATE = """\
     dof="trilinear"
     count="{tip_count}"
     spacing="{tip_spacing}"
-    pos="0 0 {tip_pos_z}"
+    pos="0 0 {tip_center_z}"
     mass="{tip_soft_mass}"
     radius="{tip_radius}"
     rgba="{tip_rgba}">
@@ -136,8 +142,10 @@ def _default_params(side: str, family: str, axis_sign: int) -> dict[str, Any]:
         "shaft_end_z": _fmt_signed(axis_sign, 0.055),
         "tip_z": _fmt_signed(axis_sign, 0.0675),
         "cap_center_z": _fmt_signed(axis_sign, 0.055),
-        "touch_site_z": _fmt_signed(axis_sign, 0.0645),
+        "touch_site_z": _fmt_signed(axis_sign, 0.0600),
+        "tip_center_z": _fmt_signed(axis_sign, 0.0475),
         "tip_pos_z": _fmt_signed(axis_sign, 0.03125),
+        "distal_link_end_z": _fmt_signed(axis_sign, 0.0275),
         "shaft_pos_z": _fmt_signed(axis_sign, 0.0275),
         "cavity_pos_z": _fmt_signed(axis_sign, 0.0045),
         "ring_z": _fmt_signed(axis_sign, 0.0600),
@@ -145,14 +153,15 @@ def _default_params(side: str, family: str, axis_sign: int) -> dict[str, Any]:
         "cap_radius": "0.0125",
         "shaft_mass": "0.070",
         "cap_mass": "0.030",
+        "distal_link_mass": "0.018",
         "solref": "0.02 1",
         "solimp": "0.9 0.95 0.001 0.5 2",
         "friction": "1.2 0.2 0.0002",
         "touch_site_rgba": "1 1 0 0.25",
         "tip_site_size": "0.003",
         "tip_shape": "cylinder",
-        "tip_count": "5 5 7",
-        "tip_spacing": "0.00625 0.00625 0.0125",
+        "tip_count": "6 6 7",
+        "tip_spacing": "0.005 0.005 0.0066667",
         "tip_soft_mass": "0.012",
         "tip_radius": "0.0016",
         "shaft_count": "5 5 5",
@@ -164,7 +173,7 @@ def _default_params(side: str, family: str, axis_sign: int) -> dict[str, Any]:
         "flex_radius": "0.0016",
         "poisson": "0.35",
         "conaffinity": "1",
-        "tip_pin_gridrange": "0 0 5 4 4 6" if axis_sign < 0 else "0 0 0 4 4 1",
+        "tip_pin_gridrange": "0 0 0 5 5 1",
         "shaft_pin_gridrange": "0 0 3 4 4 4" if axis_sign < 0 else "0 0 0 4 4 1",
         "cap_pin_gridrange": "0 0 1 2 2 1",
         "n1_cavity_site_size": "0.0016",
@@ -195,8 +204,8 @@ def _default_params(side: str, family: str, axis_sign: int) -> dict[str, Any]:
     params["tip_rgba"] = ideal_cap_rgba
 
     if family == "N1":
-        params["young"] = "2.0e4"
-        params["damping"] = "0.06"
+        params["young"] = "1.5e4"
+        params["damping"] = "0.08"
         if side == "left":
             params["shaft_rgba"] = "0.88 0.56 0.30 0.9"
             params["cap_rgba"] = "0.95 0.68 0.40 0.9"

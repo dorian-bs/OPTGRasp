@@ -94,7 +94,18 @@ class PhysicsThreadSensorMixin:
             return float(raw[axis])
         return float(raw[0])
 
-    def _ideal_tactile_force(self, channel):
+    def _ideal_tactile_force(self, channel, obs=None):
+        if isinstance(obs, dict):
+            modeled_force_map = obs.get("__ideal_forces__")
+            if isinstance(modeled_force_map, dict) and channel in modeled_force_map:
+                try:
+                    raw_force = float(modeled_force_map.get(channel))
+                except (TypeError, ValueError):
+                    raw_force = None
+                if raw_force is not None:
+                    channel_sign = float(self.sensor_force_signs.get(channel, self.tactile_force_sign))
+                    return float(channel_sign * raw_force)
+
         raw_force = self._raw_sensor_scalar(channel)
         if raw_force is None:
             return None
@@ -137,7 +148,7 @@ class PhysicsThreadSensorMixin:
                 continue
             tactile_adc[channel] = float(scalar)
             tactile_force[channel] = self._tactile_force_from_adc(channel, scalar)
-            ideal_force = self._ideal_tactile_force(channel)
+            ideal_force = self._ideal_tactile_force(channel, obs=obs)
             if ideal_force is not None:
                 tactile_ideal_force[channel] = float(ideal_force)
 

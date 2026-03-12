@@ -166,10 +166,14 @@ class TestBuildActiveXmlTipInjection(unittest.TestCase):
 
         left_anchor = next(b for b in root.iter("body") if b.get("name") == "left_tip_block_anchor")
         tip_soft = next(f for f in left_anchor.findall("flexcomp") if f.get("name") == "left_n1_tip_soft")
+        distal_geom = next(g for g in left_anchor.findall("geom") if g.get("name") == "left_distal_link_geom")
         tip_site = next(s for s in left_anchor.findall("site") if s.get("name") == "site_touch_left_tip")
 
-        self.assertEqual(tip_soft.get("pos"), "0 0 -0.03125")
-        self.assertEqual(tip_site.get("pos"), "0 0 -0.0645")
+        self.assertEqual(distal_geom.get("type"), "cylinder")
+        self.assertEqual(distal_geom.get("size"), "0.0125")
+        self.assertEqual(tip_soft.find("pin").get("gridrange"), "0 0 0 5 5 1")
+        self.assertEqual(tip_soft.get("pos"), "0 0 -0.0475")
+        self.assertEqual(tip_site.get("pos"), "0 0 -0.06")
 
     def test_positive_axis_uses_proximal_pin_layers(self):
         xml_positive = _MODULAR_TIP_XML.replace("-0.055", "0.055").replace("-0.0675", "0.0675")
@@ -192,7 +196,7 @@ class TestBuildActiveXmlTipInjection(unittest.TestCase):
             left_anchor = next(b for b in root.iter("body") if b.get("name") == "left_tip_block_anchor")
             tip_soft = next(f for f in left_anchor.findall("flexcomp") if f.get("name") == "left_n1_tip_soft")
 
-            self.assertEqual(tip_soft.find("pin").get("gridrange"), "0 0 0 4 4 1")
+            self.assertEqual(tip_soft.find("pin").get("gridrange"), "0 0 0 5 5 1")
         finally:
             os.unlink(xml_path)
 
