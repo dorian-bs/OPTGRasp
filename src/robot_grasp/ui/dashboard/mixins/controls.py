@@ -330,7 +330,7 @@ class UIControlsMixin:
                     prev_channel_idx = 0
                 next_channel_idx = max(0, int(prev_channel_idx if channel_idx is None else channel_idx))
 
-                extra_cfg = {k: v for k, v in prev.items() if k not in {"model", "channel", "family", "config"}}
+                extra_cfg = {k: v for k, v in prev.items() if k not in {"model", "channel"}}
                 model_name = self._build_sensor_model_name(next_family)
                 overrides[target_sensor] = {
                     "model": model_name,
@@ -387,7 +387,7 @@ class UIControlsMixin:
                     channel_idx = int(cfg.get("channel", 0))
                 except (TypeError, ValueError):
                     channel_idx = 0
-                extra_cfg = {k: v for k, v in cfg.items() if k not in {"model", "channel", "family", "config"}}
+                extra_cfg = {k: v for k, v in cfg.items() if k not in {"model", "channel"}}
                 normalized[str(sensor_name)] = {
                     "model": self._build_sensor_model_name(family_name),
                     "channel": max(0, channel_idx),

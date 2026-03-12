@@ -6,6 +6,8 @@ from pathlib import Path
 from typing import Any, Mapping
 import xml.etree.ElementTree as ET
 
+from robot_grasp.robotics.sensing.tip_xml_library import render_tip_xml_fragment
+
 
 _MODELED_FAMILIES = {"P1", "A2", "N1"}
 _TIP_SIDES = ("left", "right")
@@ -74,12 +76,13 @@ def _is_tactile_tip_sensor_name(sensor_name: str) -> bool:
     return ("tip" in lname) and ("tactile" in lname or "touch" in lname)
 
 
-def _family_for_side(sensor_config: Mapping[str, Any], side: str) -> str:
+def _family_and_cfg_for_side(sensor_config: Mapping[str, Any], side: str) -> tuple[str, Mapping[str, Any]]:
     side = str(side or "").strip().lower()
     if side not in {"left", "right"}:
-        return "IDEAL"
+        return "IDEAL", {}
 
     fallback_family = "IDEAL"
+    fallback_cfg: Mapping[str, Any] = {}
     for sensor_name, cfg in sensor_config.items():
         s_name = str(sensor_name or "")
         if not _is_tactile_tip_sensor_name(s_name):
@@ -87,18 +90,22 @@ def _family_for_side(sensor_config: Mapping[str, Any], side: str) -> str:
         if side not in s_name.lower():
             continue
 
-        if isinstance(cfg, dict):
+        sensor_cfg: Mapping[str, Any]
+        if isinstance(cfg, Mapping):
+            sensor_cfg = cfg
             model_name = str(cfg.get("model", "ideal") or "ideal")
         else:
+            sensor_cfg = {}
             model_name = str(cfg or "ideal")
 
         family = _sensor_family_from_model(model_name)
         if family in _MODELED_FAMILIES:
-            return family
+            return family, sensor_cfg
         if family == "IDEAL":
             fallback_family = "IDEAL"
+            fallback_cfg = sensor_cfg
 
-    return fallback_family
+    return fallback_family, fallback_cfg
 
 
 def _infer_axis_sign(anchor_body: ET.Element) -> int:
@@ -111,101 +118,12 @@ def _infer_axis_sign(anchor_body: ET.Element) -> int:
         return -1
 
 
-def _tip_scalar(axis_sign: int, value: float) -> str:
-    return f"{float(axis_sign) * float(value):.6f}".rstrip("0").rstrip(".")
-
-
 def _parse_fragment(fragment_xml: str) -> list[ET.Element]:
     wrapper = ET.fromstring(f"<wrapper>{fragment_xml}</wrapper>")
     return list(wrapper)
 
 
-def _ideal_tip_fragment(side: str, axis_sign: int) -> str:
-    color = "0.45 0.78 0.92 1" if side == "left" else "0.35 0.78 0.55 1"
-    return f"""\
-<geom name="{side}_tip_shaft_geom" type="cylinder" fromto="0 0 0 0 0 {_tip_scalar(axis_sign, 0.055)}" size="0.0125" rgba="{color}"
-      solref="0.02 1" solimp="0.9 0.95 0.001 0.5 2" friction="1.2 0.2 0.0002" mass="0.070"/>
-<geom name="{side}_tip_cap_geom" type="sphere" pos="0 0 {_tip_scalar(axis_sign, 0.0675)}" size="0.0125" rgba="{color}"
-      solref="0.02 1" solimp="0.9 0.95 0.001 0.5 2" friction="1.2 0.2 0.0002" mass="0.030"/>
-<site name="site_touch_{side}_tip" pos="0 0 {_tip_scalar(axis_sign, 0.0675)}" size="0.0135" type="sphere" rgba="1 1 0 0.9"/>
-"""
-
-
-def _soft_tip_fragment(side: str, family: str, axis_sign: int) -> str:
-    family = str(family or "").upper()
-
-    if family == "N1":
-        young = "2.0e4"
-        damping = "0.06"
-        shaft_rgba = "0.88 0.56 0.30 0.9" if side == "left" else "0.89 0.60 0.36 0.9"
-        cap_rgba = "0.95 0.68 0.40 0.9" if side == "left" else "0.95 0.72 0.45 0.9"
-    elif family == "A2":
-        young = "8.5e3"
-        damping = "0.09"
-        shaft_rgba = "0.28 0.68 0.85 0.86" if side == "left" else "0.32 0.72 0.88 0.86"
-        cap_rgba = "0.38 0.78 0.92 0.86" if side == "left" else "0.42 0.82 0.94 0.86"
-    else:  # P1
-        young = "3.2e4"
-        damping = "0.07"
-        shaft_rgba = "0.76 0.76 0.80 0.9" if side == "left" else "0.70 0.74 0.76 0.9"
-        cap_rgba = "0.86 0.86 0.90 0.9" if side == "left" else "0.80 0.84 0.86 0.9"
-
-    shaft_contype = "2" if side == "left" else "8"
-    cap_contype = "4" if side == "left" else "16"
-    tip_pos = _tip_scalar(axis_sign, 0.0675)
-    shaft_pos = _tip_scalar(axis_sign, 0.0275)
-    cavity_pos = _tip_scalar(axis_sign, 0.0045)
-
-    extra_sites = ""
-    if family == "N1":
-        extra_sites = f"""\
-<site name="{side}_n1_cavity_site" pos="0 0 {cavity_pos}" size="0.0016" rgba="1 0.7 0.2 0.95"/>
-"""
-    elif family == "A2":
-        ring_y = _tip_scalar(axis_sign, 0.0600)
-        extra_sites = f"""\
-<site name="{side}_a2_surface_0" pos="0.004 0 {ring_y}" size="0.0013" rgba="1 0.3 0.3 0.9"/>
-<site name="{side}_a2_surface_1" pos="0 0.004 {ring_y}" size="0.0013" rgba="0.3 1 0.3 0.9"/>
-<site name="{side}_a2_surface_2" pos="-0.004 0 {ring_y}" size="0.0013" rgba="0.3 0.5 1 0.9"/>
-<site name="{side}_a2_surface_3" pos="0 -0.004 {ring_y}" size="0.0013" rgba="1 1 0.3 0.9"/>
-"""
-
-    return f"""\
-<flexcomp
-    name="{side}_{family.lower()}_tip_shaft_soft"
-    type="cylinder"
-    dim="3"
-    dof="trilinear"
-    count="3 3 4"
-    spacing="0.0125 0.0125 0.018333"
-    pos="0 0 {shaft_pos}"
-    mass="0.008"
-    radius="0.0016"
-    rgba="{shaft_rgba}">
-    <contact selfcollide="none" contype="{shaft_contype}" conaffinity="1"/>
-    <elasticity young="{young}" poisson="0.35" damping="{damping}"/>
-    <pin gridrange="0 0 2 2 2 3"/>
-</flexcomp>
-<flexcomp
-    name="{side}_{family.lower()}_tip_cap_soft"
-    type="ellipsoid"
-    dim="3"
-    dof="trilinear"
-    count="3 3 3"
-    spacing="0.0125 0.0125 0.0125"
-    pos="0 0 {tip_pos}"
-    mass="0.004"
-    radius="0.0016"
-    rgba="{cap_rgba}">
-    <contact selfcollide="none" contype="{cap_contype}" conaffinity="1"/>
-    <elasticity young="{young}" poisson="0.35" damping="{damping}"/>
-    <pin gridrange="0 0 2 2 2 2"/>
-</flexcomp>
-<site name="site_touch_{side}_tip" pos="0 0 {tip_pos}" size="0.0135" type="sphere" rgba="1 1 0 0.92"/>
-{extra_sites}"""
-
-
-def _inject_side_tip(anchor_body: ET.Element, side: str, family: str):
+def _inject_side_tip(anchor_body: ET.Element, side: str, family: str, sensor_cfg: Mapping[str, Any] | None = None):
     axis_sign = _infer_axis_sign(anchor_body)
     family = str(family or "IDEAL").upper()
     if family not in _MODELED_FAMILIES:
@@ -214,10 +132,12 @@ def _inject_side_tip(anchor_body: ET.Element, side: str, family: str):
     for child in list(anchor_body):
         anchor_body.remove(child)
 
-    if family == "IDEAL":
-        fragment = _ideal_tip_fragment(side=side, axis_sign=axis_sign)
-    else:
-        fragment = _soft_tip_fragment(side=side, family=family, axis_sign=axis_sign)
+    fragment = render_tip_xml_fragment(
+        side=side,
+        family=family,
+        axis_sign=axis_sign,
+        sensor_model_cfg=sensor_cfg,
+    )
 
     for node in _parse_fragment(fragment):
         anchor_body.append(node)
@@ -257,8 +177,8 @@ def inject_modeled_tip_blocks(root: ET.Element, sensor_config: Mapping[str, Any]
         anchor_body = _find_body_by_name(root, anchor_name)
         if anchor_body is None:
             continue
-        family = _family_for_side(sensor_config, side)
-        _inject_side_tip(anchor_body, side=side, family=family)
+        family, model_cfg = _family_and_cfg_for_side(sensor_config, side)
+        _inject_side_tip(anchor_body, side=side, family=family, sensor_cfg=model_cfg)
         changed = True
 
     if changed:

@@ -29,6 +29,7 @@ from .utils import (
     sensor_measurement_bounds,
     torque_scalar,
 )
+from .tip_xml_library import render_tip_xml_fragment
 
 __all__ = [
     "BaseSensor",
@@ -54,4 +55,5 @@ __all__ = [
     "compute_side_torque_mean",
     "sensor_measurement_bounds",
     "sensor_force_bounds",
+    "render_tip_xml_fragment",
 ]

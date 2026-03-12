@@ -119,6 +119,39 @@ class TestBuildActiveXmlTipInjection(unittest.TestCase):
         right_geom_names = {node.get("name") for node in right_anchor.findall("geom")}
         self.assertIn("right_tip_shaft_geom", right_geom_names)
 
+    def test_injects_tip_xml_param_overrides_from_sensor_config(self):
+        cfg = {
+            "tactile_left_tip": {
+                "model": "N1",
+                "channel": 0,
+                "tip_xml": {
+                    "params": {
+                        "young": "5.5e4",
+                        "damping": "0.11",
+                        "tip_site_size": "0.0200",
+                    }
+                },
+            },
+            "tactile_right_tip": {"model": "ideal", "channel": 0},
+        }
+
+        xml_str = build_active_xml(
+            self.tmpfile.name,
+            active_sensors=["tactile_left_tip", "tactile_right_tip"],
+            sensor_config=cfg,
+        )
+        root = ET.fromstring(xml_str)
+
+        left_anchor = next(b for b in root.iter("body") if b.get("name") == "left_tip_block_anchor")
+        shaft_soft = next(f for f in left_anchor.findall("flexcomp") if f.get("name") == "left_n1_tip_shaft_soft")
+        elasticity = shaft_soft.find("elasticity")
+        self.assertIsNotNone(elasticity)
+        self.assertEqual(elasticity.get("young"), "5.5e4")
+        self.assertEqual(elasticity.get("damping"), "0.11")
+
+        tip_site = next(s for s in left_anchor.findall("site") if s.get("name") == "site_touch_left_tip")
+        self.assertEqual(tip_site.get("size"), "0.0200")
+
 
 _NON_MODULAR_TIP_XML = """\
 <mujoco model="non_modular_tip_test">

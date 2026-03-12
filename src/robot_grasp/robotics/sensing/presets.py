@@ -35,18 +35,36 @@ def sensor_preset_for_model(model_name: str, sensor_name: str = "") -> Dict[str,
             "model": "ideal",
             "channel": 0,
             "processor": "ideal",
+            "tip_xml": {
+                "template_key": "ideal",
+                "params": {},
+            },
         }
     elif model == "P1":
         cfg = {
             "model": model,
             "channel": 0,
             "processor": "passive",
+            "tip_xml": {
+                "template_key": "P1",
+                "params": {
+                    "young": "3.2e4",
+                    "damping": "0.07",
+                },
+            },
         }
     elif model == "N1":
         cfg = {
             "model": model,
             "channel": 0,
             "processor": "analytical",
+            "tip_xml": {
+                "template_key": "N1",
+                "params": {
+                    "young": "2.0e4",
+                    "damping": "0.06",
+                },
+            },
             "analytical": {
                 "stiffness_n_per_m": 3000.0,
                 "voltage_bias_v": 0.0,
@@ -62,6 +80,13 @@ def sensor_preset_for_model(model_name: str, sensor_name: str = "") -> Dict[str,
             "model": model,
             "channel": 0,
             "processor": "surrogate",
+            "tip_xml": {
+                "template_key": "A2",
+                "params": {
+                    "young": "8.5e3",
+                    "damping": "0.09",
+                },
+            },
             "surrogate": {
                 "artifact_path": "data/sensor_models/surrogate/A2_surrogate.npz",
                 "output_dim": 32,
