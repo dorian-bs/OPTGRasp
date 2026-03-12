@@ -6,7 +6,7 @@ import numpy as np
 import mujoco
 
 from robot_grasp.config.xml.builder import build_active_xml
-from robot_grasp.config.simulation.pinch_task import PinchTaskEnv
+from robot_grasp.config.pinch_task import PinchTaskEnv
 from robot_grasp.config.scenarios import (
     default_camera_for_xml,
     infer_gripper_force_sign,

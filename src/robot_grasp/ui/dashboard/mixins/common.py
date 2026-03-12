@@ -1,7 +1,7 @@
 import dearpygui.dearpygui as dpg
 import re
 
-from robot_grasp.config.system.paths import ASSETS_DIR
+from robot_grasp.config.paths import ASSETS_DIR
 
 
 class UICommonMixin:

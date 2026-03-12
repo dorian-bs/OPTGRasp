@@ -4,7 +4,7 @@ import unittest
 
 import numpy as np
 
-from robot_grasp.config.scenarios.registry import (
+from robot_grasp.config.scenarios.catalog import (
     SCENARIO_REGISTRY,
     get_scenario,
     list_scenario_ids,
@@ -13,8 +13,8 @@ from robot_grasp.config.scenarios.registry import (
     scenario_id_to_label,
     scenario_label_to_id,
 )
-from robot_grasp.config.scenarios.player import ScenarioPlayer
-from robot_grasp.config.scenarios.types import RobotBinding, ScenarioDefinition
+from robot_grasp.config.scenarios.models import RobotBinding, ScenarioDefinition
+from robot_grasp.config.scenarios.runtime import ScenarioPlayer
 
 
 class TestScenarioRegistryLookup(unittest.TestCase):

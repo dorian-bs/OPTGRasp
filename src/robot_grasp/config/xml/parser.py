@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Dict, Iterable, Optional
 import xml.etree.ElementTree as ET
 
-from robot_grasp.config.system.paths import ASSETS_DIR
+from robot_grasp.config.paths import ASSETS_DIR
 
 
 def asset_xml_path(xml_rel_path: str) -> Path:

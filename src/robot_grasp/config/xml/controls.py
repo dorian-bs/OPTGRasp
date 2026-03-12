@@ -9,7 +9,7 @@ import mujoco
 
 logger = logging.getLogger(__name__)
 
-from robot_grasp.config.system.paths import ASSETS_DIR
+from robot_grasp.config.paths import ASSETS_DIR
 from robot_grasp.config.xml.parser import parse_xml_root
 
 

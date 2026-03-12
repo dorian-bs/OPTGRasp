@@ -102,18 +102,7 @@ This page is the concise file/class/function reference for the active architectu
 
 - XML asset location and `<custom><numeric>` parsing utilities.
 
-## 6) Design-Space and Optimization
-
-### `design_space/contracts.py`
-
-- `DesignSpaceContract`, `DesignManifest`, and validation helpers.
-- Establishes schema for morphology/sensing search spaces.
-
-### `evaluation/`, `optimization/`, `experiments/`
-
-- Evaluation objective interfaces, optimizer abstractions, and run registry mechanisms.
-
-## 7) Analysis and Outputs
+## 6) Analysis and Outputs
 
 ### `analysis/plotting/sensor_validation.py`
 
@@ -125,7 +114,7 @@ This page is the concise file/class/function reference for the active architectu
 - Sensor datasets: `data/sensor_models/sensor_data/`
 - XML assets: `data/assets/`
 
-## 8) Documentation Ownership
+## 7) Documentation Ownership
 
 - Runtime architecture changes: update `docs/runtime/architecture.md`
 - Control behavior changes: update `docs/control/controllers.md`

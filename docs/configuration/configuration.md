@@ -4,12 +4,12 @@
 
 ## 1) Configuration Sources
 
-- Controller profiles: `src/robot_grasp/config/controller/*.json`
-- Setup recipes: `src/robot_grasp/config/controller/setup_recipes/*.json`
+- Controller profiles: `src/robot_grasp/robotics/control/control_profiles/*.json`
+- Setup recipes: `src/robot_grasp/robotics/control/control_profiles/setup_recipes/*.json`
 - Last-used metadata:
-  - `src/robot_grasp/config/controller/.last_profile.json`
-  - `src/robot_grasp/config/controller/.last_xml.json`
-  - `src/robot_grasp/config/controller/setup_recipes/.last_setup_recipe.json`
+  - `src/robot_grasp/robotics/control/control_profiles/.last_profile.json`
+  - `src/robot_grasp/robotics/control/control_profiles/.last_xml.json`
+  - `src/robot_grasp/robotics/control/control_profiles/setup_recipes/.last_setup_recipe.json`
 
 ## 2) Scenario Configuration
 

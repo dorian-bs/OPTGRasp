@@ -28,3 +28,6 @@ class RobotBinding:
 
     binding_id: str
     channel_to_index: Dict[str, int]
+
+
+__all__ = ["ScenarioDefinition", "RobotBinding"]

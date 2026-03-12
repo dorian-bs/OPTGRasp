@@ -12,7 +12,7 @@ from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import PolynomialFeatures
 
 from robot_grasp.plotting.sensor_validation import plot_regression_comparison
-from robot_grasp.config.system.paths import ASSETS_DIR, DATA_DIR, PLOTS_DIR
+from robot_grasp.config.paths import ASSETS_DIR, DATA_DIR, PLOTS_DIR
 from robot_grasp.robotics.sensing.models import IdealSensor
 
 

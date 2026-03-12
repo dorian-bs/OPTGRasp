@@ -1,4 +1,4 @@
-from .system import (
+from .paths import (
     ASSETS_DIR,
     CONTROLLER_CONFIG_DIR,
     DATA_DIR,

@@ -5,7 +5,7 @@ import tempfile
 import unittest
 import xml.etree.ElementTree as ET
 
-from robot_grasp.config.simulation.pinch_task import (
+from robot_grasp.config.pinch_task import (
   _detect_soft_touch_sensor_names,
   _prepare_xml_string_for_loading,
 )

@@ -6,7 +6,7 @@ import xml.etree.ElementTree as ET
 import mujoco
 import numpy as np
 
-from robot_grasp.config.system.paths import DATA_DIR
+from robot_grasp.config.paths import DATA_DIR
 from robot_grasp.robotics.sensing.factory import build_sensor_processor
 
 

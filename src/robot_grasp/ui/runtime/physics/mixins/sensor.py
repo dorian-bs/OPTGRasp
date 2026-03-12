@@ -3,7 +3,7 @@
 import numpy as np
 import mujoco
 
-from robot_grasp.config.system.paths import DATA_DIR
+from robot_grasp.config.paths import DATA_DIR
 from robot_grasp.robotics.sensing.utils import (
     available_sensor_names_from_xml,
     obs_scalar,

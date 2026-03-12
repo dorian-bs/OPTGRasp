@@ -2,7 +2,7 @@ import unittest
 from types import SimpleNamespace
 from unittest import mock
 
-from robot_grasp.config.system.paths import DATA_DIR
+from robot_grasp.config.paths import DATA_DIR
 from robot_grasp.robotics.sensing.presets import (
     auto_sensor_overrides_for_xml,
     recommended_model_for_sensor,

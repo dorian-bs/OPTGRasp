@@ -1,4 +1,4 @@
-"""Scenario registry and lookup helpers for benchmark playback."""
+"""Scenario catalog, lookup helpers, and XML-driven runtime defaults."""
 
 from __future__ import annotations
 
@@ -6,7 +6,11 @@ from typing import Dict, List
 
 import numpy as np
 
-from robot_grasp.config.scenarios.types import ScenarioDefinition
+from robot_grasp.robotics.robots.profiles import (
+    default_camera_for_xml as profile_default_camera_for_xml,
+    default_scenario_for_xml as profile_default_scenario_for_xml,
+)
+from robot_grasp.config.scenarios.models import ScenarioDefinition
 
 
 _CHANNELS_5D = ("lift", "left_j1", "left_j2", "right_j1", "right_j2")
@@ -210,3 +214,28 @@ def scenario_label_to_id(label: str) -> str:
     """Map UI label back to scenario id with fallback."""
 
     return SCENARIO_LABEL_TO_ID.get(str(label), "manual_hold")
+
+
+def default_scenario_for_xml(xml_rel_path: str) -> str:
+    """Return default scenario id for a given XML path."""
+
+    return profile_default_scenario_for_xml(xml_rel_path)
+
+
+def default_camera_for_xml(xml_rel_path: str) -> Dict[str, object]:
+    """Return default camera configuration for a given XML path."""
+
+    return profile_default_camera_for_xml(xml_rel_path)
+
+
+__all__ = [
+    "SCENARIO_REGISTRY",
+    "resolve_scenario_id",
+    "get_scenario",
+    "list_scenario_ids",
+    "list_scenario_labels",
+    "scenario_id_to_label",
+    "scenario_label_to_id",
+    "default_scenario_for_xml",
+    "default_camera_for_xml",
+]

@@ -8,7 +8,6 @@ This roadmap tracks implementation priorities for morphology-sensor co-design in
 
 - Runtime architecture uses executable entrypoint scripts under `run` with reusable logic in `src/robot_grasp/*`.
 - Core UI/control/sensor workflows are stable and covered by focused tests.
-- Design-space contract primitives exist in `design_space/contracts.py`.
 
 ## 2) Primary Objective
 

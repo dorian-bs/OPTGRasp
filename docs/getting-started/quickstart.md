@@ -51,8 +51,8 @@ python -m pytest src/tests/test_shared_state_controller_io.py src/tests/test_rob
 - Assets/XML: `data/assets/`
 - Sensor datasets: `data/sensor_models/sensor_data/`
 - Plot outputs: `data/plots/`
-- Controller configs: `src/robot_grasp/config/controller/`
-- Setup recipes: `src/robot_grasp/config/controller/setup_recipes/`
+- Controller configs: `src/robot_grasp/robotics/control/control_profiles/`
+- Setup recipes: `src/robot_grasp/robotics/control/control_profiles/setup_recipes/`
 
 ## 6) Runtime Anchors
 

@@ -15,7 +15,7 @@ import time
 import threading
 import numpy as np
 
-from robot_grasp.config.system.paths import ASSETS_DIR
+from robot_grasp.config.paths import ASSETS_DIR
 from robot_grasp.robotics.control.pid import PIDController
 from robot_grasp.robotics.control.mpc import RobustGraspMPC
 from robot_grasp.config.scenarios import (

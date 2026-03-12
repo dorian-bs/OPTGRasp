@@ -8,7 +8,7 @@ import scipy.io as sio
 from mujoco import viewer
 
 from robot_grasp.plotting.sensor_validation import plot_empirical_validation
-from robot_grasp.config.system.paths import ASSETS_DIR, DATA_DIR, PLOTS_DIR
+from robot_grasp.config.paths import ASSETS_DIR, DATA_DIR, PLOTS_DIR
 from robot_grasp.robotics.sensing.models import IdealSensor
 
 
