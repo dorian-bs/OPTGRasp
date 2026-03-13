@@ -7,10 +7,14 @@ complex builder.
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any, Mapping
+
+from robot_grasp.config.paths import ASSETS_DIR
 
 
 _MODELED_FAMILIES = {"P1", "N1", "A2"}
+_DEFAULT_TIP_MESH_FILE = str((Path(ASSETS_DIR) / "mesh" / "fingeritp.obj").resolve())
 
 
 _IDEAL_TEMPLATE = """\
@@ -28,10 +32,14 @@ _P1_TEMPLATE = """\
 <flexcomp
     name="{side}_p1_tip_soft"
     type="{tip_shape}"
-    dim="3"
-    dof="trilinear"
+    dim="{tip_dim}"
+    dof="{tip_dof}"
     count="{tip_count}"
     spacing="{tip_spacing}"
+    file="{tip_mesh_file}"
+    scale="{tip_mesh_scale}"
+    euler="{tip_euler}"
+    origin="{tip_origin}"
     pos="0 0 {tip_center_z}"
     mass="{tip_soft_mass}"
     radius="{tip_radius}"
@@ -50,10 +58,14 @@ _N1_TEMPLATE = """\
 <flexcomp
     name="{side}_n1_tip_soft"
     type="{tip_shape}"
-    dim="3"
-    dof="trilinear"
+    dim="{tip_dim}"
+    dof="{tip_dof}"
     count="{tip_count}"
     spacing="{tip_spacing}"
+    file="{tip_mesh_file}"
+    scale="{tip_mesh_scale}"
+    euler="{tip_euler}"
+    origin="{tip_origin}"
     pos="0 0 {tip_center_z}"
     mass="{tip_soft_mass}"
     radius="{tip_radius}"
@@ -73,10 +85,14 @@ _A2_TEMPLATE = """\
 <flexcomp
     name="{side}_a2_tip_soft"
     type="{tip_shape}"
-    dim="3"
-    dof="trilinear"
+    dim="{tip_dim}"
+    dof="{tip_dof}"
     count="{tip_count}"
     spacing="{tip_spacing}"
+    file="{tip_mesh_file}"
+    scale="{tip_mesh_scale}"
+    euler="{tip_euler}"
+    origin="{tip_origin}"
     pos="0 0 {tip_center_z}"
     mass="{tip_soft_mass}"
     radius="{tip_radius}"
@@ -142,8 +158,8 @@ def _default_params(side: str, family: str, axis_sign: int) -> dict[str, Any]:
         "family": family,
         "shaft_end_z": _fmt_signed(axis_sign, 0.055),
         "cap_center_z": _fmt_signed(axis_sign, 0.055),
-        "touch_site_z": _fmt_signed(axis_sign, 0.070),
-        "tip_center_z": _fmt_signed(axis_sign, 0.0475),
+        "touch_site_z": _fmt_signed(axis_sign, 0.055),
+        "tip_center_z": _fmt_signed(axis_sign, 0.032),
         "distal_link_end_z": _fmt_signed(axis_sign, 0.0275),
         "cavity_pos_z": _fmt_signed(axis_sign, 0.0045),
         "ring_z": _fmt_signed(axis_sign, 0.0600),
@@ -156,11 +172,17 @@ def _default_params(side: str, family: str, axis_sign: int) -> dict[str, Any]:
         "shaft_mass": "0.070",
         "cap_mass": "0.030",
         "distal_link_mass": "0.018",
-        "tip_shape": "cylinder",
+        "tip_shape": "mesh",
+        "tip_dof": "trilinear",
+        "tip_dim": "3",
+        "tip_mesh_file": _DEFAULT_TIP_MESH_FILE,
+        "tip_mesh_scale": "0.01 0.01 0.01",
+        "tip_euler": "180 0 0" if axis_sign < 0 else "0 0 0",
+        "tip_origin": "0 0 1.875",
         "tip_count": "6 6 12",
         "tip_spacing": "0.005 0.005 0.0035",
         "tip_soft_mass": "0.012",
-        "tip_radius": "0.001",
+        "tip_radius": "0.00",
     }
 
     contact_params: dict[str, Any] = {
@@ -172,7 +194,7 @@ def _default_params(side: str, family: str, axis_sign: int) -> dict[str, Any]:
 
     sensing_params: dict[str, Any] = {
         "touch_site_rgba": "1 1 0 0.25",
-        "tip_site_size": "0.01",
+        "tip_site_size": "0.012",
         "n1_cavity_site_size": "0.0016",
         "n1_cavity_site_rgba": "1 0.7 0.2 0.95",
         "a2_surface_x": "0.004",

@@ -125,7 +125,7 @@ def _detect_soft_touch_sensor_names(xml_string):
 class PinchTaskEnv:
     """Environment wrapper used by runtime and validation workflows."""
 
-    def __init__(self, xml_string, sensor_config, xml_path=None, sensor_saturation_limits_enabled=True, load_from_path=False):
+    def __init__(self, xml_string, sensor_config, xml_path=None, sensor_saturation_limits_enabled=True, load_from_path=False, ideal_force_clip_n=200.0):
         """
         sensor_config is a dictionary
         Example: {"tactile_left_tip": "N1", "tactile_right_tip": "G1", "torque_left_j1": "ideal"}
@@ -150,8 +150,14 @@ class PinchTaskEnv:
         self._default_sensor_context = {}
         self._sensor_ids = {}
         self._sensor_site_ids = {}
+        self._sensor_site_body_ids = {}
         self._soft_touch_sensor_names = _detect_soft_touch_sensor_names(xml_for_metadata)
         self.sensor_saturation_limits_enabled = bool(sensor_saturation_limits_enabled)
+        try:
+            clip_n = float(ideal_force_clip_n)
+            self._ideal_force_clip_n = clip_n if clip_n > 0.0 else None
+        except (TypeError, ValueError):
+            self._ideal_force_clip_n = None
 
         for s_name, config_val in sensor_config.items():
             processor, normalized_cfg, default_ctx = build_sensor_processor(
@@ -199,11 +205,13 @@ class PinchTaskEnv:
     def _refresh_sensor_metadata(self):
         self._sensor_ids = {}
         self._sensor_site_ids = {}
+        self._sensor_site_body_ids = {}
         for name in self.active_sensors:
             sensor_id = mujoco.mj_name2id(self.model, mujoco.mjtObj.mjOBJ_SENSOR, str(name))
             self._sensor_ids[name] = int(sensor_id)
             if sensor_id < 0:
                 self._sensor_site_ids[name] = -1
+                self._sensor_site_body_ids[name] = -1
                 continue
 
             try:
@@ -211,18 +219,69 @@ class PinchTaskEnv:
                 obj_id = int(self.model.sensor_objid[sensor_id])
             except (TypeError, ValueError, IndexError):
                 self._sensor_site_ids[name] = -1
+                self._sensor_site_body_ids[name] = -1
                 continue
 
             if obj_type == int(mujoco.mjtObj.mjOBJ_SITE) and obj_id >= 0:
                 self._sensor_site_ids[name] = obj_id
+                try:
+                    self._sensor_site_body_ids[name] = int(self.model.site_bodyid[obj_id])
+                except (TypeError, ValueError, IndexError, AttributeError):
+                    self._sensor_site_body_ids[name] = -1
             else:
                 self._sensor_site_ids[name] = -1
+                self._sensor_site_body_ids[name] = -1
 
-    def _nearest_contact_for_site(self, site_id: int):
+    def _body_is_descendant(self, body_id: int, ancestor_id: int) -> bool:
+        if body_id < 0 or ancestor_id < 0:
+            return False
+
+        current = int(body_id)
+        while current >= 0:
+            if current == int(ancestor_id):
+                return True
+            try:
+                parent = int(self.model.body_parentid[current])
+            except (TypeError, ValueError, IndexError, AttributeError):
+                return False
+            if parent == current:
+                break
+            current = parent
+        return False
+
+    def _contact_touches_site_branch(self, contact_idx: int, site_body_id: int) -> bool:
+        if site_body_id < 0:
+            return True
+
+        try:
+            contact = self.data.contact[int(contact_idx)]
+            geom1 = int(contact.geom1)
+            geom2 = int(contact.geom2)
+        except (TypeError, ValueError, IndexError, AttributeError):
+            return False
+
+        # Flex-generated contacts can expose sentinel geom ids; keep them eligible.
+        if geom1 < 0 or geom2 < 0:
+            return True
+
+        try:
+            body1 = int(self.model.geom_bodyid[geom1])
+            body2 = int(self.model.geom_bodyid[geom2])
+        except (TypeError, ValueError, IndexError, AttributeError):
+            return True
+
+        if body1 < 0 or body2 < 0:
+            return True
+
+        return self._body_is_descendant(body1, site_body_id) or self._body_is_descendant(body2, site_body_id)
+
+    def _nearest_contact_for_site(self, sensor_name: str, site_id: int):
         if site_id < 0:
             return None
         if int(getattr(self.data, "ncon", 0)) <= 0:
             return None
+
+        site_body_id = int(self._sensor_site_body_ids.get(str(sensor_name), -1))
 
         site_pos = np.asarray(self.data.site_xpos[site_id], dtype=np.float64).reshape(3)
         best_idx = -1
@@ -230,6 +289,8 @@ class PinchTaskEnv:
         best_pos = None
 
         for idx in range(int(self.data.ncon)):
+            if not self._contact_touches_site_branch(idx, site_body_id):
+                continue
             contact = self.data.contact[idx]
             cpos = np.asarray(contact.pos[:3], dtype=np.float64).reshape(3)
             dist = float(np.linalg.norm(cpos - site_pos))
@@ -244,10 +305,38 @@ class PinchTaskEnv:
             return None
         return best_idx, site_pos, best_pos
 
+    def _aggregate_contact_normal_force(self, sensor_name: str):
+        site_body_id = int(self._sensor_site_body_ids.get(str(sensor_name), -1))
+        total_normal_force = 0.0
+        contact_count = 0
+
+        for idx in range(int(getattr(self.data, "ncon", 0))):
+            if not self._contact_touches_site_branch(idx, site_body_id):
+                continue
+
+            wrench = np.zeros(6, dtype=np.float64)
+            try:
+                mujoco.mj_contactForce(self.model, self.data, int(idx), wrench)
+            except (TypeError, ValueError):
+                continue
+
+            total_normal_force += float(max(0.0, wrench[0]))
+            contact_count += 1
+
+        return float(total_normal_force), int(contact_count)
+
+    def _clip_modeled_force(self, force_n: float) -> float:
+        force = max(0.0, float(force_n))
+        if self._ideal_force_clip_n is None:
+            return force
+        return float(min(force, float(self._ideal_force_clip_n)))
+
     @staticmethod
     def _zero_modeled_contact_context() -> dict:
         return {
             "contact_normal_force": 0.0,
+            "contact_normal_force_sum": 0.0,
+            "contact_count": 0,
             "effective_contact_force_n": 0.0,
             "compression_depth_m": 0.0,
         }
@@ -262,7 +351,7 @@ class PinchTaskEnv:
             raw_force = 0.0
 
         site_id = int(self._sensor_site_ids.get(sensor_name, -1))
-        nearest = self._nearest_contact_for_site(site_id)
+        nearest = self._nearest_contact_for_site(sensor_name, site_id)
         if nearest is None:
             if is_modeled_soft:
                 return self._zero_modeled_contact_context()
@@ -291,16 +380,26 @@ class PinchTaskEnv:
             wrench[:] = 0.0
 
         normal_force = float(max(0.0, wrench[0]))
-        has_active_contact = (penetration_depth_m > 0.0) or (normal_force > 0.0)
+        summed_normal_force, contact_count = self._aggregate_contact_normal_force(sensor_name)
+        if summed_normal_force <= 0.0 and normal_force > 0.0:
+            summed_normal_force = normal_force
+
+        has_active_contact = (penetration_depth_m > 0.0) or (summed_normal_force > 0.0)
         if is_modeled_soft:
-            # Prefer physically-derived contact normal when available.
-            # Raw touch can be biased by site geometry and should be fallback-only.
-            if not has_active_contact:
-                effective_force = 0.0
-            elif normal_force > 0.0:
-                effective_force = float(normal_force)
-            else:
+            # Correct raw-touch under-reporting by promoting branch-aggregated
+            # contact force when it is significantly higher than raw scalar.
+            if raw_force > 0.0 and summed_normal_force > 0.0:
+                if summed_normal_force > ((2.0 * raw_force) + 0.05):
+                    effective_force = float(summed_normal_force)
+                else:
+                    effective_force = float(raw_force)
+            elif raw_force > 0.0:
                 effective_force = float(raw_force)
+            elif has_active_contact and summed_normal_force > 0.0:
+                effective_force = float(summed_normal_force)
+            else:
+                effective_force = 0.0
+            effective_force = self._clip_modeled_force(effective_force)
         else:
             effective_force = normal_force
 
@@ -312,6 +411,8 @@ class PinchTaskEnv:
         return {
             "contact_xy": [float(local_xy[0]), float(local_xy[1])],
             "contact_normal_force": normal_force,
+            "contact_normal_force_sum": float(summed_normal_force),
+            "contact_count": int(contact_count),
             "contact_tangent_force_xy": [float(wrench[1]), float(wrench[2])],
             "contact_distance_m": float(np.linalg.norm(contact_pos - site_pos)),
             "compression_depth_m": float(penetration_depth_m),

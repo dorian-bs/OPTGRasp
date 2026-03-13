@@ -155,7 +155,8 @@ class TestPinchTaskXmlPathResolution(unittest.TestCase):
         )
         env._is_modeled_soft_touch_sensor = lambda sensor_name: str(sensor_name) == "tactile_left_tip"
         env._is_n1_soft_touch_sensor = lambda sensor_name: str(sensor_name) == "tactile_left_tip"
-        env._nearest_contact_for_site = lambda site_id: None
+        env._nearest_contact_for_site = lambda sensor_name, site_id: None
+        env._aggregate_contact_normal_force = lambda sensor_name: (0.0, 0)
 
         ctx = env._build_contact_context("tactile_left_tip", raw_scalar=2.5)
 
@@ -164,7 +165,7 @@ class TestPinchTaskXmlPathResolution(unittest.TestCase):
         self.assertAlmostEqual(float(ctx.get("effective_contact_force_n", -1.0)), 0.0, places=8)
         self.assertAlmostEqual(float(ctx.get("compression_depth_m", -1.0)), 0.0, places=8)
 
-    def test_modeled_effective_force_prefers_contact_normal_over_raw_touch(self):
+    def test_modeled_effective_force_prefers_raw_touch_over_single_contact_normal(self):
         xml_in = """\
 <mujoco model="ideal_force_priority_test">
   <worldbody>
@@ -185,11 +186,12 @@ class TestPinchTaskXmlPathResolution(unittest.TestCase):
         )
         env._is_modeled_soft_touch_sensor = lambda sensor_name: str(sensor_name) == "tactile_left_tip"
         env._is_n1_soft_touch_sensor = lambda sensor_name: str(sensor_name) == "tactile_left_tip"
-        env._nearest_contact_for_site = lambda site_id: (
+        env._nearest_contact_for_site = lambda sensor_name, site_id: (
             0,
             np.asarray(env.data.site_xpos[int(site_id)], dtype=np.float64).reshape(3),
             np.asarray(env.data.site_xpos[int(site_id)], dtype=np.float64).reshape(3),
         )
+        env._aggregate_contact_normal_force = lambda sensor_name: (1.4, 1)
 
         with mock.patch("robot_grasp.config.pinch_task.mujoco.mj_contactForce") as mock_force:
             def _fill_wrench(_model, _data, _contact_idx, wrench):
@@ -201,7 +203,90 @@ class TestPinchTaskXmlPathResolution(unittest.TestCase):
 
         self.assertIsInstance(ctx, dict)
         self.assertAlmostEqual(float(ctx.get("contact_normal_force", -1.0)), 1.4, places=8)
-        self.assertAlmostEqual(float(ctx.get("effective_contact_force_n", -1.0)), 1.4, places=8)
+        self.assertAlmostEqual(float(ctx.get("contact_normal_force_sum", -1.0)), 1.4, places=8)
+        self.assertAlmostEqual(float(ctx.get("effective_contact_force_n", -1.0)), 15.0, places=8)
+
+    def test_modeled_effective_force_promotes_contact_sum_when_raw_under_reports(self):
+        xml_in = """\
+<mujoco model="ideal_force_underreport_test">
+  <worldbody>
+    <body name="finger">
+      <geom name="pad" type="box" size="0.01 0.01 0.01" pos="0 0 0.01"/>
+      <site name="site_touch_left_tip" pos="0 0 0.02" size="0.003" type="sphere"/>
+    </body>
+  </worldbody>
+  <sensor>
+    <touch name="tactile_left_tip" site="site_touch_left_tip"/>
+  </sensor>
+</mujoco>
+"""
+        env = PinchTaskEnv(
+            xml_in,
+            sensor_config={"tactile_left_tip": {"model": "N1", "channel": 0}},
+            load_from_path=False,
+        )
+        env._is_modeled_soft_touch_sensor = lambda sensor_name: str(sensor_name) == "tactile_left_tip"
+        env._is_n1_soft_touch_sensor = lambda sensor_name: str(sensor_name) == "tactile_left_tip"
+        env._nearest_contact_for_site = lambda sensor_name, site_id: (
+            0,
+            np.asarray(env.data.site_xpos[int(site_id)], dtype=np.float64).reshape(3),
+            np.asarray(env.data.site_xpos[int(site_id)], dtype=np.float64).reshape(3),
+        )
+        env._aggregate_contact_normal_force = lambda sensor_name: (1.2, 3)
+
+        with mock.patch("robot_grasp.config.pinch_task.mujoco.mj_contactForce") as mock_force:
+            def _fill_wrench(_model, _data, _contact_idx, wrench):
+                wrench[:] = 0.0
+                wrench[0] = 0.2
+
+            mock_force.side_effect = _fill_wrench
+            ctx = env._build_contact_context("tactile_left_tip", raw_scalar=0.03)
+
+        self.assertIsInstance(ctx, dict)
+        self.assertAlmostEqual(float(ctx.get("contact_normal_force", -1.0)), 0.2, places=8)
+        self.assertAlmostEqual(float(ctx.get("contact_normal_force_sum", -1.0)), 1.2, places=8)
+        self.assertAlmostEqual(float(ctx.get("effective_contact_force_n", -1.0)), 1.2, places=8)
+        self.assertEqual(int(ctx.get("contact_count", -1)), 3)
+
+    def test_modeled_effective_force_is_clipped_to_stability_cap(self):
+        xml_in = """\
+<mujoco model="ideal_force_clip_test">
+  <worldbody>
+    <body name="finger">
+      <geom name="pad" type="box" size="0.01 0.01 0.01" pos="0 0 0.01"/>
+      <site name="site_touch_left_tip" pos="0 0 0.02" size="0.003" type="sphere"/>
+    </body>
+  </worldbody>
+  <sensor>
+    <touch name="tactile_left_tip" site="site_touch_left_tip"/>
+  </sensor>
+</mujoco>
+"""
+        env = PinchTaskEnv(
+            xml_in,
+            sensor_config={"tactile_left_tip": {"model": "N1", "channel": 0}},
+            load_from_path=False,
+            ideal_force_clip_n=200.0,
+        )
+        env._is_modeled_soft_touch_sensor = lambda sensor_name: str(sensor_name) == "tactile_left_tip"
+        env._is_n1_soft_touch_sensor = lambda sensor_name: str(sensor_name) == "tactile_left_tip"
+        env._nearest_contact_for_site = lambda sensor_name, site_id: (
+            0,
+            np.asarray(env.data.site_xpos[int(site_id)], dtype=np.float64).reshape(3),
+            np.asarray(env.data.site_xpos[int(site_id)], dtype=np.float64).reshape(3),
+        )
+        env._aggregate_contact_normal_force = lambda sensor_name: (350.0, 4)
+
+        with mock.patch("robot_grasp.config.pinch_task.mujoco.mj_contactForce") as mock_force:
+            def _fill_wrench(_model, _data, _contact_idx, wrench):
+                wrench[:] = 0.0
+                wrench[0] = 20.0
+
+            mock_force.side_effect = _fill_wrench
+            ctx = env._build_contact_context("tactile_left_tip", raw_scalar=0.02)
+
+        self.assertIsInstance(ctx, dict)
+        self.assertAlmostEqual(float(ctx.get("effective_contact_force_n", -1.0)), 200.0, places=8)
 
 
 if __name__ == "__main__":

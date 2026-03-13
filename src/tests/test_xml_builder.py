@@ -171,9 +171,12 @@ class TestBuildActiveXmlTipInjection(unittest.TestCase):
 
         self.assertEqual(distal_geom.get("type"), "cylinder")
         self.assertEqual(distal_geom.get("size"), "0.0125")
+        self.assertEqual(tip_soft.get("dof"), "trilinear")
+        self.assertEqual(tip_soft.get("dim"), "2")
+        self.assertEqual(tip_soft.get("euler"), "180 0 0")
         self.assertEqual(tip_soft.find("pin").get("id"), "1 3 5 7")
         self.assertEqual(tip_soft.get("pos"), "0 0 -0.0475")
-        self.assertEqual(tip_site.get("pos"), "0 0 -0.1")
+        self.assertEqual(tip_site.get("pos"), "0 0 -0.07")
 
     def test_positive_axis_uses_proximal_pin_layers(self):
         xml_positive = _MODULAR_TIP_XML.replace("-0.055", "0.055").replace("-0.0675", "0.0675")
@@ -197,6 +200,7 @@ class TestBuildActiveXmlTipInjection(unittest.TestCase):
             tip_soft = next(f for f in left_anchor.findall("flexcomp") if f.get("name") == "left_n1_tip_soft")
 
             self.assertEqual(tip_soft.find("pin").get("id"), "0 2 4 6")
+            self.assertEqual(tip_soft.get("euler"), "0 0 0")
         finally:
             os.unlink(xml_path)
 
