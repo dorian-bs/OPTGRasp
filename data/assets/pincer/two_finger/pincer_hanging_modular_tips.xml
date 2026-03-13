@@ -1,6 +1,7 @@
 <mujoco model="hanging_reversed_pincer_modular_tips">
     <compiler angle="degree" autolimits="true"/>
-    <option gravity="0 0 -9.81" timestep="0.002" integrator="implicitfast"/>
+    <option gravity="0 0 -9.81" timestep="0.002" cone="elliptic" impratio="10" integrator="implicitfast" iterations="100" tolerance="1e-8"/>
+    <size memory="20M"/>
 
     <custom>
         <numeric name="gripper_force_sign" data="-1"/>

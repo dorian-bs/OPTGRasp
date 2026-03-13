@@ -38,7 +38,7 @@ _P1_TEMPLATE = """\
     rgba="{tip_rgba}">
     <contact selfcollide="none" contype="{tip_contype}" conaffinity="{conaffinity}"/>
     <elasticity young="{young}" poisson="{poisson}" damping="{damping}"/>
-    <pin gridrange="{tip_pin_gridrange}"/>
+    <pin id="{shaft_pin_id}"/>
 </flexcomp>
 <site name="site_touch_{side}_tip" pos="0 0 {touch_site_z}" size="{tip_site_size}" type="sphere" rgba="{touch_site_rgba}"/>
 """
@@ -60,7 +60,7 @@ _N1_TEMPLATE = """\
     rgba="{tip_rgba}">
     <contact selfcollide="none" contype="{tip_contype}" conaffinity="{conaffinity}"/>
     <elasticity young="{young}" poisson="{poisson}" damping="{damping}"/>
-    <pin gridrange="{tip_pin_gridrange}"/>
+    <pin id="{shaft_pin_id}"/>
 </flexcomp>
 <site name="site_touch_{side}_tip" pos="0 0 {touch_site_z}" size="{tip_site_size}" type="sphere" rgba="{touch_site_rgba}"/>
 <site name="{side}_n1_cavity_site" pos="0 0 {cavity_pos_z}" size="{n1_cavity_site_size}" rgba="{n1_cavity_site_rgba}"/>
@@ -83,7 +83,7 @@ _A2_TEMPLATE = """\
     rgba="{tip_rgba}">
     <contact selfcollide="none" contype="{tip_contype}" conaffinity="{conaffinity}"/>
     <elasticity young="{young}" poisson="{poisson}" damping="{damping}"/>
-    <pin gridrange="{tip_pin_gridrange}"/>
+    <pin id="{shaft_pin_id}"/>
 </flexcomp>
 <site name="site_touch_{side}_tip" pos="0 0 {touch_site_z}" size="{tip_site_size}" type="sphere" rgba="{touch_site_rgba}"/>
 <site name="{side}_a2_surface_0" pos="{a2_surface_x} 0 {ring_z}" size="{a2_surface_site_size}" rgba="{a2_surface_0_rgba}"/>
@@ -136,46 +136,43 @@ def _default_params(side: str, family: str, axis_sign: int) -> dict[str, Any]:
     if side not in {"left", "right"}:
         side = "left"
 
-    params: dict[str, Any] = {
+    # Group defaults by tuning concern so trial runs can focus on one block.
+    axis_params: dict[str, Any] = {
         "side": side,
         "family": family,
         "shaft_end_z": _fmt_signed(axis_sign, 0.055),
-        "tip_z": _fmt_signed(axis_sign, 0.0675),
         "cap_center_z": _fmt_signed(axis_sign, 0.055),
-        "touch_site_z": _fmt_signed(axis_sign, 0.0600),
+        "touch_site_z": _fmt_signed(axis_sign, 0.070),
         "tip_center_z": _fmt_signed(axis_sign, 0.0475),
-        "tip_pos_z": _fmt_signed(axis_sign, 0.03125),
         "distal_link_end_z": _fmt_signed(axis_sign, 0.0275),
-        "shaft_pos_z": _fmt_signed(axis_sign, 0.0275),
         "cavity_pos_z": _fmt_signed(axis_sign, 0.0045),
         "ring_z": _fmt_signed(axis_sign, 0.0600),
+        "shaft_pin_id": "1 3 5 7" if axis_sign < 0 else "0 2 4 6",
+    }
+
+    geom_params: dict[str, Any] = {
         "shaft_radius": "0.0125",
         "cap_radius": "0.0125",
         "shaft_mass": "0.070",
         "cap_mass": "0.030",
         "distal_link_mass": "0.018",
+        "tip_shape": "cylinder",
+        "tip_count": "6 6 12",
+        "tip_spacing": "0.005 0.005 0.0035",
+        "tip_soft_mass": "0.012",
+        "tip_radius": "0.001",
+    }
+
+    contact_params: dict[str, Any] = {
         "solref": "0.02 1",
         "solimp": "0.9 0.95 0.001 0.5 2",
         "friction": "1.2 0.2 0.0002",
-        "touch_site_rgba": "1 1 0 0.25",
-        "tip_site_size": "0.003",
-        "tip_shape": "cylinder",
-        "tip_count": "6 6 7",
-        "tip_spacing": "0.005 0.005 0.0066667",
-        "tip_soft_mass": "0.012",
-        "tip_radius": "0.0016",
-        "shaft_count": "5 5 5",
-        "shaft_spacing": "0.00625 0.00625 0.01375",
-        "cap_count": "3 3 3",
-        "cap_spacing": "0.0125 0.0125 0.0125",
-        "shaft_soft_mass": "0.008",
-        "cap_soft_mass": "0.004",
-        "flex_radius": "0.0016",
-        "poisson": "0.35",
         "conaffinity": "1",
-        "tip_pin_gridrange": "0 0 0 5 5 1",
-        "shaft_pin_gridrange": "0 0 3 4 4 4" if axis_sign < 0 else "0 0 0 4 4 1",
-        "cap_pin_gridrange": "0 0 1 2 2 1",
+    }
+
+    sensing_params: dict[str, Any] = {
+        "touch_site_rgba": "1 1 0 0.25",
+        "tip_site_size": "0.01",
         "n1_cavity_site_size": "0.0016",
         "n1_cavity_site_rgba": "1 0.7 0.2 0.95",
         "a2_surface_x": "0.004",
@@ -186,16 +183,24 @@ def _default_params(side: str, family: str, axis_sign: int) -> dict[str, Any]:
         "a2_surface_3_rgba": "1 1 0.3 0.9",
     }
 
+    material_params: dict[str, Any] = {
+        "poisson": "0.35",
+    }
+
+    params: dict[str, Any] = {
+        **axis_params,
+        **geom_params,
+        **contact_params,
+        **sensing_params,
+        **material_params,
+    }
+
     if side == "left":
         params["tip_contype"] = "2"
-        params["shaft_contype"] = "2"
-        params["cap_contype"] = "4"
         ideal_shaft_rgba = "0.45 0.78 0.92 1"
         ideal_cap_rgba = "0.45 0.78 0.92 1"
     else:
         params["tip_contype"] = "8"
-        params["shaft_contype"] = "8"
-        params["cap_contype"] = "16"
         ideal_shaft_rgba = "0.35 0.78 0.55 1"
         ideal_cap_rgba = "0.35 0.78 0.55 1"
 
@@ -204,7 +209,7 @@ def _default_params(side: str, family: str, axis_sign: int) -> dict[str, Any]:
     params["tip_rgba"] = ideal_cap_rgba
 
     if family == "N1":
-        params["young"] = "1.5e4"
+        params["young"] = "5e4"
         params["damping"] = "0.08"
         if side == "left":
             params["shaft_rgba"] = "0.88 0.56 0.30 0.9"

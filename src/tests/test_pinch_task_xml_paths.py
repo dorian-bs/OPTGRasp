@@ -4,6 +4,9 @@ from pathlib import Path
 import tempfile
 import unittest
 import xml.etree.ElementTree as ET
+from unittest import mock
+
+import numpy as np
 
 from robot_grasp.config.pinch_task import (
   PinchTaskEnv,
@@ -130,6 +133,75 @@ class TestPinchTaskXmlPathResolution(unittest.TestCase):
         self.assertIsInstance(ideal_map, dict)
         self.assertIn("tactile_left_tip", ideal_map)
         self.assertAlmostEqual(float(ideal_map["tactile_left_tip"]), 1.9, places=6)
+
+    def test_modeled_contact_context_is_zero_without_near_contact(self):
+        xml_in = """\
+<mujoco model="idle_touch_guard_test">
+  <worldbody>
+    <body name="finger">
+      <geom name="pad" type="box" size="0.01 0.01 0.01" pos="0 0 0.01"/>
+      <site name="site_touch_left_tip" pos="0 0 0.02" size="0.003" type="sphere"/>
+    </body>
+  </worldbody>
+  <sensor>
+    <touch name="tactile_left_tip" site="site_touch_left_tip"/>
+  </sensor>
+</mujoco>
+"""
+        env = PinchTaskEnv(
+            xml_in,
+            sensor_config={"tactile_left_tip": {"model": "N1", "channel": 0}},
+            load_from_path=False,
+        )
+        env._is_modeled_soft_touch_sensor = lambda sensor_name: str(sensor_name) == "tactile_left_tip"
+        env._is_n1_soft_touch_sensor = lambda sensor_name: str(sensor_name) == "tactile_left_tip"
+        env._nearest_contact_for_site = lambda site_id: None
+
+        ctx = env._build_contact_context("tactile_left_tip", raw_scalar=2.5)
+
+        self.assertIsInstance(ctx, dict)
+        self.assertAlmostEqual(float(ctx.get("contact_normal_force", -1.0)), 0.0, places=8)
+        self.assertAlmostEqual(float(ctx.get("effective_contact_force_n", -1.0)), 0.0, places=8)
+        self.assertAlmostEqual(float(ctx.get("compression_depth_m", -1.0)), 0.0, places=8)
+
+    def test_modeled_effective_force_prefers_contact_normal_over_raw_touch(self):
+        xml_in = """\
+<mujoco model="ideal_force_priority_test">
+  <worldbody>
+    <body name="finger">
+      <geom name="pad" type="box" size="0.01 0.01 0.01" pos="0 0 0.01"/>
+      <site name="site_touch_left_tip" pos="0 0 0.02" size="0.003" type="sphere"/>
+    </body>
+  </worldbody>
+  <sensor>
+    <touch name="tactile_left_tip" site="site_touch_left_tip"/>
+  </sensor>
+</mujoco>
+"""
+        env = PinchTaskEnv(
+            xml_in,
+            sensor_config={"tactile_left_tip": {"model": "N1", "channel": 0}},
+            load_from_path=False,
+        )
+        env._is_modeled_soft_touch_sensor = lambda sensor_name: str(sensor_name) == "tactile_left_tip"
+        env._is_n1_soft_touch_sensor = lambda sensor_name: str(sensor_name) == "tactile_left_tip"
+        env._nearest_contact_for_site = lambda site_id: (
+            0,
+            np.asarray(env.data.site_xpos[int(site_id)], dtype=np.float64).reshape(3),
+            np.asarray(env.data.site_xpos[int(site_id)], dtype=np.float64).reshape(3),
+        )
+
+        with mock.patch("robot_grasp.config.pinch_task.mujoco.mj_contactForce") as mock_force:
+            def _fill_wrench(_model, _data, _contact_idx, wrench):
+                wrench[:] = 0.0
+                wrench[0] = 1.4
+
+            mock_force.side_effect = _fill_wrench
+            ctx = env._build_contact_context("tactile_left_tip", raw_scalar=15.0)
+
+        self.assertIsInstance(ctx, dict)
+        self.assertAlmostEqual(float(ctx.get("contact_normal_force", -1.0)), 1.4, places=8)
+        self.assertAlmostEqual(float(ctx.get("effective_contact_force_n", -1.0)), 1.4, places=8)
 
 
 if __name__ == "__main__":

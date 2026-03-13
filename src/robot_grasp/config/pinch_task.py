@@ -244,6 +244,14 @@ class PinchTaskEnv:
             return None
         return best_idx, site_pos, best_pos
 
+    @staticmethod
+    def _zero_modeled_contact_context() -> dict:
+        return {
+            "contact_normal_force": 0.0,
+            "effective_contact_force_n": 0.0,
+            "compression_depth_m": 0.0,
+        }
+
     def _build_contact_context(self, sensor_name: str, raw_scalar=None):
         is_n1_soft = self._is_n1_soft_touch_sensor(sensor_name)
         is_modeled_soft = self._is_modeled_soft_touch_sensor(sensor_name)
@@ -256,18 +264,8 @@ class PinchTaskEnv:
         site_id = int(self._sensor_site_ids.get(sensor_name, -1))
         nearest = self._nearest_contact_for_site(site_id)
         if nearest is None:
-            if is_n1_soft and raw_force > 0.0:
-                stiffness = self._n1_stiffness_n_per_m(sensor_name)
-                return {
-                    "compression_depth_m": float(raw_force / stiffness),
-                    "contact_normal_force": float(raw_force),
-                    "effective_contact_force_n": float(raw_force),
-                }
             if is_modeled_soft:
-                return {
-                    "contact_normal_force": float(raw_force),
-                    "effective_contact_force_n": float(raw_force),
-                }
+                return self._zero_modeled_contact_context()
             return {}
 
         contact_idx, site_pos, contact_pos = nearest
@@ -293,11 +291,22 @@ class PinchTaskEnv:
             wrench[:] = 0.0
 
         normal_force = float(max(0.0, wrench[0]))
-        effective_force = float(max(normal_force, raw_force)) if is_modeled_soft else normal_force
+        has_active_contact = (penetration_depth_m > 0.0) or (normal_force > 0.0)
+        if is_modeled_soft:
+            # Prefer physically-derived contact normal when available.
+            # Raw touch can be biased by site geometry and should be fallback-only.
+            if not has_active_contact:
+                effective_force = 0.0
+            elif normal_force > 0.0:
+                effective_force = float(normal_force)
+            else:
+                effective_force = float(raw_force)
+        else:
+            effective_force = normal_force
 
-        if is_n1_soft and penetration_depth_m <= 0.0:
+        if is_n1_soft and penetration_depth_m <= 0.0 and effective_force > 0.0:
             stiffness = self._n1_stiffness_n_per_m(sensor_name)
-            fallback_depth = max(normal_force, raw_force) / stiffness
+            fallback_depth = effective_force / stiffness
             penetration_depth_m = max(float(penetration_depth_m), float(fallback_depth))
 
         return {
