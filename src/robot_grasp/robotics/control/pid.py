@@ -19,6 +19,20 @@ logger = logging.getLogger(__name__)
 class PIDController:
     """Phase-aware PID force controller with bounded output and slew limits."""
 
+    _INTENT_SYNC_FIELDS = (
+        "pre_contact_force_threshold",
+        "pre_contact_force_scale",
+        "pre_contact_velocity_scale",
+        "release_target_threshold",
+        "release_contact_threshold",
+        "release_contact_velocity_scale",
+        "release_hold_nonnegative",
+        "release_full_scale_force",
+        "release_base_open",
+        "release_extra_open",
+        "release_curve_gain",
+    )
+
     def __init__(
         self,
         kp: float,
@@ -74,18 +88,23 @@ class PIDController:
         """Propagate runtime-tunable release/pre-contact fields to intent policy."""
 
         cfg = self.intent_policy.config
-        cfg.pre_contact_force_threshold = float(self.pre_contact_force_threshold)
-        cfg.pre_contact_force_scale = float(self.pre_contact_force_scale)
-        cfg.pre_contact_velocity_scale = float(self.pre_contact_velocity_scale)
+        for field in self._INTENT_SYNC_FIELDS:
+            value = getattr(self, field)
+            current = getattr(cfg, field)
+            if isinstance(current, bool):
+                setattr(cfg, field, bool(value))
+            else:
+                setattr(cfg, field, float(value))
 
-        cfg.release_target_threshold = float(self.release_target_threshold)
-        cfg.release_contact_threshold = float(self.release_contact_threshold)
-        cfg.release_contact_velocity_scale = float(self.release_contact_velocity_scale)
-        cfg.release_hold_nonnegative = bool(self.release_hold_nonnegative)
-        cfg.release_full_scale_force = float(self.release_full_scale_force)
-        cfg.release_base_open = float(self.release_base_open)
-        cfg.release_extra_open = float(self.release_extra_open)
-        cfg.release_curve_gain = float(self.release_curve_gain)
+    def _apply_open_loop_phase(self, target_f0: float, current_force: float, command_du: float, new_output: float) -> float:
+        self.integral *= 0.5
+        self.prev_error = 0.0
+        self.last_error = float(target_f0 - current_force)
+        self.last_p = float(command_du)
+        self.last_i = float(self.ki * self.integral)
+        self.last_d = 0.0
+        self.last_output = float(new_output)
+        return self.last_output
 
     def update(self, measurement: float, dt: float, target_force: Union[float, list, np.ndarray, None] = None) -> float:
         """Update PID state and return new bounded command output."""
@@ -112,15 +131,7 @@ class PIDController:
                 output_limit=self.output_limit,
                 max_velocity=self.max_velocity,
             )
-
-            self.integral *= 0.5
-            self.prev_error = 0.0
-            self.last_error = float(target_f0 - current_force)
-            self.last_p = float(command_du)
-            self.last_i = float(self.ki * self.integral)
-            self.last_d = 0.0
-            self.last_output = float(new_output)
-            return self.last_output
+            return self._apply_open_loop_phase(target_f0, current_force, command_du, new_output)
 
         if phase == ForceControlPhase.PRECONTACT:
             command_du, new_output = self.intent_policy.precontact_command(
@@ -130,15 +141,7 @@ class PIDController:
                 output_limit=self.output_limit,
                 max_velocity=self.max_velocity,
             )
-
-            self.integral *= 0.5
-            self.prev_error = 0.0
-            self.last_error = float(target_f0 - current_force)
-            self.last_p = float(command_du)
-            self.last_i = float(self.ki * self.integral)
-            self.last_d = 0.0
-            self.last_output = float(new_output)
-            return self.last_output
+            return self._apply_open_loop_phase(target_f0, current_force, command_du, new_output)
 
         meas = float(current_force)
         self.filtered_measurement = (
@@ -174,7 +177,7 @@ class PIDController:
         output = self.last_output + actual_change
 
         output = np.clip(output, -self.output_limit, self.output_limit)
-        if target_f0 >= float(self.release_target_threshold):
+        if target_f0 >= float(self.intent_policy.config.release_target_threshold):
             output = max(0.0, float(output))
 
         self.last_p = p

@@ -2,8 +2,6 @@
 
 import unittest
 
-import numpy as np
-
 from robot_grasp.robotics.control.mpc import RobustGraspMPC, ContactMode
 from robot_grasp.robotics.control.force_intent import ForceControlPhase
 
@@ -45,42 +43,36 @@ class TestMPCBasic(unittest.TestCase):
 
 
 class TestMPCPhaseSelection(unittest.TestCase):
-    """Phase selection with hysteresis."""
+    """Phase selection behavior delegated to force-intent policy."""
 
     def _make_mpc(self):
         return RobustGraspMPC(output_limit=0.5)
 
     def test_precontact_phase_below_threshold(self):
         mpc = self._make_mpc()
-        phase = mpc._select_phase_with_hysteresis(0.01, 1.0)
+        phase = mpc.intent_policy.select_phase(0.01, 1.0)
         self.assertEqual(phase, ForceControlPhase.PRECONTACT)
 
-    def test_track_phase_above_enter_force(self):
+    def test_track_phase_above_threshold(self):
         mpc = self._make_mpc()
-        mpc.contact_phase_enter_force = 0.08
-        # Must be in PRECONTACT first, then cross threshold
-        mpc._last_phase = ForceControlPhase.PRECONTACT
-        phase = mpc._select_phase_with_hysteresis(0.15, 1.0)
+        mpc.pre_contact_force_threshold = 0.08
+        mpc._sync_intent_policy()
+        phase = mpc.intent_policy.select_phase(0.15, 1.0)
         self.assertEqual(phase, ForceControlPhase.TRACK)
 
     def test_release_phase_negative_target(self):
         mpc = self._make_mpc()
         mpc.release_target_threshold = -1e-6
         # Need force above precontact threshold for release to win over precontact
-        phase = mpc._select_phase_with_hysteresis(0.5, -1.0)
+        mpc._sync_intent_policy()
+        phase = mpc.intent_policy.select_phase(0.5, -1.0)
         self.assertEqual(phase, ForceControlPhase.RELEASE)
 
-    def test_hysteresis_prevents_chattering(self):
+    def test_phase_selection_is_stateless(self):
         mpc = self._make_mpc()
-        mpc.contact_phase_enter_force = 0.10
-        mpc.contact_phase_exit_force = 0.03
-        # Start in TRACK
-        mpc._last_phase = ForceControlPhase.TRACK
-        # Hovering between exit and enter thresholds should stay in TRACK
-        phase = mpc._select_phase_with_hysteresis(0.06, 1.0)
-        self.assertEqual(phase, ForceControlPhase.TRACK)
-        # Drop below exit → PRECONTACT
-        phase = mpc._select_phase_with_hysteresis(0.02, 1.0)
+        mpc.pre_contact_force_threshold = 0.03
+        mpc._sync_intent_policy()
+        phase = mpc.intent_policy.select_phase(0.02, 1.0)
         self.assertEqual(phase, ForceControlPhase.PRECONTACT)
 
 
@@ -113,27 +105,6 @@ class TestMPCObserver(unittest.TestCase):
         mpc.update(current_force=0.5, dt=0.02, target_force=-1.0)
         # Observer should be damped/reset
         self.assertLessEqual(abs(mpc.d_est), abs(old_d) + 0.01)
-
-
-class TestMPCContactBlend(unittest.TestCase):
-    """Compatibility wrapper behavior for transition blend API."""
-
-    def test_blend_at_zero_force_returns_one(self):
-        mpc = RobustGraspMPC()
-        blend = mpc._contact_transition_blend(0.0)
-        self.assertAlmostEqual(blend, 1.0, places=4)
-
-    def test_blend_at_high_force_returns_one(self):
-        mpc = RobustGraspMPC()
-        blend = mpc._contact_transition_blend(1.0)
-        self.assertAlmostEqual(blend, 1.0, places=4)
-
-    def test_blend_monotonically_increases(self):
-        mpc = RobustGraspMPC()
-        forces = np.linspace(0.0, 0.5, 20)
-        blends = [mpc._contact_transition_blend(f) for f in forces]
-        for i in range(1, len(blends)):
-            self.assertGreaterEqual(blends[i], blends[i - 1] - 1e-9)
 
 
 class TestMPCSolverFallback(unittest.TestCase):
@@ -232,6 +203,7 @@ class TestMPCSoftContactDetection(unittest.TestCase):
         self.assertLess(mpc.L_f, 0.15)  # Slow correction (soft material)
         self.assertLess(mpc.L_d, 0.05)  # Slow disturbance update
         self.assertLess(mpc.pre_contact_velocity_scale, 0.75)  # More careful approach
+        self.assertLess(mpc.intent_policy.config.pre_contact_velocity_scale, 0.75)
 
     def test_contact_mode_hysteresis_prevents_chatter(self):
         """Mode should not switch on single frame difference."""

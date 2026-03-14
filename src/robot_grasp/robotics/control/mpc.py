@@ -29,6 +29,21 @@ class ContactMode(str, Enum):
 class RobustGraspMPC:
     """Phase-aware MPC force controller with a compact disturbance observer."""
 
+    _INTENT_SYNC_FIELDS = (
+        "pre_contact_force_threshold",
+        "pre_contact_force_scale",
+        "pre_contact_velocity_scale",
+        "release_target_threshold",
+        "release_contact_threshold",
+        "release_contact_velocity_scale",
+        "release_hold_nonnegative",
+        "release_full_scale_force",
+        "release_base_open",
+        "release_extra_open",
+        "release_curve_gain",
+        "low_force_target_threshold",
+    )
+
     def __init__(
         self,
         block_mass: float = 0.01,
@@ -141,42 +156,17 @@ class RobustGraspMPC:
         """Copy runtime fields into the shared intent policy."""
 
         cfg = self.intent_policy.config
-        cfg.pre_contact_force_threshold = float(self.pre_contact_force_threshold)
-        cfg.pre_contact_force_scale = float(self.pre_contact_force_scale)
-        cfg.pre_contact_velocity_scale = float(self.pre_contact_velocity_scale)
+        for field in self._INTENT_SYNC_FIELDS:
+            value = getattr(self, field)
+            current = getattr(cfg, field)
+            if isinstance(current, bool):
+                setattr(cfg, field, bool(value))
+            else:
+                setattr(cfg, field, float(value))
 
-        cfg.release_target_threshold = float(self.release_target_threshold)
-        cfg.release_contact_threshold = float(self.release_contact_threshold)
-        cfg.release_contact_velocity_scale = float(self.release_contact_velocity_scale)
-        cfg.release_hold_nonnegative = bool(self.release_hold_nonnegative)
-        cfg.release_full_scale_force = float(self.release_full_scale_force)
-        cfg.release_base_open = float(self.release_base_open)
-        cfg.release_extra_open = float(self.release_extra_open)
-        cfg.release_curve_gain = float(self.release_curve_gain)
-
-        cfg.low_force_target_threshold = float(self.low_force_target_threshold)
-
-    def _normalize_target_sequence(self, target_force):
-        return self.intent_policy.normalize_target_sequence(target_force, self.N)
-
-    def _select_phase(self, current_force, target_f0):
-        return self.intent_policy.select_phase(current_force, target_f0)
-
-    def _select_phase_with_hysteresis(self, current_force, target_f0):
-        """Compatibility wrapper: phase selection is intentionally hysteresis-free."""
-
-        return self._select_phase(current_force, target_f0)
-
-    def _contact_transition_blend(self, current_force):
-        """Compatibility wrapper for legacy tests and callers."""
-
-        _ = current_force
-        return 1.0
-
-    def _detect_contact_mode(self, current_force: float, last_dU: float, dt: float) -> ContactMode:
+    def _detect_contact_mode(self, current_force: float, dt: float) -> ContactMode:
         """Detect contact mode from measured force rise rate using one threshold."""
 
-        _ = last_dU
         pre_contact_thr = float(max(0.0, self.intent_policy.config.pre_contact_force_threshold))
         current = float(current_force)
         if current < pre_contact_thr:
@@ -205,15 +195,17 @@ class RobustGraspMPC:
         if not self.soft_contact_enable:
             return
 
-        if contact_mode == ContactMode.SOFT_ELASTIC and self.soft_contact_enable:
+        if contact_mode == ContactMode.SOFT_ELASTIC:
             self.L_f = 0.12
             self.L_d = 0.04
             self.pre_contact_velocity_scale = 0.6
+            self.intent_policy.config.pre_contact_velocity_scale = 0.6
             return
 
         self.L_f = float(self.nominal_observer_lf)
         self.L_d = float(self.nominal_observer_ld)
         self.pre_contact_velocity_scale = 1.0
+        self.intent_policy.config.pre_contact_velocity_scale = 1.0
 
     def _set_release_observer_state(self, current_force):
         """Reset observer state when leaving closed-loop tracking."""
@@ -221,15 +213,7 @@ class RobustGraspMPC:
         self.F_est = max(0.0, float(current_force))
         self.d_est = 0.0
 
-    def _handle_precontact_phase(self, current_force, target_f0, dt):
-        command_du, new_output = self.intent_policy.precontact_command(
-            last_output=self.last_output,
-            target_f0=target_f0,
-            dt=dt,
-            output_limit=self.output_limit,
-            max_velocity=self.max_velocity,
-        )
-
+    def _apply_open_loop_phase(self, current_force, target_f0, command_du, new_output, was_releasing):
         self.last_dU = float(command_du)
         self.last_output = float(new_output)
         self._set_release_observer_state(current_force)
@@ -239,8 +223,18 @@ class RobustGraspMPC:
         self.last_i = float(self.d_est)
         self.last_d = 0.0
         self.last_total = float(self.last_output)
-        self.was_releasing = False
+        self.was_releasing = bool(was_releasing)
         return self.last_output
+
+    def _handle_precontact_phase(self, current_force, target_f0, dt):
+        command_du, new_output = self.intent_policy.precontact_command(
+            last_output=self.last_output,
+            target_f0=target_f0,
+            dt=dt,
+            output_limit=self.output_limit,
+            max_velocity=self.max_velocity,
+        )
+        return self._apply_open_loop_phase(current_force, target_f0, command_du, new_output, was_releasing=False)
 
     def _handle_release_phase(self, current_force, target_f0, dt):
         optimal_du, new_output, _ = self.intent_policy.release_command(
@@ -251,18 +245,7 @@ class RobustGraspMPC:
             output_limit=self.output_limit,
             max_velocity=self.max_velocity,
         )
-
-        self.last_dU = float(optimal_du)
-        self.last_output = float(new_output)
-        self._set_release_observer_state(current_force)
-
-        self.last_error = float(target_f0 - current_force)
-        self.last_p = float(optimal_du)
-        self.last_i = float(self.d_est)
-        self.last_d = 0.0
-        self.last_total = float(self.last_output)
-        self.was_releasing = True
-        return self.last_output
+        return self._apply_open_loop_phase(current_force, target_f0, optimal_du, new_output, was_releasing=True)
 
     def _update_observer(self, current_force: float) -> None:
         """One-step disturbance observer update with bounded disturbance estimate."""
@@ -296,13 +279,13 @@ class RobustGraspMPC:
 
         self._sync_intent_policy()
         current_force = max(0.0, float(current_force))
-        target_force_seq = self._normalize_target_sequence(target_force)
+        target_force_seq = self.intent_policy.normalize_target_sequence(target_force, self.N)
         target_f0 = float(target_force_seq[0])
 
-        self.contact_mode = self._detect_contact_mode(current_force, self.last_dU, dt)
+        self.contact_mode = self._detect_contact_mode(current_force, dt)
         self._update_observer_gains_for_mode(self.contact_mode)
 
-        phase = self._select_phase_with_hysteresis(current_force, target_f0)
+        phase = self.intent_policy.select_phase(current_force, target_f0)
         if phase == ForceControlPhase.PRECONTACT:
             return self._handle_precontact_phase(current_force, target_f0, dt)
         if phase == ForceControlPhase.RELEASE:
@@ -363,7 +346,7 @@ class RobustGraspMPC:
 
         prev_output = float(self.last_output)
         raw_output = prev_output + float(optimal_du)
-        if float(target_f0) >= float(self.release_target_threshold):
+        if float(target_f0) >= float(self.intent_policy.config.release_target_threshold):
             bounded_output = float(np.clip(raw_output, 0.0, self.output_limit))
         else:
             bounded_output = float(np.clip(raw_output, -self.output_limit, self.output_limit))
