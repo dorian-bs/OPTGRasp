@@ -31,8 +31,35 @@ import networkx as nx
 
 
 DEFAULT_INPUT_ROOTS = ["src/robot_grasp", "run"]
-DEFAULT_OUTPUT_DIR = "plots/architecture"
+DEFAULT_OUTPUT_DIR = "data/plots/architecture"
 DEFAULT_TOP_EDGE_COUNT = 140
+
+
+def detect_repo_root() -> Path:
+    """Best-effort repository root detection.
+
+    Priority:
+    1) Any parent of current working directory with project markers.
+    2) Any parent of this script with project markers.
+    3) Fallback to current working directory.
+    """
+
+    def has_project_markers(path: Path) -> bool:
+        return (path / "pyproject.toml").exists() or (path / ".git").exists()
+
+    seen: Set[Path] = set()
+    cwd = Path.cwd().resolve()
+    script_dir = Path(__file__).resolve().parent
+    candidates = [cwd, *cwd.parents, script_dir, *script_dir.parents]
+
+    for candidate in candidates:
+        if candidate in seen:
+            continue
+        seen.add(candidate)
+        if has_project_markers(candidate):
+            return candidate
+
+    return cwd
 
 
 @dataclass
@@ -68,8 +95,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--repo-root",
         type=Path,
-        default=Path.cwd(),
-        help="Repository root path (default: current working directory)",
+        default=detect_repo_root(),
+        help="Repository root path (default: auto-detected from cwd/script parents)",
     )
     parser.add_argument(
         "--roots",
@@ -116,7 +143,13 @@ def module_from_path(repo_root: Path, path: Path) -> str:
     return module
 
 
-def resolve_relative_module(current_module: str, imported_module: Optional[str], level: int) -> Optional[str]:
+def resolve_relative_module(
+    current_module: str,
+    imported_module: Optional[str],
+    level: int,
+    *,
+    is_package_module: bool = False,
+) -> Optional[str]:
     if level == 0:
         return imported_module
 
@@ -124,10 +157,13 @@ def resolve_relative_module(current_module: str, imported_module: Optional[str],
         return imported_module
 
     parts = current_module.split(".")
-    if len(parts) <= level:
+    # For package __init__.py modules, a single leading dot refers to the
+    # package itself (not its parent), so the effective trim depth is level-1.
+    trim = max(0, level - 1) if is_package_module else level
+    if len(parts) <= trim:
         base = []
     else:
-        base = parts[:-level]
+        base = parts if trim == 0 else parts[:-trim]
 
     if imported_module:
         return ".".join(base + imported_module.split("."))
@@ -152,6 +188,7 @@ def attr_chain(node: ast.AST) -> Optional[List[str]]:
 def parse_file(repo_root: Path, path: Path) -> FileInfo:
     module = module_from_path(repo_root, path)
     info = FileInfo(path=path, module=module)
+    is_package_module = path.name == "__init__.py"
 
     try:
         source = path.read_text(encoding="utf-8")
@@ -171,7 +208,12 @@ def parse_file(repo_root: Path, path: Path) -> FileInfo:
                 info.imported_modules[imported] += 1
 
         if isinstance(node, ast.ImportFrom):
-            base_module = resolve_relative_module(module, node.module, node.level)
+            base_module = resolve_relative_module(
+                module,
+                node.module,
+                node.level,
+                is_package_module=is_package_module,
+            )
             if not base_module:
                 continue
             for alias in node.names:
@@ -206,7 +248,7 @@ def parse_file(repo_root: Path, path: Path) -> FileInfo:
             if root in info.imported_alias_modules:
                 call_mod = info.imported_alias_modules[root]
                 if len(chain) > 2:
-                    call_mod = f"{call_mod}.{".".join(chain[1:-1])}"
+                    call_mod = f"{call_mod}.{'.'.join(chain[1:-1])}"
                 call_symbol = chain[-1]
             elif root in info.imported_symbols:
                 # Best effort for imported class/module aliases with member access.

@@ -34,9 +34,6 @@ class TestSensorPhysicsModels(unittest.TestCase):
         self.assertEqual(str(cfg.get("model")), "P1")
         self.assertEqual(int(cfg.get("channel", -1)), 2)
         self.assertEqual(str(cfg.get("processor")), "passive")
-        self.assertNotIn("enable_physics", cfg)
-        self.assertNotIn("enable_deformation", cfg)
-        self.assertNotIn("enable_noise", cfg)
         self.assertTrue(bool(ctx.get("is_passive", False)))
 
     def test_factory_routes_analytical_n1(self):

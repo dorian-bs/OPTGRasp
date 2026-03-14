@@ -9,9 +9,6 @@
     <node id="run.architecture.analyze_codebase_graph">
       <data key="d0">run/architecture/analyze_codebase_graph.py</data>
     </node>
-    <node id="run.benchmarks.bench_lift">
-      <data key="d0">run/benchmarks/bench_lift.py</data>
-    </node>
     <node id="run.benchmarks.run_ui">
       <data key="d0">run/benchmarks/run_ui.py</data>
     </node>
@@ -32,9 +29,6 @@
     </node>
     <node id="robot_grasp.config.paths">
       <data key="d0">src/robot_grasp/config/paths.py</data>
-    </node>
-    <node id="robot_grasp.config.pinch_task">
-      <data key="d0">src/robot_grasp/config/pinch_task.py</data>
     </node>
     <node id="robot_grasp.config.scenarios">
       <data key="d0">src/robot_grasp/config/scenarios/__init__.py</data>
@@ -123,6 +117,12 @@
     <node id="robot_grasp.robotics.sensing.utils">
       <data key="d0">src/robot_grasp/robotics/sensing/utils.py</data>
     </node>
+    <node id="robot_grasp.simulator">
+      <data key="d0">src/robot_grasp/simulator/__init__.py</data>
+    </node>
+    <node id="robot_grasp.simulator.pinch_task">
+      <data key="d0">src/robot_grasp/simulator/pinch_task.py</data>
+    </node>
     <node id="robot_grasp.ui">
       <data key="d0">src/robot_grasp/ui/__init__.py</data>
     </node>
@@ -156,6 +156,9 @@
     <node id="robot_grasp.ui.runtime">
       <data key="d0">src/robot_grasp/ui/runtime/__init__.py</data>
     </node>
+    <node id="robot_grasp.ui.runtime.app">
+      <data key="d0">src/robot_grasp/ui/runtime/app.py</data>
+    </node>
     <node id="robot_grasp.ui.runtime.physics">
       <data key="d0">src/robot_grasp/ui/runtime/physics/__init__.py</data>
     </node>
@@ -164,6 +167,12 @@
     </node>
     <node id="robot_grasp.ui.runtime.physics.mixins.actuation">
       <data key="d0">src/robot_grasp/ui/runtime/physics/mixins/actuation.py</data>
+    </node>
+    <node id="robot_grasp.ui.runtime.physics.mixins.bootstrap">
+      <data key="d0">src/robot_grasp/ui/runtime/physics/mixins/bootstrap.py</data>
+    </node>
+    <node id="robot_grasp.ui.runtime.physics.mixins.control_lifecycle">
+      <data key="d0">src/robot_grasp/ui/runtime/physics/mixins/control_lifecycle.py</data>
     </node>
     <node id="robot_grasp.ui.runtime.physics.mixins.env">
       <data key="d0">src/robot_grasp/ui/runtime/physics/mixins/env.py</data>
@@ -192,35 +201,11 @@
     <node id="robot_grasp.ui.runtime.shared.state">
       <data key="d0">src/robot_grasp/ui/runtime/shared/state.py</data>
     </node>
-    <node id="robot_grasp.ui.runtime.utils">
-      <data key="d0">src/robot_grasp/ui/runtime/utils/__init__.py</data>
-    </node>
-    <node id="robot_grasp.ui.runtime.utils.control">
-      <data key="d0">src/robot_grasp/ui/runtime/utils/control.py</data>
-    </node>
-    <edge source="run.benchmarks.run_ui" target="robot_grasp.ui.runtime.shared">
-      <data key="d1">1</data>
-      <data key="d2">3</data>
-      <data key="d3">4</data>
-      <data key="d4">SharedState;get_last_used_xml;get_last_used_profile</data>
-    </edge>
-    <edge source="run.benchmarks.run_ui" target="robot_grasp.ui.runtime.physics">
+    <edge source="run.benchmarks.run_ui" target="robot_grasp.ui.runtime.app">
       <data key="d1">1</data>
       <data key="d2">1</data>
       <data key="d3">2</data>
-      <data key="d4">PhysicsThread</data>
-    </edge>
-    <edge source="run.benchmarks.run_ui" target="robot_grasp.ui.dashboard">
-      <data key="d1">1</data>
-      <data key="d2">2</data>
-      <data key="d3">3</data>
-      <data key="d4">discover_xmls;UIManager</data>
-    </edge>
-    <edge source="run.benchmarks.run_ui" target="robot_grasp.robotics.control.inference.actuator_limits">
-      <data key="d1">1</data>
-      <data key="d2">1</data>
-      <data key="d3">2</data>
-      <data key="d4">infer_lift_target_bounds</data>
+      <data key="d4">run_interactive_ui</data>
     </edge>
     <edge source="run.validation.compare_reg_method" target="robot_grasp.plotting.sensor_validation">
       <data key="d1">1</data>
@@ -276,28 +261,28 @@
       <data key="d3">2</data>
       <data key="d4">IdealSensor</data>
     </edge>
-    <edge source="robot_grasp.config" target="robot_grasp">
+    <edge source="robot_grasp.config" target="robot_grasp.config.paths">
       <data key="d1">5</data>
       <data key="d2">0</data>
       <data key="d3">5</data>
       <data key="d4" />
     </edge>
-    <edge source="robot_grasp.config.pinch_task" target="robot_grasp.config.paths">
-      <data key="d1">1</data>
+    <edge source="robot_grasp.config.scenarios" target="robot_grasp.config.scenarios.catalog">
+      <data key="d1">7</data>
       <data key="d2">0</data>
-      <data key="d3">1</data>
+      <data key="d3">7</data>
       <data key="d4" />
     </edge>
-    <edge source="robot_grasp.config.pinch_task" target="robot_grasp.robotics.sensing.factory">
-      <data key="d1">1</data>
-      <data key="d2">1</data>
-      <data key="d3">2</data>
-      <data key="d4">build_sensor_processor</data>
-    </edge>
-    <edge source="robot_grasp.config.scenarios" target="robot_grasp.config">
-      <data key="d1">13</data>
+    <edge source="robot_grasp.config.scenarios" target="robot_grasp.config.scenarios.models">
+      <data key="d1">2</data>
       <data key="d2">0</data>
-      <data key="d3">13</data>
+      <data key="d3">2</data>
+      <data key="d4" />
+    </edge>
+    <edge source="robot_grasp.config.scenarios" target="robot_grasp.config.scenarios.runtime">
+      <data key="d1">4</data>
+      <data key="d2">0</data>
+      <data key="d3">4</data>
       <data key="d4" />
     </edge>
     <edge source="robot_grasp.config.scenarios.catalog" target="robot_grasp.robotics.robots.profiles">
@@ -336,10 +321,22 @@
       <data key="d3">3</data>
       <data key="d4">RobotBinding</data>
     </edge>
-    <edge source="robot_grasp.config.xml" target="robot_grasp.config">
-      <data key="d1">6</data>
+    <edge source="robot_grasp.config.xml" target="robot_grasp.config.xml.builder">
+      <data key="d1">1</data>
       <data key="d2">0</data>
-      <data key="d3">6</data>
+      <data key="d3">1</data>
+      <data key="d4" />
+    </edge>
+    <edge source="robot_grasp.config.xml" target="robot_grasp.config.xml.controls">
+      <data key="d1">1</data>
+      <data key="d2">0</data>
+      <data key="d3">1</data>
+      <data key="d4" />
+    </edge>
+    <edge source="robot_grasp.config.xml" target="robot_grasp.config.xml.parser">
+      <data key="d1">4</data>
+      <data key="d2">0</data>
+      <data key="d3">4</data>
       <data key="d4" />
     </edge>
     <edge source="robot_grasp.config.xml.builder" target="robot_grasp.config.xml.tip_injection">
@@ -372,22 +369,52 @@
       <data key="d3">2</data>
       <data key="d4">render_tip_xml_fragment</data>
     </edge>
-    <edge source="robot_grasp.plotting" target="robot_grasp">
-      <data key="d1">6</data>
+    <edge source="robot_grasp.plotting" target="robot_grasp.plotting.controller_diagnostics">
+      <data key="d1">3</data>
       <data key="d2">0</data>
-      <data key="d3">6</data>
+      <data key="d3">3</data>
       <data key="d4" />
     </edge>
-    <edge source="robot_grasp.robotics.control" target="robot_grasp.robotics">
-      <data key="d1">12</data>
+    <edge source="robot_grasp.plotting" target="robot_grasp.plotting.sensor_validation">
+      <data key="d1">3</data>
       <data key="d2">0</data>
-      <data key="d3">12</data>
+      <data key="d3">3</data>
       <data key="d4" />
     </edge>
-    <edge source="robot_grasp.robotics.control.inference" target="robot_grasp.robotics.control">
+    <edge source="robot_grasp.robotics.control" target="robot_grasp.robotics.control.force_intent">
+      <data key="d1">3</data>
+      <data key="d2">0</data>
+      <data key="d3">3</data>
+      <data key="d4" />
+    </edge>
+    <edge source="robot_grasp.robotics.control" target="robot_grasp.robotics.control.inference">
       <data key="d1">7</data>
       <data key="d2">0</data>
       <data key="d3">7</data>
+      <data key="d4" />
+    </edge>
+    <edge source="robot_grasp.robotics.control" target="robot_grasp.robotics.control.mpc">
+      <data key="d1">1</data>
+      <data key="d2">0</data>
+      <data key="d3">1</data>
+      <data key="d4" />
+    </edge>
+    <edge source="robot_grasp.robotics.control" target="robot_grasp.robotics.control.pid">
+      <data key="d1">1</data>
+      <data key="d2">0</data>
+      <data key="d3">1</data>
+      <data key="d4" />
+    </edge>
+    <edge source="robot_grasp.robotics.control.inference" target="robot_grasp.robotics.control.inference.actuator_limits">
+      <data key="d1">2</data>
+      <data key="d2">0</data>
+      <data key="d3">2</data>
+      <data key="d4" />
+    </edge>
+    <edge source="robot_grasp.robotics.control.inference" target="robot_grasp.robotics.control.inference.topology">
+      <data key="d1">5</data>
+      <data key="d2">0</data>
+      <data key="d3">5</data>
       <data key="d4" />
     </edge>
     <edge source="robot_grasp.robotics.control.inference.actuator_limits" target="robot_grasp.config.xml.parser">
@@ -414,10 +441,16 @@
       <data key="d3">5</data>
       <data key="d4">ForceIntentPolicy;ForceIntentPolicyConfig</data>
     </edge>
-    <edge source="robot_grasp.robotics.robots" target="robot_grasp.robotics">
-      <data key="d1">15</data>
+    <edge source="robot_grasp.robotics.robots" target="robot_grasp.robotics.robots.control_plugins">
+      <data key="d1">4</data>
       <data key="d2">0</data>
-      <data key="d3">15</data>
+      <data key="d3">4</data>
+      <data key="d4" />
+    </edge>
+    <edge source="robot_grasp.robotics.robots" target="robot_grasp.robotics.robots.profiles">
+      <data key="d1">11</data>
+      <data key="d2">0</data>
+      <data key="d3">11</data>
       <data key="d4" />
     </edge>
     <edge source="robot_grasp.robotics.robots.control_plugins" target="robot_grasp.robotics.robots.profiles">
@@ -450,34 +483,112 @@
       <data key="d3">1</data>
       <data key="d4" />
     </edge>
-    <edge source="robot_grasp.ui" target="robot_grasp">
+    <edge source="robot_grasp.simulator" target="robot_grasp.simulator.pinch_task">
       <data key="d1">1</data>
       <data key="d2">0</data>
       <data key="d3">1</data>
       <data key="d4" />
     </edge>
-    <edge source="robot_grasp.ui.dashboard" target="robot_grasp.ui">
+    <edge source="robot_grasp.simulator.pinch_task" target="robot_grasp.config.paths">
       <data key="d1">1</data>
       <data key="d2">0</data>
       <data key="d3">1</data>
       <data key="d4" />
     </edge>
-    <edge source="robot_grasp.ui.dashboard.manager" target="robot_grasp.ui.dashboard.mixins">
+    <edge source="robot_grasp.simulator.pinch_task" target="robot_grasp.robotics.sensing.factory">
+      <data key="d1">1</data>
+      <data key="d2">1</data>
+      <data key="d3">2</data>
+      <data key="d4">build_sensor_processor</data>
+    </edge>
+    <edge source="robot_grasp.ui" target="robot_grasp.ui.dashboard">
       <data key="d1">1</data>
       <data key="d2">0</data>
       <data key="d3">1</data>
       <data key="d4" />
     </edge>
-    <edge source="robot_grasp.ui.dashboard.manager" target="robot_grasp.ui.runtime.shared">
+    <edge source="robot_grasp.ui.dashboard" target="robot_grasp.ui.dashboard.manager">
       <data key="d1">1</data>
       <data key="d2">0</data>
       <data key="d3">1</data>
       <data key="d4" />
     </edge>
-    <edge source="robot_grasp.ui.dashboard.mixins" target="robot_grasp.ui.dashboard">
-      <data key="d1">6</data>
+    <edge source="robot_grasp.ui.dashboard.manager" target="robot_grasp.ui.dashboard.mixins.camera">
+      <data key="d1">1</data>
       <data key="d2">0</data>
-      <data key="d3">6</data>
+      <data key="d3">1</data>
+      <data key="d4" />
+    </edge>
+    <edge source="robot_grasp.ui.dashboard.manager" target="robot_grasp.ui.dashboard.mixins.controls">
+      <data key="d1">1</data>
+      <data key="d2">0</data>
+      <data key="d3">1</data>
+      <data key="d4" />
+    </edge>
+    <edge source="robot_grasp.ui.dashboard.manager" target="robot_grasp.ui.dashboard.mixins.layout">
+      <data key="d1">1</data>
+      <data key="d2">0</data>
+      <data key="d3">1</data>
+      <data key="d4" />
+    </edge>
+    <edge source="robot_grasp.ui.dashboard.manager" target="robot_grasp.ui.dashboard.mixins.persistence">
+      <data key="d1">1</data>
+      <data key="d2">0</data>
+      <data key="d3">1</data>
+      <data key="d4" />
+    </edge>
+    <edge source="robot_grasp.ui.dashboard.manager" target="robot_grasp.ui.dashboard.mixins.plotting">
+      <data key="d1">1</data>
+      <data key="d2">0</data>
+      <data key="d3">1</data>
+      <data key="d4" />
+    </edge>
+    <edge source="robot_grasp.ui.dashboard.manager" target="robot_grasp.ui.dashboard.mixins.runtime">
+      <data key="d1">1</data>
+      <data key="d2">0</data>
+      <data key="d3">1</data>
+      <data key="d4" />
+    </edge>
+    <edge source="robot_grasp.ui.dashboard.manager" target="robot_grasp.ui.runtime.shared.defaults">
+      <data key="d1">1</data>
+      <data key="d2">0</data>
+      <data key="d3">1</data>
+      <data key="d4" />
+    </edge>
+    <edge source="robot_grasp.ui.dashboard.mixins" target="robot_grasp.ui.dashboard.mixins.camera">
+      <data key="d1">1</data>
+      <data key="d2">0</data>
+      <data key="d3">1</data>
+      <data key="d4" />
+    </edge>
+    <edge source="robot_grasp.ui.dashboard.mixins" target="robot_grasp.ui.dashboard.mixins.controls">
+      <data key="d1">1</data>
+      <data key="d2">0</data>
+      <data key="d3">1</data>
+      <data key="d4" />
+    </edge>
+    <edge source="robot_grasp.ui.dashboard.mixins" target="robot_grasp.ui.dashboard.mixins.layout">
+      <data key="d1">1</data>
+      <data key="d2">0</data>
+      <data key="d3">1</data>
+      <data key="d4" />
+    </edge>
+    <edge source="robot_grasp.ui.dashboard.mixins" target="robot_grasp.ui.dashboard.mixins.persistence">
+      <data key="d1">1</data>
+      <data key="d2">0</data>
+      <data key="d3">1</data>
+      <data key="d4" />
+    </edge>
+    <edge source="robot_grasp.ui.dashboard.mixins" target="robot_grasp.ui.dashboard.mixins.plotting">
+      <data key="d1">1</data>
+      <data key="d2">0</data>
+      <data key="d3">1</data>
+      <data key="d4" />
+    </edge>
+    <edge source="robot_grasp.ui.dashboard.mixins" target="robot_grasp.ui.dashboard.mixins.runtime">
+      <data key="d1">1</data>
+      <data key="d2">0</data>
+      <data key="d3">1</data>
       <data key="d4" />
     </edge>
     <edge source="robot_grasp.ui.dashboard.mixins.controls" target="robot_grasp.config.scenarios">
@@ -516,7 +627,7 @@
       <data key="d3">2</data>
       <data key="d4">auto_sensor_overrides_for_xml</data>
     </edge>
-    <edge source="robot_grasp.ui.dashboard.mixins.controls" target="robot_grasp.ui.runtime.shared">
+    <edge source="robot_grasp.ui.dashboard.mixins.controls" target="robot_grasp.ui.runtime.shared.defaults">
       <data key="d1">1</data>
       <data key="d2">0</data>
       <data key="d3">1</data>
@@ -528,13 +639,13 @@
       <data key="d3">4</data>
       <data key="d4">list_scenario_labels;scenario_id_to_label</data>
     </edge>
-    <edge source="robot_grasp.ui.dashboard.mixins.layout" target="robot_grasp.ui.runtime.shared">
+    <edge source="robot_grasp.ui.dashboard.mixins.layout" target="robot_grasp.ui.runtime.shared.defaults">
       <data key="d1">1</data>
       <data key="d2">0</data>
       <data key="d3">1</data>
       <data key="d4" />
     </edge>
-    <edge source="robot_grasp.ui.dashboard.mixins.persistence" target="robot_grasp.ui.runtime.shared">
+    <edge source="robot_grasp.ui.dashboard.mixins.persistence" target="robot_grasp.ui.runtime.shared.defaults">
       <data key="d1">1</data>
       <data key="d2">0</data>
       <data key="d3">1</data>
@@ -564,22 +675,76 @@
       <data key="d3">2</data>
       <data key="d4">apply_camera_config_to_state</data>
     </edge>
-    <edge source="robot_grasp.ui.dashboard.mixins.runtime" target="robot_grasp.ui.runtime.shared">
+    <edge source="robot_grasp.ui.dashboard.mixins.runtime" target="robot_grasp.ui.runtime.shared.defaults">
       <data key="d1">1</data>
       <data key="d2">0</data>
       <data key="d3">1</data>
       <data key="d4" />
     </edge>
-    <edge source="robot_grasp.ui.runtime.physics" target="robot_grasp.ui.runtime">
+    <edge source="robot_grasp.ui.runtime.app" target="robot_grasp.robotics.control.inference.actuator_limits">
       <data key="d1">1</data>
-      <data key="d2">0</data>
-      <data key="d3">1</data>
-      <data key="d4" />
+      <data key="d2">1</data>
+      <data key="d3">2</data>
+      <data key="d4">infer_lift_target_bounds</data>
     </edge>
-    <edge source="robot_grasp.ui.runtime.physics.mixins" target="robot_grasp.ui.runtime.physics">
-      <data key="d1">4</data>
-      <data key="d2">0</data>
+    <edge source="robot_grasp.ui.runtime.app" target="robot_grasp.ui.dashboard">
+      <data key="d1">1</data>
+      <data key="d2">2</data>
+      <data key="d3">3</data>
+      <data key="d4">discover_xmls;UIManager</data>
+    </edge>
+    <edge source="robot_grasp.ui.runtime.app" target="robot_grasp.ui.runtime.physics">
+      <data key="d1">1</data>
+      <data key="d2">1</data>
+      <data key="d3">2</data>
+      <data key="d4">PhysicsThread</data>
+    </edge>
+    <edge source="robot_grasp.ui.runtime.app" target="robot_grasp.ui.runtime.shared">
+      <data key="d1">1</data>
+      <data key="d2">3</data>
       <data key="d3">4</data>
+      <data key="d4">SharedState;get_last_used_xml;get_last_used_profile</data>
+    </edge>
+    <edge source="robot_grasp.ui.runtime.physics" target="robot_grasp.ui.runtime.physics.thread">
+      <data key="d1">1</data>
+      <data key="d2">0</data>
+      <data key="d3">1</data>
+      <data key="d4" />
+    </edge>
+    <edge source="robot_grasp.ui.runtime.physics.mixins" target="robot_grasp.ui.runtime.physics.mixins.actuation">
+      <data key="d1">1</data>
+      <data key="d2">0</data>
+      <data key="d3">1</data>
+      <data key="d4" />
+    </edge>
+    <edge source="robot_grasp.ui.runtime.physics.mixins" target="robot_grasp.ui.runtime.physics.mixins.bootstrap">
+      <data key="d1">1</data>
+      <data key="d2">0</data>
+      <data key="d3">1</data>
+      <data key="d4" />
+    </edge>
+    <edge source="robot_grasp.ui.runtime.physics.mixins" target="robot_grasp.ui.runtime.physics.mixins.control_lifecycle">
+      <data key="d1">1</data>
+      <data key="d2">0</data>
+      <data key="d3">1</data>
+      <data key="d4" />
+    </edge>
+    <edge source="robot_grasp.ui.runtime.physics.mixins" target="robot_grasp.ui.runtime.physics.mixins.env">
+      <data key="d1">1</data>
+      <data key="d2">0</data>
+      <data key="d3">1</data>
+      <data key="d4" />
+    </edge>
+    <edge source="robot_grasp.ui.runtime.physics.mixins" target="robot_grasp.ui.runtime.physics.mixins.loop">
+      <data key="d1">1</data>
+      <data key="d2">0</data>
+      <data key="d3">1</data>
+      <data key="d4" />
+    </edge>
+    <edge source="robot_grasp.ui.runtime.physics.mixins" target="robot_grasp.ui.runtime.physics.mixins.sensor">
+      <data key="d1">1</data>
+      <data key="d2">0</data>
+      <data key="d3">1</data>
       <data key="d4" />
     </edge>
     <edge source="robot_grasp.ui.runtime.physics.mixins.actuation" target="robot_grasp.robotics.control.inference.topology">
@@ -588,13 +753,55 @@
       <data key="d3">5</data>
       <data key="d4">infer_gripper_topology</data>
     </edge>
-    <edge source="robot_grasp.ui.runtime.physics.mixins.actuation" target="robot_grasp.ui.runtime.utils.control">
-      <data key="d1">2</data>
-      <data key="d2">10</data>
-      <data key="d3">12</data>
-      <data key="d4">distribute_side_command;normalize_pair</data>
+    <edge source="robot_grasp.ui.runtime.physics.mixins.actuation" target="robot_grasp.ui.runtime.shared.defaults">
+      <data key="d1">1</data>
+      <data key="d2">0</data>
+      <data key="d3">1</data>
+      <data key="d4" />
     </edge>
-    <edge source="robot_grasp.ui.runtime.physics.mixins.actuation" target="robot_grasp.ui.runtime.shared">
+    <edge source="robot_grasp.ui.runtime.physics.mixins.bootstrap" target="robot_grasp.config.paths">
+      <data key="d1">1</data>
+      <data key="d2">0</data>
+      <data key="d3">1</data>
+      <data key="d4" />
+    </edge>
+    <edge source="robot_grasp.ui.runtime.physics.mixins.bootstrap" target="robot_grasp.config.scenarios">
+      <data key="d1">1</data>
+      <data key="d2">1</data>
+      <data key="d3">2</data>
+      <data key="d4">ScenarioPlayer</data>
+    </edge>
+    <edge source="robot_grasp.ui.runtime.physics.mixins.bootstrap" target="robot_grasp.robotics.robots.control_plugins">
+      <data key="d1">2</data>
+      <data key="d2">2</data>
+      <data key="d3">4</data>
+      <data key="d4">resolve_robot_control_plugin;plugin_detection_report</data>
+    </edge>
+    <edge source="robot_grasp.ui.runtime.physics.mixins.bootstrap" target="robot_grasp.robotics.robots.profiles">
+      <data key="d1">2</data>
+      <data key="d2">2</data>
+      <data key="d3">4</data>
+      <data key="d4">infer_sensor_layout;profile_detection_report</data>
+    </edge>
+    <edge source="robot_grasp.ui.runtime.physics.mixins.bootstrap" target="robot_grasp.ui.runtime.shared.defaults">
+      <data key="d1">1</data>
+      <data key="d2">0</data>
+      <data key="d3">1</data>
+      <data key="d4" />
+    </edge>
+    <edge source="robot_grasp.ui.runtime.physics.mixins.control_lifecycle" target="robot_grasp.robotics.control.mpc">
+      <data key="d1">1</data>
+      <data key="d2">1</data>
+      <data key="d3">2</data>
+      <data key="d4">RobustGraspMPC</data>
+    </edge>
+    <edge source="robot_grasp.ui.runtime.physics.mixins.control_lifecycle" target="robot_grasp.robotics.control.pid">
+      <data key="d1">1</data>
+      <data key="d2">1</data>
+      <data key="d3">2</data>
+      <data key="d4">PIDController</data>
+    </edge>
+    <edge source="robot_grasp.ui.runtime.physics.mixins.control_lifecycle" target="robot_grasp.ui.runtime.shared.defaults">
       <data key="d1">1</data>
       <data key="d2">0</data>
       <data key="d3">1</data>
@@ -606,7 +813,7 @@
       <data key="d3">2</data>
       <data key="d4">build_active_xml</data>
     </edge>
-    <edge source="robot_grasp.ui.runtime.physics.mixins.env" target="robot_grasp.config.pinch_task">
+    <edge source="robot_grasp.ui.runtime.physics.mixins.env" target="robot_grasp.simulator.pinch_task">
       <data key="d1">1</data>
       <data key="d2">2</data>
       <data key="d3">3</data>
@@ -630,13 +837,13 @@
       <data key="d3">2</data>
       <data key="d4">apply_camera_config_to_state</data>
     </edge>
-    <edge source="robot_grasp.ui.runtime.physics.mixins.env" target="robot_grasp.ui.runtime.shared">
+    <edge source="robot_grasp.ui.runtime.physics.mixins.env" target="robot_grasp.ui.runtime.shared.defaults">
       <data key="d1">1</data>
       <data key="d2">0</data>
       <data key="d3">1</data>
       <data key="d4" />
     </edge>
-    <edge source="robot_grasp.ui.runtime.physics.mixins.loop" target="robot_grasp.ui.runtime.shared">
+    <edge source="robot_grasp.ui.runtime.physics.mixins.loop" target="robot_grasp.ui.runtime.shared.defaults">
       <data key="d1">1</data>
       <data key="d2">0</data>
       <data key="d3">1</data>
@@ -666,64 +873,64 @@
       <data key="d3">2</data>
       <data key="d4">auto_sensor_overrides_for_xml</data>
     </edge>
-    <edge source="robot_grasp.ui.runtime.physics.sensor_config" target="robot_grasp.ui.runtime.shared">
+    <edge source="robot_grasp.ui.runtime.physics.sensor_config" target="robot_grasp.ui.runtime.shared.defaults">
       <data key="d1">1</data>
       <data key="d2">0</data>
       <data key="d3">1</data>
       <data key="d4" />
     </edge>
-    <edge source="robot_grasp.ui.runtime.physics.thread" target="robot_grasp.config.paths">
+    <edge source="robot_grasp.ui.runtime.physics.thread" target="robot_grasp.ui.runtime.physics.mixins.actuation">
       <data key="d1">1</data>
       <data key="d2">0</data>
       <data key="d3">1</data>
       <data key="d4" />
     </edge>
-    <edge source="robot_grasp.ui.runtime.physics.thread" target="robot_grasp.robotics.control.pid">
-      <data key="d1">1</data>
-      <data key="d2">1</data>
-      <data key="d3">2</data>
-      <data key="d4">PIDController</data>
-    </edge>
-    <edge source="robot_grasp.ui.runtime.physics.thread" target="robot_grasp.robotics.control.mpc">
-      <data key="d1">1</data>
-      <data key="d2">1</data>
-      <data key="d3">2</data>
-      <data key="d4">RobustGraspMPC</data>
-    </edge>
-    <edge source="robot_grasp.ui.runtime.physics.thread" target="robot_grasp.config.scenarios">
-      <data key="d1">1</data>
-      <data key="d2">1</data>
-      <data key="d3">2</data>
-      <data key="d4">ScenarioPlayer</data>
-    </edge>
-    <edge source="robot_grasp.ui.runtime.physics.thread" target="robot_grasp.robotics.robots.profiles">
-      <data key="d1">2</data>
-      <data key="d2">2</data>
-      <data key="d3">4</data>
-      <data key="d4">infer_sensor_layout;profile_detection_report</data>
-    </edge>
-    <edge source="robot_grasp.ui.runtime.physics.thread" target="robot_grasp.robotics.robots.control_plugins">
-      <data key="d1">2</data>
-      <data key="d2">3</data>
-      <data key="d3">5</data>
-      <data key="d4">resolve_robot_control_plugin;plugin_detection_report</data>
-    </edge>
-    <edge source="robot_grasp.ui.runtime.physics.thread" target="robot_grasp.ui.runtime.physics.mixins">
-      <data key="d1">4</data>
-      <data key="d2">0</data>
-      <data key="d3">4</data>
-      <data key="d4" />
-    </edge>
-    <edge source="robot_grasp.ui.runtime.physics.thread" target="robot_grasp.ui.runtime.shared">
+    <edge source="robot_grasp.ui.runtime.physics.thread" target="robot_grasp.ui.runtime.physics.mixins.bootstrap">
       <data key="d1">1</data>
       <data key="d2">0</data>
       <data key="d3">1</data>
       <data key="d4" />
     </edge>
-    <edge source="robot_grasp.ui.runtime.shared" target="robot_grasp.ui.runtime">
-      <data key="d1">3</data>
+    <edge source="robot_grasp.ui.runtime.physics.thread" target="robot_grasp.ui.runtime.physics.mixins.control_lifecycle">
+      <data key="d1">1</data>
       <data key="d2">0</data>
-      <data key="d3">3</data>
+      <data key="d3">1</data>
+      <data key="d4" />
+    </edge>
+    <edge source="robot_grasp.ui.runtime.physics.thread" target="robot_grasp.ui.runtime.physics.mixins.env">
+      <data key="d1">1</data>
+      <data key="d2">0</data>
+      <data key="d3">1</data>
+      <data key="d4" />
+    </edge>
+    <edge source="robot_grasp.ui.runtime.physics.thread" target="robot_grasp.ui.runtime.physics.mixins.loop">
+      <data key="d1">1</data>
+      <data key="d2">0</data>
+      <data key="d3">1</data>
+      <data key="d4" />
+    </edge>
+    <edge source="robot_grasp.ui.runtime.physics.thread" target="robot_grasp.ui.runtime.physics.mixins.sensor">
+      <data key="d1">1</data>
+      <data key="d2">0</data>
+      <data key="d3">1</data>
+      <data key="d4" />
+    </edge>
+    <edge source="robot_grasp.ui.runtime.physics.thread" target="robot_grasp.ui.runtime.shared.defaults">
+      <data key="d1">1</data>
+      <data key="d2">0</data>
+      <data key="d3">1</data>
+      <data key="d4" />
+    </edge>
+    <edge source="robot_grasp.ui.runtime.shared" target="robot_grasp.ui.runtime.shared.camera">
+      <data key="d1">1</data>
+      <data key="d2">0</data>
+      <data key="d3">1</data>
+      <data key="d4" />
+    </edge>
+    <edge source="robot_grasp.ui.runtime.shared" target="robot_grasp.ui.runtime.shared.state">
+      <data key="d1">1</data>
+      <data key="d2">0</data>
+      <data key="d3">1</data>
       <data key="d4" />
     </edge>
     <edge source="robot_grasp.ui.runtime.shared.state" target="robot_grasp.config.paths">
@@ -732,22 +939,10 @@
       <data key="d3">1</data>
       <data key="d4" />
     </edge>
-    <edge source="robot_grasp.ui.runtime.shared.state" target="robot_grasp.ui.runtime.shared">
+    <edge source="robot_grasp.ui.runtime.shared.state" target="robot_grasp.ui.runtime.shared.defaults">
       <data key="d1">1</data>
       <data key="d2">0</data>
       <data key="d3">1</data>
-      <data key="d4" />
-    </edge>
-    <edge source="robot_grasp.ui.runtime.utils" target="robot_grasp.ui.runtime">
-      <data key="d1">2</data>
-      <data key="d2">0</data>
-      <data key="d3">2</data>
-      <data key="d4" />
-    </edge>
-    <edge source="robot_grasp.ui.runtime.utils" target="robot_grasp.robotics.sensing.utils">
-      <data key="d1">9</data>
-      <data key="d2">0</data>
-      <data key="d3">9</data>
       <data key="d4" />
     </edge>
   </graph>

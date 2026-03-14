@@ -4,7 +4,7 @@ import time
 
 import numpy as np
 import mujoco
-from robot_grasp.ui.runtime.shared import defaults as ui_defaults
+import robot_grasp.ui.runtime.shared.defaults as ui_defaults
 
 
 class PhysicsThreadLoopMixin:

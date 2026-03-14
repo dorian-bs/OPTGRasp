@@ -17,7 +17,7 @@ from robot_grasp.robotics.sensing.utils import (
     resolve_sensor_model_mat_path,
 )
 from robot_grasp.robotics.sensing.presets import auto_sensor_overrides_for_xml
-from robot_grasp.ui.runtime.shared import defaults as ui_defaults
+import robot_grasp.ui.runtime.shared.defaults as ui_defaults
 
 
 class UIControlsMixin:

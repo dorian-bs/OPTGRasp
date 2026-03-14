@@ -17,7 +17,7 @@ import threading
 import collections
 from pathlib import Path
 from robot_grasp.config.paths import CONTROLLER_CONFIG_DIR
-from . import defaults as ui_defaults
+import robot_grasp.ui.runtime.shared.defaults as ui_defaults
 
 MAX_HISTORY = None
 CONTROLLER_CONFIG_SCHEMA_VERSION = 1

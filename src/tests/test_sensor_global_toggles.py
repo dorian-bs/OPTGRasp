@@ -15,16 +15,12 @@ class TestSensorConfigBehavior(unittest.TestCase):
             sensor_saturation_limits_enabled=True,
         )
 
-    def test_n1_strips_deprecated_enable_flags(self):
+    def test_n1_keeps_selected_modeled_family(self):
         state = self._state()
         test_config = {
             "tactile_left_tip": {
                 "model": "N1",
                 "channel": 0,
-                "enable_noise": True,
-                "enable_deformation": True,
-                "enable_physics": True,
-                "noise_scale": 0.15,
             }
         }
 
@@ -45,20 +41,13 @@ class TestSensorConfigBehavior(unittest.TestCase):
         cfg = active_cfg["tactile_left_tip"]
         self.assertEqual(str(cfg.get("model")), "N1")
         self.assertEqual(str(cfg.get("processor")), "analytical")
-        self.assertNotIn("enable_physics", cfg)
-        self.assertNotIn("enable_deformation", cfg)
-        self.assertNotIn("enable_noise", cfg)
-        self.assertNotIn("noise_scale", cfg)
 
-    def test_p1_strips_deprecated_enable_flags(self):
+    def test_p1_keeps_selected_modeled_family(self):
         state = self._state()
         test_config = {
             "tactile_left_tip": {
                 "model": "P1",
                 "channel": 0,
-                "enable_noise": True,
-                "enable_deformation": True,
-                "enable_physics": True,
             }
         }
 
@@ -78,9 +67,6 @@ class TestSensorConfigBehavior(unittest.TestCase):
         cfg = active_cfg["tactile_left_tip"]
         self.assertEqual(str(cfg.get("model")), "P1")
         self.assertEqual(str(cfg.get("processor")), "passive")
-        self.assertNotIn("enable_physics", cfg)
-        self.assertNotIn("enable_deformation", cfg)
-        self.assertNotIn("enable_noise", cfg)
 
     def test_non_modular_xml_keeps_selected_modeled_family(self):
         xml_non_modular = """\
@@ -97,9 +83,6 @@ class TestSensorConfigBehavior(unittest.TestCase):
                 "tactile_left_tip": {
                     "model": "N1",
                     "channel": 0,
-                    "enable_noise": True,
-                    "enable_deformation": True,
-                    "enable_physics": True,
                 }
             }
             layout = SimpleNamespace(torque_channels=[])
@@ -118,9 +101,6 @@ class TestSensorConfigBehavior(unittest.TestCase):
         cfg = active_cfg["tactile_left_tip"]
         self.assertEqual(str(cfg.get("model")), "N1")
         self.assertEqual(str(cfg.get("processor")), "analytical")
-        self.assertNotIn("enable_physics", cfg)
-        self.assertNotIn("enable_deformation", cfg)
-        self.assertNotIn("enable_noise", cfg)
 
     def test_modular_xml_keeps_selected_modeled_family(self):
         xml_modular = """\
@@ -140,9 +120,6 @@ class TestSensorConfigBehavior(unittest.TestCase):
                 "tactile_left_tip": {
                     "model": "A2",
                     "channel": 0,
-                    "enable_noise": False,
-                    "enable_deformation": True,
-                    "enable_physics": True,
                 }
             }
             layout = SimpleNamespace(torque_channels=[])
@@ -161,7 +138,6 @@ class TestSensorConfigBehavior(unittest.TestCase):
         cfg = active_cfg["tactile_left_tip"]
         self.assertEqual(str(cfg.get("model")), "A2")
         self.assertEqual(str(cfg.get("processor")), "surrogate")
-        self.assertNotIn("enable_physics", cfg)
 
 
 if __name__ == "__main__":

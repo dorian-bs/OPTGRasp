@@ -1,6 +1,6 @@
 import dearpygui.dearpygui as dpg
 import numpy as np
-from robot_grasp.ui.runtime.shared import defaults as ui_defaults
+import robot_grasp.ui.runtime.shared.defaults as ui_defaults
 
 
 class UIPersistenceMixin:

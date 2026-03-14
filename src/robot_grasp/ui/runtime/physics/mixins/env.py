@@ -6,7 +6,7 @@ import numpy as np
 import mujoco
 
 from robot_grasp.config.xml.builder import build_active_xml
-from robot_grasp.config.pinch_task import PinchTaskEnv
+from robot_grasp.simulator.pinch_task import PinchTaskEnv
 from robot_grasp.config.scenarios import (
     default_camera_for_xml,
     infer_gripper_force_sign,
@@ -14,7 +14,7 @@ from robot_grasp.config.scenarios import (
 )
 from robot_grasp.ui.runtime.physics.sensor_config import build_active_sensor_config
 from robot_grasp.ui.runtime.shared.camera import apply_camera_config_to_state
-from robot_grasp.ui.runtime.shared import defaults as ui_defaults
+import robot_grasp.ui.runtime.shared.defaults as ui_defaults
 
 
 class PhysicsThreadEnvMixin:

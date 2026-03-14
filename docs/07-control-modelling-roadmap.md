@@ -43,7 +43,7 @@ These are deferred to later phases to avoid complexity before calibration data i
 - Preserve UI-configured rigid observer gains as nominal values.
 - Maintain strict bounded fallback behavior on solver failures.
 
-### 4.2 Phase B: Data-Driven Soft Tuning (1-2 weeks)
+### 4.2 Phase B: Data-Driven Soft Tuning 
 
 - Add benchmark script for mode-detection telemetry:
   - mode timeline,
@@ -52,13 +52,13 @@ These are deferred to later phases to avoid complexity before calibration data i
 - Tune soft detection thresholds per fingertip family (N1/P1/A2/G1 presets).
 - Publish acceptance thresholds for force tracking on soft fingertips.
 
-### 4.3 Phase C: Minimal Model Upgrades (2-4 weeks)
+### 4.3 Phase C: Minimal Model Upgrades 
 
 - Add optional soft-mode smoothing term in MPC objective.
 - Add optional horizon adaptation behind a feature flag.
 - Keep rigid path default and unchanged unless flag is enabled.
 
-### 4.4 Phase D: Co-Design Integration (4+ weeks)
+### 4.4 Phase D: Co-Design Integration 
 
 - Couple controller preset selection with sensor family presets.
 - Store validated control presets with versioned metadata.

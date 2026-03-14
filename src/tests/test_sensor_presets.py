@@ -24,9 +24,6 @@ class TestSensorPresets(unittest.TestCase):
         self.assertEqual(cfg.get("model"), "N1")
         self.assertEqual(cfg.get("processor"), "analytical")
         self.assertEqual(int(cfg.get("channel", -1)), 0)
-        self.assertNotIn("enable_physics", cfg)
-        self.assertNotIn("enable_deformation", cfg)
-        self.assertNotIn("enable_noise", cfg)
         self.assertIn("analytical", cfg)
 
     def test_sensor_preset_returns_phase1_a2_defaults(self):

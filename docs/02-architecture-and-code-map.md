@@ -46,37 +46,44 @@ From `python run/benchmarks/run_ui.py`:
 
 ```text
 src/robot_grasp/
-├── core/
-│   └── xml.py                       # XML location + <custom><numeric> parsing helpers
-├── control/
-│   ├── feedback/pid.py              # PID controller
-│   ├── feedback/mpc.py              # Robust grasp MPC
-│   ├── policies/force_intent.py     # Contact phase intent shaping
-│   └── inference/                   # Topology, actuator limits, XML controls
-├── sensing/
-│   ├── models.py                    # Sensor family processors
-│   ├── factory.py                   # Sensor processor construction + context
-│   ├── presets.py                   # Preset/default sensor model selection
-│   ├── utils.py                     # XML sensor extraction + channel bounds
-│   └── tip_xml_library.py           # Family tip XML templates and parameter injection
-├── simulation/
-│   └── xml_builder.py               # Runtime active XML assembly + includes
-├── robots/
-│   ├── profiles.py                  # Profile matching and defaults
-│   └── control_plugins.py           # Declarative robot control plugins
-├── benchmarks/scenarios/
-│   ├── registry.py                  # Scenario definitions and aliases
-│   └── player.py                    # Scenario interpolation and sampling
+├── config/
+│   ├── paths.py                     # Canonical repo/data path helpers
+│   ├── scenarios/
+│   │   ├── catalog.py               # Scenario definitions and aliases
+│   │   ├── models.py                # Scenario dataclasses/contracts
+│   │   └── runtime.py               # Runtime scenario interpolation helpers
+│   └── xml/
+│       ├── parser.py                # Include-aware XML parser + token extraction
+│       ├── builder.py               # Runtime active XML assembly + includes
+│       ├── controls.py              # XML control extraction and bounds
+│       └── tip_injection.py         # Family tip XML parameter injection
+├── robotics/
+│   ├── control/
+│   │   ├── pid.py                   # PID controller
+│   │   ├── mpc.py                   # Robust grasp MPC
+│   │   ├── force_intent.py          # Contact phase intent shaping
+│   │   └── inference/               # Topology and actuator limit inference
+│   ├── sensing/
+│   │   ├── models.py                # Sensor family processors
+│   │   ├── factory.py               # Sensor processor construction + context
+│   │   ├── presets.py               # Preset/default sensor model selection
+│   │   ├── utils.py                 # XML sensor extraction + channel bounds
+│   │   └── tip_xml_library.py       # Family tip XML templates and parameter injection
+│   └── robots/
+│       ├── profiles.py              # Profile matching and defaults
+│       └── control_plugins.py       # Declarative robot control plugins
+├── simulator/
+│   └── pinch_task.py                # MuJoCo pinch-task environment wrapper
 ├── ui/
 │   ├── runtime/shared/state.py      # SharedState persistence + synchronization
 │   ├── runtime/physics/thread.py    # Physics loop worker
 │   └── dashboard/manager.py         # UI composition root
-└── analysis/plotting/
+└── plotting/
     └── sensor_validation.py         # Validation plotting utilities
 
 run/
+├── architecture/analyze_codebase_graph.py  # Architecture analysis entrypoint
 ├── benchmarks/run_ui.py             # Main interactive entrypoint
-├── benchmarks/bench_lift.py         # Lift-oriented benchmark launcher
 └── validation/*.py                  # Validation script entrypoints
 ```
 
@@ -90,7 +97,7 @@ run/
 
 ## 6) Where To Edit For Common Changes
 
-- Add a new scenario: update scenario registry and scenario player behavior.
-- Add a new robot family: extend robot profiles and control plugin hints.
-- Add a new sensor model family: update sensing models/factory/presets and tip XML templates.
+- Add a new scenario: update `config/scenarios/catalog.py` and runtime helpers in `config/scenarios/runtime.py`.
+- Add a new robot family: extend `robotics/robots/profiles.py` and control plugin hints.
+- Add a new sensor model family: update `robotics/sensing` and XML tip injection/template handling.
 - Change persistence keys: update shared state schema handling and migration behavior.

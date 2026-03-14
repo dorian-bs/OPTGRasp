@@ -2,7 +2,7 @@ import dearpygui.dearpygui as dpg
 import numpy as np
 
 from robot_grasp.config.scenarios import list_scenario_labels, scenario_id_to_label
-from robot_grasp.ui.runtime.shared import defaults as ui_defaults
+import robot_grasp.ui.runtime.shared.defaults as ui_defaults
 
 
 class UILayoutMixin:

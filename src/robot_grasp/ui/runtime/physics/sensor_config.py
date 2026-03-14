@@ -5,7 +5,7 @@ from typing import Any, Mapping, Sequence
 
 from robot_grasp.robotics.robots.profiles import infer_sensor_layout
 from robot_grasp.robotics.sensing.presets import auto_sensor_overrides_for_xml
-from robot_grasp.ui.runtime.shared import defaults as ui_defaults
+import robot_grasp.ui.runtime.shared.defaults as ui_defaults
 
 
 def xml_has_include(xml_path: str) -> bool:
@@ -146,10 +146,6 @@ def build_active_sensor_config(
         except (TypeError, ValueError):
             cfg["channel"] = 0
         cfg.setdefault("processor", _default_processor_for_model(model_name))
-        cfg.pop("enable_physics", None)
-        cfg.pop("enable_deformation", None)
-        cfg.pop("enable_noise", None)
-        cfg.pop("noise_scale", None)
 
         active_config[sensor_name] = cfg
 

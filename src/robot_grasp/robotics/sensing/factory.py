@@ -145,10 +145,6 @@ def build_sensor_processor(
     normalized_cfg = dict(cfg)
     normalized_cfg["model"] = requested_model
     normalized_cfg["channel"] = channel_idx
-    normalized_cfg.pop("enable_physics", None)
-    normalized_cfg.pop("enable_deformation", None)
-    normalized_cfg.pop("enable_noise", None)
-    normalized_cfg.pop("noise_scale", None)
 
     if requested_model.lower() == "ideal":
         normalized_cfg["processor"] = "ideal"

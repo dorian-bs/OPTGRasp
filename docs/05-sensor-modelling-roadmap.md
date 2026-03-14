@@ -10,7 +10,7 @@ The current codebase is in a phase-1 implementation state and already ships the 
 
 - Implemented families: P1 (passive), N1 (analytical pneumatic), A2 (surrogate).
 - Runtime sensor factory is strict by family and intentionally falls back unknown models to ideal for stability.
-- Legacy compatibility flags have been removed from normalized config: enable_physics, enable_deformation, enable_noise.
+- Legacy compatibility flags have been removed from normalized config.
 - Tip injection is now driven by an editable XML library with per-family explicit templates and parameter overrides.
 - XML tip injection currently supports modeled families: P1, N1, A2.
 - Soft-touch context for N1 is partially physics-aware via contact depth and fallback depth from force/stiffness.
@@ -118,7 +118,7 @@ Priority: medium. Do not block phase-1 calibration closure.
 3. Define output stability thresholds under repeated seeds.
 4. Build calibration scripts that ingest paper-derived curve points and output versioned coefficients.
 5. Add a trained A2 artifact placeholder workflow (dataset schema + training script interface), even before final weights are available.
-6. Add validation report templates in `plots/validations` for P1/N1/A2.
+6. Add validation report templates in `data/plots/validations` for P1/N1/A2.
 
 ### 6.2 Next 3-6 Weeks
 

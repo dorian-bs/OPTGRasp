@@ -28,7 +28,7 @@ From repository root:
 python run/architecture/analyze_codebase_graph.py \
   --repo-root . \
   --roots src/robot_grasp run \
-  --output-dir plots/architecture
+  --output-dir data/plots/architecture
 ```
 
 Optional flags:
@@ -36,7 +36,7 @@ Optional flags:
 
 ## Output Files
 
-All outputs are written to `plots/architecture`:
+All outputs are written to `data/plots/architecture`:
 
 - `nodes.csv`
   - Per-module metrics: in/out degree, weighted degree, betweenness, pagerank, instability, cycle membership, hotspot score.

@@ -1,8 +1,20 @@
-from .mixins import UIDashboardMixin
-from robot_grasp.ui.runtime.shared import defaults as ui_defaults
+from .mixins.camera import UICameraMixin
+from .mixins.controls import UIControlsMixin
+from .mixins.layout import UILayoutMixin
+from .mixins.persistence import UIPersistenceMixin
+from .mixins.plotting import UIPlottingMixin
+from .mixins.runtime import UIRuntimeMixin
+import robot_grasp.ui.runtime.shared.defaults as ui_defaults
 
 
-class UIManager(UIDashboardMixin):
+class UIManager(
+    UIPlottingMixin,
+    UIControlsMixin,
+    UIPersistenceMixin,
+    UICameraMixin,
+    UILayoutMixin,
+    UIRuntimeMixin,
+):
     def __init__(self, state, available_xmls):
         self.state = state
         self.available_xmls = available_xmls

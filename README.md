@@ -9,7 +9,7 @@ The codebase now follows a strict structure:
 
 ## Documentation Map
 
-### Core docs (read in order)
+### User guide docs (read in order)
 
 - [01 - Platform Guide](docs/01-platform-guide.md)
 - [02 - Architecture and Code Map](docs/02-architecture-and-code-map.md)
@@ -17,7 +17,12 @@ The codebase now follows a strict structure:
 - [04 - Paper Summary (Hardman et al., 2025)](docs/04-paper-summary-hardman-2025.md)
 - [05 - Sensor Modelling Roadmap](docs/05-sensor-modelling-roadmap.md)
 - [06 - Roadmap and Collaboration](docs/06-roadmap-and-collaboration.md)
-- [11 - Codebase Graph Analysis](docs/11-codebase-graph-analysis.md)
+- [07 - Control Modelling Roadmap (Compact)](docs/07-control-modelling-roadmap.md)
+
+### Reference docs
+
+- [11 - Codebase Graph Analysis](docs/reference/11-codebase-graph-analysis.md)
+- [12 - Massive Cleanup and Modularization Program](docs/reference/12-massive-cleanup-and-modularization-program.md)
 
 ## Quick Start
 
@@ -49,26 +54,21 @@ bash src/scripts/check_sanity.sh
 python -m pytest src/tests -q
 
 # Architecture graph + coupling report
-python run/architecture/analyze_codebase_graph.py --repo-root . --roots src/robot_grasp run --output-dir plots/architecture
+python run/architecture/analyze_codebase_graph.py --repo-root . --roots src/robot_grasp run --output-dir data/plots/architecture
 ```
 
 ## Repository Layout (High-Level)
 
 ```text
 src/robot_grasp/
-├── core/           # Shared primitives (paths, XML parsing)
-├── control/        # PID/MPC + control inference + policies
-├── sensing/        # Sensor models and channel utilities
-├── simulation/     # Environment + XML build helpers
-├── robots/         # Robot profiles and control plugin manifests
-├── benchmarks/     # Scenario registry and deterministic runners
-├── analysis/       # Plotting/reporting utilities
-├── design_space/   # Co-design manifests and validation contracts
-├── evaluation/     # Objective/fitness interfaces
-├── optimization/   # Optimization interfaces
-└── ui/             # Dashboard + physics runtime loops
+├── config/         # Paths, scenarios, and XML parsing/build helpers
+├── robotics/       # Control, robot profiles/plugins, and sensing models
+├── simulator/      # MuJoCo pinch-task environment
+├── ui/             # Dashboard + physics/runtime shared state
+└── plotting/       # Validation and diagnostics plotting utilities
 
 run/
+├── architecture/   # Architecture graph analysis entrypoint
 ├── benchmarks/     # Executable benchmark/UI scripts
 └── validation/     # Executable validation scripts
 ```

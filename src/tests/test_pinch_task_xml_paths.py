@@ -8,7 +8,7 @@ from unittest import mock
 
 import numpy as np
 
-from robot_grasp.config.pinch_task import (
+from robot_grasp.simulator.pinch_task import (
   PinchTaskEnv,
   _detect_soft_touch_sensor_names,
   _prepare_xml_string_for_loading,
@@ -193,7 +193,7 @@ class TestPinchTaskXmlPathResolution(unittest.TestCase):
         )
         env._aggregate_contact_normal_force = lambda sensor_name: (1.4, 1)
 
-        with mock.patch("robot_grasp.config.pinch_task.mujoco.mj_contactForce") as mock_force:
+        with mock.patch("robot_grasp.simulator.pinch_task.mujoco.mj_contactForce") as mock_force:
             def _fill_wrench(_model, _data, _contact_idx, wrench):
                 wrench[:] = 0.0
                 wrench[0] = 1.4
@@ -234,7 +234,7 @@ class TestPinchTaskXmlPathResolution(unittest.TestCase):
         )
         env._aggregate_contact_normal_force = lambda sensor_name: (1.2, 3)
 
-        with mock.patch("robot_grasp.config.pinch_task.mujoco.mj_contactForce") as mock_force:
+        with mock.patch("robot_grasp.simulator.pinch_task.mujoco.mj_contactForce") as mock_force:
             def _fill_wrench(_model, _data, _contact_idx, wrench):
                 wrench[:] = 0.0
                 wrench[0] = 0.2
@@ -277,7 +277,7 @@ class TestPinchTaskXmlPathResolution(unittest.TestCase):
         )
         env._aggregate_contact_normal_force = lambda sensor_name: (350.0, 4)
 
-        with mock.patch("robot_grasp.config.pinch_task.mujoco.mj_contactForce") as mock_force:
+        with mock.patch("robot_grasp.simulator.pinch_task.mujoco.mj_contactForce") as mock_force:
             def _fill_wrench(_model, _data, _contact_idx, wrench):
                 wrench[:] = 0.0
                 wrench[0] = 20.0

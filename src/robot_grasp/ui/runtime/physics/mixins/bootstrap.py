@@ -1,0 +1,79 @@
+"""Environment bootstrap lifecycle mixin for the UI physics runtime."""
+
+from robot_grasp.config.paths import ASSETS_DIR
+from robot_grasp.config.scenarios import ScenarioPlayer
+from robot_grasp.robotics.robots.control_plugins import (
+    plugin_detection_report,
+    resolve_robot_control_plugin,
+)
+from robot_grasp.robotics.robots.profiles import infer_sensor_layout, profile_detection_report
+import robot_grasp.ui.runtime.shared.defaults as ui_defaults
+
+
+class PhysicsThreadBootstrapMixin:
+    @staticmethod
+    def _create_scenario_player():
+        return ScenarioPlayer()
+
+    @staticmethod
+    def _default_sensor_layout():
+        return infer_sensor_layout("", [])
+
+    @staticmethod
+    def _resolve_control_plugin(xml_rel_path):
+        return resolve_robot_control_plugin(xml_rel_path)
+
+    def init_env(self):
+        """Build or rebuild the active environment from current UI state.
+
+        This method is called on startup and on reset. It refreshes sensor/
+        actuator mappings, scenario setup, renderer, camera defaults, and the
+        compatibility snapshot used by runtime debug output.
+        """
+        with self.state.lock:
+            xml_rel_path = self.state.xml_file
+            render_w = self.state.render_w
+            render_h = self.state.render_h
+            scenario_id = getattr(self.state, "scenario_id", ui_defaults.DEFAULT_SCENARIO_ID)
+            preserve_camera_on_reset = bool(getattr(self.state, "preserve_camera_on_reset", False))
+
+        print(f"[Physics] Loading env: {xml_rel_path}")
+        # Compute a per-XML compatibility summary used for both logs and UI debug.
+        self.compatibility_info = profile_detection_report(xml_rel_path)
+        self.control_plugin = self._resolve_control_plugin(xml_rel_path)
+        self.plugin_info = plugin_detection_report(xml_rel_path)
+        print(
+            "[Compatibility] "
+            f"profile={self.compatibility_info.get('detected_profile_id') or 'none'} "
+            f"resolved={self.compatibility_info.get('profile_resolved')} "
+            f"camera={self.compatibility_info.get('camera_profile')} "
+            f"fallback_defaults={self.compatibility_info.get('using_fallback_defaults')}"
+        )
+        print(
+            "[ControlPlugin] "
+            f"id={self.plugin_info.get('plugin_id')} "
+            f"generic={self.plugin_info.get('plugin_is_generic')} "
+            f"profile_match={self.plugin_info.get('plugin_profile_match')}"
+        )
+        xml_path = f"{ASSETS_DIR}/{xml_rel_path}"
+        has_include, active_config, sensor_saturation_limits_enabled = self._resolve_active_sensor_config(xml_rel_path, xml_path)
+        self._apply_sensor_state_buffers(active_config)
+        self._create_env_instance(
+            has_include,
+            active_config,
+            xml_path,
+            sensor_saturation_limits_enabled=sensor_saturation_limits_enabled,
+        )
+        self._refresh_sensor_signs(xml_rel_path)
+        self._init_renderer(render_w, render_h)
+        self._post_env_reset_updates(xml_rel_path, scenario_id)
+        self._apply_default_camera_if_needed(xml_rel_path, preserve_camera_on_reset)
+
+        with self.state.lock:
+            self.state.preserve_camera_on_reset = False
+        self._last_xml_rel_path = str(xml_rel_path)
+        self.sys_time = 0.0
+        self._scenario_settle_started_at = None
+        self._post_reset_warmup_remaining = int(max(1, round(self.post_reset_warmup_s * self.control_rate)))
+        self._reset_force_filter_state()
+        self._reset_direct_open_loop_state()
