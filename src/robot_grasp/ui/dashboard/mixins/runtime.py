@@ -79,7 +79,7 @@ class UIRuntimeMixin:
             lo -= pad
             hi += pad
 
-        top_headroom = max(0.3, span * 0.05)
+        top_headroom = max(0.05, span * 0.05)
         hi += top_headroom
         return lo, hi
 
@@ -111,9 +111,17 @@ class UIRuntimeMixin:
                 dpg.set_value("ui_config_combo", linked_profile)
 
     def _handle_xml_file_change(self, selected_xml):
+        with self.state.lock:
+            prev_sensor_overrides = {
+                str(name): dict(cfg)
+                for name, cfg in dict(getattr(self.state, "sensor_model_overrides", {}) or {}).items()
+                if isinstance(name, str) and isinstance(cfg, dict)
+            }
+            prev_sync_all_tips = bool(getattr(self.state, "sensor_sync_all_tips", ui_defaults.DEFAULT_SENSOR_SYNC_ALL_TIPS))
+
         self.state.set_last_used_xml(selected_xml)
         self._refresh_xml_control_schema(selected_xml, reset_values=True)
-        self._sync_sensor_config_controls(selected_xml, reset_values=True)
+        self._sync_sensor_config_controls(selected_xml, reset_values=False)
         self._update_pid_slider_bounds(selected_xml)
 
         default_scenario = default_scenario_for_xml(selected_xml)
@@ -127,6 +135,14 @@ class UIRuntimeMixin:
             dpg.set_value("ui_scenario_combo", scenario_id_to_label(default_scenario))
         self._sync_camera_controls()
         self._load_linked_profile_for_xml(selected_xml)
+
+        with self.state.lock:
+            self.state.sensor_model_overrides = prev_sensor_overrides
+            self.state.sensor_sync_all_tips = prev_sync_all_tips
+        self._sync_sensor_config_controls(selected_xml, reset_values=False)
+        self._set_ui_value_if_exists("ui_sensor_sync_all_tips", prev_sync_all_tips)
+        self.state.save_sensor_preferences()
+
         self._trigger_reset()
 
     def _request_sim_reset(self, preserve_camera=True):
@@ -171,6 +187,17 @@ class UIRuntimeMixin:
         if hi <= lo:
             hi = lo + 1e-3
         return lo, hi
+
+    def _series_is_visible(self, series_tag, fallback=True):
+        if (not isinstance(series_tag, str)) or (not series_tag):
+            return bool(fallback)
+        if dpg.does_item_exist(series_tag):
+            try:
+                cfg = dict(dpg.get_item_configuration(series_tag) or {})
+                return bool(cfg.get("show", bool(fallback)))
+            except Exception:
+                pass
+        return bool(self._curve_default_visible(series_tag, fallback=fallback))
 
     def run(self):
         while dpg.is_dearpygui_running():
@@ -279,17 +306,35 @@ class UIRuntimeMixin:
                     should_update_plots = True
 
                 if should_update_plots:
+                    self._sync_curve_visibility_from_plot_items()
+
                     curr_last_t = float(t_arr[-1]) if has_current else 0.0
                     prev_last_t = float(prev_t[-1]) if has_prev else 0.0
                     last_t = max(curr_last_t, prev_last_t)
                     x_min, x_max = self._compute_x_limits(last_t, plot_cfg)
 
                     force_values = []
-                    for key in ("tgt", "filt", "raw_agg", "raw_peak", "ideal"):
-                        force_values += self._values_in_view(t_arr, forces.get(key, []), x_min, x_max)
+                    force_series_tags = {
+                        "tgt": "s_target",
+                        "filt": "s_force_filt",
+                        "raw_agg": "s_force_raw_agg",
+                        "raw_peak": "s_force_raw_peak",
+                        "ideal": "s_force_ideal",
+                    }
+                    for key, series_tag in force_series_tags.items():
+                        if self._series_is_visible(series_tag, fallback=True):
+                            force_values += self._values_in_view(t_arr, forces.get(key, []), x_min, x_max)
                     if has_prev:
-                        for key in ("tgt", "filt", "raw_agg", "raw_peak", "ideal"):
-                            force_values += self._values_in_view(prev_t, list(prev_forces.get(key, [])), x_min, x_max)
+                        prev_force_series_tags = {
+                            "tgt": "s_prev_target",
+                            "filt": "s_prev_force_filt",
+                            "raw_agg": "s_prev_force_raw_agg",
+                            "raw_peak": "s_prev_force_raw_peak",
+                            "ideal": "s_prev_force_ideal",
+                        }
+                        for key, prev_series_tag in prev_force_series_tags.items():
+                            if self._series_is_visible(prev_series_tag, fallback=False):
+                                force_values += self._values_in_view(prev_t, list(prev_forces.get(key, [])), x_min, x_max)
                     force_lo, force_hi = self._compute_ylim(
                         force_values,
                         plot_cfg["force_auto"],
@@ -319,10 +364,14 @@ class UIRuntimeMixin:
                             dpg.set_value(tag, [prev_t, vals] if has_prev else [[], []])
 
                     self._ensure_dynamic_adc_series(tactile_channels)
+                    self._sync_curve_visibility_from_plot_items()
                     adc_values = []
                     for channel in tactile_channels:
+                        tag = self.dynamic_adc_tags.get(channel)
+                        if (tag is None) or (not self._series_is_visible(tag, fallback=True)):
+                            continue
                         adc_values += self._values_in_view(t_arr, tactile_data.get(channel, []), x_min, x_max)
-                    if has_prev:
+                    if has_prev and self._series_is_visible("s_prev_adc_mean", fallback=False):
                         adc_values += self._values_in_view(prev_t, prev_adc_mean, x_min, x_max)
                     adc_lo, adc_hi = self._compute_ylim(
                         adc_values,
@@ -350,11 +399,17 @@ class UIRuntimeMixin:
                     if dpg.does_item_exist("s_prev_adc_mean"):
                         dpg.set_value("s_prev_adc_mean", [prev_t, prev_adc_mean] if has_prev else [[], []])
 
+                    self._ensure_dynamic_torque_series(torque_channels)
+                    self._sync_torque_channel_controls(torque_channels)
+                    self._sync_curve_visibility_from_plot_items()
+
                     torque_values = []
                     for channel in torque_channels:
-                        if self.torque_channel_visibility.get(channel, True):
-                            torque_values += self._values_in_view(t_arr, torque_data.get(channel, []), x_min, x_max)
-                    if has_prev:
+                        tag = self.dynamic_torque_tags.get(channel)
+                        if (tag is None) or (not self._series_is_visible(tag, fallback=self.torque_channel_visibility.get(channel, True))):
+                            continue
+                        torque_values += self._values_in_view(t_arr, torque_data.get(channel, []), x_min, x_max)
+                    if has_prev and self._series_is_visible("s_prev_torque_mean", fallback=False):
                         torque_values += self._values_in_view(prev_t, prev_torque_mean, x_min, x_max)
                     torque_lo, torque_hi = self._compute_ylim(
                         torque_values,
@@ -371,8 +426,6 @@ class UIRuntimeMixin:
 
                     dpg.set_axis_limits("x_axis_t", x_min, x_max)
 
-                    self._ensure_dynamic_torque_series(torque_channels)
-                    self._sync_torque_channel_controls(torque_channels)
                     for channel in torque_channels:
                         tag = self.dynamic_torque_tags.get(channel)
                         if tag is None:
@@ -391,11 +444,27 @@ class UIRuntimeMixin:
 
                     dpg.set_axis_limits("x_axis_diag", x_min, x_max)
                     diag_values = []
-                    for key in ("err", "tot", "p", "i", "d"):
-                        diag_values += self._values_in_view(t_arr, diag.get(key, []), x_min, x_max)
+                    diag_series_tags = {
+                        "err": "s_err",
+                        "tot": "s_tot",
+                        "p": "s_p",
+                        "i": "s_i",
+                        "d": "s_d",
+                    }
+                    for key, series_tag in diag_series_tags.items():
+                        if self._series_is_visible(series_tag, fallback=True):
+                            diag_values += self._values_in_view(t_arr, diag.get(key, []), x_min, x_max)
                     if has_prev:
-                        for key in ("err", "tot", "p", "i", "d"):
-                            diag_values += self._values_in_view(prev_t, list(prev_diag.get(key, [])), x_min, x_max)
+                        prev_diag_series_tags = {
+                            "err": "s_prev_err",
+                            "tot": "s_prev_tot",
+                            "p": "s_prev_p",
+                            "i": "s_prev_i",
+                            "d": "s_prev_d",
+                        }
+                        for key, prev_series_tag in prev_diag_series_tags.items():
+                            if self._series_is_visible(prev_series_tag, fallback=False):
+                                diag_values += self._values_in_view(prev_t, list(prev_diag.get(key, [])), x_min, x_max)
                     diag_lo, diag_hi = self._compute_ylim(
                         diag_values,
                         plot_cfg["diag_auto"],

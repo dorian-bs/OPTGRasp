@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "sensor_model_overrides": {
+    "tactile_left_tip": {
+      "model": "ideal",
+      "channel": 0
+    },
+    "tactile_right_tip": {
+      "model": "ideal",
+      "channel": 0
+    }
+  },
+  "sensor_sync_all_tips": true
+}

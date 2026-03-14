@@ -23,6 +23,7 @@ MAX_HISTORY = None
 CONTROLLER_CONFIG_SCHEMA_VERSION = 1
 SETUP_RECIPE_SCHEMA_VERSION = 1
 PLOT_PREFERENCES_SCHEMA_VERSION = 1
+SENSOR_PREFERENCES_SCHEMA_VERSION = 1
 PROTECTED_CONTROLLER_CONFIGS = {ui_defaults.DEFAULT_CONTROLLER_CONFIG_FILENAME}
 PROTECTED_SETUP_RECIPES = {ui_defaults.DEFAULT_SETUP_RECIPE_FILENAME}
 
@@ -157,6 +158,7 @@ class SharedState:
         self.ui_target_force_active = False
 
         self.load_plot_preferences()
+        self.load_sensor_preferences()
 
     @staticmethod
     def _last_profile_path():
@@ -171,6 +173,13 @@ class SharedState:
         out_dir = CONTROLLER_CONFIG_DIR
         out_dir.mkdir(parents=True, exist_ok=True)
         return out_dir / ".ui_plot_preferences.json"
+
+    @staticmethod
+    def _sensor_preferences_path():
+        """Return path to the persistent sensor-selector preferences file."""
+        out_dir = CONTROLLER_CONFIG_DIR
+        out_dir.mkdir(parents=True, exist_ok=True)
+        return out_dir / ".ui_sensor_preferences.json"
 
     @staticmethod
     def _last_xml_path():
@@ -324,6 +333,60 @@ class SharedState:
                 },
             }
         return self._write_json(self._plot_preferences_path(), payload)
+
+    def load_sensor_preferences(self):
+        """Load persistent sensor-selector preferences (best-effort)."""
+        path = self._sensor_preferences_path()
+        if not path.exists():
+            return
+
+        try:
+            with open(path, 'r') as f:
+                data = json.load(f)
+        except (OSError, json.JSONDecodeError, TypeError, ValueError):
+            return
+
+        if not isinstance(data, dict):
+            return
+
+        raw_overrides = data.get("sensor_model_overrides", {})
+        parsed_overrides = {}
+        if isinstance(raw_overrides, dict):
+            for sensor_name, cfg in raw_overrides.items():
+                if not isinstance(sensor_name, str) or not isinstance(cfg, dict):
+                    continue
+                model_name = str(cfg.get("model", "") or "").strip()
+                if not model_name:
+                    continue
+                try:
+                    channel_idx = int(cfg.get("channel", 0))
+                except (TypeError, ValueError):
+                    channel_idx = 0
+                extra_cfg = {k: v for k, v in cfg.items() if k not in {"model", "channel"}}
+                parsed_overrides[str(sensor_name)] = {
+                    "model": model_name,
+                    "channel": max(0, channel_idx),
+                    **extra_cfg,
+                }
+
+        with self.lock:
+            self.sensor_model_overrides = parsed_overrides
+            if "sensor_sync_all_tips" in data:
+                self.sensor_sync_all_tips = bool(data.get("sensor_sync_all_tips", ui_defaults.DEFAULT_SENSOR_SYNC_ALL_TIPS))
+
+    def save_sensor_preferences(self):
+        """Persist sensor-selector preferences so they survive restarts."""
+        with self.lock:
+            payload = {
+                "schema_version": SENSOR_PREFERENCES_SCHEMA_VERSION,
+                "sensor_model_overrides": {
+                    str(key): dict(value)
+                    for key, value in dict(getattr(self, "sensor_model_overrides", {}) or {}).items()
+                    if isinstance(key, str) and isinstance(value, dict)
+                },
+                "sensor_sync_all_tips": bool(getattr(self, "sensor_sync_all_tips", ui_defaults.DEFAULT_SENSOR_SYNC_ALL_TIPS)),
+            }
+        return self._write_json(self._sensor_preferences_path(), payload)
 
     @classmethod
     def load_setup_recipe(cls, name):

@@ -412,6 +412,7 @@ class UIControlsMixin:
             return
         selected_family = str(app_data or "ideal").strip() or "ideal"
         self._update_tip_sensor_overrides(sensor_name, family_name=selected_family)
+        self.state.save_sensor_preferences()
         with self.state.lock:
             xml_rel = str(getattr(self.state, "xml_file", "") or "")
         self._sync_sensor_config_controls(xml_rel_path=xml_rel, reset_values=False)
@@ -427,6 +428,7 @@ class UIControlsMixin:
         except (TypeError, ValueError):
             channel_idx = 0
         self._update_tip_sensor_overrides(sensor_name, channel_idx=max(0, channel_idx))
+        self.state.save_sensor_preferences()
         with self.state.lock:
             xml_rel = str(getattr(self.state, "xml_file", "") or "")
         self._sync_sensor_config_controls(xml_rel_path=xml_rel, reset_values=False)
@@ -638,6 +640,8 @@ class UIControlsMixin:
             self._request_full_env_reset(preserve_camera=True)
         elif user_data == "plot_show_legends":
             self._sync_plot_legend_visibility()
+        elif user_data == "sensor_sync_all_tips":
+            self.state.save_sensor_preferences()
         if user_data in ("control_mode", "controller_type", "force_command_mode"):
             self._sync_controller_ui_visibility()
 

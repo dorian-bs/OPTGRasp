@@ -94,6 +94,37 @@ class UIPlottingMixin:
         if persist:
             self.state.save_plot_preferences()
 
+    @staticmethod
+    def _series_is_shown(series_tag, fallback=True):
+        if not dpg.does_item_exist(series_tag):
+            return bool(fallback)
+        try:
+            cfg = dict(dpg.get_item_configuration(series_tag) or {})
+        except Exception:
+            return bool(fallback)
+        return bool(cfg.get("show", bool(fallback)))
+
+    def _sync_curve_visibility_from_plot_items(self):
+        static_tags = []
+        for curves in self._PLOT_CURVE_SPECS.values():
+            static_tags.extend([tag for tag, _ in curves])
+
+        tracked_series_tags = [
+            *static_tags,
+            *list(self.dynamic_adc_tags.values()),
+            *list(self.dynamic_torque_tags.values()),
+        ]
+
+        for series_tag in tracked_series_tags:
+            if not dpg.does_item_exist(series_tag):
+                continue
+            visible = self._series_is_shown(series_tag, fallback=self._curve_default_visible(series_tag, fallback=True))
+            self._set_curve_visibility_state(series_tag, visible, persist=False)
+
+            chk_tag = self._curve_checkbox_tag(series_tag)
+            if dpg.does_item_exist(chk_tag):
+                dpg.set_value(chk_tag, bool(visible))
+
     def _torque_channel_for_series_tag(self, series_tag):
         for channel, tag in self.dynamic_torque_tags.items():
             if tag == str(series_tag):

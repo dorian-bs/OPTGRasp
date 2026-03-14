@@ -21,6 +21,9 @@ def run_interactive_ui() -> None:
     except Exception:
         pass
 
+    # Re-apply UI-level sensor selector preferences after profile load.
+    state.load_sensor_preferences()
+
     available_xmls = UIManager.discover_xmls()
     if not available_xmls:
         raise RuntimeError("No XML files found under the project assets directory")

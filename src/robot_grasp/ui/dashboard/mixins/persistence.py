@@ -130,6 +130,7 @@ class UIPersistenceMixin:
             self.state.sensor_model_overrides = parsed_sensor_overrides
             self.state.sensor_saturation_limits_enabled = bool(sensor_piece.get("saturation_limits_enabled", ui_defaults.DEFAULT_SENSOR_SATURATION_LIMITS_ENABLED))
             self.state.sensor_sync_all_tips = bool(sensor_piece.get("sync_all_tips", ui_defaults.DEFAULT_SENSOR_SYNC_ALL_TIPS))
+        self.state.save_sensor_preferences()
         self._sync_sensor_config_controls(self.state.xml_file, reset_values=False)
         self._sync_sensor_saturation_button_state()
 
@@ -348,6 +349,7 @@ class UIPersistenceMixin:
                 prev_gravity = float(getattr(self.state, "gravity_scale", ui_defaults.DEFAULT_GRAVITY_SCALE))
             self.state.load_controller(app_data)
             self.state.save_plot_preferences()
+            self.state.save_sensor_preferences()
             self._ensure_editable_save_name()
             self._sync_ui_from_state()
             with self.state.lock:
