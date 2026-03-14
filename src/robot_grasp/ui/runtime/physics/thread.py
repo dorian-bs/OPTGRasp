@@ -106,17 +106,12 @@ class PhysicsThread(
         self.post_reset_warmup_s = 0.08
         self._post_reset_warmup_remaining = 0
         self._latest_tactile_force_map = {}
-        self._smart_force_contact_on = 0.08
-        self._smart_force_contact_off = 0.04
-        self._smart_force_alpha_contact = 0.35
-        self._smart_force_alpha_free = 0.12
-        self._smart_force_deadband = 0.015
+        self._smart_force_alpha = 0.2
         self._reset_force_filter_state()
         self._reset_direct_open_loop_state()
 
     def _reset_force_filter_state(self):
         self._smart_force_filtered = 0.0
-        self._smart_force_contact = False
 
     def _reset_direct_open_loop_state(self):
         self._direct_open_loop_output = 0.0

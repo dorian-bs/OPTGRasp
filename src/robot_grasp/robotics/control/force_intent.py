@@ -67,10 +67,10 @@ class ForceIntentPolicy:
     def select_phase(self, current_force: float, target_f0: float):
         """Select force-control phase from current measured force and target."""
 
-        if float(current_force) < float(self.config.pre_contact_force_threshold):
-            return ForceControlPhase.PRECONTACT
         if float(target_f0) < float(self.config.release_target_threshold):
             return ForceControlPhase.RELEASE
+        if float(current_force) < float(self.config.pre_contact_force_threshold):
+            return ForceControlPhase.PRECONTACT
         return ForceControlPhase.TRACK
 
     def precontact_command(self, last_output: float, target_f0: float, dt: float, output_limit: float, max_velocity: float):
@@ -152,7 +152,6 @@ class ForceIntentPolicy:
         target = max(0.0, float(target_f0))
         tol = max(0.0, float(self.config.open_loop_force_tolerance))
 
-        force_error = float(target - measured)
         if target <= tol:
             target_met = bool(measured <= tol)
         else:
@@ -162,12 +161,13 @@ class ForceIntentPolicy:
             desired_cmd = float(last_output)
         else:
             force_scale = max(1e-6, float(self.config.pre_contact_force_scale))
-            correction = (force_error / force_scale) * output_limit
-            desired_cmd = float(last_output) + float(correction)
+            ratio = float(np.clip(target / force_scale, 0.0, 1.0))
+            desired_cmd = ratio * output_limit
 
-        command_du = float(desired_cmd - float(last_output))
+        max_du = float(max(0.0, float(max_velocity)) * max(0.0, float(dt)))
+        command_du = float(np.clip(desired_cmd - float(last_output), -max_du, max_du))
 
-        updated_output = float(desired_cmd)
+        updated_output = float(last_output) + command_du
         if target >= tol:
             updated_output = max(0.0, updated_output)
 

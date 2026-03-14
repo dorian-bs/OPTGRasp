@@ -64,30 +64,17 @@ class TestPIDControllerSlewLimiting(unittest.TestCase):
         self.assertLessEqual(abs(out1), max_step + 1e-9)
 
 
-class TestPIDControllerContactDetection(unittest.TestCase):
-    """Hysteresis-based contact state transitions."""
+class TestPIDControllerFiltering(unittest.TestCase):
+    """Single-stage measurement filtering behavior."""
 
-    def test_enters_contact_above_on_threshold(self):
+    def test_measurement_filter_smoothes_step_input(self):
         pid = PIDController(kp=1.0, ki=0.0, kd=0.0, setpoint=1.0)
-        pid.contact_on_threshold = 0.08
-        pid.contact_off_threshold = 0.04
-        pid.contact_state = False
-        # Force above on_threshold → contact=True
-        pid.update(0.12, dt=0.02)
-        # filtered_measurement may not exceed threshold after one step due to alpha,
-        # but after several steps it should
-        for _ in range(20):
-            pid.update(0.12, dt=0.02)
-        self.assertTrue(pid.contact_state)
+        pid.measurement_alpha = 0.25
+        pid.filtered_measurement = 0.0
 
-    def test_leaves_contact_below_off_threshold(self):
-        pid = PIDController(kp=1.0, ki=0.0, kd=0.0, setpoint=1.0)
-        pid.contact_state = True
-        pid.filtered_measurement = 0.10
-        # Drive measurement below off_threshold
-        for _ in range(50):
-            pid.update(0.01, dt=0.02)
-        self.assertFalse(pid.contact_state)
+        pid.update(1.0, dt=0.02)
+        self.assertGreater(pid.filtered_measurement, 0.0)
+        self.assertLess(pid.filtered_measurement, 1.0)
 
 
 class TestPIDControllerPhaseHandling(unittest.TestCase):
@@ -109,6 +96,14 @@ class TestPIDControllerPhaseHandling(unittest.TestCase):
         for _ in range(50):
             pid.update(0.0, dt=0.02)
         self.assertGreater(pid.last_output, 0.0)
+
+    def test_positive_target_does_not_reverse_output(self):
+        pid = PIDController(kp=1.0, ki=0.2, kd=0.0, setpoint=0.8, output_limit=0.5, max_velocity=5.0)
+        pid.last_output = 0.2
+
+        for _ in range(120):
+            out = pid.update(2.0, dt=0.02, target_force=0.8)
+            self.assertGreaterEqual(float(out), 0.0)
 
 
 class TestPIDControllerComponentDiagnostics(unittest.TestCase):

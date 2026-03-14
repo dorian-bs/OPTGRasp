@@ -283,13 +283,10 @@ class TestPhysicsThreadGripperMapping(unittest.TestCase):
         self.assertAlmostEqual(PhysicsThread._torque_scalar(obs, "torque_front_j1"), 0.7)
         self.assertAlmostEqual(PhysicsThread._torque_scalar(obs, "torque_back_j1"), -0.8)
 
-    def test_aggregate_tactile_force_multi_finger_penalizes_imbalance(self):
-        # With four channels where two fingers are weak, the aggregate should
-        # stay below mean so force-mode continues closing until weaker channels engage.
+    def test_aggregate_tactile_force_multi_finger_uses_mean(self):
         values = [1.0, 1.0, 0.2, 0.2]
         agg = PhysicsThread._aggregate_tactile_force(values)
-        self.assertLess(agg, float(np.mean(values)))
-        self.assertGreater(agg, float(min(values)))
+        self.assertAlmostEqual(agg, float(np.mean(values)), places=9)
 
     def test_group_force_balance_scales_boost_weaker_groups(self):
         worker = self._build_thread(out_limit=1.0)

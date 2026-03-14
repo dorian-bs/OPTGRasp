@@ -117,23 +117,8 @@ class PhysicsThreadSensorMixin:
         if not force_values:
             return 0.0
 
-        values = np.array([float(v) for v in force_values], dtype=np.float64)
-        if values.size == 1:
-            return float(values[0])
-
-        if values.size >= 3:
-            # Multi-finger grasp balancing: avoid letting one/two highly-loaded
-            # fingers satisfy the global force target too early.
-            mean_f = float(np.mean(values))
-            q25_f = float(np.percentile(values, 25.0))
-            return float((0.65 * q25_f) + (0.35 * mean_f))
-
-        avg_f = float(np.mean(values))
-        max_f = float(np.max(values))
-        min_f = float(np.min(values))
-        imbalance = abs(max_f - min_f)
-        blend = float(np.clip(imbalance / 1.2, 0.0, 1.0))
-        return float((blend * max_f) + ((1.0 - blend) * avg_f))
+        values = np.array([max(0.0, float(v)) for v in force_values], dtype=np.float64)
+        return float(np.mean(values))
 
     def _compute_force_observation(self, obs):
         tactile_adc = {}
@@ -179,20 +164,10 @@ class PhysicsThreadSensorMixin:
 
     def _stabilize_smart_force(self, raw_force, peak_force):
         raw = max(0.0, float(raw_force))
-        peak = max(0.0, float(peak_force))
+        _ = peak_force
 
-        if self._smart_force_contact:
-            if peak < self._smart_force_contact_off:
-                self._smart_force_contact = False
-        else:
-            if peak > self._smart_force_contact_on:
-                self._smart_force_contact = True
-
-        alpha = self._smart_force_alpha_contact if self._smart_force_contact else self._smart_force_alpha_free
+        alpha = float(np.clip(getattr(self, "_smart_force_alpha", 0.2), 0.0, 1.0))
         self._smart_force_filtered = (alpha * raw) + ((1.0 - alpha) * float(self._smart_force_filtered))
-
-        if (not self._smart_force_contact) and (abs(self._smart_force_filtered) < self._smart_force_deadband):
-            self._smart_force_filtered = 0.0
 
         return float(self._smart_force_filtered)
 

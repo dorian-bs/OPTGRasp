@@ -1,4 +1,4 @@
-"""Robust nonlinear MPC feedback controller for force control."""
+"""Nonlinear MPC feedback controller for force control."""
 
 from __future__ import annotations
 
@@ -6,8 +6,8 @@ import logging
 from enum import Enum
 from typing import Union
 
-import numpy as np
 import casadi as ca
+import numpy as np
 
 from robot_grasp.robotics.control.force_intent import (
     ForceControlPhase,
@@ -19,15 +19,15 @@ logger = logging.getLogger(__name__)
 
 
 class ContactMode(str, Enum):
-    """Contact mode classification for adaptive MPC behavior."""
+    """Contact mode classification used for optional soft-contact adaptation."""
 
-    RIGID = "rigid"  # Fast force rise, high stiffness
-    SOFT_ELASTIC = "soft_elastic"  # Slow force rise, low stiffness, elastic recovery
-    NO_CONTACT = "no_contact"  # Below contact threshold
+    RIGID = "rigid"
+    SOFT_ELASTIC = "soft_elastic"
+    NO_CONTACT = "no_contact"
 
 
 class RobustGraspMPC:
-    """Robust nonlinear MPC force controller with observer and intent phases."""
+    """Phase-aware MPC force controller with a compact disturbance observer."""
 
     def __init__(
         self,
@@ -40,8 +40,6 @@ class RobustGraspMPC:
         max_velocity: float = 2.0,
         soft_contact_enable: bool = True,
     ) -> None:
-        """Initialize MPC model, policy parameters, and optimization problem."""
-
         self.m = block_mass
         self.mu = friction_coeff
         self.dt = dt
@@ -61,6 +59,7 @@ class RobustGraspMPC:
         self.L_d = 0.1
         self.nominal_observer_lf = float(self.L_f)
         self.nominal_observer_ld = float(self.L_d)
+        self.observer_disturbance_limit = 3.0
 
         self.F_est = 0.0
         self.d_est = 0.0
@@ -75,7 +74,7 @@ class RobustGraspMPC:
         self.was_releasing = False
 
         self.pre_contact_force_threshold = 0.05
-        self.pre_contact_force_scale = 2
+        self.pre_contact_force_scale = 2.0
         self.pre_contact_velocity_scale = 1.0
 
         self.release_target_threshold = -1e-6
@@ -88,36 +87,13 @@ class RobustGraspMPC:
         self.release_curve_gain = 2.5
 
         self.low_force_target_threshold = 0.10
-        self.low_force_velocity_scale = 0.25
-        self.observer_windup_target_threshold = 0.10
-        self.observer_windup_force_threshold = 0.10
-        self.observer_error_alpha = 0.20
-        self.observer_disturbance_leak = 0.02
-        self.observer_disturbance_limit = 3.0
-        self._observer_error_filtered = 0.0
 
         self.intent_policy = ForceIntentPolicy(ForceIntentPolicyConfig())
 
-        # Contact transition shaping to avoid abrupt torque/command jumps when
-        # crossing from pre-contact into force-tracking.
-        self.contact_phase_enter_force = 0.08
-        self.contact_phase_exit_force = 0.03
-        self.contact_transition_settle_force = 0.25
-        self.contact_transition_min_blend = 0.20
-        self.contact_transition_blend_exponent = 2.0
-        self._last_phase = ForceControlPhase.PRECONTACT
-
-        # Soft contact detection and adaptation
         self.soft_contact_enable = bool(soft_contact_enable)
+        self.soft_contact_force_rise_threshold = 0.05
         self.contact_mode = ContactMode.NO_CONTACT
-        self._last_contact_mode = ContactMode.NO_CONTACT
         self._last_contact_force = None
-        self._force_rise_rate_history = []  # Recent measured |dF/dt| for mode detection
-        self._contact_mode_hysteresis_count = 0
-
-        # Soft contact parameters (adaptive based on mode)
-        # Defaults can be overridden by runtime tuning/UI.
-        self.soft_contact_force_rise_threshold = 0.05  # N/s - threshold between rigid/soft
 
         self.opti = ca.Opti()
 
@@ -134,8 +110,7 @@ class RobustGraspMPC:
         cost = 0.0
         self.opti.subject_to(self.F_pred[0] == self.f_curr_p)
 
-        U_k = self.u_curr_p
-
+        u_k = self.u_curr_p
         for k in range(self.N):
             stiffness = self.k0 + self.k1 * self.F_pred[k]
             f_next = self.F_pred[k] + stiffness * self.dU[k] + self.d_est_p
@@ -143,16 +118,16 @@ class RobustGraspMPC:
             self.opti.subject_to(self.F_pred[k + 1] == f_next)
 
             stiffness_ref = self.k0 + self.k1 * self.f_ref_p[k]
-            dU_s = -self.d_est_p / ca.fmax(stiffness_ref, 1.0)
+            d_u_s = -self.d_est_p / ca.fmax(stiffness_ref, 1.0)
 
-            cost += self.Q * (self.F_pred[k + 1] - self.f_ref_p[k]) ** 2 + self.R * (self.dU[k] - dU_s) ** 2
+            cost += self.Q * (self.F_pred[k + 1] - self.f_ref_p[k]) ** 2 + self.R * (self.dU[k] - d_u_s) ** 2
 
             self.opti.subject_to(self.dU[k] >= -self.max_du_p)
             self.opti.subject_to(self.dU[k] <= self.max_du_p)
 
-            U_k = U_k + self.dU[k]
-            self.opti.subject_to(U_k >= -self.output_limit)
-            self.opti.subject_to(U_k <= self.output_limit)
+            u_k = u_k + self.dU[k]
+            self.opti.subject_to(u_k >= -self.output_limit)
+            self.opti.subject_to(u_k <= self.output_limit)
 
             self.opti.subject_to(self.F_pred[k + 1] >= self.min_f_p[k])
 
@@ -163,7 +138,7 @@ class RobustGraspMPC:
         self.opti.solver("ipopt", p_opts, s_opts)
 
     def _sync_intent_policy(self):
-        """Copy live controller tuning fields into the shared intent policy."""
+        """Copy runtime fields into the shared intent policy."""
 
         cfg = self.intent_policy.config
         cfg.pre_contact_force_threshold = float(self.pre_contact_force_threshold)
@@ -180,157 +155,73 @@ class RobustGraspMPC:
         cfg.release_curve_gain = float(self.release_curve_gain)
 
         cfg.low_force_target_threshold = float(self.low_force_target_threshold)
-        cfg.low_force_velocity_scale = float(self.low_force_velocity_scale)
-        cfg.observer_windup_target_threshold = float(self.observer_windup_target_threshold)
-        cfg.observer_windup_force_threshold = float(self.observer_windup_force_threshold)
 
     def _normalize_target_sequence(self, target_force):
-        """Normalize target force input to fixed prediction horizon length."""
-
         return self.intent_policy.normalize_target_sequence(target_force, self.N)
 
     def _select_phase(self, current_force, target_f0):
-        """Select current force-control phase."""
-
         return self.intent_policy.select_phase(current_force, target_f0)
 
     def _select_phase_with_hysteresis(self, current_force, target_f0):
-        """Select phase with hysteresis around first-contact transition.
+        """Compatibility wrapper: phase selection is intentionally hysteresis-free."""
 
-        Release intent always takes priority. For pre-contact <-> track, we use
-        force hysteresis to reduce phase chattering when contact force hovers
-        near the threshold.
-        """
-
-        base_phase = self._select_phase(current_force, target_f0)
-        if base_phase == ForceControlPhase.RELEASE:
-            self._last_phase = ForceControlPhase.RELEASE
-            return ForceControlPhase.RELEASE
-
-        if self._last_phase == ForceControlPhase.RELEASE:
-            self._last_phase = ForceControlPhase.PRECONTACT
-
-        enter_f = float(max(0.0, self.contact_phase_enter_force))
-        exit_f = float(max(0.0, self.contact_phase_exit_force))
-        if exit_f >= enter_f:
-            exit_f = max(0.0, enter_f * 0.5)
-
-        if self._last_phase == ForceControlPhase.PRECONTACT:
-            phase = ForceControlPhase.TRACK if float(current_force) >= enter_f else ForceControlPhase.PRECONTACT
-        else:
-            phase = ForceControlPhase.PRECONTACT if float(current_force) <= exit_f else ForceControlPhase.TRACK
-
-        self._last_phase = phase
-        return phase
+        return self._select_phase(current_force, target_f0)
 
     def _contact_transition_blend(self, current_force):
-        """Return [min_blend, 1] blend factor for early contact soft-start."""
+        """Compatibility wrapper for legacy tests and callers."""
 
-        current_f = float(max(0.0, current_force))
-        pre_contact_thr = float(max(0.0, self.intent_policy.config.pre_contact_force_threshold))
-        settle_force = float(max(pre_contact_thr + 1e-6, self.contact_transition_settle_force))
-        min_blend = float(np.clip(self.contact_transition_min_blend, 0.01, 1.0))
-        blend_exp = float(np.clip(self.contact_transition_blend_exponent, 0.5, 4.0))
-
-        if current_f <= pre_contact_thr:
-            return min_blend
-        if current_f >= settle_force:
-            return 1.0
-
-        alpha = (current_f - pre_contact_thr) / (settle_force - pre_contact_thr)
-        alpha = float(np.clip(alpha, 0.0, 1.0))
-        shaped = float(alpha ** blend_exp)
-        return float(min_blend + ((1.0 - min_blend) * shaped))
+        _ = current_force
+        return 1.0
 
     def _detect_contact_mode(self, current_force: float, last_dU: float, dt: float) -> ContactMode:
-        """Detect contact mode (rigid vs soft) from measured force-rise behavior.
-        
-        Returns ContactMode enum classifying the contact type.
-        """
+        """Detect contact mode from measured force rise rate using one threshold."""
+
+        _ = last_dU
         pre_contact_thr = float(max(0.0, self.intent_policy.config.pre_contact_force_threshold))
-        if float(current_force) < pre_contact_thr:
-            self._last_contact_force = float(current_force)
-            self._force_rise_rate_history.clear()
-            self._contact_mode_hysteresis_count = 0
-            self._last_contact_mode = ContactMode.NO_CONTACT
+        current = float(current_force)
+        if current < pre_contact_thr:
+            self._last_contact_force = current
             return ContactMode.NO_CONTACT
 
-        if dt <= 0.0:
-            return self._last_contact_mode if self._last_contact_mode != ContactMode.NO_CONTACT else ContactMode.RIGID
+        if not self.soft_contact_enable:
+            self._last_contact_force = current
+            return ContactMode.RIGID
 
-        if self._last_contact_force is None:
-            self._last_contact_force = float(current_force)
-            return self._last_contact_mode if self._last_contact_mode != ContactMode.NO_CONTACT else ContactMode.RIGID
+        if self._last_contact_force is None or dt <= 0.0:
+            self._last_contact_force = current
+            return ContactMode.RIGID
 
-        measured_dF_dt = abs(float(current_force) - float(self._last_contact_force)) / float(dt)
-        self._last_contact_force = float(current_force)
+        rise_rate = abs(current - float(self._last_contact_force)) / float(dt)
+        self._last_contact_force = current
 
-        # Track recent force rise rates
-        self._force_rise_rate_history.append(measured_dF_dt)
-        if len(self._force_rise_rate_history) > 10:
-            self._force_rise_rate_history.pop(0)
-
-        # Compute median force rise rate (robust to outliers)
-        if len(self._force_rise_rate_history) >= 3:
-            median_rise_rate = float(np.median(self._force_rise_rate_history))
-        else:
-            median_rise_rate = measured_dF_dt
-
-        # Threshold-based mode detection: slow rise → soft
-        # Rigid: > 0.05 N/s, Soft: < 0.02 N/s
-        threshold_fast = float(self.soft_contact_force_rise_threshold)  # 0.05 N/s default
-        threshold_slow = threshold_fast * 0.4  # 0.02 N/s
-
-        base_mode = ContactMode.RIGID if median_rise_rate > threshold_fast else ContactMode.SOFT_ELASTIC
-
-        # Apply hysteresis: require N consecutive frames in new mode before switching
-        if base_mode != self._last_contact_mode:
-            self._contact_mode_hysteresis_count += 1
-            hysteresis_threshold = 3  # Need 3 consecutive frames to switch
-            if self._contact_mode_hysteresis_count < hysteresis_threshold:
-                return self._last_contact_mode
-            # Switched modes
-            self._last_contact_mode = base_mode
-            self._contact_mode_hysteresis_count = 0
-        else:
-            self._contact_mode_hysteresis_count = 0
-
-        return base_mode
+        threshold = float(max(1e-6, self.soft_contact_force_rise_threshold))
+        if rise_rate < threshold:
+            return ContactMode.SOFT_ELASTIC
+        return ContactMode.RIGID
 
     def _update_observer_gains_for_mode(self, contact_mode: ContactMode) -> None:
-        """Adapt observer gains and MPC parameters based on detected contact mode.
-        
-        Soft contacts require slower observer convergence to avoid overshooting.
-        """
-        if contact_mode == ContactMode.RIGID:
-            # Nominal observer for rigid contacts.
-            self.L_f = float(self.nominal_observer_lf)
-            self.L_d = float(self.nominal_observer_ld)
-            self.pre_contact_velocity_scale = 1.0
-            self.contact_transition_blend_exponent = 2.0
-        elif contact_mode == ContactMode.SOFT_ELASTIC:
-            # Slower observer for soft, compliant contacts (100-150 ms rise time)
-            self.L_f = 0.10  # Reduced correction (longer time constant)
-            self.L_d = 0.04  # Reduced disturbance update
-            self.pre_contact_velocity_scale = 0.50  # More careful approach
-            self.contact_transition_blend_exponent = 1.5  # Smoother transition
-        else:  # NO_CONTACT
-            # Pre-contact: minimal correction
-            self.L_f = 0.05
-            self.L_d = 0.0
-            self.pre_contact_velocity_scale = 1.0
-            self.contact_transition_blend_exponent = 1.0
+        """Use nominal gains for rigid contact and conservative gains for soft contact."""
 
-    def _set_release_observer_state(self, current_force, damp=0.5):
-        """Reset/damp observer states when entering release/open-loop transitions."""
+        if not self.soft_contact_enable:
+            return
+
+        if contact_mode == ContactMode.SOFT_ELASTIC and self.soft_contact_enable:
+            self.L_f = 0.12
+            self.L_d = 0.04
+            self.pre_contact_velocity_scale = 0.6
+            return
+
+        self.L_f = float(self.nominal_observer_lf)
+        self.L_d = float(self.nominal_observer_ld)
+        self.pre_contact_velocity_scale = 1.0
+
+    def _set_release_observer_state(self, current_force):
+        """Reset observer state when leaving closed-loop tracking."""
 
         self.F_est = max(0.0, float(current_force))
-        self.d_est *= float(np.clip(damp, 0.0, 1.0))
-        self._observer_error_filtered *= float(np.clip(damp, 0.0, 1.0))
+        self.d_est = 0.0
 
     def _handle_precontact_phase(self, current_force, target_f0, dt):
-        """Compute pre-contact command update and maintain observer compatibility."""
-
         command_du, new_output = self.intent_policy.precontact_command(
             last_output=self.last_output,
             target_f0=target_f0,
@@ -341,19 +232,17 @@ class RobustGraspMPC:
 
         self.last_dU = float(command_du)
         self.last_output = float(new_output)
-        self._set_release_observer_state(current_force, damp=0.5)
+        self._set_release_observer_state(current_force)
 
         self.last_error = float(target_f0 - current_force)
-        self.last_p = command_du
+        self.last_p = float(command_du)
         self.last_i = float(self.d_est)
         self.last_d = 0.0
-        self.last_total = self.last_output
-        self.was_releasing = float(target_f0) < float(self.release_target_threshold)
+        self.last_total = float(self.last_output)
+        self.was_releasing = False
         return self.last_output
 
     def _handle_release_phase(self, current_force, target_f0, dt):
-        """Compute release/open command update with contact-aware gating."""
-
         optimal_du, new_output, _ = self.intent_policy.release_command(
             last_output=self.last_output,
             current_force=current_force,
@@ -365,33 +254,53 @@ class RobustGraspMPC:
 
         self.last_dU = float(optimal_du)
         self.last_output = float(new_output)
-
-        self._set_release_observer_state(current_force, damp=0.5)
+        self._set_release_observer_state(current_force)
 
         self.last_error = float(target_f0 - current_force)
-        self.last_p = optimal_du
+        self.last_p = float(optimal_du)
         self.last_i = float(self.d_est)
         self.last_d = 0.0
-        self.last_total = self.last_output
+        self.last_total = float(self.last_output)
         self.was_releasing = True
         return self.last_output
 
-    def update(self, current_force: float, dt: float, z_accel: float = 0.0, target_force: Union[float, list, np.ndarray] = 1.5) -> float:
+    def _update_observer(self, current_force: float) -> None:
+        """One-step disturbance observer update with bounded disturbance estimate."""
+
+        if self.last_dU is None:
+            self.F_est = float(current_force)
+            self.d_est = 0.0
+            return
+
+        stiffness_est = self.k0 + (self.k1 * max(0.0, float(self.F_est)))
+        f_model = float(self.F_est) + (stiffness_est * float(self.last_dU)) + float(self.d_est)
+        meas_error = float(current_force) - f_model
+
+        self.F_est = f_model + (float(self.L_f) * meas_error)
+
+        disturbance_limit = max(0.05, float(self.observer_disturbance_limit))
+        d_next = float(self.d_est) + (float(self.L_d) * meas_error)
+        self.d_est = float(np.clip(d_next, -disturbance_limit, disturbance_limit))
+
+    def update(
+        self,
+        current_force: float,
+        dt: float,
+        z_accel: float = 0.0,
+        target_force: Union[float, list, np.ndarray] = 1.5,
+    ) -> float:
         """Solve one MPC step and return bounded control output."""
 
         if dt <= 0.0:
             return self.last_output
+
         self._sync_intent_policy()
         current_force = max(0.0, float(current_force))
         target_force_seq = self._normalize_target_sequence(target_force)
         target_f0 = float(target_force_seq[0])
 
-        # Detect and adapt to contact mode (soft vs rigid).
-        if self.soft_contact_enable and self.last_dU is not None:
-            self.contact_mode = self._detect_contact_mode(current_force, self.last_dU, dt)
-            self._update_observer_gains_for_mode(self.contact_mode)
-        elif not self.soft_contact_enable:
-            self.contact_mode = ContactMode.RIGID
+        self.contact_mode = self._detect_contact_mode(current_force, self.last_dU, dt)
+        self._update_observer_gains_for_mode(self.contact_mode)
 
         phase = self._select_phase_with_hysteresis(current_force, target_f0)
         if phase == ForceControlPhase.PRECONTACT:
@@ -399,45 +308,13 @@ class RobustGraspMPC:
         if phase == ForceControlPhase.RELEASE:
             return self._handle_release_phase(current_force, target_f0, dt)
 
-        contact_blend = self._contact_transition_blend(current_force)
-
         if self.was_releasing:
             self.was_releasing = False
             self.F_est = max(0.0, float(current_force))
             self.d_est = 0.0
             self.last_dU = 0.0
-            self._observer_error_filtered = 0.0
 
-        if self.last_dU is not None:
-            stiffness_est = self.k0 + self.k1 * self.F_est
-            F_model = self.F_est + stiffness_est * self.last_dU + self.d_est
-
-            meas_error = current_force - F_model
-
-            observer_alpha = float(np.clip(float(getattr(self, "observer_error_alpha", 0.20)), 0.01, 1.0))
-            disturbance_leak = float(np.clip(float(getattr(self, "observer_disturbance_leak", 0.02)), 0.0, 0.20))
-            disturbance_limit = max(0.05, float(getattr(self, "observer_disturbance_limit", 3.0)))
-            ld_eff = float(np.clip(float(getattr(self, "L_d", 0.1)), 0.0, 0.2))
-
-            self._observer_error_filtered = (
-                (1.0 - observer_alpha) * self._observer_error_filtered
-                + observer_alpha * meas_error
-            )
-
-            lf_eff = float(self.L_f) * float(contact_blend)
-            ld_eff = float(ld_eff) * float(contact_blend)
-            self.F_est = F_model + lf_eff * self._observer_error_filtered
-            d_est_next = ((1.0 - disturbance_leak) * self.d_est) + (ld_eff * self._observer_error_filtered)
-            self.d_est = float(np.clip(d_est_next, -disturbance_limit, disturbance_limit))
-
-            target_f0 = target_force_seq[0]
-            if self.intent_policy.should_damp_observer(target_f0, current_force):
-                self.d_est *= 0.1
-                self._observer_error_filtered *= 0.5
-        else:
-            self.F_est = current_force
-            self.d_est = 0.0
-            self._observer_error_filtered = 0.0
+        self._update_observer(current_force)
 
         safe_mu = max(self.mu, 1e-6)
         calculated_slip = (self.m * (9.81 + z_accel)) / (2.0 * safe_mu)
@@ -446,56 +323,59 @@ class RobustGraspMPC:
 
         f_ref_horizon = np.zeros(self.N)
         f_req_horizon = np.zeros(self.N)
-
-        dynamic_velocity_limit = self.intent_policy.low_force_velocity_limit(self.max_velocity, target_force_seq[0])
-        dynamic_velocity_limit = float(dynamic_velocity_limit) * float(contact_blend)
+        low_force_threshold = float(self.intent_policy.config.low_force_target_threshold)
 
         for k in range(self.N):
-            if target_force_seq[k] < self.intent_policy.config.low_force_target_threshold:
-                f_ref_horizon[k] = target_force_seq[k]
+            if float(target_force_seq[k]) < low_force_threshold:
+                f_ref_horizon[k] = float(target_force_seq[k])
                 f_req_horizon[k] = 0.0
             else:
-                f_ref_horizon[k] = max(target_force_seq[k], base_f_req)
+                f_ref_horizon[k] = max(float(target_force_seq[k]), base_f_req)
                 f_req_horizon[k] = base_f_req
 
-        max_du = dynamic_velocity_limit * dt
+        max_du = float(max(0.0, self.max_velocity) * dt)
 
         self.opti.set_value(self.f_curr_p, float(self.F_est))
         self.opti.set_value(self.d_est_p, float(self.d_est))
         self.opti.set_value(self.f_ref_p, f_ref_horizon)
         self.opti.set_value(self.u_curr_p, float(self.last_output))
-        self.opti.set_value(self.max_du_p, float(max_du))
+        self.opti.set_value(self.max_du_p, max_du)
         self.opti.set_value(self.min_f_p, f_req_horizon)
 
         try:
-            prev_dU = self.opti.debug.value(self.dU)
-            if isinstance(prev_dU, np.ndarray) and len(prev_dU) > 1:
-                shifted_dU = np.append(prev_dU[1:], prev_dU[-1])
+            prev_du = self.opti.debug.value(self.dU)
+            if isinstance(prev_du, np.ndarray) and len(prev_du) > 1:
+                shifted_du = np.append(prev_du[1:], prev_du[-1])
             else:
-                shifted_dU = np.zeros(self.N)
-            self.opti.set_initial(self.dU, shifted_dU)
+                shifted_du = np.zeros(self.N)
+            self.opti.set_initial(self.dU, shifted_du)
         except (RuntimeError, TypeError, ValueError):
             self.opti.set_initial(self.dU, np.zeros(self.N))
 
         try:
             sol = self.opti.solve()
-            dU_vals = np.array(sol.value(self.dU)).flatten()
-            optimal_du = float(dU_vals[0])
+            du_vals = np.array(sol.value(self.dU)).flatten()
+            optimal_du = float(du_vals[0])
         except (RuntimeError, TypeError, ValueError, IndexError):
-            fallback_err = float(f_ref_horizon[0] - max(0.0, current_force))
+            fallback_err = float(f_ref_horizon[0] - current_force)
             optimal_du = float(np.clip(0.05 * fallback_err, -max_du, max_du))
             logger.debug("MPC solve failed, using proportional fallback (err=%.4f)", fallback_err)
 
-        self.last_dU = optimal_du
+        prev_output = float(self.last_output)
+        raw_output = prev_output + float(optimal_du)
+        if float(target_f0) >= float(self.release_target_threshold):
+            bounded_output = float(np.clip(raw_output, 0.0, self.output_limit))
+        else:
+            bounded_output = float(np.clip(raw_output, -self.output_limit, self.output_limit))
 
-        raw_output = self.last_output + optimal_du
-
-        self.last_output = float(np.clip(raw_output, -self.output_limit, self.output_limit))
+        applied_du = float(bounded_output - prev_output)
+        self.last_dU = applied_du
+        self.last_output = bounded_output
 
         self.last_error = float(f_ref_horizon[0] - current_force)
-        self.last_p = optimal_du
+        self.last_p = float(applied_du)
         self.last_i = float(self.d_est)
         self.last_d = float(current_force - self.F_est)
-        self.last_total = self.last_output
+        self.last_total = float(self.last_output)
 
         return self.last_output

@@ -116,17 +116,15 @@ class TestMPCObserver(unittest.TestCase):
 
 
 class TestMPCContactBlend(unittest.TestCase):
-    """Contact transition blending behavior."""
+    """Compatibility wrapper behavior for transition blend API."""
 
-    def test_blend_at_zero_force_returns_min(self):
+    def test_blend_at_zero_force_returns_one(self):
         mpc = RobustGraspMPC()
-        mpc.contact_transition_min_blend = 0.20
         blend = mpc._contact_transition_blend(0.0)
-        self.assertAlmostEqual(blend, 0.20, places=4)
+        self.assertAlmostEqual(blend, 1.0, places=4)
 
     def test_blend_at_high_force_returns_one(self):
         mpc = RobustGraspMPC()
-        mpc.contact_transition_settle_force = 0.25
         blend = mpc._contact_transition_blend(1.0)
         self.assertAlmostEqual(blend, 1.0, places=4)
 
@@ -148,6 +146,14 @@ class TestMPCSolverFallback(unittest.TestCase):
             mpc.update(current_force=0.3, dt=0.02, target_force=1.0)
         # Output should still be within limits even if solver had issues
         self.assertLessEqual(abs(mpc.last_output), 0.5 + 1e-9)
+
+    def test_positive_target_fallback_does_not_reverse_output(self):
+        mpc = RobustGraspMPC(output_limit=0.4, max_velocity=4.0)
+        mpc.last_output = 0.2
+
+        for _ in range(100):
+            out = mpc.update(current_force=2.5, dt=0.02, target_force=0.8)
+            self.assertGreaterEqual(float(out), 0.0)
 
 
 class TestMPCDiagnostics(unittest.TestCase):
@@ -226,12 +232,6 @@ class TestMPCSoftContactDetection(unittest.TestCase):
         self.assertLess(mpc.L_f, 0.15)  # Slow correction (soft material)
         self.assertLess(mpc.L_d, 0.05)  # Slow disturbance update
         self.assertLess(mpc.pre_contact_velocity_scale, 0.75)  # More careful approach
-
-    def test_soft_mode_blend_exponent_reduced(self):
-        """In SOFT mode, blend exponent should be lower (smoother transition)."""
-        mpc = self._make_mpc()
-        mpc._update_observer_gains_for_mode(ContactMode.SOFT_ELASTIC)
-        self.assertLess(mpc.contact_transition_blend_exponent, 2.0)
 
     def test_contact_mode_hysteresis_prevents_chatter(self):
         """Mode should not switch on single frame difference."""
