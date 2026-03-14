@@ -5,15 +5,17 @@ from pathlib import Path
 
 import numpy as np
 
+from . import defaults as sensor_defaults
+
 
 def list_sensor_model_options(data_dir):
     _ = data_dir
-    return ["ideal", "P1", "N1", "A2"]
+    return list(sensor_defaults.SENSOR_MODEL_OPTIONS)
 
 
 def resolve_sensor_model_mat_path(model_name, data_dir):
     model_str = str(model_name or "").strip()
-    if not model_str or model_str.lower() == "ideal":
+    if not model_str or model_str.lower() == sensor_defaults.DEFAULT_SENSOR_MODEL:
         return None
 
     root = Path(data_dir) / "sensor_data"

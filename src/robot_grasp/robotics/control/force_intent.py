@@ -10,6 +10,8 @@ from enum import Enum
 
 import numpy as np
 
+from . import defaults as control_defaults
+
 
 class ForceControlPhase(str, Enum):
     """High-level controller phase used by force-control policies."""
@@ -23,25 +25,25 @@ class ForceControlPhase(str, Enum):
 class ForceIntentPolicyConfig:
     """Configuration values for force-intent decisions and command shaping."""
 
-    pre_contact_force_threshold: float = 0.05
-    pre_contact_force_scale: float = 2.0
-    pre_contact_velocity_scale: float = 1.0
+    pre_contact_force_threshold: float = control_defaults.FORCE_INTENT_PRE_CONTACT_FORCE_THRESHOLD
+    pre_contact_force_scale: float = control_defaults.FORCE_INTENT_PRE_CONTACT_FORCE_SCALE
+    pre_contact_velocity_scale: float = control_defaults.FORCE_INTENT_PRE_CONTACT_VELOCITY_SCALE
 
-    release_target_threshold: float = -1e-6
-    release_contact_threshold: float = 0.10
-    release_contact_velocity_scale: float = 0.35
-    release_hold_nonnegative: bool = True
-    release_full_scale_force: float = 2.0
-    release_base_open: float = 0.20
-    release_extra_open: float = 0.50
-    release_curve_gain: float = 2.5
+    release_target_threshold: float = control_defaults.FORCE_INTENT_RELEASE_TARGET_THRESHOLD
+    release_contact_threshold: float = control_defaults.FORCE_INTENT_RELEASE_CONTACT_THRESHOLD
+    release_contact_velocity_scale: float = control_defaults.FORCE_INTENT_RELEASE_CONTACT_VELOCITY_SCALE
+    release_hold_nonnegative: bool = control_defaults.FORCE_INTENT_RELEASE_HOLD_NONNEGATIVE
+    release_full_scale_force: float = control_defaults.FORCE_INTENT_RELEASE_FULL_SCALE_FORCE
+    release_base_open: float = control_defaults.FORCE_INTENT_RELEASE_BASE_OPEN
+    release_extra_open: float = control_defaults.FORCE_INTENT_RELEASE_EXTRA_OPEN
+    release_curve_gain: float = control_defaults.FORCE_INTENT_RELEASE_CURVE_GAIN
 
-    low_force_target_threshold: float = 0.10
-    low_force_velocity_scale: float = 0.25
-    observer_windup_target_threshold: float = 0.10
-    observer_windup_force_threshold: float = 0.10
+    low_force_target_threshold: float = control_defaults.FORCE_INTENT_LOW_FORCE_TARGET_THRESHOLD
+    low_force_velocity_scale: float = control_defaults.FORCE_INTENT_LOW_FORCE_VELOCITY_SCALE
+    observer_windup_target_threshold: float = control_defaults.FORCE_INTENT_OBSERVER_WINDUP_TARGET_THRESHOLD
+    observer_windup_force_threshold: float = control_defaults.FORCE_INTENT_OBSERVER_WINDUP_FORCE_THRESHOLD
 
-    open_loop_force_tolerance: float = 0.05
+    open_loop_force_tolerance: float = control_defaults.FORCE_INTENT_OPEN_LOOP_FORCE_TOLERANCE
 
 
 class ForceIntentPolicy:

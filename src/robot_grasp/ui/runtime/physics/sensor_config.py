@@ -4,6 +4,7 @@ import xml.etree.ElementTree as ET
 from typing import Any, Mapping, Sequence
 
 from robot_grasp.robotics.robots.profiles import infer_sensor_layout
+import robot_grasp.robotics.sensing.defaults as sensor_defaults
 from robot_grasp.robotics.sensing.presets import auto_sensor_overrides_for_xml
 import robot_grasp.ui.runtime.shared.defaults as ui_defaults
 
@@ -16,7 +17,7 @@ def xml_has_include(xml_path: str) -> bool:
         return False
 
 
-def normalize_sensor_config(raw_cfg: Any, default_model: str = "ideal") -> dict[str, Any]:
+def normalize_sensor_config(raw_cfg: Any, default_model: str = sensor_defaults.DEFAULT_SENSOR_MODEL) -> dict[str, Any]:
     if isinstance(raw_cfg, dict):
         model_name = str(raw_cfg.get("model", default_model) or default_model).strip() or default_model
         try:
@@ -41,7 +42,7 @@ def _model_family(model_name: str) -> str:
     model = str(model_name or "").strip()
     if not model:
         return ""
-    if model.lower() == "ideal":
+    if model.lower() == sensor_defaults.DEFAULT_SENSOR_MODEL:
         return "IDEAL"
     stem = str(model).split("/", 1)[-1]
     if stem.lower().startswith("sensor_"):
@@ -58,7 +59,7 @@ def _default_processor_for_model(model_name: str) -> str:
     if family == "A2":
         return "surrogate"
     if family == "IDEAL":
-        return "ideal"
+        return sensor_defaults.DEFAULT_SENSOR_MODEL
     return "auto"
 
 
@@ -96,13 +97,16 @@ def build_active_sensor_config(
     for sensor_name, auto_cfg in auto_overrides.items():
         if sensor_name not in available_sensors:
             continue
-        active_config[str(sensor_name)] = normalize_sensor_config(auto_cfg, default_model="N1")
+        active_config[str(sensor_name)] = normalize_sensor_config(
+            auto_cfg,
+            default_model=sensor_defaults.DEFAULT_TACTILE_SENSOR_MODEL,
+        )
 
     for sensor_name, raw_cfg in sensor_overrides.items():
         if sensor_name not in available_sensors or not isinstance(raw_cfg, dict):
             continue
 
-        parsed_cfg = normalize_sensor_config(raw_cfg, default_model="ideal")
+        parsed_cfg = normalize_sensor_config(raw_cfg, default_model=sensor_defaults.DEFAULT_SENSOR_MODEL)
         model_name = str(parsed_cfg.get("model", "") or "").strip()
         if not model_name:
             continue
@@ -111,8 +115,8 @@ def build_active_sensor_config(
     for sensor_name in sensor_layout.torque_channels:
         if sensor_name not in active_config:
             active_config[sensor_name] = {
-                "model": "ideal",
-                "channel": 0,
+                "model": sensor_defaults.DEFAULT_SENSOR_MODEL,
+                "channel": sensor_defaults.DEFAULT_SENSOR_CHANNEL,
             }
 
     tactile_token_set = tuple(str(tok).lower() for tok in tactile_tokens if str(tok))
@@ -124,27 +128,39 @@ def build_active_sensor_config(
     for tactile_name in tactile_candidates:
         if tactile_name not in active_config:
             active_config[tactile_name] = {
-                "model": "N1",
-                "channel": 0,
+                "model": sensor_defaults.DEFAULT_TACTILE_SENSOR_MODEL,
+                "channel": sensor_defaults.DEFAULT_SENSOR_CHANNEL,
             }
 
     if not active_config:
         active_config = {
-            "tactile_left_tip": {"model": "N1", "channel": 0},
-            "tactile_right_tip": {"model": "N1", "channel": 0},
+            "tactile_left_tip": {
+                "model": sensor_defaults.DEFAULT_TACTILE_SENSOR_MODEL,
+                "channel": sensor_defaults.DEFAULT_SENSOR_CHANNEL,
+            },
+            "tactile_right_tip": {
+                "model": sensor_defaults.DEFAULT_TACTILE_SENSOR_MODEL,
+                "channel": sensor_defaults.DEFAULT_SENSOR_CHANNEL,
+            },
         }
 
     for sensor_name, cfg in list(active_config.items()):
         if not isinstance(cfg, dict):
             cfg = normalize_sensor_config(cfg)
 
-        model_name = str(cfg.get("model", "ideal") or "ideal").strip() or "ideal"
+        model_name = (
+            str(
+                cfg.get("model", sensor_defaults.DEFAULT_SENSOR_MODEL)
+                or sensor_defaults.DEFAULT_SENSOR_MODEL
+            ).strip()
+            or sensor_defaults.DEFAULT_SENSOR_MODEL
+        )
 
         cfg["model"] = model_name
         try:
-            cfg["channel"] = max(0, int(cfg.get("channel", 0)))
+            cfg["channel"] = max(0, int(cfg.get("channel", sensor_defaults.DEFAULT_SENSOR_CHANNEL)))
         except (TypeError, ValueError):
-            cfg["channel"] = 0
+            cfg["channel"] = sensor_defaults.DEFAULT_SENSOR_CHANNEL
         cfg.setdefault("processor", _default_processor_for_model(model_name))
 
         active_config[sensor_name] = cfg

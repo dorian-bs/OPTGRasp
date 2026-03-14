@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Dict, Iterable, Optional, Tuple
 
 from robot_grasp.config.xml.parser import parse_xml_root
+from .. import defaults as control_defaults
 
 
 def _parse_ctrlrange(ctrlrange: str) -> Optional[Tuple[float, float]]:
@@ -64,7 +65,7 @@ def infer_position_actuator_ctrlrange(
     return best if best_score > 0 else None
 
 
-def infer_lift_target_bounds(xml_rel_path: str, default_bounds=(-0.15, 0.10)) -> Tuple[float, float]:
+def infer_lift_target_bounds(xml_rel_path: str, default_bounds=control_defaults.DEFAULT_LIFT_BOUNDS) -> Tuple[float, float]:
     """Infer lift target bounds from XML position actuators with fallback defaults."""
 
     ctrl = infer_position_actuator_ctrlrange(
@@ -84,10 +85,6 @@ def infer_pid_gain_bounds(xml_rel_path: str) -> Dict[str, Tuple[float, float]]:
     """
 
     _ = xml_rel_path
-    bounds = {
-        "kp": (0.0, 0.5),
-        "ki": (0.0, 0.2),
-        "kd": (0.0, 0.1),
-    }
+    bounds = dict(control_defaults.DEFAULT_PID_GAIN_BOUNDS)
 
     return bounds

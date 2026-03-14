@@ -6,6 +6,7 @@ import warnings
 from pathlib import Path
 from typing import Any, Mapping
 
+from . import defaults as sensor_defaults
 from robot_grasp.robotics.sensing.models import (
     AnalyticalPneumaticSensor,
     IdealSensor,
@@ -14,10 +15,10 @@ from robot_grasp.robotics.sensing.models import (
 )
 
 
-_PASSIVE_SENSOR_FAMILIES = {"P1"}
-_ANALYTICAL_SENSOR_FAMILIES = {"N1"}
-_SURROGATE_SENSOR_FAMILIES = {"A2"}
-_MODELED_SENSOR_FAMILIES = (_PASSIVE_SENSOR_FAMILIES | _ANALYTICAL_SENSOR_FAMILIES | _SURROGATE_SENSOR_FAMILIES)
+_PASSIVE_SENSOR_FAMILIES = sensor_defaults.PASSIVE_SENSOR_FAMILIES
+_ANALYTICAL_SENSOR_FAMILIES = sensor_defaults.ANALYTICAL_SENSOR_FAMILIES
+_SURROGATE_SENSOR_FAMILIES = sensor_defaults.SURROGATE_SENSOR_FAMILIES
+_MODELED_SENSOR_FAMILIES = sensor_defaults.MODELED_SENSOR_FAMILIES
 
 
 def infer_sensor_family(model_name: str) -> str:
@@ -51,9 +52,9 @@ def _canonical_model_name(model_name: str) -> str:
     if raw.lower().startswith("sensor_"):
         raw = raw[len("sensor_") :]
     if not raw:
-        return "ideal"
-    if raw.lower() == "ideal":
-        return "ideal"
+        return sensor_defaults.DEFAULT_SENSOR_MODEL
+    if raw.lower() == sensor_defaults.DEFAULT_SENSOR_MODEL:
+        return sensor_defaults.DEFAULT_SENSOR_MODEL
     upper = str(raw).upper()
     if _is_supported_family(upper):
         return upper
@@ -97,30 +98,30 @@ def _resolve_surrogate_artifact_path(artifact_path: Any, data_dir) -> Path:
 
 def infer_default_sensor_context(model_name: str) -> dict[str, Any]:
     canonical = _canonical_model_name(model_name)
-    benchmark_mode = "ideal"
+    benchmark_mode = sensor_defaults.BENCHMARK_MODE_IDEAL
     if canonical in _PASSIVE_SENSOR_FAMILIES:
-        benchmark_mode = "passive"
+        benchmark_mode = sensor_defaults.BENCHMARK_MODE_PASSIVE
     elif canonical in _ANALYTICAL_SENSOR_FAMILIES:
-        benchmark_mode = "analytical"
+        benchmark_mode = sensor_defaults.BENCHMARK_MODE_ANALYTICAL
     elif canonical in _SURROGATE_SENSOR_FAMILIES:
-        benchmark_mode = "surrogate"
+        benchmark_mode = sensor_defaults.BENCHMARK_MODE_SURROGATE
 
     return {
-        "temperature_c": 25.0,
-        "human_touch": False,
+        "temperature_c": sensor_defaults.DEFAULT_SENSOR_CONTEXT_TEMPERATURE_C,
+        "human_touch": sensor_defaults.DEFAULT_SENSOR_CONTEXT_HUMAN_TOUCH,
         "benchmark_mode": benchmark_mode,
         "is_ac": canonical in _SURROGATE_SENSOR_FAMILIES,
         "is_electrical": False,
         "is_passive": canonical in _PASSIVE_SENSOR_FAMILIES,
-        "compression_depth_m": 0.0,
+        "compression_depth_m": sensor_defaults.DEFAULT_SENSOR_CONTEXT_COMPRESSION_DEPTH_M,
     }
 
 
 def _coerce_channel(cfg: Mapping[str, Any]) -> int:
     try:
-        return max(0, int(cfg.get("channel", 0)))
+        return max(0, int(cfg.get("channel", sensor_defaults.DEFAULT_SENSOR_CHANNEL)))
     except (TypeError, ValueError):
-        return 0
+        return sensor_defaults.DEFAULT_SENSOR_CHANNEL
 
 
 def build_sensor_processor(
@@ -139,16 +140,25 @@ def build_sensor_processor(
     else:
         cfg = {"model": str(config_value)}
 
-    requested_model = _canonical_model_name(str(cfg.get("model", "ideal") or "ideal"))
+    requested_model = _canonical_model_name(
+        str(
+            cfg.get("model", sensor_defaults.DEFAULT_SENSOR_MODEL)
+            or sensor_defaults.DEFAULT_SENSOR_MODEL
+        )
+    )
     channel_idx = _coerce_channel(cfg)
 
     normalized_cfg = dict(cfg)
     normalized_cfg["model"] = requested_model
     normalized_cfg["channel"] = channel_idx
 
-    if requested_model.lower() == "ideal":
-        normalized_cfg["processor"] = "ideal"
-        return IdealSensor(), normalized_cfg, infer_default_sensor_context("ideal")
+    if requested_model.lower() == sensor_defaults.DEFAULT_SENSOR_MODEL:
+        normalized_cfg["processor"] = sensor_defaults.DEFAULT_SENSOR_MODEL
+        return (
+            IdealSensor(),
+            normalized_cfg,
+            infer_default_sensor_context(sensor_defaults.DEFAULT_SENSOR_MODEL),
+        )
 
     if requested_model in _PASSIVE_SENSOR_FAMILIES:
         normalized_cfg.setdefault("processor", "passive")
@@ -160,13 +170,44 @@ def build_sensor_processor(
             analytical_cfg = {}
 
         processor = AnalyticalPneumaticSensor(
-            stiffness_n_per_m=float(analytical_cfg.get("stiffness_n_per_m", 3000.0)),
-            voltage_bias_v=float(analytical_cfg.get("voltage_bias_v", 0.0)),
-            voltage_gain_v_per_m=float(analytical_cfg.get("voltage_gain_v_per_m", 3000.0)),
-            voltage_quadratic_v_per_m2=float(analytical_cfg.get("voltage_quadratic_v_per_m2", 0.0)),
-            min_voltage_v=analytical_cfg.get("min_voltage_v", 0.0),
-            max_voltage_v=analytical_cfg.get("max_voltage_v", None),
-            force_deadzone_n=float(analytical_cfg.get("force_deadzone_n", 0.02)),
+            stiffness_n_per_m=float(
+                analytical_cfg.get(
+                    "stiffness_n_per_m",
+                    sensor_defaults.DEFAULT_ANALYTICAL_STIFFNESS_N_PER_M,
+                )
+            ),
+            voltage_bias_v=float(
+                analytical_cfg.get(
+                    "voltage_bias_v",
+                    sensor_defaults.DEFAULT_ANALYTICAL_VOLTAGE_BIAS_V,
+                )
+            ),
+            voltage_gain_v_per_m=float(
+                analytical_cfg.get(
+                    "voltage_gain_v_per_m",
+                    sensor_defaults.DEFAULT_ANALYTICAL_VOLTAGE_GAIN_V_PER_M,
+                )
+            ),
+            voltage_quadratic_v_per_m2=float(
+                analytical_cfg.get(
+                    "voltage_quadratic_v_per_m2",
+                    sensor_defaults.DEFAULT_ANALYTICAL_VOLTAGE_QUADRATIC_V_PER_M2,
+                )
+            ),
+            min_voltage_v=analytical_cfg.get(
+                "min_voltage_v",
+                sensor_defaults.DEFAULT_ANALYTICAL_MIN_VOLTAGE_V,
+            ),
+            max_voltage_v=analytical_cfg.get(
+                "max_voltage_v",
+                sensor_defaults.DEFAULT_ANALYTICAL_MAX_VOLTAGE_V,
+            ),
+            force_deadzone_n=float(
+                analytical_cfg.get(
+                    "force_deadzone_n",
+                    sensor_defaults.DEFAULT_ANALYTICAL_FORCE_DEADZONE_N,
+                )
+            ),
         )
         normalized_cfg.setdefault("processor", "analytical")
         return processor, normalized_cfg, infer_default_sensor_context(requested_model)
@@ -188,12 +229,35 @@ def build_sensor_processor(
 
         processor = SurrogateSensor(
             artifact_path=artifact_path,
-            output_dim=int(surrogate_cfg.get("output_dim", 32)),
-            input_scale_xy_m=float(surrogate_cfg.get("input_scale_xy_m", 0.01)),
-            input_scale_depth_m=float(surrogate_cfg.get("input_scale_depth_m", 0.004)),
-            output_scale=float(surrogate_cfg.get("output_scale", 1.0)),
-            scalar_mode=str(surrogate_cfg.get("scalar_mode", "l2") or "l2"),
-            force_to_depth_m_per_n=float(surrogate_cfg.get("force_to_depth_m_per_n", 3e-4)),
+            output_dim=int(surrogate_cfg.get("output_dim", sensor_defaults.DEFAULT_SURROGATE_OUTPUT_DIM)),
+            input_scale_xy_m=float(
+                surrogate_cfg.get(
+                    "input_scale_xy_m",
+                    sensor_defaults.DEFAULT_SURROGATE_INPUT_SCALE_XY_M,
+                )
+            ),
+            input_scale_depth_m=float(
+                surrogate_cfg.get(
+                    "input_scale_depth_m",
+                    sensor_defaults.DEFAULT_SURROGATE_INPUT_SCALE_DEPTH_M,
+                )
+            ),
+            output_scale=float(
+                surrogate_cfg.get("output_scale", sensor_defaults.DEFAULT_SURROGATE_OUTPUT_SCALE)
+            ),
+            scalar_mode=str(
+                surrogate_cfg.get(
+                    "scalar_mode",
+                    sensor_defaults.DEFAULT_SURROGATE_SCALAR_MODE,
+                )
+                or sensor_defaults.DEFAULT_SURROGATE_SCALAR_MODE
+            ),
+            force_to_depth_m_per_n=float(
+                surrogate_cfg.get(
+                    "force_to_depth_m_per_n",
+                    sensor_defaults.DEFAULT_SURROGATE_FORCE_TO_DEPTH_M_PER_N,
+                )
+            ),
         )
         normalized_cfg.setdefault("processor", "surrogate")
         normalized_cfg.setdefault("surrogate", dict(surrogate_cfg))
@@ -204,11 +268,15 @@ def build_sensor_processor(
         return processor, normalized_cfg, infer_default_sensor_context(requested_model)
 
     # Unknown families are intentionally degraded to ideal to keep runtime stable.
-    if requested_model.lower() != "ideal":
+    if requested_model.lower() != sensor_defaults.DEFAULT_SENSOR_MODEL:
         warnings.warn(
-            f"Sensor model '{requested_model}' is not implemented in phase-1 routing. Falling back to 'ideal'.",
+            f"Sensor model '{requested_model}' is not implemented in phase-1 routing. Falling back to '{sensor_defaults.DEFAULT_SENSOR_MODEL}'.",
             RuntimeWarning,
         )
-    normalized_cfg["model"] = "ideal"
-    normalized_cfg["processor"] = "ideal"
-    return IdealSensor(), normalized_cfg, infer_default_sensor_context("ideal")
+    normalized_cfg["model"] = sensor_defaults.DEFAULT_SENSOR_MODEL
+    normalized_cfg["processor"] = sensor_defaults.DEFAULT_SENSOR_MODEL
+    return (
+        IdealSensor(),
+        normalized_cfg,
+        infer_default_sensor_context(sensor_defaults.DEFAULT_SENSOR_MODEL),
+    )

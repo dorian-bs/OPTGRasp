@@ -337,7 +337,7 @@ class UIPersistenceMixin:
             startup_controller_type = ""
             if isinstance(snapshot, dict):
                 startup_controller_type = str(snapshot.get("controller_type", "") or "")
-            if startup_controller_type in {"PID", "MPC"}:
+            if startup_controller_type in ui_defaults.CONTROLLER_TYPES:
                 self.state.controller_type = startup_controller_type
 
         self._sync_ui_from_state()

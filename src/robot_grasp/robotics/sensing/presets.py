@@ -6,9 +6,10 @@ from typing import Dict, Iterable
 from pathlib import Path
 
 from robot_grasp.robotics.robots.profiles import infer_sensor_layout
+from . import defaults as sensor_defaults
 
 
-_MODELED_FAMILIES = {"P1", "N1", "A2"}
+_MODELED_FAMILIES = sensor_defaults.MODELED_SENSOR_FAMILIES
 
 
 def _canonical_model_name(model_name: str) -> str:
@@ -16,9 +17,9 @@ def _canonical_model_name(model_name: str) -> str:
     if stem.lower().startswith("sensor_"):
         stem = stem[len("sensor_") :]
     if not stem:
-        return "ideal"
-    if stem.lower() == "ideal":
-        return "ideal"
+        return sensor_defaults.DEFAULT_SENSOR_MODEL
+    if stem.lower() == sensor_defaults.DEFAULT_SENSOR_MODEL:
+        return sensor_defaults.DEFAULT_SENSOR_MODEL
 
     upper = str(stem).upper()
     if upper in _MODELED_FAMILIES:
@@ -30,78 +31,78 @@ def sensor_preset_for_model(model_name: str, sensor_name: str = "") -> Dict[str,
     model = _canonical_model_name(model_name)
 
     cfg: Dict[str, object]
-    if model == "ideal":
+    if model == sensor_defaults.DEFAULT_SENSOR_MODEL:
         cfg = {
-            "model": "ideal",
-            "channel": 0,
-            "processor": "ideal",
+            "model": sensor_defaults.DEFAULT_SENSOR_MODEL,
+            "channel": sensor_defaults.DEFAULT_SENSOR_CHANNEL,
+            "processor": sensor_defaults.DEFAULT_SENSOR_MODEL,
             "tip_xml": {
-                "template_key": "ideal",
+                "template_key": sensor_defaults.DEFAULT_SENSOR_MODEL,
                 "params": {},
             },
         }
     elif model == "P1":
         cfg = {
             "model": model,
-            "channel": 0,
+            "channel": sensor_defaults.DEFAULT_SENSOR_CHANNEL,
             "processor": "passive",
             "tip_xml": {
                 "template_key": "P1",
                 "params": {
-                    "young": "3.2e4",
-                    "damping": "0.07",
+                    "young": sensor_defaults.DEFAULT_P1_TIP_YOUNG,
+                    "damping": sensor_defaults.DEFAULT_P1_TIP_DAMPING,
                 },
             },
         }
     elif model == "N1":
         cfg = {
             "model": model,
-            "channel": 0,
+            "channel": sensor_defaults.DEFAULT_SENSOR_CHANNEL,
             "processor": "analytical",
             "tip_xml": {
                 "template_key": "N1",
                 "params": {
-                    "young": "2.0e4",
-                    "damping": "0.06",
+                    "young": sensor_defaults.DEFAULT_N1_TIP_YOUNG,
+                    "damping": sensor_defaults.DEFAULT_N1_TIP_DAMPING,
                 },
             },
             "analytical": {
-                "stiffness_n_per_m": 3000.0,
-                "voltage_bias_v": 0.0,
-                "voltage_gain_v_per_m": 3000.0,
-                "voltage_quadratic_v_per_m2": 0.0,
-                "min_voltage_v": 0.0,
-                "max_voltage_v": None,
-                "force_deadzone_n": 0.02,
+                "stiffness_n_per_m": sensor_defaults.DEFAULT_ANALYTICAL_STIFFNESS_N_PER_M,
+                "voltage_bias_v": sensor_defaults.DEFAULT_ANALYTICAL_VOLTAGE_BIAS_V,
+                "voltage_gain_v_per_m": sensor_defaults.DEFAULT_ANALYTICAL_VOLTAGE_GAIN_V_PER_M,
+                "voltage_quadratic_v_per_m2": sensor_defaults.DEFAULT_ANALYTICAL_VOLTAGE_QUADRATIC_V_PER_M2,
+                "min_voltage_v": sensor_defaults.DEFAULT_ANALYTICAL_MIN_VOLTAGE_V,
+                "max_voltage_v": sensor_defaults.DEFAULT_ANALYTICAL_MAX_VOLTAGE_V,
+                "force_deadzone_n": sensor_defaults.DEFAULT_ANALYTICAL_FORCE_DEADZONE_N,
             },
         }
     elif model == "A2":
         cfg = {
             "model": model,
-            "channel": 0,
+            "channel": sensor_defaults.DEFAULT_SENSOR_CHANNEL,
             "processor": "surrogate",
             "tip_xml": {
                 "template_key": "A2",
                 "params": {
-                    "young": "8.5e3",
-                    "damping": "0.09",
+                    "young": sensor_defaults.DEFAULT_A2_TIP_YOUNG,
+                    "damping": sensor_defaults.DEFAULT_A2_TIP_DAMPING,
                 },
             },
             "surrogate": {
-                "artifact_path": "data/sensor_models/surrogate/A2_surrogate.npz",
-                "output_dim": 32,
-                "input_scale_xy_m": 0.01,
-                "input_scale_depth_m": 0.004,
-                "output_scale": 1.0,
-                "scalar_mode": "l2",
-                "force_to_depth_m_per_n": 3e-4,
+                "artifact_path": sensor_defaults.DEFAULT_SURROGATE_ARTIFACT_REL_PATH,
+                "output_dim": sensor_defaults.DEFAULT_SURROGATE_OUTPUT_DIM,
+                "input_scale_xy_m": sensor_defaults.DEFAULT_SURROGATE_INPUT_SCALE_XY_M,
+                "input_scale_depth_m": sensor_defaults.DEFAULT_SURROGATE_INPUT_SCALE_DEPTH_M,
+                "output_scale": sensor_defaults.DEFAULT_SURROGATE_OUTPUT_SCALE,
+                "scalar_mode": sensor_defaults.DEFAULT_SURROGATE_SCALAR_MODE,
+                "force_to_depth_m_per_n": sensor_defaults.DEFAULT_SURROGATE_FORCE_TO_DEPTH_M_PER_N,
             },
         }
     else:
         cfg = {
-            "model": "ideal",
-            "channel": 0,
-            "processor": "ideal",
+            "model": sensor_defaults.DEFAULT_SENSOR_MODEL,
+            "channel": sensor_defaults.DEFAULT_SENSOR_CHANNEL,
+            "processor": sensor_defaults.DEFAULT_SENSOR_MODEL,
         }
 
     if sensor_name:
@@ -115,8 +116,8 @@ def recommended_model_for_sensor(xml_rel_path: str, sensor_name: str, fallback_i
     _ = total
     lname = str(sensor_name or "").lower()
     if any(tok in lname for tok in ("tactile", "touch", "tip")):
-        return "N1"
-    return "ideal"
+        return sensor_defaults.DEFAULT_TACTILE_SENSOR_MODEL
+    return sensor_defaults.DEFAULT_SENSOR_MODEL
 
 
 def auto_sensor_overrides_for_xml(

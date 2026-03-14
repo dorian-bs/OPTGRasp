@@ -12,6 +12,7 @@ from robot_grasp.robotics.control.force_intent import (
     ForceIntentPolicy,
     ForceIntentPolicyConfig,
 )
+from . import defaults as control_defaults
 
 logger = logging.getLogger(__name__)
 
@@ -39,8 +40,8 @@ class PIDController:
         ki: float,
         kd: float,
         setpoint: float,
-        output_limit: float = 0.5,
-        max_velocity: float = 2.0,
+        output_limit: float = control_defaults.DEFAULT_CONTROLLER_OUTPUT_LIMIT,
+        max_velocity: float = control_defaults.DEFAULT_MAX_VEL,
         integral_output_limit: float | None = None,
     ) -> None:
         """Initialize controller gains, limits, and force-intent policy hooks."""
@@ -69,18 +70,18 @@ class PIDController:
         self.measurement_alpha = 0.25
         self.derivative_alpha = 0.2
 
-        self.pre_contact_force_threshold = 0.05
-        self.pre_contact_force_scale = 2.0
-        self.pre_contact_velocity_scale = 1.0
+        self.pre_contact_force_threshold = control_defaults.FORCE_INTENT_PRE_CONTACT_FORCE_THRESHOLD
+        self.pre_contact_force_scale = control_defaults.FORCE_INTENT_PRE_CONTACT_FORCE_SCALE
+        self.pre_contact_velocity_scale = control_defaults.FORCE_INTENT_PRE_CONTACT_VELOCITY_SCALE
 
-        self.release_target_threshold = -1e-6
-        self.release_contact_threshold = 0.10
-        self.release_contact_velocity_scale = 0.35
-        self.release_hold_nonnegative = True
-        self.release_full_scale_force = 2.0
-        self.release_base_open = 0.20
-        self.release_extra_open = 0.50
-        self.release_curve_gain = 2.5
+        self.release_target_threshold = control_defaults.FORCE_INTENT_RELEASE_TARGET_THRESHOLD
+        self.release_contact_threshold = control_defaults.FORCE_INTENT_RELEASE_CONTACT_THRESHOLD
+        self.release_contact_velocity_scale = control_defaults.FORCE_INTENT_RELEASE_CONTACT_VELOCITY_SCALE
+        self.release_hold_nonnegative = control_defaults.FORCE_INTENT_RELEASE_HOLD_NONNEGATIVE
+        self.release_full_scale_force = control_defaults.FORCE_INTENT_RELEASE_FULL_SCALE_FORCE
+        self.release_base_open = control_defaults.FORCE_INTENT_RELEASE_BASE_OPEN
+        self.release_extra_open = control_defaults.FORCE_INTENT_RELEASE_EXTRA_OPEN
+        self.release_curve_gain = control_defaults.FORCE_INTENT_RELEASE_CURVE_GAIN
 
         self.intent_policy = ForceIntentPolicy(ForceIntentPolicyConfig())
 

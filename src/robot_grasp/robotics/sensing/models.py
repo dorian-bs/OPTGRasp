@@ -13,6 +13,8 @@ from typing import Any, Mapping
 
 import numpy as np
 
+from . import defaults as sensor_defaults
+
 
 class BaseSensor:
     """Base sensor interface used by runtime sensing pipelines."""
@@ -82,13 +84,13 @@ class AnalyticalPneumaticSensor(BaseSensor):
     def __init__(
         self,
         *,
-        stiffness_n_per_m: float = 3000.0,
-        voltage_bias_v: float = 0.0,
-        voltage_gain_v_per_m: float = 3000.0,
-        voltage_quadratic_v_per_m2: float = 0.0,
-        min_voltage_v: float | None = 0.0,
-        max_voltage_v: float | None = None,
-        force_deadzone_n: float = 0.02,
+        stiffness_n_per_m: float = sensor_defaults.DEFAULT_ANALYTICAL_STIFFNESS_N_PER_M,
+        voltage_bias_v: float = sensor_defaults.DEFAULT_ANALYTICAL_VOLTAGE_BIAS_V,
+        voltage_gain_v_per_m: float = sensor_defaults.DEFAULT_ANALYTICAL_VOLTAGE_GAIN_V_PER_M,
+        voltage_quadratic_v_per_m2: float = sensor_defaults.DEFAULT_ANALYTICAL_VOLTAGE_QUADRATIC_V_PER_M2,
+        min_voltage_v: float | None = sensor_defaults.DEFAULT_ANALYTICAL_MIN_VOLTAGE_V,
+        max_voltage_v: float | None = sensor_defaults.DEFAULT_ANALYTICAL_MAX_VOLTAGE_V,
+        force_deadzone_n: float = sensor_defaults.DEFAULT_ANALYTICAL_FORCE_DEADZONE_N,
     ):
         self.stiffness_n_per_m = max(1e-6, float(stiffness_n_per_m))
         self.c0 = float(voltage_bias_v)
@@ -167,12 +169,12 @@ class SurrogateSensor(BaseSensor):
         self,
         *,
         artifact_path: str | Path | None = None,
-        output_dim: int = 32,
-        input_scale_xy_m: float = 0.01,
-        input_scale_depth_m: float = 0.004,
-        output_scale: float = 1.0,
-        scalar_mode: str = "l2",
-        force_to_depth_m_per_n: float = 3e-4,
+        output_dim: int = sensor_defaults.DEFAULT_SURROGATE_OUTPUT_DIM,
+        input_scale_xy_m: float = sensor_defaults.DEFAULT_SURROGATE_INPUT_SCALE_XY_M,
+        input_scale_depth_m: float = sensor_defaults.DEFAULT_SURROGATE_INPUT_SCALE_DEPTH_M,
+        output_scale: float = sensor_defaults.DEFAULT_SURROGATE_OUTPUT_SCALE,
+        scalar_mode: str = sensor_defaults.DEFAULT_SURROGATE_SCALAR_MODE,
+        force_to_depth_m_per_n: float = sensor_defaults.DEFAULT_SURROGATE_FORCE_TO_DEPTH_M_PER_N,
     ):
         self.artifact_path = None if artifact_path is None else Path(artifact_path)
         self.output_dim = max(1, int(output_dim))

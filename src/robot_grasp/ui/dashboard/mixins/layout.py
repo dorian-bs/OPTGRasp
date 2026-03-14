@@ -368,7 +368,7 @@ class UILayoutMixin:
                                                   callback=self._set_var, user_data="control_mode", width=compact_combo_w, tag="ui_control_mode")
                                     dpg.add_combo(list(ui_defaults.FORCE_COMMAND_MODE_ITEMS), default_value=str(getattr(self.state, "force_command_mode", ui_defaults.DEFAULT_FORCE_COMMAND_MODE) or ui_defaults.DEFAULT_FORCE_COMMAND_MODE), label="Force Command",
                                                   callback=self._set_var, user_data="force_command_mode", width=compact_combo_w, tag="ui_force_command_mode")
-                                    dpg.add_combo(["PID", "MPC"], default_value=self.state.controller_type, label="Controller Type",
+                                    dpg.add_combo(list(ui_defaults.CONTROLLER_TYPE_ITEMS), default_value=self.state.controller_type, label="Controller Type",
                                                   callback=self._set_var, user_data="controller_type", width=compact_combo_w, tag="ui_controller_type")
 
                                 with dpg.collapsing_header(label="Main Commands", default_open=True):

@@ -14,6 +14,7 @@ from robot_grasp.robotics.control.force_intent import (
     ForceIntentPolicy,
     ForceIntentPolicyConfig,
 )
+from . import defaults as control_defaults
 
 logger = logging.getLogger(__name__)
 
@@ -46,13 +47,13 @@ class RobustGraspMPC:
 
     def __init__(
         self,
-        block_mass: float = 0.01,
-        friction_coeff: float = 1.0,
-        dt: float = 0.02,
-        horizon: int = 4,
-        safety_margin: float = 1.5,
-        output_limit: float = 0.5,
-        max_velocity: float = 2.0,
+        block_mass: float = control_defaults.DEFAULT_MPC_BLOCK_MASS,
+        friction_coeff: float = control_defaults.DEFAULT_MPC_FRICTION_COEFF,
+        dt: float = control_defaults.DEFAULT_MPC_DT,
+        horizon: int = control_defaults.DEFAULT_MPC_HORIZON,
+        safety_margin: float = control_defaults.DEFAULT_MPC_SAFETY_MARGIN,
+        output_limit: float = control_defaults.DEFAULT_CONTROLLER_OUTPUT_LIMIT,
+        max_velocity: float = control_defaults.DEFAULT_MAX_VEL,
         soft_contact_enable: bool = True,
     ) -> None:
         self.m = block_mass
@@ -64,17 +65,17 @@ class RobustGraspMPC:
         self.output_limit = output_limit
         self.max_velocity = max_velocity
 
-        self.k0 = 800.0
-        self.k1 = 100.0
+        self.k0 = control_defaults.DEFAULT_MPC_K0
+        self.k1 = control_defaults.DEFAULT_MPC_K1
 
         self.Q = 1.0
         self.R = 1.0
 
-        self.L_f = 0.3
-        self.L_d = 0.1
+        self.L_f = control_defaults.DEFAULT_MPC_LF
+        self.L_d = control_defaults.DEFAULT_MPC_LD
         self.nominal_observer_lf = float(self.L_f)
         self.nominal_observer_ld = float(self.L_d)
-        self.observer_disturbance_limit = 3.0
+        self.observer_disturbance_limit = control_defaults.DEFAULT_MPC_OBSERVER_DISTURBANCE_LIMIT
 
         self.F_est = 0.0
         self.d_est = 0.0
@@ -88,25 +89,25 @@ class RobustGraspMPC:
         self.last_dU = None
         self.was_releasing = False
 
-        self.pre_contact_force_threshold = 0.05
-        self.pre_contact_force_scale = 2.0
-        self.pre_contact_velocity_scale = 1.0
+        self.pre_contact_force_threshold = control_defaults.FORCE_INTENT_PRE_CONTACT_FORCE_THRESHOLD
+        self.pre_contact_force_scale = control_defaults.FORCE_INTENT_PRE_CONTACT_FORCE_SCALE
+        self.pre_contact_velocity_scale = control_defaults.FORCE_INTENT_PRE_CONTACT_VELOCITY_SCALE
 
-        self.release_target_threshold = -1e-6
-        self.release_contact_threshold = 0.10
-        self.release_contact_velocity_scale = 0.35
-        self.release_hold_nonnegative = True
-        self.release_full_scale_force = 0.5
-        self.release_base_open = 0.20
-        self.release_extra_open = 0.50
-        self.release_curve_gain = 2.5
+        self.release_target_threshold = control_defaults.FORCE_INTENT_RELEASE_TARGET_THRESHOLD
+        self.release_contact_threshold = control_defaults.FORCE_INTENT_RELEASE_CONTACT_THRESHOLD
+        self.release_contact_velocity_scale = control_defaults.FORCE_INTENT_RELEASE_CONTACT_VELOCITY_SCALE
+        self.release_hold_nonnegative = control_defaults.FORCE_INTENT_RELEASE_HOLD_NONNEGATIVE
+        self.release_full_scale_force = control_defaults.DEFAULT_MPC_RELEASE_FULL_SCALE_FORCE
+        self.release_base_open = control_defaults.FORCE_INTENT_RELEASE_BASE_OPEN
+        self.release_extra_open = control_defaults.FORCE_INTENT_RELEASE_EXTRA_OPEN
+        self.release_curve_gain = control_defaults.FORCE_INTENT_RELEASE_CURVE_GAIN
 
-        self.low_force_target_threshold = 0.10
+        self.low_force_target_threshold = control_defaults.FORCE_INTENT_LOW_FORCE_TARGET_THRESHOLD
 
         self.intent_policy = ForceIntentPolicy(ForceIntentPolicyConfig())
 
         self.soft_contact_enable = bool(soft_contact_enable)
-        self.soft_contact_force_rise_threshold = 0.05
+        self.soft_contact_force_rise_threshold = control_defaults.DEFAULT_MPC_SOFT_CONTACT_FORCE_RISE_THRESHOLD
         self.contact_mode = ContactMode.NO_CONTACT
         self._last_contact_force = None
 
@@ -196,16 +197,16 @@ class RobustGraspMPC:
             return
 
         if contact_mode == ContactMode.SOFT_ELASTIC:
-            self.L_f = 0.12
-            self.L_d = 0.04
-            self.pre_contact_velocity_scale = 0.6
-            self.intent_policy.config.pre_contact_velocity_scale = 0.6
+            self.L_f = control_defaults.DEFAULT_MPC_SOFT_CONTACT_LF
+            self.L_d = control_defaults.DEFAULT_MPC_SOFT_CONTACT_LD
+            self.pre_contact_velocity_scale = control_defaults.DEFAULT_MPC_SOFT_CONTACT_PRECONTACT_VEL_SCALE
+            self.intent_policy.config.pre_contact_velocity_scale = control_defaults.DEFAULT_MPC_SOFT_CONTACT_PRECONTACT_VEL_SCALE
             return
 
         self.L_f = float(self.nominal_observer_lf)
         self.L_d = float(self.nominal_observer_ld)
-        self.pre_contact_velocity_scale = 1.0
-        self.intent_policy.config.pre_contact_velocity_scale = 1.0
+        self.pre_contact_velocity_scale = control_defaults.FORCE_INTENT_PRE_CONTACT_VELOCITY_SCALE
+        self.intent_policy.config.pre_contact_velocity_scale = control_defaults.FORCE_INTENT_PRE_CONTACT_VELOCITY_SCALE
 
     def _set_release_observer_state(self, current_force):
         """Reset observer state when leaving closed-loop tracking."""
