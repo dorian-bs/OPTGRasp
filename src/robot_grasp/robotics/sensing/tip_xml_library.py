@@ -18,10 +18,11 @@ _MODELED_FAMILIES = set(sensor_defaults.INJECTABLE_TIP_SENSOR_FAMILIES)
 _DEFAULT_TIP_MESH_FILE = str((Path(ASSETS_DIR) / "mesh" / "fingeritp.obj").resolve())
 _TIP_BODY_FLEXCOMP = sensor_defaults.TIP_BODY_TYPE_FLEXCOMP
 _TIP_BODY_BASIC_SOFT = sensor_defaults.TIP_BODY_TYPE_BASIC_SOFT
+_DEFAULT_FLEX_TOUCH_OFFSET_M = float(getattr(sensor_defaults, "DEFAULT_FLEX_TOUCH_OFFSET_M", 0.0))
 
 
 _IDEAL_FLEXCOMP_TEMPLATE = """\
-<geom name="{side}_distal_link_geom" type="cylinder" fromto="0 0 0 0 0 {distal_link_end_z}" size="{shaft_radius}" rgba="{shaft_rgba}"
+<geom name="{side}_distal_link_geom" type="cylinder" fromto="0 0 0 0 0 {distal_link_end_z_flex}" size="{shaft_radius}" rgba="{shaft_rgba}"
     solref="{solref}" solimp="{solimp}" friction="{friction}" mass="{distal_link_mass}"/>
 <flexcomp
     name="{side}_ideal_tip_soft"
@@ -42,7 +43,7 @@ _IDEAL_FLEXCOMP_TEMPLATE = """\
     <elasticity young="{young}" poisson="{poisson}" damping="{damping}"/>
     <pin id="{shaft_pin_id}"/>
 </flexcomp>
-<site name="site_touch_{side}_tip" pos="0 0 {touch_site_z}" size="{tip_site_size}" type="sphere" rgba="{touch_site_rgba}"/>
+<site name="site_touch_{side}_tip" pos="0 0 {touch_site_z_flex}" size="{tip_site_size}" type="sphere" rgba="{touch_site_rgba}"/>
 """
 
 
@@ -56,7 +57,7 @@ _IDEAL_BASIC_SOFT_TEMPLATE = """\
 
 
 _P1_FLEXCOMP_TEMPLATE = """\
-<geom name="{side}_distal_link_geom" type="cylinder" fromto="0 0 0 0 0 {distal_link_end_z}" size="{shaft_radius}" rgba="{shaft_rgba}"
+<geom name="{side}_distal_link_geom" type="cylinder" fromto="0 0 0 0 0 {distal_link_end_z_flex}" size="{shaft_radius}" rgba="{shaft_rgba}"
     solref="{solref}" solimp="{solimp}" friction="{friction}" mass="{distal_link_mass}"/>
 <flexcomp
     name="{side}_p1_tip_soft"
@@ -77,12 +78,12 @@ _P1_FLEXCOMP_TEMPLATE = """\
     <elasticity young="{young}" poisson="{poisson}" damping="{damping}"/>
     <pin id="{shaft_pin_id}"/>
 </flexcomp>
-<site name="site_touch_{side}_tip" pos="0 0 {touch_site_z}" size="{tip_site_size}" type="sphere" rgba="{touch_site_rgba}"/>
+<site name="site_touch_{side}_tip" pos="0 0 {touch_site_z_flex}" size="{tip_site_size}" type="sphere" rgba="{touch_site_rgba}"/>
 """
 
 
 _N1_FLEXCOMP_TEMPLATE = """\
-<geom name="{side}_distal_link_geom" type="cylinder" fromto="0 0 0 0 0 {distal_link_end_z}" size="{shaft_radius}" rgba="{shaft_rgba}"
+<geom name="{side}_distal_link_geom" type="cylinder" fromto="0 0 0 0 0 {distal_link_end_z_flex}" size="{shaft_radius}" rgba="{shaft_rgba}"
     solref="{solref}" solimp="{solimp}" friction="{friction}" mass="{distal_link_mass}"/>
 <flexcomp
     name="{side}_n1_tip_soft"
@@ -103,13 +104,13 @@ _N1_FLEXCOMP_TEMPLATE = """\
     <elasticity young="{young}" poisson="{poisson}" damping="{damping}"/>
     <pin id="{shaft_pin_id}"/>
 </flexcomp>
-<site name="site_touch_{side}_tip" pos="0 0 {touch_site_z}" size="{tip_site_size}" type="sphere" rgba="{touch_site_rgba}"/>
+<site name="site_touch_{side}_tip" pos="0 0 {touch_site_z_flex}" size="{tip_site_size}" type="sphere" rgba="{touch_site_rgba}"/>
 <site name="{side}_n1_cavity_site" pos="0 0 {cavity_pos_z}" size="{n1_cavity_site_size}" rgba="{n1_cavity_site_rgba}"/>
 """
 
 
 _A2_FLEXCOMP_TEMPLATE = """\
-<geom name="{side}_distal_link_geom" type="cylinder" fromto="0 0 0 0 0 {distal_link_end_z}" size="{shaft_radius}" rgba="{shaft_rgba}"
+<geom name="{side}_distal_link_geom" type="cylinder" fromto="0 0 0 0 0 {distal_link_end_z_flex}" size="{shaft_radius}" rgba="{shaft_rgba}"
     solref="{solref}" solimp="{solimp}" friction="{friction}" mass="{distal_link_mass}"/>
 <flexcomp
     name="{side}_a2_tip_soft"
@@ -130,7 +131,7 @@ _A2_FLEXCOMP_TEMPLATE = """\
     <elasticity young="{young}" poisson="{poisson}" damping="{damping}"/>
     <pin id="{shaft_pin_id}"/>
 </flexcomp>
-<site name="site_touch_{side}_tip" pos="0 0 {touch_site_z}" size="{tip_site_size}" type="sphere" rgba="{touch_site_rgba}"/>
+<site name="site_touch_{side}_tip" pos="0 0 {touch_site_z_flex}" size="{tip_site_size}" type="sphere" rgba="{touch_site_rgba}"/>
 <site name="{side}_a2_surface_0" pos="{a2_surface_x} 0 {ring_z}" size="{a2_surface_site_size}" rgba="{a2_surface_0_rgba}"/>
 <site name="{side}_a2_surface_1" pos="0 {a2_surface_x} {ring_z}" size="{a2_surface_site_size}" rgba="{a2_surface_1_rgba}"/>
 <site name="{side}_a2_surface_2" pos="-{a2_surface_x} 0 {ring_z}" size="{a2_surface_site_size}" rgba="{a2_surface_2_rgba}"/>
@@ -244,6 +245,7 @@ def _apply_parametric_geometry(
     params: dict[str, Any],
     *,
     axis_sign: int,
+    body_type: Any | None = None,
     explicit_keys: set[str] | None = None,
 ) -> None:
     explicit = set(explicit_keys or ())
@@ -264,10 +266,34 @@ def _apply_parametric_geometry(
         params.get("tip_center_ratio", sensor_defaults.DEFAULT_TIP_CENTER_RATIO),
         sensor_defaults.DEFAULT_TIP_CENTER_RATIO,
     )
+    flex_base_length_ratio = _coerce_float(
+        params.get("flex_base_length_ratio", sensor_defaults.DEFAULT_FLEX_BASE_LENGTH_RATIO),
+        sensor_defaults.DEFAULT_FLEX_BASE_LENGTH_RATIO,
+        min_value=0.0,
+    )
+    flex_base_length_ratio = min(1.0, flex_base_length_ratio)
+
+    resolved_body_type = _normalize_tip_body_type(
+        body_type if body_type is not None else params.get("tip_body_type", params.get("tip_body"))
+    )
+    if "tip_end_length_m" in explicit:
+        tip_end_length_m = _coerce_float(
+            params.get("tip_end_length_m", tip_length_m),
+            tip_length_m,
+            min_value=1e-6,
+        )
+    else:
+        tip_end_length_m = tip_length_m
+    # For flex bodies, keep sensor site and cap placement aligned with the shortened
+    # effective fingertip length unless user explicitly overrides tip_end_length_m.
+    if "tip_end_length_m" not in explicit and resolved_body_type == _TIP_BODY_FLEXCOMP:
+        tip_end_length_m = tip_length_m * flex_base_length_ratio
+
     touch_site_ratio = _coerce_float(
         params.get("touch_site_ratio", sensor_defaults.DEFAULT_TOUCH_SITE_RATIO),
         sensor_defaults.DEFAULT_TOUCH_SITE_RATIO,
     )
+    touch_site_length_m = tip_end_length_m * touch_site_ratio
     cavity_pos_ratio = _coerce_float(
         params.get("cavity_pos_ratio", sensor_defaults.DEFAULT_CAVITY_POS_RATIO),
         sensor_defaults.DEFAULT_CAVITY_POS_RATIO,
@@ -296,18 +322,30 @@ def _apply_parametric_geometry(
         sensor_defaults.DEFAULT_A2_SURFACE_SITE_RADIUS_RATIO,
         min_value=0.0,
     )
+    flex_touch_offset_m = _coerce_float(
+        params.get("flex_touch_offset_m", _DEFAULT_FLEX_TOUCH_OFFSET_M),
+        _DEFAULT_FLEX_TOUCH_OFFSET_M,
+    )
+
+    tip_site_radius_m = tip_radius_m * tip_site_radius_ratio
+    touch_site_length_m_flex = touch_site_length_m + flex_touch_offset_m
 
     derived = {
         "tip_length_m": _fmt_scalar(tip_length_m),
         "tip_diameter_m": _fmt_scalar(tip_diameter_m),
+        "tip_end_length_m": _fmt_scalar(tip_end_length_m),
         "distal_link_end_z": _fmt_signed(axis_sign, tip_length_m),
-        "tip_center_z": _fmt_signed(axis_sign, tip_length_m * tip_center_ratio),
-        "touch_site_z": _fmt_signed(axis_sign, tip_length_m * touch_site_ratio),
-        "cavity_pos_z": _fmt_signed(axis_sign, tip_length_m * cavity_pos_ratio),
-        "ring_z": _fmt_signed(axis_sign, tip_length_m * ring_z_ratio),
+        "distal_link_end_z_flex": _fmt_signed(axis_sign, tip_length_m * flex_base_length_ratio),
+        "flex_base_length_ratio": _fmt_scalar(flex_base_length_ratio),
+        "flex_touch_offset_m": _fmt_scalar(flex_touch_offset_m),
+        "tip_center_z": _fmt_signed(axis_sign, tip_end_length_m * tip_center_ratio),
+        "touch_site_z": _fmt_signed(axis_sign, touch_site_length_m),
+        "touch_site_z_flex": _fmt_signed(axis_sign, touch_site_length_m_flex),
+        "cavity_pos_z": _fmt_signed(axis_sign, tip_end_length_m * cavity_pos_ratio),
+        "ring_z": _fmt_signed(axis_sign, tip_end_length_m * ring_z_ratio),
         "shaft_radius": _fmt_scalar(tip_radius_m),
         "cap_radius": _fmt_scalar(tip_radius_m),
-        "tip_site_size": _fmt_scalar(tip_radius_m * tip_site_radius_ratio),
+        "tip_site_size": _fmt_scalar(tip_site_radius_m),
         "n1_cavity_site_size": _fmt_scalar(tip_radius_m * n1_cavity_site_radius_ratio),
         "a2_surface_x": _fmt_scalar(tip_radius_m * a2_surface_x_radius_ratio),
         "a2_surface_site_size": _fmt_scalar(tip_radius_m * a2_surface_site_radius_ratio),
@@ -332,6 +370,8 @@ def _default_params(side: str, family: str, axis_sign: int) -> dict[str, Any]:
         "tip_length_m": sensor_defaults.DEFAULT_TIP_LENGTH_M,
         "tip_diameter_m": sensor_defaults.DEFAULT_TIP_DIAMETER_M,
         "tip_center_ratio": sensor_defaults.DEFAULT_TIP_CENTER_RATIO,
+        "flex_base_length_ratio": sensor_defaults.DEFAULT_FLEX_BASE_LENGTH_RATIO,
+        "flex_touch_offset_m": _DEFAULT_FLEX_TOUCH_OFFSET_M,
         "touch_site_ratio": sensor_defaults.DEFAULT_TOUCH_SITE_RATIO,
         "cavity_pos_ratio": sensor_defaults.DEFAULT_CAVITY_POS_RATIO,
         "ring_z_ratio": sensor_defaults.DEFAULT_RING_Z_RATIO,
@@ -401,7 +441,12 @@ def _default_params(side: str, family: str, axis_sign: int) -> dict[str, Any]:
     params["shaft_rgba"] = base_shaft_rgba
     params["tip_rgba"] = base_tip_rgba
 
-    _apply_parametric_geometry(params, axis_sign=axis_sign, explicit_keys=set())
+    _apply_parametric_geometry(
+        params,
+        axis_sign=axis_sign,
+        body_type=sensor_defaults.DEFAULT_TIP_BODY_TYPE,
+        explicit_keys=set(),
+    )
 
     if family == "N1":
         params["young"] = "5e4"
@@ -590,7 +635,12 @@ def render_tip_xml_fragment(
     params = _default_params(side=side, family=normalized_family, axis_sign=axis_sign)
     template_xml, template_key, model_params, body_type = _template_and_params_overrides(sensor_model_cfg, normalized_family)
     params.update(model_params)
-    _apply_parametric_geometry(params, axis_sign=axis_sign, explicit_keys=set(model_params.keys()))
+    _apply_parametric_geometry(
+        params,
+        axis_sign=axis_sign,
+        body_type=body_type,
+        explicit_keys=set(model_params.keys()),
+    )
 
     template = _resolve_template(normalized_family, body_type, template_xml, template_key)
     return template.format_map(_SafeFormatDict(params))
