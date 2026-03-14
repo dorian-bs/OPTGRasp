@@ -27,6 +27,19 @@ class TestSensorPresets(unittest.TestCase):
         self.assertEqual(sensor_defaults.default_processor_for_model("N1"), "analytical")
         self.assertEqual(sensor_defaults.default_processor_for_model("N1_straight"), "auto")
 
+        self.assertEqual(sensor_defaults.canonical_tip_contact_profile("soft"), "soft_biomimetic")
+        self.assertEqual(sensor_defaults.canonical_tip_contact_profile("human-touch"), "human_touch")
+        self.assertEqual(
+            sensor_defaults.default_tip_contact_profile_for_family("N1"),
+            sensor_defaults.TIP_CONTACT_PROFILE_FORCE_TRACKING,
+        )
+        self.assertEqual(sensor_defaults.canonical_tip_material_profile("p1"), "passive_structural")
+        self.assertEqual(sensor_defaults.canonical_tip_material_profile("human-touch"), "human_touch")
+        self.assertEqual(
+            sensor_defaults.default_tip_material_profile_for_family("A2"),
+            sensor_defaults.TIP_MATERIAL_PROFILE_SOFT_BIOMIMETIC,
+        )
+
     def test_model_options_include_phase1_families(self):
         options = list_sensor_model_options(DATA_DIR)
         self.assertIn("ideal", options)
@@ -41,6 +54,15 @@ class TestSensorPresets(unittest.TestCase):
         self.assertEqual(int(cfg.get("channel", -1)), 0)
         self.assertEqual(str(cfg.get("tip_body")), sensor_defaults.DEFAULT_TIP_BODY_TYPE)
         self.assertIn("analytical", cfg)
+        tip_params = cfg.get("tip_xml", {}).get("params", {})
+        self.assertEqual(
+            str(tip_params.get("tip_contact_profile")),
+            sensor_defaults.default_tip_contact_profile_for_family("N1"),
+        )
+        self.assertEqual(
+            str(tip_params.get("tip_material_profile")),
+            sensor_defaults.default_tip_material_profile_for_family("N1"),
+        )
 
     def test_sensor_preset_returns_phase1_a2_defaults(self):
         cfg = sensor_preset_for_model("A2", sensor_name="tactile_left_tip")
@@ -48,12 +70,30 @@ class TestSensorPresets(unittest.TestCase):
         self.assertEqual(cfg.get("processor"), "surrogate")
         self.assertEqual(str(cfg.get("tip_body")), sensor_defaults.DEFAULT_TIP_BODY_TYPE)
         self.assertIn("surrogate", cfg)
+        tip_params = cfg.get("tip_xml", {}).get("params", {})
+        self.assertEqual(
+            str(tip_params.get("tip_contact_profile")),
+            sensor_defaults.default_tip_contact_profile_for_family("A2"),
+        )
+        self.assertEqual(
+            str(tip_params.get("tip_material_profile")),
+            sensor_defaults.default_tip_material_profile_for_family("A2"),
+        )
 
     def test_sensor_preset_returns_ideal_tip_backend_defaults(self):
         cfg = sensor_preset_for_model("ideal", sensor_name="tactile_left_tip")
         self.assertEqual(cfg.get("model"), "ideal")
         self.assertEqual(cfg.get("processor"), "ideal")
         self.assertEqual(str(cfg.get("tip_body")), sensor_defaults.DEFAULT_TIP_BODY_TYPE)
+        tip_params = cfg.get("tip_xml", {}).get("params", {})
+        self.assertEqual(
+            str(tip_params.get("tip_contact_profile")),
+            sensor_defaults.default_tip_contact_profile_for_family("ideal"),
+        )
+        self.assertEqual(
+            str(tip_params.get("tip_material_profile")),
+            sensor_defaults.default_tip_material_profile_for_family("ideal"),
+        )
 
     def test_legacy_variant_names_are_no_longer_supported(self):
         n1_cfg = sensor_preset_for_model("N1_bent", sensor_name="tactile_left_tip")

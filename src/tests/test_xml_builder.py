@@ -155,6 +155,177 @@ class TestBuildActiveXmlTipInjection(unittest.TestCase):
         tip_site = next(s for s in left_anchor.findall("site") if s.get("name") == "site_touch_left_tip")
         self.assertEqual(tip_site.get("size"), "0.0200")
 
+    def test_family_default_contact_profiles_are_applied(self):
+        cfg = {
+            "tactile_left_tip": {"model": "N1", "channel": 0},
+            "tactile_right_tip": {"model": "A2", "channel": 0},
+        }
+        xml_str = build_active_xml(
+            self.tmpfile.name,
+            active_sensors=["tactile_left_tip", "tactile_right_tip"],
+            sensor_config=cfg,
+        )
+        root = ET.fromstring(xml_str)
+
+        left_anchor = next(b for b in root.iter("body") if b.get("name") == "left_tip_block_anchor")
+        right_anchor = next(b for b in root.iter("body") if b.get("name") == "right_tip_block_anchor")
+
+        left_geom = next(g for g in left_anchor.findall("geom") if g.get("name") == "left_distal_link_geom")
+        right_geom = next(g for g in right_anchor.findall("geom") if g.get("name") == "right_distal_link_geom")
+
+        n1_profile = sensor_defaults.default_tip_contact_profile_for_family("N1")
+        n1_contact = sensor_defaults.tip_contact_profile_params(n1_profile)
+        self.assertEqual(left_geom.get("solref"), n1_contact["solref"])
+        self.assertEqual(left_geom.get("solimp"), n1_contact["solimp"])
+        self.assertEqual(left_geom.get("friction"), n1_contact["friction"])
+
+        a2_profile = sensor_defaults.default_tip_contact_profile_for_family("A2")
+        a2_contact = sensor_defaults.tip_contact_profile_params(a2_profile)
+        self.assertEqual(right_geom.get("solref"), a2_contact["solref"])
+        self.assertEqual(right_geom.get("solimp"), a2_contact["solimp"])
+        self.assertEqual(right_geom.get("friction"), a2_contact["friction"])
+
+    def test_tip_contact_profile_override_updates_contact_fields(self):
+        cfg = {
+            "tactile_left_tip": {
+                "model": "N1",
+                "channel": 0,
+                "tip_xml": {"params": {"tip_contact_profile": "human_touch"}},
+            },
+            "tactile_right_tip": {"model": "ideal", "channel": 0},
+        }
+        xml_str = build_active_xml(
+            self.tmpfile.name,
+            active_sensors=["tactile_left_tip", "tactile_right_tip"],
+            sensor_config=cfg,
+        )
+        root = ET.fromstring(xml_str)
+
+        left_anchor = next(b for b in root.iter("body") if b.get("name") == "left_tip_block_anchor")
+        left_geom = next(g for g in left_anchor.findall("geom") if g.get("name") == "left_distal_link_geom")
+
+        expected = sensor_defaults.tip_contact_profile_params("human_touch")
+        self.assertEqual(left_geom.get("solref"), expected["solref"])
+        self.assertEqual(left_geom.get("solimp"), expected["solimp"])
+        self.assertEqual(left_geom.get("friction"), expected["friction"])
+
+    def test_explicit_contact_values_override_profile_defaults(self):
+        cfg = {
+            "tactile_left_tip": {
+                "model": "N1",
+                "channel": 0,
+                "tip_xml": {
+                    "params": {
+                        "tip_contact_profile": "soft",
+                        "solref": "0.05 0.5",
+                        "friction": "2.2 0.4 0.0007",
+                    }
+                },
+            },
+            "tactile_right_tip": {"model": "ideal", "channel": 0},
+        }
+        xml_str = build_active_xml(
+            self.tmpfile.name,
+            active_sensors=["tactile_left_tip", "tactile_right_tip"],
+            sensor_config=cfg,
+        )
+        root = ET.fromstring(xml_str)
+
+        left_anchor = next(b for b in root.iter("body") if b.get("name") == "left_tip_block_anchor")
+        left_geom = next(g for g in left_anchor.findall("geom") if g.get("name") == "left_distal_link_geom")
+
+        soft_expected = sensor_defaults.tip_contact_profile_params("soft")
+        self.assertEqual(left_geom.get("solref"), "0.05 0.5")
+        self.assertEqual(left_geom.get("friction"), "2.2 0.4 0.0007")
+        self.assertEqual(left_geom.get("solimp"), soft_expected["solimp"])
+
+    def test_family_default_material_profiles_are_applied(self):
+        cfg = {
+            "tactile_left_tip": {"model": "N1", "channel": 0},
+            "tactile_right_tip": {"model": "A2", "channel": 0},
+        }
+        xml_str = build_active_xml(
+            self.tmpfile.name,
+            active_sensors=["tactile_left_tip", "tactile_right_tip"],
+            sensor_config=cfg,
+        )
+        root = ET.fromstring(xml_str)
+
+        left_anchor = next(b for b in root.iter("body") if b.get("name") == "left_tip_block_anchor")
+        right_anchor = next(b for b in root.iter("body") if b.get("name") == "right_tip_block_anchor")
+        left_tip_soft = next(f for f in left_anchor.findall("flexcomp") if f.get("name") == "left_n1_tip_soft")
+        right_tip_soft = next(f for f in right_anchor.findall("flexcomp") if f.get("name") == "right_a2_tip_soft")
+
+        left_elasticity = left_tip_soft.find("elasticity")
+        right_elasticity = right_tip_soft.find("elasticity")
+        self.assertIsNotNone(left_elasticity)
+        self.assertIsNotNone(right_elasticity)
+
+        n1_profile = sensor_defaults.default_tip_material_profile_for_family("N1")
+        n1_material = sensor_defaults.tip_material_profile_params(n1_profile)
+        self.assertEqual(left_elasticity.get("young"), n1_material["young"])
+        self.assertEqual(left_elasticity.get("damping"), n1_material["damping"])
+
+        a2_profile = sensor_defaults.default_tip_material_profile_for_family("A2")
+        a2_material = sensor_defaults.tip_material_profile_params(a2_profile)
+        self.assertEqual(right_elasticity.get("young"), a2_material["young"])
+        self.assertEqual(right_elasticity.get("damping"), a2_material["damping"])
+
+    def test_tip_material_profile_override_updates_elasticity_fields(self):
+        cfg = {
+            "tactile_left_tip": {
+                "model": "N1",
+                "channel": 0,
+                "tip_xml": {"params": {"tip_material_profile": "human_touch"}},
+            },
+            "tactile_right_tip": {"model": "ideal", "channel": 0},
+        }
+        xml_str = build_active_xml(
+            self.tmpfile.name,
+            active_sensors=["tactile_left_tip", "tactile_right_tip"],
+            sensor_config=cfg,
+        )
+        root = ET.fromstring(xml_str)
+
+        left_anchor = next(b for b in root.iter("body") if b.get("name") == "left_tip_block_anchor")
+        left_tip_soft = next(f for f in left_anchor.findall("flexcomp") if f.get("name") == "left_n1_tip_soft")
+        left_elasticity = left_tip_soft.find("elasticity")
+        self.assertIsNotNone(left_elasticity)
+
+        expected = sensor_defaults.tip_material_profile_params("human_touch")
+        self.assertEqual(left_elasticity.get("young"), expected["young"])
+        self.assertEqual(left_elasticity.get("damping"), expected["damping"])
+
+    def test_explicit_material_values_override_profile_defaults(self):
+        cfg = {
+            "tactile_left_tip": {
+                "model": "N1",
+                "channel": 0,
+                "tip_xml": {
+                    "params": {
+                        "tip_material_profile": "human_touch",
+                        "young": "6.6e4",
+                        "damping": "0.13",
+                    }
+                },
+            },
+            "tactile_right_tip": {"model": "ideal", "channel": 0},
+        }
+        xml_str = build_active_xml(
+            self.tmpfile.name,
+            active_sensors=["tactile_left_tip", "tactile_right_tip"],
+            sensor_config=cfg,
+        )
+        root = ET.fromstring(xml_str)
+
+        left_anchor = next(b for b in root.iter("body") if b.get("name") == "left_tip_block_anchor")
+        left_tip_soft = next(f for f in left_anchor.findall("flexcomp") if f.get("name") == "left_n1_tip_soft")
+        left_elasticity = left_tip_soft.find("elasticity")
+        self.assertIsNotNone(left_elasticity)
+
+        self.assertEqual(left_elasticity.get("young"), "6.6e4")
+        self.assertEqual(left_elasticity.get("damping"), "0.13")
+
     def test_n1_single_tip_is_embedded_with_internal_touch_site(self):
         cfg = {
             "tactile_left_tip": {"model": "N1", "channel": 0},

@@ -241,6 +241,52 @@ def _normalize_tip_body_type(raw_value: Any) -> str:
     return sensor_defaults.canonical_tip_body_type(raw_value)
 
 
+def _resolve_contact_profile(family: str, params: Mapping[str, Any]) -> str:
+    raw_profile = params.get("tip_contact_profile", params.get("contact_profile"))
+    if str(raw_profile or "").strip():
+        return sensor_defaults.canonical_tip_contact_profile(raw_profile)
+    return sensor_defaults.default_tip_contact_profile_for_family(family)
+
+
+def _apply_contact_profile_defaults(
+    params: dict[str, Any],
+    *,
+    family: str,
+    explicit_keys: set[str] | None = None,
+) -> None:
+    explicit = set(explicit_keys or ())
+    profile = _resolve_contact_profile(family, params)
+    params["tip_contact_profile"] = profile
+    profile_params = sensor_defaults.tip_contact_profile_params(profile)
+    for key, value in profile_params.items():
+        if key in explicit:
+            continue
+        params[key] = value
+
+
+def _resolve_material_profile(family: str, params: Mapping[str, Any]) -> str:
+    raw_profile = params.get("tip_material_profile", params.get("material_profile"))
+    if str(raw_profile or "").strip():
+        return sensor_defaults.canonical_tip_material_profile(raw_profile)
+    return sensor_defaults.default_tip_material_profile_for_family(family)
+
+
+def _apply_material_profile_defaults(
+    params: dict[str, Any],
+    *,
+    family: str,
+    explicit_keys: set[str] | None = None,
+) -> None:
+    explicit = set(explicit_keys or ())
+    profile = _resolve_material_profile(family, params)
+    params["tip_material_profile"] = profile
+    profile_params = sensor_defaults.tip_material_profile_params(profile)
+    for key, value in profile_params.items():
+        if key in explicit:
+            continue
+        params[key] = value
+
+
 def _apply_parametric_geometry(
     params: dict[str, Any],
     *,
@@ -397,11 +443,10 @@ def _default_params(side: str, family: str, axis_sign: int) -> dict[str, Any]:
         "tip_radius": sensor_defaults.DEFAULT_TIP_FLEX_RADIUS,
     }
 
+    contact_profile = sensor_defaults.default_tip_contact_profile_for_family(family)
     contact_params: dict[str, Any] = {
-        "solref": "0.02 1",
-        "solimp": "0.9 0.95 0.001 0.5 2",
-        "friction": "1.2 0.2 0.0002",
-        "conaffinity": "1",
+        "tip_contact_profile": contact_profile,
+        **sensor_defaults.tip_contact_profile_params(contact_profile),
     }
 
     sensing_params: dict[str, Any] = {
@@ -417,7 +462,10 @@ def _default_params(side: str, family: str, axis_sign: int) -> dict[str, Any]:
         "a2_surface_3_rgba": "1 1 0.3 0.9",
     }
 
+    material_profile = sensor_defaults.default_tip_material_profile_for_family(family)
     material_params: dict[str, Any] = {
+        "tip_material_profile": material_profile,
+        **sensor_defaults.tip_material_profile_params(material_profile),
         "poisson": "0.35",
     }
 
@@ -449,8 +497,6 @@ def _default_params(side: str, family: str, axis_sign: int) -> dict[str, Any]:
     )
 
     if family == "N1":
-        params["young"] = "5e4"
-        params["damping"] = "0.08"
         if side == "left":
             params["shaft_rgba"] = "0.88 0.56 0.30 0.9"
             params["tip_rgba"] = "0.92 0.62 0.35 0.9"
@@ -458,8 +504,6 @@ def _default_params(side: str, family: str, axis_sign: int) -> dict[str, Any]:
             params["shaft_rgba"] = "0.89 0.60 0.36 0.9"
             params["tip_rgba"] = "0.92 0.66 0.40 0.9"
     elif family == "A2":
-        params["young"] = "8.5e3"
-        params["damping"] = "0.09"
         if side == "left":
             params["shaft_rgba"] = "0.28 0.68 0.85 0.86"
             params["tip_rgba"] = "0.34 0.74 0.89 0.86"
@@ -467,17 +511,12 @@ def _default_params(side: str, family: str, axis_sign: int) -> dict[str, Any]:
             params["shaft_rgba"] = "0.32 0.72 0.88 0.86"
             params["tip_rgba"] = "0.38 0.78 0.91 0.86"
     elif family == "P1":
-        params["young"] = "3.2e4"
-        params["damping"] = "0.07"
         if side == "left":
             params["shaft_rgba"] = "0.76 0.76 0.80 0.9"
             params["tip_rgba"] = "0.82 0.82 0.86 0.9"
         else:
             params["shaft_rgba"] = "0.70 0.74 0.76 0.9"
             params["tip_rgba"] = "0.76 0.79 0.81 0.9"
-    elif family == "IDEAL":
-        params["young"] = "2.4e4"
-        params["damping"] = "0.06"
 
     return params
 
@@ -536,6 +575,14 @@ def _template_and_params_overrides(
             body_type = _normalize_tip_body_type(container.get("body_type"))
         elif "tip_body" in container:
             body_type = _normalize_tip_body_type(container.get("tip_body"))
+
+        raw_contact_profile = container.get("tip_contact_profile", container.get("contact_profile"))
+        if isinstance(raw_contact_profile, (str, int, float, bool)):
+            params["tip_contact_profile"] = raw_contact_profile
+
+        raw_material_profile = container.get("tip_material_profile", container.get("material_profile"))
+        if isinstance(raw_material_profile, (str, int, float, bool)):
+            params["tip_material_profile"] = raw_material_profile
 
         _merge_params(container.get("params"))
         _merge_params(container.get("parameters"))
@@ -635,6 +682,16 @@ def render_tip_xml_fragment(
     params = _default_params(side=side, family=normalized_family, axis_sign=axis_sign)
     template_xml, template_key, model_params, body_type = _template_and_params_overrides(sensor_model_cfg, normalized_family)
     params.update(model_params)
+    _apply_contact_profile_defaults(
+        params,
+        family=normalized_family,
+        explicit_keys=set(model_params.keys()),
+    )
+    _apply_material_profile_defaults(
+        params,
+        family=normalized_family,
+        explicit_keys=set(model_params.keys()),
+    )
     _apply_parametric_geometry(
         params,
         axis_sign=axis_sign,

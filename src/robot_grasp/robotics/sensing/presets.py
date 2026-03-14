@@ -14,22 +14,10 @@ _SUPPORTED_MODELS = {
 
 
 def _tip_params_for_model(model: str) -> dict[str, object]:
-    if model == "P1":
-        return {
-            "young": sensor_defaults.DEFAULT_P1_TIP_YOUNG,
-            "damping": sensor_defaults.DEFAULT_P1_TIP_DAMPING,
-        }
-    if model == "N1":
-        return {
-            "young": sensor_defaults.DEFAULT_N1_TIP_YOUNG,
-            "damping": sensor_defaults.DEFAULT_N1_TIP_DAMPING,
-        }
-    if model == "A2":
-        return {
-            "young": sensor_defaults.DEFAULT_A2_TIP_YOUNG,
-            "damping": sensor_defaults.DEFAULT_A2_TIP_DAMPING,
-        }
-    return {}
+    return {
+        "tip_contact_profile": sensor_defaults.default_tip_contact_profile_for_family(model),
+        "tip_material_profile": sensor_defaults.default_tip_material_profile_for_family(model),
+    }
 
 
 def _base_preset(model: str) -> Dict[str, object]:
