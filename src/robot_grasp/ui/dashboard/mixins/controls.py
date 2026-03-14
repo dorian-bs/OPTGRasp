@@ -238,6 +238,13 @@ class UIControlsMixin:
         family = stem.split("_", 1)[0].upper() if stem else ""
         return family or "IDEAL"
 
+    @staticmethod
+    def _sensor_family_display_name(family_name):
+        family = str(family_name or "").strip().upper()
+        if not family or family == "IDEAL":
+            return "ideal"
+        return family
+
     @classmethod
     def _build_sensor_model_name(cls, family_name):
         family = str(family_name or "ideal").strip().upper()
@@ -463,6 +470,7 @@ class UIControlsMixin:
             model_name = str(cfg.get("model", rec_cfg.get("model", self._default_model_for_sensor_name(sensor_name))) or "ideal")
 
             family_name = self._sensor_model_family(model_name)
+            display_family_name = self._sensor_family_display_name(family_name)
             try:
                 channel_idx = int(cfg.get("channel", rec_cfg.get("channel", 0)))
             except (TypeError, ValueError):
@@ -470,8 +478,8 @@ class UIControlsMixin:
             channel_idx = max(0, channel_idx)
 
             family_combo_items = list(family_items)
-            if family_name not in family_combo_items:
-                family_combo_items.append(family_name)
+            if display_family_name not in family_combo_items:
+                family_combo_items.append(display_family_name)
             channel_combo_items = self._sensor_channel_combo_items(model_name, selected_channel=channel_idx)
             channel_value = str(channel_idx)
             if channel_value not in channel_combo_items:
@@ -499,7 +507,7 @@ class UIControlsMixin:
                     dpg.add_combo(
                         family_combo_items,
                         label="Family",
-                        default_value=family_name,
+                        default_value=display_family_name,
                         width=190,
                         callback=self._set_sensor_model_override,
                         user_data=sensor_name,
@@ -518,7 +526,7 @@ class UIControlsMixin:
                 dpg.configure_item(row_tag, label=sensor_name)
                 if combo_tag and dpg.does_item_exist(combo_tag):
                     dpg.configure_item(combo_tag, items=family_combo_items)
-                    dpg.set_value(combo_tag, family_name)
+                    dpg.set_value(combo_tag, display_family_name)
                 if chan_tag and dpg.does_item_exist(chan_tag):
                     dpg.configure_item(chan_tag, items=channel_combo_items)
                     dpg.set_value(chan_tag, channel_value)

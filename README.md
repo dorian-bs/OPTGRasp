@@ -17,6 +17,7 @@ The codebase now follows a strict structure:
 - [04 - Paper Summary (Hardman et al., 2025)](docs/04-paper-summary-hardman-2025.md)
 - [05 - Sensor Modelling Roadmap](docs/05-sensor-modelling-roadmap.md)
 - [06 - Roadmap and Collaboration](docs/06-roadmap-and-collaboration.md)
+- [11 - Codebase Graph Analysis](docs/11-codebase-graph-analysis.md)
 
 ## Quick Start
 
@@ -46,6 +47,9 @@ python run/validation/compare_reg_method.py
 # Quality checks
 bash src/scripts/check_sanity.sh
 python -m pytest src/tests -q
+
+# Architecture graph + coupling report
+python run/architecture/analyze_codebase_graph.py --repo-root . --roots src/robot_grasp run --output-dir plots/architecture
 ```
 
 ## Repository Layout (High-Level)

@@ -17,6 +17,7 @@ dependencies = [
     "casadi>=3.6,<4.0",
     "dearpygui>=1.9,<3.0",
     "pandas>=2.0,<3.0",
+    "networkx>=3.2,<4.0",
 ]
 
 [project.optional-dependencies]
