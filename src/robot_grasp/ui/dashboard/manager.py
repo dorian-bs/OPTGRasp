@@ -47,6 +47,7 @@ class UIManager(
         self.sensor_row_tags = {}
         self.sensor_model_combo_tags = {}
         self.sensor_channel_input_tags = {}
+        self.sensor_tip_body_combo_tags = {}
         self.sensor_channel_combo_cache = {}
         self.previous_run_snapshot = None
         self.show_previous_run_overlay = False

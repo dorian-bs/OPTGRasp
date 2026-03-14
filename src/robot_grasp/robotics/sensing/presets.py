@@ -44,6 +44,8 @@ def _base_preset(model: str) -> Dict[str, object]:
             "template_key": model,
             "params": _tip_params_for_model(model),
         }
+    if model in _SUPPORTED_MODELS:
+        cfg["tip_body"] = sensor_defaults.DEFAULT_TIP_BODY_TYPE
 
     return cfg
 

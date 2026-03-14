@@ -17,6 +17,7 @@ import threading
 import collections
 from pathlib import Path
 from robot_grasp.config.paths import CONTROLLER_CONFIG_DIR
+from robot_grasp.robotics.sensing import defaults as sensor_defaults
 import robot_grasp.ui.runtime.shared.defaults as ui_defaults
 
 MAX_HISTORY = None
@@ -389,6 +390,9 @@ class SharedState:
                 except (TypeError, ValueError):
                     channel_idx = 0
                 extra_cfg = {k: v for k, v in cfg.items() if k not in {"model", "channel"}}
+                raw_tip_body = extra_cfg.pop("tip_body", extra_cfg.pop("tip_body_type", None))
+                if raw_tip_body is not None:
+                    extra_cfg["tip_body"] = sensor_defaults.canonical_tip_body_type(raw_tip_body)
                 parsed_overrides[str(sensor_name)] = {
                     "model": model_name,
                     "channel": max(0, channel_idx),

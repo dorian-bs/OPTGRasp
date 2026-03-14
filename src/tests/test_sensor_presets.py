@@ -39,13 +39,21 @@ class TestSensorPresets(unittest.TestCase):
         self.assertEqual(cfg.get("model"), "N1")
         self.assertEqual(cfg.get("processor"), "analytical")
         self.assertEqual(int(cfg.get("channel", -1)), 0)
+        self.assertEqual(str(cfg.get("tip_body")), sensor_defaults.DEFAULT_TIP_BODY_TYPE)
         self.assertIn("analytical", cfg)
 
     def test_sensor_preset_returns_phase1_a2_defaults(self):
         cfg = sensor_preset_for_model("A2", sensor_name="tactile_left_tip")
         self.assertEqual(cfg.get("model"), "A2")
         self.assertEqual(cfg.get("processor"), "surrogate")
+        self.assertEqual(str(cfg.get("tip_body")), sensor_defaults.DEFAULT_TIP_BODY_TYPE)
         self.assertIn("surrogate", cfg)
+
+    def test_sensor_preset_returns_ideal_tip_backend_defaults(self):
+        cfg = sensor_preset_for_model("ideal", sensor_name="tactile_left_tip")
+        self.assertEqual(cfg.get("model"), "ideal")
+        self.assertEqual(cfg.get("processor"), "ideal")
+        self.assertEqual(str(cfg.get("tip_body")), sensor_defaults.DEFAULT_TIP_BODY_TYPE)
 
     def test_legacy_variant_names_are_no_longer_supported(self):
         n1_cfg = sensor_preset_for_model("N1_bent", sensor_name="tactile_left_tip")

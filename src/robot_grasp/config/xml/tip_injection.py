@@ -10,7 +10,7 @@ from robot_grasp.robotics.sensing import defaults as sensor_defaults
 from robot_grasp.robotics.sensing.tip_xml_library import render_tip_xml_fragment
 
 
-_MODELED_FAMILIES = set(sensor_defaults.MODELED_SENSOR_FAMILIES)
+_MODELED_FAMILIES = set(sensor_defaults.INJECTABLE_TIP_SENSOR_FAMILIES)
 _TIP_SIDES = ("left", "right")
 _MODELED_TIP_FLAGS = {"supports_modeled_tip_blocks", "supports_modeled_tips"}
 _TIP_TOUCH_SITE_BY_SENSOR = {
@@ -98,9 +98,6 @@ def _family_and_cfg_for_side(sensor_config: Mapping[str, Any], side: str) -> tup
         family = sensor_defaults.infer_sensor_family(model_name)
         if family in _MODELED_FAMILIES:
             return family, sensor_cfg
-        if family == "IDEAL":
-            fallback_family = "IDEAL"
-            fallback_cfg = sensor_cfg
 
     return fallback_family, fallback_cfg
 

@@ -15,6 +15,8 @@ MODELED_SENSOR_FAMILIES = (
     | ANALYTICAL_SENSOR_FAMILIES
     | SURROGATE_SENSOR_FAMILIES
 )
+# Families accepted by tip XML injection (includes IDEAL explicitly).
+INJECTABLE_TIP_SENSOR_FAMILIES = MODELED_SENSOR_FAMILIES | {"IDEAL"}
 _PROCESSOR_BY_IMPLEMENTED_MODEL = {
     "P1": "passive",
     "N1": "analytical",
@@ -25,6 +27,15 @@ _PROCESSOR_BY_IMPLEMENTED_MODEL = {
 DEFAULT_SENSOR_CHANNEL = 0
 DEFAULT_SENSOR_SATURATION_LIMITS_ENABLED = True
 DEFAULT_SENSOR_SYNC_ALL_TIPS = True
+
+# Tip morphology backend defaults
+TIP_BODY_TYPE_FLEXCOMP = "flexcomp"
+TIP_BODY_TYPE_BASIC_SOFT = "basic_soft"
+TIP_BODY_TYPE_OPTIONS = (
+    TIP_BODY_TYPE_FLEXCOMP,
+    TIP_BODY_TYPE_BASIC_SOFT,
+)
+DEFAULT_TIP_BODY_TYPE = TIP_BODY_TYPE_FLEXCOMP
 
 DEFAULT_SENSOR_SIGN_MODE = "normalized"
 DEFAULT_SENSOR_SIGN_MODE_FALLBACK = "raw"
@@ -60,6 +71,27 @@ DEFAULT_SURROGATE_SCALAR_MODE = "l2"
 DEFAULT_SURROGATE_FORCE_TO_DEPTH_M_PER_N = 3e-4
 
 # Default tip parameter presets used by `presets.py`
+DEFAULT_TIP_LENGTH_M = 0.06
+DEFAULT_TIP_DIAMETER_M = 0.025
+DEFAULT_TIP_CENTER_RATIO = 1.0
+DEFAULT_TOUCH_SITE_RATIO = 1.0
+DEFAULT_CAVITY_POS_RATIO = 0.075
+DEFAULT_RING_Z_RATIO = 1.0
+DEFAULT_TIP_SITE_RADIUS_RATIO = 1.01
+DEFAULT_N1_CAVITY_SITE_RADIUS_RATIO = 0.128
+DEFAULT_A2_SURFACE_X_RADIUS_RATIO = 0.32
+DEFAULT_A2_SURFACE_SITE_RADIUS_RATIO = 0.104
+DEFAULT_TIP_DISTAL_LINK_MASS = "0.018"
+DEFAULT_TIP_SOFT_MASS = "0.012"
+DEFAULT_TIP_SHAPE = "mesh"
+DEFAULT_TIP_DOF = "trilinear"
+DEFAULT_TIP_DIM = "3"
+DEFAULT_TIP_MESH_SCALE = "0.01 0.01 0.01"
+DEFAULT_TIP_ORIGIN = "0 0 1.875"
+DEFAULT_TIP_COUNT = "6 6 12"
+DEFAULT_TIP_SPACING = "0.005 0.005 0.0035"
+DEFAULT_TIP_FLEX_RADIUS = "0.00"
+
 DEFAULT_P1_TIP_YOUNG = "3.2e4"
 DEFAULT_P1_TIP_DAMPING = "0.07"
 DEFAULT_N1_TIP_YOUNG = "2.0e4"
@@ -112,3 +144,27 @@ def default_processor_for_model(model_name: str) -> str:
     if canonical in _PROCESSOR_BY_IMPLEMENTED_MODEL:
         return _PROCESSOR_BY_IMPLEMENTED_MODEL[canonical]
     return "auto"
+
+
+def canonical_tip_body_type(body_type) -> str:
+    """Canonicalize tip-body backend name while accepting common aliases."""
+
+    raw = str(body_type or "").strip().lower()
+    if not raw:
+        return DEFAULT_TIP_BODY_TYPE
+
+    if raw in {"flex", "flexcomp", "flex_comp", "deformable", "true_soft"}:
+        return TIP_BODY_TYPE_FLEXCOMP
+
+    if raw in {
+        "basic",
+        "basic_soft",
+        "basic-soft",
+        "soft_basic",
+        "primitive",
+        "geom",
+        "geoms",
+    }:
+        return TIP_BODY_TYPE_BASIC_SOFT
+
+    return DEFAULT_TIP_BODY_TYPE

@@ -25,6 +25,9 @@ def normalize_sensor_config(raw_cfg: Any, default_model: str = sensor_defaults.D
         except (TypeError, ValueError):
             channel_idx = 0
         extra = {k: v for k, v in raw_cfg.items() if k not in {"model", "channel"}}
+        raw_tip_body = extra.pop("tip_body", extra.pop("tip_body_type", None))
+        if raw_tip_body is not None:
+            extra["tip_body"] = sensor_defaults.canonical_tip_body_type(raw_tip_body)
         return {
             "model": model_name,
             "channel": max(0, channel_idx),

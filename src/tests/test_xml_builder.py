@@ -116,9 +116,10 @@ class TestBuildActiveXmlTipInjection(unittest.TestCase):
         self.assertEqual(len(left_flex_names), 1)
 
         right_flex_nodes = right_anchor.findall("flexcomp")
-        self.assertEqual(len(right_flex_nodes), 0)
+        self.assertEqual(len(right_flex_nodes), 1)
+        self.assertEqual(right_flex_nodes[0].get("name"), "right_ideal_tip_soft")
         right_geom_names = {node.get("name") for node in right_anchor.findall("geom")}
-        self.assertIn("right_tip_shaft_geom", right_geom_names)
+        self.assertIn("right_distal_link_geom", right_geom_names)
 
     def test_injects_tip_xml_param_overrides_from_sensor_config(self):
         cfg = {
@@ -176,8 +177,8 @@ class TestBuildActiveXmlTipInjection(unittest.TestCase):
         self.assertEqual(tip_soft.get("dim"), "3")
         self.assertEqual(tip_soft.get("euler"), "180 0 0")
         self.assertEqual(tip_soft.find("pin").get("id"), "1 3 5 7")
-        self.assertEqual(tip_soft.get("pos"), "0 0 -0.032")
-        self.assertEqual(tip_site.get("pos"), "0 0 -0.055")
+        self.assertEqual(tip_soft.get("pos"), "0 0 -0.038")
+        self.assertEqual(tip_site.get("pos"), "0 0 -0.038")
 
     def test_positive_axis_uses_proximal_pin_layers(self):
         xml_positive = _MODULAR_TIP_XML.replace("-0.055", "0.055").replace("-0.0675", "0.0675")
@@ -204,6 +205,105 @@ class TestBuildActiveXmlTipInjection(unittest.TestCase):
             self.assertEqual(tip_soft.get("euler"), "0 0 0")
         finally:
             os.unlink(xml_path)
+
+    def test_injects_basic_soft_tip_when_requested(self):
+        cfg = {
+            "tactile_left_tip": {"model": "N1", "channel": 0, "tip_body": "basic_soft"},
+            "tactile_right_tip": {"model": "ideal", "channel": 0},
+        }
+        xml_str = build_active_xml(
+            self.tmpfile.name,
+            active_sensors=["tactile_left_tip", "tactile_right_tip"],
+            sensor_config=cfg,
+        )
+        root = ET.fromstring(xml_str)
+
+        left_anchor = next(b for b in root.iter("body") if b.get("name") == "left_tip_block_anchor")
+        self.assertEqual(len(left_anchor.findall("flexcomp")), 0)
+
+        geom_names = {node.get("name") for node in left_anchor.findall("geom")}
+        self.assertIn("left_n1_tip_soft_geom", geom_names)
+        self.assertIn("left_distal_link_geom", geom_names)
+
+        cavity_sites = [node for node in left_anchor.findall("site") if node.get("name") == "left_n1_cavity_site"]
+        self.assertEqual(len(cavity_sites), 1)
+
+    def test_tip_body_aliases_are_canonicalized_to_basic_soft(self):
+        cfg = {
+            "tactile_left_tip": {"model": "A2", "channel": 0, "tip_body": "geom"},
+            "tactile_right_tip": {"model": "ideal", "channel": 0},
+        }
+        xml_str = build_active_xml(
+            self.tmpfile.name,
+            active_sensors=["tactile_left_tip", "tactile_right_tip"],
+            sensor_config=cfg,
+        )
+        root = ET.fromstring(xml_str)
+
+        left_anchor = next(b for b in root.iter("body") if b.get("name") == "left_tip_block_anchor")
+        self.assertEqual(len(left_anchor.findall("flexcomp")), 0)
+        geom_names = {node.get("name") for node in left_anchor.findall("geom")}
+        self.assertIn("left_a2_tip_soft_geom", geom_names)
+
+    def test_ideal_basic_soft_injection_uses_ideal_geom_template(self):
+        cfg = {
+            "tactile_left_tip": {"model": "ideal", "channel": 0, "tip_body": "basic_soft"},
+            "tactile_right_tip": {"model": "ideal", "channel": 0},
+        }
+        xml_str = build_active_xml(
+            self.tmpfile.name,
+            active_sensors=["tactile_left_tip", "tactile_right_tip"],
+            sensor_config=cfg,
+        )
+        root = ET.fromstring(xml_str)
+
+        left_anchor = next(b for b in root.iter("body") if b.get("name") == "left_tip_block_anchor")
+        self.assertEqual(len(left_anchor.findall("flexcomp")), 0)
+        geom_names = {node.get("name") for node in left_anchor.findall("geom")}
+        self.assertIn("left_ideal_tip_soft_geom", geom_names)
+        self.assertIn("left_distal_link_geom", geom_names)
+
+        tip_site = next(s for s in left_anchor.findall("site") if s.get("name") == "site_touch_left_tip")
+        self.assertEqual(tip_site.get("pos"), "0 0 -0.038")
+
+    def test_parametric_tip_length_and_diameter_drive_dependent_geometry(self):
+        cfg = {
+            "tactile_left_tip": {
+                "model": "N1",
+                "channel": 0,
+                "tip_xml": {
+                    "params": {
+                        "tip_length_m": "0.080",
+                        "tip_diameter_m": "0.030",
+                    }
+                },
+            },
+            "tactile_right_tip": {"model": "ideal", "channel": 0},
+        }
+        xml_str = build_active_xml(
+            self.tmpfile.name,
+            active_sensors=["tactile_left_tip", "tactile_right_tip"],
+            sensor_config=cfg,
+        )
+        root = ET.fromstring(xml_str)
+
+        left_anchor = next(b for b in root.iter("body") if b.get("name") == "left_tip_block_anchor")
+        distal_geom = next(g for g in left_anchor.findall("geom") if g.get("name") == "left_distal_link_geom")
+        tip_soft = next(f for f in left_anchor.findall("flexcomp") if f.get("name") == "left_n1_tip_soft")
+        tip_site = next(s for s in left_anchor.findall("site") if s.get("name") == "site_touch_left_tip")
+
+        # Distal endpoint follows requested tip length.
+        fromto_vals = [float(v) for v in str(distal_geom.get("fromto") or "").split()]
+        self.assertEqual(len(fromto_vals), 6)
+        self.assertAlmostEqual(fromto_vals[5], -0.08, places=6)
+
+        # Radius-dependent dimensions follow requested diameter.
+        self.assertAlmostEqual(float(distal_geom.get("size")), 0.015, places=6)
+        self.assertAlmostEqual(float(tip_site.get("size")), 0.0144, places=6)
+
+        # Derived center/site Z update with length through default ratios.
+        self.assertAlmostEqual(float(str(tip_soft.get("pos")).split()[-1]), -0.050667, places=6)
+        self.assertAlmostEqual(float(str(tip_site.get("pos")).split()[-1]), -0.050667, places=6)
 
 
 _NON_MODULAR_TIP_XML = """\

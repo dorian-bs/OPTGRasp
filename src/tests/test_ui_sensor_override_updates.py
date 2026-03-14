@@ -75,6 +75,26 @@ class TestUISensorOverrideUpdates(unittest.TestCase):
         self.assertEqual(int(ui.state.sensor_model_overrides["tactile_left_tip"].get("channel")), 3)
         self.assertEqual(int(ui.state.sensor_model_overrides["tactile_right_tip"].get("channel")), 3)
 
+    def test_same_tip_backend_selection_skips_persistence_and_reset(self):
+        ui = _DummyControls(_DummyState())
+
+        ui._set_sensor_tip_body_override(None, "flexcomp", "tactile_left_tip")
+
+        self.assertEqual(ui.state.save_sensor_preferences_calls, 0)
+        self.assertEqual(ui.sync_calls, 0)
+        self.assertEqual(ui.reset_calls, 0)
+
+    def test_tip_backend_change_updates_synced_tips_once(self):
+        ui = _DummyControls(_DummyState())
+
+        ui._set_sensor_tip_body_override(None, "basic_soft", "tactile_left_tip")
+
+        self.assertEqual(ui.state.save_sensor_preferences_calls, 1)
+        self.assertEqual(ui.sync_calls, 1)
+        self.assertEqual(ui.reset_calls, 1)
+        self.assertEqual(str(ui.state.sensor_model_overrides["tactile_left_tip"].get("tip_body")), "basic_soft")
+        self.assertEqual(str(ui.state.sensor_model_overrides["tactile_right_tip"].get("tip_body")), "basic_soft")
+
 
 if __name__ == "__main__":
     unittest.main()

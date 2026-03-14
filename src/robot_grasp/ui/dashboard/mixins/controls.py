@@ -17,6 +17,7 @@ from robot_grasp.robotics.sensing.utils import (
     resolve_sensor_model_mat_path,
 )
 from robot_grasp.robotics.sensing.presets import auto_sensor_overrides_for_xml
+from robot_grasp.robotics.sensing import defaults as sensor_defaults
 import robot_grasp.ui.runtime.shared.defaults as ui_defaults
 
 
@@ -334,6 +335,14 @@ class UIControlsMixin:
             family_items.append(family)
         return family_items
 
+    @staticmethod
+    def _sensor_tip_body_items():
+        return list(sensor_defaults.TIP_BODY_TYPE_OPTIONS)
+
+    @staticmethod
+    def _normalize_tip_body_type(raw_value):
+        return sensor_defaults.canonical_tip_body_type(raw_value)
+
     def _sensor_channel_combo_items(self, model_name, selected_channel=0):
         try:
             selected_idx = max(0, int(selected_channel))
@@ -375,7 +384,7 @@ class UIControlsMixin:
         fallback = sorted([name for name in self.sensor_row_tags.keys() if self._is_tactile_tip_sensor_name(name)])
         return fallback
 
-    def _update_tip_sensor_overrides(self, sensor_name, *, family_name=None, channel_idx=None):
+    def _update_tip_sensor_overrides(self, sensor_name, *, family_name=None, channel_idx=None, tip_body_type=None):
         src_sensor = str(sensor_name or "").strip()
         if not src_sensor:
             return []
@@ -401,6 +410,10 @@ class UIControlsMixin:
                 prev_model = str(prev.get("model", self._default_model_for_sensor_name(target_sensor)) or "ideal").strip() or "ideal"
                 prev_family = self._sensor_model_family(prev_model)
 
+                prev_tip_body = prev.get("tip_body", prev.get("tip_body_type", sensor_defaults.DEFAULT_TIP_BODY_TYPE))
+                prev_tip_body = self._normalize_tip_body_type(prev_tip_body)
+                has_tip_body_field = ("tip_body" in prev) or ("tip_body_type" in prev)
+
                 next_family = prev_family if family_name is None else ("ideal" if str(family_name).lower() == "ideal" else str(family_name).upper())
 
                 try:
@@ -409,13 +422,24 @@ class UIControlsMixin:
                     prev_channel_idx = 0
                 next_channel_idx = max(0, int(prev_channel_idx if channel_idx is None else channel_idx))
 
-                extra_cfg = {k: v for k, v in prev.items() if k not in {"model", "channel"}}
+                next_tip_body = prev_tip_body if tip_body_type is None else self._normalize_tip_body_type(tip_body_type)
+
+                extra_cfg = {k: v for k, v in prev.items() if k not in {"model", "channel", "tip_body_type", "tip_body"}}
                 model_name = self._build_sensor_model_name(next_family)
                 next_cfg = {
                     "model": model_name,
                     "channel": next_channel_idx,
                     **extra_cfg,
                 }
+                should_set_tip_body = (tip_body_type is not None) or has_tip_body_field
+                if (
+                    tip_body_type is not None
+                    and not has_tip_body_field
+                    and next_tip_body == sensor_defaults.DEFAULT_TIP_BODY_TYPE
+                ):
+                    should_set_tip_body = False
+                if should_set_tip_body:
+                    next_cfg["tip_body"] = next_tip_body
                 prev_cfg = dict(overrides.get(target_sensor, {}) or {})
                 if prev_cfg != next_cfg:
                     overrides[target_sensor] = next_cfg
@@ -472,6 +496,10 @@ class UIControlsMixin:
                 except (TypeError, ValueError):
                     channel_idx = 0
                 extra_cfg = {k: v for k, v in cfg.items() if k not in {"model", "channel"}}
+
+                raw_tip_body = extra_cfg.pop("tip_body", extra_cfg.pop("tip_body_type", None))
+                if raw_tip_body is not None:
+                    extra_cfg["tip_body"] = self._normalize_tip_body_type(raw_tip_body)
                 normalized[str(sensor_name)] = {
                     "model": self._build_sensor_model_name(family_name),
                     "channel": max(0, channel_idx),
@@ -483,8 +511,13 @@ class UIControlsMixin:
 
         return available
 
-    def _apply_sensor_override_update(self, sensor_name, *, family_name=None, channel_idx=None):
-        _, changed = self._update_tip_sensor_overrides(sensor_name, family_name=family_name, channel_idx=channel_idx)
+    def _apply_sensor_override_update(self, sensor_name, *, family_name=None, channel_idx=None, tip_body_type=None):
+        _, changed = self._update_tip_sensor_overrides(
+            sensor_name,
+            family_name=family_name,
+            channel_idx=channel_idx,
+            tip_body_type=tip_body_type,
+        )
         if not changed:
             return
 
@@ -511,6 +544,13 @@ class UIControlsMixin:
             channel_idx = 0
         self._apply_sensor_override_update(sensor_name, channel_idx=max(0, channel_idx))
 
+    def _set_sensor_tip_body_override(self, sender, app_data, user_data):
+        sensor_name = str(user_data or "").strip()
+        if not sensor_name:
+            return
+        selected = self._normalize_tip_body_type(app_data)
+        self._apply_sensor_override_update(sensor_name, tip_body_type=selected)
+
     def _sync_sensor_config_controls(self, xml_rel_path=None, reset_values=False):
         if not dpg.does_item_exist(self.sensor_control_group_tag):
             return
@@ -533,6 +573,7 @@ class UIControlsMixin:
                 dpg.delete_item(row_tag)
             self.sensor_model_combo_tags.pop(sensor_name, None)
             self.sensor_channel_input_tags.pop(sensor_name, None)
+            self.sensor_tip_body_combo_tags.pop(sensor_name, None)
 
         with self.state.lock:
             overrides = dict(getattr(self.state, "sensor_model_overrides", {}) or {})
@@ -543,6 +584,7 @@ class UIControlsMixin:
         )
 
         family_items = self._sensor_family_items()
+        tip_body_items = self._sensor_tip_body_items()
         for sensor_name in sensor_names:
             cfg = dict(overrides.get(sensor_name, {}) or {})
             rec_cfg = dict(recommended.get(sensor_name, {}) or {})
@@ -556,6 +598,9 @@ class UIControlsMixin:
                 channel_idx = 0
             channel_idx = max(0, channel_idx)
 
+            tip_body_value = cfg.get("tip_body", cfg.get("tip_body_type", rec_cfg.get("tip_body", sensor_defaults.DEFAULT_TIP_BODY_TYPE)))
+            tip_body_value = self._normalize_tip_body_type(tip_body_value)
+
             family_combo_items = list(family_items)
             if display_family_name not in family_combo_items:
                 family_combo_items.append(display_family_name)
@@ -568,14 +613,17 @@ class UIControlsMixin:
             row_tag = self.sensor_row_tags.get(sensor_name)
             combo_tag = self.sensor_model_combo_tags.get(sensor_name)
             chan_tag = self.sensor_channel_input_tags.get(sensor_name)
+            tip_body_tag = self.sensor_tip_body_combo_tags.get(sensor_name)
 
             if row_tag is None or not dpg.does_item_exist(row_tag):
                 row_tag = f"ui_sensor_row_{self._safe_tag(sensor_name)}"
                 combo_tag = f"ui_sensor_family_{self._safe_tag(sensor_name)}"
                 chan_tag = f"ui_sensor_channel_{self._safe_tag(sensor_name)}"
+                tip_body_tag = f"ui_sensor_tip_body_{self._safe_tag(sensor_name)}"
                 self.sensor_row_tags[sensor_name] = row_tag
                 self.sensor_model_combo_tags[sensor_name] = combo_tag
                 self.sensor_channel_input_tags[sensor_name] = chan_tag
+                self.sensor_tip_body_combo_tags[sensor_name] = tip_body_tag
 
                 with dpg.tree_node(
                     label=sensor_name,
@@ -601,6 +649,15 @@ class UIControlsMixin:
                         user_data=sensor_name,
                         tag=chan_tag,
                     )
+                    dpg.add_combo(
+                        tip_body_items,
+                        label="Body Backend",
+                        default_value=tip_body_value,
+                        width=190,
+                        callback=self._set_sensor_tip_body_override,
+                        user_data=sensor_name,
+                        tag=tip_body_tag,
+                    )
             else:
                 dpg.configure_item(row_tag, label=sensor_name)
                 if combo_tag and dpg.does_item_exist(combo_tag):
@@ -609,6 +666,9 @@ class UIControlsMixin:
                 if chan_tag and dpg.does_item_exist(chan_tag):
                     dpg.configure_item(chan_tag, items=channel_combo_items)
                     dpg.set_value(chan_tag, channel_value)
+                if tip_body_tag and dpg.does_item_exist(tip_body_tag):
+                    dpg.configure_item(tip_body_tag, items=tip_body_items)
+                    dpg.set_value(tip_body_tag, tip_body_value)
 
         has_sensors = bool(sensor_names)
         self._set_ui_visibility_if_exists(self.sensor_empty_text_tag, not has_sensors)

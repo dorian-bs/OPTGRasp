@@ -12,7 +12,8 @@ The current codebase is in a phase-1 implementation state and already ships the 
 - Runtime sensor factory is strict by family and intentionally falls back unknown models to ideal for stability.
 - Legacy compatibility flags have been removed from normalized config.
 - Tip injection is now driven by an editable XML library with per-family explicit templates and parameter overrides.
-- XML tip injection currently supports modeled families: P1, N1, A2.
+- XML tip injection currently supports tip families: IDEAL, P1, N1, A2.
+- Tip backend selection is now modular per tactile channel: `flexcomp` (true deformable) or `basic_soft` (lightweight soft geom approximation).
 - Soft-touch context for N1 is partially physics-aware via contact depth and fallback depth from force/stiffness.
 - A2 supports optional surrogate artifact loading (NPZ weights), with deterministic fallback if no artifact is found.
 
