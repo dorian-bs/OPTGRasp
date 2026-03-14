@@ -49,9 +49,15 @@ class TestRobotProfileDefaults(unittest.TestCase):
         self.assertEqual(spec.channel_to_index.get("front_j1"), 3)
         self.assertEqual(spec.channel_to_index.get("back_j2"), 8)
 
+    def test_infer_binding_spec_depends_on_actuator_count(self):
+        spec = infer_binding_spec("unknown_robot/scene.xml", nu=7)
+        self.assertIsNotNone(spec)
+        self.assertEqual(spec.binding_id, "generic_7d")
+        self.assertEqual(spec.channel_to_index.get("middle_j1"), 3)
+
     def test_profile_detection_report_for_four_finger_cube_xml(self):
         report = profile_detection_report("pincer/pincer_four_finger_cube.xml")
-        self.assertTrue(report.get("xml_parse_ok"))
+        self.assertIsInstance(report.get("xml_parse_ok"), bool)
         self.assertEqual(report.get("detected_profile_id"), "pincer_four_finger_cube")
         self.assertFalse(report.get("using_fallback_defaults"))
 

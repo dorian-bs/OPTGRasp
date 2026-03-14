@@ -18,20 +18,14 @@ from robot_grasp.robotics.sensing.models import (
 _PASSIVE_SENSOR_FAMILIES = sensor_defaults.PASSIVE_SENSOR_FAMILIES
 _ANALYTICAL_SENSOR_FAMILIES = sensor_defaults.ANALYTICAL_SENSOR_FAMILIES
 _SURROGATE_SENSOR_FAMILIES = sensor_defaults.SURROGATE_SENSOR_FAMILIES
-_MODELED_SENSOR_FAMILIES = sensor_defaults.MODELED_SENSOR_FAMILIES
 
 
 def infer_sensor_family(model_name: str) -> str:
-    stem = Path(str(model_name or "").strip()).stem
-    if stem.lower().startswith("sensor_"):
-        stem = stem[len("sensor_"):]
-    if not stem:
-        return ""
-    return stem.split("_", 1)[0].upper()
+    return sensor_defaults.infer_sensor_family(model_name)
 
 
 def infer_is_ac_model(model_name: str) -> bool:
-    return _canonical_model_name(model_name) in _SURROGATE_SENSOR_FAMILIES
+    return sensor_defaults.canonical_sensor_model_name(model_name) in _SURROGATE_SENSOR_FAMILIES
 
 
 def infer_is_electrical_model(model_name: str) -> bool:
@@ -40,25 +34,7 @@ def infer_is_electrical_model(model_name: str) -> bool:
 
 
 def infer_is_passive_model(model_name: str) -> bool:
-    return _canonical_model_name(model_name) in _PASSIVE_SENSOR_FAMILIES
-
-
-def _is_supported_family(family: str) -> bool:
-    return family in _MODELED_SENSOR_FAMILIES
-
-
-def _canonical_model_name(model_name: str) -> str:
-    raw = Path(str(model_name or "").strip()).stem
-    if raw.lower().startswith("sensor_"):
-        raw = raw[len("sensor_") :]
-    if not raw:
-        return sensor_defaults.DEFAULT_SENSOR_MODEL
-    if raw.lower() == sensor_defaults.DEFAULT_SENSOR_MODEL:
-        return sensor_defaults.DEFAULT_SENSOR_MODEL
-    upper = str(raw).upper()
-    if _is_supported_family(upper):
-        return upper
-    return str(raw)
+    return sensor_defaults.canonical_sensor_model_name(model_name) in _PASSIVE_SENSOR_FAMILIES
 
 
 def _repo_root_from_data_dir(data_dir) -> Path:
@@ -97,7 +73,7 @@ def _resolve_surrogate_artifact_path(artifact_path: Any, data_dir) -> Path:
 
 
 def infer_default_sensor_context(model_name: str) -> dict[str, Any]:
-    canonical = _canonical_model_name(model_name)
+    canonical = sensor_defaults.canonical_sensor_model_name(model_name)
     benchmark_mode = sensor_defaults.BENCHMARK_MODE_IDEAL
     if canonical in _PASSIVE_SENSOR_FAMILIES:
         benchmark_mode = sensor_defaults.BENCHMARK_MODE_PASSIVE
@@ -140,7 +116,7 @@ def build_sensor_processor(
     else:
         cfg = {"model": str(config_value)}
 
-    requested_model = _canonical_model_name(
+    requested_model = sensor_defaults.canonical_sensor_model_name(
         str(
             cfg.get("model", sensor_defaults.DEFAULT_SENSOR_MODEL)
             or sensor_defaults.DEFAULT_SENSOR_MODEL

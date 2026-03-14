@@ -1,5 +1,7 @@
 """Centralized sensing defaults and model-family constants."""
 
+from pathlib import Path
+
 # Canonical model names and available options
 DEFAULT_SENSOR_MODEL = "ideal"
 DEFAULT_TACTILE_SENSOR_MODEL = "N1"
@@ -13,6 +15,11 @@ MODELED_SENSOR_FAMILIES = (
     | ANALYTICAL_SENSOR_FAMILIES
     | SURROGATE_SENSOR_FAMILIES
 )
+_PROCESSOR_BY_IMPLEMENTED_MODEL = {
+    "P1": "passive",
+    "N1": "analytical",
+    "A2": "surrogate",
+}
 
 # Generic sensor runtime defaults
 DEFAULT_SENSOR_CHANNEL = 0
@@ -59,3 +66,49 @@ DEFAULT_N1_TIP_YOUNG = "2.0e4"
 DEFAULT_N1_TIP_DAMPING = "0.06"
 DEFAULT_A2_TIP_YOUNG = "8.5e3"
 DEFAULT_A2_TIP_DAMPING = "0.09"
+
+
+def sensor_model_stem(model_name: str) -> str:
+    """Return normalized model stem without path/extension or sensor_ prefix."""
+
+    stem = Path(str(model_name or "").strip()).stem
+    if stem.lower().startswith("sensor_"):
+        stem = stem[len("sensor_") :]
+    return stem
+
+
+def infer_sensor_family(model_name: str) -> str:
+    """Infer model family token (IDEAL/P1/N1/A2/...) from a model string."""
+
+    stem = sensor_model_stem(model_name)
+    if not stem:
+        return ""
+    if stem.lower() == DEFAULT_SENSOR_MODEL:
+        return "IDEAL"
+    return stem.split("_", 1)[0].upper()
+
+
+def canonical_sensor_model_name(model_name: str) -> str:
+    """Canonicalize known family names while preserving unknown variants."""
+
+    stem = sensor_model_stem(model_name)
+    if not stem:
+        return DEFAULT_SENSOR_MODEL
+    if stem.lower() == DEFAULT_SENSOR_MODEL:
+        return DEFAULT_SENSOR_MODEL
+
+    upper = str(stem).upper()
+    if upper in MODELED_SENSOR_FAMILIES:
+        return upper
+    return str(stem)
+
+
+def default_processor_for_model(model_name: str) -> str:
+    """Resolve the default processor name for a sensor model string."""
+
+    canonical = canonical_sensor_model_name(model_name)
+    if canonical == DEFAULT_SENSOR_MODEL:
+        return DEFAULT_SENSOR_MODEL
+    if canonical in _PROCESSOR_BY_IMPLEMENTED_MODEL:
+        return _PROCESSOR_BY_IMPLEMENTED_MODEL[canonical]
+    return "auto"

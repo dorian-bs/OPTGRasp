@@ -3,6 +3,7 @@ from types import SimpleNamespace
 from unittest import mock
 
 from robot_grasp.config.paths import DATA_DIR
+from robot_grasp.robotics.sensing import defaults as sensor_defaults
 from robot_grasp.robotics.sensing.presets import (
     auto_sensor_overrides_for_xml,
     recommended_model_for_sensor,
@@ -12,6 +13,20 @@ from robot_grasp.robotics.sensing.utils import list_sensor_model_options
 
 
 class TestSensorPresets(unittest.TestCase):
+    def test_shared_model_name_helpers(self):
+        self.assertEqual(sensor_defaults.sensor_model_stem("sensor_N1.mat"), "N1")
+        self.assertEqual(sensor_defaults.sensor_model_stem("models/sensor_A2.npz"), "A2")
+        self.assertEqual(sensor_defaults.infer_sensor_family("ideal"), "IDEAL")
+        self.assertEqual(sensor_defaults.infer_sensor_family("N1_variant"), "N1")
+
+        self.assertEqual(sensor_defaults.canonical_sensor_model_name("sensor_P1.xml"), "P1")
+        self.assertEqual(sensor_defaults.canonical_sensor_model_name("N1_straight"), "N1_straight")
+        self.assertEqual(sensor_defaults.canonical_sensor_model_name(""), "ideal")
+
+        self.assertEqual(sensor_defaults.default_processor_for_model("ideal"), "ideal")
+        self.assertEqual(sensor_defaults.default_processor_for_model("N1"), "analytical")
+        self.assertEqual(sensor_defaults.default_processor_for_model("N1_straight"), "auto")
+
     def test_model_options_include_phase1_families(self):
         options = list_sensor_model_options(DATA_DIR)
         self.assertIn("ideal", options)

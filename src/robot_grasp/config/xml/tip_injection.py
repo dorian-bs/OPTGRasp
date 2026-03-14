@@ -6,23 +6,12 @@ from pathlib import Path
 from typing import Any, Mapping
 import xml.etree.ElementTree as ET
 
+from robot_grasp.robotics.sensing import defaults as sensor_defaults
 from robot_grasp.robotics.sensing.tip_xml_library import render_tip_xml_fragment
 
 
 _MODELED_FAMILIES = {"P1", "A2", "N1"}
 _TIP_SIDES = ("left", "right")
-
-
-def _sensor_family_from_model(model_name: str) -> str:
-    model = str(model_name or "").strip()
-    if not model:
-        return ""
-    if model.lower() == "ideal":
-        return "IDEAL"
-    stem = Path(model).stem
-    if stem.lower().startswith("sensor_"):
-        stem = stem[len("sensor_") :]
-    return str(stem).split("_", 1)[0].upper()
 
 
 def _first_float(text: str | None) -> float | None:
@@ -98,7 +87,7 @@ def _family_and_cfg_for_side(sensor_config: Mapping[str, Any], side: str) -> tup
             sensor_cfg = {}
             model_name = str(cfg or "ideal")
 
-        family = _sensor_family_from_model(model_name)
+        family = sensor_defaults.infer_sensor_family(model_name)
         if family in _MODELED_FAMILIES:
             return family, sensor_cfg
         if family == "IDEAL":

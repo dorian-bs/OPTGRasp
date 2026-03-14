@@ -38,31 +38,6 @@ def normalize_sensor_config(raw_cfg: Any, default_model: str = sensor_defaults.D
     }
 
 
-def _model_family(model_name: str) -> str:
-    model = str(model_name or "").strip()
-    if not model:
-        return ""
-    if model.lower() == sensor_defaults.DEFAULT_SENSOR_MODEL:
-        return "IDEAL"
-    stem = str(model).split("/", 1)[-1]
-    if stem.lower().startswith("sensor_"):
-        stem = stem[len("sensor_") :]
-    return str(stem).split("_", 1)[0].upper()
-
-
-def _default_processor_for_model(model_name: str) -> str:
-    family = _model_family(model_name)
-    if family == "P1":
-        return "passive"
-    if family == "N1":
-        return "analytical"
-    if family == "A2":
-        return "surrogate"
-    if family == "IDEAL":
-        return sensor_defaults.DEFAULT_SENSOR_MODEL
-    return "auto"
-
-
 def build_active_sensor_config(
     *,
     state,
@@ -161,7 +136,7 @@ def build_active_sensor_config(
             cfg["channel"] = max(0, int(cfg.get("channel", sensor_defaults.DEFAULT_SENSOR_CHANNEL)))
         except (TypeError, ValueError):
             cfg["channel"] = sensor_defaults.DEFAULT_SENSOR_CHANNEL
-        cfg.setdefault("processor", _default_processor_for_model(model_name))
+        cfg.setdefault("processor", sensor_defaults.default_processor_for_model(model_name))
 
         active_config[sensor_name] = cfg
 

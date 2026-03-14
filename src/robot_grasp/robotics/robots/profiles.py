@@ -67,17 +67,6 @@ class SensorTokenRules:
     right_tokens: Tuple[str, ...] = ("right", "_r", "r_")
 
 
-_P5D_BINDING = BindingSpec(
-    binding_id="pincer_5d",
-    channel_to_index={
-        "lift": 0,
-        "left_j1": 1,
-        "left_j2": 2,
-        "right_j1": 3,
-        "right_j2": 4,
-    },
-)
-
 _GENERIC_5D_BINDING = BindingSpec(
     binding_id="generic_5d",
     channel_to_index={
@@ -141,12 +130,10 @@ _CAMERA_PROFILES: Dict[str, Dict[str, object]] = {
     },
 }
 
-_SPECIFIC_XML_CONTROLLER_PROFILE = {}
-
 # Canonical behavior bundles that can be selected by profile detection.
 # To support a new robot family, add a RobotProfile here and matching tokens
 # in _PROFILE_SIGNATURE_TOKENS.
-_PROFILES = [
+_PROFILES: Tuple[RobotProfile, ...] = (
     RobotProfile(
         profile_id="pincer",
         default_scenario_id="manual_hold",
@@ -172,7 +159,9 @@ _PROFILES = [
         default_scenario_id="manual_hold",
         default_camera_profile="pincer_default",
     ),
-]
+)
+
+_PROFILE_BY_ID: Dict[str, RobotProfile] = {p.profile_id: p for p in _PROFILES}
 
 # XML-content signatures used for profile detection.
 # Detection chooses the profile with highest token hit count.
@@ -190,12 +179,6 @@ _DEFAULT_SENSOR_RULES = SensorTokenRules()
 # Optional per-profile sensor naming rules.
 # If a resolved profile is not listed here, _DEFAULT_SENSOR_RULES are used.
 _PROFILE_SENSOR_RULES: Dict[str, SensorTokenRules] = {
-    "pincer": SensorTokenRules(
-        tactile_tokens=("tactile", "touch", "fingertip"),
-        torque_tokens=("torque", "tendon"),
-        left_tokens=("left", "_l", "l_"),
-        right_tokens=("right", "_r", "r_"),
-    ),
     "robotiq_2f85": SensorTokenRules(
         tactile_tokens=("tactile", "touch", "fingertip", "pad", "tip"),
         torque_tokens=("torque", "tendon", "joint_torque"),
@@ -216,12 +199,24 @@ def _profile_token_hits(blob: str) -> Dict[str, List[str]]:
     return hits
 
 
-def _xml_signature_blob(xml_rel_path: str) -> str:
+def _best_profile_id_for_blob(blob: str) -> Optional[str]:
+    best_profile: Optional[str] = None
+    best_score = 0
+    for profile_id, tokens in _PROFILE_SIGNATURE_TOKENS.items():
+        score = sum(1 for token in tokens if token and token in blob)
+        if score > best_score:
+            best_score = score
+            best_profile = profile_id
+    return best_profile if best_score > 0 else None
+
+
+def _xml_signature_blob(xml_rel_path: str) -> Tuple[str, bool]:
+    xml_rel = str(xml_rel_path or "").strip().lower()
     root = parse_xml_root(xml_rel_path)
     if root is None:
-        return ""
+        return xml_rel, False
 
-    parts: List[str] = []
+    parts: List[str] = [xml_rel] if xml_rel else []
     model_name = str(root.get("model") or "").strip().lower()
     if model_name:
         parts.append(model_name)
@@ -237,24 +232,15 @@ def _xml_signature_blob(xml_rel_path: str) -> str:
         if site:
             parts.append(site)
 
-    return " ".join(parts)
+    return " ".join(parts), True
 
 
 @lru_cache(maxsize=128)
 def _resolve_robot_profile_id(xml_rel_path: str) -> Optional[str]:
-    blob = _xml_signature_blob(xml_rel_path)
+    blob, _ = _xml_signature_blob(xml_rel_path)
     if not blob:
         return None
-
-    best_profile: Optional[str] = None
-    best_score = 0
-    for profile_id, tokens in _PROFILE_SIGNATURE_TOKENS.items():
-        score = sum(1 for token in tokens if token and token in blob)
-        if score > best_score:
-            best_score = score
-            best_profile = profile_id
-
-    return best_profile if best_score > 0 else None
+    return _best_profile_id_for_blob(blob)
 
 
 def resolve_robot_profile(xml_rel_path: str) -> Optional[RobotProfile]:
@@ -263,21 +249,18 @@ def resolve_robot_profile(xml_rel_path: str) -> Optional[RobotProfile]:
     profile_id = _resolve_robot_profile_id(str(xml_rel_path or ""))
     if not profile_id:
         return None
-    for profile in _PROFILES:
-        if profile.profile_id == profile_id:
-            return profile
-    return None
+    return _PROFILE_BY_ID.get(profile_id)
 
 
 def profile_detection_report(xml_rel_path: str) -> Dict[str, object]:
     """Return verbose profile-detection diagnostics for runtime debugging."""
 
     xml_rel_path = str(xml_rel_path or "")
-    blob = _xml_signature_blob(xml_rel_path)
+    blob, xml_parse_ok = _xml_signature_blob(xml_rel_path)
     token_hits = _profile_token_hits(blob)
     token_scores = {k: len(v) for k, v in token_hits.items()}
     detected_profile_id = _resolve_robot_profile_id(xml_rel_path)
-    profile_obj = resolve_robot_profile(xml_rel_path)
+    profile_obj = _PROFILE_BY_ID.get(str(detected_profile_id or ""))
 
     camera_profile = "workspace_default"
     scenario_id = "manual_hold"
@@ -289,7 +272,7 @@ def profile_detection_report(xml_rel_path: str) -> Dict[str, object]:
 
     return {
         "xml_file": xml_rel_path,
-        "xml_parse_ok": bool(blob),
+        "xml_parse_ok": bool(xml_parse_ok),
         "detected_profile_id": detected_profile_id,
         "profile_resolved": bool(profile_obj is not None),
         "detected_token_score": int(token_scores.get(str(detected_profile_id), 0)) if detected_profile_id else 0,
@@ -323,12 +306,6 @@ def default_camera_for_xml(xml_rel_path: str) -> Dict[str, object]:
 
 def default_controller_profile_for_xml(xml_rel_path: str) -> Optional[str]:
     """Return linked controller profile for XML path if one is configured."""
-
-    xml_lower = str(xml_rel_path or "").lower()
-    for xml_key, profile in _SPECIFIC_XML_CONTROLLER_PROFILE.items():
-        if xml_key in xml_lower:
-            return profile
-
     robot_profile = resolve_robot_profile(xml_rel_path)
     if robot_profile is None:
         return None
@@ -337,6 +314,8 @@ def default_controller_profile_for_xml(xml_rel_path: str) -> Optional[str]:
 
 def infer_binding_spec(xml_rel_path: str, nu: int) -> Optional[BindingSpec]:
     """Infer semantic actuator binding spec from actuator count."""
+
+    _ = xml_rel_path
 
     if nu >= 9:
         return _GENERIC_9D_BINDING

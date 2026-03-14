@@ -61,7 +61,7 @@ def _xml_match_score(xml_rel_path: str, tokens: Sequence[str]) -> int:
     blob = str(xml_rel_path or "").strip().lower()
     if not blob:
         return 0
-    return int(sum(1 for token in tokens if str(token or "") and str(token).lower() in blob))
+    return sum(1 for token in tokens if str(token or "") and str(token).lower() in blob)
 
 
 @lru_cache(maxsize=256)
@@ -77,7 +77,7 @@ def resolve_robot_control_plugin(xml_rel_path: str) -> RobotControlPlugin:
 
     for plugin in _REGISTERED_PLUGINS:
         score = 0
-        if profile_id and profile_id in set(str(p) for p in plugin.profile_ids):
+        if profile_id and profile_id in plugin.profile_ids:
             score += 100
         score += _xml_match_score(xml_rel, plugin.xml_tokens)
         if score > best_score:
@@ -97,7 +97,7 @@ def plugin_detection_report(xml_rel_path: str) -> Dict[str, object]:
     plugin = resolve_robot_control_plugin(xml_rel)
 
     profile_id = str(profile.profile_id) if profile is not None else ""
-    profile_match = profile_id in set(str(p) for p in plugin.profile_ids)
+    profile_match = profile_id in plugin.profile_ids
 
     return {
         "xml_file": xml_rel,

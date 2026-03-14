@@ -7,6 +7,7 @@ import mujoco
 import numpy as np
 
 from robot_grasp.config.paths import DATA_DIR
+from robot_grasp.robotics.sensing import defaults as sensor_defaults
 from robot_grasp.robotics.sensing.factory import build_sensor_processor
 
 
@@ -57,18 +58,6 @@ def _prepare_xml_string_for_loading(xml_string, xml_path=None):
             node.set("file", str((base_dir / file_text).resolve()))
 
     return ET.tostring(root, encoding="unicode")
-
-
-def _sensor_family_from_model(model_name):
-    model = str(model_name or "").strip()
-    if not model:
-        return ""
-    if model.lower() == "ideal":
-        return "IDEAL"
-    stem = Path(model).stem
-    if stem.lower().startswith("sensor_"):
-        stem = stem[len("sensor_") :]
-    return str(stem).split("_", 1)[0].upper()
 
 
 def _detect_soft_touch_sensor_names(xml_string):
@@ -175,7 +164,7 @@ class PinchTaskEnv:
     def _sensor_family(self, sensor_name: str) -> str:
         cfg = self.sensor_configs.get(str(sensor_name), {})
         model_name = cfg.get("model", "ideal") if isinstance(cfg, dict) else "ideal"
-        return _sensor_family_from_model(model_name)
+        return sensor_defaults.infer_sensor_family(model_name)
 
     def _is_n1_soft_touch_sensor(self, sensor_name: str) -> bool:
         return (
