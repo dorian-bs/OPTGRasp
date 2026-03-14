@@ -50,13 +50,16 @@ def read_custom_numerics(root) -> Dict[str, float]:
 def read_custom_numeric(xml_rel_path: str, keys: Iterable[str]) -> Optional[float]:
     """Read first matching custom numeric value for a list of candidate keys."""
 
+    normalized_keys = [str(key).strip().lower() for key in keys if str(key).strip()]
+    if not normalized_keys:
+        return None
+
     root = parse_xml_root(xml_rel_path)
     if root is None:
         return None
 
     values = read_custom_numerics(root)
-    for key in keys:
-        normalized = str(key).strip().lower()
-        if normalized in values:
-            return float(values[normalized])
+    for key in normalized_keys:
+        if key in values:
+            return float(values[key])
     return None

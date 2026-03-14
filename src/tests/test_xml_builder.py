@@ -6,6 +6,7 @@ import unittest
 import xml.etree.ElementTree as ET
 
 from robot_grasp.config.xml.builder import build_active_xml
+from robot_grasp.config.xml.tip_injection import xml_supports_modeled_tip_blocks_from_root
 
 
 # Minimal valid MuJoCo XML for testing
@@ -172,11 +173,11 @@ class TestBuildActiveXmlTipInjection(unittest.TestCase):
         self.assertEqual(distal_geom.get("type"), "cylinder")
         self.assertEqual(distal_geom.get("size"), "0.0125")
         self.assertEqual(tip_soft.get("dof"), "trilinear")
-        self.assertEqual(tip_soft.get("dim"), "2")
+        self.assertEqual(tip_soft.get("dim"), "3")
         self.assertEqual(tip_soft.get("euler"), "180 0 0")
         self.assertEqual(tip_soft.find("pin").get("id"), "1 3 5 7")
-        self.assertEqual(tip_soft.get("pos"), "0 0 -0.0475")
-        self.assertEqual(tip_site.get("pos"), "0 0 -0.07")
+        self.assertEqual(tip_soft.get("pos"), "0 0 -0.032")
+        self.assertEqual(tip_site.get("pos"), "0 0 -0.055")
 
     def test_positive_axis_uses_proximal_pin_layers(self):
         xml_positive = _MODULAR_TIP_XML.replace("-0.055", "0.055").replace("-0.0675", "0.0675")
@@ -239,6 +240,18 @@ class TestBuildActiveXmlTipInjectionGate(unittest.TestCase):
         anchor = next(b for b in root.iter("body") if b.get("name") == "left_tip_block_anchor")
         self.assertEqual(len(anchor.findall("flexcomp")), 0)
         self.assertEqual(len(anchor.findall("geom")), 1)
+
+    def test_modeled_tip_gate_accepts_alias_and_ignores_disabled_duplicate(self):
+        xml_text = """\
+<mujoco model="gated_tip_test">
+    <custom>
+        <numeric name="supports_modeled_tip_blocks" data="0"/>
+        <numeric name="supports_modeled_tips" data="1"/>
+    </custom>
+</mujoco>
+"""
+        root = ET.fromstring(xml_text)
+        self.assertTrue(xml_supports_modeled_tip_blocks_from_root(root))
 
 
 if __name__ == "__main__":

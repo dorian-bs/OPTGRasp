@@ -10,8 +10,13 @@ from robot_grasp.robotics.sensing import defaults as sensor_defaults
 from robot_grasp.robotics.sensing.tip_xml_library import render_tip_xml_fragment
 
 
-_MODELED_FAMILIES = {"P1", "A2", "N1"}
+_MODELED_FAMILIES = set(sensor_defaults.MODELED_SENSOR_FAMILIES)
 _TIP_SIDES = ("left", "right")
+_MODELED_TIP_FLAGS = {"supports_modeled_tip_blocks", "supports_modeled_tips"}
+_TIP_TOUCH_SITE_BY_SENSOR = {
+    "tactile_left_tip": "site_touch_left_tip",
+    "tactile_right_tip": "site_touch_right_tip",
+}
 
 
 def _first_float(text: str | None) -> float | None:
@@ -33,14 +38,15 @@ def xml_supports_modeled_tip_blocks_from_root(root: ET.Element | None) -> bool:
     if custom is None:
         return False
 
+    enabled = False
     for numeric in custom.findall("numeric"):
         key = str(numeric.get("name") or "").strip().lower()
-        if key not in {"supports_modeled_tip_blocks", "supports_modeled_tips"}:
+        if key not in _MODELED_TIP_FLAGS:
             continue
         value = _first_float(numeric.get("data"))
-        return bool(value is not None and value > 0.5)
+        enabled = enabled or bool(value is not None and value > 0.5)
 
-    return False
+    return enabled
 
 
 def xml_supports_modeled_tip_blocks_from_path(xml_path: str | Path | None) -> bool | None:
@@ -72,12 +78,14 @@ def _family_and_cfg_for_side(sensor_config: Mapping[str, Any], side: str) -> tup
 
     fallback_family = "IDEAL"
     fallback_cfg: Mapping[str, Any] = {}
-    for sensor_name, cfg in sensor_config.items():
+    for sensor_name in sorted(sensor_config.keys(), key=lambda name: str(name or "")):
         s_name = str(sensor_name or "")
         if not _is_tactile_tip_sensor_name(s_name):
             continue
         if side not in s_name.lower():
             continue
+
+        cfg = sensor_config[sensor_name]
 
         sensor_cfg: Mapping[str, Any]
         if isinstance(cfg, Mapping):
@@ -146,10 +154,9 @@ def _retarget_tip_touch_sensors(root: ET.Element):
 
     for sensor in sensor_block.findall("touch"):
         s_name = str(sensor.get("name") or "")
-        if s_name == "tactile_left_tip":
-            sensor.set("site", "site_touch_left_tip")
-        elif s_name == "tactile_right_tip":
-            sensor.set("site", "site_touch_right_tip")
+        target_site = _TIP_TOUCH_SITE_BY_SENSOR.get(s_name)
+        if target_site is not None:
+            sensor.set("site", target_site)
 
 
 def inject_modeled_tip_blocks(root: ET.Element, sensor_config: Mapping[str, Any] | None) -> bool:
