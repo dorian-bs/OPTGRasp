@@ -250,7 +250,19 @@ class PinchTaskEnv:
             return False
 
         # Flex-generated contacts can expose sentinel geom ids; keep them eligible.
+        if geom1 < 0 and geom2 < 0:
+            return False
+
         if geom1 < 0 or geom2 < 0:
+            rigid_geom = geom2 if geom1 < 0 else geom1
+            try:
+                rigid_body = int(self.model.geom_bodyid[rigid_geom])
+            except (TypeError, ValueError, IndexError, AttributeError):
+                return True
+
+            # Ignore internal flex-rigid contacts inside the sensor branch.
+            if self._body_is_descendant(rigid_body, site_body_id):
+                return False
             return True
 
         try:
@@ -262,7 +274,14 @@ class PinchTaskEnv:
         if body1 < 0 or body2 < 0:
             return True
 
-        return self._body_is_descendant(body1, site_body_id) or self._body_is_descendant(body2, site_body_id)
+        in_branch_1 = self._body_is_descendant(body1, site_body_id)
+        in_branch_2 = self._body_is_descendant(body2, site_body_id)
+
+        # Skip internal branch contacts so modeled force context tracks
+        # branch-vs-external interactions only.
+        if in_branch_1 and in_branch_2:
+            return False
+        return in_branch_1 or in_branch_2
 
     def _nearest_contact_for_site(self, sensor_name: str, site_id: int):
         if site_id < 0:

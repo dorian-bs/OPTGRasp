@@ -493,6 +493,29 @@ class TestBuildActiveXmlTipInjection(unittest.TestCase):
         self.assertAlmostEqual(float(str(tip_soft.get("pos")).split()[-1]), expected_tip_z, places=6)
         self.assertAlmostEqual(float(str(tip_site.get("pos")).split()[-1]), expected_site_z, places=6)
 
+    def test_injected_distal_link_geoms_are_non_colliding(self):
+        cfg = {
+            "tactile_left_tip": {"model": "N1", "channel": 0},
+            "tactile_right_tip": {"model": "A2", "channel": 0, "tip_body": "basic_soft"},
+        }
+        xml_str = build_active_xml(
+            self.tmpfile.name,
+            active_sensors=["tactile_left_tip", "tactile_right_tip"],
+            sensor_config=cfg,
+        )
+        root = ET.fromstring(xml_str)
+
+        left_anchor = next(b for b in root.iter("body") if b.get("name") == "left_tip_block_anchor")
+        right_anchor = next(b for b in root.iter("body") if b.get("name") == "right_tip_block_anchor")
+
+        left_geom = next(g for g in left_anchor.findall("geom") if g.get("name") == "left_distal_link_geom")
+        right_geom = next(g for g in right_anchor.findall("geom") if g.get("name") == "right_distal_link_geom")
+
+        self.assertEqual(left_geom.get("contype"), "0")
+        self.assertEqual(left_geom.get("conaffinity"), "0")
+        self.assertEqual(right_geom.get("contype"), "0")
+        self.assertEqual(right_geom.get("conaffinity"), "0")
+
 
 _NON_MODULAR_TIP_XML = """\
 <mujoco model="non_modular_tip_test">

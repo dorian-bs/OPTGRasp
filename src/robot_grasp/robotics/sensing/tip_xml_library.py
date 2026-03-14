@@ -23,7 +23,7 @@ _DEFAULT_FLEX_TOUCH_OFFSET_M = float(getattr(sensor_defaults, "DEFAULT_FLEX_TOUC
 
 _IDEAL_FLEXCOMP_TEMPLATE = """\
 <geom name="{side}_distal_link_geom" type="cylinder" fromto="0 0 0 0 0 {distal_link_end_z_flex}" size="{shaft_radius}" rgba="{shaft_rgba}"
-    solref="{solref}" solimp="{solimp}" friction="{friction}" mass="{distal_link_mass}"/>
+    solref="{solref}" solimp="{solimp}" friction="{friction}" mass="{distal_link_mass}" contype="0" conaffinity="0"/>
 <flexcomp
     name="{side}_ideal_tip_soft"
     type="{tip_shape}"
@@ -49,7 +49,7 @@ _IDEAL_FLEXCOMP_TEMPLATE = """\
 
 _IDEAL_BASIC_SOFT_TEMPLATE = """\
 <geom name="{side}_distal_link_geom" type="cylinder" fromto="0 0 0 0 0 {distal_link_end_z}" size="{shaft_radius}" rgba="{shaft_rgba}"
-    solref="{solref}" solimp="{solimp}" friction="{friction}" mass="{distal_link_mass}"/>
+    solref="{solref}" solimp="{solimp}" friction="{friction}" mass="{distal_link_mass}" contype="0" conaffinity="0"/>
 <geom name="{side}_ideal_tip_soft_geom" type="sphere" pos="0 0 {tip_center_z}" size="{cap_radius}" rgba="{tip_rgba}"
     solref="{solref}" solimp="{solimp}" friction="{friction}" mass="{tip_soft_mass}" contype="{tip_contype}" conaffinity="{conaffinity}"/>
 <site name="site_touch_{side}_tip" pos="0 0 {touch_site_z}" size="{tip_site_size}" type="sphere" rgba="{touch_site_rgba}"/>
@@ -58,7 +58,7 @@ _IDEAL_BASIC_SOFT_TEMPLATE = """\
 
 _P1_FLEXCOMP_TEMPLATE = """\
 <geom name="{side}_distal_link_geom" type="cylinder" fromto="0 0 0 0 0 {distal_link_end_z_flex}" size="{shaft_radius}" rgba="{shaft_rgba}"
-    solref="{solref}" solimp="{solimp}" friction="{friction}" mass="{distal_link_mass}"/>
+    solref="{solref}" solimp="{solimp}" friction="{friction}" mass="{distal_link_mass}" contype="0" conaffinity="0"/>
 <flexcomp
     name="{side}_p1_tip_soft"
     type="{tip_shape}"
@@ -84,7 +84,7 @@ _P1_FLEXCOMP_TEMPLATE = """\
 
 _N1_FLEXCOMP_TEMPLATE = """\
 <geom name="{side}_distal_link_geom" type="cylinder" fromto="0 0 0 0 0 {distal_link_end_z_flex}" size="{shaft_radius}" rgba="{shaft_rgba}"
-    solref="{solref}" solimp="{solimp}" friction="{friction}" mass="{distal_link_mass}"/>
+    solref="{solref}" solimp="{solimp}" friction="{friction}" mass="{distal_link_mass}" contype="0" conaffinity="0"/>
 <flexcomp
     name="{side}_n1_tip_soft"
     type="{tip_shape}"
@@ -111,7 +111,7 @@ _N1_FLEXCOMP_TEMPLATE = """\
 
 _A2_FLEXCOMP_TEMPLATE = """\
 <geom name="{side}_distal_link_geom" type="cylinder" fromto="0 0 0 0 0 {distal_link_end_z_flex}" size="{shaft_radius}" rgba="{shaft_rgba}"
-    solref="{solref}" solimp="{solimp}" friction="{friction}" mass="{distal_link_mass}"/>
+    solref="{solref}" solimp="{solimp}" friction="{friction}" mass="{distal_link_mass}" contype="0" conaffinity="0"/>
 <flexcomp
     name="{side}_a2_tip_soft"
     type="{tip_shape}"
@@ -141,7 +141,7 @@ _A2_FLEXCOMP_TEMPLATE = """\
 
 _P1_BASIC_SOFT_TEMPLATE = """\
 <geom name="{side}_distal_link_geom" type="cylinder" fromto="0 0 0 0 0 {distal_link_end_z}" size="{shaft_radius}" rgba="{shaft_rgba}"
-    solref="{solref}" solimp="{solimp}" friction="{friction}" mass="{distal_link_mass}"/>
+    solref="{solref}" solimp="{solimp}" friction="{friction}" mass="{distal_link_mass}" contype="0" conaffinity="0"/>
 <geom name="{side}_p1_tip_soft_geom" type="sphere" pos="0 0 {tip_center_z}" size="{cap_radius}" rgba="{tip_rgba}"
     solref="{solref}" solimp="{solimp}" friction="{friction}" mass="{tip_soft_mass}" contype="{tip_contype}" conaffinity="{conaffinity}"/>
 <site name="site_touch_{side}_tip" pos="0 0 {touch_site_z}" size="{tip_site_size}" type="sphere" rgba="{touch_site_rgba}"/>
@@ -150,7 +150,7 @@ _P1_BASIC_SOFT_TEMPLATE = """\
 
 _N1_BASIC_SOFT_TEMPLATE = """\
 <geom name="{side}_distal_link_geom" type="cylinder" fromto="0 0 0 0 0 {distal_link_end_z}" size="{shaft_radius}" rgba="{shaft_rgba}"
-    solref="{solref}" solimp="{solimp}" friction="{friction}" mass="{distal_link_mass}"/>
+    solref="{solref}" solimp="{solimp}" friction="{friction}" mass="{distal_link_mass}" contype="0" conaffinity="0"/>
 <geom name="{side}_n1_tip_soft_geom" type="sphere" pos="0 0 {tip_center_z}" size="{cap_radius}" rgba="{tip_rgba}"
     solref="{solref}" solimp="{solimp}" friction="{friction}" mass="{tip_soft_mass}" contype="{tip_contype}" conaffinity="{conaffinity}"/>
 <site name="site_touch_{side}_tip" pos="0 0 {touch_site_z}" size="{tip_site_size}" type="sphere" rgba="{touch_site_rgba}"/>
@@ -160,7 +160,7 @@ _N1_BASIC_SOFT_TEMPLATE = """\
 
 _A2_BASIC_SOFT_TEMPLATE = """\
 <geom name="{side}_distal_link_geom" type="cylinder" fromto="0 0 0 0 0 {distal_link_end_z}" size="{shaft_radius}" rgba="{shaft_rgba}"
-    solref="{solref}" solimp="{solimp}" friction="{friction}" mass="{distal_link_mass}"/>
+    solref="{solref}" solimp="{solimp}" friction="{friction}" mass="{distal_link_mass}" contype="0" conaffinity="0"/>
 <geom name="{side}_a2_tip_soft_geom" type="sphere" pos="0 0 {tip_center_z}" size="{cap_radius}" rgba="{tip_rgba}"
     solref="{solref}" solimp="{solimp}" friction="{friction}" mass="{tip_soft_mass}" contype="{tip_contype}" conaffinity="{conaffinity}"/>
 <site name="site_touch_{side}_tip" pos="0 0 {touch_site_z}" size="{tip_site_size}" type="sphere" rgba="{touch_site_rgba}"/>

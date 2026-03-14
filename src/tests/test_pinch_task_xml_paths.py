@@ -4,6 +4,7 @@ from pathlib import Path
 import tempfile
 import unittest
 import xml.etree.ElementTree as ET
+import mujoco
 from unittest import mock
 
 import numpy as np
@@ -287,6 +288,38 @@ class TestPinchTaskXmlPathResolution(unittest.TestCase):
 
         self.assertIsInstance(ctx, dict)
         self.assertAlmostEqual(float(ctx.get("effective_contact_force_n", -1.0)), 200.0, places=8)
+
+    def test_contact_filter_ignores_internal_flex_rigid_branch_contacts(self):
+        xml_in = """\
+<mujoco model="internal_contact_filter_test">
+  <worldbody>
+    <body name="finger">
+      <geom name="pad" type="box" size="0.01 0.01 0.01" pos="0 0 0.01"/>
+      <site name="site_touch_left_tip" pos="0 0 0.02" size="0.003" type="sphere"/>
+    </body>
+  </worldbody>
+  <sensor>
+    <touch name="tactile_left_tip" site="site_touch_left_tip"/>
+  </sensor>
+</mujoco>
+"""
+        env = PinchTaskEnv(
+            xml_in,
+            sensor_config={"tactile_left_tip": {"model": "N1", "channel": 0}},
+            load_from_path=False,
+        )
+
+        site_body_id = int(env._sensor_site_body_ids.get("tactile_left_tip", -1))
+        self.assertGreaterEqual(site_body_id, 0)
+
+        pad_geom_id = int(mujoco.mj_name2id(env.model, mujoco.mjtObj.mjOBJ_GEOM, "pad"))
+        self.assertGreaterEqual(pad_geom_id, 0)
+
+        env.data = mock.Mock()
+        env.data.contact = [mock.Mock(geom1=-1, geom2=pad_geom_id)]
+
+        touches_branch = env._contact_touches_site_branch(0, site_body_id)
+        self.assertFalse(touches_branch)
 
 
 if __name__ == "__main__":
