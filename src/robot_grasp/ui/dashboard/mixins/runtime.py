@@ -201,6 +201,9 @@ class UIRuntimeMixin:
                 pass
         return bool(self._curve_default_visible(series_tag, fallback=fallback))
 
+    def _paired_previous_curve_visible(self, current_series_tag, has_previous_data, fallback=True):
+        return bool(has_previous_data and self._series_is_visible(current_series_tag, fallback=fallback))
+
     @classmethod
     def _default_plot_cfg(cls):
         cfg = {
@@ -330,7 +333,8 @@ class UIRuntimeMixin:
                             "ideal": "s_prev_force_ideal",
                         }
                         for key, prev_series_tag in prev_force_series_tags.items():
-                            if self._series_is_visible(prev_series_tag, fallback=False):
+                            current_series_tag = force_series_tags.get(key)
+                            if self._paired_previous_curve_visible(current_series_tag, has_prev, fallback=True):
                                 force_values += self._values_in_view(prev_t, list(prev_forces.get(key, [])), x_min, x_max)
                     force_lo, force_hi = self._compute_ylim(
                         force_values,
@@ -349,16 +353,17 @@ class UIRuntimeMixin:
                     dpg.set_value("s_force_raw_agg", [t_arr, forces["raw_agg"]])
                     dpg.set_value("s_force_raw_peak", [t_arr, forces["raw_peak"]])
                     dpg.set_value("s_force_ideal", [t_arr, forces["ideal"]])
-                    for tag, vals in (
-                        ("s_prev_target", list(prev_forces.get("tgt", []))),
-                        ("s_prev_force_filt", list(prev_forces.get("filt", []))),
-                        ("s_prev_force_raw_agg", list(prev_forces.get("raw_agg", []))),
-                        ("s_prev_force_raw_peak", list(prev_forces.get("raw_peak", []))),
-                        ("s_prev_force_ideal", list(prev_forces.get("ideal", []))),
+                    for current_tag, prev_tag, vals in (
+                        ("s_target", "s_prev_target", list(prev_forces.get("tgt", []))),
+                        ("s_force_filt", "s_prev_force_filt", list(prev_forces.get("filt", []))),
+                        ("s_force_raw_agg", "s_prev_force_raw_agg", list(prev_forces.get("raw_agg", []))),
+                        ("s_force_raw_peak", "s_prev_force_raw_peak", list(prev_forces.get("raw_peak", []))),
+                        ("s_force_ideal", "s_prev_force_ideal", list(prev_forces.get("ideal", []))),
                     ):
-                        self._set_ui_visibility_if_exists(tag, has_prev)
-                        if dpg.does_item_exist(tag):
-                            dpg.set_value(tag, [prev_t, vals] if has_prev else [[], []])
+                        show_prev_series = self._paired_previous_curve_visible(current_tag, has_prev, fallback=True)
+                        self._set_ui_visibility_if_exists(prev_tag, show_prev_series)
+                        if dpg.does_item_exist(prev_tag):
+                            dpg.set_value(prev_tag, [prev_t, vals] if show_prev_series else [[], []])
 
                     self._ensure_dynamic_adc_series(tactile_channels)
                     self._sync_curve_visibility_from_plot_items()
@@ -460,7 +465,8 @@ class UIRuntimeMixin:
                             "d": "s_prev_d",
                         }
                         for key, prev_series_tag in prev_diag_series_tags.items():
-                            if self._series_is_visible(prev_series_tag, fallback=False):
+                            current_series_tag = diag_series_tags.get(key)
+                            if self._paired_previous_curve_visible(current_series_tag, has_prev, fallback=True):
                                 diag_values += self._values_in_view(prev_t, list(prev_diag.get(key, [])), x_min, x_max)
                     diag_lo, diag_hi = self._compute_ylim(
                         diag_values,
@@ -477,16 +483,17 @@ class UIRuntimeMixin:
                     dpg.set_value("s_p", [t_arr, diag["p"]])
                     dpg.set_value("s_i", [t_arr, diag["i"]])
                     dpg.set_value("s_d", [t_arr, diag["d"]])
-                    for tag, vals in (
-                        ("s_prev_err", list(prev_diag.get("err", []))),
-                        ("s_prev_tot", list(prev_diag.get("tot", []))),
-                        ("s_prev_p", list(prev_diag.get("p", []))),
-                        ("s_prev_i", list(prev_diag.get("i", []))),
-                        ("s_prev_d", list(prev_diag.get("d", []))),
+                    for current_tag, prev_tag, vals in (
+                        ("s_err", "s_prev_err", list(prev_diag.get("err", []))),
+                        ("s_tot", "s_prev_tot", list(prev_diag.get("tot", []))),
+                        ("s_p", "s_prev_p", list(prev_diag.get("p", []))),
+                        ("s_i", "s_prev_i", list(prev_diag.get("i", []))),
+                        ("s_d", "s_prev_d", list(prev_diag.get("d", []))),
                     ):
-                        self._set_ui_visibility_if_exists(tag, has_prev)
-                        if dpg.does_item_exist(tag):
-                            dpg.set_value(tag, [prev_t, vals] if has_prev else [[], []])
+                        show_prev_series = self._paired_previous_curve_visible(current_tag, has_prev, fallback=True)
+                        self._set_ui_visibility_if_exists(prev_tag, show_prev_series)
+                        if dpg.does_item_exist(prev_tag):
+                            dpg.set_value(prev_tag, [prev_t, vals] if show_prev_series else [[], []])
 
                     if debug_info:
                         self._update_debug_panel(debug_info)

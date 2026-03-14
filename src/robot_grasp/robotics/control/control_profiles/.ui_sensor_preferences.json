@@ -2,14 +2,14 @@
   "schema_version": 1,
   "sensor_model_overrides": {
     "tactile_left_tip": {
-      "model": "N1",
+      "model": "A2",
       "channel": 0,
-      "tip_body": "flexcomp"
+      "tip_body": "basic_soft"
     },
     "tactile_right_tip": {
-      "model": "N1",
+      "model": "A2",
       "channel": 0,
-      "tip_body": "flexcomp"
+      "tip_body": "basic_soft"
     }
   },
   "sensor_sync_all_tips": true

@@ -82,6 +82,15 @@ _P1_FLEXCOMP_TEMPLATE = """\
 """
 
 
+_P1_BASIC_SOFT_TEMPLATE = """\
+<geom name="{side}_distal_link_geom" type="cylinder" fromto="0 0 0 0 0 {distal_link_end_z}" size="{shaft_radius}" rgba="{shaft_rgba}"
+    solref="{solref}" solimp="{solimp}" friction="{friction}" mass="{distal_link_mass}" contype="0" conaffinity="0"/>
+<geom name="{side}_p1_tip_soft_geom" type="sphere" pos="0 0 {tip_center_z}" size="{cap_radius}" rgba="{tip_rgba}"
+    solref="{solref}" solimp="{solimp}" friction="{friction}" mass="{tip_soft_mass}" contype="{tip_contype}" conaffinity="{conaffinity}"/>
+<site name="site_touch_{side}_tip" pos="0 0 {touch_site_z}" size="{tip_site_size}" type="sphere" rgba="{touch_site_rgba}"/>
+"""
+
+
 _N1_FLEXCOMP_TEMPLATE = """\
 <geom name="{side}_distal_link_geom" type="cylinder" fromto="0 0 0 0 0 {distal_link_end_z_flex}" size="{shaft_radius}" rgba="{shaft_rgba}"
     solref="{solref}" solimp="{solimp}" friction="{friction}" mass="{distal_link_mass}" contype="0" conaffinity="0"/>
@@ -105,6 +114,16 @@ _N1_FLEXCOMP_TEMPLATE = """\
     <pin id="{shaft_pin_id}"/>
 </flexcomp>
 <site name="site_touch_{side}_tip" pos="0 0 {touch_site_z_flex}" size="{tip_site_size}" type="sphere" rgba="{touch_site_rgba}"/>
+<site name="{side}_n1_cavity_site" pos="0 0 {cavity_pos_z}" size="{n1_cavity_site_size}" rgba="{n1_cavity_site_rgba}"/>
+"""
+
+
+_N1_BASIC_SOFT_TEMPLATE = """\
+<geom name="{side}_distal_link_geom" type="cylinder" fromto="0 0 0 0 0 {distal_link_end_z}" size="{shaft_radius}" rgba="{shaft_rgba}"
+    solref="{solref}" solimp="{solimp}" friction="{friction}" mass="{distal_link_mass}" contype="0" conaffinity="0"/>
+<geom name="{side}_n1_tip_soft_geom" type="sphere" pos="0 0 {tip_center_z}" size="{cap_radius}" rgba="{tip_rgba}"
+    solref="{solref}" solimp="{solimp}" friction="{friction}" mass="{tip_soft_mass}" contype="{tip_contype}" conaffinity="{conaffinity}"/>
+<site name="site_touch_{side}_tip" pos="0 0 {touch_site_z}" size="{tip_site_size}" type="sphere" rgba="{touch_site_rgba}"/>
 <site name="{side}_n1_cavity_site" pos="0 0 {cavity_pos_z}" size="{n1_cavity_site_size}" rgba="{n1_cavity_site_rgba}"/>
 """
 
@@ -136,25 +155,6 @@ _A2_FLEXCOMP_TEMPLATE = """\
 <site name="{side}_a2_surface_1" pos="0 {a2_surface_x} {ring_z}" size="{a2_surface_site_size}" rgba="{a2_surface_1_rgba}"/>
 <site name="{side}_a2_surface_2" pos="-{a2_surface_x} 0 {ring_z}" size="{a2_surface_site_size}" rgba="{a2_surface_2_rgba}"/>
 <site name="{side}_a2_surface_3" pos="0 -{a2_surface_x} {ring_z}" size="{a2_surface_site_size}" rgba="{a2_surface_3_rgba}"/>
-"""
-
-
-_P1_BASIC_SOFT_TEMPLATE = """\
-<geom name="{side}_distal_link_geom" type="cylinder" fromto="0 0 0 0 0 {distal_link_end_z}" size="{shaft_radius}" rgba="{shaft_rgba}"
-    solref="{solref}" solimp="{solimp}" friction="{friction}" mass="{distal_link_mass}" contype="0" conaffinity="0"/>
-<geom name="{side}_p1_tip_soft_geom" type="sphere" pos="0 0 {tip_center_z}" size="{cap_radius}" rgba="{tip_rgba}"
-    solref="{solref}" solimp="{solimp}" friction="{friction}" mass="{tip_soft_mass}" contype="{tip_contype}" conaffinity="{conaffinity}"/>
-<site name="site_touch_{side}_tip" pos="0 0 {touch_site_z}" size="{tip_site_size}" type="sphere" rgba="{touch_site_rgba}"/>
-"""
-
-
-_N1_BASIC_SOFT_TEMPLATE = """\
-<geom name="{side}_distal_link_geom" type="cylinder" fromto="0 0 0 0 0 {distal_link_end_z}" size="{shaft_radius}" rgba="{shaft_rgba}"
-    solref="{solref}" solimp="{solimp}" friction="{friction}" mass="{distal_link_mass}" contype="0" conaffinity="0"/>
-<geom name="{side}_n1_tip_soft_geom" type="sphere" pos="0 0 {tip_center_z}" size="{cap_radius}" rgba="{tip_rgba}"
-    solref="{solref}" solimp="{solimp}" friction="{friction}" mass="{tip_soft_mass}" contype="{tip_contype}" conaffinity="{conaffinity}"/>
-<site name="site_touch_{side}_tip" pos="0 0 {touch_site_z}" size="{tip_site_size}" type="sphere" rgba="{touch_site_rgba}"/>
-<site name="{side}_n1_cavity_site" pos="0 0 {cavity_pos_z}" size="{n1_cavity_site_size}" rgba="{n1_cavity_site_rgba}"/>
 """
 
 
@@ -450,7 +450,7 @@ def _default_params(side: str, family: str, axis_sign: int) -> dict[str, Any]:
     }
 
     sensing_params: dict[str, Any] = {
-        "touch_site_rgba": "1 1 0 0.25",
+        "touch_site_rgba": "1 1 1 0.05",
         "tip_site_size": "0.012",
         "n1_cavity_site_size": "0.0016",
         "n1_cavity_site_rgba": "1 0.7 0.2 0.95",
