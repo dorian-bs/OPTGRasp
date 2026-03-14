@@ -6,6 +6,51 @@ import robot_grasp.ui.runtime.shared.defaults as ui_defaults
 
 
 class UILayoutMixin:
+    _PLOT_AXIS_CONTROL_SPECS = (
+        ("force", "Force Axis"),
+        ("adc", "ADC Axis"),
+        ("torque", "Torque Axis"),
+        ("diag", "Diag Axis"),
+    )
+
+    def _build_plot_axis_controls(self, axis_key):
+        axis = str(axis_key or "").strip().lower()
+        if not axis:
+            return
+
+        auto_attr = f"{axis}_auto_ylim"
+        y_min_attr = f"{axis}_y_min"
+        y_max_attr = f"{axis}_y_max"
+
+        auto_tag = f"ui_{axis}_auto_ylim"
+        y_min_tag = f"ui_{axis}_y_min"
+        y_max_tag = f"ui_{axis}_y_max"
+
+        dpg.add_checkbox(
+            label="Auto Y",
+            default_value=bool(getattr(self.state, auto_attr, True)),
+            callback=self._set_var,
+            user_data=auto_attr,
+            tag=auto_tag,
+        )
+        with dpg.group(horizontal=True):
+            dpg.add_input_float(
+                label="Y Min",
+                default_value=float(getattr(self.state, y_min_attr, 0.0)),
+                callback=self._set_var,
+                user_data=y_min_attr,
+                width=150,
+                tag=y_min_tag,
+            )
+            dpg.add_input_float(
+                label="Y Max",
+                default_value=float(getattr(self.state, y_max_attr, 1.0)),
+                callback=self._set_var,
+                user_data=y_max_attr,
+                width=150,
+                tag=y_max_tag,
+            )
+
     def _get_viewport_height(self):
         fn_names = [
             "get_viewport_client_height",
@@ -467,42 +512,9 @@ class UILayoutMixin:
                                                          min_value=ui_defaults.PLOT_AUTO_PAD_RATIO_MIN, max_value=ui_defaults.PLOT_AUTO_PAD_RATIO_MAX,
                                                          format="%.2f",
                                                          callback=self._set_var, user_data="plot_auto_pad_ratio", width=compact_slider_w)
-
-                                    with dpg.tree_node(label="Force Axis", default_open=False):
-                                        dpg.add_checkbox(label="Auto Y", default_value=self.state.force_auto_ylim,
-                                                         callback=self._set_var, user_data="force_auto_ylim", tag="ui_force_auto_ylim")
-                                        with dpg.group(horizontal=True):
-                                            dpg.add_input_float(label="Y Min", default_value=self.state.force_y_min,
-                                                                callback=self._set_var, user_data="force_y_min", width=150, tag="ui_force_y_min")
-                                            dpg.add_input_float(label="Y Max", default_value=self.state.force_y_max,
-                                                                callback=self._set_var, user_data="force_y_max", width=150, tag="ui_force_y_max")
-
-                                    with dpg.tree_node(label="ADC Axis", default_open=False):
-                                        dpg.add_checkbox(label="Auto Y", default_value=self.state.adc_auto_ylim,
-                                                         callback=self._set_var, user_data="adc_auto_ylim", tag="ui_adc_auto_ylim")
-                                        with dpg.group(horizontal=True):
-                                            dpg.add_input_float(label="Y Min", default_value=self.state.adc_y_min,
-                                                                callback=self._set_var, user_data="adc_y_min", width=150, tag="ui_adc_y_min")
-                                            dpg.add_input_float(label="Y Max", default_value=self.state.adc_y_max,
-                                                                callback=self._set_var, user_data="adc_y_max", width=150, tag="ui_adc_y_max")
-
-                                    with dpg.tree_node(label="Torque Axis", default_open=False):
-                                        dpg.add_checkbox(label="Auto Y", default_value=self.state.torque_auto_ylim,
-                                                         callback=self._set_var, user_data="torque_auto_ylim", tag="ui_torque_auto_ylim")
-                                        with dpg.group(horizontal=True):
-                                            dpg.add_input_float(label="Y Min", default_value=self.state.torque_y_min,
-                                                                callback=self._set_var, user_data="torque_y_min", width=150, tag="ui_torque_y_min")
-                                            dpg.add_input_float(label="Y Max", default_value=self.state.torque_y_max,
-                                                                callback=self._set_var, user_data="torque_y_max", width=150, tag="ui_torque_y_max")
-
-                                    with dpg.tree_node(label="Diag Axis", default_open=False):
-                                        dpg.add_checkbox(label="Auto Y", default_value=self.state.diag_auto_ylim,
-                                                         callback=self._set_var, user_data="diag_auto_ylim", tag="ui_diag_auto_ylim")
-                                        with dpg.group(horizontal=True):
-                                            dpg.add_input_float(label="Y Min", default_value=self.state.diag_y_min,
-                                                                callback=self._set_var, user_data="diag_y_min", width=150, tag="ui_diag_y_min")
-                                            dpg.add_input_float(label="Y Max", default_value=self.state.diag_y_max,
-                                                                callback=self._set_var, user_data="diag_y_max", width=150, tag="ui_diag_y_max")
+                                    for axis_key, axis_label in self._PLOT_AXIS_CONTROL_SPECS:
+                                        with dpg.tree_node(label=axis_label, default_open=False):
+                                            self._build_plot_axis_controls(axis_key)
 
                                 with dpg.tree_node(label="Plot Layout", default_open=False):
                                     dpg.add_combo(

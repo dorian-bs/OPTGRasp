@@ -28,6 +28,9 @@ class TestSharedStateControllerIO(unittest.TestCase):
                 state.mpc_horizon = 7
                 state.sensor_saturation_limits_enabled = False
                 state.scenario_id = "lift_cycle"
+                state.force_auto_ylim = False
+                state.force_y_min = -2.5
+                state.force_y_max = 8.25
 
                 state.save_controller()
 
@@ -47,6 +50,9 @@ class TestSharedStateControllerIO(unittest.TestCase):
                 state.mpc_horizon = 4
                 state.sensor_saturation_limits_enabled = True
                 state.scenario_id = "manual_hold"
+                state.force_auto_ylim = True
+                state.force_y_min = -1.0
+                state.force_y_max = 1.0
 
                 state.load_controller("unit_test_profile")
 
@@ -61,6 +67,9 @@ class TestSharedStateControllerIO(unittest.TestCase):
                 self.assertEqual(state.mpc_horizon, 7)
                 self.assertFalse(state.sensor_saturation_limits_enabled)
                 self.assertEqual(state.scenario_id, "lift_cycle")
+                self.assertFalse(state.force_auto_ylim)
+                self.assertAlmostEqual(state.force_y_min, -2.5)
+                self.assertAlmostEqual(state.force_y_max, 8.25)
 
                 last_profile_path = cfg_dir / ".last_profile.json"
                 self.assertTrue(last_profile_path.exists())

@@ -24,6 +24,7 @@ CONTROLLER_CONFIG_SCHEMA_VERSION = 1
 SETUP_RECIPE_SCHEMA_VERSION = 1
 PLOT_PREFERENCES_SCHEMA_VERSION = 1
 SENSOR_PREFERENCES_SCHEMA_VERSION = 1
+PLOT_AXIS_KEYS = ("force", "adc", "torque", "diag")
 PROTECTED_CONTROLLER_CONFIGS = {ui_defaults.DEFAULT_CONTROLLER_CONFIG_FILENAME}
 PROTECTED_SETUP_RECIPES = {ui_defaults.DEFAULT_SETUP_RECIPE_FILENAME}
 
@@ -120,18 +121,7 @@ class SharedState:
         self.plot_show_legends = ui_defaults.DEFAULT_PLOT_SHOW_LEGENDS
         self.plot_auto_pad_ratio = ui_defaults.DEFAULT_PLOT_AUTO_PAD_RATIO
         self.plot_layout_preset = ui_defaults.DEFAULT_PLOT_LAYOUT_PRESET
-        self.force_auto_ylim = ui_defaults.DEFAULT_FORCE_AUTO_YLIM
-        self.force_y_min = ui_defaults.DEFAULT_FORCE_Y_MIN
-        self.force_y_max = ui_defaults.DEFAULT_FORCE_Y_MAX
-        self.adc_auto_ylim = ui_defaults.DEFAULT_ADC_AUTO_YLIM
-        self.adc_y_min = ui_defaults.DEFAULT_ADC_Y_MIN
-        self.adc_y_max = ui_defaults.DEFAULT_ADC_Y_MAX
-        self.torque_auto_ylim = ui_defaults.DEFAULT_TORQUE_AUTO_YLIM
-        self.torque_y_min = ui_defaults.DEFAULT_TORQUE_Y_MIN
-        self.torque_y_max = ui_defaults.DEFAULT_TORQUE_Y_MAX
-        self.diag_auto_ylim = ui_defaults.DEFAULT_DIAG_AUTO_YLIM
-        self.diag_y_min = ui_defaults.DEFAULT_DIAG_Y_MIN
-        self.diag_y_max = ui_defaults.DEFAULT_DIAG_Y_MAX
+        self._set_default_axis_limits()
 
         # Plot layout visibility
         self.show_force_plot = ui_defaults.DEFAULT_SHOW_FORCE_PLOT
@@ -159,6 +149,42 @@ class SharedState:
 
         self.load_plot_preferences()
         self.load_sensor_preferences()
+
+    def _set_default_axis_limits(self):
+        for axis_key in PLOT_AXIS_KEYS:
+            upper = axis_key.upper()
+            setattr(self, f"{axis_key}_auto_ylim", bool(getattr(ui_defaults, f"DEFAULT_{upper}_AUTO_YLIM")))
+            setattr(self, f"{axis_key}_y_min", float(getattr(ui_defaults, f"DEFAULT_{upper}_Y_MIN")))
+            setattr(self, f"{axis_key}_y_max", float(getattr(ui_defaults, f"DEFAULT_{upper}_Y_MAX")))
+
+    def _axis_limits_payload(self):
+        payload = {}
+        for axis_key in PLOT_AXIS_KEYS:
+            payload[f"{axis_key}_auto_ylim"] = bool(getattr(self, f"{axis_key}_auto_ylim", True))
+            payload[f"{axis_key}_y_min"] = float(getattr(self, f"{axis_key}_y_min", 0.0))
+            payload[f"{axis_key}_y_max"] = float(getattr(self, f"{axis_key}_y_max", 1.0))
+        return payload
+
+    def _load_axis_limits_from_payload(self, data):
+        for axis_key in PLOT_AXIS_KEYS:
+            upper = axis_key.upper()
+            auto_default = bool(getattr(ui_defaults, f"DEFAULT_{upper}_AUTO_YLIM"))
+            y_min_default = float(getattr(ui_defaults, f"DEFAULT_{upper}_Y_MIN"))
+            y_max_default = float(getattr(ui_defaults, f"DEFAULT_{upper}_Y_MAX"))
+
+            setattr(self, f"{axis_key}_auto_ylim", bool(data.get(f"{axis_key}_auto_ylim", auto_default)))
+
+            try:
+                y_min = float(data.get(f"{axis_key}_y_min", y_min_default))
+            except (TypeError, ValueError):
+                y_min = y_min_default
+            try:
+                y_max = float(data.get(f"{axis_key}_y_max", y_max_default))
+            except (TypeError, ValueError):
+                y_max = y_max_default
+
+            setattr(self, f"{axis_key}_y_min", y_min)
+            setattr(self, f"{axis_key}_y_max", y_max)
 
     @staticmethod
     def _last_profile_path():
@@ -493,18 +519,6 @@ class SharedState:
                 "plot_time_window": self.plot_time_window,
                 "plot_full_history": self.plot_full_history,
                 "plot_show_legends": bool(getattr(self, "plot_show_legends", ui_defaults.DEFAULT_PLOT_SHOW_LEGENDS)),
-                "force_auto_ylim": self.force_auto_ylim,
-                "force_y_min": self.force_y_min,
-                "force_y_max": self.force_y_max,
-                "adc_auto_ylim": self.adc_auto_ylim,
-                "adc_y_min": self.adc_y_min,
-                "adc_y_max": self.adc_y_max,
-                "torque_auto_ylim": self.torque_auto_ylim,
-                "torque_y_min": self.torque_y_min,
-                "torque_y_max": self.torque_y_max,
-                "diag_auto_ylim": self.diag_auto_ylim,
-                "diag_y_min": self.diag_y_min,
-                "diag_y_max": self.diag_y_max,
                 "show_force_plot": self.show_force_plot,
                 "show_adc_plot": self.show_adc_plot,
                 "show_torque_plot": self.show_torque_plot,
@@ -520,6 +534,7 @@ class SharedState:
                 "plot_auto_pad_ratio": self.plot_auto_pad_ratio,
                 "plot_layout_preset": self.plot_layout_preset,
             }
+            data.update(self._axis_limits_payload())
             file_name = self._normalize_controller_config_name(self.save_name)
 
         if self.is_protected_controller_config_name(file_name):
@@ -621,18 +636,7 @@ class SharedState:
             self.plot_time_window = data.get("plot_time_window", ui_defaults.DEFAULT_PLOT_TIME_WINDOW)
             self.plot_full_history = data.get("plot_full_history", ui_defaults.DEFAULT_PLOT_FULL_HISTORY)
             self.plot_show_legends = bool(data.get("plot_show_legends", ui_defaults.DEFAULT_PLOT_SHOW_LEGENDS))
-            self.force_auto_ylim = data.get("force_auto_ylim", ui_defaults.DEFAULT_FORCE_AUTO_YLIM)
-            self.force_y_min = data.get("force_y_min", ui_defaults.DEFAULT_FORCE_Y_MIN)
-            self.force_y_max = data.get("force_y_max", ui_defaults.DEFAULT_FORCE_Y_MAX)
-            self.adc_auto_ylim = data.get("adc_auto_ylim", ui_defaults.DEFAULT_ADC_AUTO_YLIM)
-            self.adc_y_min = data.get("adc_y_min", ui_defaults.DEFAULT_ADC_Y_MIN)
-            self.adc_y_max = data.get("adc_y_max", ui_defaults.DEFAULT_ADC_Y_MAX)
-            self.torque_auto_ylim = data.get("torque_auto_ylim", ui_defaults.DEFAULT_TORQUE_AUTO_YLIM)
-            self.torque_y_min = data.get("torque_y_min", ui_defaults.DEFAULT_TORQUE_Y_MIN)
-            self.torque_y_max = data.get("torque_y_max", ui_defaults.DEFAULT_TORQUE_Y_MAX)
-            self.diag_auto_ylim = data.get("diag_auto_ylim", ui_defaults.DEFAULT_DIAG_AUTO_YLIM)
-            self.diag_y_min = data.get("diag_y_min", ui_defaults.DEFAULT_DIAG_Y_MIN)
-            self.diag_y_max = data.get("diag_y_max", ui_defaults.DEFAULT_DIAG_Y_MAX)
+            self._load_axis_limits_from_payload(data)
             self.show_force_plot = data.get("show_force_plot", ui_defaults.DEFAULT_SHOW_FORCE_PLOT)
             self.show_adc_plot = data.get("show_adc_plot", ui_defaults.DEFAULT_SHOW_ADC_PLOT)
             self.show_torque_plot = data.get("show_torque_plot", ui_defaults.DEFAULT_SHOW_TORQUE_PLOT)

@@ -21,6 +21,77 @@ import robot_grasp.ui.runtime.shared.defaults as ui_defaults
 
 
 class UIControlsMixin:
+    @staticmethod
+    def _clamp_float(value, lo, hi, fallback):
+        try:
+            parsed = float(value)
+        except (TypeError, ValueError):
+            parsed = float(fallback)
+        return float(np.clip(parsed, float(lo), float(hi)))
+
+    def _normalize_callback_value(self, field_name, app_data):
+        field = str(field_name or "").strip()
+        if not field:
+            return app_data
+
+        if field == "scenario_id":
+            return scenario_label_to_id(str(app_data))
+
+        if field == "force_command_mode":
+            selected = str(app_data)
+            return selected if selected in ui_defaults.FORCE_COMMAND_MODES else ui_defaults.DEFAULT_FORCE_COMMAND_MODE
+
+        if field == "sensor_sign_mode":
+            selected = str(app_data).strip().lower()
+            return selected if selected in ui_defaults.SENSOR_SIGN_MODES else ui_defaults.DEFAULT_SENSOR_SIGN_MODE_FALLBACK
+
+        if field == "position_target":
+            lo, hi = self._position_target_bounds
+            return self._clamp_float(app_data, lo, hi, ui_defaults.DEFAULT_POSITION_TARGET)
+
+        if field == "gravity_scale":
+            return self._clamp_float(
+                app_data,
+                ui_defaults.GRAVITY_SCALE_MIN,
+                ui_defaults.GRAVITY_SCALE_MAX,
+                ui_defaults.DEFAULT_GRAVITY_SCALE,
+            )
+
+        if field == "mpc_lf":
+            return self._clamp_float(app_data, ui_defaults.MPC_LF_MIN, ui_defaults.MPC_LF_MAX, ui_defaults.DEFAULT_MPC_LF)
+
+        if field == "mpc_ld":
+            return self._clamp_float(app_data, ui_defaults.MPC_LD_MIN, ui_defaults.MPC_LD_MAX, ui_defaults.DEFAULT_MPC_LD)
+
+        if field == "plot_auto_pad_ratio":
+            return self._clamp_float(
+                app_data,
+                ui_defaults.PLOT_AUTO_PAD_RATIO_MIN,
+                ui_defaults.PLOT_AUTO_PAD_RATIO_MAX,
+                ui_defaults.DEFAULT_PLOT_AUTO_PAD_RATIO,
+            )
+
+        return app_data
+
+    def _apply_var_side_effects(self, field_name, app_data):
+        field = str(field_name or "").strip()
+        if not field:
+            return
+
+        if field == "xml_file":
+            self._handle_xml_file_change(str(app_data))
+        elif field == "scenario_id":
+            self._trigger_reset()
+        elif field in {"gravity_scale", "sensor_sign_mode"}:
+            self._request_full_env_reset(preserve_camera=True)
+        elif field == "plot_show_legends":
+            self._sync_plot_legend_visibility()
+        elif field == "sensor_sync_all_tips":
+            self.state.save_sensor_preferences()
+
+        if field in {"control_mode", "controller_type", "force_command_mode"}:
+            self._sync_controller_ui_visibility()
+
     def _set_lift_slider(self, sender, app_data, user_data):
         lift_spec = self._find_lift_spec()
         if lift_spec is None:
@@ -309,6 +380,7 @@ class UIControlsMixin:
         if not src_sensor:
             return []
 
+        changed = False
         with self.state.lock:
             sync_all = bool(getattr(self.state, "sensor_sync_all_tips", ui_defaults.DEFAULT_SENSOR_SYNC_ALL_TIPS))
             overrides = dict(getattr(self.state, "sensor_model_overrides", {}) or {})
@@ -339,15 +411,20 @@ class UIControlsMixin:
 
                 extra_cfg = {k: v for k, v in prev.items() if k not in {"model", "channel"}}
                 model_name = self._build_sensor_model_name(next_family)
-                overrides[target_sensor] = {
+                next_cfg = {
                     "model": model_name,
                     "channel": next_channel_idx,
                     **extra_cfg,
                 }
+                prev_cfg = dict(overrides.get(target_sensor, {}) or {})
+                if prev_cfg != next_cfg:
+                    overrides[target_sensor] = next_cfg
+                    changed = True
 
-            self.state.sensor_model_overrides = overrides
+            if changed:
+                self.state.sensor_model_overrides = overrides
 
-        return list(target_names)
+        return list(target_names), bool(changed)
 
     def _sensor_model_items(self):
         models = list_sensor_model_options(DATA_DIR)
@@ -406,18 +483,23 @@ class UIControlsMixin:
 
         return available
 
+    def _apply_sensor_override_update(self, sensor_name, *, family_name=None, channel_idx=None):
+        _, changed = self._update_tip_sensor_overrides(sensor_name, family_name=family_name, channel_idx=channel_idx)
+        if not changed:
+            return
+
+        self.state.save_sensor_preferences()
+        with self.state.lock:
+            xml_rel = str(getattr(self.state, "xml_file", "") or "")
+        self._sync_sensor_config_controls(xml_rel_path=xml_rel, reset_values=False)
+        self._request_full_env_reset(preserve_camera=True)
+
     def _set_sensor_model_override(self, sender, app_data, user_data):
         sensor_name = str(user_data or "").strip()
         if not sensor_name:
             return
         selected_family = str(app_data or "ideal").strip() or "ideal"
-        self._update_tip_sensor_overrides(sensor_name, family_name=selected_family)
-        self.state.save_sensor_preferences()
-        with self.state.lock:
-            xml_rel = str(getattr(self.state, "xml_file", "") or "")
-        self._sync_sensor_config_controls(xml_rel_path=xml_rel, reset_values=False)
-
-        self._request_full_env_reset(preserve_camera=True)
+        self._apply_sensor_override_update(sensor_name, family_name=selected_family)
 
     def _set_sensor_channel_override(self, sender, app_data, user_data):
         sensor_name = str(user_data or "").strip()
@@ -427,12 +509,7 @@ class UIControlsMixin:
             channel_idx = int(app_data)
         except (TypeError, ValueError):
             channel_idx = 0
-        self._update_tip_sensor_overrides(sensor_name, channel_idx=max(0, channel_idx))
-        self.state.save_sensor_preferences()
-        with self.state.lock:
-            xml_rel = str(getattr(self.state, "xml_file", "") or "")
-        self._sync_sensor_config_controls(xml_rel_path=xml_rel, reset_values=False)
-        self._request_full_env_reset(preserve_camera=True)
+        self._apply_sensor_override_update(sensor_name, channel_idx=max(0, channel_idx))
 
     def _sync_sensor_config_controls(self, xml_rel_path=None, reset_values=False):
         if not dpg.does_item_exist(self.sensor_control_group_tag):
@@ -600,50 +677,20 @@ class UIControlsMixin:
             dpg.set_value("ui_pid_kd", float(np.clip(dpg.get_value("ui_pid_kd"), kd_lo, kd_hi)))
 
     def _set_var(self, sender, app_data, user_data):
-        value = app_data
-        if user_data == "scenario_id":
-            value = scenario_label_to_id(str(app_data))
-        elif user_data == "force_command_mode":
-            value = str(app_data)
-            if value not in ui_defaults.FORCE_COMMAND_MODES:
-                value = ui_defaults.DEFAULT_FORCE_COMMAND_MODE
-        elif user_data == "sensor_sign_mode":
-            value = str(app_data).strip().lower()
-            if value not in ui_defaults.SENSOR_SIGN_MODES:
-                value = ui_defaults.DEFAULT_SENSOR_SIGN_MODE_FALLBACK
-        elif user_data == "position_target":
-            lo, hi = self._position_target_bounds
-            value = float(np.clip(float(app_data), lo, hi))
-        elif user_data == "gravity_scale":
-            value = float(np.clip(float(app_data), ui_defaults.GRAVITY_SCALE_MIN, ui_defaults.GRAVITY_SCALE_MAX))
-        elif user_data == "mpc_lf":
-            value = float(np.clip(float(app_data), ui_defaults.MPC_LF_MIN, ui_defaults.MPC_LF_MAX))
-        elif user_data == "mpc_ld":
-            value = float(np.clip(float(app_data), ui_defaults.MPC_LD_MIN, ui_defaults.MPC_LD_MAX))
-        elif user_data == "plot_auto_pad_ratio":
-            value = float(np.clip(float(app_data), ui_defaults.PLOT_AUTO_PAD_RATIO_MIN, ui_defaults.PLOT_AUTO_PAD_RATIO_MAX))
+        field = str(user_data or "").strip()
+        if not field:
+            return
+
+        value = self._normalize_callback_value(field, app_data)
 
         with self.state.lock:
-            setattr(self.state, user_data, value)
+            setattr(self.state, field, value)
 
-        if user_data == "mpc_ld":
+        if field == "mpc_ld":
             self._set_ui_value_if_exists("ui_mpc_ld", value)
             self._set_ui_value_if_exists("ui_mpc_ld_exact", value)
 
-        if user_data == "xml_file":
-            self._handle_xml_file_change(str(app_data))
-        elif user_data == "scenario_id":
-            self._trigger_reset()
-        elif user_data == "gravity_scale":
-            self._request_full_env_reset(preserve_camera=True)
-        elif user_data == "sensor_sign_mode":
-            self._request_full_env_reset(preserve_camera=True)
-        elif user_data == "plot_show_legends":
-            self._sync_plot_legend_visibility()
-        elif user_data == "sensor_sync_all_tips":
-            self.state.save_sensor_preferences()
-        if user_data in ("control_mode", "controller_type", "force_command_mode"):
-            self._sync_controller_ui_visibility()
+        self._apply_var_side_effects(field, app_data)
 
     def _toggle_mode(self, sender, app_data):
         with self.state.lock:
@@ -838,18 +885,6 @@ class UIControlsMixin:
                 "ui_plot_time_window": self.state.plot_time_window,
                 "ui_plot_full_history": self.state.plot_full_history,
                 "ui_plot_show_legends": bool(getattr(self.state, "plot_show_legends", ui_defaults.DEFAULT_PLOT_SHOW_LEGENDS)),
-                "ui_force_auto_ylim": self.state.force_auto_ylim,
-                "ui_force_y_min": self.state.force_y_min,
-                "ui_force_y_max": self.state.force_y_max,
-                "ui_adc_auto_ylim": self.state.adc_auto_ylim,
-                "ui_adc_y_min": self.state.adc_y_min,
-                "ui_adc_y_max": self.state.adc_y_max,
-                "ui_torque_auto_ylim": self.state.torque_auto_ylim,
-                "ui_torque_y_min": self.state.torque_y_min,
-                "ui_torque_y_max": self.state.torque_y_max,
-                "ui_diag_auto_ylim": self.state.diag_auto_ylim,
-                "ui_diag_y_min": self.state.diag_y_min,
-                "ui_diag_y_max": self.state.diag_y_max,
                 "ui_show_force_plot": self.state.show_force_plot,
                 "ui_show_adc_plot": self.state.show_adc_plot,
                 "ui_show_torque_plot": self.state.show_torque_plot,
@@ -863,6 +898,10 @@ class UIControlsMixin:
             }
             if hasattr(self.state, "mpc_horizon"):
                 updates["ui_mpc_horizon"] = self.state.mpc_horizon
+            for axis_key in ("force", "adc", "torque", "diag"):
+                updates[f"ui_{axis_key}_auto_ylim"] = bool(getattr(self.state, f"{axis_key}_auto_ylim", True))
+                updates[f"ui_{axis_key}_y_min"] = float(getattr(self.state, f"{axis_key}_y_min", 0.0))
+                updates[f"ui_{axis_key}_y_max"] = float(getattr(self.state, f"{axis_key}_y_max", 1.0))
 
         for tag, value in updates.items():
             self._set_ui_value_if_exists(tag, value)
