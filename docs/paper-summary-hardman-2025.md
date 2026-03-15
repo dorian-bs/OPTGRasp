@@ -1,6 +1,6 @@
 # Paper Summary - Hardman et al. (2025)
 
-**Navigation:** [Platform Guide](./01-platform-guide.md) · [Sensor Modelling Roadmap](./05-sensor-modelling-roadmap.md) · [Roadmap and Collaboration](./06-roadmap-and-collaboration.md)
+**Navigation:** [Getting Started](./getting-started.md) · [Sensor Modeling](./sensor-modeling.md) · [Collaboration Playbook](./collaboration-playbook.md)
 
 ## Paper
 

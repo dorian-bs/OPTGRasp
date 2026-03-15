@@ -1,32 +1,12 @@
-# OPT — Manipulator Sensor Optimization
+# OPT - Manipulator Sensor Optimization
 
-OPT is a MuJoCo-based framework for tactile sensing, grasp control, and morphology/sensor co-design experiments on robotic grippers.
+OPT is a MuJoCo-based platform for tactile sensing, force/position grasp control, and morphology plus sensor co-design experiments.
 
-The codebase now follows a strict structure:
+This README is the single front page for the repository.
 
-- `run/*` = executable app entrypoints
-- `src/robot_grasp/*` = domain modules (control, sensing, simulation, analysis, etc.)
+## Start Here
 
-## Documentation Map
-
-### User guide docs (read in order)
-
-- [01 - Platform Guide](docs/01-platform-guide.md)
-- [02 - Architecture and Code Map](docs/02-architecture-and-code-map.md)
-- [03 - Configuration, Control, and Onboarding](docs/03-configuration-control-and-onboarding.md)
-- [04 - Paper Summary (Hardman et al., 2025)](docs/04-paper-summary-hardman-2025.md)
-- [05 - Sensor Modelling Roadmap](docs/05-sensor-modelling-roadmap.md)
-- [06 - Roadmap and Collaboration](docs/06-roadmap-and-collaboration.md)
-- [07 - Control Modelling Roadmap (Compact)](docs/07-control-modelling-roadmap.md)
-
-### Reference docs
-
-- [11 - Codebase Graph Analysis](docs/reference/11-codebase-graph-analysis.md)
-- [12 - Massive Cleanup and Modularization Program](docs/reference/12-massive-cleanup-and-modularization-program.md)
-
-## Quick Start
-
-From repository root:
+If you want to run the simulator now:
 
 ```bash
 python -m venv .venv
@@ -36,20 +16,50 @@ pip install -e .
 python run/testing_ui/run_ui.py
 ```
 
-If MuJoCo viewer/OpenGL is unstable, use `mjpython` for interactive scripts.
+If OpenGL viewer behavior is unstable, use `mjpython` for interactive sessions.
+
+## Fast Navigation
+
+- Quick setup and common fixes: [docs/getting-started.md](docs/getting-started.md)
+- Runtime mental model and architecture contracts: [docs/simulator-architecture.md](docs/simulator-architecture.md)
+- Controller tuning and robot XML onboarding: [docs/control-and-robot-onboarding.md](docs/control-and-robot-onboarding.md)
+- Sensor family status, calibration direction, implementation plan: [docs/sensor-modeling.md](docs/sensor-modeling.md)
+- MPC/PID behavior direction and guardrails: [docs/control-modeling.md](docs/control-modeling.md)
+- Collaboration standards, validation gates, handoff format: [docs/collaboration-playbook.md](docs/collaboration-playbook.md)
+- Research context and benchmark numbers (kept intact): [docs/paper-summary-hardman-2025.md](docs/paper-summary-hardman-2025.md)
+
+Reference:
+
+- Architecture graph workflow: [docs/reference/codebase-graph-analysis.md](docs/reference/codebase-graph-analysis.md)
+- Modularization program: [docs/reference/modularization-program.md](docs/reference/modularization-program.md)
+- N1 force/ADC equations: [docs/reference/n1-equation-sheet.md](docs/reference/n1-equation-sheet.md)
+
+## Runtime In One Screen
+
+```text
+run/testing_ui/run_ui.py
+	-> UIManager
+	-> SharedState
+	-> PhysicsThread
+	-> PinchTaskEnv (MuJoCo)
+
+Control path:
+	intent policy -> PID/MPC -> topology mapping -> runtime clamp -> MuJoCo ctrl
+
+Sensor path:
+	MuJoCo sensordata/contact context -> family processor -> force/tactile channels -> UI plots + controller feedback
+```
 
 ## Most Used Commands
 
 ```bash
-# Interactive UI
+# Main UI
 python run/testing_ui/run_ui.py
 
-# Validation scripts
-python run/model_validation/ramp_sensor_validation.py
-python run/model_validation/empirical_sensor_validation.py
-python run/model_validation/compare_reg_method.py
+# Model validation / surrogate training
+python run/model_validation/train_a2_surrogate.py
 
-# Quality checks
+# Sanity and tests
 bash src/scripts/check_sanity.sh
 python -m pytest src/tests -q
 
@@ -57,25 +67,17 @@ python -m pytest src/tests -q
 python run/architecture/analyze_codebase_graph.py --repo-root . --roots src/robot_grasp run --output-dir data/plots/architecture
 ```
 
-## Repository Layout (High-Level)
+## Repo Structure
 
 ```text
-src/robot_grasp/
-├── config/         # Paths, scenarios, and XML parsing/build helpers
-├── robotics/       # Control, robot profiles/plugins, and sensing models
-├── simulator/      # MuJoCo pinch-task environment
-├── ui/             # Dashboard + physics/runtime shared state
-└── plotting/       # Validation and diagnostics plotting utilities
-
-run/
-├── architecture/   # Architecture graph analysis entrypoint
-├── testing_ui/     # Executable UI testing scripts
-└── model_validation/ # Executable model validation scripts
+run/*                 executable entrypoints
+src/robot_grasp/*     reusable domain logic
+docs/*                operational docs and references
 ```
 
-## Scope of This Project
+## Project Scope
 
-- Interactive tuning of force/position grasp control
-- Sensor behavior modeling from empirical datasets
-- Benchmark scenario execution and diagnostics
-- Design-space contract validation for co-design experiments
+- interactive tuning for force/position grasp control
+- empirical sensor behavior modeling
+- benchmark scenario execution and diagnostics
+- design-space contract validation for co-design workflows

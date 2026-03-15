@@ -222,7 +222,7 @@ Overhaul the sensor modeling pipeline to faithfully simulate the 15 fingertip ty
 - `test_sensor_catalog.py` — catalog registry, spec completeness
 
 ### Step 6.2: Integration Validation
-- Run `compare_reg_method.py` with new orientation-aware models
+- Run the active model-validation pipeline with new orientation-aware models
 - Run existing scenarios with hybrid controller
 - Verify backward-compatible degradation: `IdealSensor` still works unchanged
 
@@ -265,7 +265,7 @@ Overhaul the sensor modeling pipeline to faithfully simulate the 15 fingertip ty
 
 ## Verification
 
-1. **Sensor fidelity**: Run `compare_reg_method.py` for each of 7 selected sensors with normal/inward/outward orientations → overlay on paper Fig 3b/4a curves
+1. **Sensor fidelity**: Run orientation-aware model validation for each of 7 selected sensors (normal/inward/outward) and compare against paper Fig 3b/4a trends
 2. **Circuit model accuracy**: Unit test each circuit against analytical expectations (e.g., pneumatic: V_out vs chamber pressure; Hall: B-field vs magnet distance)
 3. **Soft contacts**: Load soft (A1) vs rigid (Z1) sensor → verify visually different deformation behavior in MuJoCo viewer
 4. **Position sensors**: Compare ideal vs modeled joint angles → verify quantization/noise/drift characteristics
