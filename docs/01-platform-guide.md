@@ -27,7 +27,7 @@ python -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 pip install -e .
-python run/benchmarks/run_ui.py
+python run/testing_ui/run_ui.py
 ```
 
 If OpenGL viewer behavior is unstable on your machine, use `mjpython` for interactive sessions.
@@ -36,12 +36,12 @@ If OpenGL viewer behavior is unstable on your machine, use `mjpython` for intera
 
 ```bash
 # Main UI
-python run/benchmarks/run_ui.py
+python run/testing_ui/run_ui.py
 
 # Validation scripts
-python run/validation/ramp_sensor_validation.py
-python run/validation/empirical_sensor_validation.py
-python run/validation/compare_reg_method.py
+python run/model_validation/ramp_sensor_validation.py
+python run/model_validation/empirical_sensor_validation.py
+python run/model_validation/compare_reg_method.py
 
 # Sanity + tests
 bash src/scripts/check_sanity.sh
@@ -53,9 +53,9 @@ python -m pytest src/tests -q
 ```text
 OPT/
 ├── run/
-│   ├── benchmarks/      # Runnable UI/benchmark scripts
+│   ├── testing_ui/      # Runnable UI testing scripts
 │   ├── architecture/    # Runnable architecture analysis scripts
-│   └── validation/      # Runnable validation scripts
+│   └── model_validation/ # Runnable model validation scripts
 ├── src/robot_grasp/
 │   ├── config/          # Paths, scenarios, XML parsing/build/injection
 │   ├── robotics/        # PID/MPC, profiles/plugins, sensor model families

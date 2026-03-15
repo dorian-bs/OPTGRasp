@@ -62,7 +62,7 @@ These are deferred to later phases to avoid complexity before calibration data i
 
 - Couple controller preset selection with sensor family presets.
 - Store validated control presets with versioned metadata.
-- Integrate validation report generation in run/validation.
+- Integrate validation report generation in run/model_validation.
 
 ## 5) Quality Gates
 

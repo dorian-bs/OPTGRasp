@@ -18,9 +18,9 @@ jobs:
 
       - name: Syntax sanity check
         run: |
-          python -m compileall src/opt_grasp run/benchmarks
+          python -m compileall src/opt_grasp run/testing_ui
           python -m py_compile \
-            run/benchmarks/run_ui.py
+            run/testing_ui/run_ui.py
 
   focused-tests:
     runs-on: ubuntu-latest

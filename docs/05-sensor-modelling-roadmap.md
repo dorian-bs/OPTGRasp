@@ -119,7 +119,7 @@ Priority: medium. Do not block phase-1 calibration closure.
 3. Define output stability thresholds under repeated seeds.
 4. Build calibration scripts that ingest paper-derived curve points and output versioned coefficients.
 5. Add a trained A2 artifact placeholder workflow (dataset schema + training script interface), even before final weights are available.
-6. Add validation report templates in `data/plots/validations` for P1/N1/A2.
+6. Add validation report templates in `data/plots/model_validation_reports` for P1/N1/A2.
 
 ### 6.2 Next 3-6 Weeks
 

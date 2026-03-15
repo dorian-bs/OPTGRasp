@@ -20,7 +20,7 @@ User Inputs -> UIManager -> SharedState -> PhysicsThread -> MuJoCo Env
 
 ## 2) Boot Sequence (run_ui)
 
-From `python run/benchmarks/run_ui.py`:
+From `python run/testing_ui/run_ui.py`:
 
 1. Discover XML assets and restore persisted settings.
 2. Build `SharedState` defaults and inferred bounds.
@@ -83,8 +83,8 @@ src/robot_grasp/
 
 run/
 ├── architecture/analyze_codebase_graph.py  # Architecture analysis entrypoint
-├── benchmarks/run_ui.py             # Main interactive entrypoint
-└── validation/*.py                  # Validation script entrypoints
+├── testing_ui/run_ui.py             # Main interactive entrypoint
+└── model_validation/*.py            # Model validation script entrypoints
 ```
 
 ## 5) Architectural Rules To Preserve

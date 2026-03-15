@@ -19,7 +19,7 @@ def main() -> None:
     xml_path = ASSETS_DIR / "validation/sensor_validation.xml"
     sensor = "sensor_N1_normal"
     sensor_data_file = f"{DATA_DIR}/sensor_data/{sensor}.mat"
-    plot_save_path = f"{PLOTS_DIR}/validations/empirical_validation_{sensor}.png"
+    plot_save_path = f"{PLOTS_DIR}/model_validation_reports/empirical_validation_{sensor}.png"
 
     if not xml_path.exists():
         raise FileNotFoundError(f"MuJoCo XML file not found: {xml_path}")

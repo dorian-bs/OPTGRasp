@@ -33,7 +33,7 @@ python -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 pip install -e .
-python run/benchmarks/run_ui.py
+python run/testing_ui/run_ui.py
 ```
 
 If MuJoCo viewer/OpenGL is unstable, use `mjpython` for interactive scripts.
@@ -42,12 +42,12 @@ If MuJoCo viewer/OpenGL is unstable, use `mjpython` for interactive scripts.
 
 ```bash
 # Interactive UI
-python run/benchmarks/run_ui.py
+python run/testing_ui/run_ui.py
 
 # Validation scripts
-python run/validation/ramp_sensor_validation.py
-python run/validation/empirical_sensor_validation.py
-python run/validation/compare_reg_method.py
+python run/model_validation/ramp_sensor_validation.py
+python run/model_validation/empirical_sensor_validation.py
+python run/model_validation/compare_reg_method.py
 
 # Quality checks
 bash src/scripts/check_sanity.sh
@@ -69,8 +69,8 @@ src/robot_grasp/
 
 run/
 ├── architecture/   # Architecture graph analysis entrypoint
-├── benchmarks/     # Executable benchmark/UI scripts
-└── validation/     # Executable validation scripts
+├── testing_ui/     # Executable UI testing scripts
+└── model_validation/ # Executable model validation scripts
 ```
 
 ## Scope of This Project
