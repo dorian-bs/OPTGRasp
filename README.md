@@ -2,7 +2,7 @@
 
 OPT is a MuJoCo-based platform for tactile sensing, force/position grasp control, and morphology plus sensor co-design experiments.
 
-This README is the single front page for the repository.
+**Navigation:** [Getting Started](docs/getting-started.md) · [Architecture](docs/simulator-architecture.md) · [Control + Onboarding](docs/control-and-robot-onboarding.md) · [Sensor Modeling](docs/sensor-modeling.md) · [Control Modeling](docs/control-modeling.md) · [Collaboration](docs/collaboration-playbook.md) · [Paper Summary](docs/paper-summary-hardman-2025.md) · [Graph Analysis](docs/reference/codebase-graph-analysis.md) · [Modularization](docs/reference/modularization-program.md) · [N1 Equations](docs/reference/n1-equation-sheet.md)
 
 ## Start Here
 
@@ -18,7 +18,7 @@ python run/testing_ui/run_ui.py
 
 If OpenGL viewer behavior is unstable, use `mjpython` for interactive sessions.
 
-## Fast Navigation
+## What You Can Find
 
 - Quick setup and common fixes: [docs/getting-started.md](docs/getting-started.md)
 - Runtime mental model and architecture contracts: [docs/simulator-architecture.md](docs/simulator-architecture.md)

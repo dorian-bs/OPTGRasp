@@ -2,6 +2,8 @@
 
 If you just want OPT running quickly, this is the only file you need first.
 
+**Navigation:** [Home](../README.md) · [Getting Started](./getting-started.md) · [Architecture](./simulator-architecture.md) · [Control + Onboarding](./control-and-robot-onboarding.md) · [Sensor Modeling](./sensor-modeling.md) · [Control Modeling](./control-modeling.md) · [Collaboration](./collaboration-playbook.md) · [Paper Summary](./paper-summary-hardman-2025.md) · [Graph Analysis](./reference/codebase-graph-analysis.md) · [Modularization](./reference/modularization-program.md) · [N1 Equations](./reference/n1-equation-sheet.md)
+
 ## Quick setup
 
 From repository root:
@@ -32,13 +34,6 @@ python -m pytest src/tests -q
 # Architecture dependency graph + report
 python run/architecture/analyze_codebase_graph.py --repo-root . --roots src/robot_grasp run --output-dir data/plots/architecture
 ```
-
-## What to read next
-
-- Runtime mental model: [Simulator Architecture](./simulator-architecture.md)
-- Control tuning and onboarding: [Control and Robot Onboarding](./control-and-robot-onboarding.md)
-- Sensor model behavior and calibration direction: [Sensor Modeling](./sensor-modeling.md)
-- Research context and benchmark facts: [Paper Summary - Hardman et al. (2025)](./paper-summary-hardman-2025.md)
 
 ## Fast troubleshooting
 

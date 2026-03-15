@@ -2,6 +2,8 @@
 
 This is the persistent working plan for cleanup and decoupling work in OPT.
 
+**Navigation:** [Home](../../README.md) · [Getting Started](../getting-started.md) · [Architecture](../simulator-architecture.md) · [Control + Onboarding](../control-and-robot-onboarding.md) · [Sensor Modeling](../sensor-modeling.md) · [Control Modeling](../control-modeling.md) · [Collaboration](../collaboration-playbook.md) · [Paper Summary](../paper-summary-hardman-2025.md) · [Graph Analysis](./codebase-graph-analysis.md) · [Modularization](./modularization-program.md) · [N1 Equations](./n1-equation-sheet.md)
+
 ## Objectives
 
 1. Remove dead or low-value code safely.
