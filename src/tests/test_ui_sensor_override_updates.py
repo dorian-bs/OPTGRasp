@@ -10,8 +10,8 @@ class _DummyState:
         self.xml_file = "pincer/two_finger/pincer_lifting.xml"
         self.sensor_sync_all_tips = True
         self.sensor_model_overrides = {
-            "tactile_left_tip": {"model": "N1", "channel": 0},
-            "tactile_right_tip": {"model": "N1", "channel": 0},
+            "tactile_left_tip": {"model": "N1", "channel": 0, "tip_material_profile": "force_tracking"},
+            "tactile_right_tip": {"model": "N1", "channel": 0, "tip_material_profile": "force_tracking"},
         }
         self.save_sensor_preferences_calls = 0
 
@@ -54,26 +54,34 @@ class TestUISensorOverrideUpdates(unittest.TestCase):
         self.assertEqual(ui.reset_calls, 1)
         self.assertEqual(str(ui.state.sensor_model_overrides["tactile_left_tip"].get("model")), "A2")
         self.assertEqual(str(ui.state.sensor_model_overrides["tactile_right_tip"].get("model")), "A2")
+        self.assertEqual(
+            str(ui.state.sensor_model_overrides["tactile_left_tip"].get("tip_material_profile")),
+            "soft_biomimetic",
+        )
+        self.assertEqual(
+            str(ui.state.sensor_model_overrides["tactile_right_tip"].get("tip_material_profile")),
+            "soft_biomimetic",
+        )
 
-    def test_same_channel_selection_skips_persistence_and_reset(self):
+    def test_same_material_profile_selection_skips_persistence_and_reset(self):
         ui = _DummyControls(_DummyState())
 
-        ui._set_sensor_channel_override(None, "0", "tactile_left_tip")
+        ui._set_sensor_tip_profile_override(None, "force_tracking", "tactile_left_tip")
 
         self.assertEqual(ui.state.save_sensor_preferences_calls, 0)
         self.assertEqual(ui.sync_calls, 0)
         self.assertEqual(ui.reset_calls, 0)
 
-    def test_channel_change_updates_synced_tips_once(self):
+    def test_material_profile_change_updates_synced_tips_once(self):
         ui = _DummyControls(_DummyState())
 
-        ui._set_sensor_channel_override(None, "3", "tactile_left_tip")
+        ui._set_sensor_tip_profile_override(None, "human_touch", "tactile_left_tip")
 
         self.assertEqual(ui.state.save_sensor_preferences_calls, 1)
         self.assertEqual(ui.sync_calls, 1)
         self.assertEqual(ui.reset_calls, 1)
-        self.assertEqual(int(ui.state.sensor_model_overrides["tactile_left_tip"].get("channel")), 3)
-        self.assertEqual(int(ui.state.sensor_model_overrides["tactile_right_tip"].get("channel")), 3)
+        self.assertEqual(str(ui.state.sensor_model_overrides["tactile_left_tip"].get("tip_material_profile")), "human_touch")
+        self.assertEqual(str(ui.state.sensor_model_overrides["tactile_right_tip"].get("tip_material_profile")), "human_touch")
 
     def test_same_tip_backend_selection_skips_persistence_and_reset(self):
         ui = _DummyControls(_DummyState())
@@ -94,6 +102,8 @@ class TestUISensorOverrideUpdates(unittest.TestCase):
         self.assertEqual(ui.reset_calls, 1)
         self.assertEqual(str(ui.state.sensor_model_overrides["tactile_left_tip"].get("tip_body")), "basic_soft")
         self.assertEqual(str(ui.state.sensor_model_overrides["tactile_right_tip"].get("tip_body")), "basic_soft")
+        self.assertEqual(str(ui.state.sensor_model_overrides["tactile_left_tip"].get("tip_contact_profile")), "force_tracking")
+        self.assertEqual(str(ui.state.sensor_model_overrides["tactile_right_tip"].get("tip_contact_profile")), "force_tracking")
 
 
 if __name__ == "__main__":
