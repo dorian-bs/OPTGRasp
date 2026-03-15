@@ -9,15 +9,6 @@
     <node id="run.architecture.analyze_codebase_graph">
       <data key="d0">run/architecture/analyze_codebase_graph.py</data>
     </node>
-    <node id="run.model_validation.compare_reg_method">
-      <data key="d0">run/model_validation/compare_reg_method.py</data>
-    </node>
-    <node id="run.model_validation.empirical_sensor_validation">
-      <data key="d0">run/model_validation/empirical_sensor_validation.py</data>
-    </node>
-    <node id="run.model_validation.ramp_sensor_validation">
-      <data key="d0">run/model_validation/ramp_sensor_validation.py</data>
-    </node>
     <node id="run.model_validation.train_a2_surrogate">
       <data key="d0">run/model_validation/train_a2_surrogate.py</data>
     </node>
@@ -59,12 +50,6 @@
     </node>
     <node id="robot_grasp.config.xml.tip_injection">
       <data key="d0">src/robot_grasp/config/xml/tip_injection.py</data>
-    </node>
-    <node id="robot_grasp.plotting">
-      <data key="d0">src/robot_grasp/plotting/__init__.py</data>
-    </node>
-    <node id="robot_grasp.plotting.sensor_validation">
-      <data key="d0">src/robot_grasp/plotting/sensor_validation.py</data>
     </node>
     <node id="robot_grasp.robotics">
       <data key="d0">src/robot_grasp/robotics/__init__.py</data>
@@ -207,60 +192,6 @@
     <node id="robot_grasp.ui.runtime.shared.state">
       <data key="d0">src/robot_grasp/ui/runtime/shared/state.py</data>
     </node>
-    <edge source="run.model_validation.compare_reg_method" target="robot_grasp.plotting.sensor_validation">
-      <data key="d1">1</data>
-      <data key="d2">1</data>
-      <data key="d3">2</data>
-      <data key="d4">plot_regression_comparison</data>
-    </edge>
-    <edge source="run.model_validation.compare_reg_method" target="robot_grasp.config.paths">
-      <data key="d1">3</data>
-      <data key="d2">0</data>
-      <data key="d3">3</data>
-      <data key="d4" />
-    </edge>
-    <edge source="run.model_validation.compare_reg_method" target="robot_grasp.robotics.sensing.models">
-      <data key="d1">1</data>
-      <data key="d2">1</data>
-      <data key="d3">2</data>
-      <data key="d4">IdealSensor</data>
-    </edge>
-    <edge source="run.model_validation.empirical_sensor_validation" target="robot_grasp.plotting.sensor_validation">
-      <data key="d1">1</data>
-      <data key="d2">1</data>
-      <data key="d3">2</data>
-      <data key="d4">plot_empirical_validation</data>
-    </edge>
-    <edge source="run.model_validation.empirical_sensor_validation" target="robot_grasp.config.paths">
-      <data key="d1">3</data>
-      <data key="d2">0</data>
-      <data key="d3">3</data>
-      <data key="d4" />
-    </edge>
-    <edge source="run.model_validation.empirical_sensor_validation" target="robot_grasp.robotics.sensing.models">
-      <data key="d1">1</data>
-      <data key="d2">1</data>
-      <data key="d3">2</data>
-      <data key="d4">IdealSensor</data>
-    </edge>
-    <edge source="run.model_validation.ramp_sensor_validation" target="robot_grasp.plotting.sensor_validation">
-      <data key="d1">1</data>
-      <data key="d2">1</data>
-      <data key="d3">2</data>
-      <data key="d4">plot_ramp_validation</data>
-    </edge>
-    <edge source="run.model_validation.ramp_sensor_validation" target="robot_grasp.config.paths">
-      <data key="d1">3</data>
-      <data key="d2">0</data>
-      <data key="d3">3</data>
-      <data key="d4" />
-    </edge>
-    <edge source="run.model_validation.ramp_sensor_validation" target="robot_grasp.robotics.sensing.models">
-      <data key="d1">1</data>
-      <data key="d2">1</data>
-      <data key="d3">2</data>
-      <data key="d4">IdealSensor</data>
-    </edge>
     <edge source="run.model_validation.train_a2_surrogate" target="robot_grasp.config.paths">
       <data key="d1">3</data>
       <data key="d2">0</data>
@@ -398,12 +329,6 @@
       <data key="d2">1</data>
       <data key="d3">1</data>
       <data key="d4">infer_sensor_family</data>
-    </edge>
-    <edge source="robot_grasp.plotting" target="robot_grasp.plotting.sensor_validation">
-      <data key="d1">3</data>
-      <data key="d2">0</data>
-      <data key="d3">3</data>
-      <data key="d4" />
     </edge>
     <edge source="robot_grasp.robotics.control" target="robot_grasp.robotics.control.force_intent">
       <data key="d1">3</data>

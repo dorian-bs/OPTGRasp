@@ -176,6 +176,6 @@
     "2_adaptive": "MPC controller auto-detects RIGID vs SOFT_ELASTIC at runtime; presets provide good starting point",
     "3_tuning": "If force tracking still overshoots, reduce mpc_q or increase contact_transition_min_blend",
     "4_slow_rise": "If response is too slow, increase observer_error_alpha (faster correction) up to 0.25",
-    "5_validation": "Use run/model_validation/empirical_sensor_validation.py to validate presets on actual XML scenarios"
+    "5_validation": "Validate presets using current XML scenarios in the UI and the active model-validation report workflow"
   }
 }

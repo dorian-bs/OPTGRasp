@@ -1,17 +1,17 @@
 {
-  "generated_at_utc": "2026-03-15T11:05:36.898829+00:00",
+  "generated_at_utc": "2026-03-15T11:16:08.138335+00:00",
   "repo_root": "/Users/dorianbesson/EDOC/OPT",
   "input_roots": [
     "src/robot_grasp",
     "run"
   ],
   "summary": {
-    "node_count": 67,
-    "edge_count": 150,
+    "node_count": 62,
+    "edge_count": 140,
     "cycle_count": 1,
     "cycle_node_count": 6,
-    "inter_community_edges": 64,
-    "modularity": 0.5572701446280992
+    "inter_community_edges": 71,
+    "modularity": 0.5346984681737061
   },
   "nodes": [
     {
@@ -22,7 +22,7 @@
       "in_weighted": 0,
       "out_weighted": 0,
       "betweenness": 0.0,
-      "pagerank": 0.00596432113429316,
+      "pagerank": 0.00630339129718715,
       "instability": 0.0,
       "in_cycle": false,
       "hotspot_score": 0.0
@@ -35,7 +35,7 @@
       "in_weighted": 0,
       "out_weighted": 5,
       "betweenness": 0.0,
-      "pagerank": 0.00596432113429316,
+      "pagerank": 0.00630339129718715,
       "instability": 1.0,
       "in_cycle": false,
       "hotspot_score": 0.12777777777777777
@@ -43,15 +43,15 @@
     {
       "module": "robot_grasp.config.paths",
       "path": "src/robot_grasp/config/paths.py",
-      "in_degree": 14,
+      "in_degree": 11,
       "out_degree": 0,
-      "in_weighted": 28,
+      "in_weighted": 19,
       "out_weighted": 0,
       "betweenness": 0.0,
-      "pagerank": 0.09580643748726901,
+      "pagerank": 0.09436521880606684,
       "instability": 0.0,
       "in_cycle": false,
-      "hotspot_score": 0.2
+      "hotspot_score": 0.16923076923076924
     },
     {
       "module": "robot_grasp.config.scenarios",
@@ -60,11 +60,11 @@
       "out_degree": 3,
       "in_weighted": 22,
       "out_weighted": 13,
-      "betweenness": 0.01048951048951049,
-      "pagerank": 0.018443807083248887,
+      "betweenness": 0.012295081967213115,
+      "pagerank": 0.019492280236799605,
       "instability": 0.375,
       "in_cycle": false,
-      "hotspot_score": 0.44433659355858535
+      "hotspot_score": 0.4498310990530907
     },
     {
       "module": "robot_grasp.config.scenarios.catalog",
@@ -74,10 +74,10 @@
       "in_weighted": 12,
       "out_weighted": 9,
       "betweenness": 0.0,
-      "pagerank": 0.017271980486307414,
+      "pagerank": 0.018253821507764882,
       "instability": 0.5,
       "in_cycle": false,
-      "hotspot_score": 0.13412698412698412
+      "hotspot_score": 0.13632478632478634
     },
     {
       "module": "robot_grasp.config.scenarios.models",
@@ -87,10 +87,10 @@
       "in_weighted": 10,
       "out_weighted": 0,
       "betweenness": 0.0,
-      "pagerank": 0.018252386044948353,
+      "pagerank": 0.019290002435575736,
       "instability": 0.0,
       "in_cycle": false,
-      "hotspot_score": 0.04285714285714286
+      "hotspot_score": 0.046153846153846156
     },
     {
       "module": "robot_grasp.config.scenarios.runtime",
@@ -99,11 +99,11 @@
       "out_degree": 4,
       "in_weighted": 4,
       "out_weighted": 16,
-      "betweenness": 0.0013986013986013986,
-      "pagerank": 0.010788282285089861,
+      "betweenness": 0.001639344262295082,
+      "pagerank": 0.01140155574263953,
       "instability": 0.8,
       "in_cycle": false,
-      "hotspot_score": 0.23900678390304947
+      "hotspot_score": 0.24010568500195056
     },
     {
       "module": "robot_grasp.config.xml",
@@ -113,7 +113,7 @@
       "in_weighted": 0,
       "out_weighted": 6,
       "betweenness": 0.0,
-      "pagerank": 0.00596432113429316,
+      "pagerank": 0.00630339129718715,
       "instability": 1.0,
       "in_cycle": false,
       "hotspot_score": 0.18333333333333335
@@ -125,11 +125,11 @@
       "out_degree": 1,
       "in_weighted": 3,
       "out_weighted": 2,
-      "betweenness": 0.0037296037296037296,
-      "pagerank": 0.007693844282410482,
+      "betweenness": 0.004371584699453552,
+      "pagerank": 0.008131232144834832,
       "instability": 0.3333333333333333,
       "in_cycle": false,
-      "hotspot_score": 0.1793090956991372
+      "hotspot_score": 0.1815068978969394
     },
     {
       "module": "robot_grasp.config.xml.controls",
@@ -138,11 +138,11 @@
       "out_degree": 2,
       "in_weighted": 3,
       "out_weighted": 3,
-      "betweenness": 0.0011655011655011655,
-      "pagerank": 0.007209080153854096,
+      "betweenness": 0.001366120218579235,
+      "pagerank": 0.0076189110544582555,
       "instability": 0.5,
       "in_cycle": false,
-      "hotspot_score": 0.16213528288217086
+      "hotspot_score": 0.16433308507997305
     },
     {
       "module": "robot_grasp.config.xml.parser",
@@ -151,11 +151,11 @@
       "out_degree": 1,
       "in_weighted": 18,
       "out_weighted": 1,
-      "betweenness": 0.00435120435120435,
-      "pagerank": 0.07606741089047789,
+      "betweenness": 0.005100182149362476,
+      "pagerank": 0.0803924538206178,
       "instability": 0.14285714285714285,
       "in_cycle": false,
-      "hotspot_score": 0.23234209313047485
+      "hotspot_score": 0.23893549972388145
     },
     {
       "module": "robot_grasp.config.xml.tip_injection",
@@ -164,37 +164,11 @@
       "out_degree": 3,
       "in_weighted": 2,
       "out_weighted": 4,
-      "betweenness": 0.0030303030303030303,
-      "pagerank": 0.012504224112657097,
+      "betweenness": 0.0035519125683060107,
+      "pagerank": 0.013215066171452843,
       "instability": 0.75,
       "in_cycle": false,
-      "hotspot_score": 0.2454406243825331
-    },
-    {
-      "module": "robot_grasp.plotting",
-      "path": "src/robot_grasp/plotting/__init__.py",
-      "in_degree": 0,
-      "out_degree": 1,
-      "in_weighted": 0,
-      "out_weighted": 3,
-      "betweenness": 0.0,
-      "pagerank": 0.00596432113429316,
-      "instability": 1.0,
-      "in_cycle": false,
-      "hotspot_score": 0.12777777777777777
-    },
-    {
-      "module": "robot_grasp.plotting.sensor_validation",
-      "path": "src/robot_grasp/plotting/sensor_validation.py",
-      "in_degree": 4,
-      "out_degree": 0,
-      "in_weighted": 9,
-      "out_weighted": 0,
-      "betweenness": 0.0,
-      "pagerank": 0.015379514159517634,
-      "instability": 0.0,
-      "in_cycle": false,
-      "hotspot_score": 0.05714285714285714
+      "hotspot_score": 0.2465395254814342
     },
     {
       "module": "robot_grasp.robotics",
@@ -204,7 +178,7 @@
       "in_weighted": 0,
       "out_weighted": 0,
       "betweenness": 0.0,
-      "pagerank": 0.00596432113429316,
+      "pagerank": 0.00630339129718715,
       "instability": 0.0,
       "in_cycle": false,
       "hotspot_score": 0.0
@@ -216,11 +190,11 @@
       "out_degree": 4,
       "in_weighted": 4,
       "out_weighted": 12,
-      "betweenness": 0.017948717948717947,
-      "pagerank": 0.03959770177647419,
+      "betweenness": 0.02103825136612022,
+      "pagerank": 0.04184942598618542,
       "instability": 0.5,
       "in_cycle": true,
-      "hotspot_score": 0.699581769083844
+      "hotspot_score": 0.7039773734794483
     },
     {
       "module": "robot_grasp.robotics.control.defaults",
@@ -230,10 +204,10 @@
       "in_weighted": 1,
       "out_weighted": 0,
       "betweenness": 0.0,
-      "pagerank": 0.019107667552867247,
+      "pagerank": 0.0201938353629256,
       "instability": 0.0,
       "in_cycle": false,
-      "hotspot_score": 0.014285714285714285
+      "hotspot_score": 0.015384615384615385
     },
     {
       "module": "robot_grasp.robotics.control.force_intent",
@@ -243,10 +217,10 @@
       "in_weighted": 13,
       "out_weighted": 1,
       "betweenness": 0.0,
-      "pagerank": 0.030810134070876547,
+      "pagerank": 0.032562046846780095,
       "instability": 0.25,
       "in_cycle": true,
-      "hotspot_score": 0.14563492063492062
+      "hotspot_score": 0.14893162393162396
     },
     {
       "module": "robot_grasp.robotics.control.inference",
@@ -255,11 +229,11 @@
       "out_degree": 2,
       "in_weighted": 7,
       "out_weighted": 7,
-      "betweenness": 0.00675990675990676,
-      "pagerank": 0.025595950623534314,
+      "betweenness": 0.007923497267759563,
+      "pagerank": 0.02705159267546363,
       "instability": 0.6666666666666666,
       "in_cycle": true,
-      "hotspot_score": 0.34895606928801953
+      "hotspot_score": 0.35005497038692057
     },
     {
       "module": "robot_grasp.robotics.control.inference.actuator_limits",
@@ -268,11 +242,11 @@
       "out_degree": 2,
       "in_weighted": 8,
       "out_weighted": 3,
-      "betweenness": 0.013675213675213675,
-      "pagerank": 0.014684672278904682,
+      "betweenness": 0.016029143897996357,
+      "pagerank": 0.01551969233502688,
       "instability": 0.4,
       "in_cycle": true,
-      "hotspot_score": 0.5170434038068894
+      "hotspot_score": 0.5203401071035927
     },
     {
       "module": "robot_grasp.robotics.control.inference.topology",
@@ -281,11 +255,11 @@
       "out_degree": 1,
       "in_weighted": 10,
       "out_weighted": 2,
-      "betweenness": 0.0004662004662004662,
-      "pagerank": 0.02740000647831572,
+      "betweenness": 0.000546448087431694,
+      "pagerank": 0.028958196145166565,
       "instability": 0.3333333333333333,
       "in_cycle": false,
-      "hotspot_score": 0.10088585918461437
+      "hotspot_score": 0.10308366138241656
     },
     {
       "module": "robot_grasp.robotics.control.mpc",
@@ -294,11 +268,11 @@
       "out_degree": 2,
       "in_weighted": 3,
       "out_weighted": 6,
-      "betweenness": 0.0022144522144522142,
-      "pagerank": 0.011599463402051768,
+      "betweenness": 0.0025956284153005466,
+      "pagerank": 0.012258952910709487,
       "instability": 0.5,
       "in_cycle": true,
-      "hotspot_score": 0.2373427517618389
+      "hotspot_score": 0.23954055395964108
     },
     {
       "module": "robot_grasp.robotics.control.pid",
@@ -307,11 +281,11 @@
       "out_degree": 2,
       "in_weighted": 3,
       "out_weighted": 6,
-      "betweenness": 0.0022144522144522142,
-      "pagerank": 0.011599463402051768,
+      "betweenness": 0.0025956284153005466,
+      "pagerank": 0.012258952910709487,
       "instability": 0.5,
       "in_cycle": true,
-      "hotspot_score": 0.2373427517618389
+      "hotspot_score": 0.23954055395964108
     },
     {
       "module": "robot_grasp.robotics.robots",
@@ -321,7 +295,7 @@
       "in_weighted": 0,
       "out_weighted": 15,
       "betweenness": 0.0,
-      "pagerank": 0.00596432113429316,
+      "pagerank": 0.00630339129718715,
       "instability": 1.0,
       "in_cycle": false,
       "hotspot_score": 0.15555555555555556
@@ -333,11 +307,11 @@
       "out_degree": 1,
       "in_weighted": 8,
       "out_weighted": 3,
-      "betweenness": 0.0006993006993006993,
-      "pagerank": 0.009675099427712738,
+      "betweenness": 0.000819672131147541,
+      "pagerank": 0.01022511426848915,
       "instability": 0.3333333333333333,
       "in_cycle": false,
-      "hotspot_score": 0.10648751893565173
+      "hotspot_score": 0.10868532113345392
     },
     {
       "module": "robot_grasp.robotics.robots.profiles",
@@ -346,11 +320,11 @@
       "out_degree": 1,
       "in_weighted": 30,
       "out_weighted": 2,
-      "betweenness": 0.005594405594405594,
-      "pagerank": 0.03245979412459037,
+      "betweenness": 0.006557377049180328,
+      "pagerank": 0.03430505675794203,
       "instability": 0.1111111111111111,
       "in_cycle": false,
-      "hotspot_score": 0.2876144371994995
+      "hotspot_score": 0.29640564599070823
     },
     {
       "module": "robot_grasp.robotics.sensing",
@@ -360,10 +334,10 @@
       "in_weighted": 11,
       "out_weighted": 0,
       "betweenness": 0.0,
-      "pagerank": 0.04348929180834763,
+      "pagerank": 0.0420576417086787,
       "instability": 0.0,
       "in_cycle": false,
-      "hotspot_score": 0.15714285714285714
+      "hotspot_score": 0.16923076923076924
     },
     {
       "module": "robot_grasp.robotics.sensing.defaults",
@@ -373,10 +347,10 @@
       "in_weighted": 40,
       "out_weighted": 0,
       "betweenness": 0.0,
-      "pagerank": 0.0478857074001136,
+      "pagerank": 0.05060780786584479,
       "instability": 0.0,
       "in_cycle": false,
-      "hotspot_score": 0.14285714285714288
+      "hotspot_score": 0.15384615384615385
     },
     {
       "module": "robot_grasp.robotics.sensing.factory",
@@ -385,24 +359,24 @@
       "out_degree": 3,
       "in_weighted": 2,
       "out_weighted": 15,
-      "betweenness": 0.0018648018648018648,
-      "pagerank": 0.010167178867159713,
+      "betweenness": 0.002185792349726776,
+      "pagerank": 0.010745160247724178,
       "instability": 0.75,
       "in_cycle": false,
-      "hotspot_score": 0.21743232562734638
+      "hotspot_score": 0.21853122672624747
     },
     {
       "module": "robot_grasp.robotics.sensing.models",
       "path": "src/robot_grasp/robotics/sensing/models.py",
-      "in_degree": 4,
+      "in_degree": 1,
       "out_degree": 1,
-      "in_weighted": 15,
+      "in_weighted": 9,
       "out_weighted": 1,
-      "betweenness": 0.0006993006993006993,
-      "pagerank": 0.015495128266812937,
-      "instability": 0.2,
+      "betweenness": 0.0,
+      "pagerank": 0.01178350035476066,
+      "instability": 0.5,
       "in_cycle": false,
-      "hotspot_score": 0.12172561417374696
+      "hotspot_score": 0.09316239316239316
     },
     {
       "module": "robot_grasp.robotics.sensing.presets",
@@ -411,11 +385,11 @@
       "out_degree": 3,
       "in_weighted": 4,
       "out_weighted": 7,
-      "betweenness": 0.0006993006993006993,
-      "pagerank": 0.007819538815718303,
+      "betweenness": 0.000819672131147541,
+      "pagerank": 0.008264072352528054,
       "instability": 0.6,
       "in_cycle": false,
-      "hotspot_score": 0.18870974115787395
+      "hotspot_score": 0.1909075433556761
     },
     {
       "module": "robot_grasp.robotics.sensing.tip_xml_library",
@@ -424,11 +398,11 @@
       "out_degree": 3,
       "in_weighted": 2,
       "out_weighted": 13,
-      "betweenness": 0.0004662004662004662,
-      "pagerank": 0.011278782183855779,
+      "betweenness": 0.000546448087431694,
+      "pagerank": 0.011919957242383858,
       "instability": 0.75,
       "in_cycle": false,
-      "hotspot_score": 0.18382236712112232
+      "hotspot_score": 0.18492126822002342
     },
     {
       "module": "robot_grasp.robotics.sensing.utils",
@@ -437,11 +411,11 @@
       "out_degree": 1,
       "in_weighted": 14,
       "out_weighted": 1,
-      "betweenness": 0.0002331002331002331,
-      "pagerank": 0.013197168572298277,
+      "betweenness": 0.000273224043715847,
+      "pagerank": 0.013947395429221122,
       "instability": 0.3333333333333333,
       "in_cycle": false,
-      "hotspot_score": 0.09528419943357702
+      "hotspot_score": 0.09748200163137921
     },
     {
       "module": "robot_grasp.simulator",
@@ -451,7 +425,7 @@
       "in_weighted": 0,
       "out_weighted": 1,
       "betweenness": 0.0,
-      "pagerank": 0.00596432113429316,
+      "pagerank": 0.00630339129718715,
       "instability": 1.0,
       "in_cycle": false,
       "hotspot_score": 0.12777777777777777
@@ -463,11 +437,11 @@
       "out_degree": 4,
       "in_weighted": 4,
       "out_weighted": 5,
-      "betweenness": 0.005128205128205128,
-      "pagerank": 0.012360895347425183,
+      "betweenness": 0.006010928961748634,
+      "pagerank": 0.013063593319514788,
       "instability": 0.6666666666666666,
       "in_cycle": false,
-      "hotspot_score": 0.3295857208720279
+      "hotspot_score": 0.3317835230698301
     },
     {
       "module": "robot_grasp.ui",
@@ -477,7 +451,7 @@
       "in_weighted": 0,
       "out_weighted": 1,
       "betweenness": 0.0,
-      "pagerank": 0.00596432113429316,
+      "pagerank": 0.00630339129718715,
       "instability": 1.0,
       "in_cycle": false,
       "hotspot_score": 0.12777777777777777
@@ -489,11 +463,11 @@
       "out_degree": 1,
       "in_weighted": 4,
       "out_weighted": 1,
-      "betweenness": 0.012198912198912202,
-      "pagerank": 0.013592018279645648,
+      "betweenness": 0.014298724954462662,
+      "pagerank": 0.014364698231554413,
       "instability": 0.3333333333333333,
       "in_cycle": false,
-      "hotspot_score": 0.3828360666534942
+      "hotspot_score": 0.3850338688512963
     },
     {
       "module": "robot_grasp.ui.dashboard.manager",
@@ -502,11 +476,11 @@
       "out_degree": 7,
       "in_weighted": 1,
       "out_weighted": 7,
-      "betweenness": 0.01802641802641803,
-      "pagerank": 0.01751788928603611,
+      "betweenness": 0.021129326047358836,
+      "pagerank": 0.01851372875380869,
       "instability": 0.875,
       "in_cycle": false,
-      "hotspot_score": 0.7294251794770468
+      "hotspot_score": 0.730524080575948
     },
     {
       "module": "robot_grasp.ui.dashboard.mixins",
@@ -516,7 +490,7 @@
       "in_weighted": 0,
       "out_weighted": 6,
       "betweenness": 0.0,
-      "pagerank": 0.00596432113429316,
+      "pagerank": 0.00630339129718715,
       "instability": 1.0,
       "in_cycle": false,
       "hotspot_score": 0.26666666666666666
@@ -529,10 +503,10 @@
       "in_weighted": 2,
       "out_weighted": 0,
       "betweenness": 0.0,
-      "pagerank": 0.00893650260171861,
+      "pagerank": 0.009444536531401967,
       "instability": 0.0,
       "in_cycle": false,
-      "hotspot_score": 0.02857142857142857
+      "hotspot_score": 0.03076923076923077
     },
     {
       "module": "robot_grasp.ui.dashboard.mixins.controls",
@@ -541,11 +515,11 @@
       "out_degree": 9,
       "in_weighted": 2,
       "out_weighted": 38,
-      "betweenness": 0.01414141414141414,
-      "pagerank": 0.00893650260171861,
+      "betweenness": 0.01657559198542805,
+      "pagerank": 0.009444536531401967,
       "instability": 0.8181818181818182,
       "in_cycle": false,
-      "hotspot_score": 0.7002236352858761
+      "hotspot_score": 0.7024214374836781
     },
     {
       "module": "robot_grasp.ui.dashboard.mixins.layout",
@@ -554,11 +528,11 @@
       "out_degree": 2,
       "in_weighted": 2,
       "out_weighted": 7,
-      "betweenness": 0.0018648018648018648,
-      "pagerank": 0.00893650260171861,
+      "betweenness": 0.002185792349726776,
+      "pagerank": 0.009444536531401967,
       "instability": 0.5,
       "in_cycle": false,
-      "hotspot_score": 0.1789402621352829
+      "hotspot_score": 0.1811380643330851
     },
     {
       "module": "robot_grasp.ui.dashboard.mixins.persistence",
@@ -567,11 +541,11 @@
       "out_degree": 3,
       "in_weighted": 2,
       "out_weighted": 3,
-      "betweenness": 0.0014374514374514372,
-      "pagerank": 0.00893650260171861,
+      "betweenness": 0.0016848816029143897,
+      "pagerank": 0.009444536531401967,
       "instability": 0.6,
       "in_cycle": false,
-      "hotspot_score": 0.2064483303694922
+      "hotspot_score": 0.2086461325672944
     },
     {
       "module": "robot_grasp.ui.dashboard.mixins.plotting",
@@ -581,10 +555,10 @@
       "in_weighted": 2,
       "out_weighted": 0,
       "betweenness": 0.0,
-      "pagerank": 0.00893650260171861,
+      "pagerank": 0.009444536531401967,
       "instability": 0.0,
       "in_cycle": false,
-      "hotspot_score": 0.02857142857142857
+      "hotspot_score": 0.03076923076923077
     },
     {
       "module": "robot_grasp.ui.dashboard.mixins.runtime",
@@ -593,11 +567,11 @@
       "out_degree": 5,
       "in_weighted": 2,
       "out_weighted": 13,
-      "betweenness": 0.0034965034965034965,
-      "pagerank": 0.00893650260171861,
+      "betweenness": 0.004098360655737705,
+      "pagerank": 0.009444536531401967,
       "instability": 0.7142857142857143,
       "in_cycle": false,
-      "hotspot_score": 0.32291378515444913
+      "hotspot_score": 0.3251115873522513
     },
     {
       "module": "robot_grasp.ui.runtime",
@@ -607,7 +581,7 @@
       "in_weighted": 0,
       "out_weighted": 0,
       "betweenness": 0.0,
-      "pagerank": 0.00596432113429316,
+      "pagerank": 0.00630339129718715,
       "instability": 0.0,
       "in_cycle": false,
       "hotspot_score": 0.0
@@ -619,11 +593,11 @@
       "out_degree": 4,
       "in_weighted": 2,
       "out_weighted": 11,
-      "betweenness": 0.011188811188811189,
-      "pagerank": 0.011034040455567875,
+      "betweenness": 0.013114754098360656,
+      "pagerank": 0.011661312298328636,
       "instability": 0.8,
       "in_cycle": false,
-      "hotspot_score": 0.474276493446618
+      "hotspot_score": 0.475375394545519
     },
     {
       "module": "robot_grasp.ui.runtime.physics",
@@ -632,11 +606,11 @@
       "out_degree": 1,
       "in_weighted": 2,
       "out_weighted": 1,
-      "betweenness": 0.011033411033411033,
-      "pagerank": 0.00766963968367834,
+      "betweenness": 0.012932604735883424,
+      "pagerank": 0.008105648586004335,
       "instability": 0.5,
       "in_cycle": false,
-      "hotspot_score": 0.3572087202792597
+      "hotspot_score": 0.3583076213781608
     },
     {
       "module": "robot_grasp.ui.runtime.physics.mixins",
@@ -646,7 +620,7 @@
       "in_weighted": 0,
       "out_weighted": 6,
       "betweenness": 0.0,
-      "pagerank": 0.00596432113429316,
+      "pagerank": 0.00630339129718715,
       "instability": 1.0,
       "in_cycle": false,
       "hotspot_score": 0.26666666666666666
@@ -658,11 +632,11 @@
       "out_degree": 2,
       "in_weighted": 2,
       "out_weighted": 6,
-      "betweenness": 0.0013053613053613054,
-      "pagerank": 0.008325204255888568,
+      "betweenness": 0.0015300546448087432,
+      "pagerank": 0.008798482424676433,
       "instability": 0.5,
       "in_cycle": false,
-      "hotspot_score": 0.16549627873279327
+      "hotspot_score": 0.16769408093059546
     },
     {
       "module": "robot_grasp.ui.runtime.physics.mixins.bootstrap",
@@ -671,11 +645,11 @@
       "out_degree": 5,
       "in_weighted": 2,
       "out_weighted": 12,
-      "betweenness": 0.007171717171717171,
-      "pagerank": 0.008325204255888568,
+      "betweenness": 0.008406193078324225,
+      "pagerank": 0.008798482424676433,
       "instability": 0.7142857142857143,
       "in_cycle": false,
-      "hotspot_score": 0.41123328722913793
+      "hotspot_score": 0.41343108942694007
     },
     {
       "module": "robot_grasp.ui.runtime.physics.mixins.control_lifecycle",
@@ -684,11 +658,11 @@
       "out_degree": 3,
       "in_weighted": 2,
       "out_weighted": 5,
-      "betweenness": 0.004335664335664336,
-      "pagerank": 0.008325204255888568,
+      "betweenness": 0.005081967213114755,
+      "pagerank": 0.008798482424676433,
       "instability": 0.6,
       "in_cycle": false,
-      "hotspot_score": 0.2760956332740565
+      "hotspot_score": 0.2782934354718587
     },
     {
       "module": "robot_grasp.ui.runtime.physics.mixins.env",
@@ -697,11 +671,11 @@
       "out_degree": 6,
       "in_weighted": 2,
       "out_weighted": 16,
-      "betweenness": 0.011095571095571096,
-      "pagerank": 0.008325204255888568,
+      "betweenness": 0.013005464480874317,
+      "pagerank": 0.008798482424676433,
       "instability": 0.75,
       "in_cycle": false,
-      "hotspot_score": 0.536877099387473
+      "hotspot_score": 0.5390749015852752
     },
     {
       "module": "robot_grasp.ui.runtime.physics.mixins.loop",
@@ -710,11 +684,11 @@
       "out_degree": 1,
       "in_weighted": 2,
       "out_weighted": 1,
-      "betweenness": 0.00013986013986013986,
-      "pagerank": 0.008325204255888568,
+      "betweenness": 0.0001639344262295082,
+      "pagerank": 0.008798482424676433,
       "instability": 0.3333333333333333,
       "in_cycle": false,
-      "hotspot_score": 0.09304353553316208
+      "hotspot_score": 0.0952413377309643
     },
     {
       "module": "robot_grasp.ui.runtime.physics.mixins.sensor",
@@ -723,11 +697,11 @@
       "out_degree": 2,
       "in_weighted": 2,
       "out_weighted": 11,
-      "betweenness": 0.0012043512043512041,
-      "pagerank": 0.008325204255888568,
+      "betweenness": 0.0014116575591985427,
+      "pagerank": 0.008798482424676433,
       "instability": 0.5,
       "in_cycle": false,
-      "hotspot_score": 0.16306889284067705
+      "hotspot_score": 0.16526669503847927
     },
     {
       "module": "robot_grasp.ui.runtime.physics.sensor_config",
@@ -736,11 +710,11 @@
       "out_degree": 4,
       "in_weighted": 2,
       "out_weighted": 8,
-      "betweenness": 0.002097902097902098,
-      "pagerank": 0.006848891062198029,
+      "betweenness": 0.0024590163934426227,
+      "pagerank": 0.007238245311311251,
       "instability": 0.8,
       "in_cycle": false,
-      "hotspot_score": 0.2558117631561615
+      "hotspot_score": 0.2569106642550626
     },
     {
       "module": "robot_grasp.ui.runtime.physics.thread",
@@ -749,11 +723,11 @@
       "out_degree": 7,
       "in_weighted": 1,
       "out_weighted": 7,
-      "betweenness": 0.018725718725718724,
-      "pagerank": 0.01248358454231751,
+      "betweenness": 0.021948998178506374,
+      "pagerank": 0.01319326054374665,
       "instability": 0.875,
       "in_cycle": false,
-      "hotspot_score": 0.7462301587301587
+      "hotspot_score": 0.74732905982906
     },
     {
       "module": "robot_grasp.ui.runtime.shared",
@@ -762,11 +736,11 @@
       "out_degree": 2,
       "in_weighted": 4,
       "out_weighted": 2,
-      "betweenness": 0.0010878010878010876,
-      "pagerank": 0.009374958233063523,
+      "betweenness": 0.001275045537340619,
+      "pagerank": 0.009907905874821519,
       "instability": 0.6666666666666666,
       "in_cycle": false,
-      "hotspot_score": 0.16264901534611076
+      "hotspot_score": 0.16374791644501185
     },
     {
       "module": "robot_grasp.ui.runtime.shared.camera",
@@ -776,10 +750,10 @@
       "in_weighted": 5,
       "out_weighted": 0,
       "betweenness": 0.0,
-      "pagerank": 0.0120019579153729,
+      "pagerank": 0.012684250295946622,
       "instability": 0.0,
       "in_cycle": false,
-      "hotspot_score": 0.04285714285714286
+      "hotspot_score": 0.046153846153846156
     },
     {
       "module": "robot_grasp.ui.runtime.shared.defaults",
@@ -788,11 +762,11 @@
       "out_degree": 2,
       "in_weighted": 21,
       "out_weighted": 2,
-      "betweenness": 0.008275058275058275,
-      "pagerank": 0.030923983846921462,
+      "betweenness": 0.009699453551912568,
+      "pagerank": 0.03268191282113374,
       "instability": 0.13333333333333333,
       "in_cycle": false,
-      "hotspot_score": 0.4534620957650003
+      "hotspot_score": 0.4677478100507146
     },
     {
       "module": "robot_grasp.ui.runtime.shared.state",
@@ -801,11 +775,11 @@
       "out_degree": 4,
       "in_weighted": 1,
       "out_weighted": 4,
-      "betweenness": 0.001320901320901321,
-      "pagerank": 0.009948724881680152,
+      "betweenness": 0.0015482695810564663,
+      "pagerank": 0.010514300043175908,
       "instability": 0.8,
       "in_cycle": false,
-      "hotspot_score": 0.23713956398603703
+      "hotspot_score": 0.23823846508493812
     },
     {
       "module": "run.architecture.analyze_codebase_graph",
@@ -815,49 +789,10 @@
       "in_weighted": 0,
       "out_weighted": 0,
       "betweenness": 0.0,
-      "pagerank": 0.00596432113429316,
+      "pagerank": 0.00630339129718715,
       "instability": 0.0,
       "in_cycle": false,
       "hotspot_score": 0.0
-    },
-    {
-      "module": "run.model_validation.compare_reg_method",
-      "path": "run/model_validation/compare_reg_method.py",
-      "in_degree": 0,
-      "out_degree": 3,
-      "in_weighted": 0,
-      "out_weighted": 7,
-      "betweenness": 0.0,
-      "pagerank": 0.00596432113429316,
-      "instability": 1.0,
-      "in_cycle": false,
-      "hotspot_score": 0.18333333333333335
-    },
-    {
-      "module": "run.model_validation.empirical_sensor_validation",
-      "path": "run/model_validation/empirical_sensor_validation.py",
-      "in_degree": 0,
-      "out_degree": 3,
-      "in_weighted": 0,
-      "out_weighted": 7,
-      "betweenness": 0.0,
-      "pagerank": 0.00596432113429316,
-      "instability": 1.0,
-      "in_cycle": false,
-      "hotspot_score": 0.18333333333333335
-    },
-    {
-      "module": "run.model_validation.ramp_sensor_validation",
-      "path": "run/model_validation/ramp_sensor_validation.py",
-      "in_degree": 0,
-      "out_degree": 3,
-      "in_weighted": 0,
-      "out_weighted": 7,
-      "betweenness": 0.0,
-      "pagerank": 0.00596432113429316,
-      "instability": 1.0,
-      "in_cycle": false,
-      "hotspot_score": 0.18333333333333335
     },
     {
       "module": "run.model_validation.train_a2_surrogate",
@@ -867,7 +802,7 @@
       "in_weighted": 0,
       "out_weighted": 4,
       "betweenness": 0.0,
-      "pagerank": 0.00596432113429316,
+      "pagerank": 0.00630339129718715,
       "instability": 1.0,
       "in_cycle": false,
       "hotspot_score": 0.15555555555555556
@@ -880,7 +815,7 @@
       "in_weighted": 0,
       "out_weighted": 2,
       "betweenness": 0.0,
-      "pagerank": 0.00596432113429316,
+      "pagerank": 0.00630339129718715,
       "instability": 1.0,
       "in_cycle": false,
       "hotspot_score": 0.12777777777777777
@@ -1136,30 +1071,6 @@
       "top_symbols": "infer_sensor_layout;profile_detection_report"
     },
     {
-      "source": "run.model_validation.compare_reg_method",
-      "target": "robot_grasp.config.paths",
-      "import_count": 3,
-      "call_count": 0,
-      "weight": 3,
-      "top_symbols": ""
-    },
-    {
-      "source": "run.model_validation.empirical_sensor_validation",
-      "target": "robot_grasp.config.paths",
-      "import_count": 3,
-      "call_count": 0,
-      "weight": 3,
-      "top_symbols": ""
-    },
-    {
-      "source": "run.model_validation.ramp_sensor_validation",
-      "target": "robot_grasp.config.paths",
-      "import_count": 3,
-      "call_count": 0,
-      "weight": 3,
-      "top_symbols": ""
-    },
-    {
       "source": "run.model_validation.train_a2_surrogate",
       "target": "robot_grasp.config.paths",
       "import_count": 3,
@@ -1174,14 +1085,6 @@
       "call_count": 1,
       "weight": 3,
       "top_symbols": "RobotBinding"
-    },
-    {
-      "source": "robot_grasp.plotting",
-      "target": "robot_grasp.plotting.sensor_validation",
-      "import_count": 3,
-      "call_count": 0,
-      "weight": 3,
-      "top_symbols": ""
     },
     {
       "source": "robot_grasp.robotics.control",
@@ -1230,54 +1133,6 @@
       "call_count": 2,
       "weight": 3,
       "top_symbols": "canonical_tip_body_type;default_processor_for_model"
-    },
-    {
-      "source": "run.model_validation.compare_reg_method",
-      "target": "robot_grasp.plotting.sensor_validation",
-      "import_count": 1,
-      "call_count": 1,
-      "weight": 2,
-      "top_symbols": "plot_regression_comparison"
-    },
-    {
-      "source": "run.model_validation.compare_reg_method",
-      "target": "robot_grasp.robotics.sensing.models",
-      "import_count": 1,
-      "call_count": 1,
-      "weight": 2,
-      "top_symbols": "IdealSensor"
-    },
-    {
-      "source": "run.model_validation.empirical_sensor_validation",
-      "target": "robot_grasp.plotting.sensor_validation",
-      "import_count": 1,
-      "call_count": 1,
-      "weight": 2,
-      "top_symbols": "plot_empirical_validation"
-    },
-    {
-      "source": "run.model_validation.empirical_sensor_validation",
-      "target": "robot_grasp.robotics.sensing.models",
-      "import_count": 1,
-      "call_count": 1,
-      "weight": 2,
-      "top_symbols": "IdealSensor"
-    },
-    {
-      "source": "run.model_validation.ramp_sensor_validation",
-      "target": "robot_grasp.plotting.sensor_validation",
-      "import_count": 1,
-      "call_count": 1,
-      "weight": 2,
-      "top_symbols": "plot_ramp_validation"
-    },
-    {
-      "source": "run.model_validation.ramp_sensor_validation",
-      "target": "robot_grasp.robotics.sensing.models",
-      "import_count": 1,
-      "call_count": 1,
-      "weight": 2,
-      "top_symbols": "IdealSensor"
     },
     {
       "source": "run.testing_ui.run_ui",
@@ -2101,27 +1956,7 @@
   "communities": [
     {
       "community_id": 1,
-      "size": 14,
-      "modules": [
-        "robot_grasp.config",
-        "robot_grasp.config.paths",
-        "robot_grasp.plotting",
-        "robot_grasp.plotting.sensor_validation",
-        "robot_grasp.robotics.sensing",
-        "robot_grasp.robotics.sensing.factory",
-        "robot_grasp.robotics.sensing.models",
-        "robot_grasp.simulator",
-        "robot_grasp.simulator.pinch_task",
-        "robot_grasp.ui.runtime.shared.state",
-        "run.model_validation.compare_reg_method",
-        "run.model_validation.empirical_sensor_validation",
-        "run.model_validation.ramp_sensor_validation",
-        "run.model_validation.train_a2_surrogate"
-      ]
-    },
-    {
-      "community_id": 2,
-      "size": 14,
+      "size": 10,
       "modules": [
         "robot_grasp.config.xml.builder",
         "robot_grasp.config.xml.tip_injection",
@@ -2129,18 +1964,14 @@
         "robot_grasp.robotics.sensing.defaults",
         "robot_grasp.robotics.sensing.presets",
         "robot_grasp.robotics.sensing.tip_xml_library",
-        "robot_grasp.ui.dashboard.manager",
-        "robot_grasp.ui.dashboard.mixins",
-        "robot_grasp.ui.dashboard.mixins.camera",
         "robot_grasp.ui.dashboard.mixins.controls",
-        "robot_grasp.ui.dashboard.mixins.persistence",
-        "robot_grasp.ui.dashboard.mixins.plotting",
         "robot_grasp.ui.runtime.physics.sensor_config",
-        "robot_grasp.ui.runtime.shared.defaults"
+        "robot_grasp.ui.runtime.shared.defaults",
+        "robot_grasp.ui.runtime.shared.state"
       ]
     },
     {
-      "community_id": 3,
+      "community_id": 2,
       "size": 8,
       "modules": [
         "robot_grasp.config.xml",
@@ -2154,7 +1985,7 @@
       ]
     },
     {
-      "community_id": 4,
+      "community_id": 3,
       "size": 8,
       "modules": [
         "robot_grasp.config.scenarios",
@@ -2168,7 +1999,7 @@
       ]
     },
     {
-      "community_id": 5,
+      "community_id": 4,
       "size": 6,
       "modules": [
         "robot_grasp.ui",
@@ -2180,7 +2011,29 @@
       ]
     },
     {
+      "community_id": 5,
+      "size": 5,
+      "modules": [
+        "robot_grasp.robotics.sensing",
+        "robot_grasp.robotics.sensing.factory",
+        "robot_grasp.robotics.sensing.models",
+        "robot_grasp.simulator",
+        "robot_grasp.simulator.pinch_task"
+      ]
+    },
+    {
       "community_id": 6,
+      "size": 5,
+      "modules": [
+        "robot_grasp.ui.dashboard.manager",
+        "robot_grasp.ui.dashboard.mixins",
+        "robot_grasp.ui.dashboard.mixins.camera",
+        "robot_grasp.ui.dashboard.mixins.persistence",
+        "robot_grasp.ui.dashboard.mixins.plotting"
+      ]
+    },
+    {
+      "community_id": 7,
       "size": 5,
       "modules": [
         "robot_grasp.robotics.sensing.utils",
@@ -2191,7 +2044,7 @@
       ]
     },
     {
-      "community_id": 7,
+      "community_id": 8,
       "size": 4,
       "modules": [
         "robot_grasp.robotics.robots",
@@ -2201,7 +2054,7 @@
       ]
     },
     {
-      "community_id": 8,
+      "community_id": 9,
       "size": 4,
       "modules": [
         "robot_grasp.robotics.control.force_intent",
@@ -2211,28 +2064,37 @@
       ]
     },
     {
-      "community_id": 9,
-      "size": 1,
-      "modules": [
-        "run.architecture.analyze_codebase_graph"
-      ]
-    },
-    {
       "community_id": 10,
-      "size": 1,
+      "size": 3,
       "modules": [
-        "robot_grasp"
+        "robot_grasp.config",
+        "robot_grasp.config.paths",
+        "run.model_validation.train_a2_surrogate"
       ]
     },
     {
       "community_id": 11,
       "size": 1,
       "modules": [
-        "robot_grasp.robotics"
+        "run.architecture.analyze_codebase_graph"
       ]
     },
     {
       "community_id": 12,
+      "size": 1,
+      "modules": [
+        "robot_grasp"
+      ]
+    },
+    {
+      "community_id": 13,
+      "size": 1,
+      "modules": [
+        "robot_grasp.robotics"
+      ]
+    },
+    {
+      "community_id": 14,
       "size": 1,
       "modules": [
         "robot_grasp.ui.runtime"
