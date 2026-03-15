@@ -58,11 +58,14 @@ def _resolve_surrogate_artifact_path(artifact_path: Any, data_dir) -> Path:
         return candidate
 
     repo_root = _repo_root_from_data_dir(data_dir)
+    # Prefer repository/data-root resolution before CWD to avoid accidentally
+    # loading an unrelated workspace artifact when tests provide an isolated
+    # temporary repo layout.
     probes = [
-        (Path.cwd() / candidate),
         (repo_root / candidate),
         (data_root / candidate),
         (data_root.parent / candidate),
+        (Path.cwd() / candidate),
     ]
     for probe in probes:
         if probe.exists():
