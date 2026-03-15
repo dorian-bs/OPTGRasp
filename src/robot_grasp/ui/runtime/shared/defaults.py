@@ -6,6 +6,7 @@ and update from a single location.
 
 import robot_grasp.robotics.control.defaults as control_defaults
 import robot_grasp.robotics.sensing.defaults as sensor_defaults
+import math
 
 # Generic runtime
 DEFAULT_MODE = "run"
@@ -62,6 +63,14 @@ DEFAULT_PID_KD_MAX = control_defaults.DEFAULT_PID_KD_MAX
 # MPC defaults and bounds
 DEFAULT_MPC_Q = control_defaults.DEFAULT_MPC_Q
 DEFAULT_MPC_R = control_defaults.DEFAULT_MPC_R
+MPC_Q_MIN = control_defaults.MPC_Q_MIN
+MPC_Q_MAX = control_defaults.MPC_Q_MAX
+MPC_Q_LOG10_MIN = math.log10(MPC_Q_MIN)
+MPC_Q_LOG10_MAX = math.log10(MPC_Q_MAX)
+MPC_R_MIN = control_defaults.MPC_R_MIN
+MPC_R_MAX = control_defaults.MPC_R_MAX
+MPC_R_LOG10_MIN = math.log10(MPC_R_MIN)
+MPC_R_LOG10_MAX = math.log10(MPC_R_MAX)
 DEFAULT_MPC_LF = control_defaults.DEFAULT_MPC_LF
 DEFAULT_MPC_LD = control_defaults.DEFAULT_MPC_LD
 DEFAULT_MPC_HORIZON = control_defaults.DEFAULT_MPC_HORIZON
@@ -128,6 +137,52 @@ DEFAULT_TORQUE_Y_MAX = 1.0
 DEFAULT_DIAG_AUTO_YLIM = True
 DEFAULT_DIAG_Y_MIN = -0.7
 DEFAULT_DIAG_Y_MAX = 0.7
+
+
+def mpc_r_to_log10(value):
+    """Convert a linear R value to clamped log10 slider space."""
+
+    try:
+        linear = float(value)
+    except (TypeError, ValueError):
+        linear = float(DEFAULT_MPC_R)
+    linear = max(float(MPC_R_MIN), min(float(MPC_R_MAX), linear))
+    return float(math.log10(linear))
+
+
+def mpc_r_from_log10(log10_value):
+    """Convert a log10 slider value to clamped linear R."""
+
+    try:
+        slider = float(log10_value)
+    except (TypeError, ValueError):
+        slider = float(mpc_r_to_log10(DEFAULT_MPC_R))
+    slider = max(float(MPC_R_LOG10_MIN), min(float(MPC_R_LOG10_MAX), slider))
+    linear = 10.0 ** slider
+    return float(max(float(MPC_R_MIN), min(float(MPC_R_MAX), linear)))
+
+
+def mpc_q_to_log10(value):
+    """Convert a linear Q value to clamped log10 slider space."""
+
+    try:
+        linear = float(value)
+    except (TypeError, ValueError):
+        linear = float(DEFAULT_MPC_Q)
+    linear = max(float(MPC_Q_MIN), min(float(MPC_Q_MAX), linear))
+    return float(math.log10(linear))
+
+
+def mpc_q_from_log10(log10_value):
+    """Convert a log10 slider value to clamped linear Q."""
+
+    try:
+        slider = float(log10_value)
+    except (TypeError, ValueError):
+        slider = float(mpc_q_to_log10(DEFAULT_MPC_Q))
+    slider = max(float(MPC_Q_LOG10_MIN), min(float(MPC_Q_LOG10_MAX), slider))
+    linear = 10.0 ** slider
+    return float(max(float(MPC_Q_MIN), min(float(MPC_Q_MAX), linear)))
 
 # Plot visibility defaults
 DEFAULT_SHOW_FORCE_PLOT = True

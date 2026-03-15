@@ -424,10 +424,26 @@ class UILayoutMixin:
                                     dpg.add_button(label="Reset", callback=self._reset_controller, width=compact_action_btn_w)
 
                                 with dpg.collapsing_header(label="MPC Params", default_open=False, tag="ui_mpc_group"):
-                                    dpg.add_slider_float(label="Tracking Cost (Q)", default_value=float(getattr(self.state, "mpc_q", ui_defaults.DEFAULT_MPC_Q)), min_value=1.0, max_value=1000.0,
-                                                         format="%.1f", callback=self._set_var, user_data="mpc_q", width=compact_slider_w, tag="ui_mpc_q")
-                                    dpg.add_slider_float(label="Slew Cost (R)", default_value=float(getattr(self.state, "mpc_r", ui_defaults.DEFAULT_MPC_R)), min_value=0.1, max_value=100.0,
-                                                         format="%.1f", callback=self._set_var, user_data="mpc_r", width=compact_slider_w, tag="ui_mpc_r")
+                                    dpg.add_slider_float(
+                                        label="Tracking Cost (Q, log10)",
+                                        default_value=ui_defaults.mpc_q_to_log10(float(getattr(self.state, "mpc_q", ui_defaults.DEFAULT_MPC_Q))),
+                                        min_value=ui_defaults.MPC_Q_LOG10_MIN,
+                                        max_value=ui_defaults.MPC_Q_LOG10_MAX,
+                                        format="%.2f",
+                                        callback=self._set_mpc_q_log_slider,
+                                        width=compact_slider_w,
+                                        tag="ui_mpc_q",
+                                    )
+                                    dpg.add_slider_float(
+                                        label="Slew Cost (R, log10)",
+                                        default_value=ui_defaults.mpc_r_to_log10(float(getattr(self.state, "mpc_r", ui_defaults.DEFAULT_MPC_R))),
+                                        min_value=ui_defaults.MPC_R_LOG10_MIN,
+                                        max_value=ui_defaults.MPC_R_LOG10_MAX,
+                                        format="%.2f",
+                                        callback=self._set_mpc_r_log_slider,
+                                        width=compact_slider_w,
+                                        tag="ui_mpc_r",
+                                    )
                                     dpg.add_slider_float(label="Observer L_f", default_value=float(getattr(self.state, "mpc_lf", ui_defaults.DEFAULT_MPC_LF)), min_value=ui_defaults.MPC_LF_MIN, max_value=ui_defaults.MPC_LF_MAX,
                                                          format="%.2f", callback=self._set_var, user_data="mpc_lf", width=compact_slider_w, tag="ui_mpc_lf")
                                     dpg.add_slider_float(label="Observer L_d", default_value=float(getattr(self.state, "mpc_ld", ui_defaults.DEFAULT_MPC_LD)), min_value=ui_defaults.MPC_LD_MIN, max_value=ui_defaults.MPC_LD_MAX,
@@ -539,6 +555,8 @@ class UILayoutMixin:
                             with dpg.tree_node(label="Debug", default_open=False):
                                 dpg.add_text("mode: -", tag="ui_dbg_mode")
                                 dpg.add_text("controller: -", tag="ui_dbg_ctrl")
+                                dpg.add_text("mpc N/Q/R state-active-solver: -", tag="ui_dbg_mpc")
+                                dpg.add_text("mpc Lf/Ld state-active: -", tag="ui_dbg_mpc_observer")
                                 dpg.add_text("scenario: -", tag="ui_dbg_scenario")
                                 dpg.add_text("target/filtered/rawAgg/rawPeak: -", tag="ui_dbg_force")
                                 dpg.add_text("tactile channels/force: -", tag="ui_dbg_force_lr")

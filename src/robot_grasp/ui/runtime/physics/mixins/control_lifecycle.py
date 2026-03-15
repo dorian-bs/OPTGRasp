@@ -99,4 +99,14 @@ class PhysicsThreadControlLifecycleMixin:
         if curr_ctrl != last_ctrl_type:
             self.init_controllers()
             return curr_ctrl
+
+        if curr_ctrl == "MPC" and hasattr(self, "ctrl") and self.ctrl is not None:
+            with self.state.lock:
+                requested_horizon = int(getattr(self.state, "mpc_horizon", ui_defaults.DEFAULT_MPC_HORIZON))
+            requested_horizon = int(np.clip(requested_horizon, ui_defaults.MPC_HORIZON_MIN, ui_defaults.MPC_HORIZON_MAX))
+            active_horizon = int(getattr(self.ctrl, "N", requested_horizon))
+            if active_horizon != requested_horizon:
+                self.init_controllers()
+                return curr_ctrl
+
         return last_ctrl_type

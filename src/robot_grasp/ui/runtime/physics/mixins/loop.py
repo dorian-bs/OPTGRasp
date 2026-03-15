@@ -231,6 +231,49 @@ class PhysicsThreadLoopMixin:
                     torque_val = float(val) * float(self.sensor_force_signs.get(channel, 1.0))
                 self.state.torque_data[channel].append(float(torque_val))
 
+            mpc_h_state = int(getattr(self.state, "mpc_horizon", ui_defaults.DEFAULT_MPC_HORIZON))
+            mpc_q_state = float(getattr(self.state, "mpc_q", ui_defaults.DEFAULT_MPC_Q))
+            mpc_r_state = float(getattr(self.state, "mpc_r", ui_defaults.DEFAULT_MPC_R))
+            mpc_lf_state = float(getattr(self.state, "mpc_lf", ui_defaults.DEFAULT_MPC_LF))
+            mpc_ld_state = float(getattr(self.state, "mpc_ld", ui_defaults.DEFAULT_MPC_LD))
+
+            mpc_h_active = None
+            mpc_q_active = None
+            mpc_r_active = None
+            mpc_lf_active = None
+            mpc_ld_active = None
+            mpc_q_solver = None
+            mpc_r_solver = None
+            if str(ctrl_type) == "MPC":
+                try:
+                    mpc_h_active = int(getattr(self.ctrl, "N", mpc_h_state))
+                except (TypeError, ValueError):
+                    mpc_h_active = None
+                try:
+                    mpc_q_active = float(getattr(self.ctrl, "Q", mpc_q_state))
+                except (TypeError, ValueError):
+                    mpc_q_active = None
+                try:
+                    mpc_r_active = float(getattr(self.ctrl, "R", mpc_r_state))
+                except (TypeError, ValueError):
+                    mpc_r_active = None
+                try:
+                    mpc_lf_active = float(getattr(self.ctrl, "L_f", mpc_lf_state))
+                except (TypeError, ValueError):
+                    mpc_lf_active = None
+                try:
+                    mpc_ld_active = float(getattr(self.ctrl, "L_d", mpc_ld_state))
+                except (TypeError, ValueError):
+                    mpc_ld_active = None
+                try:
+                    mpc_q_solver = float(self.ctrl.opti.value(self.ctrl.q_p))
+                except (AttributeError, RuntimeError, TypeError, ValueError):
+                    mpc_q_solver = None
+                try:
+                    mpc_r_solver = float(self.ctrl.opti.value(self.ctrl.r_p))
+                except (AttributeError, RuntimeError, TypeError, ValueError):
+                    mpc_r_solver = None
+
             self.state.debug_info = {
                 "mode": str(control_mode),
                 "force_command_mode": str(force_command_mode),
@@ -278,6 +321,18 @@ class PhysicsThreadLoopMixin:
                 "control_plugin_id": str(self.plugin_info.get("plugin_id") or "generic"),
                 "control_plugin_generic": bool(self.plugin_info.get("plugin_is_generic", True)),
                 "control_plugin_profile_match": bool(self.plugin_info.get("plugin_profile_match", False)),
+                "mpc_horizon_state": int(mpc_h_state),
+                "mpc_horizon_active": mpc_h_active,
+                "mpc_q_state": float(mpc_q_state),
+                "mpc_r_state": float(mpc_r_state),
+                "mpc_q_active": mpc_q_active,
+                "mpc_r_active": mpc_r_active,
+                "mpc_q_solver": mpc_q_solver,
+                "mpc_r_solver": mpc_r_solver,
+                "mpc_lf_state": float(mpc_lf_state),
+                "mpc_ld_state": float(mpc_ld_state),
+                "mpc_lf_active": mpc_lf_active,
+                "mpc_ld_active": mpc_ld_active,
             }
 
             self.state.plot_data["ctrl_error"].append(self.ctrl.last_error)

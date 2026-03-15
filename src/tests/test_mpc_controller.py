@@ -2,6 +2,7 @@
 
 import unittest
 
+from robot_grasp.robotics.control import defaults as control_defaults
 from robot_grasp.robotics.control.mpc import RobustGraspMPC, ContactMode
 from robot_grasp.robotics.control.force_intent import ForceControlPhase
 
@@ -138,6 +139,63 @@ class TestMPCDiagnostics(unittest.TestCase):
         self.assertIsInstance(mpc.last_i, float)
         self.assertIsInstance(mpc.last_d, float)
         self.assertIsInstance(mpc.last_total, float)
+
+
+class TestMPCDynamicWeights(unittest.TestCase):
+    """Runtime MPC weights should propagate into the solver each update."""
+
+    def test_runtime_qr_values_are_applied_to_solver_parameters(self):
+        mpc = RobustGraspMPC(output_limit=0.5, horizon=4)
+        mpc.Q = 250.0
+        mpc.R = 3.5
+
+        mpc.update(current_force=0.3, dt=0.02, target_force=1.0)
+
+        expected_q = mpc._normalized_log_weight(
+            250.0,
+            control_defaults.MPC_Q_MIN,
+            control_defaults.MPC_Q_MAX,
+            weight_min=0.1,
+            weight_max=30.0,
+        )
+        expected_r = mpc._normalized_log_weight(
+            3.5,
+            control_defaults.MPC_R_MIN,
+            control_defaults.MPC_R_MAX,
+            weight_min=0.02,
+            weight_max=120.0,
+        )
+
+        self.assertAlmostEqual(float(mpc.opti.value(mpc.q_p)), expected_q, places=6)
+        self.assertAlmostEqual(float(mpc.opti.value(mpc.r_p)), expected_r, places=6)
+
+    def test_runtime_qr_changes_are_reflected_on_next_update(self):
+        mpc = RobustGraspMPC(output_limit=0.5, horizon=4)
+        mpc.Q = 100.0
+        mpc.R = 1.0
+        mpc.update(current_force=0.3, dt=0.02, target_force=1.0)
+
+        mpc.Q = 600.0
+        mpc.R = 20.0
+        mpc.update(current_force=0.3, dt=0.02, target_force=1.0)
+
+        expected_q = mpc._normalized_log_weight(
+            600.0,
+            control_defaults.MPC_Q_MIN,
+            control_defaults.MPC_Q_MAX,
+            weight_min=0.1,
+            weight_max=30.0,
+        )
+        expected_r = mpc._normalized_log_weight(
+            20.0,
+            control_defaults.MPC_R_MIN,
+            control_defaults.MPC_R_MAX,
+            weight_min=0.02,
+            weight_max=120.0,
+        )
+
+        self.assertAlmostEqual(float(mpc.opti.value(mpc.q_p)), expected_q, places=6)
+        self.assertAlmostEqual(float(mpc.opti.value(mpc.r_p)), expected_r, places=6)
 
 
 class TestMPCSoftContactDetection(unittest.TestCase):

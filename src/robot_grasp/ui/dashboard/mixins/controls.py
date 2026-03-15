@@ -64,6 +64,19 @@ class UIControlsMixin:
         if field == "mpc_ld":
             return self._clamp_float(app_data, ui_defaults.MPC_LD_MIN, ui_defaults.MPC_LD_MAX, ui_defaults.DEFAULT_MPC_LD)
 
+        if field == "mpc_q":
+            return self._clamp_float(app_data, ui_defaults.MPC_Q_MIN, ui_defaults.MPC_Q_MAX, ui_defaults.DEFAULT_MPC_Q)
+
+        if field == "mpc_r":
+            return self._clamp_float(app_data, ui_defaults.MPC_R_MIN, ui_defaults.MPC_R_MAX, ui_defaults.DEFAULT_MPC_R)
+
+        if field == "mpc_horizon":
+            try:
+                parsed = int(app_data)
+            except (TypeError, ValueError):
+                parsed = int(ui_defaults.DEFAULT_MPC_HORIZON)
+            return int(np.clip(parsed, ui_defaults.MPC_HORIZON_MIN, ui_defaults.MPC_HORIZON_MAX))
+
         if field == "plot_auto_pad_ratio":
             return self._clamp_float(
                 app_data,
@@ -752,6 +765,34 @@ class UIControlsMixin:
 
         self._apply_var_side_effects(field, app_data)
 
+    def _set_mpc_q_log_slider(self, sender, app_data, user_data=None):
+        log10_q = self._clamp_float(
+            app_data,
+            ui_defaults.MPC_Q_LOG10_MIN,
+            ui_defaults.MPC_Q_LOG10_MAX,
+            ui_defaults.mpc_q_to_log10(ui_defaults.DEFAULT_MPC_Q),
+        )
+        linear_q = ui_defaults.mpc_q_from_log10(log10_q)
+
+        with self.state.lock:
+            self.state.mpc_q = float(linear_q)
+
+        self._set_ui_value_if_exists("ui_mpc_q", float(log10_q))
+
+    def _set_mpc_r_log_slider(self, sender, app_data, user_data=None):
+        log10_r = self._clamp_float(
+            app_data,
+            ui_defaults.MPC_R_LOG10_MIN,
+            ui_defaults.MPC_R_LOG10_MAX,
+            ui_defaults.mpc_r_to_log10(ui_defaults.DEFAULT_MPC_R),
+        )
+        linear_r = ui_defaults.mpc_r_from_log10(log10_r)
+
+        with self.state.lock:
+            self.state.mpc_r = float(linear_r)
+
+        self._set_ui_value_if_exists("ui_mpc_r", float(log10_r))
+
     def _toggle_mode(self, sender, app_data):
         with self.state.lock:
             self.state.mode = "run" if self.state.mode == "pause" else "pause"
@@ -932,8 +973,8 @@ class UIControlsMixin:
                 "ui_pid_kp": self.state.pid_kp,
                 "ui_pid_ki": self.state.pid_ki,
                 "ui_pid_kd": self.state.pid_kd,
-                "ui_mpc_q": self.state.mpc_q,
-                "ui_mpc_r": self.state.mpc_r,
+                "ui_mpc_q": ui_defaults.mpc_q_to_log10(self.state.mpc_q),
+                "ui_mpc_r": ui_defaults.mpc_r_to_log10(self.state.mpc_r),
                 "ui_mpc_lf": self.state.mpc_lf,
                 "ui_mpc_ld": self.state.mpc_ld,
                 "ui_mpc_ld_exact": self.state.mpc_ld,

@@ -677,6 +677,18 @@ class SharedState:
             self.mpc_ld = max(ui_defaults.MPC_LD_MIN, min(ui_defaults.MPC_LD_MAX, self.mpc_ld))
 
             try:
+                self.mpc_q = float(self.mpc_q)
+            except (TypeError, ValueError):
+                self.mpc_q = ui_defaults.DEFAULT_MPC_Q
+            self.mpc_q = max(ui_defaults.MPC_Q_MIN, min(ui_defaults.MPC_Q_MAX, self.mpc_q))
+
+            try:
+                self.mpc_r = float(self.mpc_r)
+            except (TypeError, ValueError):
+                self.mpc_r = ui_defaults.DEFAULT_MPC_R
+            self.mpc_r = max(ui_defaults.MPC_R_MIN, min(ui_defaults.MPC_R_MAX, self.mpc_r))
+
+            try:
                 self.mpc_horizon = int(self.mpc_horizon)
             except (TypeError, ValueError):
                 self.mpc_horizon = ui_defaults.DEFAULT_MPC_HORIZON

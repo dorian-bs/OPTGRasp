@@ -2,12 +2,12 @@
   "schema_version": 1,
   "sensor_model_overrides": {
     "tactile_left_tip": {
-      "model": "A2",
+      "model": "P1",
       "channel": 0,
       "tip_body": "basic_soft"
     },
     "tactile_right_tip": {
-      "model": "A2",
+      "model": "P1",
       "channel": 0,
       "tip_body": "basic_soft"
     }

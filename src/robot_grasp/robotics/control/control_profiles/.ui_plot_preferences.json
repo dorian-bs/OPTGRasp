@@ -19,7 +19,7 @@
     "s_tot": true,
     "s_i": true,
     "s_d": true,
-    "s_force_ideal": false,
+    "s_force_ideal": true,
     "s_p": true,
     "s_adc_dyn_tactile_left_tip": true,
     "s_adc_dyn_tactile_right_tip": true,

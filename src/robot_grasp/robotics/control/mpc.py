@@ -68,8 +68,8 @@ class RobustGraspMPC:
         self.k0 = control_defaults.DEFAULT_MPC_K0
         self.k1 = control_defaults.DEFAULT_MPC_K1
 
-        self.Q = 1.0
-        self.R = 1.0
+        self.Q = control_defaults.DEFAULT_MPC_Q
+        self.R = control_defaults.DEFAULT_MPC_R
 
         self.L_f = control_defaults.DEFAULT_MPC_LF
         self.L_d = control_defaults.DEFAULT_MPC_LD
@@ -122,6 +122,10 @@ class RobustGraspMPC:
         self.u_curr_p = self.opti.parameter()
         self.max_du_p = self.opti.parameter()
         self.min_f_p = self.opti.parameter(self.N)
+        self.q_p = self.opti.parameter()
+        self.r_p = self.opti.parameter()
+        self.force_err_scale_p = self.opti.parameter()
+        self.du_err_scale_p = self.opti.parameter()
 
         cost = 0.0
         self.opti.subject_to(self.F_pred[0] == self.f_curr_p)
@@ -136,7 +140,10 @@ class RobustGraspMPC:
             stiffness_ref = self.k0 + self.k1 * self.f_ref_p[k]
             d_u_s = -self.d_est_p / ca.fmax(stiffness_ref, 1.0)
 
-            cost += self.Q * (self.F_pred[k + 1] - self.f_ref_p[k]) ** 2 + self.R * (self.dU[k] - d_u_s) ** 2
+            # Keep tracking and slew terms dimensionless so Q/R tuning stays meaningful.
+            force_err_norm = (self.F_pred[k + 1] - self.f_ref_p[k]) / self.force_err_scale_p
+            du_err_norm = (self.dU[k] - d_u_s) / self.du_err_scale_p
+            cost += self.q_p * (force_err_norm ** 2) + self.r_p * (du_err_norm ** 2)
 
             self.opti.subject_to(self.dU[k] >= -self.max_du_p)
             self.opti.subject_to(self.dU[k] <= self.max_du_p)
@@ -266,6 +273,26 @@ class RobustGraspMPC:
         d_next = float(self.d_est) + (float(self.L_d) * meas_error)
         self.d_est = float(np.clip(d_next, -disturbance_limit, disturbance_limit))
 
+    @staticmethod
+    def _normalized_log_weight(raw_value: float, raw_min: float, raw_max: float, *, weight_min: float, weight_max: float) -> float:
+        """Map a raw positive tuning value into a bounded log-domain effective weight."""
+
+        raw_lo = float(max(1e-9, raw_min))
+        raw_hi = float(max(raw_lo * 1.0001, raw_max))
+        raw = float(np.clip(raw_value, raw_lo, raw_hi))
+
+        raw_lo_log = float(np.log10(raw_lo))
+        raw_hi_log = float(np.log10(raw_hi))
+        raw_log = float(np.log10(raw))
+        alpha = float((raw_log - raw_lo_log) / max(1e-9, (raw_hi_log - raw_lo_log)))
+        alpha = float(np.clip(alpha, 0.0, 1.0))
+
+        eff_lo = float(max(1e-6, weight_min))
+        eff_hi = float(max(eff_lo * 1.0001, weight_max))
+        eff_lo_log = float(np.log10(eff_lo))
+        eff_hi_log = float(np.log10(eff_hi))
+        return float(10.0 ** (eff_lo_log + alpha * (eff_hi_log - eff_lo_log)))
+
     def update(
         self,
         current_force: float,
@@ -325,6 +352,52 @@ class RobustGraspMPC:
         self.opti.set_value(self.u_curr_p, float(self.last_output))
         self.opti.set_value(self.max_du_p, max_du)
         self.opti.set_value(self.min_f_p, f_req_horizon)
+
+        force_context = float(
+            np.max(
+                np.abs(
+                    np.concatenate(
+                        [
+                            np.asarray(f_ref_horizon, dtype=np.float64),
+                            np.asarray([current_force, self.F_est, base_f_req], dtype=np.float64),
+                        ]
+                    )
+                )
+            )
+        )
+        force_err_scale = float(max(0.05, force_context))
+        du_err_scale = float(max(1e-4, max_du))
+        self.opti.set_value(self.force_err_scale_p, force_err_scale)
+        self.opti.set_value(self.du_err_scale_p, du_err_scale)
+
+        try:
+            q_val = float(self.Q)
+        except (TypeError, ValueError):
+            q_val = float(control_defaults.DEFAULT_MPC_Q)
+        q_val = float(max(control_defaults.MPC_Q_MIN, min(control_defaults.MPC_Q_MAX, q_val)))
+        try:
+            r_val = float(self.R)
+        except (TypeError, ValueError):
+            r_val = float(control_defaults.DEFAULT_MPC_R)
+        r_val = float(max(control_defaults.MPC_R_MIN, min(control_defaults.MPC_R_MAX, r_val)))
+
+        q_solver = self._normalized_log_weight(
+            q_val,
+            control_defaults.MPC_Q_MIN,
+            control_defaults.MPC_Q_MAX,
+            weight_min=0.1,
+            weight_max=30.0,
+        )
+        r_solver = self._normalized_log_weight(
+            r_val,
+            control_defaults.MPC_R_MIN,
+            control_defaults.MPC_R_MAX,
+            weight_min=0.02,
+            weight_max=120.0,
+        )
+
+        self.opti.set_value(self.q_p, q_solver)
+        self.opti.set_value(self.r_p, r_solver)
 
         try:
             prev_du = self.opti.debug.value(self.dU)

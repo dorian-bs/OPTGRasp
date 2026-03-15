@@ -492,6 +492,14 @@ class UIPlottingMixin:
 
     @staticmethod
     def _update_debug_panel(debug_info):
+        def _fmt_or_dash(value, fmt):
+            if value is None:
+                return "-"
+            try:
+                return format(float(value), fmt)
+            except (TypeError, ValueError):
+                return "-"
+
         mode_val = debug_info.get("mode", "-")
         ctrl_val = debug_info.get("controller", "-")
         scen_val = debug_info.get("scenario_id", "-")
@@ -514,9 +522,52 @@ class UIPlottingMixin:
         plugin_id = str(debug_info.get("control_plugin_id", "generic"))
         plugin_generic = bool(debug_info.get("control_plugin_generic", True))
         plugin_profile_match = bool(debug_info.get("control_plugin_profile_match", False))
+        mpc_h_state = debug_info.get("mpc_horizon_state", None)
+        mpc_h_active = debug_info.get("mpc_horizon_active", None)
+        mpc_q_state = debug_info.get("mpc_q_state", None)
+        mpc_q_active = debug_info.get("mpc_q_active", None)
+        mpc_q_solver = debug_info.get("mpc_q_solver", None)
+        mpc_r_state = debug_info.get("mpc_r_state", None)
+        mpc_r_active = debug_info.get("mpc_r_active", None)
+        mpc_r_solver = debug_info.get("mpc_r_solver", None)
+        mpc_lf_state = debug_info.get("mpc_lf_state", None)
+        mpc_lf_active = debug_info.get("mpc_lf_active", None)
+        mpc_ld_state = debug_info.get("mpc_ld_state", None)
+        mpc_ld_active = debug_info.get("mpc_ld_active", None)
 
         dpg.set_value("ui_dbg_mode", f"mode: {mode_val}")
         dpg.set_value("ui_dbg_ctrl", f"controller: {ctrl_val}")
+        if str(ctrl_val) == "MPC":
+            h_state_txt = "-"
+            h_active_txt = "-"
+            try:
+                h_state_txt = str(int(mpc_h_state))
+            except (TypeError, ValueError):
+                pass
+            try:
+                h_active_txt = str(int(mpc_h_active))
+            except (TypeError, ValueError):
+                pass
+            dpg.set_value(
+                "ui_dbg_mpc",
+                (
+                    "mpc N/Q/R state-active-solver: "
+                    f"N {h_state_txt}/{h_active_txt} | "
+                    f"Q {_fmt_or_dash(mpc_q_state, '.4g')}/{_fmt_or_dash(mpc_q_active, '.4g')}/{_fmt_or_dash(mpc_q_solver, '.4g')} | "
+                    f"R {_fmt_or_dash(mpc_r_state, '.6g')}/{_fmt_or_dash(mpc_r_active, '.6g')}/{_fmt_or_dash(mpc_r_solver, '.6g')}"
+                ),
+            )
+            dpg.set_value(
+                "ui_dbg_mpc_observer",
+                (
+                    "mpc Lf/Ld state-active: "
+                    f"Lf {_fmt_or_dash(mpc_lf_state, '.3f')}/{_fmt_or_dash(mpc_lf_active, '.3f')} | "
+                    f"Ld {_fmt_or_dash(mpc_ld_state, '.4f')}/{_fmt_or_dash(mpc_ld_active, '.4f')}"
+                ),
+            )
+        else:
+            dpg.set_value("ui_dbg_mpc", "mpc N/Q/R state-active-solver: -")
+            dpg.set_value("ui_dbg_mpc_observer", "mpc Lf/Ld state-active: -")
         dpg.set_value("ui_dbg_scenario", f"scenario: {scen_val}")
         dpg.set_value(
             "ui_dbg_force",
