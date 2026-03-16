@@ -100,7 +100,13 @@ Next steps:
 
 ```bash
 # Baseline safety
+# macOS/Linux
 bash src/scripts/check_sanity.sh
+
+# Windows PowerShell
+powershell -ExecutionPolicy Bypass -File src/scripts/check_sanity.ps1
+
+# Direct pytest
 python -m pytest src/tests -q
 
 # Runtime/UI-sensitive changes

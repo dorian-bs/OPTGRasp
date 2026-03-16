@@ -4,14 +4,14 @@
     "tactile_left_tip": {
       "model": "P1",
       "channel": 0,
-      "tip_body": "flexcomp",
-      "tip_material_profile": "soft_biomimetic"
+      "tip_body": "basic_soft",
+      "tip_contact_profile": "balanced"
     },
     "tactile_right_tip": {
       "model": "P1",
       "channel": 0,
-      "tip_body": "flexcomp",
-      "tip_material_profile": "soft_biomimetic"
+      "tip_body": "basic_soft",
+      "tip_contact_profile": "balanced"
     }
   },
   "sensor_sync_all_tips": true

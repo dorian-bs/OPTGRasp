@@ -9,10 +9,32 @@ OPT is a MuJoCo-based platform for tactile sensing, force/position grasp control
 If you want to run the simulator now:
 
 ```bash
+# from repository root (one-command setup)
+
+# Windows (PowerShell)
+powershell -ExecutionPolicy Bypass -File src/scripts/bootstrap.ps1
+
+# macOS/Linux
+bash src/scripts/bootstrap.sh
+```
+
+Manual setup (fallback):
+
+```bash
 python -m venv .venv
+
+# Windows (PowerShell)
+.\.venv\Scripts\Activate.ps1
+
+# macOS/Linux
 source .venv/bin/activate
-pip install -r requirements.txt
-pip install -e .
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
+```
+
+Run UI:
+
+```bash
 python run/testing_ui/run_ui.py
 ```
 
@@ -59,8 +81,13 @@ python run/testing_ui/run_ui.py
 # Model validation / surrogate training
 python run/model_validation/train_a2_surrogate.py
 
-# Sanity and tests
+# Sanity and tests (macOS/Linux)
 bash src/scripts/check_sanity.sh
+
+# Sanity and tests (Windows PowerShell)
+powershell -ExecutionPolicy Bypass -File src/scripts/check_sanity.ps1
+
+# Direct pytest
 python -m pytest src/tests -q
 
 # Architecture graph + coupling report
