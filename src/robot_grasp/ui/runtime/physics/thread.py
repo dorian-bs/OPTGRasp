@@ -148,7 +148,8 @@ class PhysicsThread(
         self._sync_target_force_from_scenario()
 
     def _control_snapshot(self, control_cfg):
-        target = float(control_cfg.get("target_force", 0.0))
+        with self.state.lock:
+            target = float(getattr(self.state, "target_force", control_cfg.get("target_force", 0.0)))
         control_mode = str(control_cfg.get("control_mode", ui_defaults.DEFAULT_CONTROL_MODE) or ui_defaults.DEFAULT_CONTROL_MODE)
         xml_control_values = dict(control_cfg.get("xml_control_values", {}) or {})
         controller_override_active = control_mode in ui_defaults.CONTROL_MODES
