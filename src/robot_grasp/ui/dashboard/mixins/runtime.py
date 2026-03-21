@@ -631,6 +631,8 @@ class UIRuntimeMixin:
                     self._sync_plot_curve_visibility()
                     self._last_plotted_t = float(last_t)
 
+                self._update_optimization_plot_series()
+                self._sync_optimization_runtime_feedback()
                 self._poll_camera_orbit()
                 self._apply_responsive_layout()
 

@@ -10,6 +10,7 @@ class UIPlottingMixin:
         "torque": "plot_torque",
         "diag": "plot_diag",
         "force_location": "plot_force_location",
+        "optimization": "plot_optimization",
     }
 
     _PLOT_CURVE_SPECS = {
@@ -29,6 +30,10 @@ class UIPlottingMixin:
             ("s_i", "I / d_est"),
             ("s_d", "D Component"),
         ],
+        "optimization": [
+            ("s_opt_best", "Best Fitness"),
+            ("s_opt_avg", "Mean Fitness"),
+        ],
     }
 
     _PLOT_SECTION_VISIBILITY = (
@@ -36,6 +41,7 @@ class UIPlottingMixin:
         ("ui_curve_section_adc", "show_adc_plot"),
         ("ui_curve_section_torque", "show_torque_plot"),
         ("ui_curve_section_diag", "show_diag_plot"),
+        ("ui_curve_section_optimization", "show_optimization_plot"),
     )
 
     _ADC_DYNAMIC_GROUP_TAG = "ui_curve_group_adc_dynamic"
@@ -281,6 +287,7 @@ class UIPlottingMixin:
             "show_adc_plot": "adc",
             "show_torque_plot": "torque",
             "show_diag_plot": "diag",
+            "show_optimization_plot": "optimization",
         }
         for section_tag, state_attr in self._PLOT_SECTION_VISIBILITY:
             visible = key_by_state_attr.get(state_attr) in active_plot_keys
@@ -514,6 +521,7 @@ class UIPlottingMixin:
             "plot_torque": "torque" in active_plot_keys,
             "plot_diag": "diag" in active_plot_keys,
             "plot_force_location": "force_location" in active_plot_keys,
+            "plot_optimization": "optimization" in active_plot_keys,
         }
         for tag, visible in plot_map.items():
             if dpg.does_item_exist(tag):
@@ -525,7 +533,7 @@ class UIPlottingMixin:
 
     def _sync_plot_legend_visibility(self):
         show_legends = bool(getattr(self.state, "plot_show_legends", True))
-        for legend_tag in ("legend_force", "legend_adc", "legend_torque", "legend_diag", "legend_force_location"):
+        for legend_tag in ("legend_force", "legend_adc", "legend_torque", "legend_diag", "legend_force_location", "legend_optimization"):
             if dpg.does_item_exist(legend_tag):
                 dpg.configure_item(legend_tag, show=show_legends)
 
@@ -697,6 +705,8 @@ class UIPlottingMixin:
             "s_prev_d",
             "s_prev_adc_mean",
             "s_prev_torque_mean",
+            "s_opt_best",
+            "s_opt_avg",
         ):
             if dpg.does_item_exist(tag):
                 dpg.set_value(tag, empty_xy)

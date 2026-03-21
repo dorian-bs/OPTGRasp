@@ -52,7 +52,11 @@ class PhysicsThreadBootstrapMixin:
             sensor_saturation_limits_enabled=sensor_saturation_limits_enabled,
         )
         self._refresh_sensor_signs(xml_rel_path)
-        self._init_renderer(render_w, render_h)
+        if bool(getattr(self.state, "headless_no_render", False)):
+            self.renderer = None
+            self.free_camera = None
+        else:
+            self._init_renderer(render_w, render_h)
         self._post_env_reset_updates(xml_rel_path, scenario_id)
         self._apply_default_camera_if_needed(xml_rel_path, preserve_camera_on_reset)
 

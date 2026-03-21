@@ -1,0 +1,1261 @@
+import random
+import threading
+import time
+import json
+import subprocess
+import sys
+from datetime import datetime
+from pathlib import Path
+
+import dearpygui.dearpygui as dpg
+import numpy as np
+
+from robot_grasp.config.scenarios import (
+    list_scenario_labels,
+    scenario_id_to_label,
+    scenario_label_to_id,
+)
+import robot_grasp.ui.runtime.shared.defaults as ui_defaults
+
+
+class UIOptimizationMixin:
+    def _request_worker_reset(self):
+        """Reset runtime buffers from worker thread without touching DearPyGui APIs."""
+        with self.state.lock:
+            for deque_buf in self.state.plot_data.values():
+                deque_buf.clear()
+            for deque_buf in getattr(self.state, "torque_data", {}).values():
+                deque_buf.clear()
+            for deque_buf in getattr(self.state, "tactile_data", {}).values():
+                deque_buf.clear()
+            self.state.debug_info = {}
+            self.state.mode = "run"
+            self.state.preserve_camera_on_reset = True
+            self.state.reset_flag = True
+
+    def _set_optimization_param(self, sender, app_data, user_data):
+        field = str(user_data or "").strip()
+        if not field:
+            return
+
+        if field in {
+            "optimization_sensor_groups_text",
+            "optimization_sensor_families_text",
+            "optimization_scenarios_text",
+            "optimization_result_name",
+            "optimization_controller_types_text",
+            "optimization_control_modes_text",
+            "optimization_force_command_modes_text",
+            "optimization_controller_genes_text",
+        }:
+            setattr(self, field, str(app_data or "").strip())
+            return
+
+        if field in {"optimization_coevolve_controller", "optimization_use_current_values_for_fixed"}:
+            if field == "optimization_coevolve_controller":
+                self.optimization_coevolve_controller = bool(app_data)
+            elif field == "optimization_use_current_values_for_fixed":
+                self.optimization_use_current_values_for_fixed = bool(app_data)
+            return
+
+        if field in {
+            "optimization_pop_size",
+            "optimization_generations",
+            "optimization_elite_count",
+            "optimization_mpc_horizon_min",
+            "optimization_mpc_horizon_max",
+        }:
+            try:
+                value = int(app_data)
+            except (TypeError, ValueError):
+                value = int(getattr(self, field, 0))
+
+            if field == "optimization_pop_size":
+                value = int(np.clip(value, ui_defaults.OPTIMIZATION_POPULATION_SIZE_MIN, ui_defaults.OPTIMIZATION_POPULATION_SIZE_MAX))
+            elif field == "optimization_generations":
+                value = int(np.clip(value, ui_defaults.OPTIMIZATION_GENERATIONS_MIN, ui_defaults.OPTIMIZATION_GENERATIONS_MAX))
+            elif field == "optimization_mpc_horizon_min":
+                value = int(np.clip(value, ui_defaults.MPC_HORIZON_MIN, ui_defaults.MPC_HORIZON_MAX))
+            elif field == "optimization_mpc_horizon_max":
+                value = int(np.clip(value, ui_defaults.MPC_HORIZON_MIN, ui_defaults.MPC_HORIZON_MAX))
+            else:
+                pop_size = int(getattr(self, "optimization_pop_size", ui_defaults.DEFAULT_OPTIMIZATION_POPULATION_SIZE))
+                value = int(np.clip(value, ui_defaults.OPTIMIZATION_ELITE_COUNT_MIN, max(ui_defaults.OPTIMIZATION_ELITE_COUNT_MIN, pop_size)))
+
+            setattr(self, field, value)
+            return
+
+        try:
+            value = float(app_data)
+        except (TypeError, ValueError):
+            value = float(getattr(self, field, 0.0))
+
+        bounds = {
+            "optimization_eval_duration_s": (ui_defaults.OPTIMIZATION_EVAL_DURATION_MIN_S, ui_defaults.OPTIMIZATION_EVAL_DURATION_MAX_S),
+            "optimization_target_force": (-10.0, 10.0),
+            "optimization_mutation_std_ratio": (ui_defaults.OPTIMIZATION_MUTATION_STD_RATIO_MIN, ui_defaults.OPTIMIZATION_MUTATION_STD_RATIO_MAX),
+            "optimization_young_min": (ui_defaults.OPT_YOUNG_MIN, ui_defaults.OPT_YOUNG_MAX),
+            "optimization_young_max": (ui_defaults.OPT_YOUNG_MIN, ui_defaults.OPT_YOUNG_MAX),
+            "optimization_damping_min": (ui_defaults.OPT_DAMPING_MIN, ui_defaults.OPT_DAMPING_MAX),
+            "optimization_damping_max": (ui_defaults.OPT_DAMPING_MIN, ui_defaults.OPT_DAMPING_MAX),
+            "optimization_poisson_min": (ui_defaults.OPT_POISSON_MIN, ui_defaults.OPT_POISSON_MAX),
+            "optimization_poisson_max": (ui_defaults.OPT_POISSON_MIN, ui_defaults.OPT_POISSON_MAX),
+            "optimization_pid_kp_min": (ui_defaults.DEFAULT_PID_KP_MIN, ui_defaults.DEFAULT_PID_KP_MAX),
+            "optimization_pid_kp_max": (ui_defaults.DEFAULT_PID_KP_MIN, ui_defaults.DEFAULT_PID_KP_MAX),
+            "optimization_pid_ki_min": (ui_defaults.DEFAULT_PID_KI_MIN, ui_defaults.DEFAULT_PID_KI_MAX),
+            "optimization_pid_ki_max": (ui_defaults.DEFAULT_PID_KI_MIN, ui_defaults.DEFAULT_PID_KI_MAX),
+            "optimization_pid_kd_min": (ui_defaults.DEFAULT_PID_KD_MIN, ui_defaults.DEFAULT_PID_KD_MAX),
+            "optimization_pid_kd_max": (ui_defaults.DEFAULT_PID_KD_MIN, ui_defaults.DEFAULT_PID_KD_MAX),
+            "optimization_mpc_q_min": (ui_defaults.MPC_Q_MIN, ui_defaults.MPC_Q_MAX),
+            "optimization_mpc_q_max": (ui_defaults.MPC_Q_MIN, ui_defaults.MPC_Q_MAX),
+            "optimization_mpc_r_min": (ui_defaults.MPC_R_MIN, ui_defaults.MPC_R_MAX),
+            "optimization_mpc_r_max": (ui_defaults.MPC_R_MIN, ui_defaults.MPC_R_MAX),
+            "optimization_mpc_lf_min": (ui_defaults.MPC_LF_MIN, ui_defaults.MPC_LF_MAX),
+            "optimization_mpc_lf_max": (ui_defaults.MPC_LF_MIN, ui_defaults.MPC_LF_MAX),
+            "optimization_mpc_ld_min": (ui_defaults.MPC_LD_MIN, ui_defaults.MPC_LD_MAX),
+            "optimization_mpc_ld_max": (ui_defaults.MPC_LD_MIN, ui_defaults.MPC_LD_MAX),
+            "optimization_out_limit_min": (ui_defaults.DEFAULT_OPTIMIZATION_OUT_LIMIT_MIN, ui_defaults.DEFAULT_OPTIMIZATION_OUT_LIMIT_MAX),
+            "optimization_out_limit_max": (ui_defaults.DEFAULT_OPTIMIZATION_OUT_LIMIT_MIN, ui_defaults.DEFAULT_OPTIMIZATION_OUT_LIMIT_MAX),
+            "optimization_max_vel_min": (ui_defaults.DEFAULT_OPTIMIZATION_MAX_VEL_MIN, ui_defaults.DEFAULT_OPTIMIZATION_MAX_VEL_MAX),
+            "optimization_max_vel_max": (ui_defaults.DEFAULT_OPTIMIZATION_MAX_VEL_MIN, ui_defaults.DEFAULT_OPTIMIZATION_MAX_VEL_MAX),
+            "optimization_ctrl_rate_min_hz": (ui_defaults.CONTROLLER_SAMPLING_RATE_MIN_HZ, ui_defaults.CONTROLLER_SAMPLING_RATE_MAX_HZ),
+            "optimization_ctrl_rate_max_hz": (ui_defaults.CONTROLLER_SAMPLING_RATE_MIN_HZ, ui_defaults.CONTROLLER_SAMPLING_RATE_MAX_HZ),
+            "optimization_input_alpha_min": (ui_defaults.CONTROLLER_INPUT_FILTER_ALPHA_MIN, ui_defaults.CONTROLLER_INPUT_FILTER_ALPHA_MAX),
+            "optimization_input_alpha_max": (ui_defaults.CONTROLLER_INPUT_FILTER_ALPHA_MIN, ui_defaults.CONTROLLER_INPUT_FILTER_ALPHA_MAX),
+            "optimization_topology_prox_min": (0.0, 1.0),
+            "optimization_topology_prox_max": (0.0, 1.0),
+            "optimization_topology_dist_min": (0.0, 1.0),
+            "optimization_topology_dist_max": (0.0, 1.0),
+            "optimization_topology_balance_min": (0.0, 1.0),
+            "optimization_topology_balance_max": (0.0, 1.0),
+            "optimization_topology_cross_min": (0.0, 1.0),
+            "optimization_topology_cross_max": (0.0, 1.0),
+        }
+        lo, hi = bounds.get(field, (-1e12, 1e12))
+        value = float(np.clip(value, lo, hi))
+        setattr(self, field, value)
+
+    @staticmethod
+    def _split_csv_tokens(raw_text):
+        text = str(raw_text or "")
+        return [tok.strip() for tok in text.split(",") if tok.strip()]
+
+    def _parse_sensor_groups(self, raw_text):
+        groups = []
+        for group_text in str(raw_text or "").split(";"):
+            sensors = [tok.strip() for tok in group_text.split("+") if tok.strip()]
+            if sensors:
+                groups.append(sorted(set(sensors)))
+        return groups
+
+    def _optimization_all_tip_group_spec(self):
+        tip_sensors = self._tip_sensors_for_current_xml()
+        if not tip_sensors:
+            return ""
+        return "+".join(sorted(set(tip_sensors)))
+
+    def _optimization_sensor_group_options(self):
+        tip_sensors = self._tip_sensors_for_current_xml()
+        if not tip_sensors:
+            return []
+
+        options = []
+        seen_specs = set()
+
+        all_spec = "+".join(sorted(set(tip_sensors)))
+        options.append({"label": f"All tip sensors ({len(tip_sensors)})", "spec": all_spec})
+        seen_specs.add(all_spec)
+
+        sync_groups = self._sensor_sync_group_map(tip_sensors)
+        for key in sorted(sync_groups.keys()):
+            members = sorted(set(sync_groups.get(key, []) or []))
+            if not members:
+                continue
+            spec = "+".join(members)
+            if spec in seen_specs:
+                continue
+            summary = ", ".join(members[:3])
+            if len(members) > 3:
+                summary = f"{summary}, ..."
+            options.append({"label": f"{key} ({len(members)}): {summary}", "spec": spec})
+            seen_specs.add(spec)
+
+        for sensor_name in tip_sensors:
+            spec = str(sensor_name)
+            if spec in seen_specs:
+                continue
+            options.append({"label": f"Single: {sensor_name}", "spec": spec})
+            seen_specs.add(spec)
+
+        return options
+
+    def _selected_scenario_ids_from_text_no_default(self, raw_text):
+        tokens = self._split_csv_tokens(raw_text)
+        valid_labels = set(list_scenario_labels())
+        normalized = []
+        for tok in tokens:
+            token = str(tok).strip()
+            if not token:
+                continue
+            if token in valid_labels:
+                scenario_id = scenario_label_to_id(token)
+            else:
+                scenario_id = token
+            label = scenario_id_to_label(scenario_id)
+            normalized.append(scenario_label_to_id(label))
+        return sorted(set(normalized))
+
+    def _sync_optimization_search_space_checkboxes(self):
+        selected_group_specs = {
+            "+".join(group)
+            for group in self._parse_sensor_groups(getattr(self, "optimization_sensor_groups_text", ""))
+        }
+        all_spec = self._optimization_all_tip_group_spec()
+        if (not selected_group_specs) and all_spec:
+            selected_group_specs = {all_spec}
+
+        for spec, tag in dict(getattr(self, "optimization_sensor_group_checkbox_tags", {}) or {}).items():
+            if dpg.does_item_exist(tag):
+                dpg.set_value(tag, str(spec) in selected_group_specs)
+
+        selected_families = set(self._selected_sensor_families(getattr(self, "optimization_sensor_families_text", "")))
+        for family_name, tag in dict(getattr(self, "optimization_sensor_family_checkbox_tags", {}) or {}).items():
+            if dpg.does_item_exist(tag):
+                dpg.set_value(tag, str(family_name) in selected_families)
+
+        selected_scenarios = set(self._selected_scenario_ids(getattr(self, "optimization_scenarios_text", "")))
+        for scenario_id, tag in dict(getattr(self, "optimization_scenario_checkbox_tags", {}) or {}).items():
+            if dpg.does_item_exist(tag):
+                dpg.set_value(tag, str(scenario_id) in selected_scenarios)
+
+    def _set_optimization_selector_checkbox(self, sender, app_data, user_data):
+        payload = dict(user_data or {}) if isinstance(user_data, dict) else {}
+        kind = str(payload.get("kind", "")).strip().lower()
+        value = str(payload.get("value", "")).strip()
+        checked = bool(app_data)
+
+        if not kind or not value:
+            return
+
+        if kind == "sensor_group":
+            selected_specs = {
+                "+".join(group)
+                for group in self._parse_sensor_groups(getattr(self, "optimization_sensor_groups_text", ""))
+            }
+            if checked:
+                selected_specs.add(value)
+            else:
+                selected_specs.discard(value)
+            ordered_specs = [
+                str(option.get("spec", ""))
+                for option in self._optimization_sensor_group_options()
+                if str(option.get("spec", "")) in selected_specs
+            ]
+            self.optimization_sensor_groups_text = "; ".join([spec for spec in ordered_specs if spec])
+            return
+
+        if kind == "sensor_family":
+            selected = set(self._selected_sensor_families(getattr(self, "optimization_sensor_families_text", "")))
+            family_name = "ideal" if value.lower() == "ideal" else value.upper()
+            if checked:
+                selected.add(family_name)
+            else:
+                selected.discard(family_name)
+            preferred_order = [
+                ("ideal" if str(family).strip().lower() == "ideal" else str(family).strip().upper())
+                for family in self._sensor_family_items()
+            ]
+            ordered = [name for name in preferred_order if name in selected]
+            self.optimization_sensor_families_text = ", ".join(ordered)
+            return
+
+        if kind == "scenario":
+            selected = set(self._selected_scenario_ids_from_text_no_default(getattr(self, "optimization_scenarios_text", "")))
+            if checked:
+                selected.add(value)
+            else:
+                selected.discard(value)
+            labels = [scenario_id_to_label(scenario_id) for scenario_id in sorted(selected)]
+            self.optimization_scenarios_text = ", ".join(labels)
+            return
+
+    def _tip_sensors_for_current_xml(self):
+        with self.state.lock:
+            sensor_names = list(getattr(self.state, "tactile_channels", []))
+            xml_rel = str(getattr(self.state, "xml_file", "") or "")
+
+        if not sensor_names:
+            sensor_names = list(self._normalize_sensor_overrides_for_xml(xml_rel, reset_values=False))
+
+        tip_sensors = [s for s in sensor_names if self._is_tactile_tip_sensor_name(s)]
+        return sorted(set(tip_sensors))
+
+    def _selected_scenario_ids(self, raw_text):
+        tokens = self._split_csv_tokens(raw_text)
+        valid_labels = set(list_scenario_labels())
+        scenario_ids = []
+        for tok in tokens:
+            if tok in valid_labels:
+                scenario_ids.append(scenario_label_to_id(tok))
+            else:
+                scenario_ids.append(str(tok))
+
+        if not scenario_ids:
+            with self.state.lock:
+                scenario_ids = [str(getattr(self.state, "scenario_id", ui_defaults.DEFAULT_SCENARIO_ID))]
+
+        normalized = []
+        for scenario_id in scenario_ids:
+            label = scenario_id_to_label(scenario_id)
+            normalized.append(scenario_label_to_id(label))
+        return sorted(set(normalized))
+
+    def _selected_sensor_families(self, raw_text):
+        tokens = self._split_csv_tokens(raw_text)
+        if not tokens:
+            return ["ideal"]
+
+        families = []
+        for token in tokens:
+            fam = str(token).strip().upper()
+            if fam == "IDEAL":
+                families.append("ideal")
+            elif fam:
+                families.append(fam)
+        return sorted(set(families))
+
+    @staticmethod
+    def _selected_controller_types(raw_text):
+        tokens = [str(tok).strip().upper() for tok in UIOptimizationMixin._split_csv_tokens(raw_text)]
+        allowed = {str(v).upper() for v in ui_defaults.CONTROLLER_TYPES}
+        chosen = []
+        for tok in tokens:
+            if tok in allowed:
+                chosen.append(tok)
+        if not chosen:
+            chosen = [str(ui_defaults.DEFAULT_CONTROLLER_TYPE).upper()]
+        return sorted(set(chosen))
+
+    @staticmethod
+    def _selected_control_modes(raw_text):
+        tokens = [str(tok).strip().title() for tok in UIOptimizationMixin._split_csv_tokens(raw_text)]
+        allowed = set(ui_defaults.CONTROL_MODES)
+        chosen = []
+        for tok in tokens:
+            if tok in allowed:
+                chosen.append(tok)
+        if not chosen:
+            chosen = [str(ui_defaults.DEFAULT_CONTROL_MODE)]
+        return sorted(set(chosen))
+
+    @staticmethod
+    def _selected_force_command_modes(raw_text):
+        tokens = [str(tok).strip().lower() for tok in UIOptimizationMixin._split_csv_tokens(raw_text)]
+        allowed = set(ui_defaults.FORCE_COMMAND_MODES)
+        chosen = []
+        for tok in tokens:
+            if tok in allowed:
+                chosen.append(tok)
+        if not chosen:
+            chosen = [str(ui_defaults.DEFAULT_FORCE_COMMAND_MODE)]
+        return sorted(set(chosen))
+
+    @staticmethod
+    def _selected_gene_set(raw_text):
+        return {str(tok).strip() for tok in UIOptimizationMixin._split_csv_tokens(raw_text) if str(tok).strip()}
+
+    @staticmethod
+    def _clip_range(lo, hi, hard_lo, hard_hi):
+        clipped_lo = float(np.clip(float(lo), hard_lo, hard_hi))
+        clipped_hi = float(np.clip(float(hi), hard_lo, hard_hi))
+        if clipped_hi < clipped_lo:
+            clipped_lo, clipped_hi = clipped_hi, clipped_lo
+        return clipped_lo, clipped_hi
+
+    @staticmethod
+    def _sample_uniform(rng, lo, hi):
+        return float(rng.uniform(float(lo), float(hi)))
+
+    @staticmethod
+    def _clip_candidate(candidate):
+        out = dict(candidate)
+        out["young"] = float(np.clip(float(out.get("young", ui_defaults.OPT_YOUNG_MIN)), ui_defaults.OPT_YOUNG_MIN, ui_defaults.OPT_YOUNG_MAX))
+        out["damping"] = float(np.clip(float(out.get("damping", ui_defaults.OPT_DAMPING_MIN)), ui_defaults.OPT_DAMPING_MIN, ui_defaults.OPT_DAMPING_MAX))
+        out["poisson"] = float(np.clip(float(out.get("poisson", ui_defaults.OPT_POISSON_MIN)), ui_defaults.OPT_POISSON_MIN, ui_defaults.OPT_POISSON_MAX))
+        out["scenario_id"] = str(out.get("scenario_id", ui_defaults.DEFAULT_SCENARIO_ID))
+        out["family"] = str(out.get("family", "ideal") or "ideal")
+        if "controller_type" in out:
+            out["controller_type"] = str(out.get("controller_type", ui_defaults.DEFAULT_CONTROLLER_TYPE) or ui_defaults.DEFAULT_CONTROLLER_TYPE)
+        if "control_mode" in out:
+            out["control_mode"] = str(out.get("control_mode", ui_defaults.DEFAULT_CONTROL_MODE) or ui_defaults.DEFAULT_CONTROL_MODE)
+        if "force_command_mode" in out:
+            out["force_command_mode"] = str(out.get("force_command_mode", ui_defaults.DEFAULT_FORCE_COMMAND_MODE) or ui_defaults.DEFAULT_FORCE_COMMAND_MODE)
+        if "pid_kp" in out:
+            out["pid_kp"] = float(np.clip(float(out.get("pid_kp", ui_defaults.DEFAULT_PID_KP)), ui_defaults.DEFAULT_PID_KP_MIN, ui_defaults.DEFAULT_PID_KP_MAX))
+        if "pid_ki" in out:
+            out["pid_ki"] = float(np.clip(float(out.get("pid_ki", ui_defaults.DEFAULT_PID_KI)), ui_defaults.DEFAULT_PID_KI_MIN, ui_defaults.DEFAULT_PID_KI_MAX))
+        if "pid_kd" in out:
+            out["pid_kd"] = float(np.clip(float(out.get("pid_kd", ui_defaults.DEFAULT_PID_KD)), ui_defaults.DEFAULT_PID_KD_MIN, ui_defaults.DEFAULT_PID_KD_MAX))
+        if "mpc_q" in out:
+            out["mpc_q"] = float(np.clip(float(out.get("mpc_q", ui_defaults.DEFAULT_MPC_Q)), ui_defaults.MPC_Q_MIN, ui_defaults.MPC_Q_MAX))
+        if "mpc_r" in out:
+            out["mpc_r"] = float(np.clip(float(out.get("mpc_r", ui_defaults.DEFAULT_MPC_R)), ui_defaults.MPC_R_MIN, ui_defaults.MPC_R_MAX))
+        if "mpc_lf" in out:
+            out["mpc_lf"] = float(np.clip(float(out.get("mpc_lf", ui_defaults.DEFAULT_MPC_LF)), ui_defaults.MPC_LF_MIN, ui_defaults.MPC_LF_MAX))
+        if "mpc_ld" in out:
+            out["mpc_ld"] = float(np.clip(float(out.get("mpc_ld", ui_defaults.DEFAULT_MPC_LD)), ui_defaults.MPC_LD_MIN, ui_defaults.MPC_LD_MAX))
+        if "mpc_horizon" in out:
+            out["mpc_horizon"] = int(np.clip(int(out.get("mpc_horizon", ui_defaults.DEFAULT_MPC_HORIZON)), ui_defaults.MPC_HORIZON_MIN, ui_defaults.MPC_HORIZON_MAX))
+        if "out_limit" in out:
+            out["out_limit"] = float(np.clip(float(out.get("out_limit", ui_defaults.DEFAULT_OUT_LIMIT)), ui_defaults.DEFAULT_OPTIMIZATION_OUT_LIMIT_MIN, ui_defaults.DEFAULT_OPTIMIZATION_OUT_LIMIT_MAX))
+        if "max_vel" in out:
+            out["max_vel"] = float(np.clip(float(out.get("max_vel", ui_defaults.DEFAULT_MAX_VEL)), ui_defaults.DEFAULT_OPTIMIZATION_MAX_VEL_MIN, ui_defaults.DEFAULT_OPTIMIZATION_MAX_VEL_MAX))
+        if "controller_sampling_rate_hz" in out:
+            out["controller_sampling_rate_hz"] = float(np.clip(float(out.get("controller_sampling_rate_hz", ui_defaults.DEFAULT_CONTROLLER_SAMPLING_RATE_HZ)), ui_defaults.CONTROLLER_SAMPLING_RATE_MIN_HZ, ui_defaults.CONTROLLER_SAMPLING_RATE_MAX_HZ))
+        if "controller_input_filter_alpha" in out:
+            out["controller_input_filter_alpha"] = float(np.clip(float(out.get("controller_input_filter_alpha", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ALPHA)), ui_defaults.CONTROLLER_INPUT_FILTER_ALPHA_MIN, ui_defaults.CONTROLLER_INPUT_FILTER_ALPHA_MAX))
+        if "controller_input_filter_enabled" in out:
+            out["controller_input_filter_enabled"] = bool(out.get("controller_input_filter_enabled", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ENABLED))
+        if "topology_prox_weight" in out:
+            out["topology_prox_weight"] = float(np.clip(float(out.get("topology_prox_weight", ui_defaults.DEFAULT_TOPOLOGY_PROX_WEIGHT)), 0.0, 1.0))
+        if "topology_dist_weight" in out:
+            out["topology_dist_weight"] = float(np.clip(float(out.get("topology_dist_weight", ui_defaults.DEFAULT_TOPOLOGY_DIST_WEIGHT)), 0.0, 1.0))
+        if "topology_balance_gain" in out:
+            out["topology_balance_gain"] = float(np.clip(float(out.get("topology_balance_gain", ui_defaults.DEFAULT_TOPOLOGY_BALANCE_GAIN)), 0.0, 1.0))
+        if "topology_cross_coupling" in out:
+            out["topology_cross_coupling"] = float(np.clip(float(out.get("topology_cross_coupling", ui_defaults.DEFAULT_TOPOLOGY_CROSS_COUPLING)), 0.0, 1.0))
+        sensor_group = out.get("sensor_group", [])
+        out["sensor_group"] = [str(name) for name in list(sensor_group or []) if str(name)]
+        return out
+
+    def _build_candidate_label(self, rank, scored_item):
+        candidate = dict(scored_item.get("candidate", {}) or {})
+        fitness = float(scored_item.get("fitness", float("-inf")))
+        family = str(candidate.get("family", "ideal"))
+        scenario_id = str(candidate.get("scenario_id", ""))
+        controller_type = str(candidate.get("controller_type", ui_defaults.DEFAULT_CONTROLLER_TYPE))
+        group_sz = len(list(candidate.get("sensor_group", []) or []))
+        return f"#{rank} fit={fitness:.4f} | {family} | {controller_type} | {scenario_id} | sensors={group_sz}"
+
+    def _sync_optimization_saved_result_list(self):
+        items = self.state.get_saved_optimization_results()
+        if dpg.does_item_exist("ui_opt_saved_result_combo"):
+            dpg.configure_item("ui_opt_saved_result_combo", items=items)
+            selected = str(getattr(self, "optimization_selected_saved_result", "") or "")
+            if selected not in items:
+                selected = items[0] if items else ""
+                self.optimization_selected_saved_result = selected
+            if selected:
+                dpg.set_value("ui_opt_saved_result_combo", selected)
+
+    def _sync_optimization_best_candidate_combo(self):
+        with self.state.lock:
+            ranked = list(getattr(self.state, "optimization_best_candidates", []) or [])
+
+        items = []
+        self.optimization_best_candidate_map = {}
+        for idx, row in enumerate(ranked, start=1):
+            label = self._build_candidate_label(idx, row)
+            items.append(label)
+            self.optimization_best_candidate_map[label] = dict(row)
+
+        if dpg.does_item_exist("ui_opt_best_candidate_combo"):
+            dpg.configure_item("ui_opt_best_candidate_combo", items=items)
+            selected = str(getattr(self, "optimization_selected_best_candidate", "") or "")
+            if selected not in items:
+                selected = items[0] if items else ""
+                self.optimization_selected_best_candidate = selected
+            if selected:
+                dpg.set_value("ui_opt_best_candidate_combo", selected)
+
+    def _on_select_saved_optimization_result(self, sender, app_data, user_data):
+        self.optimization_selected_saved_result = str(app_data or "").strip()
+
+    def _on_select_best_candidate(self, sender, app_data, user_data):
+        self.optimization_selected_best_candidate = str(app_data or "").strip()
+
+    def _apply_candidate_to_runtime(self, candidate, baseline_overrides, *, use_ui_reset):
+        config = self._clip_candidate(candidate)
+        sensor_group = list(config.get("sensor_group", []) or [])
+        family = str(config.get("family", "ideal") or "ideal")
+
+        with self.state.lock:
+            overrides = {
+                str(k): dict(v)
+                for k, v in dict(baseline_overrides or {}).items()
+                if isinstance(k, str) and isinstance(v, dict)
+            }
+
+            for sensor_name in sensor_group:
+                prev = dict(overrides.get(sensor_name, {}) or {})
+                prev["model"] = self._build_sensor_model_name(family)
+                prev["young"] = float(config["young"])
+                prev["damping"] = float(config["damping"])
+                prev["poisson"] = float(config["poisson"])
+                prev["tip_material_profile_mode"] = "custom"
+                overrides[sensor_name] = prev
+
+            self.state.sensor_model_overrides = overrides
+            self.state.scenario_id = str(config["scenario_id"])
+            self.state.target_force = float(getattr(self, "optimization_target_force", ui_defaults.DEFAULT_OPTIMIZATION_TARGET_FORCE))
+            if "controller_type" in config:
+                self.state.controller_type = str(config.get("controller_type", self.state.controller_type))
+            if "control_mode" in config:
+                self.state.control_mode = str(config.get("control_mode", self.state.control_mode))
+            if "force_command_mode" in config:
+                self.state.force_command_mode = str(config.get("force_command_mode", self.state.force_command_mode))
+            for key in (
+                "pid_kp",
+                "pid_ki",
+                "pid_kd",
+                "mpc_q",
+                "mpc_r",
+                "mpc_lf",
+                "mpc_ld",
+                "out_limit",
+                "max_vel",
+                "controller_sampling_rate_hz",
+                "controller_input_filter_alpha",
+                "topology_prox_weight",
+                "topology_dist_weight",
+                "topology_balance_gain",
+                "topology_cross_coupling",
+            ):
+                if key in config:
+                    setattr(self.state, key, float(config.get(key, getattr(self.state, key))))
+            if "mpc_horizon" in config:
+                self.state.mpc_horizon = int(config.get("mpc_horizon", self.state.mpc_horizon))
+            if "controller_input_filter_enabled" in config:
+                self.state.controller_input_filter_enabled = bool(config.get("controller_input_filter_enabled", self.state.controller_input_filter_enabled))
+            self.state.optimization_status = (
+                f"running generation {int(getattr(self.state, 'optimization_generation', 0))}"
+                f" | {family} | {str(getattr(self.state, 'controller_type', ui_defaults.DEFAULT_CONTROLLER_TYPE))} | {self.state.scenario_id}"
+            )
+
+        if use_ui_reset:
+            self._request_full_env_reset(preserve_camera=True)
+        else:
+            self._request_worker_reset()
+
+    def _evaluate_candidate(self, candidate, baseline_overrides):
+        self._apply_candidate_to_runtime(candidate, baseline_overrides, use_ui_reset=False)
+
+        eval_duration = float(getattr(self, "optimization_eval_duration_s", ui_defaults.DEFAULT_OPTIMIZATION_EVAL_DURATION_S))
+        deadline = time.perf_counter() + eval_duration
+        warmup_deadline = time.perf_counter() + min(0.35, 0.3 * eval_duration)
+
+        force_errors = []
+        peak_forces = []
+
+        while time.perf_counter() < deadline:
+            with self.state.lock:
+                if bool(getattr(self.state, "optimization_stop_requested", False)):
+                    return float("-inf"), {"stopped": True}
+                dbg = dict(getattr(self.state, "debug_info", {}) or {})
+
+            target = float(dbg.get("target_force", 0.0) or 0.0)
+            measured = float(dbg.get("smart_force", 0.0) or 0.0)
+            peak = float(dbg.get("raw_force_peak", 0.0) or 0.0)
+
+            now = time.perf_counter()
+            if now >= warmup_deadline:
+                force_errors.append(abs(target - measured))
+                peak_forces.append(abs(peak))
+            time.sleep(0.05)
+
+        if not force_errors:
+            return -1e6, {"mean_abs_error": float("inf"), "mean_peak_force": 0.0}
+
+        mean_error = float(np.mean(force_errors))
+        mean_peak = float(np.mean(peak_forces)) if peak_forces else 0.0
+
+        # Maximize fitness by minimizing force-tracking error while keeping some force authority.
+        fitness = float(-mean_error + 0.05 * mean_peak)
+        return fitness, {
+            "mean_abs_error": mean_error,
+            "mean_peak_force": mean_peak,
+        }
+
+    def _random_candidate(
+        self,
+        rng,
+        sensor_groups,
+        families,
+        scenarios,
+        young_range,
+        damping_range,
+        poisson_range,
+        controller_cfg,
+    ):
+        candidate = {
+            "sensor_group": list(rng.choice(sensor_groups)),
+            "family": str(rng.choice(families)),
+            "scenario_id": str(rng.choice(scenarios)),
+            "young": self._sample_uniform(rng, young_range[0], young_range[1]),
+            "damping": self._sample_uniform(rng, damping_range[0], damping_range[1]),
+            "poisson": self._sample_uniform(rng, poisson_range[0], poisson_range[1]),
+        }
+        if bool(controller_cfg.get("enabled", False)):
+            opt_genes = set(controller_cfg.get("opt_genes", set()))
+            fixed = dict(controller_cfg.get("fixed", {}))
+            candidate.update(
+                {
+                    "controller_type": str(rng.choice(controller_cfg["types"])) if "controller_type" in opt_genes else str(fixed.get("controller_type", ui_defaults.DEFAULT_CONTROLLER_TYPE)),
+                    "control_mode": str(rng.choice(controller_cfg["control_modes"])) if "control_mode" in opt_genes else str(fixed.get("control_mode", ui_defaults.DEFAULT_CONTROL_MODE)),
+                    "force_command_mode": str(rng.choice(controller_cfg["force_command_modes"])) if "force_command_mode" in opt_genes else str(fixed.get("force_command_mode", ui_defaults.DEFAULT_FORCE_COMMAND_MODE)),
+                    "pid_kp": self._sample_uniform(rng, *controller_cfg["pid_kp"]) if "pid_kp" in opt_genes else float(fixed.get("pid_kp", ui_defaults.DEFAULT_PID_KP)),
+                    "pid_ki": self._sample_uniform(rng, *controller_cfg["pid_ki"]) if "pid_ki" in opt_genes else float(fixed.get("pid_ki", ui_defaults.DEFAULT_PID_KI)),
+                    "pid_kd": self._sample_uniform(rng, *controller_cfg["pid_kd"]) if "pid_kd" in opt_genes else float(fixed.get("pid_kd", ui_defaults.DEFAULT_PID_KD)),
+                    "mpc_q": self._sample_uniform(rng, *controller_cfg["mpc_q"]) if "mpc_q" in opt_genes else float(fixed.get("mpc_q", ui_defaults.DEFAULT_MPC_Q)),
+                    "mpc_r": self._sample_uniform(rng, *controller_cfg["mpc_r"]) if "mpc_r" in opt_genes else float(fixed.get("mpc_r", ui_defaults.DEFAULT_MPC_R)),
+                    "mpc_lf": self._sample_uniform(rng, *controller_cfg["mpc_lf"]) if "mpc_lf" in opt_genes else float(fixed.get("mpc_lf", ui_defaults.DEFAULT_MPC_LF)),
+                    "mpc_ld": self._sample_uniform(rng, *controller_cfg["mpc_ld"]) if "mpc_ld" in opt_genes else float(fixed.get("mpc_ld", ui_defaults.DEFAULT_MPC_LD)),
+                    "mpc_horizon": int(round(self._sample_uniform(rng, *controller_cfg["mpc_horizon"]))) if "mpc_horizon" in opt_genes else int(fixed.get("mpc_horizon", ui_defaults.DEFAULT_MPC_HORIZON)),
+                    "out_limit": self._sample_uniform(rng, *controller_cfg["out_limit"]) if "out_limit" in opt_genes else float(fixed.get("out_limit", ui_defaults.DEFAULT_OUT_LIMIT)),
+                    "max_vel": self._sample_uniform(rng, *controller_cfg["max_vel"]) if "max_vel" in opt_genes else float(fixed.get("max_vel", ui_defaults.DEFAULT_MAX_VEL)),
+                    "controller_sampling_rate_hz": self._sample_uniform(rng, *controller_cfg["controller_sampling_rate_hz"]) if "controller_sampling_rate_hz" in opt_genes else float(fixed.get("controller_sampling_rate_hz", ui_defaults.DEFAULT_CONTROLLER_SAMPLING_RATE_HZ)),
+                    "controller_input_filter_alpha": self._sample_uniform(rng, *controller_cfg["controller_input_filter_alpha"]) if "controller_input_filter_alpha" in opt_genes else float(fixed.get("controller_input_filter_alpha", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ALPHA)),
+                    "controller_input_filter_enabled": bool(rng.choice([True, False])) if "controller_input_filter_enabled" in opt_genes else bool(fixed.get("controller_input_filter_enabled", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ENABLED)),
+                    "topology_prox_weight": self._sample_uniform(rng, *controller_cfg["topology_prox_weight"]) if "topology_prox_weight" in opt_genes else float(fixed.get("topology_prox_weight", ui_defaults.DEFAULT_TOPOLOGY_PROX_WEIGHT)),
+                    "topology_dist_weight": self._sample_uniform(rng, *controller_cfg["topology_dist_weight"]) if "topology_dist_weight" in opt_genes else float(fixed.get("topology_dist_weight", ui_defaults.DEFAULT_TOPOLOGY_DIST_WEIGHT)),
+                    "topology_balance_gain": self._sample_uniform(rng, *controller_cfg["topology_balance_gain"]) if "topology_balance_gain" in opt_genes else float(fixed.get("topology_balance_gain", ui_defaults.DEFAULT_TOPOLOGY_BALANCE_GAIN)),
+                    "topology_cross_coupling": self._sample_uniform(rng, *controller_cfg["topology_cross_coupling"]) if "topology_cross_coupling" in opt_genes else float(fixed.get("topology_cross_coupling", ui_defaults.DEFAULT_TOPOLOGY_CROSS_COUPLING)),
+                }
+            )
+        return self._clip_candidate(candidate)
+
+    def _mutate_candidate(
+        self,
+        rng,
+        base,
+        sensor_groups,
+        families,
+        scenarios,
+        young_range,
+        damping_range,
+        poisson_range,
+        controller_cfg,
+    ):
+        out = dict(base)
+        mutation_ratio = float(getattr(self, "optimization_mutation_std_ratio", ui_defaults.DEFAULT_OPTIMIZATION_MUTATION_STD_RATIO))
+
+        if rng.random() < 0.2:
+            out["sensor_group"] = list(rng.choice(sensor_groups))
+        if rng.random() < 0.2:
+            out["family"] = str(rng.choice(families))
+        if rng.random() < 0.3:
+            out["scenario_id"] = str(rng.choice(scenarios))
+
+        young_span = max(1.0, float(young_range[1] - young_range[0]))
+        damping_span = max(1e-6, float(damping_range[1] - damping_range[0]))
+        poisson_span = max(1e-6, float(poisson_range[1] - poisson_range[0]))
+
+        out["young"] = float(out.get("young", young_range[0])) + rng.normalvariate(0.0, mutation_ratio * young_span)
+        out["damping"] = float(out.get("damping", damping_range[0])) + rng.normalvariate(0.0, mutation_ratio * damping_span)
+        out["poisson"] = float(out.get("poisson", poisson_range[0])) + rng.normalvariate(0.0, mutation_ratio * poisson_span)
+
+        if bool(controller_cfg.get("enabled", False)):
+            opt_genes = set(controller_cfg.get("opt_genes", set()))
+            if ("controller_type" in opt_genes) and rng.random() < 0.2:
+                out["controller_type"] = str(rng.choice(controller_cfg["types"]))
+            if ("control_mode" in opt_genes) and rng.random() < 0.2:
+                out["control_mode"] = str(rng.choice(controller_cfg["control_modes"]))
+            if ("force_command_mode" in opt_genes) and rng.random() < 0.2:
+                out["force_command_mode"] = str(rng.choice(controller_cfg["force_command_modes"]))
+            if ("controller_input_filter_enabled" in opt_genes) and rng.random() < 0.2:
+                out["controller_input_filter_enabled"] = bool(rng.choice([True, False]))
+
+            for key, span_key in (
+                ("pid_kp", "pid_kp"),
+                ("pid_ki", "pid_ki"),
+                ("pid_kd", "pid_kd"),
+                ("mpc_q", "mpc_q"),
+                ("mpc_r", "mpc_r"),
+                ("mpc_lf", "mpc_lf"),
+                ("mpc_ld", "mpc_ld"),
+                ("out_limit", "out_limit"),
+                ("max_vel", "max_vel"),
+                ("controller_sampling_rate_hz", "controller_sampling_rate_hz"),
+                ("controller_input_filter_alpha", "controller_input_filter_alpha"),
+                ("topology_prox_weight", "topology_prox_weight"),
+                ("topology_dist_weight", "topology_dist_weight"),
+                ("topology_balance_gain", "topology_balance_gain"),
+                ("topology_cross_coupling", "topology_cross_coupling"),
+            ):
+                lo, hi = controller_cfg[span_key]
+                span = max(1e-9, float(hi - lo))
+                curr = float(out.get(key, lo))
+                if key in opt_genes:
+                    out[key] = curr + rng.normalvariate(0.0, mutation_ratio * span)
+
+            lo_h, hi_h = controller_cfg["mpc_horizon"]
+            if "mpc_horizon" in opt_genes:
+                out["mpc_horizon"] = int(round(float(out.get("mpc_horizon", lo_h)) + rng.normalvariate(0.0, max(1.0, mutation_ratio * max(1.0, hi_h - lo_h)))))
+
+        out = self._clip_candidate(out)
+        out["young"] = float(np.clip(out["young"], young_range[0], young_range[1]))
+        out["damping"] = float(np.clip(out["damping"], damping_range[0], damping_range[1]))
+        out["poisson"] = float(np.clip(out["poisson"], poisson_range[0], poisson_range[1]))
+
+        if bool(controller_cfg.get("enabled", False)):
+            for key in (
+                "pid_kp",
+                "pid_ki",
+                "pid_kd",
+                "mpc_q",
+                "mpc_r",
+                "mpc_lf",
+                "mpc_ld",
+                "out_limit",
+                "max_vel",
+                "controller_sampling_rate_hz",
+                "controller_input_filter_alpha",
+                "topology_prox_weight",
+                "topology_dist_weight",
+                "topology_balance_gain",
+                "topology_cross_coupling",
+            ):
+                lo, hi = controller_cfg[key]
+                out[key] = float(np.clip(float(out.get(key, lo)), lo, hi))
+            lo_h, hi_h = controller_cfg["mpc_horizon"]
+            out["mpc_horizon"] = int(np.clip(int(out.get("mpc_horizon", lo_h)), int(lo_h), int(hi_h)))
+
+        return out
+
+    def _run_optimization_worker(self):
+        rng = random.Random()
+        with self.state.lock:
+            baseline = {
+                "sensor_model_overrides": {
+                    str(k): dict(v)
+                    for k, v in dict(getattr(self.state, "sensor_model_overrides", {}) or {}).items()
+                    if isinstance(k, str) and isinstance(v, dict)
+                },
+                "scenario_id": str(getattr(self.state, "scenario_id", ui_defaults.DEFAULT_SCENARIO_ID)),
+                "target_force": float(getattr(self.state, "target_force", ui_defaults.DEFAULT_TARGET_FORCE)),
+                "controller_type": str(getattr(self.state, "controller_type", ui_defaults.DEFAULT_CONTROLLER_TYPE)),
+                "control_mode": str(getattr(self.state, "control_mode", ui_defaults.DEFAULT_CONTROL_MODE)),
+                "force_command_mode": str(getattr(self.state, "force_command_mode", ui_defaults.DEFAULT_FORCE_COMMAND_MODE)),
+                "pid_kp": float(getattr(self.state, "pid_kp", ui_defaults.DEFAULT_PID_KP)),
+                "pid_ki": float(getattr(self.state, "pid_ki", ui_defaults.DEFAULT_PID_KI)),
+                "pid_kd": float(getattr(self.state, "pid_kd", ui_defaults.DEFAULT_PID_KD)),
+                "mpc_q": float(getattr(self.state, "mpc_q", ui_defaults.DEFAULT_MPC_Q)),
+                "mpc_r": float(getattr(self.state, "mpc_r", ui_defaults.DEFAULT_MPC_R)),
+                "mpc_lf": float(getattr(self.state, "mpc_lf", ui_defaults.DEFAULT_MPC_LF)),
+                "mpc_ld": float(getattr(self.state, "mpc_ld", ui_defaults.DEFAULT_MPC_LD)),
+                "mpc_horizon": int(getattr(self.state, "mpc_horizon", ui_defaults.DEFAULT_MPC_HORIZON)),
+                "out_limit": float(getattr(self.state, "out_limit", ui_defaults.DEFAULT_OUT_LIMIT)),
+                "max_vel": float(getattr(self.state, "max_vel", ui_defaults.DEFAULT_MAX_VEL)),
+                "controller_sampling_rate_hz": float(getattr(self.state, "controller_sampling_rate_hz", ui_defaults.DEFAULT_CONTROLLER_SAMPLING_RATE_HZ)),
+                "controller_input_filter_enabled": bool(getattr(self.state, "controller_input_filter_enabled", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ENABLED)),
+                "controller_input_filter_alpha": float(getattr(self.state, "controller_input_filter_alpha", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ALPHA)),
+                "topology_prox_weight": float(getattr(self.state, "topology_prox_weight", ui_defaults.DEFAULT_TOPOLOGY_PROX_WEIGHT)),
+                "topology_dist_weight": float(getattr(self.state, "topology_dist_weight", ui_defaults.DEFAULT_TOPOLOGY_DIST_WEIGHT)),
+                "topology_balance_gain": float(getattr(self.state, "topology_balance_gain", ui_defaults.DEFAULT_TOPOLOGY_BALANCE_GAIN)),
+                "topology_cross_coupling": float(getattr(self.state, "topology_cross_coupling", ui_defaults.DEFAULT_TOPOLOGY_CROSS_COUPLING)),
+            }
+            self.state.optimization_running = True
+            self.state.optimization_stop_requested = False
+            self.state.optimization_status = "running generation 0"
+            self.state.optimization_generation = 0
+            self.state.optimization_best_fitness = float("-inf")
+            self.state.optimization_generation_history.clear()
+            self.state.optimization_best_history.clear()
+            self.state.optimization_best_candidates = []
+
+        tip_sensors = self._tip_sensors_for_current_xml()
+        configured_groups = self._parse_sensor_groups(getattr(self, "optimization_sensor_groups_text", ""))
+        sensor_groups = [group for group in configured_groups if group]
+        if not sensor_groups:
+            sensor_groups = [tip_sensors] if tip_sensors else [[]]
+
+        families = self._selected_sensor_families(getattr(self, "optimization_sensor_families_text", ""))
+        scenarios = self._selected_scenario_ids(getattr(self, "optimization_scenarios_text", ""))
+
+        young_range = self._clip_range(
+            getattr(self, "optimization_young_min", ui_defaults.OPT_YOUNG_MIN),
+            getattr(self, "optimization_young_max", ui_defaults.OPT_YOUNG_MAX),
+            ui_defaults.OPT_YOUNG_MIN,
+            ui_defaults.OPT_YOUNG_MAX,
+        )
+        damping_range = self._clip_range(
+            getattr(self, "optimization_damping_min", ui_defaults.OPT_DAMPING_MIN),
+            getattr(self, "optimization_damping_max", ui_defaults.OPT_DAMPING_MAX),
+            ui_defaults.OPT_DAMPING_MIN,
+            ui_defaults.OPT_DAMPING_MAX,
+        )
+        poisson_range = self._clip_range(
+            getattr(self, "optimization_poisson_min", ui_defaults.OPT_POISSON_MIN),
+            getattr(self, "optimization_poisson_max", ui_defaults.OPT_POISSON_MAX),
+            ui_defaults.OPT_POISSON_MIN,
+            ui_defaults.OPT_POISSON_MAX,
+        )
+        controller_cfg = {
+            "enabled": bool(getattr(self, "optimization_coevolve_controller", ui_defaults.DEFAULT_OPTIMIZATION_COEVOLVE_CONTROLLER)),
+            "opt_genes": self._selected_gene_set(getattr(self, "optimization_controller_genes_text", "")),
+            "types": self._selected_controller_types(getattr(self, "optimization_controller_types_text", ui_defaults.DEFAULT_OPTIMIZATION_CONTROLLER_TYPES)),
+            "control_modes": self._selected_control_modes(getattr(self, "optimization_control_modes_text", ui_defaults.DEFAULT_OPTIMIZATION_CONTROL_MODES)),
+            "force_command_modes": self._selected_force_command_modes(getattr(self, "optimization_force_command_modes_text", ui_defaults.DEFAULT_OPTIMIZATION_FORCE_COMMAND_MODES)),
+            "pid_kp": self._clip_range(getattr(self, "optimization_pid_kp_min", ui_defaults.DEFAULT_PID_KP_MIN), getattr(self, "optimization_pid_kp_max", ui_defaults.DEFAULT_PID_KP_MAX), ui_defaults.DEFAULT_PID_KP_MIN, ui_defaults.DEFAULT_PID_KP_MAX),
+            "pid_ki": self._clip_range(getattr(self, "optimization_pid_ki_min", ui_defaults.DEFAULT_PID_KI_MIN), getattr(self, "optimization_pid_ki_max", ui_defaults.DEFAULT_PID_KI_MAX), ui_defaults.DEFAULT_PID_KI_MIN, ui_defaults.DEFAULT_PID_KI_MAX),
+            "pid_kd": self._clip_range(getattr(self, "optimization_pid_kd_min", ui_defaults.DEFAULT_PID_KD_MIN), getattr(self, "optimization_pid_kd_max", ui_defaults.DEFAULT_PID_KD_MAX), ui_defaults.DEFAULT_PID_KD_MIN, ui_defaults.DEFAULT_PID_KD_MAX),
+            "mpc_q": self._clip_range(getattr(self, "optimization_mpc_q_min", ui_defaults.MPC_Q_MIN), getattr(self, "optimization_mpc_q_max", ui_defaults.MPC_Q_MAX), ui_defaults.MPC_Q_MIN, ui_defaults.MPC_Q_MAX),
+            "mpc_r": self._clip_range(getattr(self, "optimization_mpc_r_min", ui_defaults.MPC_R_MIN), getattr(self, "optimization_mpc_r_max", ui_defaults.MPC_R_MAX), ui_defaults.MPC_R_MIN, ui_defaults.MPC_R_MAX),
+            "mpc_lf": self._clip_range(getattr(self, "optimization_mpc_lf_min", ui_defaults.MPC_LF_MIN), getattr(self, "optimization_mpc_lf_max", ui_defaults.MPC_LF_MAX), ui_defaults.MPC_LF_MIN, ui_defaults.MPC_LF_MAX),
+            "mpc_ld": self._clip_range(getattr(self, "optimization_mpc_ld_min", ui_defaults.MPC_LD_MIN), getattr(self, "optimization_mpc_ld_max", ui_defaults.MPC_LD_MAX), ui_defaults.MPC_LD_MIN, ui_defaults.MPC_LD_MAX),
+            "mpc_horizon": self._clip_range(getattr(self, "optimization_mpc_horizon_min", ui_defaults.MPC_HORIZON_MIN), getattr(self, "optimization_mpc_horizon_max", ui_defaults.MPC_HORIZON_MAX), ui_defaults.MPC_HORIZON_MIN, ui_defaults.MPC_HORIZON_MAX),
+            "out_limit": self._clip_range(getattr(self, "optimization_out_limit_min", ui_defaults.DEFAULT_OPTIMIZATION_OUT_LIMIT_MIN), getattr(self, "optimization_out_limit_max", ui_defaults.DEFAULT_OPTIMIZATION_OUT_LIMIT_MAX), ui_defaults.DEFAULT_OPTIMIZATION_OUT_LIMIT_MIN, ui_defaults.DEFAULT_OPTIMIZATION_OUT_LIMIT_MAX),
+            "max_vel": self._clip_range(getattr(self, "optimization_max_vel_min", ui_defaults.DEFAULT_OPTIMIZATION_MAX_VEL_MIN), getattr(self, "optimization_max_vel_max", ui_defaults.DEFAULT_OPTIMIZATION_MAX_VEL_MAX), ui_defaults.DEFAULT_OPTIMIZATION_MAX_VEL_MIN, ui_defaults.DEFAULT_OPTIMIZATION_MAX_VEL_MAX),
+            "controller_sampling_rate_hz": self._clip_range(getattr(self, "optimization_ctrl_rate_min_hz", ui_defaults.CONTROLLER_SAMPLING_RATE_MIN_HZ), getattr(self, "optimization_ctrl_rate_max_hz", ui_defaults.CONTROLLER_SAMPLING_RATE_MAX_HZ), ui_defaults.CONTROLLER_SAMPLING_RATE_MIN_HZ, ui_defaults.CONTROLLER_SAMPLING_RATE_MAX_HZ),
+            "controller_input_filter_alpha": self._clip_range(getattr(self, "optimization_input_alpha_min", ui_defaults.CONTROLLER_INPUT_FILTER_ALPHA_MIN), getattr(self, "optimization_input_alpha_max", ui_defaults.CONTROLLER_INPUT_FILTER_ALPHA_MAX), ui_defaults.CONTROLLER_INPUT_FILTER_ALPHA_MIN, ui_defaults.CONTROLLER_INPUT_FILTER_ALPHA_MAX),
+            "topology_prox_weight": self._clip_range(getattr(self, "optimization_topology_prox_min", 0.0), getattr(self, "optimization_topology_prox_max", 1.0), 0.0, 1.0),
+            "topology_dist_weight": self._clip_range(getattr(self, "optimization_topology_dist_min", 0.0), getattr(self, "optimization_topology_dist_max", 1.0), 0.0, 1.0),
+            "topology_balance_gain": self._clip_range(getattr(self, "optimization_topology_balance_min", 0.0), getattr(self, "optimization_topology_balance_max", 1.0), 0.0, 1.0),
+            "topology_cross_coupling": self._clip_range(getattr(self, "optimization_topology_cross_min", 0.0), getattr(self, "optimization_topology_cross_max", 1.0), 0.0, 1.0),
+            "fixed": {
+                "controller_type": baseline["controller_type"],
+                "control_mode": baseline["control_mode"],
+                "force_command_mode": baseline["force_command_mode"],
+                "pid_kp": baseline["pid_kp"],
+                "pid_ki": baseline["pid_ki"],
+                "pid_kd": baseline["pid_kd"],
+                "mpc_q": baseline["mpc_q"],
+                "mpc_r": baseline["mpc_r"],
+                "mpc_lf": baseline["mpc_lf"],
+                "mpc_ld": baseline["mpc_ld"],
+                "mpc_horizon": baseline["mpc_horizon"],
+                "out_limit": baseline["out_limit"],
+                "max_vel": baseline["max_vel"],
+                "controller_sampling_rate_hz": baseline["controller_sampling_rate_hz"],
+                "controller_input_filter_enabled": baseline["controller_input_filter_enabled"],
+                "controller_input_filter_alpha": baseline["controller_input_filter_alpha"],
+                "topology_prox_weight": baseline["topology_prox_weight"],
+                "topology_dist_weight": baseline["topology_dist_weight"],
+                "topology_balance_gain": baseline["topology_balance_gain"],
+                "topology_cross_coupling": baseline["topology_cross_coupling"],
+            },
+        }
+        if not bool(getattr(self, "optimization_use_current_values_for_fixed", True)):
+            controller_cfg["fixed"] = {
+                "controller_type": str(ui_defaults.DEFAULT_CONTROLLER_TYPE),
+                "control_mode": str(ui_defaults.DEFAULT_CONTROL_MODE),
+                "force_command_mode": str(ui_defaults.DEFAULT_FORCE_COMMAND_MODE),
+                "pid_kp": float(ui_defaults.DEFAULT_PID_KP),
+                "pid_ki": float(ui_defaults.DEFAULT_PID_KI),
+                "pid_kd": float(ui_defaults.DEFAULT_PID_KD),
+                "mpc_q": float(ui_defaults.DEFAULT_MPC_Q),
+                "mpc_r": float(ui_defaults.DEFAULT_MPC_R),
+                "mpc_lf": float(ui_defaults.DEFAULT_MPC_LF),
+                "mpc_ld": float(ui_defaults.DEFAULT_MPC_LD),
+                "mpc_horizon": int(ui_defaults.DEFAULT_MPC_HORIZON),
+                "out_limit": float(ui_defaults.DEFAULT_OUT_LIMIT),
+                "max_vel": float(ui_defaults.DEFAULT_MAX_VEL),
+                "controller_sampling_rate_hz": float(ui_defaults.DEFAULT_CONTROLLER_SAMPLING_RATE_HZ),
+                "controller_input_filter_enabled": bool(ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ENABLED),
+                "controller_input_filter_alpha": float(ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ALPHA),
+                "topology_prox_weight": float(ui_defaults.DEFAULT_TOPOLOGY_PROX_WEIGHT),
+                "topology_dist_weight": float(ui_defaults.DEFAULT_TOPOLOGY_DIST_WEIGHT),
+                "topology_balance_gain": float(ui_defaults.DEFAULT_TOPOLOGY_BALANCE_GAIN),
+                "topology_cross_coupling": float(ui_defaults.DEFAULT_TOPOLOGY_CROSS_COUPLING),
+            }
+
+        pop_size = int(np.clip(
+            int(getattr(self, "optimization_pop_size", ui_defaults.DEFAULT_OPTIMIZATION_POPULATION_SIZE)),
+            ui_defaults.OPTIMIZATION_POPULATION_SIZE_MIN,
+            ui_defaults.OPTIMIZATION_POPULATION_SIZE_MAX,
+        ))
+        generations = int(np.clip(
+            int(getattr(self, "optimization_generations", ui_defaults.DEFAULT_OPTIMIZATION_GENERATIONS)),
+            ui_defaults.OPTIMIZATION_GENERATIONS_MIN,
+            ui_defaults.OPTIMIZATION_GENERATIONS_MAX,
+        ))
+        elite_count = int(np.clip(
+            int(getattr(self, "optimization_elite_count", ui_defaults.DEFAULT_OPTIMIZATION_ELITE_COUNT)),
+            ui_defaults.OPTIMIZATION_ELITE_COUNT_MIN,
+            pop_size,
+        ))
+
+        population = [
+            self._random_candidate(rng, sensor_groups, families, scenarios, young_range, damping_range, poisson_range, controller_cfg)
+            for _ in range(pop_size)
+        ]
+
+        global_scored = []
+        try:
+            for gen_idx in range(1, generations + 1):
+                with self.state.lock:
+                    if bool(getattr(self.state, "optimization_stop_requested", False)):
+                        break
+                    self.state.optimization_generation = gen_idx
+                    self.state.optimization_status = f"running generation {gen_idx}/{generations}"
+
+                scored = []
+                for candidate in population:
+                    with self.state.lock:
+                        if bool(getattr(self.state, "optimization_stop_requested", False)):
+                            break
+                    fitness, metrics = self._evaluate_candidate(candidate, baseline["sensor_model_overrides"])
+                    row = {
+                        "candidate": dict(candidate),
+                        "fitness": float(fitness),
+                        "metrics": dict(metrics or {}),
+                        "generation": gen_idx,
+                    }
+                    scored.append(row)
+                    global_scored.append(row)
+
+                if not scored:
+                    break
+
+                scored.sort(key=lambda r: float(r.get("fitness", float("-inf"))), reverse=True)
+                generation_best = float(scored[0]["fitness"])
+                generation_mean = float(np.mean([float(r["fitness"]) for r in scored]))
+
+                with self.state.lock:
+                    self.state.optimization_generation_history.append(float(generation_mean))
+                    prev_best = float(getattr(self.state, "optimization_best_fitness", float("-inf")))
+                    new_best = max(prev_best, generation_best)
+                    self.state.optimization_best_fitness = float(new_best)
+                    self.state.optimization_best_history.append(float(new_best))
+
+                elites = [dict(item["candidate"]) for item in scored[:elite_count]]
+                next_population = [dict(c) for c in elites]
+                while len(next_population) < pop_size:
+                    parent = dict(rng.choice(elites))
+                    child = self._mutate_candidate(
+                        rng,
+                        parent,
+                        sensor_groups,
+                        families,
+                        scenarios,
+                        young_range,
+                        damping_range,
+                        poisson_range,
+                        controller_cfg,
+                    )
+                    next_population.append(child)
+                population = next_population
+
+            global_scored.sort(key=lambda r: float(r.get("fitness", float("-inf"))), reverse=True)
+            top_candidates = global_scored[: int(ui_defaults.OPTIMIZATION_RESULT_TOP_K)]
+
+            with self.state.lock:
+                self.state.optimization_best_candidates = [
+                    {
+                        "candidate": dict(row.get("candidate", {}) or {}),
+                        "fitness": float(row.get("fitness", float("-inf"))),
+                        "metrics": dict(row.get("metrics", {}) or {}),
+                        "generation": int(row.get("generation", 0) or 0),
+                    }
+                    for row in top_candidates
+                ]
+
+            result_name = str(getattr(self, "optimization_result_name", "") or "").strip()
+            payload = {
+                "run_config": {
+                    "sensor_groups": sensor_groups,
+                    "families": families,
+                    "scenarios": scenarios,
+                    "population_size": pop_size,
+                    "generations": generations,
+                    "eval_duration_s": float(getattr(self, "optimization_eval_duration_s", ui_defaults.DEFAULT_OPTIMIZATION_EVAL_DURATION_S)),
+                    "target_force": float(getattr(self, "optimization_target_force", ui_defaults.DEFAULT_OPTIMIZATION_TARGET_FORCE)),
+                    "mutation_std_ratio": float(getattr(self, "optimization_mutation_std_ratio", ui_defaults.DEFAULT_OPTIMIZATION_MUTATION_STD_RATIO)),
+                    "elite_count": elite_count,
+                    "ranges": {
+                        "young": [float(young_range[0]), float(young_range[1])],
+                        "damping": [float(damping_range[0]), float(damping_range[1])],
+                        "poisson": [float(poisson_range[0]), float(poisson_range[1])],
+                    },
+                    "controller_coevolution": {
+                        "enabled": bool(controller_cfg.get("enabled", False)),
+                        "optimized_genes": sorted(list(controller_cfg.get("opt_genes", set()))),
+                        "types": list(controller_cfg.get("types", [])),
+                        "control_modes": list(controller_cfg.get("control_modes", [])),
+                        "force_command_modes": list(controller_cfg.get("force_command_modes", [])),
+                        "ranges": {
+                            "pid_kp": [float(controller_cfg["pid_kp"][0]), float(controller_cfg["pid_kp"][1])],
+                            "pid_ki": [float(controller_cfg["pid_ki"][0]), float(controller_cfg["pid_ki"][1])],
+                            "pid_kd": [float(controller_cfg["pid_kd"][0]), float(controller_cfg["pid_kd"][1])],
+                            "mpc_q": [float(controller_cfg["mpc_q"][0]), float(controller_cfg["mpc_q"][1])],
+                            "mpc_r": [float(controller_cfg["mpc_r"][0]), float(controller_cfg["mpc_r"][1])],
+                            "mpc_lf": [float(controller_cfg["mpc_lf"][0]), float(controller_cfg["mpc_lf"][1])],
+                            "mpc_ld": [float(controller_cfg["mpc_ld"][0]), float(controller_cfg["mpc_ld"][1])],
+                            "mpc_horizon": [int(controller_cfg["mpc_horizon"][0]), int(controller_cfg["mpc_horizon"][1])],
+                            "out_limit": [float(controller_cfg["out_limit"][0]), float(controller_cfg["out_limit"][1])],
+                            "max_vel": [float(controller_cfg["max_vel"][0]), float(controller_cfg["max_vel"][1])],
+                            "controller_sampling_rate_hz": [float(controller_cfg["controller_sampling_rate_hz"][0]), float(controller_cfg["controller_sampling_rate_hz"][1])],
+                            "controller_input_filter_alpha": [float(controller_cfg["controller_input_filter_alpha"][0]), float(controller_cfg["controller_input_filter_alpha"][1])],
+                            "topology_prox_weight": [float(controller_cfg["topology_prox_weight"][0]), float(controller_cfg["topology_prox_weight"][1])],
+                            "topology_dist_weight": [float(controller_cfg["topology_dist_weight"][0]), float(controller_cfg["topology_dist_weight"][1])],
+                            "topology_balance_gain": [float(controller_cfg["topology_balance_gain"][0]), float(controller_cfg["topology_balance_gain"][1])],
+                            "topology_cross_coupling": [float(controller_cfg["topology_cross_coupling"][0]), float(controller_cfg["topology_cross_coupling"][1])],
+                        },
+                        "fixed_values": dict(controller_cfg.get("fixed", {})),
+                    },
+                },
+                "best_candidates": [
+                    {
+                        "candidate": dict(row.get("candidate", {}) or {}),
+                        "fitness": float(row.get("fitness", float("-inf"))),
+                        "metrics": dict(row.get("metrics", {}) or {}),
+                        "generation": int(row.get("generation", 0) or 0),
+                    }
+                    for row in top_candidates
+                ],
+                "generation_mean_fitness": [float(v) for v in list(getattr(self.state, "optimization_generation_history", []))],
+                "generation_best_fitness": [float(v) for v in list(getattr(self.state, "optimization_best_history", []))],
+            }
+            self.state.save_optimization_result(result_name, payload)
+
+            with self.state.lock:
+                stopped = bool(getattr(self.state, "optimization_stop_requested", False))
+                if stopped:
+                    self.state.optimization_status = "stopped by user"
+                elif top_candidates:
+                    self.state.optimization_status = f"finished | best={float(top_candidates[0]['fitness']):.4f}"
+                else:
+                    self.state.optimization_status = "finished | no candidates"
+
+        finally:
+            with self.state.lock:
+                self.state.sensor_model_overrides = dict(baseline["sensor_model_overrides"])
+                self.state.scenario_id = str(baseline["scenario_id"])
+                self.state.target_force = float(baseline["target_force"])
+                self.state.controller_type = str(baseline["controller_type"])
+                self.state.control_mode = str(baseline["control_mode"])
+                self.state.force_command_mode = str(baseline["force_command_mode"])
+                self.state.pid_kp = float(baseline["pid_kp"])
+                self.state.pid_ki = float(baseline["pid_ki"])
+                self.state.pid_kd = float(baseline["pid_kd"])
+                self.state.mpc_q = float(baseline["mpc_q"])
+                self.state.mpc_r = float(baseline["mpc_r"])
+                self.state.mpc_lf = float(baseline["mpc_lf"])
+                self.state.mpc_ld = float(baseline["mpc_ld"])
+                self.state.mpc_horizon = int(baseline["mpc_horizon"])
+                self.state.out_limit = float(baseline["out_limit"])
+                self.state.max_vel = float(baseline["max_vel"])
+                self.state.controller_sampling_rate_hz = float(baseline["controller_sampling_rate_hz"])
+                self.state.controller_input_filter_enabled = bool(baseline["controller_input_filter_enabled"])
+                self.state.controller_input_filter_alpha = float(baseline["controller_input_filter_alpha"])
+                self.state.topology_prox_weight = float(baseline["topology_prox_weight"])
+                self.state.topology_dist_weight = float(baseline["topology_dist_weight"])
+                self.state.topology_balance_gain = float(baseline["topology_balance_gain"])
+                self.state.topology_cross_coupling = float(baseline["topology_cross_coupling"])
+                self.state.optimization_running = False
+                self.state.optimization_stop_requested = False
+
+            self._request_worker_reset()
+
+    def _start_optimization(self, sender=None, app_data=None, user_data=None):
+        if self.optimization_worker_thread is not None and self.optimization_worker_thread.is_alive():
+            return
+
+        with self.state.lock:
+            if bool(getattr(self.state, "optimization_running", False)):
+                return
+
+        self.optimization_worker_thread = threading.Thread(
+            target=self._run_optimization_worker,
+            daemon=True,
+            name="OptimizationWorker",
+        )
+        self.optimization_worker_thread.start()
+
+    def _stop_optimization(self, sender=None, app_data=None, user_data=None):
+        with self.state.lock:
+            self.state.optimization_stop_requested = True
+            self.state.optimization_status = "stop requested"
+
+    def _build_headless_optimization_payload(self):
+        payload = {
+            "optimization_sensor_groups_text": str(getattr(self, "optimization_sensor_groups_text", "") or ""),
+            "optimization_sensor_families_text": str(getattr(self, "optimization_sensor_families_text", "") or ""),
+            "optimization_scenarios_text": str(getattr(self, "optimization_scenarios_text", "") or ""),
+            "optimization_pop_size": int(getattr(self, "optimization_pop_size", ui_defaults.DEFAULT_OPTIMIZATION_POPULATION_SIZE)),
+            "optimization_generations": int(getattr(self, "optimization_generations", ui_defaults.DEFAULT_OPTIMIZATION_GENERATIONS)),
+            "optimization_eval_duration_s": float(getattr(self, "optimization_eval_duration_s", ui_defaults.DEFAULT_OPTIMIZATION_EVAL_DURATION_S)),
+            "optimization_target_force": float(getattr(self, "optimization_target_force", ui_defaults.DEFAULT_OPTIMIZATION_TARGET_FORCE)),
+            "optimization_mutation_std_ratio": float(getattr(self, "optimization_mutation_std_ratio", ui_defaults.DEFAULT_OPTIMIZATION_MUTATION_STD_RATIO)),
+            "optimization_elite_count": int(getattr(self, "optimization_elite_count", ui_defaults.DEFAULT_OPTIMIZATION_ELITE_COUNT)),
+            "optimization_young_min": float(getattr(self, "optimization_young_min", ui_defaults.OPT_YOUNG_MIN)),
+            "optimization_young_max": float(getattr(self, "optimization_young_max", ui_defaults.OPT_YOUNG_MAX)),
+            "optimization_damping_min": float(getattr(self, "optimization_damping_min", ui_defaults.OPT_DAMPING_MIN)),
+            "optimization_damping_max": float(getattr(self, "optimization_damping_max", ui_defaults.OPT_DAMPING_MAX)),
+            "optimization_poisson_min": float(getattr(self, "optimization_poisson_min", ui_defaults.OPT_POISSON_MIN)),
+            "optimization_poisson_max": float(getattr(self, "optimization_poisson_max", ui_defaults.OPT_POISSON_MAX)),
+            "optimization_coevolve_controller": bool(getattr(self, "optimization_coevolve_controller", ui_defaults.DEFAULT_OPTIMIZATION_COEVOLVE_CONTROLLER)),
+            "optimization_controller_genes_text": str(getattr(self, "optimization_controller_genes_text", "") or ""),
+            "optimization_use_current_values_for_fixed": bool(getattr(self, "optimization_use_current_values_for_fixed", True)),
+            "optimization_controller_types_text": str(getattr(self, "optimization_controller_types_text", ui_defaults.DEFAULT_OPTIMIZATION_CONTROLLER_TYPES)),
+            "optimization_control_modes_text": str(getattr(self, "optimization_control_modes_text", ui_defaults.DEFAULT_OPTIMIZATION_CONTROL_MODES)),
+            "optimization_force_command_modes_text": str(getattr(self, "optimization_force_command_modes_text", ui_defaults.DEFAULT_OPTIMIZATION_FORCE_COMMAND_MODES)),
+            "optimization_pid_kp_min": float(getattr(self, "optimization_pid_kp_min", ui_defaults.DEFAULT_OPTIMIZATION_PID_KP_MIN)),
+            "optimization_pid_kp_max": float(getattr(self, "optimization_pid_kp_max", ui_defaults.DEFAULT_OPTIMIZATION_PID_KP_MAX)),
+            "optimization_pid_ki_min": float(getattr(self, "optimization_pid_ki_min", ui_defaults.DEFAULT_OPTIMIZATION_PID_KI_MIN)),
+            "optimization_pid_ki_max": float(getattr(self, "optimization_pid_ki_max", ui_defaults.DEFAULT_OPTIMIZATION_PID_KI_MAX)),
+            "optimization_pid_kd_min": float(getattr(self, "optimization_pid_kd_min", ui_defaults.DEFAULT_OPTIMIZATION_PID_KD_MIN)),
+            "optimization_pid_kd_max": float(getattr(self, "optimization_pid_kd_max", ui_defaults.DEFAULT_OPTIMIZATION_PID_KD_MAX)),
+            "optimization_mpc_q_min": float(getattr(self, "optimization_mpc_q_min", ui_defaults.DEFAULT_OPTIMIZATION_MPC_Q_MIN)),
+            "optimization_mpc_q_max": float(getattr(self, "optimization_mpc_q_max", ui_defaults.DEFAULT_OPTIMIZATION_MPC_Q_MAX)),
+            "optimization_mpc_r_min": float(getattr(self, "optimization_mpc_r_min", ui_defaults.DEFAULT_OPTIMIZATION_MPC_R_MIN)),
+            "optimization_mpc_r_max": float(getattr(self, "optimization_mpc_r_max", ui_defaults.DEFAULT_OPTIMIZATION_MPC_R_MAX)),
+            "optimization_mpc_lf_min": float(getattr(self, "optimization_mpc_lf_min", ui_defaults.DEFAULT_OPTIMIZATION_MPC_LF_MIN)),
+            "optimization_mpc_lf_max": float(getattr(self, "optimization_mpc_lf_max", ui_defaults.DEFAULT_OPTIMIZATION_MPC_LF_MAX)),
+            "optimization_mpc_ld_min": float(getattr(self, "optimization_mpc_ld_min", ui_defaults.DEFAULT_OPTIMIZATION_MPC_LD_MIN)),
+            "optimization_mpc_ld_max": float(getattr(self, "optimization_mpc_ld_max", ui_defaults.DEFAULT_OPTIMIZATION_MPC_LD_MAX)),
+            "optimization_mpc_horizon_min": int(getattr(self, "optimization_mpc_horizon_min", ui_defaults.DEFAULT_OPTIMIZATION_MPC_HORIZON_MIN)),
+            "optimization_mpc_horizon_max": int(getattr(self, "optimization_mpc_horizon_max", ui_defaults.DEFAULT_OPTIMIZATION_MPC_HORIZON_MAX)),
+            "optimization_out_limit_min": float(getattr(self, "optimization_out_limit_min", ui_defaults.DEFAULT_OPTIMIZATION_OUT_LIMIT_MIN)),
+            "optimization_out_limit_max": float(getattr(self, "optimization_out_limit_max", ui_defaults.DEFAULT_OPTIMIZATION_OUT_LIMIT_MAX)),
+            "optimization_max_vel_min": float(getattr(self, "optimization_max_vel_min", ui_defaults.DEFAULT_OPTIMIZATION_MAX_VEL_MIN)),
+            "optimization_max_vel_max": float(getattr(self, "optimization_max_vel_max", ui_defaults.DEFAULT_OPTIMIZATION_MAX_VEL_MAX)),
+            "optimization_ctrl_rate_min_hz": float(getattr(self, "optimization_ctrl_rate_min_hz", ui_defaults.DEFAULT_OPTIMIZATION_CTRL_RATE_MIN_HZ)),
+            "optimization_ctrl_rate_max_hz": float(getattr(self, "optimization_ctrl_rate_max_hz", ui_defaults.DEFAULT_OPTIMIZATION_CTRL_RATE_MAX_HZ)),
+            "optimization_input_alpha_min": float(getattr(self, "optimization_input_alpha_min", ui_defaults.DEFAULT_OPTIMIZATION_INPUT_ALPHA_MIN)),
+            "optimization_input_alpha_max": float(getattr(self, "optimization_input_alpha_max", ui_defaults.DEFAULT_OPTIMIZATION_INPUT_ALPHA_MAX)),
+            "optimization_topology_prox_min": float(getattr(self, "optimization_topology_prox_min", ui_defaults.DEFAULT_OPTIMIZATION_TOPOLOGY_PROX_MIN)),
+            "optimization_topology_prox_max": float(getattr(self, "optimization_topology_prox_max", ui_defaults.DEFAULT_OPTIMIZATION_TOPOLOGY_PROX_MAX)),
+            "optimization_topology_dist_min": float(getattr(self, "optimization_topology_dist_min", ui_defaults.DEFAULT_OPTIMIZATION_TOPOLOGY_DIST_MIN)),
+            "optimization_topology_dist_max": float(getattr(self, "optimization_topology_dist_max", ui_defaults.DEFAULT_OPTIMIZATION_TOPOLOGY_DIST_MAX)),
+            "optimization_topology_balance_min": float(getattr(self, "optimization_topology_balance_min", ui_defaults.DEFAULT_OPTIMIZATION_TOPOLOGY_BALANCE_MIN)),
+            "optimization_topology_balance_max": float(getattr(self, "optimization_topology_balance_max", ui_defaults.DEFAULT_OPTIMIZATION_TOPOLOGY_BALANCE_MAX)),
+            "optimization_topology_cross_min": float(getattr(self, "optimization_topology_cross_min", ui_defaults.DEFAULT_OPTIMIZATION_TOPOLOGY_CROSS_MIN)),
+            "optimization_topology_cross_max": float(getattr(self, "optimization_topology_cross_max", ui_defaults.DEFAULT_OPTIMIZATION_TOPOLOGY_CROSS_MAX)),
+            "optimization_result_name": str(getattr(self, "optimization_result_name", "") or ""),
+        }
+        with self.state.lock:
+            payload["active_profile"] = str(getattr(self.state, "active_profile", ui_defaults.DEFAULT_CONTROLLER_CONFIG_FILENAME) or ui_defaults.DEFAULT_CONTROLLER_CONFIG_FILENAME)
+            payload["controller_type"] = str(getattr(self.state, "controller_type", ui_defaults.DEFAULT_CONTROLLER_TYPE) or ui_defaults.DEFAULT_CONTROLLER_TYPE)
+            payload["control_mode"] = str(getattr(self.state, "control_mode", ui_defaults.DEFAULT_CONTROL_MODE) or ui_defaults.DEFAULT_CONTROL_MODE)
+            payload["force_command_mode"] = str(getattr(self.state, "force_command_mode", ui_defaults.DEFAULT_FORCE_COMMAND_MODE) or ui_defaults.DEFAULT_FORCE_COMMAND_MODE)
+            payload["target_force"] = float(getattr(self.state, "target_force", ui_defaults.DEFAULT_TARGET_FORCE))
+        return payload
+
+    def _launch_headless_optimization_all_robots(self, sender=None, app_data=None, user_data=None):
+        config_payload = self._build_headless_optimization_payload()
+        out_dir = self.state._optimization_results_dir()
+        stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        config_path = out_dir / f"headless_opt_config_{stamp}.json"
+        with config_path.open("w", encoding="utf-8") as f:
+            json.dump(config_payload, f, indent=2)
+
+        repo_root = Path(__file__).resolve().parents[5]
+        script_path = repo_root / "run" / "optimization" / "run_headless_optimization.py"
+        cmd = [sys.executable, str(script_path), "--config", str(config_path), "--all-xml"]
+
+        try:
+            subprocess.Popen(cmd, cwd=str(repo_root))
+        except Exception as exc:
+            with self.state.lock:
+                self.state.optimization_status = f"headless launch failed: {exc}"
+            return
+
+        with self.state.lock:
+            self.state.optimization_status = f"headless started: {script_path.name}"
+
+    def _apply_selected_best_candidate(self, sender=None, app_data=None, user_data=None):
+        selected = str(getattr(self, "optimization_selected_best_candidate", "") or "")
+        row = dict(getattr(self, "optimization_best_candidate_map", {}).get(selected, {}) or {})
+        candidate = dict(row.get("candidate", {}) or {})
+        if not candidate:
+            return
+
+        with self.state.lock:
+            baseline_overrides = {
+                str(k): dict(v)
+                for k, v in dict(getattr(self.state, "sensor_model_overrides", {}) or {}).items()
+                if isinstance(k, str) and isinstance(v, dict)
+            }
+
+        self._apply_candidate_to_runtime(candidate, baseline_overrides, use_ui_reset=True)
+        self._sync_ui_from_state()
+
+    def _import_saved_optimization_result(self, sender=None, app_data=None, user_data=None):
+        selected = str(getattr(self, "optimization_selected_saved_result", "") or "")
+        if not selected and dpg.does_item_exist("ui_opt_saved_result_combo"):
+            selected = str(dpg.get_value("ui_opt_saved_result_combo") or "")
+        if not selected:
+            return
+
+        payload = self.state.load_optimization_result(selected)
+        if not isinstance(payload, dict):
+            return
+
+        loaded = payload.get("best_candidates", [])
+        if not isinstance(loaded, list):
+            loaded = []
+
+        normalized = []
+        for row in loaded:
+            if not isinstance(row, dict):
+                continue
+            normalized.append(
+                {
+                    "candidate": dict(row.get("candidate", {}) or {}),
+                    "fitness": float(row.get("fitness", float("-inf"))),
+                    "metrics": dict(row.get("metrics", {}) or {}),
+                    "generation": int(row.get("generation", 0) or 0),
+                }
+            )
+
+        with self.state.lock:
+            self.state.optimization_best_candidates = normalized[: int(ui_defaults.OPTIMIZATION_RESULT_TOP_K)]
+            self.state.optimization_status = f"loaded {selected}"
+
+        self._sync_optimization_best_candidate_combo()
+
+    def _sync_optimization_runtime_feedback(self):
+        with self.state.lock:
+            status = str(getattr(self.state, "optimization_status", "idle") or "idle")
+            running = bool(getattr(self.state, "optimization_running", False))
+            stop_requested = bool(getattr(self.state, "optimization_stop_requested", False))
+            generation = int(getattr(self.state, "optimization_generation", 0) or 0)
+            best = float(getattr(self.state, "optimization_best_fitness", float("-inf")))
+
+        if dpg.does_item_exist("ui_opt_status"):
+            dpg.set_value("ui_opt_status", status)
+        if dpg.does_item_exist("ui_opt_generation"):
+            dpg.set_value("ui_opt_generation", f"generation: {generation}")
+        if dpg.does_item_exist("ui_opt_best"):
+            if np.isfinite(best):
+                dpg.set_value("ui_opt_best", f"best fitness: {best:.4f}")
+            else:
+                dpg.set_value("ui_opt_best", "best fitness: -")
+
+        if dpg.does_item_exist("ui_btn_opt_start"):
+            dpg.configure_item("ui_btn_opt_start", enabled=(not running))
+        if dpg.does_item_exist("ui_btn_opt_stop"):
+            dpg.configure_item("ui_btn_opt_stop", enabled=(running and (not stop_requested)))
+
+        self._sync_optimization_best_candidate_combo()
+        self._sync_optimization_saved_result_list()
+
+    def _update_optimization_plot_series(self):
+        with self.state.lock:
+            mean_hist = list(getattr(self.state, "optimization_generation_history", []))
+            best_hist = list(getattr(self.state, "optimization_best_history", []))
+
+        x_mean = [float(i + 1) for i in range(len(mean_hist))]
+        x_best = [float(i + 1) for i in range(len(best_hist))]
+
+        if dpg.does_item_exist("s_opt_avg"):
+            dpg.set_value("s_opt_avg", [x_mean, [float(v) for v in mean_hist]])
+        if dpg.does_item_exist("s_opt_best"):
+            dpg.set_value("s_opt_best", [x_best, [float(v) for v in best_hist]])
+
+        y_values = [float(v) for v in mean_hist] + [float(v) for v in best_hist]
+        if dpg.does_item_exist("x_axis_opt"):
+            max_x = max(len(mean_hist), len(best_hist), 1)
+            dpg.set_axis_limits("x_axis_opt", 1.0, float(max_x) + 0.25)
+
+        if dpg.does_item_exist("y_axis_opt"):
+            if y_values:
+                lo = float(min(y_values))
+                hi = float(max(y_values))
+                if hi <= lo:
+                    hi = lo + 1.0
+                pad = max(0.01, 0.1 * (hi - lo))
+                dpg.set_axis_limits("y_axis_opt", lo - pad, hi + pad)
+            else:
+                dpg.set_axis_limits("y_axis_opt", -1.0, 1.0)

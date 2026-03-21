@@ -1,6 +1,7 @@
 from .mixins.camera import UICameraMixin
 from .mixins.controls import UIControlsMixin
 from .mixins.layout import UILayoutMixin
+from .mixins.optimization import UIOptimizationMixin
 from .mixins.persistence import UIPersistenceMixin
 from .mixins.plotting import UIPlottingMixin
 from .mixins.runtime import UIRuntimeMixin
@@ -9,6 +10,7 @@ import robot_grasp.ui.runtime.shared.defaults as ui_defaults
 
 class UIManager(
     UIPlottingMixin,
+    UIOptimizationMixin,
     UIControlsMixin,
     UIPersistenceMixin,
     UICameraMixin,
@@ -67,6 +69,67 @@ class UIManager(
         self.show_previous_run_overlay = False
         self.pin_previous_run_mode = False
         self.pin_previous_run_button_tag = "ui_btn_pin_previous_run"
+        self.optimization_sensor_groups_text = ""
+        self.optimization_sensor_families_text = "ideal, N1"
+        self.optimization_scenarios_text = ""
+        self.optimization_sensor_group_checkbox_tags = {}
+        self.optimization_sensor_family_checkbox_tags = {}
+        self.optimization_scenario_checkbox_tags = {}
+        self.optimization_pop_size = int(ui_defaults.DEFAULT_OPTIMIZATION_POPULATION_SIZE)
+        self.optimization_generations = int(ui_defaults.DEFAULT_OPTIMIZATION_GENERATIONS)
+        self.optimization_eval_duration_s = float(ui_defaults.DEFAULT_OPTIMIZATION_EVAL_DURATION_S)
+        self.optimization_target_force = float(ui_defaults.DEFAULT_OPTIMIZATION_TARGET_FORCE)
+        self.optimization_mutation_std_ratio = float(ui_defaults.DEFAULT_OPTIMIZATION_MUTATION_STD_RATIO)
+        self.optimization_elite_count = int(ui_defaults.DEFAULT_OPTIMIZATION_ELITE_COUNT)
+        self.optimization_young_min = float(ui_defaults.OPT_YOUNG_MIN)
+        self.optimization_young_max = float(ui_defaults.OPT_YOUNG_MAX)
+        self.optimization_damping_min = float(ui_defaults.OPT_DAMPING_MIN)
+        self.optimization_damping_max = float(ui_defaults.OPT_DAMPING_MAX)
+        self.optimization_poisson_min = float(ui_defaults.OPT_POISSON_MIN)
+        self.optimization_poisson_max = float(ui_defaults.OPT_POISSON_MAX)
+        self.optimization_coevolve_controller = bool(ui_defaults.DEFAULT_OPTIMIZATION_COEVOLVE_CONTROLLER)
+        self.optimization_controller_genes_text = "controller_type,control_mode,force_command_mode,pid_kp,pid_ki,pid_kd,mpc_q,mpc_r,mpc_lf,mpc_ld,mpc_horizon,out_limit,max_vel,controller_sampling_rate_hz,controller_input_filter_alpha,controller_input_filter_enabled,topology_prox_weight,topology_dist_weight,topology_balance_gain,topology_cross_coupling"
+        self.optimization_use_current_values_for_fixed = True
+        self.optimization_controller_types_text = str(ui_defaults.DEFAULT_OPTIMIZATION_CONTROLLER_TYPES)
+        self.optimization_control_modes_text = str(ui_defaults.DEFAULT_OPTIMIZATION_CONTROL_MODES)
+        self.optimization_force_command_modes_text = str(ui_defaults.DEFAULT_OPTIMIZATION_FORCE_COMMAND_MODES)
+        self.optimization_pid_kp_min = float(ui_defaults.DEFAULT_OPTIMIZATION_PID_KP_MIN)
+        self.optimization_pid_kp_max = float(ui_defaults.DEFAULT_OPTIMIZATION_PID_KP_MAX)
+        self.optimization_pid_ki_min = float(ui_defaults.DEFAULT_OPTIMIZATION_PID_KI_MIN)
+        self.optimization_pid_ki_max = float(ui_defaults.DEFAULT_OPTIMIZATION_PID_KI_MAX)
+        self.optimization_pid_kd_min = float(ui_defaults.DEFAULT_OPTIMIZATION_PID_KD_MIN)
+        self.optimization_pid_kd_max = float(ui_defaults.DEFAULT_OPTIMIZATION_PID_KD_MAX)
+        self.optimization_mpc_q_min = float(ui_defaults.DEFAULT_OPTIMIZATION_MPC_Q_MIN)
+        self.optimization_mpc_q_max = float(ui_defaults.DEFAULT_OPTIMIZATION_MPC_Q_MAX)
+        self.optimization_mpc_r_min = float(ui_defaults.DEFAULT_OPTIMIZATION_MPC_R_MIN)
+        self.optimization_mpc_r_max = float(ui_defaults.DEFAULT_OPTIMIZATION_MPC_R_MAX)
+        self.optimization_mpc_lf_min = float(ui_defaults.DEFAULT_OPTIMIZATION_MPC_LF_MIN)
+        self.optimization_mpc_lf_max = float(ui_defaults.DEFAULT_OPTIMIZATION_MPC_LF_MAX)
+        self.optimization_mpc_ld_min = float(ui_defaults.DEFAULT_OPTIMIZATION_MPC_LD_MIN)
+        self.optimization_mpc_ld_max = float(ui_defaults.DEFAULT_OPTIMIZATION_MPC_LD_MAX)
+        self.optimization_mpc_horizon_min = int(ui_defaults.DEFAULT_OPTIMIZATION_MPC_HORIZON_MIN)
+        self.optimization_mpc_horizon_max = int(ui_defaults.DEFAULT_OPTIMIZATION_MPC_HORIZON_MAX)
+        self.optimization_out_limit_min = float(ui_defaults.DEFAULT_OPTIMIZATION_OUT_LIMIT_MIN)
+        self.optimization_out_limit_max = float(ui_defaults.DEFAULT_OPTIMIZATION_OUT_LIMIT_MAX)
+        self.optimization_max_vel_min = float(ui_defaults.DEFAULT_OPTIMIZATION_MAX_VEL_MIN)
+        self.optimization_max_vel_max = float(ui_defaults.DEFAULT_OPTIMIZATION_MAX_VEL_MAX)
+        self.optimization_ctrl_rate_min_hz = float(ui_defaults.DEFAULT_OPTIMIZATION_CTRL_RATE_MIN_HZ)
+        self.optimization_ctrl_rate_max_hz = float(ui_defaults.DEFAULT_OPTIMIZATION_CTRL_RATE_MAX_HZ)
+        self.optimization_input_alpha_min = float(ui_defaults.DEFAULT_OPTIMIZATION_INPUT_ALPHA_MIN)
+        self.optimization_input_alpha_max = float(ui_defaults.DEFAULT_OPTIMIZATION_INPUT_ALPHA_MAX)
+        self.optimization_topology_prox_min = float(ui_defaults.DEFAULT_OPTIMIZATION_TOPOLOGY_PROX_MIN)
+        self.optimization_topology_prox_max = float(ui_defaults.DEFAULT_OPTIMIZATION_TOPOLOGY_PROX_MAX)
+        self.optimization_topology_dist_min = float(ui_defaults.DEFAULT_OPTIMIZATION_TOPOLOGY_DIST_MIN)
+        self.optimization_topology_dist_max = float(ui_defaults.DEFAULT_OPTIMIZATION_TOPOLOGY_DIST_MAX)
+        self.optimization_topology_balance_min = float(ui_defaults.DEFAULT_OPTIMIZATION_TOPOLOGY_BALANCE_MIN)
+        self.optimization_topology_balance_max = float(ui_defaults.DEFAULT_OPTIMIZATION_TOPOLOGY_BALANCE_MAX)
+        self.optimization_topology_cross_min = float(ui_defaults.DEFAULT_OPTIMIZATION_TOPOLOGY_CROSS_MIN)
+        self.optimization_topology_cross_max = float(ui_defaults.DEFAULT_OPTIMIZATION_TOPOLOGY_CROSS_MAX)
+        self.optimization_result_name = ""
+        self.optimization_selected_saved_result = ""
+        self.optimization_selected_best_candidate = ""
+        self.optimization_best_candidate_map = {}
+        self.optimization_worker_thread = None
         with self.state.lock:
             self._startup_controller_profile = str(getattr(self.state, "active_profile", ui_defaults.DEFAULT_CONTROLLER_CONFIG_FILENAME) or ui_defaults.DEFAULT_CONTROLLER_CONFIG_FILENAME)
             startup_controller_type = str(getattr(self.state, "controller_type", ui_defaults.DEFAULT_CONTROLLER_TYPE) or ui_defaults.DEFAULT_CONTROLLER_TYPE)

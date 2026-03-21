@@ -15,6 +15,7 @@ Concurrency model:
 import json
 import threading
 import collections
+from datetime import datetime
 from pathlib import Path
 from robot_grasp.config.paths import CONTROLLER_CONFIG_DIR
 from robot_grasp.robotics.sensing import defaults as sensor_defaults
@@ -25,6 +26,7 @@ CONTROLLER_CONFIG_SCHEMA_VERSION = 1
 SETUP_RECIPE_SCHEMA_VERSION = 1
 PLOT_PREFERENCES_SCHEMA_VERSION = 1
 SENSOR_PREFERENCES_SCHEMA_VERSION = 1
+OPTIMIZATION_RESULT_SCHEMA_VERSION = 1
 PLOT_AXIS_KEYS = ("force", "adc", "torque", "diag")
 PROTECTED_CONTROLLER_CONFIGS = {ui_defaults.DEFAULT_CONTROLLER_CONFIG_FILENAME}
 PROTECTED_SETUP_RECIPES = {ui_defaults.DEFAULT_SETUP_RECIPE_FILENAME}
@@ -113,6 +115,7 @@ class SharedState:
         # Render Buffer for UI
         self.render_w = ui_defaults.DEFAULT_RENDER_W
         self.render_h = ui_defaults.DEFAULT_RENDER_H
+        self.headless_no_render = False
         self.frame_buffer = None
         self.frame_ready = False
 
@@ -159,6 +162,17 @@ class SharedState:
         self.torque_channels = []
         self.torque_data = {}
         self.debug_info = {}
+
+        # Optimization runtime and history
+        self.optimization_running = False
+        self.optimization_stop_requested = False
+        self.optimization_status = "idle"
+        self.optimization_generation = 0
+        self.optimization_best_fitness = float("-inf")
+        self.optimization_generation_history = collections.deque(maxlen=MAX_HISTORY)
+        self.optimization_best_history = collections.deque(maxlen=MAX_HISTORY)
+        self.optimization_best_candidates = []
+        self.optimization_saved_result_name = ""
 
         self.load_plot_preferences()
         self.load_sensor_preferences()
@@ -219,6 +233,13 @@ class SharedState:
         out_dir = CONTROLLER_CONFIG_DIR
         out_dir.mkdir(parents=True, exist_ok=True)
         return out_dir / ".ui_sensor_preferences.json"
+
+    @staticmethod
+    def _optimization_results_dir():
+        """Return the optimization-result directory, creating it if needed."""
+        path = CONTROLLER_CONFIG_DIR / "optimization_results"
+        path.mkdir(parents=True, exist_ok=True)
+        return path
 
     @staticmethod
     def _last_xml_path():
@@ -501,6 +522,65 @@ class SharedState:
                 "mpc_controller_sampling_rate_hz": float(getattr(self, "mpc_controller_sampling_rate_hz", ui_defaults.DEFAULT_MPC_CONTROLLER_SAMPLING_RATE_HZ)),
             }
         return self._write_json(self._sensor_preferences_path(), payload)
+
+    @classmethod
+    def get_saved_optimization_results(cls):
+        """List saved optimization result files from the result directory."""
+        out_dir = cls._optimization_results_dir()
+        return sorted([f.name for f in out_dir.glob("*.json") if not f.name.startswith(".")])
+
+    @classmethod
+    def load_optimization_result(cls, name):
+        """Load one optimization result by name and return its JSON payload dict."""
+        if not name:
+            return None
+        file_name = name if str(name).endswith(".json") else f"{name}.json"
+        path = cls._optimization_results_dir() / file_name
+        if not path.exists():
+            return None
+        try:
+            with open(path, "r") as f:
+                data = json.load(f)
+        except (OSError, json.JSONDecodeError, TypeError):
+            return None
+        if not isinstance(data, dict):
+            return None
+        return data
+
+    @staticmethod
+    def _normalize_optimization_result_name(name):
+        file_name = str(name or "").strip()
+        if not file_name:
+            file_name = f"optimization_{datetime.now().strftime('%Y%m%d_%H%M%S')}"
+        if not file_name.endswith(".json"):
+            file_name += ".json"
+        return file_name
+
+    def save_optimization_result(self, result_name, payload):
+        """Save an optimization result payload to disk."""
+        if not isinstance(payload, dict):
+            return False
+
+        file_name = self._normalize_optimization_result_name(result_name)
+        out_dir = self._optimization_results_dir()
+        path = out_dir / file_name
+        result_payload = dict(payload)
+        result_payload["schema_version"] = int(
+            result_payload.get("schema_version", OPTIMIZATION_RESULT_SCHEMA_VERSION)
+            or OPTIMIZATION_RESULT_SCHEMA_VERSION
+        )
+        result_payload["saved_name"] = str(Path(file_name).stem)
+        result_payload["saved_at_utc"] = datetime.utcnow().isoformat(timespec="seconds") + "Z"
+
+        try:
+            with open(path, "w") as f:
+                json.dump(result_payload, f, indent=2)
+        except OSError:
+            return False
+
+        with self.lock:
+            self.optimization_saved_result_name = str(path.name)
+        return True
 
     @classmethod
     def load_setup_recipe(cls, name):
