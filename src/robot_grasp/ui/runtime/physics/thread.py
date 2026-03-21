@@ -121,6 +121,7 @@ class PhysicsThread(
 
     def _sync_scenario_runtime_state(self, loop_state):
         self._sync_scenario_if_needed(loop_state["scenario_id"], loop_state["xml_rel_path"])
+        self._sync_target_force_from_scenario()
 
     def _control_snapshot(self, control_cfg):
         target = float(control_cfg.get("target_force", 0.0))

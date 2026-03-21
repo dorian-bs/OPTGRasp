@@ -2,16 +2,16 @@
   "schema_version": 1,
   "sensor_model_overrides": {
     "tactile_left_tip": {
-      "model": "A2",
+      "model": "P1",
       "channel": 0,
       "tip_body": "flexcomp",
-      "tip_material_profile": "soft_biomimetic"
+      "tip_material_profile": "passive_structural"
     },
     "tactile_right_tip": {
-      "model": "A2",
+      "model": "P1",
       "channel": 0,
       "tip_body": "flexcomp",
-      "tip_material_profile": "soft_biomimetic"
+      "tip_material_profile": "passive_structural"
     }
   },
   "sensor_sync_all_tips": true
