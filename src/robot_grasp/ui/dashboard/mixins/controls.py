@@ -1458,6 +1458,8 @@ class UIControlsMixin:
         self._sync_sensor_saturation_button_state()
         if hasattr(self, "_sync_optimization_search_space_checkboxes"):
             self._sync_optimization_search_space_checkboxes()
+        if hasattr(self, "_sync_optimization_controller_gene_checkboxes"):
+            self._sync_optimization_controller_gene_checkboxes()
         self._set_ui_value_if_exists("ui_pin_previous_run_mode", bool(getattr(self, "pin_previous_run_mode", False)))
         self._set_ui_visibility_if_exists(self.pin_previous_run_button_tag, bool(getattr(self, "pin_previous_run_mode", False)))
         if dpg.does_item_exist("ui_plot_prev_run_overlay"):

@@ -27,6 +27,7 @@ SETUP_RECIPE_SCHEMA_VERSION = 1
 PLOT_PREFERENCES_SCHEMA_VERSION = 1
 SENSOR_PREFERENCES_SCHEMA_VERSION = 1
 OPTIMIZATION_RESULT_SCHEMA_VERSION = 1
+OPTIMIZATION_PREFERENCES_SCHEMA_VERSION = 1
 PLOT_AXIS_KEYS = ("force", "adc", "torque", "diag")
 PROTECTED_CONTROLLER_CONFIGS = {ui_defaults.DEFAULT_CONTROLLER_CONFIG_FILENAME}
 PROTECTED_SETUP_RECIPES = {ui_defaults.DEFAULT_SETUP_RECIPE_FILENAME}
@@ -173,9 +174,11 @@ class SharedState:
         self.optimization_best_history = collections.deque(maxlen=MAX_HISTORY)
         self.optimization_best_candidates = []
         self.optimization_saved_result_name = ""
+        self.optimization_preferences = {}
 
         self.load_plot_preferences()
         self.load_sensor_preferences()
+        self.load_optimization_preferences()
 
     def _set_default_axis_limits(self):
         for axis_key in PLOT_AXIS_KEYS:
@@ -240,6 +243,13 @@ class SharedState:
         path = CONTROLLER_CONFIG_DIR / "optimization_results"
         path.mkdir(parents=True, exist_ok=True)
         return path
+
+    @staticmethod
+    def _optimization_preferences_path():
+        """Return path to the persistent optimization-preferences file."""
+        out_dir = CONTROLLER_CONFIG_DIR
+        out_dir.mkdir(parents=True, exist_ok=True)
+        return out_dir / ".ui_optimization_preferences.json"
 
     @staticmethod
     def _last_xml_path():
@@ -522,6 +532,51 @@ class SharedState:
                 "mpc_controller_sampling_rate_hz": float(getattr(self, "mpc_controller_sampling_rate_hz", ui_defaults.DEFAULT_MPC_CONTROLLER_SAMPLING_RATE_HZ)),
             }
         return self._write_json(self._sensor_preferences_path(), payload)
+
+    def load_optimization_preferences(self):
+        """Load persistent optimization-panel preferences (best-effort)."""
+        path = self._optimization_preferences_path()
+        if not path.exists():
+            return
+
+        try:
+            with open(path, "r") as f:
+                data = json.load(f)
+        except (OSError, json.JSONDecodeError, TypeError, ValueError):
+            return
+
+        if not isinstance(data, dict):
+            return
+
+        raw = data.get("optimization_preferences", {})
+        if not isinstance(raw, dict):
+            return
+
+        prefs = {}
+        for key, value in raw.items():
+            if isinstance(key, str):
+                prefs[str(key)] = value
+
+        with self.lock:
+            self.optimization_preferences = prefs
+
+    def save_optimization_preferences(self, preferences):
+        """Persist optimization-panel preferences so they survive restarts."""
+        raw = dict(preferences or {})
+        prefs = {}
+        for key, value in raw.items():
+            if isinstance(key, str):
+                prefs[str(key)] = value
+
+        payload = {
+            "schema_version": OPTIMIZATION_PREFERENCES_SCHEMA_VERSION,
+            "optimization_preferences": prefs,
+        }
+        ok = self._write_json(self._optimization_preferences_path(), payload)
+        if ok:
+            with self.lock:
+                self.optimization_preferences = prefs
+        return ok
 
     @classmethod
     def get_saved_optimization_results(cls):

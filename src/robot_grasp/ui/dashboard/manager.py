@@ -75,6 +75,8 @@ class UIManager(
         self.optimization_sensor_group_checkbox_tags = {}
         self.optimization_sensor_family_checkbox_tags = {}
         self.optimization_scenario_checkbox_tags = {}
+        self.optimization_controller_gene_checkbox_tags = {}
+        self.optimization_controller_gene_run_checkbox_tags = {}
         self.optimization_pop_size = int(ui_defaults.DEFAULT_OPTIMIZATION_POPULATION_SIZE)
         self.optimization_generations = int(ui_defaults.DEFAULT_OPTIMIZATION_GENERATIONS)
         self.optimization_eval_duration_s = float(ui_defaults.DEFAULT_OPTIMIZATION_EVAL_DURATION_S)
@@ -130,6 +132,89 @@ class UIManager(
         self.optimization_selected_best_candidate = ""
         self.optimization_best_candidate_map = {}
         self.optimization_worker_thread = None
+
+        opt_prefs = dict(getattr(self.state, "optimization_preferences", {}) or {})
+
+        def _apply_opt_pref(attr_name, cast_fn):
+            if attr_name not in opt_prefs:
+                return
+            try:
+                setattr(self, attr_name, cast_fn(opt_prefs[attr_name]))
+            except (TypeError, ValueError):
+                return
+
+        str_attrs = [
+            "optimization_sensor_groups_text",
+            "optimization_sensor_families_text",
+            "optimization_scenarios_text",
+            "optimization_controller_genes_text",
+            "optimization_controller_types_text",
+            "optimization_control_modes_text",
+            "optimization_force_command_modes_text",
+            "optimization_result_name",
+        ]
+        bool_attrs = [
+            "optimization_coevolve_controller",
+            "optimization_use_current_values_for_fixed",
+        ]
+        int_attrs = [
+            "optimization_pop_size",
+            "optimization_generations",
+            "optimization_elite_count",
+            "optimization_mpc_horizon_min",
+            "optimization_mpc_horizon_max",
+        ]
+        float_attrs = [
+            "optimization_eval_duration_s",
+            "optimization_target_force",
+            "optimization_mutation_std_ratio",
+            "optimization_young_min",
+            "optimization_young_max",
+            "optimization_damping_min",
+            "optimization_damping_max",
+            "optimization_poisson_min",
+            "optimization_poisson_max",
+            "optimization_pid_kp_min",
+            "optimization_pid_kp_max",
+            "optimization_pid_ki_min",
+            "optimization_pid_ki_max",
+            "optimization_pid_kd_min",
+            "optimization_pid_kd_max",
+            "optimization_mpc_q_min",
+            "optimization_mpc_q_max",
+            "optimization_mpc_r_min",
+            "optimization_mpc_r_max",
+            "optimization_mpc_lf_min",
+            "optimization_mpc_lf_max",
+            "optimization_mpc_ld_min",
+            "optimization_mpc_ld_max",
+            "optimization_out_limit_min",
+            "optimization_out_limit_max",
+            "optimization_max_vel_min",
+            "optimization_max_vel_max",
+            "optimization_ctrl_rate_min_hz",
+            "optimization_ctrl_rate_max_hz",
+            "optimization_input_alpha_min",
+            "optimization_input_alpha_max",
+            "optimization_topology_prox_min",
+            "optimization_topology_prox_max",
+            "optimization_topology_dist_min",
+            "optimization_topology_dist_max",
+            "optimization_topology_balance_min",
+            "optimization_topology_balance_max",
+            "optimization_topology_cross_min",
+            "optimization_topology_cross_max",
+        ]
+
+        for attr_name in str_attrs:
+            _apply_opt_pref(attr_name, lambda v: str(v or ""))
+        for attr_name in bool_attrs:
+            _apply_opt_pref(attr_name, bool)
+        for attr_name in int_attrs:
+            _apply_opt_pref(attr_name, int)
+        for attr_name in float_attrs:
+            _apply_opt_pref(attr_name, float)
+
         with self.state.lock:
             self._startup_controller_profile = str(getattr(self.state, "active_profile", ui_defaults.DEFAULT_CONTROLLER_CONFIG_FILENAME) or ui_defaults.DEFAULT_CONTROLLER_CONFIG_FILENAME)
             startup_controller_type = str(getattr(self.state, "controller_type", ui_defaults.DEFAULT_CONTROLLER_TYPE) or ui_defaults.DEFAULT_CONTROLLER_TYPE)

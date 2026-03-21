@@ -1,0 +1,22 @@
+{
+  "controller_type": "PID",
+  "control_mode": "Force",
+  "force_command_mode": "Closed-loop",
+  "pid_kp": 0.02,
+  "pid_ki": 0.001,
+  "pid_kd": 0.002,
+  "mpc_q": 100.0,
+  "mpc_r": 1.0,
+  "mpc_lf": 0.3,
+  "mpc_ld": 0.1,
+  "mpc_horizon": 4,
+  "out_limit": 0.6,
+  "max_vel": 2.0,
+  "controller_sampling_rate_hz": 75.0,
+  "controller_input_filter_alpha": 0.2,
+  "controller_input_filter_enabled": true,
+  "topology_prox_weight": 0.4,
+  "topology_dist_weight": 0.6,
+  "topology_balance_gain": 0.12,
+  "topology_cross_coupling": 0.05
+}
