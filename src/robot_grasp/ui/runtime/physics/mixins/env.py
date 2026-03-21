@@ -5,12 +5,19 @@ import collections
 import numpy as np
 import mujoco
 
+from robot_grasp.config.paths import DATA_DIR
 from robot_grasp.config.xml.builder import build_active_xml
 from robot_grasp.simulator.pinch_task import PinchTaskEnv
 from robot_grasp.config.scenarios import (
     default_camera_for_xml,
     infer_gripper_force_sign,
     infer_sensor_force_signs,
+)
+from robot_grasp.robotics.control.inference.topology import infer_gripper_topology
+from robot_grasp.robotics.sensing.utils import (
+    available_sensor_names_from_xml,
+    sensor_force_bounds,
+    sensor_measurement_bounds,
 )
 from robot_grasp.ui.runtime.physics.sensor_config import build_active_sensor_config
 from robot_grasp.ui.runtime.shared.camera import apply_camera_config_to_state
@@ -19,7 +26,7 @@ import robot_grasp.ui.runtime.shared.defaults as ui_defaults
 
 class PhysicsThreadEnvMixin:
     def _resolve_active_sensor_config(self, xml_rel_path, xml_path):
-        available_sensors = self._available_sensor_names_from_xml(xml_path)
+        available_sensors = available_sensor_names_from_xml(xml_path)
         has_include, sensor_layout, active_config, active_sensor_names, saturation_limits_enabled = build_active_sensor_config(
             state=self.state,
             test_config=self.test_config,
@@ -44,8 +51,8 @@ class PhysicsThreadEnvMixin:
             if s in set(self.sensor_layout.torque_channels)
         ])
         history_maxlen = self.state.plot_data["time"].maxlen if "time" in self.state.plot_data else None
-        adc_bounds = self._sensor_measurement_bounds(active_config)
-        force_bounds = self._sensor_force_bounds(active_config)
+        adc_bounds = sensor_measurement_bounds(active_config, DATA_DIR)
+        force_bounds = sensor_force_bounds(active_config, DATA_DIR)
 
         with self.state.lock:
             for deque_buf in self.state.plot_data.values():
@@ -147,7 +154,13 @@ class PhysicsThreadEnvMixin:
     def _post_env_reset_updates(self, xml_rel_path, scenario_id):
         self.env.reset()
         self._detect_actuator_layout()
-        self.gripper_topology = self._infer_gripper_topology(xml_rel_path)
+        self.gripper_topology = infer_gripper_topology(
+            self.env.model,
+            xml_rel_path=xml_rel_path,
+            lift_actuator_idx=self.lift_actuator_idx,
+            fallback_gripper_idx=self.gripper_actuator_idx,
+            gripper_tokens=self._plugin_gripper_tokens(),
+        )
         self._refresh_additional_gripper_actuators()
         self._refresh_lift_control_bounds()
         self._init_lift_command_state()

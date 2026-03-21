@@ -15,6 +15,9 @@ import time
 import threading
 import numpy as np
 
+from robot_grasp.config.scenarios import ScenarioPlayer
+from robot_grasp.robotics.robots.control_plugins import resolve_robot_control_plugin
+from robot_grasp.robotics.robots.profiles import infer_sensor_layout
 from robot_grasp.ui.runtime.physics.mixins.actuation import PhysicsThreadActuationMixin
 from robot_grasp.ui.runtime.physics.mixins.bootstrap import PhysicsThreadBootstrapMixin
 from robot_grasp.ui.runtime.physics.mixins.control_lifecycle import PhysicsThreadControlLifecycleMixin
@@ -79,7 +82,7 @@ class PhysicsThread(
         self.env = None
         self.renderer = None
         self.free_camera = None
-        self.scenario_player = self._create_scenario_player()
+        self.scenario_player = ScenarioPlayer()
         self._active_scenario_id = None
         
         self.ctrl = None
@@ -111,12 +114,12 @@ class PhysicsThread(
         self.gripper_force_sign = 1.0
         self.tactile_force_sign = 1.0
         self.sensor_force_signs = {}
-        self.sensor_layout = self._default_sensor_layout()
+        self.sensor_layout = infer_sensor_layout("", [])
         # Snapshot of how the current XML was interpreted by profile detection.
         # This is refreshed on each env load/reset in `init_env`.
         self.compatibility_info = {}
         self.plugin_info = {}
-        self.control_plugin = self._resolve_control_plugin("")
+        self.control_plugin = resolve_robot_control_plugin("")
         self._last_xml_rel_path = None
         self._paused_last_render_ts = 0.0
         self._paused_last_camera_sig = None

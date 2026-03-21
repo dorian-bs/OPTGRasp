@@ -156,8 +156,20 @@ class TestPinchTaskXmlPathResolution(unittest.TestCase):
         )
         env._is_modeled_soft_touch_sensor = lambda sensor_name: str(sensor_name) == "tactile_left_tip"
         env._is_n1_soft_touch_sensor = lambda sensor_name: str(sensor_name) == "tactile_left_tip"
-        env._nearest_contact_for_site = lambda sensor_name, site_id: None
-        env._aggregate_contact_normal_force = lambda sensor_name: (0.0, 0)
+        env._scan_contact_metrics_for_site = lambda sensor_name, site_id: {
+          "nearest_idx": -1,
+          "nearest_site_pos": None,
+          "nearest_contact_pos": None,
+          "nearest_dist": float("inf"),
+          "weighted_local": None,
+          "weighted_force_sum": 0.0,
+          "weighted_count": 0,
+          "strongest_local": None,
+          "strongest_force": 0.0,
+          "summed_normal_force": 0.0,
+          "contact_count": 0,
+          "site_rot": None,
+        }
 
         ctx = env._build_contact_context("tactile_left_tip", raw_scalar=2.5)
 
@@ -187,12 +199,20 @@ class TestPinchTaskXmlPathResolution(unittest.TestCase):
         )
         env._is_modeled_soft_touch_sensor = lambda sensor_name: str(sensor_name) == "tactile_left_tip"
         env._is_n1_soft_touch_sensor = lambda sensor_name: str(sensor_name) == "tactile_left_tip"
-        env._nearest_contact_for_site = lambda sensor_name, site_id: (
-            0,
-            np.asarray(env.data.site_xpos[int(site_id)], dtype=np.float64).reshape(3),
-            np.asarray(env.data.site_xpos[int(site_id)], dtype=np.float64).reshape(3),
-        )
-        env._aggregate_contact_normal_force = lambda sensor_name: (1.4, 1)
+        env._scan_contact_metrics_for_site = lambda sensor_name, site_id: {
+          "nearest_idx": 0,
+          "nearest_site_pos": np.asarray(env.data.site_xpos[int(site_id)], dtype=np.float64).reshape(3),
+          "nearest_contact_pos": np.asarray(env.data.site_xpos[int(site_id)], dtype=np.float64).reshape(3),
+          "nearest_dist": 0.0,
+          "weighted_local": None,
+          "weighted_force_sum": 0.0,
+          "weighted_count": 0,
+          "strongest_local": None,
+          "strongest_force": 0.0,
+          "summed_normal_force": 1.4,
+          "contact_count": 1,
+          "site_rot": np.eye(3, dtype=np.float64),
+        }
 
         with mock.patch("robot_grasp.simulator.pinch_task.mujoco.mj_contactForce") as mock_force:
             def _fill_wrench(_model, _data, _contact_idx, wrench):
@@ -228,12 +248,20 @@ class TestPinchTaskXmlPathResolution(unittest.TestCase):
         )
         env._is_modeled_soft_touch_sensor = lambda sensor_name: str(sensor_name) == "tactile_left_tip"
         env._is_n1_soft_touch_sensor = lambda sensor_name: str(sensor_name) == "tactile_left_tip"
-        env._nearest_contact_for_site = lambda sensor_name, site_id: (
-            0,
-            np.asarray(env.data.site_xpos[int(site_id)], dtype=np.float64).reshape(3),
-            np.asarray(env.data.site_xpos[int(site_id)], dtype=np.float64).reshape(3),
-        )
-        env._aggregate_contact_normal_force = lambda sensor_name: (1.2, 3)
+        env._scan_contact_metrics_for_site = lambda sensor_name, site_id: {
+          "nearest_idx": 0,
+          "nearest_site_pos": np.asarray(env.data.site_xpos[int(site_id)], dtype=np.float64).reshape(3),
+          "nearest_contact_pos": np.asarray(env.data.site_xpos[int(site_id)], dtype=np.float64).reshape(3),
+          "nearest_dist": 0.0,
+          "weighted_local": None,
+          "weighted_force_sum": 0.0,
+          "weighted_count": 0,
+          "strongest_local": None,
+          "strongest_force": 0.0,
+          "summed_normal_force": 1.2,
+          "contact_count": 3,
+          "site_rot": np.eye(3, dtype=np.float64),
+        }
 
         with mock.patch("robot_grasp.simulator.pinch_task.mujoco.mj_contactForce") as mock_force:
             def _fill_wrench(_model, _data, _contact_idx, wrench):
@@ -271,12 +299,20 @@ class TestPinchTaskXmlPathResolution(unittest.TestCase):
         )
         env._is_modeled_soft_touch_sensor = lambda sensor_name: str(sensor_name) == "tactile_left_tip"
         env._is_n1_soft_touch_sensor = lambda sensor_name: str(sensor_name) == "tactile_left_tip"
-        env._nearest_contact_for_site = lambda sensor_name, site_id: (
-            0,
-            np.asarray(env.data.site_xpos[int(site_id)], dtype=np.float64).reshape(3),
-            np.asarray(env.data.site_xpos[int(site_id)], dtype=np.float64).reshape(3),
-        )
-        env._aggregate_contact_normal_force = lambda sensor_name: (350.0, 4)
+        env._scan_contact_metrics_for_site = lambda sensor_name, site_id: {
+          "nearest_idx": 0,
+          "nearest_site_pos": np.asarray(env.data.site_xpos[int(site_id)], dtype=np.float64).reshape(3),
+          "nearest_contact_pos": np.asarray(env.data.site_xpos[int(site_id)], dtype=np.float64).reshape(3),
+          "nearest_dist": 0.0,
+          "weighted_local": None,
+          "weighted_force_sum": 0.0,
+          "weighted_count": 0,
+          "strongest_local": None,
+          "strongest_force": 0.0,
+          "summed_normal_force": 350.0,
+          "contact_count": 4,
+          "site_rot": np.eye(3, dtype=np.float64),
+        }
 
         with mock.patch("robot_grasp.simulator.pinch_task.mujoco.mj_contactForce") as mock_force:
             def _fill_wrench(_model, _data, _contact_idx, wrench):
@@ -450,7 +486,10 @@ class TestPinchTaskXmlPathResolution(unittest.TestCase):
                 wrench[0] = 2.0
 
             mock_force.side_effect = _fill_wrench
-            local_xyz, total_force, used = env._aggregate_contact_weighted_local_point("tactile_left_tip", site_id)
+            metrics = env._scan_contact_metrics_for_site("tactile_left_tip", site_id)
+            local_xyz = metrics.get("weighted_local")
+            total_force = float(metrics.get("weighted_force_sum", 0.0))
+            used = int(metrics.get("weighted_count", 0))
 
         self.assertIsNotNone(local_xyz)
         self.assertAlmostEqual(float(local_xyz[0]), 0.1, places=8)

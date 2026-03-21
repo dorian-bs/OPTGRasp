@@ -7,7 +7,6 @@ from robot_grasp.robotics.control.inference.topology import (
     BilateralTopology,
     MultiActuatorTopology,
     SingleActuatorTopology,
-    infer_gripper_topology,
 )
 import robot_grasp.ui.runtime.shared.defaults as ui_defaults
 
@@ -253,9 +252,6 @@ class PhysicsThreadActuationMixin:
 
         return [i for i in unique if 0 <= i < nu]
 
-    def _controlled_gripper_indices(self):
-        return self._gripper_control_indices(clamp_to_model=False)
-
     def _actuator_is_ctrl_limited(self, actuator_idx):
         if self.env is None or self.env.model is None:
             return None
@@ -357,15 +353,6 @@ class PhysicsThreadActuationMixin:
         except (AttributeError, TypeError, ValueError, IndexError):
             pass
         return 0.0
-
-    def _infer_gripper_topology(self, xml_rel_path):
-        return infer_gripper_topology(
-            self.env.model,
-            xml_rel_path=xml_rel_path,
-            lift_actuator_idx=self.lift_actuator_idx,
-            fallback_gripper_idx=self.gripper_actuator_idx,
-            gripper_tokens=self._plugin_gripper_tokens(),
-        )
 
     @staticmethod
     def _actuator_joint_rank(name: str) -> int:
@@ -641,7 +628,7 @@ class PhysicsThreadActuationMixin:
     def _neutralize_force_mode_gripper_action(self, action, control_mode):
         if control_mode != "Force":
             return
-        for idx in self._controlled_gripper_indices():
+        for idx in self._gripper_control_indices(clamp_to_model=False):
             if 0 <= int(idx) < action.shape[0]:
                 action[int(idx)] = 0.0
 
@@ -663,7 +650,7 @@ class PhysicsThreadActuationMixin:
         if control_mode != "Position" or not isinstance(xml_control_values, dict):
             return
 
-        blocked_indices = set(self._controlled_gripper_indices())
+        blocked_indices = set(self._gripper_control_indices(clamp_to_model=False))
         if self.lift_actuator_idx is not None:
             blocked_indices.add(int(self.lift_actuator_idx))
 

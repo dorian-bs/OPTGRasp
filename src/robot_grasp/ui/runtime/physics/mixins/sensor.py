@@ -3,14 +3,9 @@
 import numpy as np
 import mujoco
 
-from robot_grasp.config.paths import DATA_DIR
 from robot_grasp.robotics.sensing import defaults as sensor_defaults
 from robot_grasp.robotics.sensing.utils import (
-    available_sensor_names_from_xml,
     obs_scalar,
-    sensor_force_bounds,
-    sensor_measurement_bounds,
-    torque_scalar,
 )
 
 
@@ -191,26 +186,6 @@ class PhysicsThreadSensorMixin:
         out = weighted_sum / total_weight
         return float(out[0]), float(out[1])
 
-    @staticmethod
-    def _available_sensor_names_from_xml(xml_path):
-        return available_sensor_names_from_xml(xml_path)
-
-    @staticmethod
-    def _torque_scalar(obs, key):
-        return torque_scalar(obs, key)
-
-    @staticmethod
-    def _obs_scalar(obs, key):
-        return obs_scalar(obs, key)
-
-    @staticmethod
-    def _sensor_measurement_bounds(active_config):
-        return sensor_measurement_bounds(active_config, DATA_DIR)
-
-    @staticmethod
-    def _sensor_force_bounds(active_config):
-        return sensor_force_bounds(active_config, DATA_DIR)
-
     def _active_tactile_channels(self, obs):
         configured = [
             str(ch) for ch in getattr(self.sensor_layout, "tactile_channels", [])
@@ -308,7 +283,7 @@ class PhysicsThreadSensorMixin:
         complex_channel_count = 0
 
         for channel in self._active_tactile_channels(obs):
-            scalar = self._obs_scalar(obs, channel)
+            scalar = obs_scalar(obs, channel)
             if scalar is None:
                 continue
             tactile_adc[channel] = float(scalar)

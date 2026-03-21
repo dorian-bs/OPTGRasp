@@ -4,6 +4,7 @@ import time
 
 import numpy as np
 import mujoco
+from robot_grasp.robotics.sensing.utils import obs_scalar, torque_scalar
 import robot_grasp.ui.runtime.shared.defaults as ui_defaults
 
 
@@ -246,7 +247,7 @@ class PhysicsThreadLoopMixin:
             self.state.plot_data["force_loc_ideal_y"].append(ideal_y)
 
             for channel in self.state.tactile_channels:
-                val = self._obs_scalar(obs, channel)
+                val = obs_scalar(obs, channel)
                 self.state.tactile_data[channel].append(float(0.0 if val is None else val))
                 force_val = None
                 if isinstance(tactile_force_map, dict):
@@ -254,9 +255,9 @@ class PhysicsThreadLoopMixin:
                 self.state.tactile_force_data[channel].append(float(0.0 if force_val is None else force_val))
 
             for channel in self.state.torque_channels:
-                val = self._torque_scalar(obs, channel)
+                val = torque_scalar(obs, channel)
                 if val is None:
-                    val = self._obs_scalar(obs, channel)
+                    val = obs_scalar(obs, channel)
                 if val is None:
                     torque_val = 0.0
                 else:

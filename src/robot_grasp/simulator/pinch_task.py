@@ -140,6 +140,7 @@ class PinchTaskEnv:
         self._sensor_ids = {}
         self._sensor_site_ids = {}
         self._sensor_site_body_ids = {}
+        self._contact_scan_cache = {}
         self._soft_touch_sensor_names = _detect_soft_touch_sensor_names(xml_for_metadata)
         self.sensor_saturation_limits_enabled = bool(sensor_saturation_limits_enabled)
         try:
@@ -344,22 +345,55 @@ class PinchTaskEnv:
             return False
         return in_branch_1 or in_branch_2
 
-    def _nearest_contact_for_site(self, sensor_name: str, site_id: int):
+    def _scan_contact_metrics_for_site(self, sensor_name: str, site_id: int) -> dict:
+        """Collect nearest/weighted/force metrics in one contact pass for a site."""
+
+        empty = {
+            "nearest_idx": -1,
+            "nearest_site_pos": None,
+            "nearest_contact_pos": None,
+            "nearest_dist": float("inf"),
+            "weighted_local": None,
+            "weighted_force_sum": 0.0,
+            "weighted_count": 0,
+            "strongest_local": None,
+            "strongest_force": 0.0,
+            "summed_normal_force": 0.0,
+            "contact_count": 0,
+            "site_rot": None,
+        }
+
         if site_id < 0:
-            return None
-        if int(getattr(self.data, "ncon", 0)) <= 0:
-            return None
+            return empty
+
+        ncon = int(getattr(self.data, "ncon", 0))
+        if ncon <= 0:
+            return empty
 
         site_body_id = int(self._sensor_site_body_ids.get(str(sensor_name), -1))
+        try:
+            site_pos = np.asarray(self.data.site_xpos[site_id], dtype=np.float64).reshape(3)
+            site_rot = np.asarray(self.data.site_xmat[site_id], dtype=np.float64).reshape(3, 3)
+        except (TypeError, ValueError, IndexError, AttributeError):
+            return empty
 
-        site_pos = np.asarray(self.data.site_xpos[site_id], dtype=np.float64).reshape(3)
+        site_rot_t = site_rot.T
+        weighted_local = np.zeros(3, dtype=np.float64)
+        total_weight = 0.0
+        used_weighted_contacts = 0
         best_idx = -1
-        best_dist = float("inf")
         best_pos = None
+        best_dist = float("inf")
+        strongest_local = None
+        strongest_force = 0.0
+        total_normal_force = 0.0
+        contact_count = 0
+        wrench = np.zeros(6, dtype=np.float64)
 
-        for idx in range(int(self.data.ncon)):
+        for idx in range(ncon):
             if not self._contact_touches_site_branch(idx, site_body_id):
                 continue
+
             contact = self.data.contact[idx]
             cpos = np.asarray(contact.pos[:3], dtype=np.float64).reshape(3)
             dist = float(np.linalg.norm(cpos - site_pos))
@@ -368,102 +402,54 @@ class PinchTaskEnv:
                 best_dist = dist
                 best_pos = cpos
 
-        if best_idx < 0 or best_pos is None:
-            return None
-        if best_dist > 0.03:
-            return None
-        return best_idx, site_pos, best_pos
-
-    def _aggregate_contact_normal_force(self, sensor_name: str):
-        site_body_id = int(self._sensor_site_body_ids.get(str(sensor_name), -1))
-        total_normal_force = 0.0
-        contact_count = 0
-
-        for idx in range(int(getattr(self.data, "ncon", 0))):
-            if not self._contact_touches_site_branch(idx, site_body_id):
-                continue
-
-            wrench = np.zeros(6, dtype=np.float64)
-            try:
-                mujoco.mj_contactForce(self.model, self.data, int(idx), wrench)
-            except (TypeError, ValueError):
-                continue
-
-            total_normal_force += float(max(0.0, wrench[0]))
-            contact_count += 1
-
-        return float(total_normal_force), int(contact_count)
-
-    def _aggregate_contact_weighted_local_point(self, sensor_name: str, site_id: int):
-        if site_id < 0:
-            return None, 0.0, 0
-
-        site_body_id = int(self._sensor_site_body_ids.get(str(sensor_name), -1))
-        try:
-            frame_pos = np.asarray(self.data.site_xpos[site_id], dtype=np.float64).reshape(3)
-            frame_rot = np.asarray(self.data.site_xmat[site_id], dtype=np.float64).reshape(3, 3)
-        except (TypeError, ValueError, IndexError, AttributeError):
-            return None, 0.0, 0
-
-        weighted_local = np.zeros(3, dtype=np.float64)
-        total_weight = 0.0
-        used_contacts = 0
-
-        for idx in range(int(getattr(self.data, "ncon", 0))):
-            if not self._contact_touches_site_branch(idx, site_body_id):
-                continue
-
-            contact = self.data.contact[idx]
-            cpos = np.asarray(contact.pos[:3], dtype=np.float64).reshape(3)
-            local = frame_rot.T @ (cpos - frame_pos)
-            wrench = np.zeros(6, dtype=np.float64)
             try:
                 mujoco.mj_contactForce(self.model, self.data, int(idx), wrench)
             except (TypeError, ValueError):
                 continue
 
             normal_force = float(max(0.0, wrench[0]))
+            total_normal_force += normal_force
+            contact_count += 1
+
             if normal_force <= 0.0:
                 continue
 
+            local = site_rot_t @ (cpos - site_pos)
             weighted_local += normal_force * np.asarray(local[:3], dtype=np.float64)
             total_weight += normal_force
-            used_contacts += 1
+            used_weighted_contacts += 1
+            if normal_force > strongest_force:
+                strongest_force = normal_force
+                strongest_local = np.asarray(local[:3], dtype=np.float64)
 
-        if total_weight <= 1e-9:
-            return None, 0.0, used_contacts
-        return weighted_local / total_weight, float(total_weight), used_contacts
+        weighted_local_out = None
+        if total_weight > 1e-9:
+            weighted_local_out = weighted_local / total_weight
 
-    def _strongest_contact_local_point(self, sensor_name: str, site_id: int):
-        if site_id < 0:
-            return None, 0.0
+        nearest_idx = int(best_idx)
+        nearest_site_pos = site_pos
+        nearest_contact_pos = best_pos
+        nearest_dist = float(best_dist)
+        if best_idx < 0 or best_pos is None or best_dist > 0.03:
+            nearest_idx = -1
+            nearest_site_pos = None
+            nearest_contact_pos = None
+            nearest_dist = float("inf")
 
-        site_body_id = int(self._sensor_site_body_ids.get(str(sensor_name), -1))
-        try:
-            frame_pos = np.asarray(self.data.site_xpos[site_id], dtype=np.float64).reshape(3)
-            frame_rot = np.asarray(self.data.site_xmat[site_id], dtype=np.float64).reshape(3, 3)
-        except (TypeError, ValueError, IndexError, AttributeError):
-            return None, 0.0
-
-        best_local = None
-        best_force = 0.0
-        for idx in range(int(getattr(self.data, "ncon", 0))):
-            if not self._contact_touches_site_branch(idx, site_body_id):
-                continue
-            contact = self.data.contact[idx]
-            cpos = np.asarray(contact.pos[:3], dtype=np.float64).reshape(3)
-            local = frame_rot.T @ (cpos - frame_pos)
-            wrench = np.zeros(6, dtype=np.float64)
-            try:
-                mujoco.mj_contactForce(self.model, self.data, int(idx), wrench)
-            except (TypeError, ValueError):
-                continue
-            normal_force = float(max(0.0, wrench[0]))
-            if normal_force > best_force:
-                best_force = normal_force
-                best_local = np.asarray(local[:3], dtype=np.float64)
-
-        return best_local, float(best_force)
+        return {
+            "nearest_idx": nearest_idx,
+            "nearest_site_pos": nearest_site_pos,
+            "nearest_contact_pos": nearest_contact_pos,
+            "nearest_dist": nearest_dist,
+            "weighted_local": weighted_local_out,
+            "weighted_force_sum": float(total_weight),
+            "weighted_count": int(used_weighted_contacts),
+            "strongest_local": strongest_local,
+            "strongest_force": float(strongest_force),
+            "summed_normal_force": float(total_normal_force),
+            "contact_count": int(contact_count),
+            "site_rot": site_rot,
+        }
 
     def _clip_modeled_force(self, force_n: float) -> float:
         force = max(0.0, float(force_n))
@@ -526,13 +512,29 @@ class PinchTaskEnv:
             raw_force = 0.0
 
         site_id = int(self._sensor_site_ids.get(sensor_name, -1))
-        nearest = self._nearest_contact_for_site(sensor_name, site_id)
-        if nearest is None:
+        try:
+            sim_time = float(getattr(self.data, "time", 0.0))
+        except (TypeError, ValueError):
+            sim_time = 0.0
+        cache_key = (
+            str(sensor_name),
+            int(site_id),
+            int(getattr(self.data, "ncon", 0)),
+            sim_time,
+        )
+        contact_metrics = self._contact_scan_cache.get(cache_key)
+        if not isinstance(contact_metrics, dict):
+            contact_metrics = self._scan_contact_metrics_for_site(sensor_name, site_id)
+            self._contact_scan_cache = {cache_key: contact_metrics}
+
+        contact_idx = int(contact_metrics.get("nearest_idx", -1))
+        site_pos = contact_metrics.get("nearest_site_pos")
+        contact_pos = contact_metrics.get("nearest_contact_pos")
+        if contact_idx < 0 or site_pos is None or contact_pos is None:
             if is_modeled_soft:
                 return self._zero_modeled_contact_context()
             return {}
 
-        contact_idx, site_pos, contact_pos = nearest
         penetration_depth_m = 0.0
         try:
             penetration_depth_m = max(0.0, -float(self.data.contact[int(contact_idx)].dist))
@@ -540,7 +542,9 @@ class PinchTaskEnv:
             penetration_depth_m = 0.0
 
         local_xy = np.array([0.0, 0.0], dtype=np.float64)
-        weighted_local, weighted_force_sum, weighted_count = self._aggregate_contact_weighted_local_point(sensor_name, site_id)
+        weighted_local = contact_metrics.get("weighted_local")
+        weighted_force_sum = float(contact_metrics.get("weighted_force_sum", 0.0))
+        weighted_count = int(contact_metrics.get("weighted_count", 0))
         if isinstance(weighted_local, np.ndarray) and weighted_local.size >= 2:
             local_xy = np.asarray(weighted_local[:2], dtype=np.float64)
         else:
@@ -567,7 +571,8 @@ class PinchTaskEnv:
         if isinstance(local_xyz, np.ndarray) and local_xyz.size >= 3 and weighted_count >= 2:
             radial = float(np.hypot(float(local_xyz[0]), float(local_xyz[1])))
             if radial <= 1e-4:
-                strongest_local, strongest_force = self._strongest_contact_local_point(sensor_name, site_id)
+                strongest_local = contact_metrics.get("strongest_local")
+                strongest_force = float(contact_metrics.get("strongest_force", 0.0))
                 if isinstance(strongest_local, np.ndarray) and strongest_local.size >= 3 and strongest_force > 0.0:
                     local_xyz = np.asarray(strongest_local[:3], dtype=np.float64)
 
@@ -582,7 +587,8 @@ class PinchTaskEnv:
             wrench[:] = 0.0
 
         normal_force = float(max(0.0, wrench[0]))
-        summed_normal_force, contact_count = self._aggregate_contact_normal_force(sensor_name)
+        summed_normal_force = float(contact_metrics.get("summed_normal_force", 0.0))
+        contact_count = int(contact_metrics.get("contact_count", 0))
         if weighted_force_sum > 0.0:
             summed_normal_force = float(max(summed_normal_force, weighted_force_sum))
             contact_count = int(max(contact_count, weighted_count))

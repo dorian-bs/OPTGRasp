@@ -6,6 +6,7 @@ import numpy as np
 
 from robot_grasp.robotics.control.force_intent import ForceIntentPolicy, ForceIntentPolicyConfig
 from robot_grasp.robotics.control.inference.topology import MultiActuatorTopology
+from robot_grasp.robotics.sensing.utils import torque_scalar
 from robot_grasp.ui.runtime.physics import PhysicsThread
 from robot_grasp.ui.runtime.shared import SharedState
 
@@ -115,16 +116,9 @@ class TestPhysicsThreadGripperMapping(unittest.TestCase):
             "__ideal_forces__": {"tactile_left_tip": 1.75},
         }
 
-        (
-            _smart_force,
-            _raw_smart_force,
-            _peak_force,
-            _tactile_adc_map,
-            _tactile_force_map,
-            raw_ideal_force,
-            tactile_ideal_force_map,
-            _sensor_signal_summaries,
-        ) = worker._compute_force_observation(obs)
+        result = worker._compute_force_observation(obs)
+        raw_ideal_force = float(result[5])
+        tactile_ideal_force_map = dict(result[6])
 
         self.assertAlmostEqual(float(raw_ideal_force), 1.75, places=6)
         self.assertIn("tactile_left_tip", tactile_ideal_force_map)
@@ -338,8 +332,8 @@ class TestPhysicsThreadGripperMapping(unittest.TestCase):
             "torque_front_j1": np.array([0.7, 0.0, 0.0], dtype=np.float64),
             "torque_back_j1": np.array([0.0, 0.0, -0.8], dtype=np.float64),
         }
-        self.assertAlmostEqual(PhysicsThread._torque_scalar(obs, "torque_front_j1"), 0.7)
-        self.assertAlmostEqual(PhysicsThread._torque_scalar(obs, "torque_back_j1"), -0.8)
+        self.assertAlmostEqual(torque_scalar(obs, "torque_front_j1"), 0.7)
+        self.assertAlmostEqual(torque_scalar(obs, "torque_back_j1"), -0.8)
 
     def test_aggregate_tactile_force_multi_finger_uses_mean(self):
         values = [1.0, 1.0, 0.2, 0.2]

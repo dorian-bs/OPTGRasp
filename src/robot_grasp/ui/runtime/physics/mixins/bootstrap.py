@@ -1,28 +1,15 @@
 """Environment bootstrap lifecycle mixin for the UI physics runtime."""
 
 from robot_grasp.config.paths import ASSETS_DIR
-from robot_grasp.config.scenarios import ScenarioPlayer
 from robot_grasp.robotics.robots.control_plugins import (
     plugin_detection_report,
     resolve_robot_control_plugin,
 )
-from robot_grasp.robotics.robots.profiles import infer_sensor_layout, profile_detection_report
+from robot_grasp.robotics.robots.profiles import profile_detection_report
 import robot_grasp.ui.runtime.shared.defaults as ui_defaults
 
 
 class PhysicsThreadBootstrapMixin:
-    @staticmethod
-    def _create_scenario_player():
-        return ScenarioPlayer()
-
-    @staticmethod
-    def _default_sensor_layout():
-        return infer_sensor_layout("", [])
-
-    @staticmethod
-    def _resolve_control_plugin(xml_rel_path):
-        return resolve_robot_control_plugin(xml_rel_path)
-
     def init_env(self):
         """Build or rebuild the active environment from current UI state.
 
@@ -40,7 +27,7 @@ class PhysicsThreadBootstrapMixin:
         print(f"[Physics] Loading env: {xml_rel_path}")
         # Compute a per-XML compatibility summary used for both logs and UI debug.
         self.compatibility_info = profile_detection_report(xml_rel_path)
-        self.control_plugin = self._resolve_control_plugin(xml_rel_path)
+        self.control_plugin = resolve_robot_control_plugin(xml_rel_path)
         self.plugin_info = plugin_detection_report(xml_rel_path)
         print(
             "[Compatibility] "
