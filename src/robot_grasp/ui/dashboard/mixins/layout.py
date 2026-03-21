@@ -338,7 +338,7 @@ class UILayoutMixin:
                                             tag="ui_controller_input_filter_enabled",
                                         )
                                         dpg.add_slider_float(
-                                            label="LPF Alpha (1.0 = no filter)",
+                                            label="LPF (1.0 = no filter)",
                                             default_value=float(getattr(self.state, "controller_input_filter_alpha", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ALPHA)),
                                             min_value=float(ui_defaults.CONTROLLER_INPUT_FILTER_ALPHA_MIN),
                                             max_value=float(ui_defaults.CONTROLLER_INPUT_FILTER_ALPHA_MAX),
