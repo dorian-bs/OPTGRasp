@@ -44,7 +44,6 @@ class SharedState:
         self.preserve_camera_on_reset = False
         self.xml_file = ui_defaults.DEFAULT_XML_FILE
         self.scenario_id = ui_defaults.DEFAULT_SCENARIO_ID
-        self.scenario_auto_target_force = ui_defaults.DEFAULT_SCENARIO_AUTO_TARGET_FORCE
         self.gravity_scale = ui_defaults.DEFAULT_GRAVITY_SCALE
 
         # Controller IO
@@ -146,7 +145,6 @@ class SharedState:
         self.torque_channels = []
         self.torque_data = {}
         self.debug_info = {}
-        self.ui_target_force_active = False
 
         self.load_plot_preferences()
         self.load_sensor_preferences()
@@ -533,7 +531,6 @@ class SharedState:
                     if isinstance(key, str)
                 },
                 "scenario_id": self.scenario_id,
-                "scenario_auto_target_force": self.scenario_auto_target_force,
                 "gravity_scale": self.gravity_scale,
                 "plot_auto_pad_ratio": self.plot_auto_pad_ratio,
                 "plot_layout_preset": self.plot_layout_preset,
@@ -654,7 +651,6 @@ class SharedState:
                     parsed_curve_visibility[str(key)] = bool(value)
                 self.plot_curve_visibility = parsed_curve_visibility
             self.scenario_id = data.get("scenario_id", ui_defaults.DEFAULT_SCENARIO_ID)
-            self.scenario_auto_target_force = bool(data.get("scenario_auto_target_force", ui_defaults.DEFAULT_SCENARIO_AUTO_TARGET_FORCE))
             self.gravity_scale = data.get("gravity_scale", ui_defaults.DEFAULT_GRAVITY_SCALE)
             self.plot_auto_pad_ratio = data.get("plot_auto_pad_ratio", ui_defaults.DEFAULT_PLOT_AUTO_PAD_RATIO)
             self.plot_layout_preset = data.get("plot_layout_preset", ui_defaults.DEFAULT_PLOT_LAYOUT_PRESET)

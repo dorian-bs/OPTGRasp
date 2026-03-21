@@ -744,34 +744,6 @@ class UIControlsMixin:
         self._set_ui_visibility_if_exists("ui_target_force", show_force)
         self._set_ui_visibility_if_exists("ui_position_target", show_position)
 
-    def _sync_live_force_target_slider(self):
-        if not dpg.does_item_exist("ui_target_force"):
-            with self.state.lock:
-                self.state.ui_target_force_active = False
-            return
-
-        try:
-            is_active = bool(dpg.is_item_active("ui_target_force"))
-        except Exception:
-            logger.debug("Could not query ui_target_force active state", exc_info=True)
-            is_active = False
-
-        with self.state.lock:
-            self.state.ui_target_force_active = is_active
-            target_force = float(getattr(self.state, "target_force", 0.0))
-
-        if is_active:
-            return
-
-        try:
-            slider_val = float(dpg.get_value("ui_target_force"))
-        except Exception:
-            logger.debug("Could not read ui_target_force slider value", exc_info=True)
-            slider_val = target_force
-
-        if abs(slider_val - target_force) > 1e-9:
-            dpg.set_value("ui_target_force", target_force)
-
     def _update_pid_slider_bounds(self, xml_rel_path):
         bounds = infer_pid_gain_bounds(xml_rel_path)
         kp_lo, kp_hi = bounds["kp"]
@@ -880,8 +852,6 @@ class UIControlsMixin:
     def _trigger_reset(self):
         self._clear_runtime_traces(capture_previous_run=True)
         self._reset_all_controls(zero_target_force=True)
-        with self.state.lock:
-            self.state.ui_target_force_active = False
         self._request_sim_reset(preserve_camera=True)
         if dpg.does_item_exist("ui_btn_pause"):
             dpg.set_item_label("ui_btn_pause", "Pause Sim")

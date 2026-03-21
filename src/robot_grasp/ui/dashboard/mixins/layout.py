@@ -301,13 +301,6 @@ class UILayoutMixin:
                                         callback=self._toggle_previous_run_overlay,
                                         tag="ui_plot_prev_run_overlay",
                                     )
-                                    dpg.add_checkbox(
-                                        label="Auto Scenario Force Target",
-                                        default_value=bool(getattr(self.state, "scenario_auto_target_force", ui_defaults.DEFAULT_SCENARIO_AUTO_TARGET_FORCE)),
-                                        callback=self._set_var,
-                                        user_data="scenario_auto_target_force",
-                                        tag="ui_scenario_auto_target_force",
-                                    )
 
                                 with dpg.collapsing_header(label="Sensor Models", default_open=False, tag="ui_sensor_models_section"):
                                     dpg.add_checkbox(

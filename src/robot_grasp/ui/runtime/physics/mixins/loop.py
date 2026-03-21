@@ -134,31 +134,6 @@ class PhysicsThreadLoopMixin:
         self._scenario_settle_started_at = None
         return False
 
-    def _sync_target_force_from_scenario(self):
-        scenario = getattr(self.scenario_player, "scenario", None)
-        if scenario is None:
-            return
-        if str(getattr(self.scenario_player, "scenario_id", ui_defaults.DEFAULT_SCENARIO_ID)) == ui_defaults.DEFAULT_SCENARIO_ID:
-            return
-
-        t_force = getattr(scenario, "target_force_times", None)
-        v_force = getattr(scenario, "target_force_values", None)
-        if t_force is None or v_force is None:
-            return
-        if len(t_force) == 0 or len(v_force) == 0:
-            return
-
-        desired_target = float(np.interp(self.sys_time, t_force, v_force))
-        desired_target = float(max(0.0, desired_target))
-
-        with self.state.lock:
-            control_mode = str(getattr(self.state, "control_mode", ui_defaults.DEFAULT_CONTROL_MODE) or ui_defaults.DEFAULT_CONTROL_MODE)
-            ui_active = bool(getattr(self.state, "ui_target_force_active", False))
-            auto_target_enabled = bool(getattr(self.state, "scenario_auto_target_force", ui_defaults.DEFAULT_SCENARIO_AUTO_TARGET_FORCE))
-            if control_mode != ui_defaults.DEFAULT_CONTROL_MODE or ui_active or (not auto_target_enabled):
-                return
-            self.state.target_force = desired_target
-
     def _scenario_max_time(self):
         scenario = getattr(self.scenario_player, "scenario", None)
         scenario_id = str(getattr(self.scenario_player, "scenario_id", ui_defaults.DEFAULT_SCENARIO_ID))

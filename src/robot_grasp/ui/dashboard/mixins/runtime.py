@@ -274,7 +274,6 @@ class UIRuntimeMixin:
                         "d": list(self.state.plot_data["ctrl_d"]),
                     }
 
-                self._sync_live_force_target_slider()
                 self._sync_pause_button_label()
 
                 prev_snapshot = self.previous_run_snapshot if bool(getattr(self, "show_previous_run_overlay", False)) else None
