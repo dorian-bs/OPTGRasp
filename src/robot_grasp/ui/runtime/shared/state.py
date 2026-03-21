@@ -48,6 +48,17 @@ class SharedState:
         self.xml_file = ui_defaults.DEFAULT_XML_FILE
         self.scenario_id = ui_defaults.DEFAULT_SCENARIO_ID
         self.gravity_scale = ui_defaults.DEFAULT_GRAVITY_SCALE
+        self.sensor_noise_type = ui_defaults.DEFAULT_SENSOR_NOISE_TYPE
+        self.sensor_noise_scale = ui_defaults.DEFAULT_SENSOR_NOISE_SCALE
+        self.sensor_noise_white_enabled = bool(ui_defaults.SENSOR_NOISE_COMPONENT_DEFAULT_ENABLED.get("white", False))
+        self.sensor_noise_pink_enabled = bool(ui_defaults.SENSOR_NOISE_COMPONENT_DEFAULT_ENABLED.get("pink", False))
+        self.sensor_noise_quantization_enabled = bool(ui_defaults.SENSOR_NOISE_COMPONENT_DEFAULT_ENABLED.get("quantization", False))
+        self.sensor_noise_impulse_enabled = bool(ui_defaults.SENSOR_NOISE_COMPONENT_DEFAULT_ENABLED.get("impulse", False))
+        self.sensor_noise_white_scale = float(ui_defaults.SENSOR_NOISE_COMPONENT_DEFAULT_SCALE.get("white", 0.0))
+        self.sensor_noise_pink_scale = float(ui_defaults.SENSOR_NOISE_COMPONENT_DEFAULT_SCALE.get("pink", 0.0))
+        self.sensor_noise_quantization_scale = float(ui_defaults.SENSOR_NOISE_COMPONENT_DEFAULT_SCALE.get("quantization", 0.0))
+        self.sensor_noise_impulse_scale = float(ui_defaults.SENSOR_NOISE_COMPONENT_DEFAULT_SCALE.get("impulse", 0.0))
+        self.object_noise_scale = ui_defaults.DEFAULT_OBJECT_NOISE_SCALE
 
         # Controller IO
         self.save_name = ui_defaults.DEFAULT_CONTROLLER_CONFIG_NAME
@@ -159,6 +170,7 @@ class SharedState:
         }
         self.tactile_channels = []
         self.tactile_data = {}
+        self.tactile_data_noisy = {}
         self.tactile_force_data = {}
         self.torque_channels = []
         self.torque_data = {}
@@ -462,6 +474,49 @@ class SharedState:
             self.sensor_model_overrides = parsed_overrides
             if "sensor_sync_all_tips" in data:
                 self.sensor_sync_all_tips = bool(data.get("sensor_sync_all_tips", ui_defaults.DEFAULT_SENSOR_SYNC_ALL_TIPS))
+            raw_sensor_noise_type = str(data.get("sensor_noise_type", ui_defaults.DEFAULT_SENSOR_NOISE_TYPE) or ui_defaults.DEFAULT_SENSOR_NOISE_TYPE).strip().lower()
+            if raw_sensor_noise_type in ui_defaults.SENSOR_NOISE_TYPES:
+                self.sensor_noise_type = raw_sensor_noise_type
+            else:
+                self.sensor_noise_type = ui_defaults.DEFAULT_SENSOR_NOISE_TYPE
+            try:
+                raw_sensor_noise_scale = float(data.get("sensor_noise_scale", ui_defaults.DEFAULT_SENSOR_NOISE_SCALE))
+            except (TypeError, ValueError):
+                raw_sensor_noise_scale = float(ui_defaults.DEFAULT_SENSOR_NOISE_SCALE)
+            self.sensor_noise_scale = float(
+                max(ui_defaults.SENSOR_NOISE_SCALE_MIN, min(ui_defaults.SENSOR_NOISE_SCALE_MAX, raw_sensor_noise_scale))
+            )
+            try:
+                raw_object_noise_scale = float(data.get("object_noise_scale", ui_defaults.DEFAULT_OBJECT_NOISE_SCALE))
+            except (TypeError, ValueError):
+                raw_object_noise_scale = float(ui_defaults.DEFAULT_OBJECT_NOISE_SCALE)
+            self.object_noise_scale = float(
+                max(ui_defaults.OBJECT_NOISE_SCALE_MIN, min(ui_defaults.OBJECT_NOISE_SCALE_MAX, raw_object_noise_scale))
+            )
+
+            # New multi-component noise config.
+            raw_components = data.get("sensor_noise_components", None)
+            if isinstance(raw_components, dict):
+                for key in ui_defaults.SENSOR_NOISE_COMPONENT_KEYS:
+                    comp = raw_components.get(key, {})
+                    if not isinstance(comp, dict):
+                        comp = {}
+                    enabled = bool(comp.get("enabled", ui_defaults.SENSOR_NOISE_COMPONENT_DEFAULT_ENABLED.get(key, False)))
+                    try:
+                        scale = float(comp.get("scale", ui_defaults.SENSOR_NOISE_COMPONENT_DEFAULT_SCALE.get(key, 0.0)))
+                    except (TypeError, ValueError):
+                        scale = float(ui_defaults.SENSOR_NOISE_COMPONENT_DEFAULT_SCALE.get(key, 0.0))
+                    scale = float(max(ui_defaults.SENSOR_NOISE_SCALE_MIN, min(ui_defaults.SENSOR_NOISE_SCALE_MAX, scale)))
+                    setattr(self, f"sensor_noise_{key}_enabled", enabled)
+                    setattr(self, f"sensor_noise_{key}_scale", scale)
+            else:
+                # Backward compatibility: map legacy single-noise selector/scale.
+                for key in ui_defaults.SENSOR_NOISE_COMPONENT_KEYS:
+                    setattr(self, f"sensor_noise_{key}_enabled", False)
+                    setattr(self, f"sensor_noise_{key}_scale", float(ui_defaults.SENSOR_NOISE_COMPONENT_DEFAULT_SCALE.get(key, 0.0)))
+                if self.sensor_noise_type in set(ui_defaults.SENSOR_NOISE_COMPONENT_KEYS) and self.sensor_noise_scale > 0.0:
+                    setattr(self, f"sensor_noise_{self.sensor_noise_type}_enabled", True)
+                    setattr(self, f"sensor_noise_{self.sensor_noise_type}_scale", float(self.sensor_noise_scale))
             raw_controller_type = str(data.get("controller_type", getattr(self, "controller_type", ui_defaults.DEFAULT_CONTROLLER_TYPE)) or ui_defaults.DEFAULT_CONTROLLER_TYPE)
             if raw_controller_type in ui_defaults.CONTROLLER_TYPES:
                 self.controller_type = raw_controller_type
@@ -524,6 +579,16 @@ class SharedState:
                 },
                 "controller_type": str(getattr(self, "controller_type", ui_defaults.DEFAULT_CONTROLLER_TYPE) or ui_defaults.DEFAULT_CONTROLLER_TYPE),
                 "sensor_sync_all_tips": bool(getattr(self, "sensor_sync_all_tips", ui_defaults.DEFAULT_SENSOR_SYNC_ALL_TIPS)),
+                "sensor_noise_type": str(getattr(self, "sensor_noise_type", ui_defaults.DEFAULT_SENSOR_NOISE_TYPE) or ui_defaults.DEFAULT_SENSOR_NOISE_TYPE),
+                "sensor_noise_scale": float(getattr(self, "sensor_noise_scale", ui_defaults.DEFAULT_SENSOR_NOISE_SCALE)),
+                "object_noise_scale": float(getattr(self, "object_noise_scale", ui_defaults.DEFAULT_OBJECT_NOISE_SCALE)),
+                "sensor_noise_components": {
+                    str(key): {
+                        "enabled": bool(getattr(self, f"sensor_noise_{key}_enabled", ui_defaults.SENSOR_NOISE_COMPONENT_DEFAULT_ENABLED.get(key, False))),
+                        "scale": float(getattr(self, f"sensor_noise_{key}_scale", ui_defaults.SENSOR_NOISE_COMPONENT_DEFAULT_SCALE.get(key, 0.0))),
+                    }
+                    for key in ui_defaults.SENSOR_NOISE_COMPONENT_KEYS
+                },
                 "controller_input_filter_enabled": bool(getattr(self, "controller_input_filter_enabled", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ENABLED)),
                 "controller_input_filter_alpha": float(getattr(self, "controller_input_filter_alpha", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ALPHA)),
                 "pid_controller_input_filter_alpha": float(getattr(self, "pid_controller_input_filter_alpha", ui_defaults.DEFAULT_PID_CONTROLLER_INPUT_FILTER_ALPHA)),

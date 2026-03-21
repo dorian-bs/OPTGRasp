@@ -249,6 +249,10 @@ class PhysicsThreadLoopMixin:
             for channel in self.state.tactile_channels:
                 val = obs_scalar(obs, channel)
                 self.state.tactile_data[channel].append(float(0.0 if val is None else val))
+                noisy_val = None
+                if isinstance(tactile_adc_map, dict):
+                    noisy_val = tactile_adc_map.get(channel)
+                self.state.tactile_data_noisy[channel].append(float(0.0 if noisy_val is None else noisy_val))
                 force_val = None
                 if isinstance(tactile_force_map, dict):
                     force_val = tactile_force_map.get(channel)

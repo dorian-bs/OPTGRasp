@@ -249,6 +249,7 @@ class UIRuntimeMixin:
                 force_location = {"est_x": [], "est_y": [], "ideal_x": [], "ideal_y": []}
                 tactile_channels = []
                 tactile_data = {}
+                tactile_data_noisy = {}
                 torque_channels = []
                 torque_data = {}
                 debug_info = {}
@@ -278,6 +279,7 @@ class UIRuntimeMixin:
                     }
                     tactile_channels = list(getattr(self.state, "tactile_channels", []))
                     tactile_data = {k: list(v) for k, v in getattr(self.state, "tactile_data", {}).items() if k in tactile_channels}
+                    tactile_data_noisy = {k: list(v) for k, v in getattr(self.state, "tactile_data_noisy", {}).items() if k in tactile_channels}
                     torque_channels = list(getattr(self.state, "torque_channels", []))
                     torque_data = {k: list(v) for k, v in getattr(self.state, "torque_data", {}).items() if k in torque_channels}
                     debug_info = dict(getattr(self.state, "debug_info", {}))
@@ -393,6 +395,9 @@ class UIRuntimeMixin:
                         if (tag is None) or (not self._series_is_visible(tag, fallback=True)):
                             continue
                         adc_values += self._values_in_view(t_arr, tactile_data.get(channel, []), x_min, x_max)
+                        noisy_tag = getattr(self, "dynamic_adc_noisy_tags", {}).get(channel)
+                        if noisy_tag and self._series_is_visible(noisy_tag, fallback=True):
+                            adc_values += self._values_in_view(t_arr, tactile_data_noisy.get(channel, []), x_min, x_max)
                     if has_prev and self._series_is_visible("s_prev_adc_mean", fallback=False):
                         adc_values += self._values_in_view(prev_t_plot, prev_adc_mean, x_min, x_max)
                     adc_lo, adc_hi = self._compute_ylim(
@@ -417,6 +422,11 @@ class UIRuntimeMixin:
                         vals = tactile_data.get(channel, [])
                         tx, ty = self._aligned_xy(t_arr, vals)
                         dpg.set_value(tag, [tx, ty])
+                        noisy_tag = getattr(self, "dynamic_adc_noisy_tags", {}).get(channel)
+                        if noisy_tag and dpg.does_item_exist(noisy_tag):
+                            noisy_vals = tactile_data_noisy.get(channel, [])
+                            ntx, nty = self._aligned_xy(t_arr, noisy_vals)
+                            dpg.set_value(noisy_tag, [ntx, nty])
                     self._set_ui_visibility_if_exists("s_prev_adc_mean", has_prev)
                     if dpg.does_item_exist("s_prev_adc_mean"):
                         dpg.set_value("s_prev_adc_mean", [prev_t_plot, prev_adc_mean] if has_prev else [[], []])
@@ -642,4 +652,11 @@ class UIRuntimeMixin:
             except Exception as e:
                 logger.warning("GUI thread non-fatal exception: %s", e, exc_info=True)
 
+        try:
+            self.state.save_plot_preferences()
+            self.state.save_sensor_preferences()
+            if hasattr(self, "_save_setup_recipe_on_exit"):
+                self._save_setup_recipe_on_exit()
+        except Exception:
+            pass
         dpg.destroy_context()

@@ -223,6 +223,7 @@ class UIPlottingMixin:
         tracked_series_tags = [
             *static_tags,
             *list(self.dynamic_adc_tags.values()),
+            *list(getattr(self, "dynamic_adc_noisy_tags", {}).values()),
             *list(self.dynamic_torque_tags.values()),
         ]
 
@@ -268,6 +269,9 @@ class UIPlottingMixin:
         for series_tag in list(self.dynamic_adc_tags.values()):
             self._apply_curve_visibility_to_series(series_tag)
 
+        for series_tag in list(getattr(self, "dynamic_adc_noisy_tags", {}).values()):
+            self._apply_curve_visibility_to_series(series_tag)
+
         for series_tag in list(self.dynamic_torque_tags.values()):
             self._apply_curve_visibility_to_series(series_tag)
 
@@ -278,6 +282,16 @@ class UIPlottingMixin:
         visible = bool(app_data)
         self._set_curve_visibility_state(series_tag, visible, persist=True)
         self._apply_curve_visibility_to_series(series_tag)
+
+        # Keep ADC ideal/noisy channel pairs toggled together for quick comparison.
+        for channel, ideal_tag in list(self.dynamic_adc_tags.items()):
+            if str(ideal_tag) != series_tag:
+                continue
+            noisy_tag = getattr(self, "dynamic_adc_noisy_tags", {}).get(channel)
+            if noisy_tag:
+                self._set_curve_visibility_state(noisy_tag, visible, persist=True)
+                self._apply_curve_visibility_to_series(noisy_tag)
+            break
 
     def _sync_plotted_curve_section_visibility(self):
         assignments = self._normalized_plot_slot_assignments()
@@ -312,6 +326,10 @@ class UIPlottingMixin:
             if not series_tag:
                 continue
             self._remember_curve_label(series_tag, fallback_label=channel)
+
+            noisy_tag = getattr(self, "dynamic_adc_noisy_tags", {}).get(channel)
+            if noisy_tag:
+                self._remember_curve_label(noisy_tag, fallback_label=f"{channel} (noisy)")
 
             chk_tag = self.dynamic_adc_curve_checks.get(channel)
             if chk_tag is None or (not dpg.does_item_exist(chk_tag)):
@@ -419,16 +437,25 @@ class UIPlottingMixin:
                 series_tag = self.dynamic_adc_tags.pop(channel)
                 if dpg.does_item_exist(series_tag):
                     dpg.delete_item(series_tag)
+                noisy_tag = self.dynamic_adc_noisy_tags.pop(channel, None)
+                if noisy_tag and dpg.does_item_exist(noisy_tag):
+                    dpg.delete_item(noisy_tag)
 
         for channel in channel_names:
             if channel in self.dynamic_adc_tags:
                 continue
             tag = f"s_adc_dyn_{self._safe_tag(channel)}"
+            noisy_tag = f"s_adc_dyn_noisy_{self._safe_tag(channel)}"
             if not dpg.does_item_exist(tag):
-                dpg.add_line_series([], [], label=channel, parent="y_axis_a", tag=tag)
+                dpg.add_line_series([], [], label=f"{channel} (ideal)", parent="y_axis_a", tag=tag)
+            if not dpg.does_item_exist(noisy_tag):
+                dpg.add_line_series([], [], label=f"{channel} (noisy)", parent="y_axis_a", tag=noisy_tag)
             self.dynamic_adc_tags[channel] = tag
-            self._remember_curve_label(tag, fallback_label=channel)
+            self.dynamic_adc_noisy_tags[channel] = noisy_tag
+            self._remember_curve_label(tag, fallback_label=f"{channel} (ideal)")
+            self._remember_curve_label(noisy_tag, fallback_label=f"{channel} (noisy)")
             self._apply_curve_visibility_to_series(tag)
+            self._apply_curve_visibility_to_series(noisy_tag)
 
         self._sync_dynamic_adc_curve_controls(channel_names)
 
@@ -723,6 +750,10 @@ class UIPlottingMixin:
             if dpg.does_item_exist(tag):
                 dpg.set_value(tag, empty_xy)
 
+        for tag in getattr(self, "dynamic_adc_noisy_tags", {}).values():
+            if dpg.does_item_exist(tag):
+                dpg.set_value(tag, empty_xy)
+
         self._last_plotted_t = None
 
     @staticmethod
@@ -772,6 +803,10 @@ class UIPlottingMixin:
                 "adc": {
                     key: list(values)
                     for key, values in dict(getattr(self.state, "tactile_data", {}) or {}).items()
+                },
+                "adc_noisy": {
+                    key: list(values)
+                    for key, values in dict(getattr(self.state, "tactile_data_noisy", {}) or {}).items()
                 },
                 "torque": {
                     key: list(values)

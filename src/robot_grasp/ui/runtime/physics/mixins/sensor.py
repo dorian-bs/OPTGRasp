@@ -7,9 +7,74 @@ from robot_grasp.robotics.sensing import defaults as sensor_defaults
 from robot_grasp.robotics.sensing.utils import (
     obs_scalar,
 )
+import robot_grasp.ui.runtime.shared.defaults as ui_defaults
 
 
 class PhysicsThreadSensorMixin:
+    def _sensor_noise_component_config(self):
+        with self.state.lock:
+            out = {}
+            for key in ui_defaults.SENSOR_NOISE_COMPONENT_KEYS:
+                enabled = bool(getattr(self.state, f"sensor_noise_{key}_enabled", False))
+                try:
+                    scale = float(getattr(self.state, f"sensor_noise_{key}_scale", 0.0))
+                except (TypeError, ValueError):
+                    scale = 0.0
+                scale = float(np.clip(scale, ui_defaults.SENSOR_NOISE_SCALE_MIN, ui_defaults.SENSOR_NOISE_SCALE_MAX))
+                out[key] = {"enabled": enabled, "scale": scale}
+        return out
+
+    def _apply_sensor_measurement_noise(self, channel, scalar_value):
+        components = self._sensor_noise_component_config()
+        value = float(scalar_value)
+        if (not isinstance(components, dict)) or (not any(bool(v.get("enabled", False)) for v in components.values())):
+            return value
+
+        channel_key = str(channel or "")
+        mag = max(1.0, abs(value))
+        rng = getattr(self, "_noise_rng", None)
+        if rng is None:
+            return value
+
+        out = float(value)
+
+        white_cfg = components.get("white", {})
+        if bool(white_cfg.get("enabled", False)):
+            sigma = float(white_cfg.get("scale", 0.0) * 0.03 * mag)
+            if sigma > 0.0:
+                out = float(out + rng.normal(0.0, sigma))
+
+        pink_cfg = components.get("pink", {})
+        if bool(pink_cfg.get("enabled", False)):
+            sigma = float(pink_cfg.get("scale", 0.0) * 0.03 * mag)
+            if sigma > 0.0:
+                prev = float(getattr(self, "_sensor_noise_states", {}).get(channel_key, 0.0))
+                nxt = (0.98 * prev) + float(rng.normal(0.0, sigma * 0.2))
+                self._sensor_noise_states[channel_key] = float(nxt)
+                out = float(out + nxt)
+
+        quant_cfg = components.get("quantization", {})
+        if bool(quant_cfg.get("enabled", False)):
+            q_scale = float(quant_cfg.get("scale", 0.0))
+            if q_scale > 0.0:
+                noisy = float(out + rng.normal(0.0, (q_scale * 0.03 * mag * 0.6)))
+                step = max(1e-6, float(q_scale * 0.01 * mag))
+                out = float(np.round(noisy / step) * step)
+
+        impulse_cfg = components.get("impulse", {})
+        if bool(impulse_cfg.get("enabled", False)):
+            i_scale = float(impulse_cfg.get("scale", 0.0))
+            if i_scale > 0.0:
+                sigma = float(i_scale * 0.03 * mag)
+                p_impulse = min(0.03, 0.002 + (0.02 * i_scale))
+                if float(rng.uniform(0.0, 1.0)) < p_impulse:
+                    sign = -1.0 if float(rng.uniform(0.0, 1.0)) < 0.5 else 1.0
+                    out = float(out + (sign * 3.0 * sigma))
+                else:
+                    out = float(out + rng.normal(0.0, sigma * 0.35))
+
+        return float(out)
+
     @staticmethod
     def _sensor_cfg_tip_radius_m(sensor_cfg):
         if not isinstance(sensor_cfg, dict):
@@ -286,8 +351,9 @@ class PhysicsThreadSensorMixin:
             scalar = obs_scalar(obs, channel)
             if scalar is None:
                 continue
-            tactile_adc[channel] = float(scalar)
-            tactile_force[channel] = self._tactile_force_from_adc(channel, scalar)
+            noisy_scalar = float(self._apply_sensor_measurement_noise(channel, scalar))
+            tactile_adc[channel] = noisy_scalar
+            tactile_force[channel] = self._tactile_force_from_adc(channel, noisy_scalar)
             ideal_force = self._ideal_tactile_force(channel, obs=obs)
             if ideal_force is not None:
                 tactile_ideal_force[channel] = float(ideal_force)

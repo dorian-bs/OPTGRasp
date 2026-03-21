@@ -29,6 +29,7 @@ class UIManager(
         self.dynamic_torque_tags = {}
         self.dynamic_torque_checks = {}
         self.dynamic_adc_tags = {}
+        self.dynamic_adc_noisy_tags = {}
         self.dynamic_adc_curve_checks = {}
         self.dynamic_torque_curve_checks = {}
         self.plot_curve_labels = {}

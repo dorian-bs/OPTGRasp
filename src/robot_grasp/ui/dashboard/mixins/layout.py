@@ -281,6 +281,111 @@ class UILayoutMixin:
                                         tag="ui_gravity_scale",
                                     )
                                     dpg.add_button(label="Reset Gravity", callback=self._reset_gravity_scale, width=compact_action_btn_w)
+                                    dpg.add_separator()
+                                    dpg.add_text("Noise Injection", color=(180, 180, 180, 255))
+                                    with dpg.tree_node(label="Sensor Noise Components", default_open=False, tag="ui_sensor_noise_components_rollup"):
+                                        dpg.add_text("Enable and stack multiple noise effects for more realistic signals.", color=(160, 160, 160, 255), wrap=compact_slider_w)
+
+                                        dpg.add_checkbox(
+                                            label="White Noise",
+                                            default_value=bool(getattr(self.state, "sensor_noise_white_enabled", False)),
+                                            callback=self._set_var,
+                                            user_data="sensor_noise_white_enabled",
+                                            tag="ui_noise_white_enabled",
+                                        )
+                                        dpg.add_text(str(ui_defaults.SENSOR_NOISE_COMPONENT_DESCRIPTIONS.get("white", "")), color=(150, 150, 150, 255), wrap=compact_slider_w)
+                                        dpg.add_slider_float(
+                                            label="White Scale",
+                                            default_value=float(getattr(self.state, "sensor_noise_white_scale", 0.0)),
+                                            min_value=ui_defaults.SENSOR_NOISE_SCALE_MIN,
+                                            max_value=ui_defaults.SENSOR_NOISE_SCALE_MAX,
+                                            format="%.3f",
+                                            callback=self._set_var,
+                                            user_data="sensor_noise_white_scale",
+                                            width=compact_slider_w,
+                                            tag="ui_noise_white_scale",
+                                        )
+
+                                        dpg.add_checkbox(
+                                            label="Pink Noise",
+                                            default_value=bool(getattr(self.state, "sensor_noise_pink_enabled", False)),
+                                            callback=self._set_var,
+                                            user_data="sensor_noise_pink_enabled",
+                                            tag="ui_noise_pink_enabled",
+                                        )
+                                        dpg.add_text(str(ui_defaults.SENSOR_NOISE_COMPONENT_DESCRIPTIONS.get("pink", "")), color=(150, 150, 150, 255), wrap=compact_slider_w)
+                                        dpg.add_slider_float(
+                                            label="Pink Scale",
+                                            default_value=float(getattr(self.state, "sensor_noise_pink_scale", 0.0)),
+                                            min_value=ui_defaults.SENSOR_NOISE_SCALE_MIN,
+                                            max_value=ui_defaults.SENSOR_NOISE_SCALE_MAX,
+                                            format="%.3f",
+                                            callback=self._set_var,
+                                            user_data="sensor_noise_pink_scale",
+                                            width=compact_slider_w,
+                                            tag="ui_noise_pink_scale",
+                                        )
+
+                                        dpg.add_checkbox(
+                                            label="Quantization",
+                                            default_value=bool(getattr(self.state, "sensor_noise_quantization_enabled", False)),
+                                            callback=self._set_var,
+                                            user_data="sensor_noise_quantization_enabled",
+                                            tag="ui_noise_quantization_enabled",
+                                        )
+                                        dpg.add_text(str(ui_defaults.SENSOR_NOISE_COMPONENT_DESCRIPTIONS.get("quantization", "")), color=(150, 150, 150, 255), wrap=compact_slider_w)
+                                        dpg.add_slider_float(
+                                            label="Quantization Scale",
+                                            default_value=float(getattr(self.state, "sensor_noise_quantization_scale", 0.0)),
+                                            min_value=ui_defaults.SENSOR_NOISE_SCALE_MIN,
+                                            max_value=ui_defaults.SENSOR_NOISE_SCALE_MAX,
+                                            format="%.3f",
+                                            callback=self._set_var,
+                                            user_data="sensor_noise_quantization_scale",
+                                            width=compact_slider_w,
+                                            tag="ui_noise_quantization_scale",
+                                        )
+
+                                        dpg.add_checkbox(
+                                            label="Impulse Spikes",
+                                            default_value=bool(getattr(self.state, "sensor_noise_impulse_enabled", False)),
+                                            callback=self._set_var,
+                                            user_data="sensor_noise_impulse_enabled",
+                                            tag="ui_noise_impulse_enabled",
+                                        )
+                                        dpg.add_text(str(ui_defaults.SENSOR_NOISE_COMPONENT_DESCRIPTIONS.get("impulse", "")), color=(150, 150, 150, 255), wrap=compact_slider_w)
+                                        dpg.add_slider_float(
+                                            label="Impulse Scale",
+                                            default_value=float(getattr(self.state, "sensor_noise_impulse_scale", 0.0)),
+                                            min_value=ui_defaults.SENSOR_NOISE_SCALE_MIN,
+                                            max_value=ui_defaults.SENSOR_NOISE_SCALE_MAX,
+                                            format="%.3f",
+                                            callback=self._set_var,
+                                            user_data="sensor_noise_impulse_scale",
+                                            width=compact_slider_w,
+                                            tag="ui_noise_impulse_scale",
+                                        )
+                                    dpg.add_button(
+                                        label="Reset Sensor Noise",
+                                        callback=self._reset_sensor_noise_settings,
+                                        width=compact_action_btn_w,
+                                    )
+                                    dpg.add_slider_float(
+                                        label="Object Pose Noise Scale",
+                                        default_value=float(getattr(self.state, "object_noise_scale", ui_defaults.DEFAULT_OBJECT_NOISE_SCALE)),
+                                        min_value=ui_defaults.OBJECT_NOISE_SCALE_MIN,
+                                        max_value=ui_defaults.OBJECT_NOISE_SCALE_MAX,
+                                        format="%.3f",
+                                        callback=self._set_var,
+                                        user_data="object_noise_scale",
+                                        width=compact_slider_w,
+                                        tag="ui_object_noise_scale",
+                                    )
+                                    dpg.add_button(
+                                        label="Reset Object Noise",
+                                        callback=self._reset_object_noise_settings,
+                                        width=compact_action_btn_w,
+                                    )
                                     dpg.add_checkbox(
                                         label="Full History",
                                         default_value=bool(getattr(self.state, "plot_full_history", ui_defaults.DEFAULT_PLOT_FULL_HISTORY)),

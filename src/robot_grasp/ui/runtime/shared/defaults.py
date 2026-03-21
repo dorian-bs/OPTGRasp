@@ -17,6 +17,46 @@ DEFAULT_GRAVITY_SCALE = 1.0
 GRAVITY_SCALE_MIN = 0.10
 GRAVITY_SCALE_MAX = 2.00
 
+# Simulation noise defaults
+DEFAULT_SENSOR_NOISE_TYPE = "none"
+SENSOR_NOISE_TYPE_ITEMS = ("none", "white", "pink", "brown", "quantization", "impulse")
+SENSOR_NOISE_TYPES = set(SENSOR_NOISE_TYPE_ITEMS)
+DEFAULT_SENSOR_NOISE_SCALE = 0.0
+SENSOR_NOISE_SCALE_MIN = 0.0
+SENSOR_NOISE_SCALE_MAX = 1.0
+
+# Multi-component sensor noise model used by the UI/runtime.
+# Keep this set concise to avoid overlapping/redundant components.
+SENSOR_NOISE_COMPONENT_KEYS = ("white", "pink", "quantization", "impulse")
+SENSOR_NOISE_COMPONENT_DEFAULT_ENABLED = {
+    "white": False,
+    "pink": False,
+    "quantization": False,
+    "impulse": False,
+}
+SENSOR_NOISE_COMPONENT_DEFAULT_SCALE = {
+    "white": 0.0,
+    "pink": 0.0,
+    "quantization": 0.0,
+    "impulse": 0.0,
+}
+SENSOR_NOISE_COMPONENT_LABELS = {
+    "white": "White Noise",
+    "pink": "Pink Noise",
+    "quantization": "Quantization",
+    "impulse": "Impulse Spikes",
+}
+SENSOR_NOISE_COMPONENT_DESCRIPTIONS = {
+    "white": "Broadband random jitter from electronics/ADC noise.",
+    "pink": "Low-frequency drift/flicker commonly seen in real sensing chains.",
+    "quantization": "Step-like ADC resolution and discretization artifacts.",
+    "impulse": "Occasional outlier spikes from contact bursts or EMI.",
+}
+
+DEFAULT_OBJECT_NOISE_SCALE = 0.0
+OBJECT_NOISE_SCALE_MIN = 0.0
+OBJECT_NOISE_SCALE_MAX = 1.0
+
 # Controller/profile naming
 DEFAULT_CONTROLLER_CONFIG_NAME = "default_config"
 DEFAULT_CONTROLLER_CONFIG_FILENAME = f"{DEFAULT_CONTROLLER_CONFIG_NAME}.json"
@@ -285,6 +325,17 @@ RUNTIME_DEFAULTS = {
     "scenario_id": DEFAULT_SCENARIO_ID,
     "gravity_scale": DEFAULT_GRAVITY_SCALE,
     "gravity_scale_bounds": (GRAVITY_SCALE_MIN, GRAVITY_SCALE_MAX),
+    "sensor_noise_type": DEFAULT_SENSOR_NOISE_TYPE,
+    "sensor_noise_type_items": SENSOR_NOISE_TYPE_ITEMS,
+    "sensor_noise_scale": DEFAULT_SENSOR_NOISE_SCALE,
+    "sensor_noise_scale_bounds": (SENSOR_NOISE_SCALE_MIN, SENSOR_NOISE_SCALE_MAX),
+    "sensor_noise_component_keys": SENSOR_NOISE_COMPONENT_KEYS,
+    "sensor_noise_component_default_enabled": SENSOR_NOISE_COMPONENT_DEFAULT_ENABLED,
+    "sensor_noise_component_default_scale": SENSOR_NOISE_COMPONENT_DEFAULT_SCALE,
+    "sensor_noise_component_labels": SENSOR_NOISE_COMPONENT_LABELS,
+    "sensor_noise_component_descriptions": SENSOR_NOISE_COMPONENT_DESCRIPTIONS,
+    "object_noise_scale": DEFAULT_OBJECT_NOISE_SCALE,
+    "object_noise_scale_bounds": (OBJECT_NOISE_SCALE_MIN, OBJECT_NOISE_SCALE_MAX),
     "controller_config_name": DEFAULT_CONTROLLER_CONFIG_NAME,
     "controller_config_filename": DEFAULT_CONTROLLER_CONFIG_FILENAME,
     "setup_recipe_name": DEFAULT_SETUP_RECIPE_NAME,

@@ -25,6 +25,107 @@ import robot_grasp.ui.runtime.shared.defaults as ui_defaults
 
 
 class PhysicsThreadEnvMixin:
+    @staticmethod
+    def _quat_mul_wxyz(q1, q2):
+        w1, x1, y1, z1 = [float(v) for v in q1]
+        w2, x2, y2, z2 = [float(v) for v in q2]
+        return np.array(
+            [
+                (w1 * w2) - (x1 * x2) - (y1 * y2) - (z1 * z2),
+                (w1 * x2) + (x1 * w2) + (y1 * z2) - (z1 * y2),
+                (w1 * y2) - (x1 * z2) + (y1 * w2) + (z1 * x2),
+                (w1 * z2) + (x1 * y2) - (y1 * x2) + (z1 * w2),
+            ],
+            dtype=np.float64,
+        )
+
+    def _apply_object_pose_noise(self):
+        with self.state.lock:
+            scale = float(getattr(self.state, "object_noise_scale", ui_defaults.DEFAULT_OBJECT_NOISE_SCALE))
+        scale = float(np.clip(scale, ui_defaults.OBJECT_NOISE_SCALE_MIN, ui_defaults.OBJECT_NOISE_SCALE_MAX))
+        if scale <= 1e-12 or self.env is None:
+            return
+
+        rng = getattr(self, "_noise_rng", None)
+        if rng is None:
+            return
+
+        model = getattr(self.env, "model", None)
+        data = getattr(self.env, "data", None)
+        if model is None or data is None:
+            return
+
+        target_joint_ids = []
+        for joint_id in range(int(getattr(model, "njnt", 0))):
+            try:
+                jtype = int(model.jnt_type[joint_id])
+            except (TypeError, ValueError, IndexError, AttributeError):
+                continue
+            if jtype != int(mujoco.mjtJoint.mjJNT_FREE):
+                continue
+
+            joint_name = str(mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_JOINT, int(joint_id)) or "")
+            try:
+                body_id = int(model.jnt_bodyid[joint_id])
+            except (TypeError, ValueError, IndexError, AttributeError):
+                body_id = -1
+            body_name = str(mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_BODY, int(body_id)) or "") if body_id >= 0 else ""
+            haystack = f"{joint_name} {body_name}".lower()
+            if any(token in haystack for token in ("cube", "box", "object", "block")):
+                target_joint_ids.append(int(joint_id))
+
+        if not target_joint_ids:
+            return
+
+        pos_std = float(0.003 * scale)
+        pos_max = float(0.015 * scale)
+        rot_std = float(np.deg2rad(2.5 * scale))
+
+        for joint_id in target_joint_ids:
+            try:
+                qpos_adr = int(model.jnt_qposadr[joint_id])
+            except (TypeError, ValueError, IndexError, AttributeError):
+                continue
+            if qpos_adr < 0 or (qpos_adr + 7) > int(data.qpos.shape[0]):
+                continue
+
+            base_pos = np.asarray(model.qpos0[qpos_adr:qpos_adr + 3], dtype=np.float64).reshape(3)
+            base_quat = np.asarray(model.qpos0[qpos_adr + 3:qpos_adr + 7], dtype=np.float64).reshape(4)
+
+            dpos = np.asarray(rng.normal(0.0, pos_std, size=3), dtype=np.float64)
+            dpos = np.clip(dpos, -pos_max, pos_max)
+            noisy_pos = base_pos + dpos
+
+            axis = np.asarray(rng.normal(0.0, 1.0, size=3), dtype=np.float64)
+            axis_norm = float(np.linalg.norm(axis))
+            if axis_norm <= 1e-9:
+                axis = np.array([1.0, 0.0, 0.0], dtype=np.float64)
+            else:
+                axis = axis / axis_norm
+            angle = float(rng.normal(0.0, rot_std))
+            half_angle = 0.5 * angle
+            dquat = np.array(
+                [
+                    float(np.cos(half_angle)),
+                    float(axis[0] * np.sin(half_angle)),
+                    float(axis[1] * np.sin(half_angle)),
+                    float(axis[2] * np.sin(half_angle)),
+                ],
+                dtype=np.float64,
+            )
+
+            noisy_quat = self._quat_mul_wxyz(dquat, base_quat)
+            quat_norm = float(np.linalg.norm(noisy_quat))
+            if quat_norm > 1e-9:
+                noisy_quat = noisy_quat / quat_norm
+            else:
+                noisy_quat = np.array([1.0, 0.0, 0.0, 0.0], dtype=np.float64)
+
+            data.qpos[qpos_adr:qpos_adr + 3] = noisy_pos
+            data.qpos[qpos_adr + 3:qpos_adr + 7] = noisy_quat
+
+        mujoco.mj_forward(model, data)
+
     def _resolve_active_sensor_config(self, xml_rel_path, xml_path):
         available_sensors = available_sensor_names_from_xml(xml_path)
         has_include, sensor_layout, active_config, active_sensor_names, saturation_limits_enabled = build_active_sensor_config(
@@ -61,9 +162,14 @@ class PhysicsThreadEnvMixin:
             self.state.tactile_channels = tactile_channels
             if history_maxlen is None:
                 self.state.tactile_data = {k: collections.deque(maxlen=None) for k in tactile_channels}
+                self.state.tactile_data_noisy = {k: collections.deque(maxlen=None) for k in tactile_channels}
                 self.state.tactile_force_data = {k: collections.deque(maxlen=None) for k in tactile_channels}
             else:
                 self.state.tactile_data = {
+                    k: collections.deque([0.0] * history_maxlen, maxlen=history_maxlen)
+                    for k in tactile_channels
+                }
+                self.state.tactile_data_noisy = {
                     k: collections.deque([0.0] * history_maxlen, maxlen=history_maxlen)
                     for k in tactile_channels
                 }
@@ -153,6 +259,7 @@ class PhysicsThreadEnvMixin:
 
     def _post_env_reset_updates(self, xml_rel_path, scenario_id):
         self.env.reset()
+        self._apply_object_pose_noise()
         self._detect_actuator_layout()
         self.gripper_topology = infer_gripper_topology(
             self.env.model,

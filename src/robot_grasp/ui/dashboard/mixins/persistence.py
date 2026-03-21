@@ -5,6 +5,35 @@ import robot_grasp.ui.runtime.shared.defaults as ui_defaults
 
 
 class UIPersistenceMixin:
+    def _save_setup_recipe_on_exit(self):
+        """Persist current setup state on app exit using the latest recipe schema."""
+
+        payload = self._build_setup_recipe_payload()
+        with self.state.lock:
+            preferred_name = str(getattr(self.state, "setup_recipe_name", "") or "").strip()
+
+        if (not preferred_name) or self.state.is_protected_setup_recipe_name(preferred_name):
+            preferred_name = "autosave_setup_recipe"
+
+        saved = self.state.save_setup_recipe(preferred_name, payload)
+        if saved:
+            return True
+
+        # Fallback suffixing when a chosen autosave name is not writable for any reason.
+        base = "autosave_setup_recipe"
+        saved_recipes = set(self.state.get_saved_setup_recipes())
+        suffix = 1
+        while suffix <= 50:
+            candidate = f"{base}_{suffix}"
+            normalized = self.state._normalize_setup_recipe_name(candidate)
+            if normalized in saved_recipes and self.state.is_protected_setup_recipe_name(normalized):
+                suffix += 1
+                continue
+            if self.state.save_setup_recipe(candidate, payload):
+                return True
+            suffix += 1
+        return False
+
     def _build_setup_recipe_payload(self):
         with self.state.lock:
             return {
@@ -13,6 +42,14 @@ class UIPersistenceMixin:
                     "xml_map": {
                         "xml_file": str(getattr(self.state, "xml_file", "") or ""),
                         "gravity_scale": float(getattr(self.state, "gravity_scale", ui_defaults.DEFAULT_GRAVITY_SCALE)),
+                        "sensor_noise_components": {
+                            str(key): {
+                                "enabled": bool(getattr(self.state, f"sensor_noise_{key}_enabled", ui_defaults.SENSOR_NOISE_COMPONENT_DEFAULT_ENABLED.get(key, False))),
+                                "scale": float(getattr(self.state, f"sensor_noise_{key}_scale", ui_defaults.SENSOR_NOISE_COMPONENT_DEFAULT_SCALE.get(key, 0.0))),
+                            }
+                            for key in ui_defaults.SENSOR_NOISE_COMPONENT_KEYS
+                        },
+                        "object_noise_scale": float(getattr(self.state, "object_noise_scale", ui_defaults.DEFAULT_OBJECT_NOISE_SCALE)),
                     },
                     "scenario": {
                         "scenario_id": str(getattr(self.state, "scenario_id", ui_defaults.DEFAULT_SCENARIO_ID) or ui_defaults.DEFAULT_SCENARIO_ID),
@@ -99,6 +136,48 @@ class UIPersistenceMixin:
             gravity_scale = float(np.clip(gravity_scale, ui_defaults.GRAVITY_SCALE_MIN, ui_defaults.GRAVITY_SCALE_MAX))
             with self.state.lock:
                 self.state.gravity_scale = gravity_scale
+
+        component_payload = xml_piece.get("sensor_noise_components", None)
+        component_state = {}
+        if isinstance(component_payload, dict):
+            for key in ui_defaults.SENSOR_NOISE_COMPONENT_KEYS:
+                piece = component_payload.get(key, {})
+                if not isinstance(piece, dict):
+                    piece = {}
+                enabled = bool(piece.get("enabled", ui_defaults.SENSOR_NOISE_COMPONENT_DEFAULT_ENABLED.get(key, False)))
+                try:
+                    scale = float(piece.get("scale", ui_defaults.SENSOR_NOISE_COMPONENT_DEFAULT_SCALE.get(key, 0.0)))
+                except (TypeError, ValueError):
+                    scale = float(ui_defaults.SENSOR_NOISE_COMPONENT_DEFAULT_SCALE.get(key, 0.0))
+                scale = float(np.clip(scale, ui_defaults.SENSOR_NOISE_SCALE_MIN, ui_defaults.SENSOR_NOISE_SCALE_MAX))
+                component_state[key] = {"enabled": enabled, "scale": scale}
+        else:
+            # Backward compatibility with single-noise recipes.
+            raw_sensor_noise_type = str(xml_piece.get("sensor_noise_type", ui_defaults.DEFAULT_SENSOR_NOISE_TYPE) or ui_defaults.DEFAULT_SENSOR_NOISE_TYPE).strip().lower()
+            raw_sensor_noise_scale = xml_piece.get("sensor_noise_scale", ui_defaults.DEFAULT_SENSOR_NOISE_SCALE)
+            try:
+                sensor_noise_scale = float(raw_sensor_noise_scale)
+            except (TypeError, ValueError):
+                sensor_noise_scale = float(ui_defaults.DEFAULT_SENSOR_NOISE_SCALE)
+            sensor_noise_scale = float(np.clip(sensor_noise_scale, ui_defaults.SENSOR_NOISE_SCALE_MIN, ui_defaults.SENSOR_NOISE_SCALE_MAX))
+            for key in ui_defaults.SENSOR_NOISE_COMPONENT_KEYS:
+                component_state[key] = {
+                    "enabled": bool(raw_sensor_noise_type == key and sensor_noise_scale > 0.0),
+                    "scale": float(sensor_noise_scale if raw_sensor_noise_type == key else ui_defaults.SENSOR_NOISE_COMPONENT_DEFAULT_SCALE.get(key, 0.0)),
+                }
+
+        raw_object_noise_scale = xml_piece.get("object_noise_scale", ui_defaults.DEFAULT_OBJECT_NOISE_SCALE)
+        try:
+            object_noise_scale = float(raw_object_noise_scale)
+        except (TypeError, ValueError):
+            object_noise_scale = float(ui_defaults.DEFAULT_OBJECT_NOISE_SCALE)
+        object_noise_scale = float(np.clip(object_noise_scale, ui_defaults.OBJECT_NOISE_SCALE_MIN, ui_defaults.OBJECT_NOISE_SCALE_MAX))
+
+        with self.state.lock:
+            for key in ui_defaults.SENSOR_NOISE_COMPONENT_KEYS:
+                setattr(self.state, f"sensor_noise_{key}_enabled", bool(component_state.get(key, {}).get("enabled", False)))
+                setattr(self.state, f"sensor_noise_{key}_scale", float(component_state.get(key, {}).get("scale", 0.0)))
+            self.state.object_noise_scale = object_noise_scale
 
         scenario_id = str(scenario_piece.get("scenario_id", "") or "")
         if scenario_id:
@@ -282,6 +361,31 @@ class UIPersistenceMixin:
         with self.state.lock:
             self.state.gravity_scale = ui_defaults.DEFAULT_GRAVITY_SCALE
         self._set_ui_value_if_exists("ui_gravity_scale", ui_defaults.DEFAULT_GRAVITY_SCALE)
+        self._request_full_env_reset(preserve_camera=True)
+
+    def _reset_sensor_noise_settings(self, sender=None, app_data=None, user_data=None):
+        with self.state.lock:
+            self.state.sensor_noise_type = ui_defaults.DEFAULT_SENSOR_NOISE_TYPE
+            self.state.sensor_noise_scale = ui_defaults.DEFAULT_SENSOR_NOISE_SCALE
+            for key in ui_defaults.SENSOR_NOISE_COMPONENT_KEYS:
+                setattr(self.state, f"sensor_noise_{key}_enabled", False)
+                setattr(self.state, f"sensor_noise_{key}_scale", float(ui_defaults.SENSOR_NOISE_COMPONENT_DEFAULT_SCALE.get(key, 0.0)))
+        self._set_ui_value_if_exists("ui_sensor_noise_type", ui_defaults.DEFAULT_SENSOR_NOISE_TYPE)
+        self._set_ui_value_if_exists("ui_sensor_noise_scale", ui_defaults.DEFAULT_SENSOR_NOISE_SCALE)
+        self._set_ui_value_if_exists("ui_noise_white_enabled", False)
+        self._set_ui_value_if_exists("ui_noise_pink_enabled", False)
+        self._set_ui_value_if_exists("ui_noise_quantization_enabled", False)
+        self._set_ui_value_if_exists("ui_noise_impulse_enabled", False)
+        self._set_ui_value_if_exists("ui_noise_white_scale", 0.0)
+        self._set_ui_value_if_exists("ui_noise_pink_scale", 0.0)
+        self._set_ui_value_if_exists("ui_noise_quantization_scale", 0.0)
+        self._set_ui_value_if_exists("ui_noise_impulse_scale", 0.0)
+        self.state.save_sensor_preferences()
+
+    def _reset_object_noise_settings(self, sender=None, app_data=None, user_data=None):
+        with self.state.lock:
+            self.state.object_noise_scale = ui_defaults.DEFAULT_OBJECT_NOISE_SCALE
+        self._set_ui_value_if_exists("ui_object_noise_scale", ui_defaults.DEFAULT_OBJECT_NOISE_SCALE)
         self._request_full_env_reset(preserve_camera=True)
 
     def _save_controller(self, sender, app_data):

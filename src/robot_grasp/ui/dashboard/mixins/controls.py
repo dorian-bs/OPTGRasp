@@ -80,6 +80,37 @@ class UIControlsMixin:
                 ui_defaults.DEFAULT_GRAVITY_SCALE,
             )
 
+        if field == "sensor_noise_type":
+            selected = str(app_data or "").strip().lower()
+            return selected if selected in ui_defaults.SENSOR_NOISE_TYPES else ui_defaults.DEFAULT_SENSOR_NOISE_TYPE
+
+        if field == "sensor_noise_scale":
+            return self._clamp_float(
+                app_data,
+                ui_defaults.SENSOR_NOISE_SCALE_MIN,
+                ui_defaults.SENSOR_NOISE_SCALE_MAX,
+                ui_defaults.DEFAULT_SENSOR_NOISE_SCALE,
+            )
+
+        if field.startswith("sensor_noise_") and field.endswith("_enabled"):
+            return bool(app_data)
+
+        if field.startswith("sensor_noise_") and field.endswith("_scale"):
+            return self._clamp_float(
+                app_data,
+                ui_defaults.SENSOR_NOISE_SCALE_MIN,
+                ui_defaults.SENSOR_NOISE_SCALE_MAX,
+                0.0,
+            )
+
+        if field == "object_noise_scale":
+            return self._clamp_float(
+                app_data,
+                ui_defaults.OBJECT_NOISE_SCALE_MIN,
+                ui_defaults.OBJECT_NOISE_SCALE_MAX,
+                ui_defaults.DEFAULT_OBJECT_NOISE_SCALE,
+            )
+
         if field == "mpc_lf":
             return self._clamp_float(app_data, ui_defaults.MPC_LF_MIN, ui_defaults.MPC_LF_MAX, ui_defaults.DEFAULT_MPC_LF)
 
@@ -143,6 +174,8 @@ class UIControlsMixin:
             with self.state.lock:
                 xml_rel = str(getattr(self.state, "xml_file", "") or "")
             self._sync_sensor_config_controls(xml_rel_path=xml_rel, reset_values=False)
+        elif field in {"sensor_noise_type", "sensor_noise_scale", "object_noise_scale"} or field.startswith("sensor_noise_"):
+            self.state.save_sensor_preferences()
 
         if field in {"control_mode", "controller_type", "force_command_mode"}:
             self._sync_controller_ui_visibility()
@@ -1376,6 +1409,17 @@ class UIControlsMixin:
                 "ui_plot_show_legends": bool(getattr(self.state, "plot_show_legends", ui_defaults.DEFAULT_PLOT_SHOW_LEGENDS)),
                 "ui_scenario_combo": scenario_id_to_label(self.state.scenario_id),
                 "ui_gravity_scale": float(getattr(self.state, "gravity_scale", ui_defaults.DEFAULT_GRAVITY_SCALE)),
+                "ui_sensor_noise_type": str(getattr(self.state, "sensor_noise_type", ui_defaults.DEFAULT_SENSOR_NOISE_TYPE) or ui_defaults.DEFAULT_SENSOR_NOISE_TYPE),
+                "ui_sensor_noise_scale": float(getattr(self.state, "sensor_noise_scale", ui_defaults.DEFAULT_SENSOR_NOISE_SCALE)),
+                "ui_noise_white_enabled": bool(getattr(self.state, "sensor_noise_white_enabled", False)),
+                "ui_noise_pink_enabled": bool(getattr(self.state, "sensor_noise_pink_enabled", False)),
+                "ui_noise_quantization_enabled": bool(getattr(self.state, "sensor_noise_quantization_enabled", False)),
+                "ui_noise_impulse_enabled": bool(getattr(self.state, "sensor_noise_impulse_enabled", False)),
+                "ui_noise_white_scale": float(getattr(self.state, "sensor_noise_white_scale", 0.0)),
+                "ui_noise_pink_scale": float(getattr(self.state, "sensor_noise_pink_scale", 0.0)),
+                "ui_noise_quantization_scale": float(getattr(self.state, "sensor_noise_quantization_scale", 0.0)),
+                "ui_noise_impulse_scale": float(getattr(self.state, "sensor_noise_impulse_scale", 0.0)),
+                "ui_object_noise_scale": float(getattr(self.state, "object_noise_scale", ui_defaults.DEFAULT_OBJECT_NOISE_SCALE)),
                 "ui_setup_recipe_name": self.state.setup_recipe_name,
                 "ui_plot_auto_pad_ratio": float(getattr(self.state, "plot_auto_pad_ratio", ui_defaults.DEFAULT_PLOT_AUTO_PAD_RATIO)),
                 "ui_save_name": str(getattr(self.state, "save_name", "") or ""),

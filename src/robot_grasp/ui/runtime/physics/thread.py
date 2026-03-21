@@ -136,6 +136,9 @@ class PhysicsThread(
         self._latest_tactile_force_map = {}
         self._smart_force_filter_enabled = bool(ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ENABLED)
         self._smart_force_alpha = float(ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ALPHA)
+        self._noise_rng = np.random.default_rng()
+        self._sensor_noise_states = {}
+        self._sensor_noise_brown = {}
         self._reset_force_filter_state()
         self._reset_direct_open_loop_state()
 
