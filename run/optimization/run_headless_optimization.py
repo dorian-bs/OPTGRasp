@@ -25,6 +25,7 @@ def _parse_args():
     parser.add_argument("--xml", action="append", default=[], help="Specific XML rel path(s) under data/assets to optimize")
     parser.add_argument("--all-xml", action="store_true", help="Optimize all supported robot XMLs")
     parser.add_argument("--result-prefix", default="", help="Optional prefix for generated result names")
+    parser.add_argument("--progress-file", default="", help="Optional JSON progress file path updated during optimization")
     return parser.parse_args()
 
 
@@ -39,7 +40,12 @@ def main():
     if not selected_xml:
         raise SystemExit("No XML provided. Use --xml or --all-xml.")
 
-    results = run_headless_optimization_batch(config, selected_xml, result_prefix=str(args.result_prefix or ""))
+    results = run_headless_optimization_batch(
+        config,
+        selected_xml,
+        result_prefix=str(args.result_prefix or ""),
+        progress_file=str(args.progress_file or ""),
+    )
     print(json.dumps({"results": results}, indent=2))
 
 

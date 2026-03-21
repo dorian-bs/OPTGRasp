@@ -1,0 +1,124 @@
+{
+    "schema_version": 1,
+    "pieces": {
+        "xml_map": {
+            "xml_file": "pincer/two_finger/pincer_hanging_modular_tips.xml",
+            "gravity_scale": 1.0,
+            "sensor_noise_components": {
+                "white": {
+                    "enabled": true,
+                    "scale": 0.12700000405311584
+                },
+                "pink": {
+                    "enabled": true,
+                    "scale": 0.8040000200271606
+                },
+                "quantization": {
+                    "enabled": true,
+                    "scale": 0.15700000524520874
+                },
+                "impulse": {
+                    "enabled": true,
+                    "scale": 0.20600000023841858
+                }
+            },
+            "object_noise_scale": 0.0
+        },
+        "scenario": {
+            "scenario_id": "manual_hold"
+        },
+        "controller_profile": {
+            "profile_name": "default_config.json"
+        },
+        "control": {
+            "control_mode": "Force",
+            "force_command_mode": "Closed-loop",
+            "sensor_sign_mode": "raw",
+            "controller_sampling_rate_hz": 50.0
+        },
+        "sensor_models": {
+            "overrides": {
+                "tactile_left_tip": {
+                    "model": "A2",
+                    "channel": 0,
+                    "tip_material_profile_mode": "preset",
+                    "young": 24000.0,
+                    "damping": 0.06,
+                    "poisson": 0.35,
+                    "tip_body": "basic_soft",
+                    "tip_material_profile": "balanced",
+                    "tip_contact_profile": "balanced"
+                },
+                "tactile_right_tip": {
+                    "model": "A2",
+                    "channel": 0,
+                    "tip_material_profile_mode": "preset",
+                    "young": 24000.0,
+                    "damping": 0.06,
+                    "poisson": 0.35,
+                    "tip_body": "basic_soft",
+                    "tip_material_profile": "balanced",
+                    "tip_contact_profile": "balanced"
+                }
+            },
+            "saturation_limits_enabled": true,
+            "sync_all_tips": true,
+            "controller_input_filter_enabled": true,
+            "controller_input_filter_alpha": 0.8
+        },
+        "camera_defaults": {
+            "azimuth": -90.0,
+            "elevation": -8.0,
+            "distance": 0.72,
+            "lookat": [
+                0.0,
+                0.0,
+                0.25
+            ]
+        },
+        "plot_defaults": {
+            "plot_time_window": 6.0,
+            "plot_full_history": false,
+            "plot_show_legends": true,
+            "plot_auto_pad_ratio": 0.1,
+            "show_force_plot": true,
+            "show_adc_plot": true,
+            "show_torque_plot": true,
+            "show_diag_plot": true,
+            "show_force_location_plot": true,
+            "plot_curve_visibility": {
+                "s_target": true,
+                "s_force_filt": true,
+                "s_force_raw_agg": false,
+                "s_force_raw_peak": false,
+                "s_force_ideal": true,
+                "s_err": true,
+                "s_tot": true,
+                "s_p": true,
+                "s_i": true,
+                "s_d": true,
+                "s_opt_best": true,
+                "s_opt_avg": true,
+                "s_adc_dyn_tactile_left_tip": true,
+                "s_adc_dyn_tactile_right_tip": true,
+                "s_trq_dyn_tendon_suspension_frc": true,
+                "s_trq_dyn_tendon_suspension_pos": true,
+                "s_trq_dyn_tendon_suspension_vel": true,
+                "s_trq_dyn_torque_left_j1": true,
+                "s_trq_dyn_torque_left_j2": true,
+                "s_trq_dyn_torque_lift": true,
+                "s_trq_dyn_torque_right_j1": true,
+                "s_trq_dyn_torque_right_j2": true,
+                "s_adc_dyn_noisy_tactile_left_tip": true,
+                "s_adc_dyn_noisy_tactile_right_tip": true
+            },
+            "plot_slot_assignments": {
+                "slot_1": "force",
+                "slot_2": "adc",
+                "slot_3": "optimization",
+                "slot_4": "diag"
+            }
+        }
+    },
+    "recipe_name": "autosave_setup_recipe"
+}

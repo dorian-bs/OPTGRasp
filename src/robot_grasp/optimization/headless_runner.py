@@ -1,3 +1,4 @@
+import json
 import time
 from pathlib import Path
 
@@ -114,12 +115,28 @@ def _wait_for_reset_cycle(state, timeout_s=12.0):
     return False
 
 
-def run_headless_optimization_batch(config, xml_list, *, result_prefix=""):
+def _write_progress_file(progress_path, payload):
+    if progress_path is None:
+        return
+    try:
+        tmp_path = progress_path.with_suffix(progress_path.suffix + ".tmp")
+        with tmp_path.open("w", encoding="utf-8") as f:
+            json.dump(payload, f, indent=2)
+        tmp_path.replace(progress_path)
+    except Exception:
+        pass
+
+
+def run_headless_optimization_batch(config, xml_list, *, result_prefix="", progress_file=""):
     """Run optimization batch with one physics thread and no renderer."""
 
     xmls = [str(x) for x in list(xml_list or []) if str(x).strip()]
     if not xmls:
         raise ValueError("No XML files selected for headless optimization.")
+
+    progress_path = None
+    if str(progress_file or "").strip():
+        progress_path = Path(str(progress_file)).resolve()
 
     state = SharedState()
     try:
@@ -146,6 +163,7 @@ def run_headless_optimization_batch(config, xml_list, *, result_prefix=""):
     results = []
 
     for xml_rel_path in xmls:
+        xml_index = int(len(results))
         with state.lock:
             state.xml_file = str(xml_rel_path)
             state.scenario_id = default_scenario_for_xml(xml_rel_path)
@@ -156,17 +174,72 @@ def run_headless_optimization_batch(config, xml_list, *, result_prefix=""):
         base_name = str(result_prefix or config.get("optimization_result_name", "") or "headless_opt")
         session.optimization_result_name = f"{base_name}_{suffix}"
 
-        print(f"[HeadlessOpt] running xml={xml_rel_path} result={session.optimization_result_name}")
-        session._run_optimization_worker()
+        _write_progress_file(
+            progress_path,
+            {
+                "xml": str(xml_rel_path),
+                "xml_index": int(xml_index),
+                "xml_total": int(len(xmls)),
+                "generation": 0,
+                "best_fitness": float("-inf"),
+                "generation_mean_history": [],
+                "generation_best_history": [],
+                "status": f"running {xml_rel_path} generation 0/{int(session.optimization_generations)}",
+                "done": False,
+            },
+        )
 
-        with state.lock:
-            results.append(
+        print(f"[HeadlessOpt] running xml={xml_rel_path} result={session.optimization_result_name}")
+
+        def _on_generation_progress(_payload):
+            with state.lock:
+                mean_hist = [float(v) for v in list(getattr(state, "optimization_generation_history", []))]
+                best_hist = [float(v) for v in list(getattr(state, "optimization_best_history", []))]
+                best_fit = float(getattr(state, "optimization_best_fitness", float("-inf")))
+                status = str(getattr(state, "optimization_status", "") or "")
+                generation = int(getattr(state, "optimization_generation", 0) or 0)
+
+            _write_progress_file(
+                progress_path,
                 {
                     "xml": str(xml_rel_path),
-                    "result_file": str(getattr(state, "optimization_saved_result_name", "") or ""),
-                    "best_fitness": float(getattr(state, "optimization_best_fitness", float("-inf"))),
-                    "status": str(getattr(state, "optimization_status", "") or ""),
-                }
+                    "xml_index": int(xml_index),
+                    "xml_total": int(len(xmls)),
+                    "generation": int(generation),
+                    "best_fitness": float(best_fit),
+                    "generation_mean_history": mean_hist,
+                    "generation_best_history": best_hist,
+                    "status": str(status),
+                    "done": bool(_payload.get("done", False)),
+                },
             )
+
+        session._run_optimization_worker(progress_callback=_on_generation_progress)
+
+        with state.lock:
+            result_entry = {
+                "xml": str(xml_rel_path),
+                "result_file": str(getattr(state, "optimization_saved_result_name", "") or ""),
+                "best_fitness": float(getattr(state, "optimization_best_fitness", float("-inf"))),
+                "status": str(getattr(state, "optimization_status", "") or ""),
+            }
+            results.append(
+                dict(result_entry)
+            )
+
+        _write_progress_file(
+            progress_path,
+            {
+                "xml": str(xml_rel_path),
+                "xml_index": int(xml_index),
+                "xml_total": int(len(xmls)),
+                "generation": int(session.optimization_generations),
+                "best_fitness": float(result_entry["best_fitness"]),
+                "generation_mean_history": [float(v) for v in list(getattr(state, "optimization_generation_history", []))],
+                "generation_best_history": [float(v) for v in list(getattr(state, "optimization_best_history", []))],
+                "status": str(result_entry["status"]),
+                "done": True,
+            },
+        )
 
     return results

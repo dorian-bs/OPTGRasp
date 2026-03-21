@@ -886,6 +886,15 @@ class UILayoutMixin:
                                         dpg.add_text("Controller coevolution disabled: optimization uses manual controller values from the active configuration.", color=(160, 160, 160, 255), wrap=360)
 
                                 with dpg.collapsing_header(label="Algorithm", default_open=False):
+                                    dpg.add_combo(
+                                        list(getattr(ui_defaults, "OPTIMIZATION_ALGORITHM_ITEMS", ("ga_elite", "cmaes_cov"))),
+                                        default_value=str(getattr(self, "optimization_algorithm", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_ALGORITHM", "ga_elite")) or getattr(ui_defaults, "DEFAULT_OPTIMIZATION_ALGORITHM", "ga_elite")),
+                                        label="Optimizer",
+                                        callback=self._set_optimization_param,
+                                        user_data="optimization_algorithm",
+                                        width=compact_combo_w,
+                                        tag="ui_opt_algorithm",
+                                    )
                                     dpg.add_input_int(
                                         label="Population",
                                         default_value=int(getattr(self, "optimization_pop_size", 8)),
@@ -924,27 +933,141 @@ class UILayoutMixin:
                                         format="%.3f",
                                         tag="ui_opt_target_force",
                                     )
-                                    dpg.add_input_int(
-                                        label="Elites",
-                                        default_value=int(getattr(self, "optimization_elite_count", 2)),
-                                        min_value=1,
-                                        max_value=32,
-                                        callback=self._set_optimization_param,
-                                        user_data="optimization_elite_count",
-                                        width=compact_slider_w,
-                                        tag="ui_opt_elites",
-                                    )
-                                    dpg.add_slider_float(
-                                        label="Mutation Std Ratio",
-                                        default_value=float(getattr(self, "optimization_mutation_std_ratio", 0.15)),
-                                        min_value=0.0,
-                                        max_value=1.0,
-                                        callback=self._set_optimization_param,
-                                        user_data="optimization_mutation_std_ratio",
-                                        width=compact_slider_w,
-                                        format="%.3f",
-                                        tag="ui_opt_mutation",
-                                    )
+                                    with dpg.tree_node(label="Genetic Algorithm Params", default_open=False, tag="ui_opt_algorithm_ga_tree"):
+                                        dpg.add_input_int(
+                                            label="Elites",
+                                            default_value=int(getattr(self, "optimization_elite_count", 2)),
+                                            min_value=1,
+                                            max_value=32,
+                                            callback=self._set_optimization_param,
+                                            user_data="optimization_elite_count",
+                                            width=compact_slider_w,
+                                            tag="ui_opt_elites",
+                                        )
+                                        dpg.add_slider_float(
+                                            label="Mutation Std Ratio",
+                                            default_value=float(getattr(self, "optimization_mutation_std_ratio", 0.15)),
+                                            min_value=0.0,
+                                            max_value=1.0,
+                                            callback=self._set_optimization_param,
+                                            user_data="optimization_mutation_std_ratio",
+                                            width=compact_slider_w,
+                                            format="%.3f",
+                                            tag="ui_opt_mutation",
+                                        )
+                                    with dpg.tree_node(label="Covariance-ES Params", default_open=False, tag="ui_opt_algorithm_cma_tree"):
+                                        dpg.add_slider_float(
+                                            label="Elite Fraction",
+                                            default_value=float(getattr(self, "optimization_cma_elite_frac", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_CMA_ELITE_FRAC", 0.35))),
+                                            min_value=float(getattr(ui_defaults, "OPTIMIZATION_CMA_ELITE_FRAC_MIN", 0.05)),
+                                            max_value=float(getattr(ui_defaults, "OPTIMIZATION_CMA_ELITE_FRAC_MAX", 0.9)),
+                                            callback=self._set_optimization_param,
+                                            user_data="optimization_cma_elite_frac",
+                                            width=compact_slider_w,
+                                            format="%.3f",
+                                            tag="ui_opt_cma_elite_frac",
+                                        )
+                                        dpg.add_slider_float(
+                                            label="Step Scale",
+                                            default_value=float(getattr(self, "optimization_cma_step_scale", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_CMA_STEP_SCALE", 0.35))),
+                                            min_value=float(getattr(ui_defaults, "OPTIMIZATION_CMA_STEP_SCALE_MIN", 0.05)),
+                                            max_value=float(getattr(ui_defaults, "OPTIMIZATION_CMA_STEP_SCALE_MAX", 3.0)),
+                                            callback=self._set_optimization_param,
+                                            user_data="optimization_cma_step_scale",
+                                            width=compact_slider_w,
+                                            format="%.3f",
+                                            tag="ui_opt_cma_step_scale",
+                                        )
+                                        dpg.add_slider_float(
+                                            label="Mean LR",
+                                            default_value=float(getattr(self, "optimization_cma_mean_lr", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_CMA_MEAN_LR", 0.60))),
+                                            min_value=float(getattr(ui_defaults, "OPTIMIZATION_CMA_MEAN_LR_MIN", 0.05)),
+                                            max_value=float(getattr(ui_defaults, "OPTIMIZATION_CMA_MEAN_LR_MAX", 1.0)),
+                                            callback=self._set_optimization_param,
+                                            user_data="optimization_cma_mean_lr",
+                                            width=compact_slider_w,
+                                            format="%.3f",
+                                            tag="ui_opt_cma_mean_lr",
+                                        )
+                                        dpg.add_slider_float(
+                                            label="Cov LR",
+                                            default_value=float(getattr(self, "optimization_cma_cov_lr", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_CMA_COV_LR", 0.30))),
+                                            min_value=float(getattr(ui_defaults, "OPTIMIZATION_CMA_COV_LR_MIN", 0.01)),
+                                            max_value=float(getattr(ui_defaults, "OPTIMIZATION_CMA_COV_LR_MAX", 1.0)),
+                                            callback=self._set_optimization_param,
+                                            user_data="optimization_cma_cov_lr",
+                                            width=compact_slider_w,
+                                            format="%.3f",
+                                            tag="ui_opt_cma_cov_lr",
+                                        )
+                                        dpg.add_input_float(
+                                            label="Cov Regularization",
+                                            default_value=float(getattr(self, "optimization_cma_cov_reg", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_CMA_COV_REG", 1e-5))),
+                                            callback=self._set_optimization_param,
+                                            user_data="optimization_cma_cov_reg",
+                                            width=compact_slider_w,
+                                            format="%.6g",
+                                            tag="ui_opt_cma_cov_reg",
+                                        )
+                                        dpg.add_slider_float(
+                                            label="Category Mutation Prob",
+                                            default_value=float(getattr(self, "optimization_cma_category_mutation_prob", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_CMA_CATEGORY_MUTATION_PROB", 0.20))),
+                                            min_value=float(getattr(ui_defaults, "OPTIMIZATION_CMA_CATEGORY_MUTATION_PROB_MIN", 0.0)),
+                                            max_value=float(getattr(ui_defaults, "OPTIMIZATION_CMA_CATEGORY_MUTATION_PROB_MAX", 1.0)),
+                                            callback=self._set_optimization_param,
+                                            user_data="optimization_cma_category_mutation_prob",
+                                            width=compact_slider_w,
+                                            format="%.3f",
+                                            tag="ui_opt_cma_category_mut_prob",
+                                        )
+                                    with dpg.tree_node(label="Fitness Tuning", default_open=False, tag="ui_opt_fitness_tuning_tree"):
+                                        dpg.add_slider_float(
+                                            label="Error Weight",
+                                            default_value=float(getattr(self, "optimization_fitness_error_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_ERROR_WEIGHT", 1.0))),
+                                            min_value=float(getattr(ui_defaults, "OPTIMIZATION_FITNESS_ERROR_WEIGHT_MIN", 0.0)),
+                                            max_value=float(getattr(ui_defaults, "OPTIMIZATION_FITNESS_ERROR_WEIGHT_MAX", 10.0)),
+                                            callback=self._set_optimization_param,
+                                            user_data="optimization_fitness_error_weight",
+                                            width=compact_slider_w,
+                                            format="%.3f",
+                                            tag="ui_opt_fit_error_weight",
+                                        )
+                                        dpg.add_text("Scales the penalty on force-tracking error. Higher values push the optimizer to prioritize target tracking.", color=(150, 150, 150, 255), wrap=compact_slider_w)
+                                        dpg.add_slider_float(
+                                            label="Peak Reward Weight",
+                                            default_value=float(getattr(self, "optimization_fitness_peak_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_PEAK_WEIGHT", 0.05))),
+                                            min_value=float(getattr(ui_defaults, "OPTIMIZATION_FITNESS_PEAK_WEIGHT_MIN", 0.0)),
+                                            max_value=float(getattr(ui_defaults, "OPTIMIZATION_FITNESS_PEAK_WEIGHT_MAX", 5.0)),
+                                            callback=self._set_optimization_param,
+                                            user_data="optimization_fitness_peak_weight",
+                                            width=compact_slider_w,
+                                            format="%.3f",
+                                            tag="ui_opt_fit_peak_weight",
+                                        )
+                                        dpg.add_text("Adds reward for maintaining force authority (mean peak force). Set near zero for pure error minimization.", color=(150, 150, 150, 255), wrap=compact_slider_w)
+                                        dpg.add_slider_float(
+                                            label="Warmup Ratio",
+                                            default_value=float(getattr(self, "optimization_fitness_warmup_ratio", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_WARMUP_RATIO", 0.30))),
+                                            min_value=float(getattr(ui_defaults, "OPTIMIZATION_FITNESS_WARMUP_RATIO_MIN", 0.0)),
+                                            max_value=float(getattr(ui_defaults, "OPTIMIZATION_FITNESS_WARMUP_RATIO_MAX", 1.0)),
+                                            callback=self._set_optimization_param,
+                                            user_data="optimization_fitness_warmup_ratio",
+                                            width=compact_slider_w,
+                                            format="%.3f",
+                                            tag="ui_opt_fit_warmup_ratio",
+                                        )
+                                        dpg.add_text("Fraction of evaluation time ignored before scoring starts, to remove transient startup dynamics.", color=(150, 150, 150, 255), wrap=compact_slider_w)
+                                        dpg.add_input_float(
+                                            label="Warmup Cap (s)",
+                                            default_value=float(getattr(self, "optimization_fitness_warmup_cap_s", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_WARMUP_CAP_S", 0.35))),
+                                            callback=self._set_optimization_param,
+                                            user_data="optimization_fitness_warmup_cap_s",
+                                            width=compact_slider_w,
+                                            format="%.3f",
+                                            tag="ui_opt_fit_warmup_cap",
+                                        )
+                                        dpg.add_text("Absolute upper bound on warmup time. Effective warmup is min(cap, warmup_ratio * eval_duration).", color=(150, 150, 150, 255), wrap=compact_slider_w)
+                                        dpg.add_text("Current fitness: -(error_weight * mean_abs_error) + (peak_weight * mean_peak_force)", color=(170, 170, 170, 255), wrap=compact_slider_w)
 
                                 with dpg.collapsing_header(label="Run", default_open=True):
                                     dpg.add_input_text(
@@ -1010,12 +1133,14 @@ class UILayoutMixin:
                                     with dpg.group(horizontal=True):
                                         dpg.add_button(label="Start", callback=self._start_optimization, width=icon_btn_w, tag="ui_btn_opt_start")
                                         dpg.add_button(label="Stop", callback=self._stop_optimization, width=icon_btn_w, tag="ui_btn_opt_stop")
-                                    dpg.add_button(
-                                        label="Reset to Defaults",
-                                        callback=self._reset_optimization_profile_defaults,
-                                        width=compact_action_btn_w,
-                                        tag="ui_btn_opt_reset_profile",
-                                    )
+                                    with dpg.tree_node(label="Reset", default_open=False, tag="ui_opt_reset_tree"):
+                                        dpg.add_text("This resets all optimization parameters to defaults.", color=(180, 140, 140, 255), wrap=compact_slider_w)
+                                        dpg.add_button(
+                                            label="Reset to Defaults",
+                                            callback=self._reset_optimization_profile_defaults,
+                                            width=compact_action_btn_w,
+                                            tag="ui_btn_opt_reset_profile",
+                                        )
                                     dpg.add_text("idle", tag="ui_opt_status")
                                     dpg.add_text("generation: 0", tag="ui_opt_generation")
                                     dpg.add_text("best fitness: -", tag="ui_opt_best")

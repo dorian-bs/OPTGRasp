@@ -4,6 +4,8 @@ import time
 import json
 import subprocess
 import sys
+import os
+import signal
 from datetime import datetime
 from pathlib import Path
 
@@ -161,6 +163,17 @@ class UIOptimizationMixin:
             "optimization_run_headless": bool(getattr(self, "optimization_run_headless", False)),
             "optimization_runtime_speed_scale": float(getattr(self, "optimization_runtime_speed_scale", ui_defaults.DEFAULT_OPTIMIZATION_RUNTIME_SPEED_SCALE)),
             "optimization_use_noisy_measurement": bool(getattr(self, "optimization_use_noisy_measurement", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_USE_NOISY_MEASUREMENT", True))),
+            "optimization_algorithm": str(getattr(self, "optimization_algorithm", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_ALGORITHM", "ga_elite")) or getattr(ui_defaults, "DEFAULT_OPTIMIZATION_ALGORITHM", "ga_elite")),
+            "optimization_cma_step_scale": float(getattr(self, "optimization_cma_step_scale", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_CMA_STEP_SCALE", 0.35))),
+            "optimization_cma_mean_lr": float(getattr(self, "optimization_cma_mean_lr", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_CMA_MEAN_LR", 0.60))),
+            "optimization_cma_cov_lr": float(getattr(self, "optimization_cma_cov_lr", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_CMA_COV_LR", 0.30))),
+            "optimization_cma_elite_frac": float(getattr(self, "optimization_cma_elite_frac", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_CMA_ELITE_FRAC", 0.35))),
+            "optimization_cma_cov_reg": float(getattr(self, "optimization_cma_cov_reg", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_CMA_COV_REG", 1e-5))),
+            "optimization_cma_category_mutation_prob": float(getattr(self, "optimization_cma_category_mutation_prob", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_CMA_CATEGORY_MUTATION_PROB", 0.20))),
+            "optimization_fitness_error_weight": float(getattr(self, "optimization_fitness_error_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_ERROR_WEIGHT", 1.0))),
+            "optimization_fitness_peak_weight": float(getattr(self, "optimization_fitness_peak_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_PEAK_WEIGHT", 0.05))),
+            "optimization_fitness_warmup_ratio": float(getattr(self, "optimization_fitness_warmup_ratio", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_WARMUP_RATIO", 0.30))),
+            "optimization_fitness_warmup_cap_s": float(getattr(self, "optimization_fitness_warmup_cap_s", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_WARMUP_CAP_S", 0.35))),
         }
 
     def _optimization_current_run_params_text(self):
@@ -184,11 +197,14 @@ class UIOptimizationMixin:
             f"XML: {params.get('xml_file', '')}",
             f"Headless: {bool(params.get('headless', False))}",
             f"Controller: {params.get('controller_type', '')}",
+            f"Algorithm: {str(params.get('optimization_algorithm', getattr(ui_defaults, 'DEFAULT_OPTIMIZATION_ALGORITHM', 'ga_elite')))}",
             f"Target Force (N): {float(params.get('optimization_target_force', ui_defaults.DEFAULT_OPTIMIZATION_TARGET_FORCE)):.3f}",
             f"Population / Generations: {int(params.get('optimization_pop_size', ui_defaults.DEFAULT_OPTIMIZATION_POPULATION_SIZE))} / {int(params.get('optimization_generations', ui_defaults.DEFAULT_OPTIMIZATION_GENERATIONS))}",
             f"Eval Duration (sim s): {float(params.get('optimization_eval_duration_s', ui_defaults.DEFAULT_OPTIMIZATION_EVAL_DURATION_S)):.2f}",
             f"Speed Scale: x{float(params.get('optimization_runtime_speed_scale', ui_defaults.DEFAULT_OPTIMIZATION_RUNTIME_SPEED_SCALE)):.2f}",
             f"Fitness Measurement: {'noisy' if bool(params.get('optimization_use_noisy_measurement', getattr(ui_defaults, 'DEFAULT_OPTIMIZATION_USE_NOISY_MEASUREMENT', True))) else 'ideal'}",
+            f"Fitness Weights (error, peak): ({float(params.get('optimization_fitness_error_weight', getattr(ui_defaults, 'DEFAULT_OPTIMIZATION_FITNESS_ERROR_WEIGHT', 1.0))):.3f}, {float(params.get('optimization_fitness_peak_weight', getattr(ui_defaults, 'DEFAULT_OPTIMIZATION_FITNESS_PEAK_WEIGHT', 0.05))):.3f})",
+            f"Warmup (ratio, cap s): ({float(params.get('optimization_fitness_warmup_ratio', getattr(ui_defaults, 'DEFAULT_OPTIMIZATION_FITNESS_WARMUP_RATIO', 0.30))):.3f}, {float(params.get('optimization_fitness_warmup_cap_s', getattr(ui_defaults, 'DEFAULT_OPTIMIZATION_FITNESS_WARMUP_CAP_S', 0.35))):.3f})",
             f"Selected Tips: {selected_tips if str(selected_tips).strip() else 'auto (all tips)'}",
             f"Sensor Families: {sensor_families if str(sensor_families).strip() else 'default'}",
             f"Scenarios: {scenarios if str(scenarios).strip() else 'active scenario'}",
@@ -261,8 +277,14 @@ class UIOptimizationMixin:
             "optimization_material_fixed_family",
             "optimization_controller_types_text",
             "optimization_controller_genes_text",
+            "optimization_algorithm",
         }:
             setattr(self, field, str(app_data or "").strip())
+            if field == "optimization_algorithm":
+                self.optimization_algorithm = self._selected_optimization_algorithm(getattr(self, "optimization_algorithm", ""))
+                if dpg.does_item_exist("ui_opt_algorithm"):
+                    dpg.set_value("ui_opt_algorithm", self.optimization_algorithm)
+                self._sync_optimization_section_visibility()
             if field in {"optimization_material_mode", "optimization_controller_types_text"}:
                 self._sync_optimization_section_visibility()
             self._save_optimization_preferences()
@@ -353,6 +375,46 @@ class UIOptimizationMixin:
             "optimization_runtime_speed_scale": (
                 ui_defaults.OPTIMIZATION_RUNTIME_SPEED_SCALE_MIN,
                 ui_defaults.OPTIMIZATION_RUNTIME_SPEED_SCALE_MAX,
+            ),
+            "optimization_cma_step_scale": (
+                getattr(ui_defaults, "OPTIMIZATION_CMA_STEP_SCALE_MIN", 0.05),
+                getattr(ui_defaults, "OPTIMIZATION_CMA_STEP_SCALE_MAX", 3.0),
+            ),
+            "optimization_cma_mean_lr": (
+                getattr(ui_defaults, "OPTIMIZATION_CMA_MEAN_LR_MIN", 0.05),
+                getattr(ui_defaults, "OPTIMIZATION_CMA_MEAN_LR_MAX", 1.0),
+            ),
+            "optimization_cma_cov_lr": (
+                getattr(ui_defaults, "OPTIMIZATION_CMA_COV_LR_MIN", 0.01),
+                getattr(ui_defaults, "OPTIMIZATION_CMA_COV_LR_MAX", 1.0),
+            ),
+            "optimization_cma_elite_frac": (
+                getattr(ui_defaults, "OPTIMIZATION_CMA_ELITE_FRAC_MIN", 0.05),
+                getattr(ui_defaults, "OPTIMIZATION_CMA_ELITE_FRAC_MAX", 0.9),
+            ),
+            "optimization_cma_cov_reg": (
+                getattr(ui_defaults, "OPTIMIZATION_CMA_COV_REG_MIN", 1e-8),
+                getattr(ui_defaults, "OPTIMIZATION_CMA_COV_REG_MAX", 1e-2),
+            ),
+            "optimization_cma_category_mutation_prob": (
+                getattr(ui_defaults, "OPTIMIZATION_CMA_CATEGORY_MUTATION_PROB_MIN", 0.0),
+                getattr(ui_defaults, "OPTIMIZATION_CMA_CATEGORY_MUTATION_PROB_MAX", 1.0),
+            ),
+            "optimization_fitness_error_weight": (
+                getattr(ui_defaults, "OPTIMIZATION_FITNESS_ERROR_WEIGHT_MIN", 0.0),
+                getattr(ui_defaults, "OPTIMIZATION_FITNESS_ERROR_WEIGHT_MAX", 10.0),
+            ),
+            "optimization_fitness_peak_weight": (
+                getattr(ui_defaults, "OPTIMIZATION_FITNESS_PEAK_WEIGHT_MIN", 0.0),
+                getattr(ui_defaults, "OPTIMIZATION_FITNESS_PEAK_WEIGHT_MAX", 5.0),
+            ),
+            "optimization_fitness_warmup_ratio": (
+                getattr(ui_defaults, "OPTIMIZATION_FITNESS_WARMUP_RATIO_MIN", 0.0),
+                getattr(ui_defaults, "OPTIMIZATION_FITNESS_WARMUP_RATIO_MAX", 1.0),
+            ),
+            "optimization_fitness_warmup_cap_s": (
+                getattr(ui_defaults, "OPTIMIZATION_FITNESS_WARMUP_CAP_S_MIN", 0.0),
+                getattr(ui_defaults, "OPTIMIZATION_FITNESS_WARMUP_CAP_S_MAX", 5.0),
             ),
         }
         lo, hi = bounds.get(field, (-1e12, 1e12))
@@ -483,6 +545,12 @@ class UIOptimizationMixin:
             dpg.configure_item("ui_opt_controller_mpc_group", show=(coevolve_controller and ("MPC" in selected_controller_types)))
         if dpg.does_item_exist("ui_opt_controller_fixed_group"):
             dpg.configure_item("ui_opt_controller_fixed_group", show=(not coevolve_controller))
+
+        algorithm = self._selected_optimization_algorithm(getattr(self, "optimization_algorithm", ""))
+        if dpg.does_item_exist("ui_opt_algorithm_ga_tree"):
+            dpg.configure_item("ui_opt_algorithm_ga_tree", show=(algorithm == "ga_elite"))
+        if dpg.does_item_exist("ui_opt_algorithm_cma_tree"):
+            dpg.configure_item("ui_opt_algorithm_cma_tree", show=(algorithm == "cmaes_cov"))
 
     def _set_optimization_selector_checkbox(self, sender, app_data, user_data):
         payload = dict(user_data or {}) if isinstance(user_data, dict) else {}
@@ -666,6 +734,14 @@ class UIOptimizationMixin:
         return "preset_subset" if mode == "preset_subset" else "continuous"
 
     @staticmethod
+    def _selected_optimization_algorithm(raw_text):
+        algo = str(raw_text or getattr(ui_defaults, "DEFAULT_OPTIMIZATION_ALGORITHM", "ga_elite")).strip().lower()
+        valid = set(getattr(ui_defaults, "OPTIMIZATION_ALGORITHM_ITEMS", ("ga_elite", "cmaes_cov")))
+        if algo in valid:
+            return algo
+        return str(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_ALGORITHM", "ga_elite"))
+
+    @staticmethod
     def _clip_range(lo, hi, hard_lo, hard_hi):
         clipped_lo = float(np.clip(float(lo), hard_lo, hard_hi))
         clipped_hi = float(np.clip(float(hi), hard_lo, hard_hi))
@@ -847,7 +923,17 @@ class UIOptimizationMixin:
             ui_defaults.OPTIMIZATION_RUNTIME_SPEED_SCALE_MAX,
         ))
         eval_duration = float(getattr(self, "optimization_eval_duration_s", ui_defaults.DEFAULT_OPTIMIZATION_EVAL_DURATION_S))
-        warmup_duration = min(0.35, 0.3 * eval_duration)
+        warmup_ratio = float(np.clip(
+            float(getattr(self, "optimization_fitness_warmup_ratio", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_WARMUP_RATIO", 0.30))),
+            getattr(ui_defaults, "OPTIMIZATION_FITNESS_WARMUP_RATIO_MIN", 0.0),
+            getattr(ui_defaults, "OPTIMIZATION_FITNESS_WARMUP_RATIO_MAX", 1.0),
+        ))
+        warmup_cap_s = float(np.clip(
+            float(getattr(self, "optimization_fitness_warmup_cap_s", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_WARMUP_CAP_S", 0.35))),
+            getattr(ui_defaults, "OPTIMIZATION_FITNESS_WARMUP_CAP_S_MIN", 0.0),
+            getattr(ui_defaults, "OPTIMIZATION_FITNESS_WARMUP_CAP_S_MAX", 5.0),
+        ))
+        warmup_duration = min(float(warmup_cap_s), float(warmup_ratio * eval_duration))
         wall_deadline = time.perf_counter() + max(2.0, (eval_duration / max(1e-6, speed_scale)) * 20.0)
 
         force_errors = []
@@ -888,12 +974,25 @@ class UIOptimizationMixin:
 
         mean_error = float(np.mean(force_errors))
         mean_peak = float(np.mean(peak_forces)) if peak_forces else 0.0
+        error_weight = float(np.clip(
+            float(getattr(self, "optimization_fitness_error_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_ERROR_WEIGHT", 1.0))),
+            getattr(ui_defaults, "OPTIMIZATION_FITNESS_ERROR_WEIGHT_MIN", 0.0),
+            getattr(ui_defaults, "OPTIMIZATION_FITNESS_ERROR_WEIGHT_MAX", 10.0),
+        ))
+        peak_weight = float(np.clip(
+            float(getattr(self, "optimization_fitness_peak_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_PEAK_WEIGHT", 0.05))),
+            getattr(ui_defaults, "OPTIMIZATION_FITNESS_PEAK_WEIGHT_MIN", 0.0),
+            getattr(ui_defaults, "OPTIMIZATION_FITNESS_PEAK_WEIGHT_MAX", 5.0),
+        ))
 
         # Maximize fitness by minimizing force-tracking error while keeping some force authority.
-        fitness = float(-mean_error + 0.05 * mean_peak)
+        fitness = float(-(error_weight * mean_error) + (peak_weight * mean_peak))
         return fitness, {
             "mean_abs_error": mean_error,
             "mean_peak_force": mean_peak,
+            "error_weight": error_weight,
+            "peak_weight": peak_weight,
+            "warmup_duration_s": float(warmup_duration),
         }
 
     def _random_candidate(
@@ -1045,7 +1144,229 @@ class UIOptimizationMixin:
 
         return out
 
-    def _run_optimization_worker(self):
+    @staticmethod
+    def _continuous_gene_specs(young_range, damping_range, poisson_range, material_cfg, controller_cfg):
+        specs = []
+        if str(material_cfg.get("mode", "continuous")) == "continuous" and bool(material_cfg.get("enabled", True)):
+            specs.extend([
+                {"key": "young", "lo": float(young_range[0]), "hi": float(young_range[1]), "integer": False},
+                {"key": "damping", "lo": float(damping_range[0]), "hi": float(damping_range[1]), "integer": False},
+                {"key": "poisson", "lo": float(poisson_range[0]), "hi": float(poisson_range[1]), "integer": False},
+            ])
+
+        if bool(controller_cfg.get("enabled", False)):
+            opt_genes = set(controller_cfg.get("opt_genes", set()))
+            for key in (
+                "pid_kp",
+                "pid_ki",
+                "pid_kd",
+                "mpc_q",
+                "mpc_r",
+                "mpc_lf",
+                "mpc_ld",
+                "controller_sampling_rate_hz",
+                "controller_input_filter_alpha",
+            ):
+                if key in opt_genes and (key in controller_cfg):
+                    lo, hi = controller_cfg[key]
+                    specs.append({"key": key, "lo": float(lo), "hi": float(hi), "integer": False})
+            if "mpc_horizon" in opt_genes and ("mpc_horizon" in controller_cfg):
+                lo, hi = controller_cfg["mpc_horizon"]
+                specs.append({"key": "mpc_horizon", "lo": float(lo), "hi": float(hi), "integer": True})
+        return specs
+
+    @staticmethod
+    def _candidate_to_vector(candidate, specs):
+        out = []
+        for spec in list(specs or []):
+            key = str(spec.get("key"))
+            lo = float(spec.get("lo", 0.0))
+            out.append(float(candidate.get(key, lo)))
+        return np.asarray(out, dtype=np.float64)
+
+    @staticmethod
+    def _vector_to_candidate(base_candidate, specs, vec):
+        out = dict(base_candidate)
+        arr = np.asarray(vec, dtype=np.float64).reshape(-1)
+        for idx, spec in enumerate(list(specs or [])):
+            if idx >= arr.size:
+                break
+            key = str(spec.get("key"))
+            lo = float(spec.get("lo", -1e12))
+            hi = float(spec.get("hi", 1e12))
+            val = float(np.clip(float(arr[idx]), lo, hi))
+            if bool(spec.get("integer", False)):
+                out[key] = int(np.clip(int(round(val)), int(round(lo)), int(round(hi))))
+            else:
+                out[key] = float(val)
+        return out
+
+    @staticmethod
+    def _psd_covariance(cov, diag_floor):
+        cov_arr = np.asarray(cov, dtype=np.float64)
+        if cov_arr.ndim != 2 or cov_arr.shape[0] != cov_arr.shape[1]:
+            return None
+        cov_sym = 0.5 * (cov_arr + cov_arr.T)
+        eigvals, eigvecs = np.linalg.eigh(cov_sym)
+        floor = float(max(1e-12, diag_floor))
+        eigvals = np.maximum(eigvals, floor)
+        return (eigvecs @ np.diag(eigvals) @ eigvecs.T).astype(np.float64)
+
+    def _cmaes_next_population(
+        self,
+        rng,
+        scored,
+        pop_size,
+        elite_count,
+        sensor_groups,
+        families,
+        scenarios,
+        young_range,
+        damping_range,
+        poisson_range,
+        material_cfg,
+        controller_cfg,
+        cma_state,
+    ):
+        elites = [dict(item.get("candidate", {}) or {}) for item in list(scored or [])[: int(max(1, elite_count))]]
+        if not elites:
+            return []
+
+        specs = self._continuous_gene_specs(
+            young_range,
+            damping_range,
+            poisson_range,
+            material_cfg,
+            controller_cfg,
+        )
+        if not specs:
+            next_population = [dict(c) for c in elites]
+            while len(next_population) < int(pop_size):
+                parent = dict(rng.choice(elites))
+                child = self._mutate_candidate(
+                    rng,
+                    parent,
+                    sensor_groups,
+                    families,
+                    scenarios,
+                    young_range,
+                    damping_range,
+                    poisson_range,
+                    material_cfg,
+                    controller_cfg,
+                )
+                next_population.append(child)
+            return next_population
+
+        elite_frac = float(np.clip(
+            float(getattr(self, "optimization_cma_elite_frac", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_CMA_ELITE_FRAC", 0.35))),
+            getattr(ui_defaults, "OPTIMIZATION_CMA_ELITE_FRAC_MIN", 0.05),
+            getattr(ui_defaults, "OPTIMIZATION_CMA_ELITE_FRAC_MAX", 0.9),
+        ))
+        mean_lr = float(np.clip(
+            float(getattr(self, "optimization_cma_mean_lr", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_CMA_MEAN_LR", 0.60))),
+            getattr(ui_defaults, "OPTIMIZATION_CMA_MEAN_LR_MIN", 0.05),
+            getattr(ui_defaults, "OPTIMIZATION_CMA_MEAN_LR_MAX", 1.0),
+        ))
+        cov_lr = float(np.clip(
+            float(getattr(self, "optimization_cma_cov_lr", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_CMA_COV_LR", 0.30))),
+            getattr(ui_defaults, "OPTIMIZATION_CMA_COV_LR_MIN", 0.01),
+            getattr(ui_defaults, "OPTIMIZATION_CMA_COV_LR_MAX", 1.0),
+        ))
+        step_scale = float(np.clip(
+            float(getattr(self, "optimization_cma_step_scale", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_CMA_STEP_SCALE", 0.35))),
+            getattr(ui_defaults, "OPTIMIZATION_CMA_STEP_SCALE_MIN", 0.05),
+            getattr(ui_defaults, "OPTIMIZATION_CMA_STEP_SCALE_MAX", 3.0),
+        ))
+        cov_reg = float(np.clip(
+            float(getattr(self, "optimization_cma_cov_reg", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_CMA_COV_REG", 1e-5))),
+            getattr(ui_defaults, "OPTIMIZATION_CMA_COV_REG_MIN", 1e-8),
+            getattr(ui_defaults, "OPTIMIZATION_CMA_COV_REG_MAX", 1e-2),
+        ))
+        category_mut_prob = float(np.clip(
+            float(getattr(self, "optimization_cma_category_mutation_prob", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_CMA_CATEGORY_MUTATION_PROB", 0.20))),
+            getattr(ui_defaults, "OPTIMIZATION_CMA_CATEGORY_MUTATION_PROB_MIN", 0.0),
+            getattr(ui_defaults, "OPTIMIZATION_CMA_CATEGORY_MUTATION_PROB_MAX", 1.0),
+        ))
+
+        elite_for_cov_n = max(int(max(1, round(float(pop_size) * elite_frac))), int(elite_count))
+        elite_for_cov = [dict(item.get("candidate", {}) or {}) for item in list(scored or [])[:elite_for_cov_n]]
+
+        X = np.asarray([self._candidate_to_vector(c, specs) for c in elite_for_cov], dtype=np.float64)
+        d = int(X.shape[1])
+        base_span = np.asarray([max(1e-9, float(spec["hi"]) - float(spec["lo"])) for spec in specs], dtype=np.float64)
+        base_diag = np.maximum((0.1 * base_span) ** 2, 1e-9)
+
+        elite_mean = np.mean(X, axis=0)
+        if X.shape[0] >= 2:
+            elite_cov = np.cov(X, rowvar=False)
+        else:
+            elite_cov = np.diag(base_diag)
+
+        prev_mean = cma_state.get("mean")
+        prev_cov = cma_state.get("cov")
+        if prev_mean is None or np.asarray(prev_mean).shape != elite_mean.shape:
+            new_mean = elite_mean
+        else:
+            new_mean = ((1.0 - mean_lr) * np.asarray(prev_mean, dtype=np.float64)) + (mean_lr * elite_mean)
+
+        if prev_cov is None or np.asarray(prev_cov).shape != np.asarray(elite_cov).shape:
+            mixed_cov = np.asarray(elite_cov, dtype=np.float64)
+        else:
+            mixed_cov = ((1.0 - cov_lr) * np.asarray(prev_cov, dtype=np.float64)) + (cov_lr * np.asarray(elite_cov, dtype=np.float64))
+
+        diag_anchor = max(1e-12, float(np.mean(base_diag)))
+        reg_cov = np.asarray(mixed_cov, dtype=np.float64) + ((cov_reg * diag_anchor) * np.eye(d, dtype=np.float64))
+        new_cov = self._psd_covariance(reg_cov, diag_floor=diag_anchor * 1e-6)
+        if new_cov is None:
+            new_cov = np.diag(base_diag)
+
+        cma_state["mean"] = np.asarray(new_mean, dtype=np.float64)
+        cma_state["cov"] = np.asarray(new_cov, dtype=np.float64)
+
+        sample_cov = self._psd_covariance((step_scale ** 2) * np.asarray(new_cov, dtype=np.float64), diag_floor=diag_anchor * 1e-6)
+        if sample_cov is None:
+            sample_cov = np.diag(np.maximum((step_scale ** 2) * base_diag, 1e-12))
+
+        children_n = max(0, int(pop_size) - len(elites))
+        np_rng = np.random.default_rng(int(rng.randrange(2**32 - 1)))
+        samples = np_rng.multivariate_normal(np.asarray(new_mean, dtype=np.float64), np.asarray(sample_cov, dtype=np.float64), size=children_n) if children_n > 0 else np.zeros((0, d), dtype=np.float64)
+
+        next_population = [self._clip_candidate(dict(c)) for c in elites]
+        opt_genes = set(controller_cfg.get("opt_genes", set())) if bool(controller_cfg.get("enabled", False)) else set()
+        for i in range(children_n):
+            parent = dict(rng.choice(elites))
+            child = self._vector_to_candidate(parent, specs, samples[i])
+
+            if rng.random() < category_mut_prob:
+                child["sensor_group"] = list(rng.choice(sensor_groups))
+            if bool(material_cfg.get("enabled", True)) and (rng.random() < category_mut_prob):
+                child["family"] = str(rng.choice(families))
+            if rng.random() < category_mut_prob:
+                child["scenario_id"] = str(rng.choice(scenarios))
+
+            if str(material_cfg.get("mode", "continuous")) == "preset_subset":
+                if bool(material_cfg.get("enabled", True)) and (rng.random() < category_mut_prob):
+                    child["tip_material_profile"] = str(rng.choice(material_cfg.get("presets", [sensor_defaults.DEFAULT_TIP_MATERIAL_PROFILE])))
+                elif not bool(material_cfg.get("enabled", True)):
+                    child["tip_material_profile"] = str(material_cfg.get("fixed_profile", sensor_defaults.DEFAULT_TIP_MATERIAL_PROFILE))
+
+            if bool(controller_cfg.get("enabled", False)) and ("controller_type" in opt_genes) and (rng.random() < category_mut_prob):
+                child["controller_type"] = str(rng.choice(controller_cfg.get("types", [ui_defaults.DEFAULT_CONTROLLER_TYPE])))
+
+            next_population.append(self._clip_candidate(child))
+
+        return next_population
+
+    def _run_optimization_worker(self, progress_callback=None):
+        def _emit_progress(payload):
+            if not callable(progress_callback):
+                return
+            try:
+                progress_callback(dict(payload or {}))
+            except Exception:
+                pass
+
         rng = random.Random()
         with self.state.lock:
             baseline = {
@@ -1084,6 +1405,15 @@ class UIOptimizationMixin:
             self.state.optimization_generation_history.clear()
             self.state.optimization_best_history.clear()
             self.state.optimization_best_candidates = []
+
+        _emit_progress({
+            "generation": 0,
+            "status": "running generation 0",
+            "best_fitness": float("-inf"),
+            "generation_mean": None,
+            "generation_best": None,
+            "done": False,
+        })
 
         tip_sensors = self._tip_sensors_for_current_xml()
         selected_tips = self._parse_selected_tip_sensors(getattr(self, "optimization_sensor_groups_text", ""), tip_sensors)
@@ -1191,6 +1521,9 @@ class UIOptimizationMixin:
             ui_defaults.OPTIMIZATION_ELITE_COUNT_MIN,
             pop_size,
         ))
+        optimization_algorithm = self._selected_optimization_algorithm(
+            getattr(self, "optimization_algorithm", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_ALGORITHM", "ga_elite"))
+        )
 
         population = [
             self._random_candidate(rng, sensor_groups, families, scenarios, young_range, damping_range, poisson_range, material_cfg, controller_cfg)
@@ -1198,6 +1531,7 @@ class UIOptimizationMixin:
         ]
 
         global_scored = []
+        cma_state = {}
         try:
             for gen_idx in range(1, generations + 1):
                 with self.state.lock:
@@ -1235,13 +1569,23 @@ class UIOptimizationMixin:
                     self.state.optimization_best_fitness = float(new_best)
                     self.state.optimization_best_history.append(float(new_best))
 
+                _emit_progress({
+                    "generation": int(gen_idx),
+                    "generations": int(generations),
+                    "generation_mean": float(generation_mean),
+                    "generation_best": float(generation_best),
+                    "best_fitness": float(new_best),
+                    "status": f"running generation {gen_idx}/{generations}",
+                    "done": False,
+                })
+
                 elites = [dict(item["candidate"]) for item in scored[:elite_count]]
-                next_population = [dict(c) for c in elites]
-                while len(next_population) < pop_size:
-                    parent = dict(rng.choice(elites))
-                    child = self._mutate_candidate(
+                if optimization_algorithm == "cmaes_cov":
+                    next_population = self._cmaes_next_population(
                         rng,
-                        parent,
+                        scored,
+                        pop_size,
+                        elite_count,
                         sensor_groups,
                         families,
                         scenarios,
@@ -1250,8 +1594,25 @@ class UIOptimizationMixin:
                         poisson_range,
                         material_cfg,
                         controller_cfg,
+                        cma_state,
                     )
-                    next_population.append(child)
+                else:
+                    next_population = [dict(c) for c in elites]
+                    while len(next_population) < pop_size:
+                        parent = dict(rng.choice(elites))
+                        child = self._mutate_candidate(
+                            rng,
+                            parent,
+                            sensor_groups,
+                            families,
+                            scenarios,
+                            young_range,
+                            damping_range,
+                            poisson_range,
+                            material_cfg,
+                            controller_cfg,
+                        )
+                        next_population.append(child)
                 population = next_population
 
             global_scored.sort(key=lambda r: float(r.get("fitness", float("-inf"))), reverse=True)
@@ -1283,7 +1644,22 @@ class UIOptimizationMixin:
                     "target_force": float(getattr(self, "optimization_target_force", ui_defaults.DEFAULT_OPTIMIZATION_TARGET_FORCE)),
                     "mutation_std_ratio": float(getattr(self, "optimization_mutation_std_ratio", ui_defaults.DEFAULT_OPTIMIZATION_MUTATION_STD_RATIO)),
                     "elite_count": elite_count,
+                    "algorithm": str(optimization_algorithm),
                     "use_noisy_measurement": bool(getattr(self, "optimization_use_noisy_measurement", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_USE_NOISY_MEASUREMENT", True))),
+                    "fitness": {
+                        "error_weight": float(getattr(self, "optimization_fitness_error_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_ERROR_WEIGHT", 1.0))),
+                        "peak_weight": float(getattr(self, "optimization_fitness_peak_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_PEAK_WEIGHT", 0.05))),
+                        "warmup_ratio": float(getattr(self, "optimization_fitness_warmup_ratio", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_WARMUP_RATIO", 0.30))),
+                        "warmup_cap_s": float(getattr(self, "optimization_fitness_warmup_cap_s", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_WARMUP_CAP_S", 0.35))),
+                    },
+                    "covariance_es": {
+                        "step_scale": float(getattr(self, "optimization_cma_step_scale", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_CMA_STEP_SCALE", 0.35))),
+                        "mean_lr": float(getattr(self, "optimization_cma_mean_lr", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_CMA_MEAN_LR", 0.60))),
+                        "cov_lr": float(getattr(self, "optimization_cma_cov_lr", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_CMA_COV_LR", 0.30))),
+                        "elite_frac": float(getattr(self, "optimization_cma_elite_frac", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_CMA_ELITE_FRAC", 0.35))),
+                        "cov_reg": float(getattr(self, "optimization_cma_cov_reg", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_CMA_COV_REG", 1e-5))),
+                        "category_mutation_prob": float(getattr(self, "optimization_cma_category_mutation_prob", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_CMA_CATEGORY_MUTATION_PROB", 0.20))),
+                    },
                     "ranges": {
                         "young": [float(young_range[0]), float(young_range[1])],
                         "damping": [float(damping_range[0]), float(damping_range[1])],
@@ -1342,6 +1718,18 @@ class UIOptimizationMixin:
                 else:
                     self.state.optimization_status = "finished | no candidates"
 
+            with self.state.lock:
+                _final_status = str(getattr(self.state, "optimization_status", "idle") or "idle")
+                _final_generation = int(getattr(self.state, "optimization_generation", 0) or 0)
+                _final_best = float(getattr(self.state, "optimization_best_fitness", float("-inf")))
+            _emit_progress({
+                "generation": _final_generation,
+                "generations": int(generations),
+                "best_fitness": _final_best,
+                "status": _final_status,
+                "done": True,
+            })
+
         finally:
             with self.state.lock:
                 self.state.sensor_model_overrides = dict(baseline["sensor_model_overrides"])
@@ -1373,11 +1761,7 @@ class UIOptimizationMixin:
 
     def _start_optimization(self, sender=None, app_data=None, user_data=None):
         if bool(getattr(self, "optimization_run_headless", False)):
-            self.optimization_current_run_params = {}
-            if dpg.does_item_exist("ui_opt_current_run_params_basic"):
-                dpg.set_value("ui_opt_current_run_params_basic", "headless mode selected; run parameters are tracked in external run artifacts")
-            if dpg.does_item_exist("ui_opt_current_run_params_advanced"):
-                dpg.set_value("ui_opt_current_run_params_advanced", "headless mode selected; run parameters are tracked in external run artifacts")
+            self._capture_optimization_current_run_params(headless=True)
             self._launch_headless_optimization_all_robots(sender=sender, app_data=app_data, user_data=user_data)
             return
 
@@ -1403,9 +1787,25 @@ class UIOptimizationMixin:
         self.optimization_worker_thread.start()
 
     def _stop_optimization(self, sender=None, app_data=None, user_data=None):
+        headless_active = False
+        primary = getattr(self, "optimization_headless_process", None)
+        if primary is not None and primary.poll() is None:
+            headless_active = True
+        if not headless_active:
+            for p in list(getattr(self, "optimization_headless_processes", []) or []):
+                if p is not None and p.poll() is None:
+                    headless_active = True
+                    break
+
+        if headless_active:
+            self._terminate_headless_optimizations(wait_s=1.0, status_text="headless stopped by user")
+
         with self.state.lock:
             self.state.optimization_stop_requested = True
-            self.state.optimization_status = "stop requested"
+            if headless_active:
+                self.state.optimization_status = "headless stopped by user"
+            else:
+                self.state.optimization_status = "stop requested"
             self.state.optimization_speed_scale = float(ui_defaults.DEFAULT_OPTIMIZATION_RUNTIME_SPEED_SCALE)
 
     def _reset_optimization_profile_defaults(self, sender=None, app_data=None, user_data=None):
@@ -1465,6 +1865,17 @@ class UIOptimizationMixin:
         self.optimization_run_headless = False
         self.optimization_runtime_speed_scale = float(ui_defaults.DEFAULT_OPTIMIZATION_RUNTIME_SPEED_SCALE)
         self.optimization_use_noisy_measurement = bool(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_USE_NOISY_MEASUREMENT", True))
+        self.optimization_algorithm = str(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_ALGORITHM", "ga_elite"))
+        self.optimization_cma_step_scale = float(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_CMA_STEP_SCALE", 0.35))
+        self.optimization_cma_mean_lr = float(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_CMA_MEAN_LR", 0.60))
+        self.optimization_cma_cov_lr = float(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_CMA_COV_LR", 0.30))
+        self.optimization_cma_elite_frac = float(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_CMA_ELITE_FRAC", 0.35))
+        self.optimization_cma_cov_reg = float(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_CMA_COV_REG", 1e-5))
+        self.optimization_cma_category_mutation_prob = float(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_CMA_CATEGORY_MUTATION_PROB", 0.20))
+        self.optimization_fitness_error_weight = float(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_ERROR_WEIGHT", 1.0))
+        self.optimization_fitness_peak_weight = float(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_PEAK_WEIGHT", 0.05))
+        self.optimization_fitness_warmup_ratio = float(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_WARMUP_RATIO", 0.30))
+        self.optimization_fitness_warmup_cap_s = float(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_WARMUP_CAP_S", 0.35))
         self.optimization_current_run_params = {}
 
         self._save_optimization_preferences()
@@ -1525,6 +1936,17 @@ class UIOptimizationMixin:
             "optimization_run_headless": bool(getattr(self, "optimization_run_headless", False)),
             "optimization_runtime_speed_scale": float(getattr(self, "optimization_runtime_speed_scale", ui_defaults.DEFAULT_OPTIMIZATION_RUNTIME_SPEED_SCALE)),
             "optimization_use_noisy_measurement": bool(getattr(self, "optimization_use_noisy_measurement", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_USE_NOISY_MEASUREMENT", True))),
+            "optimization_algorithm": str(getattr(self, "optimization_algorithm", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_ALGORITHM", "ga_elite")) or getattr(ui_defaults, "DEFAULT_OPTIMIZATION_ALGORITHM", "ga_elite")),
+            "optimization_cma_step_scale": float(getattr(self, "optimization_cma_step_scale", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_CMA_STEP_SCALE", 0.35))),
+            "optimization_cma_mean_lr": float(getattr(self, "optimization_cma_mean_lr", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_CMA_MEAN_LR", 0.60))),
+            "optimization_cma_cov_lr": float(getattr(self, "optimization_cma_cov_lr", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_CMA_COV_LR", 0.30))),
+            "optimization_cma_elite_frac": float(getattr(self, "optimization_cma_elite_frac", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_CMA_ELITE_FRAC", 0.35))),
+            "optimization_cma_cov_reg": float(getattr(self, "optimization_cma_cov_reg", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_CMA_COV_REG", 1e-5))),
+            "optimization_cma_category_mutation_prob": float(getattr(self, "optimization_cma_category_mutation_prob", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_CMA_CATEGORY_MUTATION_PROB", 0.20))),
+            "optimization_fitness_error_weight": float(getattr(self, "optimization_fitness_error_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_ERROR_WEIGHT", 1.0))),
+            "optimization_fitness_peak_weight": float(getattr(self, "optimization_fitness_peak_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_PEAK_WEIGHT", 0.05))),
+            "optimization_fitness_warmup_ratio": float(getattr(self, "optimization_fitness_warmup_ratio", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_WARMUP_RATIO", 0.30))),
+            "optimization_fitness_warmup_cap_s": float(getattr(self, "optimization_fitness_warmup_cap_s", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_WARMUP_CAP_S", 0.35))),
         }
         with self.state.lock:
             payload["active_profile"] = str(getattr(self.state, "active_profile", ui_defaults.DEFAULT_CONTROLLER_CONFIG_FILENAME) or ui_defaults.DEFAULT_CONTROLLER_CONFIG_FILENAME)
@@ -1532,27 +1954,233 @@ class UIOptimizationMixin:
             payload["target_force"] = float(getattr(self.state, "target_force", ui_defaults.DEFAULT_TARGET_FORCE))
         return payload
 
+    def _sync_headless_progress_into_state(self, payload):
+        if not isinstance(payload, dict):
+            return
+
+        generation = int(payload.get("generation", 0) or 0)
+        best_fitness = float(payload.get("best_fitness", float("-inf")))
+        status = str(payload.get("status", "") or "")
+        mean_hist_raw = payload.get("generation_mean_history", [])
+        best_hist_raw = payload.get("generation_best_history", [])
+
+        mean_hist = []
+        if isinstance(mean_hist_raw, list):
+            mean_hist = [float(v) for v in mean_hist_raw]
+        best_hist = []
+        if isinstance(best_hist_raw, list):
+            best_hist = [float(v) for v in best_hist_raw]
+
+        with self.state.lock:
+            self.state.optimization_generation = int(max(0, generation))
+            self.state.optimization_best_fitness = float(best_fitness)
+            if status:
+                self.state.optimization_status = status
+            if mean_hist:
+                self.state.optimization_generation_history.clear()
+                self.state.optimization_generation_history.extend(mean_hist)
+            if best_hist:
+                self.state.optimization_best_history.clear()
+                self.state.optimization_best_history.extend(best_hist)
+
+    def _register_headless_process(self, process):
+        processes = list(getattr(self, "optimization_headless_processes", []) or [])
+        alive = [p for p in processes if (p is not None and p.poll() is None)]
+        alive.append(process)
+        self.optimization_headless_processes = alive
+
+    def _unregister_headless_process(self, process):
+        processes = list(getattr(self, "optimization_headless_processes", []) or [])
+        filtered = []
+        for p in processes:
+            if p is None:
+                continue
+            if p is process:
+                continue
+            if p.poll() is None:
+                filtered.append(p)
+        self.optimization_headless_processes = filtered
+
+    def _terminate_headless_optimizations(self, wait_s=1.0, status_text="headless terminated on exit"):
+        active = []
+        seen = set()
+
+        primary = getattr(self, "optimization_headless_process", None)
+        if primary is not None and primary.poll() is None:
+            pid = int(getattr(primary, "pid", -1) or -1)
+            if pid > 0 and pid not in seen:
+                seen.add(pid)
+                active.append(primary)
+
+        for p in list(getattr(self, "optimization_headless_processes", []) or []):
+            if p is None or p.poll() is not None:
+                continue
+            pid = int(getattr(p, "pid", -1) or -1)
+            if pid > 0 and pid not in seen:
+                seen.add(pid)
+                active.append(p)
+
+        if not active:
+            self.optimization_headless_process = None
+            self.optimization_headless_processes = []
+            self.optimization_headless_monitor_thread = None
+            return
+
+        group_ids = []
+        group_seen = set()
+        if os.name != "nt":
+            for p in active:
+                try:
+                    pgid = int(os.getpgid(int(getattr(p, "pid", -1) or -1)))
+                except Exception:
+                    pgid = -1
+                if pgid > 0 and pgid not in group_seen:
+                    group_seen.add(pgid)
+                    group_ids.append(pgid)
+
+        # On POSIX, terminate whole process groups first to avoid orphan child processes.
+        if os.name != "nt" and group_ids:
+            for pgid in group_ids:
+                try:
+                    os.killpg(pgid, signal.SIGTERM)
+                except Exception:
+                    pass
+
+        for p in active:
+            try:
+                p.terminate()
+            except Exception:
+                pass
+
+        deadline = time.time() + float(max(0.0, wait_s))
+        for p in active:
+            remaining = deadline - time.time()
+            if remaining <= 0.0:
+                break
+            try:
+                p.wait(timeout=remaining)
+            except Exception:
+                pass
+
+        for p in active:
+            if p.poll() is None:
+                try:
+                    p.kill()
+                except Exception:
+                    pass
+
+        if os.name != "nt" and group_ids:
+            for pgid in group_ids:
+                try:
+                    os.killpg(pgid, signal.SIGKILL)
+                except Exception:
+                    pass
+
+        self.optimization_headless_process = None
+        self.optimization_headless_processes = []
+        self.optimization_headless_monitor_thread = None
+
+        with self.state.lock:
+            self.state.optimization_running = False
+            self.state.optimization_stop_requested = False
+            self.state.optimization_status = str(status_text)
+
+    def _monitor_headless_optimization_process(self, process, progress_path):
+        progress_path = Path(progress_path)
+        last_progress_mtime_ns = -1
+
+        while True:
+            if progress_path.exists():
+                try:
+                    mtime_ns = int(progress_path.stat().st_mtime_ns)
+                except Exception:
+                    mtime_ns = -1
+                if mtime_ns > last_progress_mtime_ns:
+                    last_progress_mtime_ns = mtime_ns
+                    try:
+                        with progress_path.open("r", encoding="utf-8") as f:
+                            payload = json.load(f)
+                        self._sync_headless_progress_into_state(payload)
+                    except Exception:
+                        pass
+
+            if process.poll() is not None:
+                break
+            time.sleep(0.2)
+
+        if progress_path.exists():
+            try:
+                with progress_path.open("r", encoding="utf-8") as f:
+                    payload = json.load(f)
+                self._sync_headless_progress_into_state(payload)
+            except Exception:
+                pass
+
+        exit_code = int(process.returncode if process.returncode is not None else 0)
+        with self.state.lock:
+            status = str(getattr(self.state, "optimization_status", "") or "")
+            if exit_code != 0:
+                self.state.optimization_status = f"headless failed (exit {exit_code})"
+            elif not status or status.startswith("headless started"):
+                self.state.optimization_status = "headless finished"
+            self.state.optimization_running = False
+            self.state.optimization_stop_requested = False
+
+        self._unregister_headless_process(process)
+        self.optimization_headless_process = None
+        self.optimization_headless_monitor_thread = None
+
     def _launch_headless_optimization_all_robots(self, sender=None, app_data=None, user_data=None):
         config_payload = self._build_headless_optimization_payload()
         out_dir = self.state._optimization_results_dir()
         stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
         config_path = out_dir / f"headless_opt_config_{stamp}.json"
+        progress_path = out_dir / f"headless_opt_progress_{stamp}.json"
         with config_path.open("w", encoding="utf-8") as f:
             json.dump(config_payload, f, indent=2)
 
         repo_root = Path(__file__).resolve().parents[5]
         script_path = repo_root / "run" / "optimization" / "run_headless_optimization.py"
-        cmd = [sys.executable, str(script_path), "--config", str(config_path), "--all-xml"]
+        cmd = [
+            sys.executable,
+            str(script_path),
+            "--config",
+            str(config_path),
+            "--all-xml",
+            "--progress-file",
+            str(progress_path),
+        ]
+
+        with self.state.lock:
+            self.state.optimization_running = True
+            self.state.optimization_stop_requested = False
+            self.state.optimization_generation = 0
+            self.state.optimization_best_fitness = float("-inf")
+            self.state.optimization_generation_history.clear()
+            self.state.optimization_best_history.clear()
+            self.state.optimization_status = f"headless started: {script_path.name}"
+
+        popen_kwargs = {"cwd": str(repo_root)}
+        if os.name != "nt":
+            popen_kwargs["start_new_session"] = True
 
         try:
-            subprocess.Popen(cmd, cwd=str(repo_root))
+            process = subprocess.Popen(cmd, **popen_kwargs)
         except Exception as exc:
             with self.state.lock:
                 self.state.optimization_status = f"headless launch failed: {exc}"
+                self.state.optimization_running = False
             return
 
-        with self.state.lock:
-            self.state.optimization_status = f"headless started: {script_path.name}"
+        self._register_headless_process(process)
+        self.optimization_headless_process = process
+        self.optimization_headless_monitor_thread = threading.Thread(
+            target=self._monitor_headless_optimization_process,
+            args=(process, progress_path),
+            daemon=True,
+            name="HeadlessOptimizationMonitor",
+        )
+        self.optimization_headless_monitor_thread.start()
 
     def _apply_selected_best_candidate(self, sender=None, app_data=None, user_data=None):
         selected = str(getattr(self, "optimization_selected_best_candidate", "") or "")

@@ -128,6 +128,17 @@ class UIManager(
         self.optimization_run_headless = False
         self.optimization_runtime_speed_scale = float(ui_defaults.DEFAULT_OPTIMIZATION_RUNTIME_SPEED_SCALE)
         self.optimization_use_noisy_measurement = bool(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_USE_NOISY_MEASUREMENT", True))
+        self.optimization_algorithm = str(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_ALGORITHM", "ga_elite"))
+        self.optimization_cma_step_scale = float(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_CMA_STEP_SCALE", 0.35))
+        self.optimization_cma_mean_lr = float(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_CMA_MEAN_LR", 0.60))
+        self.optimization_cma_cov_lr = float(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_CMA_COV_LR", 0.30))
+        self.optimization_cma_elite_frac = float(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_CMA_ELITE_FRAC", 0.35))
+        self.optimization_cma_cov_reg = float(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_CMA_COV_REG", 1e-5))
+        self.optimization_cma_category_mutation_prob = float(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_CMA_CATEGORY_MUTATION_PROB", 0.20))
+        self.optimization_fitness_error_weight = float(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_ERROR_WEIGHT", 1.0))
+        self.optimization_fitness_peak_weight = float(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_PEAK_WEIGHT", 0.05))
+        self.optimization_fitness_warmup_ratio = float(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_WARMUP_RATIO", 0.30))
+        self.optimization_fitness_warmup_cap_s = float(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_WARMUP_CAP_S", 0.35))
         self.optimization_current_run_params = {}
         self.optimization_result_name = ""
         self.optimization_selected_saved_result = ""
@@ -154,6 +165,7 @@ class UIManager(
             "optimization_controller_types_text",
             "optimization_result_name",
             "optimization_material_presets_text",
+            "optimization_algorithm",
         ]
         bool_attrs = [
             "optimization_link_selected_tips",
@@ -202,6 +214,16 @@ class UIManager(
             "optimization_material_fixed_young",
             "optimization_material_fixed_damping",
             "optimization_material_fixed_poisson",
+            "optimization_cma_step_scale",
+            "optimization_cma_mean_lr",
+            "optimization_cma_cov_lr",
+            "optimization_cma_elite_frac",
+            "optimization_cma_cov_reg",
+            "optimization_cma_category_mutation_prob",
+            "optimization_fitness_error_weight",
+            "optimization_fitness_peak_weight",
+            "optimization_fitness_warmup_ratio",
+            "optimization_fitness_warmup_cap_s",
         ]
 
         str_attrs.extend([

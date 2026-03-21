@@ -653,6 +653,8 @@ class UIRuntimeMixin:
                 logger.warning("GUI thread non-fatal exception: %s", e, exc_info=True)
 
         try:
+            if hasattr(self, "_terminate_headless_optimizations"):
+                self._terminate_headless_optimizations(wait_s=1.0)
             self.state.save_plot_preferences()
             self.state.save_sensor_preferences()
             if hasattr(self, "_save_setup_recipe_on_exit"):
