@@ -63,6 +63,12 @@ class PhysicsThreadBootstrapMixin:
         with self.state.lock:
             self.state.preserve_camera_on_reset = False
         self._last_xml_rel_path = str(xml_rel_path)
+        try:
+            model_dt = float(getattr(self.env.model.opt, "timestep", self.sim_dt))
+        except (TypeError, ValueError, AttributeError):
+            model_dt = float(self.sim_dt)
+        self.sim_dt = float(max(1e-6, model_dt))
+        self.control_steps = int(max(1, round((1.0 / float(self.control_rate)) / float(self.sim_dt))))
         self.sys_time = 0.0
         self._scenario_settle_started_at = None
         self._post_reset_warmup_remaining = int(max(1, round(self.post_reset_warmup_s * self.control_rate)))

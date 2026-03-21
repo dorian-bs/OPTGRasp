@@ -309,6 +309,7 @@ class PhysicsThreadLoopMixin:
 
             self.state.debug_info = {
                 "mode": str(control_mode),
+                "sim_time_s": float(self.sys_time),
                 "force_command_mode": str(force_command_mode),
                 "controller": str(ctrl_type),
                 "target_force": float(target),

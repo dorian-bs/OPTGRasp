@@ -607,7 +607,14 @@ class SharedState:
     def _normalize_optimization_result_name(name):
         file_name = str(name or "").strip()
         if not file_name:
-            file_name = f"optimization_{datetime.now().strftime('%Y%m%d_%H%M%S')}"
+            out_dir = SharedState._optimization_results_dir()
+            next_id = 1
+            for existing in out_dir.glob("opt_*.json"):
+                stem = str(existing.stem)
+                suffix = stem.removeprefix("opt_")
+                if suffix.isdigit():
+                    next_id = max(next_id, int(suffix) + 1)
+            file_name = f"opt_{next_id:04d}"
         if not file_name.endswith(".json"):
             file_name += ".json"
         return file_name

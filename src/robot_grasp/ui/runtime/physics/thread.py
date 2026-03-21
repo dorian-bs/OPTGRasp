@@ -56,6 +56,7 @@ class PhysicsThread(
         self.controller_rate_hz = float(getattr(self.state, "controller_sampling_rate_hz", ui_defaults.DEFAULT_CONTROLLER_SAMPLING_RATE_HZ))
         self.sim_dt = 0.002
         self.control_steps = int(max(1, (1.0 / self.control_rate) / self.sim_dt))
+        self._optimization_step_credit = 0.0
         self._controller_lock = threading.Lock()
         self._controller_data_lock = threading.Lock()
         self._controller_thread = None
@@ -292,6 +293,19 @@ class PhysicsThread(
             self.env.step(action)
             self.sys_time += self.sim_dt
 
+    def _optimization_sim_batches(self):
+        scale = float(self._optimization_speed_scale())
+        if scale <= 1.0:
+            self._optimization_step_credit = 0.0
+            return 1
+
+        self._optimization_step_credit += scale
+        batches = int(self._optimization_step_credit)
+        if batches < 1:
+            batches = 1
+        self._optimization_step_credit -= float(batches)
+        return batches
+
     def _maybe_pause_after_scenario(self, target, smart_force, peak_force):
         scenario_t_max = self._scenario_max_time()
         if not self._scenario_should_pause(
@@ -340,36 +354,58 @@ class PhysicsThread(
                 continue
 
             self._sync_scenario_runtime_state(loop_state)
-            grip_cmd, control_cfg = self._controller_snapshot()
-            target, control_mode, xml_control_values, controller_override_active = self._control_snapshot(control_cfg)
-            (
-                obs,
-                smart_force,
-                raw_smart_force,
-                peak_force,
-                tactile_adc_map,
-                tactile_force_map,
-                raw_ideal_force,
-                tactile_ideal_force_map,
-                sensor_signal_summaries,
-                force_location_est_xy,
-                force_location_ideal_xy,
-                force_location_radius,
-                force_location_geom_radius,
-                force_location_geom_length,
-                force_location_complex_channels,
-            ) = self._collect_force_observation_bundle()
-            self._publish_controller_measurement(smart_force=smart_force, ideal_force=raw_ideal_force)
+            sim_batches = self._optimization_sim_batches()
 
-            _, action, joint_offset_named = self._build_action_and_offsets(
-                control_cfg,
-                control_mode,
-                xml_control_values,
-                controller_override_active,
-                grip_cmd,
-            )
+            obs = {}
+            smart_force = 0.0
+            raw_smart_force = 0.0
+            peak_force = 0.0
+            tactile_adc_map = {}
+            tactile_force_map = {}
+            raw_ideal_force = 0.0
+            tactile_ideal_force_map = {}
+            sensor_signal_summaries = {}
+            force_location_est_xy = (float("nan"), float("nan"))
+            force_location_ideal_xy = (float("nan"), float("nan"))
+            force_location_radius = 0.0
+            force_location_geom_radius = 0.0
+            force_location_geom_length = 0.0
+            force_location_complex_channels = 0
+            joint_offset_named = {}
+            target = 0.0
+            grip_cmd = 0.0
+            control_cfg = {}
 
-            self._step_env_action(action)
+            for _ in range(sim_batches):
+                grip_cmd, control_cfg = self._controller_snapshot()
+                target, control_mode, xml_control_values, controller_override_active = self._control_snapshot(control_cfg)
+                (
+                    obs,
+                    smart_force,
+                    raw_smart_force,
+                    peak_force,
+                    tactile_adc_map,
+                    tactile_force_map,
+                    raw_ideal_force,
+                    tactile_ideal_force_map,
+                    sensor_signal_summaries,
+                    force_location_est_xy,
+                    force_location_ideal_xy,
+                    force_location_radius,
+                    force_location_geom_radius,
+                    force_location_geom_length,
+                    force_location_complex_channels,
+                ) = self._collect_force_observation_bundle()
+                self._publish_controller_measurement(smart_force=smart_force, ideal_force=raw_ideal_force)
+
+                _, action, joint_offset_named = self._build_action_and_offsets(
+                    control_cfg,
+                    control_mode,
+                    xml_control_values,
+                    controller_override_active,
+                    grip_cmd,
+                )
+                self._step_env_action(action)
                 
             self.capture_frame()
             self._append_plot_and_debug(
@@ -397,4 +433,8 @@ class PhysicsThread(
             if self._maybe_pause_after_scenario(target=target, smart_force=smart_force, peak_force=peak_force):
                 continue
 
-            time.sleep(max(0.001, 0.005 / self._optimization_speed_scale()))
+            speed_scale = float(self._optimization_speed_scale())
+            if speed_scale > 1.0:
+                time.sleep(0.001)
+            else:
+                time.sleep(max(0.001, 0.005 / speed_scale))

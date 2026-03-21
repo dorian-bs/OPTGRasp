@@ -171,6 +171,39 @@ class UIOptimizationMixin:
         except (TypeError, ValueError):
             return str(params)
 
+    def _optimization_current_run_params_basic_text(self):
+        params = dict(getattr(self, "optimization_current_run_params", {}) or {})
+        if not params:
+            return "run parameters will appear after Start (non-headless)"
+
+        selected_tips = params.get("optimization_sensor_groups_text", "")
+        sensor_families = params.get("optimization_sensor_families_text", "")
+        scenarios = params.get("optimization_scenarios_text", "")
+        lines = [
+            f"XML: {params.get('xml_file', '')}",
+            f"Headless: {bool(params.get('headless', False))}",
+            f"Controller: {params.get('controller_type', '')}",
+            f"Target Force (N): {float(params.get('optimization_target_force', ui_defaults.DEFAULT_OPTIMIZATION_TARGET_FORCE)):.3f}",
+            f"Population / Generations: {int(params.get('optimization_pop_size', ui_defaults.DEFAULT_OPTIMIZATION_POPULATION_SIZE))} / {int(params.get('optimization_generations', ui_defaults.DEFAULT_OPTIMIZATION_GENERATIONS))}",
+            f"Eval Duration (sim s): {float(params.get('optimization_eval_duration_s', ui_defaults.DEFAULT_OPTIMIZATION_EVAL_DURATION_S)):.2f}",
+            f"Speed Scale: x{float(params.get('optimization_runtime_speed_scale', ui_defaults.DEFAULT_OPTIMIZATION_RUNTIME_SPEED_SCALE)):.2f}",
+            f"Selected Tips: {selected_tips if str(selected_tips).strip() else 'auto (all tips)'}",
+            f"Sensor Families: {sensor_families if str(sensor_families).strip() else 'default'}",
+            f"Scenarios: {scenarios if str(scenarios).strip() else 'active scenario'}",
+            f"Material Coevolution: {bool(params.get('optimization_coevolve_material', True))}",
+            f"Controller Coevolution: {bool(params.get('optimization_coevolve_controller', True))}",
+        ]
+        return "\n".join(lines)
+
+    def _sync_optimization_current_run_params_ui(self):
+        basic_text = self._optimization_current_run_params_basic_text()
+        advanced_text = self._optimization_current_run_params_text()
+
+        if dpg.does_item_exist("ui_opt_current_run_params_basic"):
+            dpg.set_value("ui_opt_current_run_params_basic", basic_text)
+        if dpg.does_item_exist("ui_opt_current_run_params_advanced"):
+            dpg.set_value("ui_opt_current_run_params_advanced", advanced_text)
+
     def _capture_optimization_current_run_params(self, *, headless):
         params = self._optimization_preferences_payload()
         params["headless"] = bool(headless)
@@ -179,8 +212,18 @@ class UIOptimizationMixin:
             params["controller_type"] = str(getattr(self.state, "controller_type", ui_defaults.DEFAULT_CONTROLLER_TYPE) or ui_defaults.DEFAULT_CONTROLLER_TYPE)
             params["target_force"] = float(getattr(self.state, "target_force", ui_defaults.DEFAULT_TARGET_FORCE))
         self.optimization_current_run_params = params
-        if dpg.does_item_exist("ui_opt_current_run_params"):
-            dpg.set_value("ui_opt_current_run_params", self._optimization_current_run_params_text())
+        self._sync_optimization_current_run_params_ui()
+
+    def _reset_optimization_speed_scale(self, sender=None, app_data=None, user_data=None):
+        _ = sender
+        _ = app_data
+        _ = user_data
+        self.optimization_runtime_speed_scale = float(ui_defaults.DEFAULT_OPTIMIZATION_RUNTIME_SPEED_SCALE)
+        if dpg.does_item_exist("ui_opt_speed_scale"):
+            dpg.set_value("ui_opt_speed_scale", float(self.optimization_runtime_speed_scale))
+        with self.state.lock:
+            self.state.optimization_speed_scale = float(self.optimization_runtime_speed_scale)
+        self._save_optimization_preferences()
 
     def _save_optimization_preferences(self):
         if hasattr(self.state, "save_optimization_preferences"):
@@ -790,25 +833,35 @@ class UIOptimizationMixin:
             ui_defaults.OPTIMIZATION_RUNTIME_SPEED_SCALE_MIN,
             ui_defaults.OPTIMIZATION_RUNTIME_SPEED_SCALE_MAX,
         ))
-        eval_duration = float(getattr(self, "optimization_eval_duration_s", ui_defaults.DEFAULT_OPTIMIZATION_EVAL_DURATION_S)) / speed_scale
-        deadline = time.perf_counter() + eval_duration
-        warmup_deadline = time.perf_counter() + min(0.35, 0.3 * eval_duration)
+        eval_duration = float(getattr(self, "optimization_eval_duration_s", ui_defaults.DEFAULT_OPTIMIZATION_EVAL_DURATION_S))
+        warmup_duration = min(0.35, 0.3 * eval_duration)
+        wall_deadline = time.perf_counter() + max(2.0, (eval_duration / max(1e-6, speed_scale)) * 20.0)
 
         force_errors = []
         peak_forces = []
+        sim_start = None
 
-        while time.perf_counter() < deadline:
+        while True:
             with self.state.lock:
                 if bool(getattr(self.state, "optimization_stop_requested", False)):
                     return float("-inf"), {"stopped": True}
                 dbg = dict(getattr(self.state, "debug_info", {}) or {})
 
+            sim_now = float(dbg.get("sim_time_s", 0.0) or 0.0)
+            if sim_start is None:
+                sim_start = sim_now
+            sim_elapsed = max(0.0, sim_now - sim_start)
+
+            if sim_elapsed >= eval_duration:
+                break
+            if time.perf_counter() >= wall_deadline:
+                break
+
             target = float(dbg.get("target_force", 0.0) or 0.0)
             measured = float(dbg.get("smart_force", 0.0) or 0.0)
             peak = float(dbg.get("raw_force_peak", 0.0) or 0.0)
 
-            now = time.perf_counter()
-            if now >= warmup_deadline:
+            if sim_elapsed >= warmup_duration:
                 force_errors.append(abs(target - measured))
                 peak_forces.append(abs(peak))
             time.sleep(max(0.005, 0.05 / speed_scale))
@@ -1290,8 +1343,10 @@ class UIOptimizationMixin:
     def _start_optimization(self, sender=None, app_data=None, user_data=None):
         if bool(getattr(self, "optimization_run_headless", False)):
             self.optimization_current_run_params = {}
-            if dpg.does_item_exist("ui_opt_current_run_params"):
-                dpg.set_value("ui_opt_current_run_params", "headless mode selected; run parameters are tracked in external run artifacts")
+            if dpg.does_item_exist("ui_opt_current_run_params_basic"):
+                dpg.set_value("ui_opt_current_run_params_basic", "headless mode selected; run parameters are tracked in external run artifacts")
+            if dpg.does_item_exist("ui_opt_current_run_params_advanced"):
+                dpg.set_value("ui_opt_current_run_params_advanced", "headless mode selected; run parameters are tracked in external run artifacts")
             self._launch_headless_optimization_all_robots(sender=sender, app_data=app_data, user_data=user_data)
             return
 
@@ -1540,8 +1595,76 @@ class UIOptimizationMixin:
         if dpg.does_item_exist("ui_btn_opt_stop"):
             dpg.configure_item("ui_btn_opt_stop", enabled=(running and (not stop_requested)))
 
+        if dpg.does_item_exist("ui_opt_current_sim_params"):
+            dpg.set_value("ui_opt_current_sim_params", self._optimization_current_sim_params_text())
+
         self._sync_optimization_best_candidate_combo()
         self._sync_optimization_saved_result_list()
+
+    def _optimization_current_sim_params_text(self):
+        with self.state.lock:
+            xml_file = str(getattr(self.state, "xml_file", ui_defaults.DEFAULT_XML_FILE) or ui_defaults.DEFAULT_XML_FILE)
+            scenario_id = str(getattr(self.state, "scenario_id", ui_defaults.DEFAULT_SCENARIO_ID) or ui_defaults.DEFAULT_SCENARIO_ID)
+            target_force = float(getattr(self.state, "target_force", ui_defaults.DEFAULT_TARGET_FORCE))
+            controller_type = str(getattr(self.state, "controller_type", ui_defaults.DEFAULT_CONTROLLER_TYPE) or ui_defaults.DEFAULT_CONTROLLER_TYPE)
+            pid_kp = float(getattr(self.state, "pid_kp", ui_defaults.DEFAULT_PID_KP))
+            pid_ki = float(getattr(self.state, "pid_ki", ui_defaults.DEFAULT_PID_KI))
+            pid_kd = float(getattr(self.state, "pid_kd", ui_defaults.DEFAULT_PID_KD))
+            mpc_q = float(getattr(self.state, "mpc_q", ui_defaults.DEFAULT_MPC_Q))
+            mpc_r = float(getattr(self.state, "mpc_r", ui_defaults.DEFAULT_MPC_R))
+            mpc_lf = float(getattr(self.state, "mpc_lf", ui_defaults.DEFAULT_MPC_LF))
+            mpc_ld = float(getattr(self.state, "mpc_ld", ui_defaults.DEFAULT_MPC_LD))
+            mpc_horizon = int(getattr(self.state, "mpc_horizon", ui_defaults.DEFAULT_MPC_HORIZON))
+            ctrl_rate_hz = float(getattr(self.state, "controller_sampling_rate_hz", ui_defaults.DEFAULT_CONTROLLER_SAMPLING_RATE_HZ))
+            input_alpha = float(getattr(self.state, "controller_input_filter_alpha", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ALPHA))
+            overrides = {
+                str(k): dict(v)
+                for k, v in dict(getattr(self.state, "sensor_model_overrides", {}) or {}).items()
+                if isinstance(k, str) and isinstance(v, dict)
+            }
+
+        lines = [
+            f"XML: {xml_file}",
+            f"Scenario: {scenario_id}",
+            f"Target Force (N): {target_force:.3f}",
+            f"Controller: {controller_type}",
+            f"Sampling Rate (Hz): {ctrl_rate_hz:.3f}",
+            f"Input Alpha: {input_alpha:.4f}",
+        ]
+
+        if controller_type.upper() == "PID":
+            lines.append(f"PID [Kp, Ki, Kd]: [{pid_kp:.6f}, {pid_ki:.6f}, {pid_kd:.6f}]")
+        elif controller_type.upper() == "MPC":
+            lines.append(f"MPC [Q, R, Lf, Ld, Horizon]: [{mpc_q:.6g}, {mpc_r:.6g}, {mpc_lf:.4f}, {mpc_ld:.5f}, {mpc_horizon}]")
+        else:
+            lines.append(f"PID [Kp, Ki, Kd]: [{pid_kp:.6f}, {pid_ki:.6f}, {pid_kd:.6f}]")
+            lines.append(f"MPC [Q, R, Lf, Ld, Horizon]: [{mpc_q:.6g}, {mpc_r:.6g}, {mpc_lf:.4f}, {mpc_ld:.5f}, {mpc_horizon}]")
+
+        tip_rows = []
+        for sensor_name, cfg in sorted(overrides.items(), key=lambda kv: kv[0]):
+            if "tip" not in sensor_name.lower():
+                continue
+            model = str(cfg.get("model", "ideal") or "ideal")
+            profile = str(cfg.get("tip_material_profile", cfg.get("material_profile", "-")) or "-")
+            young = cfg.get("young", None)
+            damping = cfg.get("damping", None)
+            poisson = cfg.get("poisson", None)
+
+            y_txt = "-" if young is None else f"{float(young):.4g}"
+            d_txt = "-" if damping is None else f"{float(damping):.4g}"
+            p_txt = "-" if poisson is None else f"{float(poisson):.4g}"
+            tip_rows.append(f"- {sensor_name}: model={model}, profile={profile}, E={y_txt}, damp={d_txt}, nu={p_txt}")
+
+        if tip_rows:
+            lines.append(f"Tip Overrides ({len(tip_rows)}):")
+            max_rows = 8
+            lines.extend(tip_rows[:max_rows])
+            if len(tip_rows) > max_rows:
+                lines.append(f"- ... ({len(tip_rows) - max_rows} more)")
+        else:
+            lines.append("Tip Overrides: none")
+
+        return "\n".join(lines)
 
     def _update_optimization_plot_series(self):
         with self.state.lock:

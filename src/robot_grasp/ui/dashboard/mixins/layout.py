@@ -882,8 +882,19 @@ class UILayoutMixin:
                                         format="%.2fx",
                                         tag="ui_opt_speed_scale",
                                     )
+                                    dpg.add_button(
+                                        label="Reset Speed",
+                                        callback=self._reset_optimization_speed_scale,
+                                        width=compact_action_btn_w,
+                                        tag="ui_btn_opt_reset_speed",
+                                    )
                                     with dpg.tree_node(label="Current Run Parameters", default_open=False, tag="ui_opt_run_params_tree"):
-                                        dpg.add_text("run parameters will appear after Start", wrap=360, tag="ui_opt_current_run_params")
+                                        with dpg.tree_node(label="Basic", default_open=True, tag="ui_opt_run_params_basic_tree"):
+                                            dpg.add_text("run parameters will appear after Start", wrap=360, tag="ui_opt_current_run_params_basic")
+                                        with dpg.tree_node(label="Advanced", default_open=False, tag="ui_opt_run_params_advanced_tree"):
+                                            dpg.add_text("run parameters will appear after Start", wrap=360, tag="ui_opt_current_run_params_advanced")
+                                    with dpg.tree_node(label="Current Simulated Parameters", default_open=False, tag="ui_opt_sim_params_tree"):
+                                        dpg.add_text("simulator parameters will appear while running", wrap=360, tag="ui_opt_current_sim_params")
                                     with dpg.group(horizontal=True):
                                         dpg.add_button(label="Start", callback=self._start_optimization, width=icon_btn_w, tag="ui_btn_opt_start")
                                         dpg.add_button(label="Stop", callback=self._stop_optimization, width=icon_btn_w, tag="ui_btn_opt_stop")
