@@ -7,6 +7,7 @@ and update from a single location.
 import robot_grasp.robotics.control.defaults as control_defaults
 import robot_grasp.robotics.sensing.defaults as sensor_defaults
 import math
+from copy import deepcopy
 
 # Generic runtime
 DEFAULT_MODE = "run"
@@ -148,7 +149,6 @@ DEFAULT_DIAG_AUTO_YLIM = True
 DEFAULT_DIAG_Y_MIN = -0.7
 DEFAULT_DIAG_Y_MAX = 0.7
 
-
 def mpc_r_to_log10(value):
     """Convert a linear R value to clamped log10 slider space."""
 
@@ -277,3 +277,203 @@ DEFAULT_OPTIMIZATION_TOPOLOGY_BALANCE_MIN = 0.0
 DEFAULT_OPTIMIZATION_TOPOLOGY_BALANCE_MAX = 1.0
 DEFAULT_OPTIMIZATION_TOPOLOGY_CROSS_MIN = 0.0
 DEFAULT_OPTIMIZATION_TOPOLOGY_CROSS_MAX = 1.0
+
+# Structured groups for easier discovery and direct consumption.
+RUNTIME_DEFAULTS = {
+    "mode": DEFAULT_MODE,
+    "xml_file": DEFAULT_XML_FILE,
+    "scenario_id": DEFAULT_SCENARIO_ID,
+    "gravity_scale": DEFAULT_GRAVITY_SCALE,
+    "gravity_scale_bounds": (GRAVITY_SCALE_MIN, GRAVITY_SCALE_MAX),
+    "controller_config_name": DEFAULT_CONTROLLER_CONFIG_NAME,
+    "controller_config_filename": DEFAULT_CONTROLLER_CONFIG_FILENAME,
+    "setup_recipe_name": DEFAULT_SETUP_RECIPE_NAME,
+    "setup_recipe_filename": DEFAULT_SETUP_RECIPE_FILENAME,
+}
+
+CONTROL_RUNTIME_DEFAULTS = {
+    "controller_type": DEFAULT_CONTROLLER_TYPE,
+    "controller_type_items": CONTROLLER_TYPE_ITEMS,
+    "control_mode": DEFAULT_CONTROL_MODE,
+    "control_mode_items": CONTROL_MODE_ITEMS,
+    "target_force": DEFAULT_TARGET_FORCE,
+    "position_target": DEFAULT_POSITION_TARGET,
+    "lift_target": DEFAULT_LIFT_TARGET,
+    "lift_target_bounds": (DEFAULT_LIFT_TARGET_MIN, DEFAULT_LIFT_TARGET_MAX),
+    "controller_input_filter_enabled": DEFAULT_CONTROLLER_INPUT_FILTER_ENABLED,
+    "controller_input_filter_alpha": DEFAULT_CONTROLLER_INPUT_FILTER_ALPHA,
+    "controller_input_filter_alpha_bounds": (
+        CONTROLLER_INPUT_FILTER_ALPHA_MIN,
+        CONTROLLER_INPUT_FILTER_ALPHA_MAX,
+    ),
+    "controller_sampling_rate_hz": DEFAULT_CONTROLLER_SAMPLING_RATE_HZ,
+    "controller_sampling_rate_bounds_hz": (
+        CONTROLLER_SAMPLING_RATE_MIN_HZ,
+        CONTROLLER_SAMPLING_RATE_MAX_HZ,
+    ),
+}
+
+CONTROLLER_TYPE_DEFAULTS = {
+    "PID": {
+        "sampling_rate_hz": DEFAULT_PID_CONTROLLER_SAMPLING_RATE_HZ,
+        "input_filter_alpha": DEFAULT_PID_CONTROLLER_INPUT_FILTER_ALPHA,
+    },
+    "MPC": {
+        "sampling_rate_hz": DEFAULT_MPC_CONTROLLER_SAMPLING_RATE_HZ,
+        "input_filter_alpha": DEFAULT_MPC_CONTROLLER_INPUT_FILTER_ALPHA,
+    },
+}
+
+PLOT_DEFAULTS = {
+    "time_window": DEFAULT_PLOT_TIME_WINDOW,
+    "full_history": DEFAULT_PLOT_FULL_HISTORY,
+    "show_legends": DEFAULT_PLOT_SHOW_LEGENDS,
+    "auto_pad_ratio": DEFAULT_PLOT_AUTO_PAD_RATIO,
+    "auto_pad_ratio_bounds": (PLOT_AUTO_PAD_RATIO_MIN, PLOT_AUTO_PAD_RATIO_MAX),
+    "layout_preset": DEFAULT_PLOT_LAYOUT_PRESET,
+    "layout_preset_items": PLOT_LAYOUT_PRESET_ITEMS,
+    "layout_presets": PLOT_LAYOUT_PRESETS,
+    "slot_keys": PLOT_SLOT_KEYS,
+    "slot_assignments": DEFAULT_PLOT_SLOT_ASSIGNMENTS,
+    "show_force_plot": DEFAULT_SHOW_FORCE_PLOT,
+    "show_adc_plot": DEFAULT_SHOW_ADC_PLOT,
+    "show_torque_plot": DEFAULT_SHOW_TORQUE_PLOT,
+    "show_diag_plot": DEFAULT_SHOW_DIAG_PLOT,
+    "show_force_location_plot": DEFAULT_SHOW_FORCE_LOCATION_PLOT,
+}
+
+PLOT_AXIS_DEFAULTS = {
+    "force": {
+        "auto": DEFAULT_FORCE_AUTO_YLIM,
+        "min": DEFAULT_FORCE_Y_MIN,
+        "max": DEFAULT_FORCE_Y_MAX,
+    },
+    "adc": {
+        "auto": DEFAULT_ADC_AUTO_YLIM,
+        "min": DEFAULT_ADC_Y_MIN,
+        "max": DEFAULT_ADC_Y_MAX,
+    },
+    "torque": {
+        "auto": DEFAULT_TORQUE_AUTO_YLIM,
+        "min": DEFAULT_TORQUE_Y_MIN,
+        "max": DEFAULT_TORQUE_Y_MAX,
+    },
+    "diag": {
+        "auto": DEFAULT_DIAG_AUTO_YLIM,
+        "min": DEFAULT_DIAG_Y_MIN,
+        "max": DEFAULT_DIAG_Y_MAX,
+    },
+}
+
+OPTIMIZATION_DEFAULTS = {
+    "population_size": DEFAULT_OPTIMIZATION_POPULATION_SIZE,
+    "generations": DEFAULT_OPTIMIZATION_GENERATIONS,
+    "eval_duration_s": DEFAULT_OPTIMIZATION_EVAL_DURATION_S,
+    "target_force": DEFAULT_OPTIMIZATION_TARGET_FORCE,
+    "mutation_std_ratio": DEFAULT_OPTIMIZATION_MUTATION_STD_RATIO,
+    "elite_count": DEFAULT_OPTIMIZATION_ELITE_COUNT,
+    "runtime_speed_scale": DEFAULT_OPTIMIZATION_RUNTIME_SPEED_SCALE,
+    "runtime_speed_scale_bounds": (
+        OPTIMIZATION_RUNTIME_SPEED_SCALE_MIN,
+        OPTIMIZATION_RUNTIME_SPEED_SCALE_MAX,
+    ),
+    "material_bounds": {
+        "young": (OPT_YOUNG_MIN, OPT_YOUNG_MAX),
+        "damping": (OPT_DAMPING_MIN, OPT_DAMPING_MAX),
+        "poisson": (OPT_POISSON_MIN, OPT_POISSON_MAX),
+    },
+    "controller_coevolution": {
+        "enabled": DEFAULT_OPTIMIZATION_COEVOLVE_CONTROLLER,
+        "types": DEFAULT_OPTIMIZATION_CONTROLLER_TYPES,
+        "pid_bounds": {
+            "kp": (DEFAULT_OPTIMIZATION_PID_KP_MIN, DEFAULT_OPTIMIZATION_PID_KP_MAX),
+            "ki": (DEFAULT_OPTIMIZATION_PID_KI_MIN, DEFAULT_OPTIMIZATION_PID_KI_MAX),
+            "kd": (DEFAULT_OPTIMIZATION_PID_KD_MIN, DEFAULT_OPTIMIZATION_PID_KD_MAX),
+        },
+        "mpc_bounds": {
+            "q": (DEFAULT_OPTIMIZATION_MPC_Q_MIN, DEFAULT_OPTIMIZATION_MPC_Q_MAX),
+            "r": (DEFAULT_OPTIMIZATION_MPC_R_MIN, DEFAULT_OPTIMIZATION_MPC_R_MAX),
+            "lf": (DEFAULT_OPTIMIZATION_MPC_LF_MIN, DEFAULT_OPTIMIZATION_MPC_LF_MAX),
+            "ld": (DEFAULT_OPTIMIZATION_MPC_LD_MIN, DEFAULT_OPTIMIZATION_MPC_LD_MAX),
+            "horizon": (
+                DEFAULT_OPTIMIZATION_MPC_HORIZON_MIN,
+                DEFAULT_OPTIMIZATION_MPC_HORIZON_MAX,
+            ),
+        },
+    },
+}
+
+
+def default_input_filter_alpha_for_controller(controller_type: str) -> float:
+    """Return default input filter alpha for a controller token."""
+
+    token = str(controller_type or DEFAULT_CONTROLLER_TYPE).strip().upper()
+    if token in CONTROLLER_TYPE_DEFAULTS:
+        return float(CONTROLLER_TYPE_DEFAULTS[token]["input_filter_alpha"])
+    return float(DEFAULT_CONTROLLER_INPUT_FILTER_ALPHA)
+
+
+def default_sampling_rate_for_controller(controller_type: str) -> float:
+    """Return default control loop rate for a controller token."""
+
+    token = str(controller_type or DEFAULT_CONTROLLER_TYPE).strip().upper()
+    if token in CONTROLLER_TYPE_DEFAULTS:
+        return float(CONTROLLER_TYPE_DEFAULTS[token]["sampling_rate_hz"])
+    return float(DEFAULT_CONTROLLER_SAMPLING_RATE_HZ)
+
+
+def export_defaults() -> dict[str, object]:
+    """Return a deep-copied snapshot of grouped UI/runtime defaults."""
+
+    return {
+        "runtime": deepcopy(RUNTIME_DEFAULTS),
+        "control": deepcopy(CONTROL_RUNTIME_DEFAULTS),
+        "controller_type": deepcopy(CONTROLLER_TYPE_DEFAULTS),
+        "pid": {
+            "kp": DEFAULT_PID_KP,
+            "ki": DEFAULT_PID_KI,
+            "kd": DEFAULT_PID_KD,
+            "kp_bounds": (DEFAULT_PID_KP_MIN, DEFAULT_PID_KP_MAX),
+            "ki_bounds": (DEFAULT_PID_KI_MIN, DEFAULT_PID_KI_MAX),
+            "kd_bounds": (DEFAULT_PID_KD_MIN, DEFAULT_PID_KD_MAX),
+        },
+        "mpc": {
+            "q": DEFAULT_MPC_Q,
+            "r": DEFAULT_MPC_R,
+            "q_bounds": (MPC_Q_MIN, MPC_Q_MAX),
+            "r_bounds": (MPC_R_MIN, MPC_R_MAX),
+            "lf": DEFAULT_MPC_LF,
+            "ld": DEFAULT_MPC_LD,
+            "lf_bounds": (MPC_LF_MIN, MPC_LF_MAX),
+            "ld_bounds": (MPC_LD_MIN, MPC_LD_MAX),
+            "horizon": DEFAULT_MPC_HORIZON,
+            "horizon_bounds": (MPC_HORIZON_MIN, MPC_HORIZON_MAX),
+        },
+        "camera": {
+            "runtime": {
+                "mode": DEFAULT_CAMERA_MODE,
+                "id": DEFAULT_CAMERA_ID,
+                "azimuth": DEFAULT_CAMERA_AZIMUTH,
+                "elevation": DEFAULT_CAMERA_ELEVATION,
+                "distance": DEFAULT_CAMERA_DISTANCE,
+                "lookat": (
+                    DEFAULT_CAMERA_LOOKAT_X,
+                    DEFAULT_CAMERA_LOOKAT_Y,
+                    DEFAULT_CAMERA_LOOKAT_Z,
+                ),
+            },
+            "recipe": {
+                "azimuth": DEFAULT_RECIPE_CAMERA_AZIMUTH,
+                "elevation": DEFAULT_RECIPE_CAMERA_ELEVATION,
+                "distance": DEFAULT_RECIPE_CAMERA_DISTANCE,
+                "lookat": (
+                    DEFAULT_RECIPE_CAMERA_LOOKAT_X,
+                    DEFAULT_RECIPE_CAMERA_LOOKAT_Y,
+                    DEFAULT_RECIPE_CAMERA_LOOKAT_Z,
+                ),
+            },
+        },
+        "plot": deepcopy(PLOT_DEFAULTS),
+        "plot_axes": deepcopy(PLOT_AXIS_DEFAULTS),
+        "optimization": deepcopy(OPTIMIZATION_DEFAULTS),
+    }

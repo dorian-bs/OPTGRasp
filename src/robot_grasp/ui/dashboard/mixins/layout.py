@@ -13,6 +13,58 @@ class UILayoutMixin:
         ("diag", "Diag Axis"),
     )
 
+    def _apply_controller_tab_plot_layout(self, optimization_mode):
+        with self.state.lock:
+            current = dict(getattr(self.state, "plot_slot_assignments", ui_defaults.DEFAULT_PLOT_SLOT_ASSIGNMENTS) or {})
+
+        if bool(optimization_mode):
+            if not isinstance(getattr(self, "_controller_tab_plot_assignments_backup", None), dict):
+                self._controller_tab_plot_assignments_backup = dict(current)
+
+            if "optimization" in current.values():
+                return
+
+            replaced = False
+            for slot_key in ui_defaults.PLOT_SLOT_KEYS:
+                if str(current.get(slot_key, "")) == "torque":
+                    current[slot_key] = "optimization"
+                    replaced = True
+                    break
+            if not replaced:
+                current["slot_3"] = "optimization"
+        else:
+            backup = getattr(self, "_controller_tab_plot_assignments_backup", None)
+            if isinstance(backup, dict) and backup:
+                current = dict(backup)
+            else:
+                restored = False
+                for slot_key in ui_defaults.PLOT_SLOT_KEYS:
+                    if str(current.get(slot_key, "")) == "optimization":
+                        current[slot_key] = "torque"
+                        restored = True
+                        break
+                if not restored and ("torque" not in current.values()):
+                    current["slot_3"] = "torque"
+
+        with self.state.lock:
+            self.state.plot_slot_assignments = current
+
+        self._sync_plot_visibility()
+
+    def _on_controller_tab_changed(self, sender, app_data, user_data):
+        _ = user_data
+        selected_tab = str(app_data or "").strip()
+        if not selected_tab and dpg.does_item_exist(sender):
+            try:
+                selected_tab = str(dpg.get_value(sender) or "").strip()
+            except Exception:
+                selected_tab = ""
+
+        if selected_tab == "ui_optimization_tab":
+            self._apply_controller_tab_plot_layout(optimization_mode=True)
+        elif selected_tab == "ui_controller_tab":
+            self._apply_controller_tab_plot_layout(optimization_mode=False)
+
     def _build_plot_axis_controls(self, axis_key):
         axis = str(axis_key or "").strip().lower()
         if not axis:
@@ -385,7 +437,7 @@ class UILayoutMixin:
                                             tag=self.plot_slot_selector_tags.get(slot_key),
                                         )
 
-                        with dpg.tab_bar(tag="ui_controller_tab_bar"):
+                        with dpg.tab_bar(tag="ui_controller_tab_bar", callback=self._on_controller_tab_changed):
                             with dpg.tab(label="Controller", tag="ui_controller_tab"):
                                 with dpg.collapsing_header(label="Configuration", default_open=False):
                                     dpg.add_combo(list(ui_defaults.CONTROL_MODE_ITEMS), default_value=self.state.control_mode, label="Control Mode",

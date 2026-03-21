@@ -1,101 +1,233 @@
-"""Centralized controller defaults and bounds.
+"""Controller defaults organized by intent.
 
-These values are shared by controller implementations and the UI/runtime layer.
+Use the grouped dictionaries and helper functions when wiring new features.
+Legacy constants remain available as aliases for existing call sites.
 """
 
-# Controller mode/type
-DEFAULT_CONTROLLER_TYPE = "PID"
-CONTROLLER_TYPE_ITEMS = ("PID", "MPC")
-CONTROLLER_TYPES = {"PID", "MPC"}
+from __future__ import annotations
 
-DEFAULT_CONTROL_MODE = "Force"
-DEFAULT_FORCE_COMMAND_MODE = "Closed-loop"
-CONTROL_MODE_ITEMS = ("Force", "Position")
-FORCE_COMMAND_MODE_ITEMS = ("Closed-loop",)
-CONTROL_MODES = {"Force", "Position"}
-FORCE_COMMAND_MODES = {"Closed-loop"}
+from copy import deepcopy
 
-# Main commands
-DEFAULT_TARGET_FORCE = 0.0
-DEFAULT_POSITION_TARGET = 0.0
-DEFAULT_LIFT_TARGET = -0.035
-DEFAULT_LIFT_TARGET_MIN = -0.15
-DEFAULT_LIFT_TARGET_MAX = 0.10
+# Catalogs and enumerations
+CONTROLLER_CATALOG = {
+    "default_controller_type": "PID",
+    "controller_type_items": ("PID", "MPC"),
+    "controller_types": {"PID", "MPC"},
+    "default_control_mode": "Force",
+    "default_force_command_mode": "Closed-loop",
+    "control_mode_items": ("Force", "Position"),
+    "force_command_mode_items": ("Closed-loop",),
+    "control_modes": {"Force", "Position"},
+    "force_command_modes": {"Closed-loop"},
+}
 
-# PID defaults and bounds
-DEFAULT_PID_KP = 0.02
-DEFAULT_PID_KI = 0.001
-DEFAULT_PID_KD = 0.002
-DEFAULT_PID_KP_MIN = 0.0
-DEFAULT_PID_KP_MAX = 0.5
-DEFAULT_PID_KI_MIN = 0.0
-DEFAULT_PID_KI_MAX = 0.2
-DEFAULT_PID_KD_MIN = 0.0
-DEFAULT_PID_KD_MAX = 0.1
+# Main high-level command defaults
+COMMAND_DEFAULTS = {
+    "target_force": 0.0,
+    "position_target": 0.0,
+    "lift_target": -0.035,
+}
 
-# MPC defaults and bounds
-DEFAULT_MPC_DT = 0.02
-DEFAULT_MPC_BLOCK_MASS = 0.01
-DEFAULT_MPC_FRICTION_COEFF = 1.0
-DEFAULT_MPC_HORIZON = 4
-DEFAULT_MPC_SAFETY_MARGIN = 1.5
-DEFAULT_MPC_Q = 100.0
-DEFAULT_MPC_R = 1.0
-MPC_Q_MIN = 1e-4
-MPC_Q_MAX = 10000.0
-MPC_R_MIN = 1e-4
-MPC_R_MAX = 10000.0
-DEFAULT_MPC_LF = 0.3
-DEFAULT_MPC_LD = 0.1
-MPC_LF_MIN = 0.0
-MPC_LF_MAX = 1.0
-MPC_LD_MIN = 0.0
-MPC_LD_MAX = 0.2
-MPC_HORIZON_MIN = 2
-MPC_HORIZON_MAX = 12
+COMMAND_BOUNDS = {
+    "lift_target": (-0.15, 0.10),
+}
 
-# Generic controller bounds
-# Runtime/UI default output limit used for sliders and persisted config.
-DEFAULT_OUT_LIMIT = 0.6
-DEFAULT_MAX_VEL = 2.0
+# PID tuning defaults and bounds
+PID_DEFAULTS = {
+    "kp": 0.02,
+    "ki": 0.001,
+    "kd": 0.002,
+}
 
-# Constructor fallback limits used when controllers are instantiated directly.
-DEFAULT_CONTROLLER_OUTPUT_LIMIT = 0.5
-DEFAULT_MPC_RELEASE_FULL_SCALE_FORCE = 0.5
+PID_BOUNDS = {
+    "kp": (0.0, 0.5),
+    "ki": (0.0, 0.2),
+    "kd": (0.0, 0.1),
+}
 
-# Force-intent shared configuration defaults
-FORCE_INTENT_PRE_CONTACT_FORCE_THRESHOLD = 0.05
-FORCE_INTENT_PRE_CONTACT_FORCE_SCALE = 2.0
-FORCE_INTENT_PRE_CONTACT_VELOCITY_SCALE = 1.0
+# MPC tuning defaults and bounds
+MPC_DEFAULTS = {
+    "dt": 0.02,
+    "block_mass": 0.01,
+    "friction_coeff": 1.0,
+    "horizon": 4,
+    "safety_margin": 1.5,
+    "q": 100.0,
+    "r": 1.0,
+    "lf": 0.3,
+    "ld": 0.1,
+}
 
-FORCE_INTENT_RELEASE_TARGET_THRESHOLD = -1e-6
-FORCE_INTENT_RELEASE_CONTACT_THRESHOLD = 0.10
-FORCE_INTENT_RELEASE_CONTACT_VELOCITY_SCALE = 0.35
-FORCE_INTENT_RELEASE_HOLD_NONNEGATIVE = True
-FORCE_INTENT_RELEASE_FULL_SCALE_FORCE = 2.0
-FORCE_INTENT_RELEASE_BASE_OPEN = 0.20
-FORCE_INTENT_RELEASE_EXTRA_OPEN = 0.50
-FORCE_INTENT_RELEASE_CURVE_GAIN = 2.5
+MPC_BOUNDS = {
+    "q": (1e-4, 10000.0),
+    "r": (1e-4, 10000.0),
+    "lf": (0.0, 1.0),
+    "ld": (0.0, 0.2),
+    "horizon": (2, 12),
+}
 
-FORCE_INTENT_LOW_FORCE_TARGET_THRESHOLD = 0.10
-FORCE_INTENT_LOW_FORCE_VELOCITY_SCALE = 0.25
-FORCE_INTENT_OBSERVER_WINDUP_TARGET_THRESHOLD = 0.10
-FORCE_INTENT_OBSERVER_WINDUP_FORCE_THRESHOLD = 0.10
-FORCE_INTENT_OPEN_LOOP_FORCE_TOLERANCE = 0.05
+# Runtime/controller limits
+RUNTIME_CONTROLLER_LIMITS = {
+    "out_limit": 0.6,
+    "max_vel": 2.0,
+}
 
-# Observer/plant model defaults used in MPC implementation
-DEFAULT_MPC_K0 = 800.0
-DEFAULT_MPC_K1 = 100.0
-DEFAULT_MPC_OBSERVER_DISTURBANCE_LIMIT = 3.0
-DEFAULT_MPC_SOFT_CONTACT_FORCE_RISE_THRESHOLD = 0.05
-DEFAULT_MPC_SOFT_CONTACT_LF = 0.12
-DEFAULT_MPC_SOFT_CONTACT_LD = 0.04
-DEFAULT_MPC_SOFT_CONTACT_PRECONTACT_VEL_SCALE = 0.6
+CONSTRUCTOR_FALLBACK_LIMITS = {
+    "controller_output_limit": 0.5,
+    "mpc_release_full_scale_force": 0.5,
+}
 
-# Inference defaults
-DEFAULT_LIFT_BOUNDS = (DEFAULT_LIFT_TARGET_MIN, DEFAULT_LIFT_TARGET_MAX)
+# Force-intent shaping defaults
+FORCE_INTENT_DEFAULTS = {
+    "pre_contact_force_threshold": 0.05,
+    "pre_contact_force_scale": 2.0,
+    "pre_contact_velocity_scale": 1.0,
+    "release_target_threshold": -1e-6,
+    "release_contact_threshold": 0.10,
+    "release_contact_velocity_scale": 0.35,
+    "release_hold_nonnegative": True,
+    "release_full_scale_force": 2.0,
+    "release_base_open": 0.20,
+    "release_extra_open": 0.50,
+    "release_curve_gain": 2.5,
+    "low_force_target_threshold": 0.10,
+    "low_force_velocity_scale": 0.25,
+    "observer_windup_target_threshold": 0.10,
+    "observer_windup_force_threshold": 0.10,
+    "open_loop_force_tolerance": 0.05,
+}
+
+# Observer/plant model defaults used by MPC
+MPC_OBSERVER_DEFAULTS = {
+    "k0": 800.0,
+    "k1": 100.0,
+    "disturbance_limit": 3.0,
+    "soft_contact_force_rise_threshold": 0.05,
+    "soft_contact_lf": 0.12,
+    "soft_contact_ld": 0.04,
+    "soft_contact_precontact_vel_scale": 0.6,
+}
+
+
+def export_defaults() -> dict[str, object]:
+    """Return a deep-copied snapshot of all controller defaults."""
+
+    return {
+        "catalog": deepcopy(CONTROLLER_CATALOG),
+        "commands": deepcopy(COMMAND_DEFAULTS),
+        "command_bounds": deepcopy(COMMAND_BOUNDS),
+        "pid": deepcopy(PID_DEFAULTS),
+        "pid_bounds": deepcopy(PID_BOUNDS),
+        "mpc": deepcopy(MPC_DEFAULTS),
+        "mpc_bounds": deepcopy(MPC_BOUNDS),
+        "runtime_limits": deepcopy(RUNTIME_CONTROLLER_LIMITS),
+        "constructor_fallback_limits": deepcopy(CONSTRUCTOR_FALLBACK_LIMITS),
+        "force_intent": deepcopy(FORCE_INTENT_DEFAULTS),
+        "mpc_observer": deepcopy(MPC_OBSERVER_DEFAULTS),
+    }
+
+
+def default_tuning_for_controller(controller_type: str) -> dict[str, float]:
+    """Return a tuning block that matches a controller type token."""
+
+    token = str(controller_type or CONTROLLER_CATALOG["default_controller_type"]).strip().upper()
+    if token == "MPC":
+        return {
+            "q": float(MPC_DEFAULTS["q"]),
+            "r": float(MPC_DEFAULTS["r"]),
+            "lf": float(MPC_DEFAULTS["lf"]),
+            "ld": float(MPC_DEFAULTS["ld"]),
+            "horizon": int(MPC_DEFAULTS["horizon"]),
+        }
+    return {
+        "kp": float(PID_DEFAULTS["kp"]),
+        "ki": float(PID_DEFAULTS["ki"]),
+        "kd": float(PID_DEFAULTS["kd"]),
+    }
+
+
+# Legacy aliases
+DEFAULT_CONTROLLER_TYPE = str(CONTROLLER_CATALOG["default_controller_type"])
+CONTROLLER_TYPE_ITEMS = tuple(CONTROLLER_CATALOG["controller_type_items"])
+CONTROLLER_TYPES = set(CONTROLLER_CATALOG["controller_types"])
+
+DEFAULT_CONTROL_MODE = str(CONTROLLER_CATALOG["default_control_mode"])
+DEFAULT_FORCE_COMMAND_MODE = str(CONTROLLER_CATALOG["default_force_command_mode"])
+CONTROL_MODE_ITEMS = tuple(CONTROLLER_CATALOG["control_mode_items"])
+FORCE_COMMAND_MODE_ITEMS = tuple(CONTROLLER_CATALOG["force_command_mode_items"])
+CONTROL_MODES = set(CONTROLLER_CATALOG["control_modes"])
+FORCE_COMMAND_MODES = set(CONTROLLER_CATALOG["force_command_modes"])
+
+DEFAULT_TARGET_FORCE = float(COMMAND_DEFAULTS["target_force"])
+DEFAULT_POSITION_TARGET = float(COMMAND_DEFAULTS["position_target"])
+DEFAULT_LIFT_TARGET = float(COMMAND_DEFAULTS["lift_target"])
+DEFAULT_LIFT_TARGET_MIN = float(COMMAND_BOUNDS["lift_target"][0])
+DEFAULT_LIFT_TARGET_MAX = float(COMMAND_BOUNDS["lift_target"][1])
+
+DEFAULT_PID_KP = float(PID_DEFAULTS["kp"])
+DEFAULT_PID_KI = float(PID_DEFAULTS["ki"])
+DEFAULT_PID_KD = float(PID_DEFAULTS["kd"])
+DEFAULT_PID_KP_MIN = float(PID_BOUNDS["kp"][0])
+DEFAULT_PID_KP_MAX = float(PID_BOUNDS["kp"][1])
+DEFAULT_PID_KI_MIN = float(PID_BOUNDS["ki"][0])
+DEFAULT_PID_KI_MAX = float(PID_BOUNDS["ki"][1])
+DEFAULT_PID_KD_MIN = float(PID_BOUNDS["kd"][0])
+DEFAULT_PID_KD_MAX = float(PID_BOUNDS["kd"][1])
+
+DEFAULT_MPC_DT = float(MPC_DEFAULTS["dt"])
+DEFAULT_MPC_BLOCK_MASS = float(MPC_DEFAULTS["block_mass"])
+DEFAULT_MPC_FRICTION_COEFF = float(MPC_DEFAULTS["friction_coeff"])
+DEFAULT_MPC_HORIZON = int(MPC_DEFAULTS["horizon"])
+DEFAULT_MPC_SAFETY_MARGIN = float(MPC_DEFAULTS["safety_margin"])
+DEFAULT_MPC_Q = float(MPC_DEFAULTS["q"])
+DEFAULT_MPC_R = float(MPC_DEFAULTS["r"])
+MPC_Q_MIN = float(MPC_BOUNDS["q"][0])
+MPC_Q_MAX = float(MPC_BOUNDS["q"][1])
+MPC_R_MIN = float(MPC_BOUNDS["r"][0])
+MPC_R_MAX = float(MPC_BOUNDS["r"][1])
+DEFAULT_MPC_LF = float(MPC_DEFAULTS["lf"])
+DEFAULT_MPC_LD = float(MPC_DEFAULTS["ld"])
+MPC_LF_MIN = float(MPC_BOUNDS["lf"][0])
+MPC_LF_MAX = float(MPC_BOUNDS["lf"][1])
+MPC_LD_MIN = float(MPC_BOUNDS["ld"][0])
+MPC_LD_MAX = float(MPC_BOUNDS["ld"][1])
+MPC_HORIZON_MIN = int(MPC_BOUNDS["horizon"][0])
+MPC_HORIZON_MAX = int(MPC_BOUNDS["horizon"][1])
+
+DEFAULT_OUT_LIMIT = float(RUNTIME_CONTROLLER_LIMITS["out_limit"])
+DEFAULT_MAX_VEL = float(RUNTIME_CONTROLLER_LIMITS["max_vel"])
+
+DEFAULT_CONTROLLER_OUTPUT_LIMIT = float(CONSTRUCTOR_FALLBACK_LIMITS["controller_output_limit"])
+DEFAULT_MPC_RELEASE_FULL_SCALE_FORCE = float(CONSTRUCTOR_FALLBACK_LIMITS["mpc_release_full_scale_force"])
+
+FORCE_INTENT_PRE_CONTACT_FORCE_THRESHOLD = float(FORCE_INTENT_DEFAULTS["pre_contact_force_threshold"])
+FORCE_INTENT_PRE_CONTACT_FORCE_SCALE = float(FORCE_INTENT_DEFAULTS["pre_contact_force_scale"])
+FORCE_INTENT_PRE_CONTACT_VELOCITY_SCALE = float(FORCE_INTENT_DEFAULTS["pre_contact_velocity_scale"])
+FORCE_INTENT_RELEASE_TARGET_THRESHOLD = float(FORCE_INTENT_DEFAULTS["release_target_threshold"])
+FORCE_INTENT_RELEASE_CONTACT_THRESHOLD = float(FORCE_INTENT_DEFAULTS["release_contact_threshold"])
+FORCE_INTENT_RELEASE_CONTACT_VELOCITY_SCALE = float(FORCE_INTENT_DEFAULTS["release_contact_velocity_scale"])
+FORCE_INTENT_RELEASE_HOLD_NONNEGATIVE = bool(FORCE_INTENT_DEFAULTS["release_hold_nonnegative"])
+FORCE_INTENT_RELEASE_FULL_SCALE_FORCE = float(FORCE_INTENT_DEFAULTS["release_full_scale_force"])
+FORCE_INTENT_RELEASE_BASE_OPEN = float(FORCE_INTENT_DEFAULTS["release_base_open"])
+FORCE_INTENT_RELEASE_EXTRA_OPEN = float(FORCE_INTENT_DEFAULTS["release_extra_open"])
+FORCE_INTENT_RELEASE_CURVE_GAIN = float(FORCE_INTENT_DEFAULTS["release_curve_gain"])
+FORCE_INTENT_LOW_FORCE_TARGET_THRESHOLD = float(FORCE_INTENT_DEFAULTS["low_force_target_threshold"])
+FORCE_INTENT_LOW_FORCE_VELOCITY_SCALE = float(FORCE_INTENT_DEFAULTS["low_force_velocity_scale"])
+FORCE_INTENT_OBSERVER_WINDUP_TARGET_THRESHOLD = float(FORCE_INTENT_DEFAULTS["observer_windup_target_threshold"])
+FORCE_INTENT_OBSERVER_WINDUP_FORCE_THRESHOLD = float(FORCE_INTENT_DEFAULTS["observer_windup_force_threshold"])
+FORCE_INTENT_OPEN_LOOP_FORCE_TOLERANCE = float(FORCE_INTENT_DEFAULTS["open_loop_force_tolerance"])
+
+DEFAULT_MPC_K0 = float(MPC_OBSERVER_DEFAULTS["k0"])
+DEFAULT_MPC_K1 = float(MPC_OBSERVER_DEFAULTS["k1"])
+DEFAULT_MPC_OBSERVER_DISTURBANCE_LIMIT = float(MPC_OBSERVER_DEFAULTS["disturbance_limit"])
+DEFAULT_MPC_SOFT_CONTACT_FORCE_RISE_THRESHOLD = float(MPC_OBSERVER_DEFAULTS["soft_contact_force_rise_threshold"])
+DEFAULT_MPC_SOFT_CONTACT_LF = float(MPC_OBSERVER_DEFAULTS["soft_contact_lf"])
+DEFAULT_MPC_SOFT_CONTACT_LD = float(MPC_OBSERVER_DEFAULTS["soft_contact_ld"])
+DEFAULT_MPC_SOFT_CONTACT_PRECONTACT_VEL_SCALE = float(MPC_OBSERVER_DEFAULTS["soft_contact_precontact_vel_scale"])
+
+DEFAULT_LIFT_BOUNDS = tuple(COMMAND_BOUNDS["lift_target"])
 DEFAULT_PID_GAIN_BOUNDS = {
-    "kp": (DEFAULT_PID_KP_MIN, DEFAULT_PID_KP_MAX),
-    "ki": (DEFAULT_PID_KI_MIN, DEFAULT_PID_KI_MAX),
-    "kd": (DEFAULT_PID_KD_MIN, DEFAULT_PID_KD_MAX),
+    "kp": tuple(PID_BOUNDS["kp"]),
+    "ki": tuple(PID_BOUNDS["ki"]),
+    "kd": tuple(PID_BOUNDS["kd"]),
 }

@@ -815,6 +815,7 @@ class UIOptimizationMixin:
                 self.state.controller_sampling_rate_hz = float(config.get("controller_sampling_rate_hz", self.state.controller_sampling_rate_hz))
             if "controller_input_filter_alpha" in config:
                 self.state.controller_input_filter_alpha = float(config.get("controller_input_filter_alpha", self.state.controller_input_filter_alpha))
+            self.state.controller_input_filter_enabled = True
             self.state.optimization_status = (
                 f"running generation {int(getattr(self.state, 'optimization_generation', 0))}"
                 f" | {family} | {str(getattr(self.state, 'controller_type', ui_defaults.DEFAULT_CONTROLLER_TYPE))} | {self.state.scenario_id}"
@@ -1063,6 +1064,7 @@ class UIOptimizationMixin:
             self.state.optimization_status = "running generation 0"
             self.state.optimization_generation = 0
             self.state.optimization_best_fitness = float("-inf")
+            self.state.controller_input_filter_enabled = True
             self.state.optimization_generation_history.clear()
             self.state.optimization_best_history.clear()
             self.state.optimization_best_candidates = []
@@ -1102,9 +1104,21 @@ class UIOptimizationMixin:
             ui_defaults.OPT_POISSON_MIN,
             ui_defaults.OPT_POISSON_MAX,
         )
+        selected_controller_genes = self._selected_gene_set(getattr(self, "optimization_controller_genes_text", ""))
+        if bool(getattr(self, "optimization_coevolve_controller", ui_defaults.DEFAULT_OPTIMIZATION_COEVOLVE_CONTROLLER)):
+            if not selected_controller_genes:
+                selected_controller_genes = set(self._CONTROLLER_GENE_ORDER)
+            # Keep sampling and LPF alpha in controller coevolution by default.
+            selected_controller_genes.update({"controller_sampling_rate_hz", "controller_input_filter_alpha"})
+            ordered_genes = [g for g in self._CONTROLLER_GENE_ORDER if g in selected_controller_genes]
+            new_genes_text = ",".join(ordered_genes)
+            if str(getattr(self, "optimization_controller_genes_text", "") or "") != new_genes_text:
+                self.optimization_controller_genes_text = new_genes_text
+                self._save_optimization_preferences()
+
         controller_cfg = {
             "enabled": bool(getattr(self, "optimization_coevolve_controller", ui_defaults.DEFAULT_OPTIMIZATION_COEVOLVE_CONTROLLER)),
-            "opt_genes": self._selected_gene_set(getattr(self, "optimization_controller_genes_text", "")),
+            "opt_genes": selected_controller_genes,
             "types": self._selected_controller_types(getattr(self, "optimization_controller_types_text", ui_defaults.DEFAULT_OPTIMIZATION_CONTROLLER_TYPES)),
             "pid_kp": self._clip_range(getattr(self, "optimization_pid_kp_min", ui_defaults.DEFAULT_PID_KP_MIN), getattr(self, "optimization_pid_kp_max", ui_defaults.DEFAULT_PID_KP_MAX), ui_defaults.DEFAULT_PID_KP_MIN, ui_defaults.DEFAULT_PID_KP_MAX),
             "pid_ki": self._clip_range(getattr(self, "optimization_pid_ki_min", ui_defaults.DEFAULT_PID_KI_MIN), getattr(self, "optimization_pid_ki_max", ui_defaults.DEFAULT_PID_KI_MAX), ui_defaults.DEFAULT_PID_KI_MIN, ui_defaults.DEFAULT_PID_KI_MAX),
@@ -1603,7 +1617,6 @@ class UIOptimizationMixin:
 
     def _optimization_current_sim_params_text(self):
         with self.state.lock:
-            xml_file = str(getattr(self.state, "xml_file", ui_defaults.DEFAULT_XML_FILE) or ui_defaults.DEFAULT_XML_FILE)
             scenario_id = str(getattr(self.state, "scenario_id", ui_defaults.DEFAULT_SCENARIO_ID) or ui_defaults.DEFAULT_SCENARIO_ID)
             target_force = float(getattr(self.state, "target_force", ui_defaults.DEFAULT_TARGET_FORCE))
             controller_type = str(getattr(self.state, "controller_type", ui_defaults.DEFAULT_CONTROLLER_TYPE) or ui_defaults.DEFAULT_CONTROLLER_TYPE)
@@ -1617,28 +1630,57 @@ class UIOptimizationMixin:
             mpc_horizon = int(getattr(self.state, "mpc_horizon", ui_defaults.DEFAULT_MPC_HORIZON))
             ctrl_rate_hz = float(getattr(self.state, "controller_sampling_rate_hz", ui_defaults.DEFAULT_CONTROLLER_SAMPLING_RATE_HZ))
             input_alpha = float(getattr(self.state, "controller_input_filter_alpha", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ALPHA))
+            input_filter_enabled = bool(getattr(self.state, "controller_input_filter_enabled", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ENABLED))
+            dbg = dict(getattr(self.state, "debug_info", {}) or {})
             overrides = {
                 str(k): dict(v)
                 for k, v in dict(getattr(self.state, "sensor_model_overrides", {}) or {}).items()
                 if isinstance(k, str) and isinstance(v, dict)
             }
 
+        active_filter_enabled = bool(dbg.get("controller_input_filter_enabled", input_filter_enabled))
+        raw_agg = float(dbg.get("raw_force_aggregate", 0.0) or 0.0)
+        filtered = float(dbg.get("smart_force", 0.0) or 0.0)
+        def _row(name, value):
+            return f"{name:<30} | {value}"
+
         lines = [
-            f"XML: {xml_file}",
-            f"Scenario: {scenario_id}",
-            f"Target Force (N): {target_force:.3f}",
-            f"Controller: {controller_type}",
-            f"Sampling Rate (Hz): {ctrl_rate_hz:.3f}",
-            f"Input Alpha: {input_alpha:.4f}",
+            _row("Scenario", scenario_id),
+            _row("Target Force (N)", f"{target_force:.3f}"),
+            _row("Controller", controller_type),
+            _row("Sampling Rate Hz", f"{ctrl_rate_hz:.3f}"),
+            _row("Input Alpha", f"{input_alpha:.4f}"),
+            _row("Input Filter Enabled", str(active_filter_enabled)),
+            _row("Controller Input (raw|filtered)", f"{raw_agg:.4f} | {filtered:.4f}"),
+            "",
+            "Controller Parameters",
         ]
 
         if controller_type.upper() == "PID":
-            lines.append(f"PID [Kp, Ki, Kd]: [{pid_kp:.6f}, {pid_ki:.6f}, {pid_kd:.6f}]")
+            lines.extend([
+                _row("PID Kp", f"{pid_kp:.6f}"),
+                _row("PID Ki", f"{pid_ki:.6f}"),
+                _row("PID Kd", f"{pid_kd:.6f}"),
+            ])
         elif controller_type.upper() == "MPC":
-            lines.append(f"MPC [Q, R, Lf, Ld, Horizon]: [{mpc_q:.6g}, {mpc_r:.6g}, {mpc_lf:.4f}, {mpc_ld:.5f}, {mpc_horizon}]")
+            lines.extend([
+                _row("MPC Q", f"{mpc_q:.6g}"),
+                _row("MPC R", f"{mpc_r:.6g}"),
+                _row("MPC Lf", f"{mpc_lf:.4f}"),
+                _row("MPC Ld", f"{mpc_ld:.5f}"),
+                _row("MPC Horizon", str(mpc_horizon)),
+            ])
         else:
-            lines.append(f"PID [Kp, Ki, Kd]: [{pid_kp:.6f}, {pid_ki:.6f}, {pid_kd:.6f}]")
-            lines.append(f"MPC [Q, R, Lf, Ld, Horizon]: [{mpc_q:.6g}, {mpc_r:.6g}, {mpc_lf:.4f}, {mpc_ld:.5f}, {mpc_horizon}]")
+            lines.extend([
+                _row("PID Kp", f"{pid_kp:.6f}"),
+                _row("PID Ki", f"{pid_ki:.6f}"),
+                _row("PID Kd", f"{pid_kd:.6f}"),
+                _row("MPC Q", f"{mpc_q:.6g}"),
+                _row("MPC R", f"{mpc_r:.6g}"),
+                _row("MPC Lf", f"{mpc_lf:.4f}"),
+                _row("MPC Ld", f"{mpc_ld:.5f}"),
+                _row("MPC Horizon", str(mpc_horizon)),
+            ])
 
         tip_rows = []
         for sensor_name, cfg in sorted(overrides.items(), key=lambda kv: kv[0]):
@@ -1653,15 +1695,24 @@ class UIOptimizationMixin:
             y_txt = "-" if young is None else f"{float(young):.4g}"
             d_txt = "-" if damping is None else f"{float(damping):.4g}"
             p_txt = "-" if poisson is None else f"{float(poisson):.4g}"
-            tip_rows.append(f"- {sensor_name}: model={model}, profile={profile}, E={y_txt}, damp={d_txt}, nu={p_txt}")
+            tip_rows.append((sensor_name, model, profile, y_txt, d_txt, p_txt))
 
         if tip_rows:
-            lines.append(f"Tip Overrides ({len(tip_rows)}):")
+            lines.append("")
+            lines.append(f"Tip Overrides ({len(tip_rows)})")
+            lines.append(f"{'Tip Sensor':<20} {'Model':<8} {'Profile':<12} {'E':>8} {'Damp':>8} {'nu':>8}")
+            lines.append(f"{'-' * 20} {'-' * 8} {'-' * 12} {'-' * 8} {'-' * 8} {'-' * 8}")
             max_rows = 8
-            lines.extend(tip_rows[:max_rows])
+            for row in tip_rows[:max_rows]:
+                sensor_name, model, profile, y_txt, d_txt, p_txt = row
+                sensor_short = sensor_name[:20]
+                model_short = model[:8]
+                profile_short = profile[:12]
+                lines.append(f"{sensor_short:<20} {model_short:<8} {profile_short:<12} {y_txt:>8} {d_txt:>8} {p_txt:>8}")
             if len(tip_rows) > max_rows:
-                lines.append(f"- ... ({len(tip_rows) - max_rows} more)")
+                lines.append(f"... ({len(tip_rows) - max_rows} more)")
         else:
+            lines.append("")
             lines.append("Tip Overrides: none")
 
         return "\n".join(lines)

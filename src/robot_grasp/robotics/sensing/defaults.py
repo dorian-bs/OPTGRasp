@@ -1,6 +1,7 @@
 """Centralized sensing defaults and model-family constants."""
 
 from pathlib import Path
+from copy import deepcopy
 import math
 
 # Canonical model names and available options
@@ -202,6 +203,105 @@ DEFAULT_N1_TIP_YOUNG = TIP_MATERIAL_PROFILE_PARAMS[TIP_MATERIAL_PROFILE_FORCE_TR
 DEFAULT_N1_TIP_DAMPING = TIP_MATERIAL_PROFILE_PARAMS[TIP_MATERIAL_PROFILE_FORCE_TRACKING]["damping"]
 DEFAULT_A2_TIP_YOUNG = TIP_MATERIAL_PROFILE_PARAMS[TIP_MATERIAL_PROFILE_SOFT_BIOMIMETIC]["young"]
 DEFAULT_A2_TIP_DAMPING = TIP_MATERIAL_PROFILE_PARAMS[TIP_MATERIAL_PROFILE_SOFT_BIOMIMETIC]["damping"]
+
+# Grouped sections for discoverable defaults access.
+SENSOR_MODEL_DEFAULTS = {
+    "default_sensor_model": DEFAULT_SENSOR_MODEL,
+    "default_tactile_sensor_model": DEFAULT_TACTILE_SENSOR_MODEL,
+    "sensor_model_options": SENSOR_MODEL_OPTIONS,
+    "default_sensor_channel": DEFAULT_SENSOR_CHANNEL,
+    "default_sensor_saturation_limits_enabled": DEFAULT_SENSOR_SATURATION_LIMITS_ENABLED,
+    "default_sensor_sync_all_tips": DEFAULT_SENSOR_SYNC_ALL_TIPS,
+    "default_sensor_sign_mode": DEFAULT_SENSOR_SIGN_MODE,
+    "default_sensor_sign_mode_fallback": DEFAULT_SENSOR_SIGN_MODE_FALLBACK,
+    "sensor_sign_mode_items": SENSOR_SIGN_MODE_ITEMS,
+}
+
+TIP_BACKEND_DEFAULTS = {
+    "default_tip_body_type": DEFAULT_TIP_BODY_TYPE,
+    "tip_body_type_options": TIP_BODY_TYPE_OPTIONS,
+    "default_tip_contact_profile": DEFAULT_TIP_CONTACT_PROFILE,
+    "tip_contact_profile_options": TIP_CONTACT_PROFILE_OPTIONS,
+    "default_tip_material_profile": DEFAULT_TIP_MATERIAL_PROFILE,
+    "tip_material_profile_options": TIP_MATERIAL_PROFILE_OPTIONS,
+}
+
+TIP_GEOMETRY_DEFAULTS = {
+    "tip_length_m": DEFAULT_TIP_LENGTH_M,
+    "tip_diameter_m": DEFAULT_TIP_DIAMETER_M,
+    "tip_center_ratio": DEFAULT_TIP_CENTER_RATIO,
+    "touch_site_ratio": DEFAULT_TOUCH_SITE_RATIO,
+    "flex_base_length_ratio": DEFAULT_FLEX_BASE_LENGTH_RATIO,
+    "flex_touch_offset_m": DEFAULT_FLEX_TOUCH_OFFSET_M,
+    "cavity_pos_ratio": DEFAULT_CAVITY_POS_RATIO,
+    "ring_z_ratio": DEFAULT_RING_Z_RATIO,
+    "tip_site_radius_ratio": DEFAULT_TIP_SITE_RADIUS_RATIO,
+    "n1_cavity_site_radius_ratio": DEFAULT_N1_CAVITY_SITE_RADIUS_RATIO,
+    "a2_surface_x_radius_ratio": DEFAULT_A2_SURFACE_X_RADIUS_RATIO,
+    "a2_surface_site_radius_ratio": DEFAULT_A2_SURFACE_SITE_RADIUS_RATIO,
+    "tip_distal_link_mass": DEFAULT_TIP_DISTAL_LINK_MASS,
+    "tip_soft_mass": DEFAULT_TIP_SOFT_MASS,
+    "tip_shape": DEFAULT_TIP_SHAPE,
+    "tip_dof": DEFAULT_TIP_DOF,
+    "tip_dim": DEFAULT_TIP_DIM,
+    "tip_mesh_scale": DEFAULT_TIP_MESH_SCALE,
+    "tip_origin": DEFAULT_TIP_ORIGIN,
+    "tip_count": DEFAULT_TIP_COUNT,
+    "tip_spacing": DEFAULT_TIP_SPACING,
+    "tip_flex_radius": DEFAULT_TIP_FLEX_RADIUS,
+}
+
+ANALYTICAL_SENSOR_DEFAULTS = {
+    "stiffness_n_per_m": DEFAULT_ANALYTICAL_STIFFNESS_N_PER_M,
+    "voltage_bias_v": DEFAULT_ANALYTICAL_VOLTAGE_BIAS_V,
+    "voltage_gain_v_per_m": DEFAULT_ANALYTICAL_VOLTAGE_GAIN_V_PER_M,
+    "voltage_quadratic_v_per_m2": DEFAULT_ANALYTICAL_VOLTAGE_QUADRATIC_V_PER_M2,
+    "min_voltage_v": DEFAULT_ANALYTICAL_MIN_VOLTAGE_V,
+    "max_voltage_v": DEFAULT_ANALYTICAL_MAX_VOLTAGE_V,
+    "force_deadzone_n": DEFAULT_ANALYTICAL_FORCE_DEADZONE_N,
+}
+
+SURROGATE_SENSOR_DEFAULTS = {
+    "artifact_rel_path": DEFAULT_SURROGATE_ARTIFACT_REL_PATH,
+    "output_dim": DEFAULT_SURROGATE_OUTPUT_DIM,
+    "input_scale_xy_m": DEFAULT_SURROGATE_INPUT_SCALE_XY_M,
+    "input_scale_depth_m": DEFAULT_SURROGATE_INPUT_SCALE_DEPTH_M,
+    "output_scale": DEFAULT_SURROGATE_OUTPUT_SCALE,
+    "scalar_mode": DEFAULT_SURROGATE_SCALAR_MODE,
+    "force_to_depth_m_per_n": DEFAULT_SURROGATE_FORCE_TO_DEPTH_M_PER_N,
+}
+
+SENSOR_CONTEXT_DEFAULTS = {
+    "temperature_c": DEFAULT_SENSOR_CONTEXT_TEMPERATURE_C,
+    "human_touch": DEFAULT_SENSOR_CONTEXT_HUMAN_TOUCH,
+    "compression_depth_m": DEFAULT_SENSOR_CONTEXT_COMPRESSION_DEPTH_M,
+}
+
+
+def export_defaults() -> dict[str, object]:
+    """Return a deep-copied snapshot of grouped sensing defaults."""
+
+    return {
+        "sensor_model": deepcopy(SENSOR_MODEL_DEFAULTS),
+        "tip_backend": deepcopy(TIP_BACKEND_DEFAULTS),
+        "tip_geometry": deepcopy(TIP_GEOMETRY_DEFAULTS),
+        "tip_contact_profiles": deepcopy(TIP_CONTACT_PROFILE_PARAMS),
+        "tip_material_profiles": deepcopy(TIP_MATERIAL_PROFILE_PARAMS),
+        "tip_contact_profile_by_family": deepcopy(TIP_CONTACT_PROFILE_BY_FAMILY),
+        "tip_material_profile_by_family": deepcopy(TIP_MATERIAL_PROFILE_BY_FAMILY),
+        "analytical": deepcopy(ANALYTICAL_SENSOR_DEFAULTS),
+        "surrogate": deepcopy(SURROGATE_SENSOR_DEFAULTS),
+        "context": deepcopy(SENSOR_CONTEXT_DEFAULTS),
+    }
+
+
+def default_tip_profiles_for_family(family_name: str) -> dict[str, str]:
+    """Return both default contact and material profiles for a family."""
+
+    return {
+        "contact": default_tip_contact_profile_for_family(family_name),
+        "material": default_tip_material_profile_for_family(family_name),
+    }
 
 
 def sensor_model_stem(model_name: str) -> str:

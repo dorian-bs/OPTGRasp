@@ -26,7 +26,7 @@
     "optimization_material_fixed_damping": 0.0,
     "optimization_material_fixed_poisson": 0.0,
     "optimization_coevolve_controller": true,
-    "optimization_controller_genes_text": "controller_type,pid_kp,pid_ki,pid_kd,mpc_q,mpc_r,mpc_lf,mpc_ld",
+    "optimization_controller_genes_text": "controller_type,pid_kp,pid_ki,pid_kd,mpc_q,mpc_r,mpc_lf,mpc_ld,controller_sampling_rate_hz,controller_input_filter_alpha",
     "optimization_use_current_values_for_fixed": true,
     "optimization_controller_types_text": "MPC",
     "optimization_pid_kp_min": 0.0,
@@ -48,7 +48,7 @@
     "optimization_ctrl_rate_min_hz": 50.0,
     "optimization_ctrl_rate_max_hz": 100.0,
     "optimization_input_alpha_min": 0.01,
-    "optimization_input_alpha_max": 0.20000000298023224,
+    "optimization_input_alpha_max": 0.800000011920929,
     "optimization_result_name": "",
     "optimization_run_headless": false,
     "optimization_runtime_speed_scale": 1.0
