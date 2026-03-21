@@ -896,6 +896,24 @@ class UILayoutMixin:
                                         user_data="optimization_result_name",
                                         tag="ui_opt_result_name",
                                     )
+                                    dpg.add_checkbox(
+                                        label="Headless Run (All Robots)",
+                                        default_value=bool(getattr(self, "optimization_run_headless", False)),
+                                        callback=self._set_optimization_param,
+                                        user_data="optimization_run_headless",
+                                        tag="ui_opt_run_headless",
+                                    )
+                                    dpg.add_slider_float(
+                                        label="Optimization Speed x",
+                                        default_value=float(getattr(self, "optimization_runtime_speed_scale", ui_defaults.DEFAULT_OPTIMIZATION_RUNTIME_SPEED_SCALE)),
+                                        min_value=float(ui_defaults.OPTIMIZATION_RUNTIME_SPEED_SCALE_MIN),
+                                        max_value=float(ui_defaults.OPTIMIZATION_RUNTIME_SPEED_SCALE_MAX),
+                                        callback=self._set_optimization_param,
+                                        user_data="optimization_runtime_speed_scale",
+                                        width=compact_slider_w,
+                                        format="%.2fx",
+                                        tag="ui_opt_speed_scale",
+                                    )
                                     selected_controller_genes = set(
                                         self._selected_gene_set(getattr(self, "optimization_controller_genes_text", ""))
                                     )
@@ -938,15 +956,11 @@ class UILayoutMixin:
                                                         user_data=gene,
                                                         tag=tag,
                                                     )
+                                    with dpg.tree_node(label="Current Run Parameters", default_open=False, tag="ui_opt_run_params_tree"):
+                                        dpg.add_text("run parameters will appear after Start", wrap=360, tag="ui_opt_current_run_params")
                                     with dpg.group(horizontal=True):
                                         dpg.add_button(label="Start", callback=self._start_optimization, width=icon_btn_w, tag="ui_btn_opt_start")
                                         dpg.add_button(label="Stop", callback=self._stop_optimization, width=icon_btn_w, tag="ui_btn_opt_stop")
-                                    dpg.add_button(
-                                        label="Headless Run (All Robots)",
-                                        callback=self._launch_headless_optimization_all_robots,
-                                        width=compact_action_btn_w,
-                                        tag="ui_btn_opt_headless_all_robots",
-                                    )
                                     dpg.add_button(
                                         label="Reset Optimization Profile",
                                         callback=self._reset_optimization_profile_defaults,

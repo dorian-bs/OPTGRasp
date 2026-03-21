@@ -175,6 +175,7 @@ class SharedState:
         self.optimization_best_candidates = []
         self.optimization_saved_result_name = ""
         self.optimization_preferences = {}
+        self.optimization_speed_scale = float(ui_defaults.DEFAULT_OPTIMIZATION_RUNTIME_SPEED_SCALE)
 
         self.load_plot_preferences()
         self.load_sensor_preferences()

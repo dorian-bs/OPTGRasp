@@ -127,6 +127,9 @@ class UIManager(
         self.optimization_topology_balance_max = float(ui_defaults.DEFAULT_OPTIMIZATION_TOPOLOGY_BALANCE_MAX)
         self.optimization_topology_cross_min = float(ui_defaults.DEFAULT_OPTIMIZATION_TOPOLOGY_CROSS_MIN)
         self.optimization_topology_cross_max = float(ui_defaults.DEFAULT_OPTIMIZATION_TOPOLOGY_CROSS_MAX)
+        self.optimization_run_headless = False
+        self.optimization_runtime_speed_scale = float(ui_defaults.DEFAULT_OPTIMIZATION_RUNTIME_SPEED_SCALE)
+        self.optimization_current_run_params = {}
         self.optimization_result_name = ""
         self.optimization_selected_saved_result = ""
         self.optimization_selected_best_candidate = ""
@@ -156,6 +159,7 @@ class UIManager(
         bool_attrs = [
             "optimization_coevolve_controller",
             "optimization_use_current_values_for_fixed",
+            "optimization_run_headless",
         ]
         int_attrs = [
             "optimization_pop_size",
@@ -204,6 +208,7 @@ class UIManager(
             "optimization_topology_balance_max",
             "optimization_topology_cross_min",
             "optimization_topology_cross_max",
+            "optimization_runtime_speed_scale",
         ]
 
         for attr_name in str_attrs:

@@ -189,7 +189,31 @@ class UIOptimizationMixin:
             "optimization_topology_cross_min": float(getattr(self, "optimization_topology_cross_min", ui_defaults.DEFAULT_OPTIMIZATION_TOPOLOGY_CROSS_MIN)),
             "optimization_topology_cross_max": float(getattr(self, "optimization_topology_cross_max", ui_defaults.DEFAULT_OPTIMIZATION_TOPOLOGY_CROSS_MAX)),
             "optimization_result_name": str(getattr(self, "optimization_result_name", "") or ""),
+            "optimization_run_headless": bool(getattr(self, "optimization_run_headless", False)),
+            "optimization_runtime_speed_scale": float(getattr(self, "optimization_runtime_speed_scale", ui_defaults.DEFAULT_OPTIMIZATION_RUNTIME_SPEED_SCALE)),
         }
+
+    def _optimization_current_run_params_text(self):
+        params = dict(getattr(self, "optimization_current_run_params", {}) or {})
+        if not params:
+            return "run parameters will appear after Start (non-headless)"
+        try:
+            return json.dumps(params, indent=2, sort_keys=True)
+        except (TypeError, ValueError):
+            return str(params)
+
+    def _capture_optimization_current_run_params(self, *, headless):
+        params = self._optimization_preferences_payload()
+        params["headless"] = bool(headless)
+        with self.state.lock:
+            params["xml_file"] = str(getattr(self.state, "xml_file", ui_defaults.DEFAULT_XML_FILE) or ui_defaults.DEFAULT_XML_FILE)
+            params["controller_type"] = str(getattr(self.state, "controller_type", ui_defaults.DEFAULT_CONTROLLER_TYPE) or ui_defaults.DEFAULT_CONTROLLER_TYPE)
+            params["control_mode"] = str(getattr(self.state, "control_mode", ui_defaults.DEFAULT_CONTROL_MODE) or ui_defaults.DEFAULT_CONTROL_MODE)
+            params["force_command_mode"] = str(getattr(self.state, "force_command_mode", ui_defaults.DEFAULT_FORCE_COMMAND_MODE) or ui_defaults.DEFAULT_FORCE_COMMAND_MODE)
+            params["target_force"] = float(getattr(self.state, "target_force", ui_defaults.DEFAULT_TARGET_FORCE))
+        self.optimization_current_run_params = params
+        if dpg.does_item_exist("ui_opt_current_run_params"):
+            dpg.set_value("ui_opt_current_run_params", self._optimization_current_run_params_text())
 
     def _save_optimization_preferences(self):
         if hasattr(self.state, "save_optimization_preferences"):
@@ -228,11 +252,13 @@ class UIOptimizationMixin:
             self._save_optimization_preferences()
             return
 
-        if field in {"optimization_coevolve_controller", "optimization_use_current_values_for_fixed"}:
+        if field in {"optimization_coevolve_controller", "optimization_use_current_values_for_fixed", "optimization_run_headless"}:
             if field == "optimization_coevolve_controller":
                 self.optimization_coevolve_controller = bool(app_data)
             elif field == "optimization_use_current_values_for_fixed":
                 self.optimization_use_current_values_for_fixed = bool(app_data)
+            elif field == "optimization_run_headless":
+                self.optimization_run_headless = bool(app_data)
             self._save_optimization_preferences()
             return
 
@@ -309,10 +335,17 @@ class UIOptimizationMixin:
             "optimization_topology_balance_max": (0.0, 1.0),
             "optimization_topology_cross_min": (0.0, 1.0),
             "optimization_topology_cross_max": (0.0, 1.0),
+            "optimization_runtime_speed_scale": (
+                ui_defaults.OPTIMIZATION_RUNTIME_SPEED_SCALE_MIN,
+                ui_defaults.OPTIMIZATION_RUNTIME_SPEED_SCALE_MAX,
+            ),
         }
         lo, hi = bounds.get(field, (-1e12, 1e12))
         value = float(np.clip(value, lo, hi))
         setattr(self, field, value)
+        if field == "optimization_runtime_speed_scale":
+            with self.state.lock:
+                self.state.optimization_speed_scale = float(value)
         self._save_optimization_preferences()
 
     @staticmethod
@@ -746,7 +779,12 @@ class UIOptimizationMixin:
     def _evaluate_candidate(self, candidate, baseline_overrides):
         self._apply_candidate_to_runtime(candidate, baseline_overrides, use_ui_reset=False)
 
-        eval_duration = float(getattr(self, "optimization_eval_duration_s", ui_defaults.DEFAULT_OPTIMIZATION_EVAL_DURATION_S))
+        speed_scale = float(np.clip(
+            float(getattr(self, "optimization_runtime_speed_scale", ui_defaults.DEFAULT_OPTIMIZATION_RUNTIME_SPEED_SCALE)),
+            ui_defaults.OPTIMIZATION_RUNTIME_SPEED_SCALE_MIN,
+            ui_defaults.OPTIMIZATION_RUNTIME_SPEED_SCALE_MAX,
+        ))
+        eval_duration = float(getattr(self, "optimization_eval_duration_s", ui_defaults.DEFAULT_OPTIMIZATION_EVAL_DURATION_S)) / speed_scale
         deadline = time.perf_counter() + eval_duration
         warmup_deadline = time.perf_counter() + min(0.35, 0.3 * eval_duration)
 
@@ -767,7 +805,7 @@ class UIOptimizationMixin:
             if now >= warmup_deadline:
                 force_errors.append(abs(target - measured))
                 peak_forces.append(abs(peak))
-            time.sleep(0.05)
+            time.sleep(max(0.005, 0.05 / speed_scale))
 
         if not force_errors:
             return -1e6, {"mean_abs_error": float("inf"), "mean_peak_force": 0.0}
@@ -1204,18 +1242,33 @@ class UIOptimizationMixin:
                 self.state.topology_dist_weight = float(baseline["topology_dist_weight"])
                 self.state.topology_balance_gain = float(baseline["topology_balance_gain"])
                 self.state.topology_cross_coupling = float(baseline["topology_cross_coupling"])
+                self.state.optimization_speed_scale = float(ui_defaults.DEFAULT_OPTIMIZATION_RUNTIME_SPEED_SCALE)
                 self.state.optimization_running = False
                 self.state.optimization_stop_requested = False
 
             self._request_worker_reset()
 
     def _start_optimization(self, sender=None, app_data=None, user_data=None):
+        if bool(getattr(self, "optimization_run_headless", False)):
+            self.optimization_current_run_params = {}
+            if dpg.does_item_exist("ui_opt_current_run_params"):
+                dpg.set_value("ui_opt_current_run_params", "headless mode selected; run parameters are tracked in external run artifacts")
+            self._launch_headless_optimization_all_robots(sender=sender, app_data=app_data, user_data=user_data)
+            return
+
         if self.optimization_worker_thread is not None and self.optimization_worker_thread.is_alive():
             return
 
         with self.state.lock:
             if bool(getattr(self.state, "optimization_running", False)):
                 return
+            self.state.optimization_speed_scale = float(np.clip(
+                float(getattr(self, "optimization_runtime_speed_scale", ui_defaults.DEFAULT_OPTIMIZATION_RUNTIME_SPEED_SCALE)),
+                ui_defaults.OPTIMIZATION_RUNTIME_SPEED_SCALE_MIN,
+                ui_defaults.OPTIMIZATION_RUNTIME_SPEED_SCALE_MAX,
+            ))
+
+        self._capture_optimization_current_run_params(headless=False)
 
         self.optimization_worker_thread = threading.Thread(
             target=self._run_optimization_worker,
@@ -1228,6 +1281,7 @@ class UIOptimizationMixin:
         with self.state.lock:
             self.state.optimization_stop_requested = True
             self.state.optimization_status = "stop requested"
+            self.state.optimization_speed_scale = float(ui_defaults.DEFAULT_OPTIMIZATION_RUNTIME_SPEED_SCALE)
 
     def _reset_optimization_profile_defaults(self, sender=None, app_data=None, user_data=None):
         self.optimization_sensor_groups_text = ""
@@ -1290,6 +1344,9 @@ class UIOptimizationMixin:
         self.optimization_topology_cross_min = float(ui_defaults.DEFAULT_OPTIMIZATION_TOPOLOGY_CROSS_MIN)
         self.optimization_topology_cross_max = float(ui_defaults.DEFAULT_OPTIMIZATION_TOPOLOGY_CROSS_MAX)
         self.optimization_result_name = ""
+        self.optimization_run_headless = False
+        self.optimization_runtime_speed_scale = float(ui_defaults.DEFAULT_OPTIMIZATION_RUNTIME_SPEED_SCALE)
+        self.optimization_current_run_params = {}
 
         self._save_optimization_preferences()
         if hasattr(self, "_sync_ui_from_state"):
@@ -1351,6 +1408,8 @@ class UIOptimizationMixin:
             "optimization_topology_cross_min": float(getattr(self, "optimization_topology_cross_min", ui_defaults.DEFAULT_OPTIMIZATION_TOPOLOGY_CROSS_MIN)),
             "optimization_topology_cross_max": float(getattr(self, "optimization_topology_cross_max", ui_defaults.DEFAULT_OPTIMIZATION_TOPOLOGY_CROSS_MAX)),
             "optimization_result_name": str(getattr(self, "optimization_result_name", "") or ""),
+            "optimization_run_headless": bool(getattr(self, "optimization_run_headless", False)),
+            "optimization_runtime_speed_scale": float(getattr(self, "optimization_runtime_speed_scale", ui_defaults.DEFAULT_OPTIMIZATION_RUNTIME_SPEED_SCALE)),
         }
         with self.state.lock:
             payload["active_profile"] = str(getattr(self.state, "active_profile", ui_defaults.DEFAULT_CONTROLLER_CONFIG_FILENAME) or ui_defaults.DEFAULT_CONTROLLER_CONFIG_FILENAME)

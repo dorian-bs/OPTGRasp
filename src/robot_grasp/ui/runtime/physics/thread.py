@@ -248,6 +248,14 @@ class PhysicsThread(
         with self._controller_data_lock:
             return float(self._controller_latest_cmd), dict(self._controller_latest_cfg)
 
+    def _optimization_speed_scale(self):
+        with self.state.lock:
+            running = bool(getattr(self.state, "optimization_running", False))
+            raw_scale = float(getattr(self.state, "optimization_speed_scale", ui_defaults.DEFAULT_OPTIMIZATION_RUNTIME_SPEED_SCALE))
+        if not running:
+            return 1.0
+        return float(np.clip(raw_scale, ui_defaults.OPTIMIZATION_RUNTIME_SPEED_SCALE_MIN, ui_defaults.OPTIMIZATION_RUNTIME_SPEED_SCALE_MAX))
+
     def _controller_loop(self):
         next_deadline = time.perf_counter()
         while True:
@@ -270,6 +278,7 @@ class PhysicsThread(
                 self._controller_latest_cfg = dict(control_cfg)
 
             rate_hz = float(max(1e-3, float(getattr(self, "controller_rate_hz", ui_defaults.DEFAULT_CONTROLLER_SAMPLING_RATE_HZ))))
+            rate_hz *= self._optimization_speed_scale()
             period_s = 1.0 / rate_hz
             next_deadline += period_s
             sleep_s = next_deadline - time.perf_counter()
@@ -388,4 +397,4 @@ class PhysicsThread(
             if self._maybe_pause_after_scenario(target=target, smart_force=smart_force, peak_force=peak_force):
                 continue
 
-            time.sleep(0.005)
+            time.sleep(max(0.001, 0.005 / self._optimization_speed_scale()))
