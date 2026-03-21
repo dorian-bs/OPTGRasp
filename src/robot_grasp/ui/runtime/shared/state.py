@@ -59,6 +59,9 @@ class SharedState:
         self.sensor_noise_quantization_scale = float(ui_defaults.SENSOR_NOISE_COMPONENT_DEFAULT_SCALE.get("quantization", 0.0))
         self.sensor_noise_impulse_scale = float(ui_defaults.SENSOR_NOISE_COMPONENT_DEFAULT_SCALE.get("impulse", 0.0))
         self.object_noise_scale = ui_defaults.DEFAULT_OBJECT_NOISE_SCALE
+        self.grasped_object_material_preset = str(
+            getattr(ui_defaults, "DEFAULT_OBJECT_MATERIAL_PRESET", "balanced")
+        )
 
         # Controller IO
         self.save_name = ui_defaults.DEFAULT_CONTROLLER_CONFIG_NAME
@@ -493,6 +496,12 @@ class SharedState:
             self.object_noise_scale = float(
                 max(ui_defaults.OBJECT_NOISE_SCALE_MIN, min(ui_defaults.OBJECT_NOISE_SCALE_MAX, raw_object_noise_scale))
             )
+            self.grasped_object_material_preset = ui_defaults.canonical_object_material_preset(
+                data.get(
+                    "grasped_object_material_preset",
+                    getattr(ui_defaults, "DEFAULT_OBJECT_MATERIAL_PRESET", "balanced"),
+                )
+            )
 
             # New multi-component noise config.
             raw_components = data.get("sensor_noise_components", None)
@@ -582,6 +591,15 @@ class SharedState:
                 "sensor_noise_type": str(getattr(self, "sensor_noise_type", ui_defaults.DEFAULT_SENSOR_NOISE_TYPE) or ui_defaults.DEFAULT_SENSOR_NOISE_TYPE),
                 "sensor_noise_scale": float(getattr(self, "sensor_noise_scale", ui_defaults.DEFAULT_SENSOR_NOISE_SCALE)),
                 "object_noise_scale": float(getattr(self, "object_noise_scale", ui_defaults.DEFAULT_OBJECT_NOISE_SCALE)),
+                "grasped_object_material_preset": str(
+                    ui_defaults.canonical_object_material_preset(
+                        getattr(
+                            self,
+                            "grasped_object_material_preset",
+                            getattr(ui_defaults, "DEFAULT_OBJECT_MATERIAL_PRESET", "balanced"),
+                        )
+                    )
+                ),
                 "sensor_noise_components": {
                     str(key): {
                         "enabled": bool(getattr(self, f"sensor_noise_{key}_enabled", ui_defaults.SENSOR_NOISE_COMPONENT_DEFAULT_ENABLED.get(key, False))),

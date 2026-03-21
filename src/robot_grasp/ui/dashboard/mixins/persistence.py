@@ -50,6 +50,15 @@ class UIPersistenceMixin:
                             for key in ui_defaults.SENSOR_NOISE_COMPONENT_KEYS
                         },
                         "object_noise_scale": float(getattr(self.state, "object_noise_scale", ui_defaults.DEFAULT_OBJECT_NOISE_SCALE)),
+                        "grasped_object_material_preset": str(
+                            ui_defaults.canonical_object_material_preset(
+                                getattr(
+                                    self.state,
+                                    "grasped_object_material_preset",
+                                    getattr(ui_defaults, "DEFAULT_OBJECT_MATERIAL_PRESET", "balanced"),
+                                )
+                            )
+                        ),
                     },
                     "scenario": {
                         "scenario_id": str(getattr(self.state, "scenario_id", ui_defaults.DEFAULT_SCENARIO_ID) or ui_defaults.DEFAULT_SCENARIO_ID),
@@ -178,6 +187,12 @@ class UIPersistenceMixin:
                 setattr(self.state, f"sensor_noise_{key}_enabled", bool(component_state.get(key, {}).get("enabled", False)))
                 setattr(self.state, f"sensor_noise_{key}_scale", float(component_state.get(key, {}).get("scale", 0.0)))
             self.state.object_noise_scale = object_noise_scale
+            self.state.grasped_object_material_preset = ui_defaults.canonical_object_material_preset(
+                xml_piece.get(
+                    "grasped_object_material_preset",
+                    getattr(ui_defaults, "DEFAULT_OBJECT_MATERIAL_PRESET", "balanced"),
+                )
+            )
 
         scenario_id = str(scenario_piece.get("scenario_id", "") or "")
         if scenario_id:

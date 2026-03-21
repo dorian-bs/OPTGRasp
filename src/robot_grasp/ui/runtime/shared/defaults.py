@@ -57,6 +57,61 @@ DEFAULT_OBJECT_NOISE_SCALE = 0.0
 OBJECT_NOISE_SCALE_MIN = 0.0
 OBJECT_NOISE_SCALE_MAX = 1.0
 
+# Grasped-object material presets (Setup panel).
+OBJECT_MATERIAL_PRESET_BALANCED = "balanced"
+OBJECT_MATERIAL_PRESET_GRIPPY_SOFT = "grippy_soft"
+OBJECT_MATERIAL_PRESET_SLIPPERY_HARD = "slippery_hard"
+OBJECT_MATERIAL_PRESET_HUMAN_TOUCH = "human_touch"
+OBJECT_MATERIAL_PRESET_OPTIONS = (
+    OBJECT_MATERIAL_PRESET_BALANCED,
+    OBJECT_MATERIAL_PRESET_GRIPPY_SOFT,
+    OBJECT_MATERIAL_PRESET_SLIPPERY_HARD,
+    OBJECT_MATERIAL_PRESET_HUMAN_TOUCH,
+)
+DEFAULT_OBJECT_MATERIAL_PRESET = OBJECT_MATERIAL_PRESET_BALANCED
+OBJECT_MATERIAL_PRESET_PARAMS = {
+    OBJECT_MATERIAL_PRESET_BALANCED: {
+        "friction": "0.10 0.05 0.001",
+        "solref": "0.025 1",
+        "solimp": "0.93 0.97 0.0015 0.5 2",
+    },
+    OBJECT_MATERIAL_PRESET_GRIPPY_SOFT: {
+        "friction": "0.55 0.08 0.003",
+        "solref": "0.040 0.95",
+        "solimp": "0.90 0.96 0.0020 0.5 2",
+    },
+    OBJECT_MATERIAL_PRESET_SLIPPERY_HARD: {
+        "friction": "0.04 0.01 0.0002",
+        "solref": "0.012 1.20",
+        "solimp": "0.95 0.99 0.0010 0.5 2",
+    },
+    OBJECT_MATERIAL_PRESET_HUMAN_TOUCH: {
+        "friction": "0.28 0.06 0.002",
+        "solref": "0.030 1.00",
+        "solimp": "0.92 0.98 0.0015 0.5 2",
+    },
+}
+
+
+def canonical_object_material_preset(preset_name):
+    raw = str(preset_name or "").strip().lower()
+    if raw in {"", "default", "base", "balanced"}:
+        return DEFAULT_OBJECT_MATERIAL_PRESET
+    if raw in {"grippy", "soft_grippy", "grippy_soft"}:
+        return OBJECT_MATERIAL_PRESET_GRIPPY_SOFT
+    if raw in {"slippery", "hard_slippery", "slippery_hard"}:
+        return OBJECT_MATERIAL_PRESET_SLIPPERY_HARD
+    if raw in {"human", "human_touch", "skin_like"}:
+        return OBJECT_MATERIAL_PRESET_HUMAN_TOUCH
+    if raw in set(OBJECT_MATERIAL_PRESET_OPTIONS):
+        return raw
+    return DEFAULT_OBJECT_MATERIAL_PRESET
+
+
+def object_material_preset_params(preset_name):
+    canonical = canonical_object_material_preset(preset_name)
+    return dict(OBJECT_MATERIAL_PRESET_PARAMS.get(canonical, OBJECT_MATERIAL_PRESET_PARAMS[DEFAULT_OBJECT_MATERIAL_PRESET]))
+
 # Controller/profile naming
 DEFAULT_CONTROLLER_CONFIG_NAME = "default_config"
 DEFAULT_CONTROLLER_CONFIG_FILENAME = f"{DEFAULT_CONTROLLER_CONFIG_NAME}.json"
@@ -371,6 +426,8 @@ RUNTIME_DEFAULTS = {
     "sensor_noise_component_descriptions": SENSOR_NOISE_COMPONENT_DESCRIPTIONS,
     "object_noise_scale": DEFAULT_OBJECT_NOISE_SCALE,
     "object_noise_scale_bounds": (OBJECT_NOISE_SCALE_MIN, OBJECT_NOISE_SCALE_MAX),
+    "object_material_preset": DEFAULT_OBJECT_MATERIAL_PRESET,
+    "object_material_preset_options": OBJECT_MATERIAL_PRESET_OPTIONS,
     "controller_config_name": DEFAULT_CONTROLLER_CONFIG_NAME,
     "controller_config_filename": DEFAULT_CONTROLLER_CONFIG_FILENAME,
     "setup_recipe_name": DEFAULT_SETUP_RECIPE_NAME,

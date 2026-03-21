@@ -193,10 +193,19 @@ class PhysicsThreadEnvMixin:
             self.state.debug_info = {}
 
     def _create_env_instance(self, has_include, active_config, xml_path, sensor_saturation_limits_enabled=ui_defaults.DEFAULT_SENSOR_SATURATION_LIMITS_ENABLED):
+        with self.state.lock:
+            object_material_preset = str(
+                getattr(
+                    self.state,
+                    "grasped_object_material_preset",
+                    getattr(ui_defaults, "DEFAULT_OBJECT_MATERIAL_PRESET", "balanced"),
+                )
+            )
         xml_string = build_active_xml(
             xml_path,
             self.active_sensor_names,
             sensor_config=active_config,
+            object_material_preset=object_material_preset,
         )
         if has_include:
             self.env = PinchTaskEnv(

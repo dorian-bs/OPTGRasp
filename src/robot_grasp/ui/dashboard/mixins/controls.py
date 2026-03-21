@@ -111,6 +111,9 @@ class UIControlsMixin:
                 ui_defaults.DEFAULT_OBJECT_NOISE_SCALE,
             )
 
+        if field == "grasped_object_material_preset":
+            return ui_defaults.canonical_object_material_preset(app_data)
+
         if field == "mpc_lf":
             return self._clamp_float(app_data, ui_defaults.MPC_LF_MIN, ui_defaults.MPC_LF_MAX, ui_defaults.DEFAULT_MPC_LF)
 
@@ -165,7 +168,7 @@ class UIControlsMixin:
             self._handle_xml_file_change(str(app_data))
         elif field == "scenario_id":
             self._trigger_reset()
-        elif field in {"gravity_scale", "sensor_sign_mode"}:
+        elif field in {"gravity_scale", "sensor_sign_mode", "grasped_object_material_preset"}:
             self._request_full_env_reset(preserve_camera=True)
         elif field == "plot_show_legends":
             self._sync_plot_legend_visibility()
@@ -174,7 +177,7 @@ class UIControlsMixin:
             with self.state.lock:
                 xml_rel = str(getattr(self.state, "xml_file", "") or "")
             self._sync_sensor_config_controls(xml_rel_path=xml_rel, reset_values=False)
-        elif field in {"sensor_noise_type", "sensor_noise_scale", "object_noise_scale"} or field.startswith("sensor_noise_"):
+        elif field in {"sensor_noise_type", "sensor_noise_scale", "object_noise_scale", "grasped_object_material_preset"} or field.startswith("sensor_noise_"):
             self.state.save_sensor_preferences()
 
         if field in {"control_mode", "controller_type", "force_command_mode"}:
@@ -1420,6 +1423,15 @@ class UIControlsMixin:
                 "ui_noise_quantization_scale": float(getattr(self.state, "sensor_noise_quantization_scale", 0.0)),
                 "ui_noise_impulse_scale": float(getattr(self.state, "sensor_noise_impulse_scale", 0.0)),
                 "ui_object_noise_scale": float(getattr(self.state, "object_noise_scale", ui_defaults.DEFAULT_OBJECT_NOISE_SCALE)),
+                "ui_grasped_object_material_preset": str(
+                    ui_defaults.canonical_object_material_preset(
+                        getattr(
+                            self.state,
+                            "grasped_object_material_preset",
+                            getattr(ui_defaults, "DEFAULT_OBJECT_MATERIAL_PRESET", "balanced"),
+                        )
+                    )
+                ),
                 "ui_setup_recipe_name": self.state.setup_recipe_name,
                 "ui_plot_auto_pad_ratio": float(getattr(self.state, "plot_auto_pad_ratio", ui_defaults.DEFAULT_PLOT_AUTO_PAD_RATIO)),
                 "ui_save_name": str(getattr(self.state, "save_name", "") or ""),

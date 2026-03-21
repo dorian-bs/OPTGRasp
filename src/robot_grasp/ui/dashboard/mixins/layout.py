@@ -386,6 +386,22 @@ class UILayoutMixin:
                                         callback=self._reset_object_noise_settings,
                                         width=compact_action_btn_w,
                                     )
+                                    with dpg.tree_node(label="Grasped Object Material", default_open=False, tag="ui_grasped_object_material_rollup"):
+                                        dpg.add_combo(
+                                            list(getattr(ui_defaults, "OBJECT_MATERIAL_PRESET_OPTIONS", ("balanced",))),
+                                            default_value=str(
+                                                getattr(
+                                                    self.state,
+                                                    "grasped_object_material_preset",
+                                                    getattr(ui_defaults, "DEFAULT_OBJECT_MATERIAL_PRESET", "balanced"),
+                                                )
+                                            ),
+                                            label="Preset",
+                                            callback=self._set_var,
+                                            user_data="grasped_object_material_preset",
+                                            width=compact_combo_w,
+                                            tag="ui_grasped_object_material_preset",
+                                        )
                                     dpg.add_checkbox(
                                         label="Full History",
                                         default_value=bool(getattr(self.state, "plot_full_history", ui_defaults.DEFAULT_PLOT_FULL_HISTORY)),
