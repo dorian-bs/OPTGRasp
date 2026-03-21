@@ -423,6 +423,11 @@ class UILayoutMixin:
                                             width=compact_slider_w,
                                             tag="ui_controller_input_filter_alpha",
                                         )
+                                    dpg.add_button(
+                                        label="Reset",
+                                        callback=self._reset_controller_configuration_defaults,
+                                        width=compact_action_btn_w,
+                                    )
 
                                 with dpg.collapsing_header(label="Manual Commands", default_open=True):
                                     dpg.add_slider_float(

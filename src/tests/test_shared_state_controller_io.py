@@ -30,6 +30,10 @@ class TestSharedStateControllerIO(unittest.TestCase):
                 state.controller_input_filter_enabled = False
                 state.controller_input_filter_alpha = 0.73
                 state.controller_sampling_rate_hz = 120.0
+                state.pid_controller_input_filter_alpha = 0.2
+                state.mpc_controller_input_filter_alpha = 0.8
+                state.pid_controller_sampling_rate_hz = 75.0
+                state.mpc_controller_sampling_rate_hz = 50.0
                 state.scenario_id = "lift_cycle"
                 state.force_auto_ylim = False
                 state.force_y_min = -2.5
@@ -55,6 +59,10 @@ class TestSharedStateControllerIO(unittest.TestCase):
                 state.controller_input_filter_enabled = True
                 state.controller_input_filter_alpha = 0.2
                 state.controller_sampling_rate_hz = 50.0
+                state.pid_controller_input_filter_alpha = 0.4
+                state.mpc_controller_input_filter_alpha = 0.6
+                state.pid_controller_sampling_rate_hz = 30.0
+                state.mpc_controller_sampling_rate_hz = 40.0
                 state.scenario_id = "manual_hold"
                 state.force_auto_ylim = True
                 state.force_y_min = -1.0
@@ -73,8 +81,12 @@ class TestSharedStateControllerIO(unittest.TestCase):
                 self.assertEqual(state.mpc_horizon, 7)
                 self.assertFalse(state.sensor_saturation_limits_enabled)
                 self.assertFalse(state.controller_input_filter_enabled)
-                self.assertAlmostEqual(state.controller_input_filter_alpha, 0.73)
-                self.assertAlmostEqual(state.controller_sampling_rate_hz, 120.0)
+                self.assertAlmostEqual(state.controller_input_filter_alpha, 0.8)
+                self.assertAlmostEqual(state.controller_sampling_rate_hz, 50.0)
+                self.assertAlmostEqual(state.pid_controller_input_filter_alpha, 0.2)
+                self.assertAlmostEqual(state.mpc_controller_input_filter_alpha, 0.8)
+                self.assertAlmostEqual(state.pid_controller_sampling_rate_hz, 75.0)
+                self.assertAlmostEqual(state.mpc_controller_sampling_rate_hz, 50.0)
                 self.assertEqual(state.scenario_id, "lift_cycle")
                 self.assertFalse(state.force_auto_ylim)
                 self.assertAlmostEqual(state.force_y_min, -2.5)
@@ -93,6 +105,33 @@ class TestSharedStateControllerIO(unittest.TestCase):
                 state = SharedState()
                 state.set_last_used_xml("pincer/pincer_hanging.xml")
                 self.assertEqual(SharedState.get_last_used_xml(), "pincer/pincer_hanging.xml")
+
+    def test_sensor_preferences_persist_controller_type(self):
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            cfg_dir = Path(tmp_dir)
+            with mock.patch.object(shared_state_module, "CONTROLLER_CONFIG_DIR", cfg_dir):
+                state = SharedState()
+                state.controller_type = "PID"
+                state.save_sensor_preferences()
+
+                reloaded = SharedState()
+                self.assertEqual(reloaded.controller_type, "PID")
+
+    def test_sensor_preferences_ignore_invalid_controller_type(self):
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            cfg_dir = Path(tmp_dir)
+            prefs_path = cfg_dir / ".ui_sensor_preferences.json"
+            cfg_dir.mkdir(parents=True, exist_ok=True)
+            payload = {
+                "schema_version": 1,
+                "controller_type": "NOT_A_REAL_CONTROLLER",
+            }
+            with open(prefs_path, "w", encoding="utf-8") as handle:
+                json.dump(payload, handle)
+
+            with mock.patch.object(shared_state_module, "CONTROLLER_CONFIG_DIR", cfg_dir):
+                state = SharedState()
+                self.assertEqual(state.controller_type, shared_state_module.ui_defaults.DEFAULT_CONTROLLER_TYPE)
 
     def test_legacy_profile_missing_mpc_ld_uses_stable_default(self):
         with tempfile.TemporaryDirectory() as tmp_dir:

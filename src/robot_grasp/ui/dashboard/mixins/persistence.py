@@ -349,6 +349,10 @@ class UIPersistenceMixin:
                 return int(fallback)
 
         with self.state.lock:
+            controller_type = str(getattr(self.state, "controller_type", ui_defaults.DEFAULT_CONTROLLER_TYPE) or ui_defaults.DEFAULT_CONTROLLER_TYPE)
+            if controller_type not in ui_defaults.CONTROLLER_TYPES:
+                controller_type = ui_defaults.DEFAULT_CONTROLLER_TYPE
+
             pid_kp_default = _snapshot_float("pid_kp", ui_defaults.DEFAULT_PID_KP)
             pid_ki_default = _snapshot_float("pid_ki", ui_defaults.DEFAULT_PID_KI)
             pid_kd_default = _snapshot_float("pid_kd", ui_defaults.DEFAULT_PID_KD)
@@ -358,20 +362,16 @@ class UIPersistenceMixin:
             mpc_ld_default = _snapshot_float("mpc_ld", ui_defaults.DEFAULT_MPC_LD)
             mpc_horizon_default = _snapshot_int("mpc_horizon", ui_defaults.DEFAULT_MPC_HORIZON)
 
-            self.state.pid_kp = float(np.clip(pid_kp_default, float(getattr(self.state, "pid_kp_min", 0.0)), float(getattr(self.state, "pid_kp_max", 0.5))))
-            self.state.pid_ki = float(np.clip(pid_ki_default, float(getattr(self.state, "pid_ki_min", 0.0)), float(getattr(self.state, "pid_ki_max", 0.2))))
-            self.state.pid_kd = float(np.clip(pid_kd_default, float(getattr(self.state, "pid_kd_min", 0.0)), float(getattr(self.state, "pid_kd_max", 0.1))))
-            self.state.mpc_q = float(np.clip(mpc_q_default, ui_defaults.MPC_Q_MIN, ui_defaults.MPC_Q_MAX))
-            self.state.mpc_r = float(np.clip(mpc_r_default, ui_defaults.MPC_R_MIN, ui_defaults.MPC_R_MAX))
-            self.state.mpc_lf = float(np.clip(mpc_lf_default, ui_defaults.MPC_LF_MIN, ui_defaults.MPC_LF_MAX))
-            self.state.mpc_ld = float(np.clip(mpc_ld_default, ui_defaults.MPC_LD_MIN, ui_defaults.MPC_LD_MAX))
-            self.state.mpc_horizon = int(np.clip(mpc_horizon_default, ui_defaults.MPC_HORIZON_MIN, ui_defaults.MPC_HORIZON_MAX))
-
-            startup_controller_type = ""
-            if isinstance(snapshot, dict):
-                startup_controller_type = str(snapshot.get("controller_type", "") or "")
-            if startup_controller_type in ui_defaults.CONTROLLER_TYPES:
-                self.state.controller_type = startup_controller_type
+            if controller_type == "PID":
+                self.state.pid_kp = float(np.clip(pid_kp_default, float(getattr(self.state, "pid_kp_min", 0.0)), float(getattr(self.state, "pid_kp_max", 0.5))))
+                self.state.pid_ki = float(np.clip(pid_ki_default, float(getattr(self.state, "pid_ki_min", 0.0)), float(getattr(self.state, "pid_ki_max", 0.2))))
+                self.state.pid_kd = float(np.clip(pid_kd_default, float(getattr(self.state, "pid_kd_min", 0.0)), float(getattr(self.state, "pid_kd_max", 0.1))))
+            elif controller_type == "MPC":
+                self.state.mpc_q = float(np.clip(mpc_q_default, ui_defaults.MPC_Q_MIN, ui_defaults.MPC_Q_MAX))
+                self.state.mpc_r = float(np.clip(mpc_r_default, ui_defaults.MPC_R_MIN, ui_defaults.MPC_R_MAX))
+                self.state.mpc_lf = float(np.clip(mpc_lf_default, ui_defaults.MPC_LF_MIN, ui_defaults.MPC_LF_MAX))
+                self.state.mpc_ld = float(np.clip(mpc_ld_default, ui_defaults.MPC_LD_MIN, ui_defaults.MPC_LD_MAX))
+                self.state.mpc_horizon = int(np.clip(mpc_horizon_default, ui_defaults.MPC_HORIZON_MIN, ui_defaults.MPC_HORIZON_MAX))
 
         self._sync_ui_from_state()
         self._request_sim_reset(preserve_camera=True)
@@ -380,7 +380,20 @@ class UIPersistenceMixin:
         if app_data:
             with self.state.lock:
                 prev_gravity = float(getattr(self.state, "gravity_scale", ui_defaults.DEFAULT_GRAVITY_SCALE))
+                prev_controller_type = str(getattr(self.state, "controller_type", ui_defaults.DEFAULT_CONTROLLER_TYPE) or ui_defaults.DEFAULT_CONTROLLER_TYPE)
+            normalized_name = self.state._normalize_controller_config_name(app_data)
             self.state.load_controller(app_data)
+            if normalized_name == ui_defaults.DEFAULT_CONTROLLER_CONFIG_FILENAME:
+                with self.state.lock:
+                    if prev_controller_type in ui_defaults.CONTROLLER_TYPES:
+                        self.state.controller_type = prev_controller_type
+                    active_type = str(getattr(self.state, "controller_type", ui_defaults.DEFAULT_CONTROLLER_TYPE) or ui_defaults.DEFAULT_CONTROLLER_TYPE)
+                    if active_type == "MPC":
+                        self.state.controller_input_filter_alpha = float(getattr(self.state, "mpc_controller_input_filter_alpha", ui_defaults.DEFAULT_MPC_CONTROLLER_INPUT_FILTER_ALPHA))
+                        self.state.controller_sampling_rate_hz = float(getattr(self.state, "mpc_controller_sampling_rate_hz", ui_defaults.DEFAULT_MPC_CONTROLLER_SAMPLING_RATE_HZ))
+                    else:
+                        self.state.controller_input_filter_alpha = float(getattr(self.state, "pid_controller_input_filter_alpha", ui_defaults.DEFAULT_PID_CONTROLLER_INPUT_FILTER_ALPHA))
+                        self.state.controller_sampling_rate_hz = float(getattr(self.state, "pid_controller_sampling_rate_hz", ui_defaults.DEFAULT_PID_CONTROLLER_SAMPLING_RATE_HZ))
             self.state.save_plot_preferences()
             self.state.save_sensor_preferences()
             self._ensure_editable_save_name()

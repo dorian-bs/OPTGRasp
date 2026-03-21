@@ -70,8 +70,16 @@ class SharedState:
         self.sensor_sign_mode = ui_defaults.DEFAULT_SENSOR_SIGN_MODE
         self.sensor_sync_all_tips = ui_defaults.DEFAULT_SENSOR_SYNC_ALL_TIPS
         self.controller_input_filter_enabled = ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ENABLED
-        self.controller_input_filter_alpha = ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ALPHA
-        self.controller_sampling_rate_hz = ui_defaults.DEFAULT_CONTROLLER_SAMPLING_RATE_HZ
+        self.pid_controller_input_filter_alpha = ui_defaults.DEFAULT_PID_CONTROLLER_INPUT_FILTER_ALPHA
+        self.mpc_controller_input_filter_alpha = ui_defaults.DEFAULT_MPC_CONTROLLER_INPUT_FILTER_ALPHA
+        self.pid_controller_sampling_rate_hz = ui_defaults.DEFAULT_PID_CONTROLLER_SAMPLING_RATE_HZ
+        self.mpc_controller_sampling_rate_hz = ui_defaults.DEFAULT_MPC_CONTROLLER_SAMPLING_RATE_HZ
+        if str(self.controller_type) == "MPC":
+            self.controller_input_filter_alpha = float(self.mpc_controller_input_filter_alpha)
+            self.controller_sampling_rate_hz = float(self.mpc_controller_sampling_rate_hz)
+        else:
+            self.controller_input_filter_alpha = float(self.pid_controller_input_filter_alpha)
+            self.controller_sampling_rate_hz = float(self.pid_controller_sampling_rate_hz)
 
         # PID
         self.pid_kp = ui_defaults.DEFAULT_PID_KP
@@ -422,15 +430,55 @@ class SharedState:
             self.sensor_model_overrides = parsed_overrides
             if "sensor_sync_all_tips" in data:
                 self.sensor_sync_all_tips = bool(data.get("sensor_sync_all_tips", ui_defaults.DEFAULT_SENSOR_SYNC_ALL_TIPS))
+            raw_controller_type = str(data.get("controller_type", getattr(self, "controller_type", ui_defaults.DEFAULT_CONTROLLER_TYPE)) or ui_defaults.DEFAULT_CONTROLLER_TYPE)
+            if raw_controller_type in ui_defaults.CONTROLLER_TYPES:
+                self.controller_type = raw_controller_type
             self.controller_input_filter_enabled = bool(data.get("controller_input_filter_enabled", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ENABLED))
-            raw_alpha = data.get("controller_input_filter_alpha", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ALPHA)
+            legacy_raw_alpha = data.get("controller_input_filter_alpha", None)
+            raw_pid_alpha = data.get("pid_controller_input_filter_alpha", legacy_raw_alpha if self.controller_type == "PID" else ui_defaults.DEFAULT_PID_CONTROLLER_INPUT_FILTER_ALPHA)
+            raw_mpc_alpha = data.get("mpc_controller_input_filter_alpha", legacy_raw_alpha if self.controller_type == "MPC" else ui_defaults.DEFAULT_MPC_CONTROLLER_INPUT_FILTER_ALPHA)
             try:
-                alpha = float(raw_alpha)
+                self.pid_controller_input_filter_alpha = float(raw_pid_alpha)
             except (TypeError, ValueError):
-                alpha = float(ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ALPHA)
-            self.controller_input_filter_alpha = float(
-                max(ui_defaults.CONTROLLER_INPUT_FILTER_ALPHA_MIN, min(ui_defaults.CONTROLLER_INPUT_FILTER_ALPHA_MAX, alpha))
+                self.pid_controller_input_filter_alpha = float(ui_defaults.DEFAULT_PID_CONTROLLER_INPUT_FILTER_ALPHA)
+            try:
+                self.mpc_controller_input_filter_alpha = float(raw_mpc_alpha)
+            except (TypeError, ValueError):
+                self.mpc_controller_input_filter_alpha = float(ui_defaults.DEFAULT_MPC_CONTROLLER_INPUT_FILTER_ALPHA)
+
+            self.pid_controller_input_filter_alpha = float(
+                max(ui_defaults.CONTROLLER_INPUT_FILTER_ALPHA_MIN, min(ui_defaults.CONTROLLER_INPUT_FILTER_ALPHA_MAX, self.pid_controller_input_filter_alpha))
             )
+            self.mpc_controller_input_filter_alpha = float(
+                max(ui_defaults.CONTROLLER_INPUT_FILTER_ALPHA_MIN, min(ui_defaults.CONTROLLER_INPUT_FILTER_ALPHA_MAX, self.mpc_controller_input_filter_alpha))
+            )
+            if self.controller_type == "MPC":
+                self.controller_input_filter_alpha = float(self.mpc_controller_input_filter_alpha)
+            else:
+                self.controller_input_filter_alpha = float(self.pid_controller_input_filter_alpha)
+
+            legacy_raw_rate = data.get("controller_sampling_rate_hz", None)
+            raw_pid_rate = data.get("pid_controller_sampling_rate_hz", legacy_raw_rate if self.controller_type == "PID" else ui_defaults.DEFAULT_PID_CONTROLLER_SAMPLING_RATE_HZ)
+            raw_mpc_rate = data.get("mpc_controller_sampling_rate_hz", legacy_raw_rate if self.controller_type == "MPC" else ui_defaults.DEFAULT_MPC_CONTROLLER_SAMPLING_RATE_HZ)
+            try:
+                self.pid_controller_sampling_rate_hz = float(raw_pid_rate)
+            except (TypeError, ValueError):
+                self.pid_controller_sampling_rate_hz = float(ui_defaults.DEFAULT_PID_CONTROLLER_SAMPLING_RATE_HZ)
+            try:
+                self.mpc_controller_sampling_rate_hz = float(raw_mpc_rate)
+            except (TypeError, ValueError):
+                self.mpc_controller_sampling_rate_hz = float(ui_defaults.DEFAULT_MPC_CONTROLLER_SAMPLING_RATE_HZ)
+
+            self.pid_controller_sampling_rate_hz = float(
+                max(ui_defaults.CONTROLLER_SAMPLING_RATE_MIN_HZ, min(ui_defaults.CONTROLLER_SAMPLING_RATE_MAX_HZ, self.pid_controller_sampling_rate_hz))
+            )
+            self.mpc_controller_sampling_rate_hz = float(
+                max(ui_defaults.CONTROLLER_SAMPLING_RATE_MIN_HZ, min(ui_defaults.CONTROLLER_SAMPLING_RATE_MAX_HZ, self.mpc_controller_sampling_rate_hz))
+            )
+            if self.controller_type == "MPC":
+                self.controller_sampling_rate_hz = float(self.mpc_controller_sampling_rate_hz)
+            else:
+                self.controller_sampling_rate_hz = float(self.pid_controller_sampling_rate_hz)
 
     def save_sensor_preferences(self):
         """Persist sensor-selector preferences so they survive restarts."""
@@ -442,9 +490,15 @@ class SharedState:
                     for key, value in dict(getattr(self, "sensor_model_overrides", {}) or {}).items()
                     if isinstance(key, str) and isinstance(value, dict)
                 },
+                "controller_type": str(getattr(self, "controller_type", ui_defaults.DEFAULT_CONTROLLER_TYPE) or ui_defaults.DEFAULT_CONTROLLER_TYPE),
                 "sensor_sync_all_tips": bool(getattr(self, "sensor_sync_all_tips", ui_defaults.DEFAULT_SENSOR_SYNC_ALL_TIPS)),
                 "controller_input_filter_enabled": bool(getattr(self, "controller_input_filter_enabled", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ENABLED)),
                 "controller_input_filter_alpha": float(getattr(self, "controller_input_filter_alpha", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ALPHA)),
+                "pid_controller_input_filter_alpha": float(getattr(self, "pid_controller_input_filter_alpha", ui_defaults.DEFAULT_PID_CONTROLLER_INPUT_FILTER_ALPHA)),
+                "mpc_controller_input_filter_alpha": float(getattr(self, "mpc_controller_input_filter_alpha", ui_defaults.DEFAULT_MPC_CONTROLLER_INPUT_FILTER_ALPHA)),
+                "controller_sampling_rate_hz": float(getattr(self, "controller_sampling_rate_hz", ui_defaults.DEFAULT_CONTROLLER_SAMPLING_RATE_HZ)),
+                "pid_controller_sampling_rate_hz": float(getattr(self, "pid_controller_sampling_rate_hz", ui_defaults.DEFAULT_PID_CONTROLLER_SAMPLING_RATE_HZ)),
+                "mpc_controller_sampling_rate_hz": float(getattr(self, "mpc_controller_sampling_rate_hz", ui_defaults.DEFAULT_MPC_CONTROLLER_SAMPLING_RATE_HZ)),
             }
         return self._write_json(self._sensor_preferences_path(), payload)
 
@@ -549,6 +603,10 @@ class SharedState:
                 "controller_input_filter_enabled": bool(getattr(self, "controller_input_filter_enabled", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ENABLED)),
                 "controller_input_filter_alpha": float(getattr(self, "controller_input_filter_alpha", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ALPHA)),
                 "controller_sampling_rate_hz": float(getattr(self, "controller_sampling_rate_hz", ui_defaults.DEFAULT_CONTROLLER_SAMPLING_RATE_HZ)),
+                "pid_controller_input_filter_alpha": float(getattr(self, "pid_controller_input_filter_alpha", ui_defaults.DEFAULT_PID_CONTROLLER_INPUT_FILTER_ALPHA)),
+                "mpc_controller_input_filter_alpha": float(getattr(self, "mpc_controller_input_filter_alpha", ui_defaults.DEFAULT_MPC_CONTROLLER_INPUT_FILTER_ALPHA)),
+                "pid_controller_sampling_rate_hz": float(getattr(self, "pid_controller_sampling_rate_hz", ui_defaults.DEFAULT_PID_CONTROLLER_SAMPLING_RATE_HZ)),
+                "mpc_controller_sampling_rate_hz": float(getattr(self, "mpc_controller_sampling_rate_hz", ui_defaults.DEFAULT_MPC_CONTROLLER_SAMPLING_RATE_HZ)),
                 "topology_prox_weight": self.topology_prox_weight,
                 "topology_dist_weight": self.topology_dist_weight,
                 "topology_balance_gain": self.topology_balance_gain,
@@ -674,6 +732,10 @@ class SharedState:
             self.controller_input_filter_enabled = bool(data.get("controller_input_filter_enabled", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ENABLED))
             self.controller_input_filter_alpha = data.get("controller_input_filter_alpha", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ALPHA)
             self.controller_sampling_rate_hz = data.get("controller_sampling_rate_hz", ui_defaults.DEFAULT_CONTROLLER_SAMPLING_RATE_HZ)
+            self.pid_controller_input_filter_alpha = data.get("pid_controller_input_filter_alpha", ui_defaults.DEFAULT_PID_CONTROLLER_INPUT_FILTER_ALPHA)
+            self.mpc_controller_input_filter_alpha = data.get("mpc_controller_input_filter_alpha", ui_defaults.DEFAULT_MPC_CONTROLLER_INPUT_FILTER_ALPHA)
+            self.pid_controller_sampling_rate_hz = data.get("pid_controller_sampling_rate_hz", ui_defaults.DEFAULT_PID_CONTROLLER_SAMPLING_RATE_HZ)
+            self.mpc_controller_sampling_rate_hz = data.get("mpc_controller_sampling_rate_hz", ui_defaults.DEFAULT_MPC_CONTROLLER_SAMPLING_RATE_HZ)
             self.topology_prox_weight = data.get("topology_prox_weight", ui_defaults.DEFAULT_TOPOLOGY_PROX_WEIGHT)
             self.topology_dist_weight = data.get("topology_dist_weight", ui_defaults.DEFAULT_TOPOLOGY_DIST_WEIGHT)
             self.topology_balance_gain = data.get("topology_balance_gain", ui_defaults.DEFAULT_TOPOLOGY_BALANCE_GAIN)
@@ -759,6 +821,22 @@ class SharedState:
                 ui_defaults.CONTROLLER_INPUT_FILTER_ALPHA_MIN,
                 min(ui_defaults.CONTROLLER_INPUT_FILTER_ALPHA_MAX, self.controller_input_filter_alpha),
             )
+            try:
+                self.pid_controller_input_filter_alpha = float(self.pid_controller_input_filter_alpha)
+            except (TypeError, ValueError):
+                self.pid_controller_input_filter_alpha = ui_defaults.DEFAULT_PID_CONTROLLER_INPUT_FILTER_ALPHA
+            self.pid_controller_input_filter_alpha = max(
+                ui_defaults.CONTROLLER_INPUT_FILTER_ALPHA_MIN,
+                min(ui_defaults.CONTROLLER_INPUT_FILTER_ALPHA_MAX, self.pid_controller_input_filter_alpha),
+            )
+            try:
+                self.mpc_controller_input_filter_alpha = float(self.mpc_controller_input_filter_alpha)
+            except (TypeError, ValueError):
+                self.mpc_controller_input_filter_alpha = ui_defaults.DEFAULT_MPC_CONTROLLER_INPUT_FILTER_ALPHA
+            self.mpc_controller_input_filter_alpha = max(
+                ui_defaults.CONTROLLER_INPUT_FILTER_ALPHA_MIN,
+                min(ui_defaults.CONTROLLER_INPUT_FILTER_ALPHA_MAX, self.mpc_controller_input_filter_alpha),
+            )
             self.controller_input_filter_enabled = bool(self.controller_input_filter_enabled)
 
             try:
@@ -769,6 +847,29 @@ class SharedState:
                 ui_defaults.CONTROLLER_SAMPLING_RATE_MIN_HZ,
                 min(ui_defaults.CONTROLLER_SAMPLING_RATE_MAX_HZ, self.controller_sampling_rate_hz),
             )
+            try:
+                self.pid_controller_sampling_rate_hz = float(self.pid_controller_sampling_rate_hz)
+            except (TypeError, ValueError):
+                self.pid_controller_sampling_rate_hz = ui_defaults.DEFAULT_PID_CONTROLLER_SAMPLING_RATE_HZ
+            self.pid_controller_sampling_rate_hz = max(
+                ui_defaults.CONTROLLER_SAMPLING_RATE_MIN_HZ,
+                min(ui_defaults.CONTROLLER_SAMPLING_RATE_MAX_HZ, self.pid_controller_sampling_rate_hz),
+            )
+            try:
+                self.mpc_controller_sampling_rate_hz = float(self.mpc_controller_sampling_rate_hz)
+            except (TypeError, ValueError):
+                self.mpc_controller_sampling_rate_hz = ui_defaults.DEFAULT_MPC_CONTROLLER_SAMPLING_RATE_HZ
+            self.mpc_controller_sampling_rate_hz = max(
+                ui_defaults.CONTROLLER_SAMPLING_RATE_MIN_HZ,
+                min(ui_defaults.CONTROLLER_SAMPLING_RATE_MAX_HZ, self.mpc_controller_sampling_rate_hz),
+            )
+
+            if str(self.controller_type) == "MPC":
+                self.controller_input_filter_alpha = float(self.mpc_controller_input_filter_alpha)
+                self.controller_sampling_rate_hz = float(self.mpc_controller_sampling_rate_hz)
+            else:
+                self.controller_input_filter_alpha = float(self.pid_controller_input_filter_alpha)
+                self.controller_sampling_rate_hz = float(self.pid_controller_sampling_rate_hz)
 
             if str(self.plot_layout_preset) not in ui_defaults.PLOT_LAYOUT_PRESETS:
                 self.plot_layout_preset = ui_defaults.DEFAULT_PLOT_LAYOUT_PRESET

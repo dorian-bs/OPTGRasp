@@ -24,7 +24,13 @@
       "tip_contact_profile": "soft_biomimetic"
     }
   },
+  "controller_type": "MPC",
   "sensor_sync_all_tips": true,
   "controller_input_filter_enabled": false,
-  "controller_input_filter_alpha": 1.0
+  "controller_input_filter_alpha": 0.8,
+  "pid_controller_input_filter_alpha": 0.2,
+  "mpc_controller_input_filter_alpha": 0.8,
+  "controller_sampling_rate_hz": 114.5,
+  "pid_controller_sampling_rate_hz": 75.0,
+  "mpc_controller_sampling_rate_hz": 114.5
 }

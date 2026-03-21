@@ -112,7 +112,7 @@ class UIControlsMixin:
                 app_data,
                 ui_defaults.CONTROLLER_INPUT_FILTER_ALPHA_MIN,
                 ui_defaults.CONTROLLER_INPUT_FILTER_ALPHA_MAX,
-                ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ALPHA,
+                getattr(self.state, "controller_input_filter_alpha", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ALPHA),
             )
 
         if field == "controller_sampling_rate_hz":
@@ -120,7 +120,7 @@ class UIControlsMixin:
                 app_data,
                 ui_defaults.CONTROLLER_SAMPLING_RATE_MIN_HZ,
                 ui_defaults.CONTROLLER_SAMPLING_RATE_MAX_HZ,
-                ui_defaults.DEFAULT_CONTROLLER_SAMPLING_RATE_HZ,
+                getattr(self.state, "controller_sampling_rate_hz", ui_defaults.DEFAULT_CONTROLLER_SAMPLING_RATE_HZ),
             )
 
         return app_data
@@ -146,6 +146,28 @@ class UIControlsMixin:
 
         if field in {"control_mode", "controller_type", "force_command_mode"}:
             self._sync_controller_ui_visibility()
+        if field == "controller_type":
+            with self.state.lock:
+                controller_type = str(getattr(self.state, "controller_type", ui_defaults.DEFAULT_CONTROLLER_TYPE) or ui_defaults.DEFAULT_CONTROLLER_TYPE)
+                if controller_type == "MPC":
+                    self.state.controller_input_filter_alpha = float(getattr(self.state, "mpc_controller_input_filter_alpha", ui_defaults.DEFAULT_MPC_CONTROLLER_INPUT_FILTER_ALPHA))
+                    self.state.controller_sampling_rate_hz = float(getattr(self.state, "mpc_controller_sampling_rate_hz", ui_defaults.DEFAULT_MPC_CONTROLLER_SAMPLING_RATE_HZ))
+                else:
+                    self.state.controller_input_filter_alpha = float(getattr(self.state, "pid_controller_input_filter_alpha", ui_defaults.DEFAULT_PID_CONTROLLER_INPUT_FILTER_ALPHA))
+                    self.state.controller_sampling_rate_hz = float(getattr(self.state, "pid_controller_sampling_rate_hz", ui_defaults.DEFAULT_PID_CONTROLLER_SAMPLING_RATE_HZ))
+            self._set_ui_value_if_exists("ui_controller_input_filter_alpha", float(getattr(self.state, "controller_input_filter_alpha", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ALPHA)))
+            self._set_ui_value_if_exists("ui_controller_sampling_rate_hz", float(getattr(self.state, "controller_sampling_rate_hz", ui_defaults.DEFAULT_CONTROLLER_SAMPLING_RATE_HZ)))
+            self.state.save_sensor_preferences()
+        if field in {"controller_input_filter_alpha", "controller_sampling_rate_hz"}:
+            with self.state.lock:
+                controller_type = str(getattr(self.state, "controller_type", ui_defaults.DEFAULT_CONTROLLER_TYPE) or ui_defaults.DEFAULT_CONTROLLER_TYPE)
+                if controller_type == "MPC":
+                    self.state.mpc_controller_input_filter_alpha = float(getattr(self.state, "controller_input_filter_alpha", ui_defaults.DEFAULT_MPC_CONTROLLER_INPUT_FILTER_ALPHA))
+                    self.state.mpc_controller_sampling_rate_hz = float(getattr(self.state, "controller_sampling_rate_hz", ui_defaults.DEFAULT_MPC_CONTROLLER_SAMPLING_RATE_HZ))
+                else:
+                    self.state.pid_controller_input_filter_alpha = float(getattr(self.state, "controller_input_filter_alpha", ui_defaults.DEFAULT_PID_CONTROLLER_INPUT_FILTER_ALPHA))
+                    self.state.pid_controller_sampling_rate_hz = float(getattr(self.state, "controller_sampling_rate_hz", ui_defaults.DEFAULT_PID_CONTROLLER_SAMPLING_RATE_HZ))
+            self.state.save_sensor_preferences()
 
     def _set_lift_slider(self, sender, app_data, user_data):
         lift_spec = self._find_lift_spec()
@@ -1162,6 +1184,32 @@ class UIControlsMixin:
 
     def _trigger_reset_controls(self, sender=None, app_data=None, user_data=None):
         self._reset_all_controls(zero_target_force=True)
+
+    def _reset_controller_configuration_defaults(self, sender=None, app_data=None, user_data=None):
+        with self.state.lock:
+            controller_type = str(getattr(self.state, "controller_type", ui_defaults.DEFAULT_CONTROLLER_TYPE) or ui_defaults.DEFAULT_CONTROLLER_TYPE)
+            if controller_type not in ui_defaults.CONTROLLER_TYPES:
+                controller_type = str(ui_defaults.DEFAULT_CONTROLLER_TYPE)
+            self.state.control_mode = str(ui_defaults.DEFAULT_CONTROL_MODE)
+            self.state.force_command_mode = str(ui_defaults.DEFAULT_FORCE_COMMAND_MODE)
+            self.state.controller_type = controller_type
+            self.state.controller_input_filter_enabled = bool(ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ENABLED)
+
+            self.state.pid_controller_input_filter_alpha = float(ui_defaults.DEFAULT_PID_CONTROLLER_INPUT_FILTER_ALPHA)
+            self.state.mpc_controller_input_filter_alpha = float(ui_defaults.DEFAULT_MPC_CONTROLLER_INPUT_FILTER_ALPHA)
+            self.state.pid_controller_sampling_rate_hz = float(ui_defaults.DEFAULT_PID_CONTROLLER_SAMPLING_RATE_HZ)
+            self.state.mpc_controller_sampling_rate_hz = float(ui_defaults.DEFAULT_MPC_CONTROLLER_SAMPLING_RATE_HZ)
+
+            if controller_type == "MPC":
+                self.state.controller_input_filter_alpha = float(self.state.mpc_controller_input_filter_alpha)
+                self.state.controller_sampling_rate_hz = float(self.state.mpc_controller_sampling_rate_hz)
+            else:
+                self.state.controller_input_filter_alpha = float(self.state.pid_controller_input_filter_alpha)
+                self.state.controller_sampling_rate_hz = float(self.state.pid_controller_sampling_rate_hz)
+
+        self._sync_ui_from_state()
+        self.state.save_sensor_preferences()
+        self._request_sim_reset(preserve_camera=True)
 
     def _reset_all_controls(self, zero_target_force=False):
         with self.state.lock:
