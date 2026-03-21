@@ -27,7 +27,7 @@
 
         <body name="target_cube" pos="0 0 0.025">
             <freejoint name="cube_joint"/>
-            <geom name="cube_geom" type="box" size="0.025 0.025 0.025" mass="0.01" rgba="0.2 0.6 0.8 1" friction="0.1 0.05 0.001" condim="6"/>
+            <geom name="cube_geom" type="box" size="0.025 0.025 0.025" mass="0.01" rgba="0.2 0.6 0.8 1" friction="0.1 0.05 0.001" condim="6" solref="0.025 1" solimp="0.93 0.97 0.0015 0.5 2"/>
         </body>
 
         <body name="base" pos="0 0 0.26">
