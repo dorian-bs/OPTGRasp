@@ -1,5 +1,7 @@
 """Controller lifecycle mixin for the UI physics runtime."""
 
+from contextlib import nullcontext
+
 import numpy as np
 
 from robot_grasp.robotics.control.mpc import RobustGraspMPC
@@ -10,6 +12,8 @@ import robot_grasp.ui.runtime.shared.defaults as ui_defaults
 class PhysicsThreadControlLifecycleMixin:
     def init_controllers(self):
         """Instantiate the active controller from current UI configuration."""
+        ctrl_lock = getattr(self, "_controller_lock", None)
+        lock_ctx = ctrl_lock if ctrl_lock is not None else nullcontext()
         with self.state.lock:
             t_type = self.state.controller_type
             limit = self.state.out_limit
@@ -22,15 +26,24 @@ class PhysicsThreadControlLifecycleMixin:
             self.state.mpc_lf = lf
             self.state.mpc_ld = ld
             target = self.state.target_force
+            sampling_rate_hz = float(np.clip(
+                float(getattr(self.state, "controller_sampling_rate_hz", ui_defaults.DEFAULT_CONTROLLER_SAMPLING_RATE_HZ)),
+                ui_defaults.CONTROLLER_SAMPLING_RATE_MIN_HZ,
+                ui_defaults.CONTROLLER_SAMPLING_RATE_MAX_HZ,
+            ))
+            self.state.controller_sampling_rate_hz = sampling_rate_hz
 
-        if t_type == "PID":
-            self.ctrl = PIDController(kp, ki, kd, target, limit, m_vel)
-        else:
-            self.ctrl = RobustGraspMPC(horizon=horizon, output_limit=limit, max_velocity=m_vel)
-            self.ctrl.Q, self.ctrl.R = q, r
-            self.ctrl.L_f, self.ctrl.L_d = lf, ld
-            self.ctrl.nominal_observer_lf = float(lf)
-            self.ctrl.nominal_observer_ld = float(ld)
+        with lock_ctx:
+            self.controller_rate_hz = float(sampling_rate_hz)
+
+            if t_type == "PID":
+                self.ctrl = PIDController(kp, ki, kd, target, limit, m_vel)
+            else:
+                self.ctrl = RobustGraspMPC(horizon=horizon, output_limit=limit, max_velocity=m_vel)
+                self.ctrl.Q, self.ctrl.R = q, r
+                self.ctrl.L_f, self.ctrl.L_d = lf, ld
+                self.ctrl.nominal_observer_lf = float(lf)
+                self.ctrl.nominal_observer_ld = float(ld)
 
         self._reset_direct_open_loop_state()
         self._effective_force_output_limit_value = float(max(1e-6, abs(float(getattr(self.ctrl, "output_limit", ui_defaults.DEFAULT_OUT_LIMIT)))))
@@ -41,6 +54,8 @@ class PhysicsThreadControlLifecycleMixin:
         Returns a dict consumed by the main loop so downstream helpers work from
         one consistent snapshot of control targets and topology gains.
         """
+        ctrl_lock = getattr(self, "_controller_lock", None)
+        lock_ctx = ctrl_lock if ctrl_lock is not None else nullcontext()
         with self.state.lock:
             ctrl_type = self.state.controller_type
             control_mode = getattr(self.state, "control_mode", ui_defaults.DEFAULT_CONTROL_MODE)
@@ -61,23 +76,42 @@ class PhysicsThreadControlLifecycleMixin:
                 ui_defaults.CONTROLLER_INPUT_FILTER_ALPHA_MIN,
                 ui_defaults.CONTROLLER_INPUT_FILTER_ALPHA_MAX,
             ))
-            self.ctrl.output_limit = self.state.out_limit
-            self.ctrl.max_velocity = self.state.max_vel
-            self._smart_force_filter_enabled = bool(input_filter_enabled)
-            self._smart_force_alpha = float(input_filter_alpha)
-            if ctrl_type == "PID":
-                self.ctrl.kp = self.state.pid_kp
-                self.ctrl.ki = self.state.pid_ki
-                self.ctrl.kd = self.state.pid_kd
-            else:
-                self.state.mpc_lf = float(np.clip(float(self.state.mpc_lf), ui_defaults.MPC_LF_MIN, ui_defaults.MPC_LF_MAX))
-                self.state.mpc_ld = float(np.clip(float(self.state.mpc_ld), ui_defaults.MPC_LD_MIN, ui_defaults.MPC_LD_MAX))
-                self.ctrl.Q = self.state.mpc_q
-                self.ctrl.R = self.state.mpc_r
-                self.ctrl.L_f = self.state.mpc_lf
-                self.ctrl.L_d = self.state.mpc_ld
-                self.ctrl.nominal_observer_lf = float(self.state.mpc_lf)
-                self.ctrl.nominal_observer_ld = float(self.state.mpc_ld)
+            out_limit = float(self.state.out_limit)
+            max_vel = float(self.state.max_vel)
+            pid_kp = float(self.state.pid_kp)
+            pid_ki = float(self.state.pid_ki)
+            pid_kd = float(self.state.pid_kd)
+            mpc_q = float(self.state.mpc_q)
+            mpc_r = float(self.state.mpc_r)
+            mpc_lf = float(np.clip(float(self.state.mpc_lf), ui_defaults.MPC_LF_MIN, ui_defaults.MPC_LF_MAX))
+            mpc_ld = float(np.clip(float(self.state.mpc_ld), ui_defaults.MPC_LD_MIN, ui_defaults.MPC_LD_MAX))
+            sampling_rate_hz = float(np.clip(
+                float(getattr(self.state, "controller_sampling_rate_hz", ui_defaults.DEFAULT_CONTROLLER_SAMPLING_RATE_HZ)),
+                ui_defaults.CONTROLLER_SAMPLING_RATE_MIN_HZ,
+                ui_defaults.CONTROLLER_SAMPLING_RATE_MAX_HZ,
+            ))
+            self.state.controller_sampling_rate_hz = sampling_rate_hz
+            self.state.mpc_lf = mpc_lf
+            self.state.mpc_ld = mpc_ld
+
+        with lock_ctx:
+            self.controller_rate_hz = float(sampling_rate_hz)
+            if self.ctrl is not None:
+                self.ctrl.output_limit = out_limit
+                self.ctrl.max_velocity = max_vel
+                self._smart_force_filter_enabled = bool(input_filter_enabled)
+                self._smart_force_alpha = float(input_filter_alpha)
+                if ctrl_type == "PID":
+                    self.ctrl.kp = pid_kp
+                    self.ctrl.ki = pid_ki
+                    self.ctrl.kd = pid_kd
+                else:
+                    self.ctrl.Q = mpc_q
+                    self.ctrl.R = mpc_r
+                    self.ctrl.L_f = mpc_lf
+                    self.ctrl.L_d = mpc_ld
+                    self.ctrl.nominal_observer_lf = float(mpc_lf)
+                    self.ctrl.nominal_observer_ld = float(mpc_ld)
             return {
                 "target_force": target,
                 "control_type": ctrl_type,
@@ -90,6 +124,7 @@ class PhysicsThreadControlLifecycleMixin:
                 "dist_weight": dist_w,
                 "balance_gain": bal_gain,
                 "cross_gain": cross_gain,
+                "controller_sampling_rate_hz": sampling_rate_hz,
             }
 
     def _apply_pending_reset(self, mode, reset_flag):

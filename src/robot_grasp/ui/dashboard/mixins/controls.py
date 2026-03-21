@@ -114,6 +114,14 @@ class UIControlsMixin:
                 ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ALPHA,
             )
 
+        if field == "controller_sampling_rate_hz":
+            return self._clamp_float(
+                app_data,
+                ui_defaults.CONTROLLER_SAMPLING_RATE_MIN_HZ,
+                ui_defaults.CONTROLLER_SAMPLING_RATE_MAX_HZ,
+                ui_defaults.DEFAULT_CONTROLLER_SAMPLING_RATE_HZ,
+            )
+
         return app_data
 
     def _apply_var_side_effects(self, field_name, app_data):
@@ -1056,6 +1064,7 @@ class UIControlsMixin:
                 "sensor_sync_all_tips": bool(getattr(self.state, "sensor_sync_all_tips", ui_defaults.DEFAULT_SENSOR_SYNC_ALL_TIPS)),
                 "controller_input_filter_enabled": bool(getattr(self.state, "controller_input_filter_enabled", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ENABLED)),
                 "controller_input_filter_alpha": float(getattr(self.state, "controller_input_filter_alpha", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ALPHA)),
+                "controller_sampling_rate_hz": float(getattr(self.state, "controller_sampling_rate_hz", ui_defaults.DEFAULT_CONTROLLER_SAMPLING_RATE_HZ)),
                 "topology_prox_weight": float(getattr(self.state, "topology_prox_weight", ui_defaults.DEFAULT_TOPOLOGY_PROX_WEIGHT)),
                 "topology_dist_weight": float(getattr(self.state, "topology_dist_weight", ui_defaults.DEFAULT_TOPOLOGY_DIST_WEIGHT)),
                 "topology_balance_gain": float(getattr(self.state, "topology_balance_gain", ui_defaults.DEFAULT_TOPOLOGY_BALANCE_GAIN)),
@@ -1072,7 +1081,7 @@ class UIControlsMixin:
                 "lift_target", "pid_kp", "pid_ki", "pid_kd", "mpc_q", "mpc_r", "mpc_lf", "mpc_ld",
                 "out_limit", "max_vel", "sensor_saturation_limits_enabled",
                 "sensor_sync_all_tips",
-                "controller_input_filter_enabled", "controller_input_filter_alpha",
+                "controller_input_filter_enabled", "controller_input_filter_alpha", "controller_sampling_rate_hz",
                 "topology_prox_weight", "topology_dist_weight",
                 "topology_balance_gain", "topology_cross_coupling",
             ):
@@ -1087,6 +1096,11 @@ class UIControlsMixin:
                 float(getattr(self.state, "controller_input_filter_alpha", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ALPHA)),
                 ui_defaults.CONTROLLER_INPUT_FILTER_ALPHA_MIN,
                 ui_defaults.CONTROLLER_INPUT_FILTER_ALPHA_MAX,
+            ))
+            self.state.controller_sampling_rate_hz = float(np.clip(
+                float(getattr(self.state, "controller_sampling_rate_hz", ui_defaults.DEFAULT_CONTROLLER_SAMPLING_RATE_HZ)),
+                ui_defaults.CONTROLLER_SAMPLING_RATE_MIN_HZ,
+                ui_defaults.CONTROLLER_SAMPLING_RATE_MAX_HZ,
             ))
 
             if "xml_control_values" in snapshot and isinstance(snapshot["xml_control_values"], dict):
@@ -1134,6 +1148,7 @@ class UIControlsMixin:
                 "ui_sensor_sync_all_tips": bool(getattr(self.state, "sensor_sync_all_tips", ui_defaults.DEFAULT_SENSOR_SYNC_ALL_TIPS)),
                 "ui_controller_input_filter_enabled": bool(getattr(self.state, "controller_input_filter_enabled", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ENABLED)),
                 "ui_controller_input_filter_alpha": float(getattr(self.state, "controller_input_filter_alpha", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ALPHA)),
+                "ui_controller_sampling_rate_hz": float(getattr(self.state, "controller_sampling_rate_hz", ui_defaults.DEFAULT_CONTROLLER_SAMPLING_RATE_HZ)),
                 "ui_plot_time_window": self.state.plot_time_window,
                 "ui_plot_full_history": self.state.plot_full_history,
                 "ui_plot_show_legends": bool(getattr(self.state, "plot_show_legends", ui_defaults.DEFAULT_PLOT_SHOW_LEGENDS)),

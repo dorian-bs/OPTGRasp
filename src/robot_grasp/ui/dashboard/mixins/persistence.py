@@ -24,6 +24,7 @@ class UIPersistenceMixin:
                         "control_mode": str(getattr(self.state, "control_mode", ui_defaults.DEFAULT_CONTROL_MODE) or ui_defaults.DEFAULT_CONTROL_MODE),
                         "force_command_mode": str(getattr(self.state, "force_command_mode", ui_defaults.DEFAULT_FORCE_COMMAND_MODE) or ui_defaults.DEFAULT_FORCE_COMMAND_MODE),
                         "sensor_sign_mode": str(getattr(self.state, "sensor_sign_mode", ui_defaults.DEFAULT_SENSOR_SIGN_MODE_FALLBACK) or ui_defaults.DEFAULT_SENSOR_SIGN_MODE_FALLBACK),
+                        "controller_sampling_rate_hz": float(getattr(self.state, "controller_sampling_rate_hz", ui_defaults.DEFAULT_CONTROLLER_SAMPLING_RATE_HZ)),
                     },
                     "sensor_models": {
                         "overrides": dict(getattr(self.state, "sensor_model_overrides", {}) or {}),
@@ -102,6 +103,12 @@ class UIPersistenceMixin:
         control_mode = str(control_piece.get("control_mode", "") or "")
         force_command_mode = str(control_piece.get("force_command_mode", "") or "")
         sensor_sign_mode = str(control_piece.get("sensor_sign_mode", "") or "").strip().lower()
+        raw_sampling_rate = control_piece.get("controller_sampling_rate_hz", ui_defaults.DEFAULT_CONTROLLER_SAMPLING_RATE_HZ)
+        try:
+            sampling_rate = float(raw_sampling_rate)
+        except (TypeError, ValueError):
+            sampling_rate = float(ui_defaults.DEFAULT_CONTROLLER_SAMPLING_RATE_HZ)
+        sampling_rate = float(np.clip(sampling_rate, ui_defaults.CONTROLLER_SAMPLING_RATE_MIN_HZ, ui_defaults.CONTROLLER_SAMPLING_RATE_MAX_HZ))
         with self.state.lock:
             if control_mode in ui_defaults.CONTROL_MODES:
                 self.state.control_mode = control_mode
@@ -109,6 +116,7 @@ class UIPersistenceMixin:
                 self.state.force_command_mode = force_command_mode
             if sensor_sign_mode in ui_defaults.SENSOR_SIGN_MODES:
                 self.state.sensor_sign_mode = sensor_sign_mode
+            self.state.controller_sampling_rate_hz = sampling_rate
 
         raw_sensor_overrides = sensor_piece.get("overrides", {}) if isinstance(sensor_piece, dict) else {}
         parsed_sensor_overrides = {}

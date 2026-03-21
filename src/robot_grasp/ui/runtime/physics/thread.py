@@ -50,8 +50,31 @@ class PhysicsThread(
         self.state = state
         
         self.control_rate = 50.0
+        self.controller_rate_hz = float(getattr(self.state, "controller_sampling_rate_hz", ui_defaults.DEFAULT_CONTROLLER_SAMPLING_RATE_HZ))
         self.sim_dt = 0.002
         self.control_steps = int(max(1, (1.0 / self.control_rate) / self.sim_dt))
+        self._controller_lock = threading.Lock()
+        self._controller_data_lock = threading.Lock()
+        self._controller_thread = None
+        self._controller_latest_cmd = 0.0
+        self._controller_latest_cfg = {
+            "target_force": float(getattr(self.state, "target_force", ui_defaults.DEFAULT_TARGET_FORCE)),
+            "control_type": str(getattr(self.state, "controller_type", ui_defaults.DEFAULT_CONTROLLER_TYPE)),
+            "control_mode": str(getattr(self.state, "control_mode", ui_defaults.DEFAULT_CONTROL_MODE)),
+            "force_command_mode": str(getattr(self.state, "force_command_mode", ui_defaults.DEFAULT_FORCE_COMMAND_MODE)),
+            "position_target": float(getattr(self.state, "position_target", ui_defaults.DEFAULT_POSITION_TARGET)),
+            "lift_target": float(getattr(self.state, "lift_target", ui_defaults.DEFAULT_LIFT_TARGET)),
+            "xml_control_values": dict(getattr(self.state, "xml_control_values", {}) or {}),
+            "prox_weight": float(getattr(self.state, "topology_prox_weight", ui_defaults.DEFAULT_TOPOLOGY_PROX_WEIGHT)),
+            "dist_weight": float(getattr(self.state, "topology_dist_weight", ui_defaults.DEFAULT_TOPOLOGY_DIST_WEIGHT)),
+            "balance_gain": float(getattr(self.state, "topology_balance_gain", ui_defaults.DEFAULT_TOPOLOGY_BALANCE_GAIN)),
+            "cross_gain": float(getattr(self.state, "topology_cross_coupling", ui_defaults.DEFAULT_TOPOLOGY_CROSS_COUPLING)),
+            "controller_sampling_rate_hz": float(getattr(self.state, "controller_sampling_rate_hz", ui_defaults.DEFAULT_CONTROLLER_SAMPLING_RATE_HZ)),
+        }
+        self._controller_measurement = {
+            "smart_force": 0.0,
+            "ideal_force": 0.0,
+        }
         
         self.env = None
         self.renderer = None
@@ -175,14 +198,8 @@ class PhysicsThread(
         control_mode,
         xml_control_values,
         controller_override_active,
-        smart_force,
-        raw_ideal_force,
+        grip_cmd,
     ):
-        grip_cmd = self._compute_gripper_commands(
-            control_cfg,
-            measured_force=smart_force,
-            ideal_force=raw_ideal_force,
-        )
         action = self.scenario_player.sample(self.sys_time)
 
         if controller_override_active:
@@ -196,6 +213,53 @@ class PhysicsThread(
             joint_offsets = {}
 
         return grip_cmd, action, self._named_joint_offsets(joint_offsets)
+
+    def _start_controller_thread_if_needed(self):
+        if self._controller_thread is not None and self._controller_thread.is_alive():
+            return
+        self._controller_thread = threading.Thread(target=self._controller_loop, daemon=True, name="ControllerThread")
+        self._controller_thread.start()
+
+    def _publish_controller_measurement(self, smart_force, ideal_force):
+        with self._controller_data_lock:
+            self._controller_measurement = {
+                "smart_force": float(smart_force),
+                "ideal_force": float(ideal_force),
+            }
+
+    def _controller_snapshot(self):
+        with self._controller_data_lock:
+            return float(self._controller_latest_cmd), dict(self._controller_latest_cfg)
+
+    def _controller_loop(self):
+        next_deadline = time.perf_counter()
+        while True:
+            control_cfg = self.sync_controller_params()
+            with self._controller_data_lock:
+                measurement = dict(self._controller_measurement)
+
+            with self._controller_lock:
+                if self.ctrl is None:
+                    grip_cmd = 0.0
+                else:
+                    grip_cmd = self._compute_gripper_commands(
+                        control_cfg,
+                        measured_force=float(measurement.get("smart_force", 0.0)),
+                        ideal_force=float(measurement.get("ideal_force", 0.0)),
+                    )
+
+            with self._controller_data_lock:
+                self._controller_latest_cmd = float(grip_cmd)
+                self._controller_latest_cfg = dict(control_cfg)
+
+            rate_hz = float(max(1e-3, float(getattr(self, "controller_rate_hz", ui_defaults.DEFAULT_CONTROLLER_SAMPLING_RATE_HZ))))
+            period_s = 1.0 / rate_hz
+            next_deadline += period_s
+            sleep_s = next_deadline - time.perf_counter()
+            if sleep_s > 0.0:
+                time.sleep(sleep_s)
+            else:
+                next_deadline = time.perf_counter()
 
     def _step_env_action(self, action):
         for _ in range(self.control_steps):
@@ -231,6 +295,7 @@ class PhysicsThread(
             
         self.init_env()
         self.init_controllers()
+        self._start_controller_thread_if_needed()
         
         with self.state.lock:
             last_ctrl_type = self.state.controller_type
@@ -249,8 +314,7 @@ class PhysicsThread(
                 continue
 
             self._sync_scenario_runtime_state(loop_state)
-
-            control_cfg = self.sync_controller_params()
+            grip_cmd, control_cfg = self._controller_snapshot()
             target, control_mode, xml_control_values, controller_override_active = self._control_snapshot(control_cfg)
             (
                 obs,
@@ -263,14 +327,14 @@ class PhysicsThread(
                 tactile_ideal_force_map,
                 sensor_signal_summaries,
             ) = self._collect_force_observation_bundle()
+            self._publish_controller_measurement(smart_force=smart_force, ideal_force=raw_ideal_force)
 
-            grip_cmd, action, joint_offset_named = self._build_action_and_offsets(
+            _, action, joint_offset_named = self._build_action_and_offsets(
                 control_cfg,
                 control_mode,
                 xml_control_values,
                 controller_override_active,
-                smart_force,
-                raw_ideal_force,
+                grip_cmd,
             )
 
             self._step_env_action(action)

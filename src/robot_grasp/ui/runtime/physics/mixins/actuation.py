@@ -578,6 +578,8 @@ class PhysicsThreadActuationMixin:
         control_mode = control_cfg["control_mode"]
         force_command_mode = str(control_cfg.get("force_command_mode", ui_defaults.DEFAULT_FORCE_COMMAND_MODE) or ui_defaults.DEFAULT_FORCE_COMMAND_MODE)
         position_target = control_cfg["position_target"]
+        controller_rate_hz = float(max(1e-3, float(getattr(self, "controller_rate_hz", self.control_rate))))
+        controller_dt = 1.0 / controller_rate_hz
 
         if control_mode == "Position":
             grip_cmd = float(position_target)
@@ -607,7 +609,7 @@ class PhysicsThreadActuationMixin:
                         last_output=float(self._direct_open_loop_output),
                         ideal_force=float(feedback_force),
                         target_f0=float(target),
-                        dt=1.0 / self.control_rate,
+                        dt=controller_dt,
                         output_limit=float(effective_limit),
                         max_velocity=float(getattr(self.ctrl, "max_velocity", ui_defaults.DEFAULT_MAX_VEL)),
                     )
@@ -626,10 +628,10 @@ class PhysicsThreadActuationMixin:
                     grip_cmd = float(self.gripper_force_sign * float(new_output))
             else:
                 if ctrl_type == "PID":
-                    grip_cmd = self.ctrl.update(measured_force, 1.0 / self.control_rate, target)
+                    grip_cmd = self.ctrl.update(measured_force, controller_dt, target)
                 else:
                     horizon_targets = [target] * getattr(self.ctrl, "N", ui_defaults.DEFAULT_MPC_HORIZON)
-                    grip_cmd = self.ctrl.update(measured_force, 1.0 / self.control_rate, target_force=horizon_targets)
+                    grip_cmd = self.ctrl.update(measured_force, controller_dt, target_force=horizon_targets)
                 grip_cmd = float(self.gripper_force_sign * float(grip_cmd))
                 self._direct_open_loop_output = float(grip_cmd) * float(self.gripper_force_sign)
                 self._direct_open_loop_target_met = False

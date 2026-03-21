@@ -71,6 +71,7 @@ class SharedState:
         self.sensor_sync_all_tips = ui_defaults.DEFAULT_SENSOR_SYNC_ALL_TIPS
         self.controller_input_filter_enabled = ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ENABLED
         self.controller_input_filter_alpha = ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ALPHA
+        self.controller_sampling_rate_hz = ui_defaults.DEFAULT_CONTROLLER_SAMPLING_RATE_HZ
 
         # PID
         self.pid_kp = ui_defaults.DEFAULT_PID_KP
@@ -529,6 +530,7 @@ class SharedState:
                 "sensor_sync_all_tips": bool(getattr(self, "sensor_sync_all_tips", ui_defaults.DEFAULT_SENSOR_SYNC_ALL_TIPS)),
                 "controller_input_filter_enabled": bool(getattr(self, "controller_input_filter_enabled", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ENABLED)),
                 "controller_input_filter_alpha": float(getattr(self, "controller_input_filter_alpha", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ALPHA)),
+                "controller_sampling_rate_hz": float(getattr(self, "controller_sampling_rate_hz", ui_defaults.DEFAULT_CONTROLLER_SAMPLING_RATE_HZ)),
                 "topology_prox_weight": self.topology_prox_weight,
                 "topology_dist_weight": self.topology_dist_weight,
                 "topology_balance_gain": self.topology_balance_gain,
@@ -647,6 +649,7 @@ class SharedState:
             self.sensor_sync_all_tips = bool(data.get("sensor_sync_all_tips", ui_defaults.DEFAULT_SENSOR_SYNC_ALL_TIPS))
             self.controller_input_filter_enabled = bool(data.get("controller_input_filter_enabled", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ENABLED))
             self.controller_input_filter_alpha = data.get("controller_input_filter_alpha", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ALPHA)
+            self.controller_sampling_rate_hz = data.get("controller_sampling_rate_hz", ui_defaults.DEFAULT_CONTROLLER_SAMPLING_RATE_HZ)
             self.topology_prox_weight = data.get("topology_prox_weight", ui_defaults.DEFAULT_TOPOLOGY_PROX_WEIGHT)
             self.topology_dist_weight = data.get("topology_dist_weight", ui_defaults.DEFAULT_TOPOLOGY_DIST_WEIGHT)
             self.topology_balance_gain = data.get("topology_balance_gain", ui_defaults.DEFAULT_TOPOLOGY_BALANCE_GAIN)
@@ -724,6 +727,15 @@ class SharedState:
                 min(ui_defaults.CONTROLLER_INPUT_FILTER_ALPHA_MAX, self.controller_input_filter_alpha),
             )
             self.controller_input_filter_enabled = bool(self.controller_input_filter_enabled)
+
+            try:
+                self.controller_sampling_rate_hz = float(self.controller_sampling_rate_hz)
+            except (TypeError, ValueError):
+                self.controller_sampling_rate_hz = ui_defaults.DEFAULT_CONTROLLER_SAMPLING_RATE_HZ
+            self.controller_sampling_rate_hz = max(
+                ui_defaults.CONTROLLER_SAMPLING_RATE_MIN_HZ,
+                min(ui_defaults.CONTROLLER_SAMPLING_RATE_MAX_HZ, self.controller_sampling_rate_hz),
+            )
 
             if str(self.plot_layout_preset) not in ui_defaults.PLOT_LAYOUT_PRESETS:
                 self.plot_layout_preset = ui_defaults.DEFAULT_PLOT_LAYOUT_PRESET

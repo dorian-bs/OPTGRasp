@@ -329,25 +329,6 @@ class UILayoutMixin:
                                         user_data="sensor_sync_all_tips",
                                         tag="ui_sensor_sync_all_tips",
                                     )
-                                    with dpg.tree_node(label="Controller Input Filter", default_open=False, tag="ui_controller_input_filter_group"):
-                                        dpg.add_checkbox(
-                                            label="Enable",
-                                            default_value=bool(getattr(self.state, "controller_input_filter_enabled", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ENABLED)),
-                                            callback=self._set_var,
-                                            user_data="controller_input_filter_enabled",
-                                            tag="ui_controller_input_filter_enabled",
-                                        )
-                                        dpg.add_slider_float(
-                                            label="LPF (1.0 = no filter)",
-                                            default_value=float(getattr(self.state, "controller_input_filter_alpha", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ALPHA)),
-                                            min_value=float(ui_defaults.CONTROLLER_INPUT_FILTER_ALPHA_MIN),
-                                            max_value=float(ui_defaults.CONTROLLER_INPUT_FILTER_ALPHA_MAX),
-                                            format="%.3f",
-                                            callback=self._set_var,
-                                            user_data="controller_input_filter_alpha",
-                                            width=compact_slider_w,
-                                            tag="ui_controller_input_filter_alpha",
-                                        )
                                     dpg.add_text(
                                         "No MuJoCo sensors found for this XML.",
                                         color=(150, 150, 150, 255),
@@ -395,6 +376,36 @@ class UILayoutMixin:
                                                   callback=self._set_var, user_data="force_command_mode", width=compact_combo_w, tag="ui_force_command_mode")
                                     dpg.add_combo(list(ui_defaults.CONTROLLER_TYPE_ITEMS), default_value=self.state.controller_type, label="Controller Type",
                                                   callback=self._set_var, user_data="controller_type", width=compact_combo_w, tag="ui_controller_type")
+                                    dpg.add_slider_float(
+                                        label="Controller Sampling Rate",
+                                        default_value=float(getattr(self.state, "controller_sampling_rate_hz", ui_defaults.DEFAULT_CONTROLLER_SAMPLING_RATE_HZ)),
+                                        min_value=float(ui_defaults.CONTROLLER_SAMPLING_RATE_MIN_HZ),
+                                        max_value=float(ui_defaults.CONTROLLER_SAMPLING_RATE_MAX_HZ),
+                                        format="%.1f Hz",
+                                        callback=self._set_var,
+                                        user_data="controller_sampling_rate_hz",
+                                        width=compact_slider_w,
+                                        tag="ui_controller_sampling_rate_hz",
+                                    )
+                                    with dpg.tree_node(label="Controller Input Filter", default_open=False, tag="ui_controller_input_filter_group"):
+                                        dpg.add_checkbox(
+                                            label="Enable",
+                                            default_value=bool(getattr(self.state, "controller_input_filter_enabled", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ENABLED)),
+                                            callback=self._set_var,
+                                            user_data="controller_input_filter_enabled",
+                                            tag="ui_controller_input_filter_enabled",
+                                        )
+                                        dpg.add_slider_float(
+                                            label="LPF (1.0 = no filter)",
+                                            default_value=float(getattr(self.state, "controller_input_filter_alpha", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ALPHA)),
+                                            min_value=float(ui_defaults.CONTROLLER_INPUT_FILTER_ALPHA_MIN),
+                                            max_value=float(ui_defaults.CONTROLLER_INPUT_FILTER_ALPHA_MAX),
+                                            format="%.3f",
+                                            callback=self._set_var,
+                                            user_data="controller_input_filter_alpha",
+                                            width=compact_slider_w,
+                                            tag="ui_controller_input_filter_alpha",
+                                        )
 
                                 with dpg.collapsing_header(label="Main Commands", default_open=True):
                                     dpg.add_slider_float(

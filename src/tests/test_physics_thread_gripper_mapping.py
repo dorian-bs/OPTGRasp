@@ -252,6 +252,50 @@ class TestPhysicsThreadGripperMapping(unittest.TestCase):
         self.assertAlmostEqual(worker.ctrl.seen_limit, 0.55)
         self.assertAlmostEqual(grip_cmd, 0.55)
 
+    def test_closed_loop_pid_uses_controller_sampling_rate_for_dt(self):
+        worker = self._build_thread(out_limit=0.8)
+        worker.env = SimpleNamespace(
+            model=SimpleNamespace(
+                nu=1,
+                actuator_ctrllimited=np.array([1], dtype=np.int32),
+                actuator_ctrlrange=np.array([[-1.0, 1.0]], dtype=np.float64),
+            )
+        )
+        worker.controller_rate_hz = 125.0
+
+        class _TrackingController:
+            def __init__(self):
+                self.output_limit = 0.8
+                self.max_velocity = 2.0
+                self.last_p = 0.0
+                self.last_i = 0.0
+                self.last_d = 0.0
+                self.last_error = 0.0
+                self.last_output = 0.0
+                self.seen_dt = None
+
+            def update(self, measurement, dt, target_force=None):
+                self.seen_dt = float(dt)
+                self.last_output = 0.1
+                return 0.1
+
+        worker.ctrl = _TrackingController()
+        worker.gripper_force_sign = 1.0
+
+        worker._compute_gripper_commands(
+            control_cfg={
+                "target_force": 1.0,
+                "control_type": "PID",
+                "control_mode": "Force",
+                "force_command_mode": "Closed-loop",
+                "position_target": 0.0,
+            },
+            measured_force=0.0,
+        )
+
+        self.assertIsNotNone(worker.ctrl.seen_dt)
+        self.assertAlmostEqual(worker.ctrl.seen_dt, 1.0 / 125.0, places=9)
+
     def test_multi_topology_weights_are_applied_per_finger(self):
         worker = self._build_thread(out_limit=1.0)
         worker.env = SimpleNamespace(model=SimpleNamespace())

@@ -202,6 +202,25 @@ class PhysicsThreadLoopMixin:
         force_command_mode = str(control_cfg.get("force_command_mode", ui_defaults.DEFAULT_FORCE_COMMAND_MODE) or ui_defaults.DEFAULT_FORCE_COMMAND_MODE)
         position_target = control_cfg["position_target"]
 
+        ctrl_lock = getattr(self, "_controller_lock", None)
+        if ctrl_lock is not None:
+            with ctrl_lock:
+                ctrl_ref = self.ctrl
+                ctrl_last_error = float(getattr(ctrl_ref, "last_error", 0.0)) if ctrl_ref is not None else 0.0
+                ctrl_last_output = float(getattr(ctrl_ref, "last_output", 0.0)) if ctrl_ref is not None else 0.0
+                ctrl_last_p = float(getattr(ctrl_ref, "last_p", 0.0)) if ctrl_ref is not None else 0.0
+                ctrl_last_i = float(getattr(ctrl_ref, "last_i", 0.0)) if ctrl_ref is not None else 0.0
+                ctrl_last_d = float(getattr(ctrl_ref, "last_d", 0.0)) if ctrl_ref is not None else 0.0
+                mpc_ctrl_ref = ctrl_ref
+        else:
+            ctrl_ref = self.ctrl
+            ctrl_last_error = float(getattr(ctrl_ref, "last_error", 0.0)) if ctrl_ref is not None else 0.0
+            ctrl_last_output = float(getattr(ctrl_ref, "last_output", 0.0)) if ctrl_ref is not None else 0.0
+            ctrl_last_p = float(getattr(ctrl_ref, "last_p", 0.0)) if ctrl_ref is not None else 0.0
+            ctrl_last_i = float(getattr(ctrl_ref, "last_i", 0.0)) if ctrl_ref is not None else 0.0
+            ctrl_last_d = float(getattr(ctrl_ref, "last_d", 0.0)) if ctrl_ref is not None else 0.0
+            mpc_ctrl_ref = ctrl_ref
+
         with self.state.lock:
             self.state.plot_data["time"].append(self.sys_time)
             self.state.plot_data["target_force"].append(target)
@@ -244,31 +263,31 @@ class PhysicsThreadLoopMixin:
             mpc_r_solver = None
             if str(ctrl_type) == "MPC":
                 try:
-                    mpc_h_active = int(getattr(self.ctrl, "N", mpc_h_state))
+                    mpc_h_active = int(getattr(mpc_ctrl_ref, "N", mpc_h_state))
                 except (TypeError, ValueError):
                     mpc_h_active = None
                 try:
-                    mpc_q_active = float(getattr(self.ctrl, "Q", mpc_q_state))
+                    mpc_q_active = float(getattr(mpc_ctrl_ref, "Q", mpc_q_state))
                 except (TypeError, ValueError):
                     mpc_q_active = None
                 try:
-                    mpc_r_active = float(getattr(self.ctrl, "R", mpc_r_state))
+                    mpc_r_active = float(getattr(mpc_ctrl_ref, "R", mpc_r_state))
                 except (TypeError, ValueError):
                     mpc_r_active = None
                 try:
-                    mpc_lf_active = float(getattr(self.ctrl, "L_f", mpc_lf_state))
+                    mpc_lf_active = float(getattr(mpc_ctrl_ref, "L_f", mpc_lf_state))
                 except (TypeError, ValueError):
                     mpc_lf_active = None
                 try:
-                    mpc_ld_active = float(getattr(self.ctrl, "L_d", mpc_ld_state))
+                    mpc_ld_active = float(getattr(mpc_ctrl_ref, "L_d", mpc_ld_state))
                 except (TypeError, ValueError):
                     mpc_ld_active = None
                 try:
-                    mpc_q_solver = float(self.ctrl.opti.value(self.ctrl.q_p))
+                    mpc_q_solver = float(mpc_ctrl_ref.opti.value(mpc_ctrl_ref.q_p))
                 except (AttributeError, RuntimeError, TypeError, ValueError):
                     mpc_q_solver = None
                 try:
-                    mpc_r_solver = float(self.ctrl.opti.value(self.ctrl.r_p))
+                    mpc_r_solver = float(mpc_ctrl_ref.opti.value(mpc_ctrl_ref.r_p))
                 except (AttributeError, RuntimeError, TypeError, ValueError):
                     mpc_r_solver = None
 
@@ -283,6 +302,8 @@ class PhysicsThreadLoopMixin:
                 "ideal_force": float(raw_ideal_force),
                 "controller_input_filter_enabled": bool(getattr(self, "_smart_force_filter_enabled", True)),
                 "controller_input_filter_alpha": float(getattr(self, "_smart_force_alpha", 0.2)),
+                "controller_sampling_rate_hz": float(getattr(self, "controller_rate_hz", 50.0)),
+                "physics_loop_rate_hz": float(getattr(self, "control_rate", 50.0)),
                 "open_loop_feedback_force": float(self._direct_open_loop_feedback_force),
                 "open_loop_target_met": bool(self._direct_open_loop_target_met),
                 "effective_force_output_limit": float(self._effective_force_output_limit_value),
@@ -335,8 +356,8 @@ class PhysicsThreadLoopMixin:
                 "mpc_ld_active": mpc_ld_active,
             }
 
-            self.state.plot_data["ctrl_error"].append(self.ctrl.last_error)
-            self.state.plot_data["ctrl_total"].append(self.ctrl.last_output)
-            self.state.plot_data["ctrl_p"].append(self.ctrl.last_p)
-            self.state.plot_data["ctrl_i"].append(self.ctrl.last_i)
-            self.state.plot_data["ctrl_d"].append(self.ctrl.last_d)
+            self.state.plot_data["ctrl_error"].append(float(ctrl_last_error))
+            self.state.plot_data["ctrl_total"].append(float(ctrl_last_output))
+            self.state.plot_data["ctrl_p"].append(float(ctrl_last_p))
+            self.state.plot_data["ctrl_i"].append(float(ctrl_last_i))
+            self.state.plot_data["ctrl_d"].append(float(ctrl_last_d))
