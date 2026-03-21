@@ -301,6 +301,19 @@ class UILayoutMixin:
                                         callback=self._toggle_previous_run_overlay,
                                         tag="ui_plot_prev_run_overlay",
                                     )
+                                    dpg.add_checkbox(
+                                        label="Fix Previous Run Manually",
+                                        default_value=bool(getattr(self, "pin_previous_run_mode", False)),
+                                        callback=self._toggle_pin_previous_run_mode,
+                                        tag="ui_pin_previous_run_mode",
+                                    )
+                                    dpg.add_button(
+                                        label="Set Current Run As Prev.",
+                                        callback=self._pin_current_run_as_previous,
+                                        width=compact_action_btn_w,
+                                        show=bool(getattr(self, "pin_previous_run_mode", False)),
+                                        tag=self.pin_previous_run_button_tag,
+                                    )
 
                                 with dpg.collapsing_header(label="Sensor Models", default_open=False, tag="ui_sensor_models_section"):
                                     dpg.add_checkbox(

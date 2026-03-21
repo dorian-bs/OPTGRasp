@@ -50,6 +50,8 @@ class UIManager(
         self.sensor_tip_body_combo_tags = {}
         self.previous_run_snapshot = None
         self.show_previous_run_overlay = False
+        self.pin_previous_run_mode = False
+        self.pin_previous_run_button_tag = "ui_btn_pin_previous_run"
         with self.state.lock:
             self._startup_controller_profile = str(getattr(self.state, "active_profile", ui_defaults.DEFAULT_CONTROLLER_CONFIG_FILENAME) or ui_defaults.DEFAULT_CONTROLLER_CONFIG_FILENAME)
             startup_controller_type = str(getattr(self.state, "controller_type", ui_defaults.DEFAULT_CONTROLLER_TYPE) or ui_defaults.DEFAULT_CONTROLLER_TYPE)

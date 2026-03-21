@@ -153,7 +153,7 @@ class UIRuntimeMixin:
             self.state.reset_flag = True
 
     def _clear_runtime_traces(self, capture_previous_run=False):
-        if capture_previous_run:
+        if capture_previous_run and (not bool(getattr(self, "pin_previous_run_mode", False))):
             self._capture_previous_run_snapshot()
 
         with self.state.lock:

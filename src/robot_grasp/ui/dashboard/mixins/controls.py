@@ -709,6 +709,18 @@ class UIControlsMixin:
             return
         self._apply_sensor_override_update(sensor_name, tip_profile=app_data)
 
+    def _toggle_pin_previous_run_mode(self, sender=None, app_data=None, user_data=None):
+        enabled = bool(app_data)
+        self.pin_previous_run_mode = enabled
+        self._set_ui_visibility_if_exists(self.pin_previous_run_button_tag, enabled)
+
+    def _pin_current_run_as_previous(self, sender=None, app_data=None, user_data=None):
+        before = self.previous_run_snapshot
+        self._capture_previous_run_snapshot()
+        after = self.previous_run_snapshot
+        if isinstance(after, dict) and after is not before:
+            self._last_plotted_t = None
+
     def _sync_sensor_config_controls(self, xml_rel_path=None, reset_values=False):
         if not dpg.does_item_exist(self.sensor_control_group_tag):
             return
@@ -1136,6 +1148,8 @@ class UIControlsMixin:
         self._sync_sensor_config_controls(self.state.xml_file, reset_values=False)
         self._update_pid_slider_bounds(self.state.xml_file)
         self._sync_sensor_saturation_button_state()
+        self._set_ui_value_if_exists("ui_pin_previous_run_mode", bool(getattr(self, "pin_previous_run_mode", False)))
+        self._set_ui_visibility_if_exists(self.pin_previous_run_button_tag, bool(getattr(self, "pin_previous_run_mode", False)))
         if dpg.does_item_exist("ui_plot_prev_run_overlay"):
             self._suppress_prev_overlay_callback = True
             try:
