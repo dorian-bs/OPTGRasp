@@ -5,6 +5,7 @@ import xml.etree.ElementTree as ET
 
 import mujoco
 import numpy as np
+import re
 
 from robot_grasp.config.paths import DATA_DIR
 from robot_grasp.robotics.sensing import defaults as sensor_defaults
@@ -475,6 +476,14 @@ class PinchTaskEnv:
         except (TypeError, ValueError):
             return None
 
+        # Canonicalize right-side fingertip local frames to the same angular
+        # convention as left tips so side-mirrored kinematics do not rotate the
+        # A2 surface coordinate by half a turn.
+        if self._is_right_tip_sensor(sensor_name):
+            xyz = xyz.copy()
+            xyz[0] = -float(xyz[0])
+            xyz[1] = -float(xyz[1])
+
         theta = float(np.arctan2(float(xyz[1]), float(xyz[0])))
         radius = float(max(1e-6, self._sensor_tip_radius_m(sensor_name)))
         half_len = float(max(0.0, self._sensor_surface_half_length_m(sensor_name)))
@@ -501,6 +510,17 @@ class PinchTaskEnv:
             y_surface = float((-half_len) - (radius * t))
 
         return [x_arc, y_surface]
+
+    @staticmethod
+    def _is_right_tip_sensor(sensor_name: str) -> bool:
+        tokens = [
+            tok
+            for tok in re.split(r"[^a-z0-9]+", str(sensor_name or "").strip().lower())
+            if tok
+        ]
+        if not tokens:
+            return False
+        return "right" in tokens or "r" in tokens
 
     def _build_contact_context(self, sensor_name: str, raw_scalar=None):
         is_n1_soft = self._is_n1_soft_touch_sensor(sensor_name)

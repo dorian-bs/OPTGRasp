@@ -446,6 +446,39 @@ class TestPinchTaskXmlPathResolution(unittest.TestCase):
         self.assertAlmostEqual(float(proj[0]), 0.0, places=8)
         self.assertAlmostEqual(float(proj[1]), -half_len - r, places=8)
 
+    def test_surface_projection_canonicalizes_right_tip_half_turn(self):
+        xml_in = """\
+<mujoco model="surface_projection_right_canonical_test">
+  <worldbody>
+    <body name="finger_left">
+      <site name="site_touch_left_tip" pos="0 0 0.02" size="0.003" type="sphere"/>
+    </body>
+    <body name="finger_right">
+      <site name="site_touch_right_tip" pos="0 0 0.02" size="0.003" type="sphere"/>
+    </body>
+  </worldbody>
+  <sensor>
+    <touch name="tactile_left_tip" site="site_touch_left_tip"/>
+    <touch name="tactile_right_tip" site="site_touch_right_tip"/>
+  </sensor>
+</mujoco>
+"""
+        env = PinchTaskEnv(
+            xml_in,
+            sensor_config={
+                "tactile_left_tip": {"model": "A2", "channel": 0},
+                "tactile_right_tip": {"model": "A2", "channel": 1},
+            },
+            load_from_path=False,
+        )
+
+        r = float(env._sensor_tip_radius_m("tactile_right_tip"))
+        proj = env._surface_projection_xy("tactile_right_tip", np.array([-r, 0.0, 0.0], dtype=np.float64))
+
+        self.assertIsInstance(proj, list)
+        self.assertAlmostEqual(float(proj[0]), 0.0, places=8)
+        self.assertAlmostEqual(float(proj[1]), 0.0, places=8)
+
     def test_weighted_local_point_uses_site_frame_anchor(self):
         xml_in = """\
 <mujoco model="weighted_local_site_frame_test">

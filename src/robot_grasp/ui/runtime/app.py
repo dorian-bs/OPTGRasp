@@ -21,7 +21,8 @@ def run_interactive_ui() -> None:
     except Exception:
         pass
 
-    # Re-apply UI-level sensor selector preferences after profile load.
+    # Re-apply UI-level preferences that should override profile defaults.
+    state.load_plot_preferences()
     state.load_sensor_preferences()
 
     available_xmls = UIManager.discover_xmls()

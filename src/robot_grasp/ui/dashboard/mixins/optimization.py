@@ -1700,15 +1700,12 @@ class UIOptimizationMixin:
         if tip_rows:
             lines.append("")
             lines.append(f"Tip Overrides ({len(tip_rows)})")
-            lines.append(f"{'Tip Sensor':<20} {'Model':<8} {'Profile':<12} {'E':>8} {'Damp':>8} {'nu':>8}")
-            lines.append(f"{'-' * 20} {'-' * 8} {'-' * 12} {'-' * 8} {'-' * 8} {'-' * 8}")
             max_rows = 8
             for row in tip_rows[:max_rows]:
                 sensor_name, model, profile, y_txt, d_txt, p_txt = row
-                sensor_short = sensor_name[:20]
-                model_short = model[:8]
-                profile_short = profile[:12]
-                lines.append(f"{sensor_short:<20} {model_short:<8} {profile_short:<12} {y_txt:>8} {d_txt:>8} {p_txt:>8}")
+                lines.append(f"- {sensor_name}")
+                lines.append(f"  model={model} | profile={profile}")
+                lines.append(f"  E={y_txt} | damp={d_txt} | nu={p_txt}")
             if len(tip_rows) > max_rows:
                 lines.append(f"... ({len(tip_rows) - max_rows} more)")
         else:
