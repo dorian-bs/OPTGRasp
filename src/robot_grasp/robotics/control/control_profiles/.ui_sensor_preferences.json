@@ -2,16 +2,16 @@
   "schema_version": 1,
   "sensor_model_overrides": {
     "tactile_left_tip": {
-      "model": "P1",
+      "model": "N1",
       "channel": 0,
       "tip_body": "basic_soft",
-      "tip_contact_profile": "balanced"
+      "tip_contact_profile": "force_tracking"
     },
     "tactile_right_tip": {
-      "model": "P1",
+      "model": "N1",
       "channel": 0,
       "tip_body": "basic_soft",
-      "tip_contact_profile": "balanced"
+      "tip_contact_profile": "force_tracking"
     }
   },
   "sensor_sync_all_tips": true
