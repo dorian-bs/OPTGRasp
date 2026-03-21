@@ -329,6 +329,25 @@ class UILayoutMixin:
                                         user_data="sensor_sync_all_tips",
                                         tag="ui_sensor_sync_all_tips",
                                     )
+                                    with dpg.tree_node(label="Controller Input Filter", default_open=False, tag="ui_controller_input_filter_group"):
+                                        dpg.add_checkbox(
+                                            label="Enable",
+                                            default_value=bool(getattr(self.state, "controller_input_filter_enabled", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ENABLED)),
+                                            callback=self._set_var,
+                                            user_data="controller_input_filter_enabled",
+                                            tag="ui_controller_input_filter_enabled",
+                                        )
+                                        dpg.add_slider_float(
+                                            label="LPF Alpha (1.0 = no filter)",
+                                            default_value=float(getattr(self.state, "controller_input_filter_alpha", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ALPHA)),
+                                            min_value=float(ui_defaults.CONTROLLER_INPUT_FILTER_ALPHA_MIN),
+                                            max_value=float(ui_defaults.CONTROLLER_INPUT_FILTER_ALPHA_MAX),
+                                            format="%.3f",
+                                            callback=self._set_var,
+                                            user_data="controller_input_filter_alpha",
+                                            width=compact_slider_w,
+                                            tag="ui_controller_input_filter_alpha",
+                                        )
                                     dpg.add_text(
                                         "No MuJoCo sensors found for this XML.",
                                         color=(150, 150, 150, 255),

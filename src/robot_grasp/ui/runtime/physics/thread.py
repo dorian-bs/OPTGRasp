@@ -106,7 +106,8 @@ class PhysicsThread(
         self.post_reset_warmup_s = 0.08
         self._post_reset_warmup_remaining = 0
         self._latest_tactile_force_map = {}
-        self._smart_force_alpha = 0.2
+        self._smart_force_filter_enabled = bool(ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ENABLED)
+        self._smart_force_alpha = float(ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ALPHA)
         self._reset_force_filter_state()
         self._reset_direct_open_loop_state()
 

@@ -166,6 +166,10 @@ class PhysicsThreadSensorMixin:
         raw = max(0.0, float(raw_force))
         _ = peak_force
 
+        if not bool(getattr(self, "_smart_force_filter_enabled", True)):
+            self._smart_force_filtered = float(raw)
+            return float(raw)
+
         alpha = float(np.clip(getattr(self, "_smart_force_alpha", 0.2), 0.0, 1.0))
         self._smart_force_filtered = (alpha * raw) + ((1.0 - alpha) * float(self._smart_force_filtered))
 

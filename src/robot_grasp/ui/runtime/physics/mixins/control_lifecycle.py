@@ -55,8 +55,16 @@ class PhysicsThreadControlLifecycleMixin:
             dist_w = float(getattr(self.state, "topology_dist_weight", ui_defaults.DEFAULT_TOPOLOGY_DIST_WEIGHT))
             bal_gain = float(getattr(self.state, "topology_balance_gain", ui_defaults.DEFAULT_TOPOLOGY_BALANCE_GAIN))
             cross_gain = float(getattr(self.state, "topology_cross_coupling", ui_defaults.DEFAULT_TOPOLOGY_CROSS_COUPLING))
+            input_filter_enabled = bool(getattr(self.state, "controller_input_filter_enabled", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ENABLED))
+            input_filter_alpha = float(np.clip(
+                float(getattr(self.state, "controller_input_filter_alpha", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ALPHA)),
+                ui_defaults.CONTROLLER_INPUT_FILTER_ALPHA_MIN,
+                ui_defaults.CONTROLLER_INPUT_FILTER_ALPHA_MAX,
+            ))
             self.ctrl.output_limit = self.state.out_limit
             self.ctrl.max_velocity = self.state.max_vel
+            self._smart_force_filter_enabled = bool(input_filter_enabled)
+            self._smart_force_alpha = float(input_filter_alpha)
             if ctrl_type == "PID":
                 self.ctrl.kp = self.state.pid_kp
                 self.ctrl.ki = self.state.pid_ki

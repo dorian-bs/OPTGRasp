@@ -119,14 +119,6 @@ class TestMPCSolverFallback(unittest.TestCase):
         # Output should still be within limits even if solver had issues
         self.assertLessEqual(abs(mpc.last_output), 0.5 + 1e-9)
 
-    def test_positive_target_fallback_does_not_reverse_output(self):
-        mpc = RobustGraspMPC(output_limit=0.4, max_velocity=4.0)
-        mpc.last_output = 0.2
-
-        for _ in range(100):
-            out = mpc.update(current_force=2.5, dt=0.02, target_force=0.8)
-            self.assertGreaterEqual(float(out), 0.0)
-
 
 class TestMPCDiagnostics(unittest.TestCase):
     """Diagnostic attributes populated after update."""

@@ -2,13 +2,13 @@
   "schema_version": 1,
   "sensor_model_overrides": {
     "tactile_left_tip": {
-      "model": "N1",
+      "model": "A2",
       "channel": 0,
       "tip_body": "basic_soft",
       "tip_contact_profile": "force_tracking"
     },
     "tactile_right_tip": {
-      "model": "N1",
+      "model": "A2",
       "channel": 0,
       "tip_body": "basic_soft",
       "tip_contact_profile": "force_tracking"

@@ -69,6 +69,8 @@ class SharedState:
         self.sensor_model_overrides = {}
         self.sensor_sign_mode = ui_defaults.DEFAULT_SENSOR_SIGN_MODE
         self.sensor_sync_all_tips = ui_defaults.DEFAULT_SENSOR_SYNC_ALL_TIPS
+        self.controller_input_filter_enabled = ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ENABLED
+        self.controller_input_filter_alpha = ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ALPHA
 
         # PID
         self.pid_kp = ui_defaults.DEFAULT_PID_KP
@@ -401,6 +403,15 @@ class SharedState:
             self.sensor_model_overrides = parsed_overrides
             if "sensor_sync_all_tips" in data:
                 self.sensor_sync_all_tips = bool(data.get("sensor_sync_all_tips", ui_defaults.DEFAULT_SENSOR_SYNC_ALL_TIPS))
+            self.controller_input_filter_enabled = bool(data.get("controller_input_filter_enabled", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ENABLED))
+            raw_alpha = data.get("controller_input_filter_alpha", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ALPHA)
+            try:
+                alpha = float(raw_alpha)
+            except (TypeError, ValueError):
+                alpha = float(ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ALPHA)
+            self.controller_input_filter_alpha = float(
+                max(ui_defaults.CONTROLLER_INPUT_FILTER_ALPHA_MIN, min(ui_defaults.CONTROLLER_INPUT_FILTER_ALPHA_MAX, alpha))
+            )
 
     def save_sensor_preferences(self):
         """Persist sensor-selector preferences so they survive restarts."""
@@ -413,6 +424,8 @@ class SharedState:
                     if isinstance(key, str) and isinstance(value, dict)
                 },
                 "sensor_sync_all_tips": bool(getattr(self, "sensor_sync_all_tips", ui_defaults.DEFAULT_SENSOR_SYNC_ALL_TIPS)),
+                "controller_input_filter_enabled": bool(getattr(self, "controller_input_filter_enabled", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ENABLED)),
+                "controller_input_filter_alpha": float(getattr(self, "controller_input_filter_alpha", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ALPHA)),
             }
         return self._write_json(self._sensor_preferences_path(), payload)
 
@@ -514,6 +527,8 @@ class SharedState:
                 "max_vel": self.max_vel,
                 "sensor_saturation_limits_enabled": bool(getattr(self, "sensor_saturation_limits_enabled", ui_defaults.DEFAULT_SENSOR_SATURATION_LIMITS_ENABLED)),
                 "sensor_sync_all_tips": bool(getattr(self, "sensor_sync_all_tips", ui_defaults.DEFAULT_SENSOR_SYNC_ALL_TIPS)),
+                "controller_input_filter_enabled": bool(getattr(self, "controller_input_filter_enabled", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ENABLED)),
+                "controller_input_filter_alpha": float(getattr(self, "controller_input_filter_alpha", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ALPHA)),
                 "topology_prox_weight": self.topology_prox_weight,
                 "topology_dist_weight": self.topology_dist_weight,
                 "topology_balance_gain": self.topology_balance_gain,
@@ -630,6 +645,8 @@ class SharedState:
             self.max_vel = data.get("max_vel", ui_defaults.DEFAULT_MAX_VEL)
             self.sensor_saturation_limits_enabled = bool(data.get("sensor_saturation_limits_enabled", ui_defaults.DEFAULT_SENSOR_SATURATION_LIMITS_ENABLED))
             self.sensor_sync_all_tips = bool(data.get("sensor_sync_all_tips", ui_defaults.DEFAULT_SENSOR_SYNC_ALL_TIPS))
+            self.controller_input_filter_enabled = bool(data.get("controller_input_filter_enabled", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ENABLED))
+            self.controller_input_filter_alpha = data.get("controller_input_filter_alpha", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ALPHA)
             self.topology_prox_weight = data.get("topology_prox_weight", ui_defaults.DEFAULT_TOPOLOGY_PROX_WEIGHT)
             self.topology_dist_weight = data.get("topology_dist_weight", ui_defaults.DEFAULT_TOPOLOGY_DIST_WEIGHT)
             self.topology_balance_gain = data.get("topology_balance_gain", ui_defaults.DEFAULT_TOPOLOGY_BALANCE_GAIN)
@@ -697,6 +714,16 @@ class SharedState:
             self.plot_auto_pad_ratio = max(ui_defaults.PLOT_AUTO_PAD_RATIO_MIN, min(ui_defaults.PLOT_AUTO_PAD_RATIO_MAX, self.plot_auto_pad_ratio))
 
             self.sensor_sync_all_tips = bool(self.sensor_sync_all_tips)
+
+            try:
+                self.controller_input_filter_alpha = float(self.controller_input_filter_alpha)
+            except (TypeError, ValueError):
+                self.controller_input_filter_alpha = ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ALPHA
+            self.controller_input_filter_alpha = max(
+                ui_defaults.CONTROLLER_INPUT_FILTER_ALPHA_MIN,
+                min(ui_defaults.CONTROLLER_INPUT_FILTER_ALPHA_MAX, self.controller_input_filter_alpha),
+            )
+            self.controller_input_filter_enabled = bool(self.controller_input_filter_enabled)
 
             if str(self.plot_layout_preset) not in ui_defaults.PLOT_LAYOUT_PRESETS:
                 self.plot_layout_preset = ui_defaults.DEFAULT_PLOT_LAYOUT_PRESET

@@ -106,6 +106,14 @@ class UIControlsMixin:
                 ui_defaults.DEFAULT_PLOT_AUTO_PAD_RATIO,
             )
 
+        if field == "controller_input_filter_alpha":
+            return self._clamp_float(
+                app_data,
+                ui_defaults.CONTROLLER_INPUT_FILTER_ALPHA_MIN,
+                ui_defaults.CONTROLLER_INPUT_FILTER_ALPHA_MAX,
+                ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ALPHA,
+            )
+
         return app_data
 
     def _apply_var_side_effects(self, field_name, app_data):
@@ -1046,6 +1054,8 @@ class UIControlsMixin:
                 "max_vel": float(getattr(self.state, "max_vel", ui_defaults.DEFAULT_MAX_VEL)),
                 "sensor_saturation_limits_enabled": bool(getattr(self.state, "sensor_saturation_limits_enabled", ui_defaults.DEFAULT_SENSOR_SATURATION_LIMITS_ENABLED)),
                 "sensor_sync_all_tips": bool(getattr(self.state, "sensor_sync_all_tips", ui_defaults.DEFAULT_SENSOR_SYNC_ALL_TIPS)),
+                "controller_input_filter_enabled": bool(getattr(self.state, "controller_input_filter_enabled", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ENABLED)),
+                "controller_input_filter_alpha": float(getattr(self.state, "controller_input_filter_alpha", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ALPHA)),
                 "topology_prox_weight": float(getattr(self.state, "topology_prox_weight", ui_defaults.DEFAULT_TOPOLOGY_PROX_WEIGHT)),
                 "topology_dist_weight": float(getattr(self.state, "topology_dist_weight", ui_defaults.DEFAULT_TOPOLOGY_DIST_WEIGHT)),
                 "topology_balance_gain": float(getattr(self.state, "topology_balance_gain", ui_defaults.DEFAULT_TOPOLOGY_BALANCE_GAIN)),
@@ -1062,6 +1072,7 @@ class UIControlsMixin:
                 "lift_target", "pid_kp", "pid_ki", "pid_kd", "mpc_q", "mpc_r", "mpc_lf", "mpc_ld",
                 "out_limit", "max_vel", "sensor_saturation_limits_enabled",
                 "sensor_sync_all_tips",
+                "controller_input_filter_enabled", "controller_input_filter_alpha",
                 "topology_prox_weight", "topology_dist_weight",
                 "topology_balance_gain", "topology_cross_coupling",
             ):
@@ -1070,6 +1081,13 @@ class UIControlsMixin:
 
             if "mpc_horizon" in snapshot:
                 self.state.mpc_horizon = int(snapshot["mpc_horizon"])
+
+            self.state.controller_input_filter_enabled = bool(getattr(self.state, "controller_input_filter_enabled", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ENABLED))
+            self.state.controller_input_filter_alpha = float(np.clip(
+                float(getattr(self.state, "controller_input_filter_alpha", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ALPHA)),
+                ui_defaults.CONTROLLER_INPUT_FILTER_ALPHA_MIN,
+                ui_defaults.CONTROLLER_INPUT_FILTER_ALPHA_MAX,
+            ))
 
             if "xml_control_values" in snapshot and isinstance(snapshot["xml_control_values"], dict):
                 specs = list(getattr(self.state, "xml_control_specs", []))
@@ -1114,6 +1132,8 @@ class UIControlsMixin:
                 "ui_topology_bal": self.state.topology_balance_gain,
                 "ui_topology_cross": self.state.topology_cross_coupling,
                 "ui_sensor_sync_all_tips": bool(getattr(self.state, "sensor_sync_all_tips", ui_defaults.DEFAULT_SENSOR_SYNC_ALL_TIPS)),
+                "ui_controller_input_filter_enabled": bool(getattr(self.state, "controller_input_filter_enabled", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ENABLED)),
+                "ui_controller_input_filter_alpha": float(getattr(self.state, "controller_input_filter_alpha", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ALPHA)),
                 "ui_plot_time_window": self.state.plot_time_window,
                 "ui_plot_full_history": self.state.plot_full_history,
                 "ui_plot_show_legends": bool(getattr(self.state, "plot_show_legends", ui_defaults.DEFAULT_PLOT_SHOW_LEGENDS)),

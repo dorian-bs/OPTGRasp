@@ -29,6 +29,8 @@ class UIPersistenceMixin:
                         "overrides": dict(getattr(self.state, "sensor_model_overrides", {}) or {}),
                         "saturation_limits_enabled": bool(getattr(self.state, "sensor_saturation_limits_enabled", ui_defaults.DEFAULT_SENSOR_SATURATION_LIMITS_ENABLED)),
                         "sync_all_tips": bool(getattr(self.state, "sensor_sync_all_tips", ui_defaults.DEFAULT_SENSOR_SYNC_ALL_TIPS)),
+                        "controller_input_filter_enabled": bool(getattr(self.state, "controller_input_filter_enabled", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ENABLED)),
+                        "controller_input_filter_alpha": float(getattr(self.state, "controller_input_filter_alpha", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ALPHA)),
                     },
                     "camera_defaults": {
                         "azimuth": float(getattr(self.state, "camera_azimuth", ui_defaults.DEFAULT_RECIPE_CAMERA_AZIMUTH)),
@@ -134,6 +136,13 @@ class UIPersistenceMixin:
             self.state.sensor_model_overrides = parsed_sensor_overrides
             self.state.sensor_saturation_limits_enabled = bool(sensor_piece.get("saturation_limits_enabled", ui_defaults.DEFAULT_SENSOR_SATURATION_LIMITS_ENABLED))
             self.state.sensor_sync_all_tips = bool(sensor_piece.get("sync_all_tips", ui_defaults.DEFAULT_SENSOR_SYNC_ALL_TIPS))
+            self.state.controller_input_filter_enabled = bool(sensor_piece.get("controller_input_filter_enabled", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ENABLED))
+            raw_alpha = sensor_piece.get("controller_input_filter_alpha", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ALPHA)
+            try:
+                alpha = float(raw_alpha)
+            except (TypeError, ValueError):
+                alpha = float(ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ALPHA)
+            self.state.controller_input_filter_alpha = float(np.clip(alpha, ui_defaults.CONTROLLER_INPUT_FILTER_ALPHA_MIN, ui_defaults.CONTROLLER_INPUT_FILTER_ALPHA_MAX))
         self.state.save_sensor_preferences()
         self._sync_sensor_config_controls(self.state.xml_file, reset_values=False)
         self._sync_sensor_saturation_button_state()

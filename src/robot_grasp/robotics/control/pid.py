@@ -178,8 +178,6 @@ class PIDController:
         output = self.last_output + actual_change
 
         output = np.clip(output, -self.output_limit, self.output_limit)
-        if target_f0 >= float(self.intent_policy.config.release_target_threshold):
-            output = max(0.0, float(output))
 
         self.last_p = p
         self.last_i = i

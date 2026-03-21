@@ -97,15 +97,6 @@ class TestPIDControllerPhaseHandling(unittest.TestCase):
             pid.update(0.0, dt=0.02)
         self.assertGreater(pid.last_output, 0.0)
 
-    def test_positive_target_does_not_reverse_output(self):
-        pid = PIDController(kp=1.0, ki=0.2, kd=0.0, setpoint=0.8, output_limit=0.5, max_velocity=5.0)
-        pid.last_output = 0.2
-
-        for _ in range(120):
-            out = pid.update(2.0, dt=0.02, target_force=0.8)
-            self.assertGreaterEqual(float(out), 0.0)
-
-
 class TestPIDControllerComponentDiagnostics(unittest.TestCase):
     """Verify P, I, D diagnostic attributes are populated."""
 

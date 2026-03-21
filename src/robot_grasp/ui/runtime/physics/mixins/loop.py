@@ -281,6 +281,8 @@ class PhysicsThreadLoopMixin:
                 "raw_force_aggregate": float(raw_smart_force),
                 "raw_force_peak": float(raw_peak_force),
                 "ideal_force": float(raw_ideal_force),
+                "controller_input_filter_enabled": bool(getattr(self, "_smart_force_filter_enabled", True)),
+                "controller_input_filter_alpha": float(getattr(self, "_smart_force_alpha", 0.2)),
                 "open_loop_feedback_force": float(self._direct_open_loop_feedback_force),
                 "open_loop_target_met": bool(self._direct_open_loop_target_met),
                 "effective_force_output_limit": float(self._effective_force_output_limit_value),

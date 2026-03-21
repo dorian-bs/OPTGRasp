@@ -130,6 +130,20 @@ class TestPhysicsThreadGripperMapping(unittest.TestCase):
         self.assertIn("tactile_left_tip", tactile_ideal_force_map)
         self.assertAlmostEqual(float(tactile_ideal_force_map["tactile_left_tip"]), 1.75, places=6)
 
+    def test_controller_input_filter_can_be_disabled(self):
+        worker = self._build_thread(out_limit=1.0)
+        worker._smart_force_filter_enabled = True
+        worker._smart_force_alpha = 0.2
+        worker._smart_force_filtered = 0.0
+
+        filtered_value = worker._stabilize_smart_force(1.0, peak_force=1.0)
+        self.assertLess(float(filtered_value), 1.0)
+
+        worker._smart_force_filter_enabled = False
+        unfiltered_value = worker._stabilize_smart_force(2.5, peak_force=2.5)
+        self.assertAlmostEqual(float(unfiltered_value), 2.5, places=6)
+        self.assertAlmostEqual(float(worker._smart_force_filtered), 2.5, places=6)
+
     def test_open_loop_policy_converges_without_steady_state_offset(self):
         policy = ForceIntentPolicy(ForceIntentPolicyConfig())
         target = 2.0

@@ -27,6 +27,8 @@ class TestSharedStateControllerIO(unittest.TestCase):
                 state.pid_kp = 0.123
                 state.mpc_horizon = 7
                 state.sensor_saturation_limits_enabled = False
+                state.controller_input_filter_enabled = False
+                state.controller_input_filter_alpha = 0.73
                 state.scenario_id = "lift_cycle"
                 state.force_auto_ylim = False
                 state.force_y_min = -2.5
@@ -49,6 +51,8 @@ class TestSharedStateControllerIO(unittest.TestCase):
                 state.pid_kp = 0.0
                 state.mpc_horizon = 4
                 state.sensor_saturation_limits_enabled = True
+                state.controller_input_filter_enabled = True
+                state.controller_input_filter_alpha = 0.2
                 state.scenario_id = "manual_hold"
                 state.force_auto_ylim = True
                 state.force_y_min = -1.0
@@ -66,6 +70,8 @@ class TestSharedStateControllerIO(unittest.TestCase):
                 self.assertAlmostEqual(state.pid_kp, 0.123)
                 self.assertEqual(state.mpc_horizon, 7)
                 self.assertFalse(state.sensor_saturation_limits_enabled)
+                self.assertFalse(state.controller_input_filter_enabled)
+                self.assertAlmostEqual(state.controller_input_filter_alpha, 0.73)
                 self.assertEqual(state.scenario_id, "lift_cycle")
                 self.assertFalse(state.force_auto_ylim)
                 self.assertAlmostEqual(state.force_y_min, -2.5)

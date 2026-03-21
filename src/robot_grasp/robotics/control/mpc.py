@@ -420,10 +420,7 @@ class RobustGraspMPC:
 
         prev_output = float(self.last_output)
         raw_output = prev_output + float(optimal_du)
-        if float(target_f0) >= float(self.intent_policy.config.release_target_threshold):
-            bounded_output = float(np.clip(raw_output, 0.0, self.output_limit))
-        else:
-            bounded_output = float(np.clip(raw_output, -self.output_limit, self.output_limit))
+        bounded_output = float(np.clip(raw_output, -self.output_limit, self.output_limit))
 
         applied_du = float(bounded_output - prev_output)
         self.last_dU = applied_du
