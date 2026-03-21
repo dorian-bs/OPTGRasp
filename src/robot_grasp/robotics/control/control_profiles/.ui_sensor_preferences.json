@@ -2,35 +2,35 @@
   "schema_version": 1,
   "sensor_model_overrides": {
     "tactile_left_tip": {
-      "model": "A2",
+      "model": "P1",
       "channel": 0,
-      "tip_material_profile_mode": "profile",
-      "young": 50000.0,
-      "damping": 0.08,
-      "poisson": 0.35,
+      "tip_material_profile_mode": "custom",
+      "young": 1000.0,
+      "damping": 0.3499999940395355,
+      "poisson": 0.0,
       "tip_body": "basic_soft",
-      "tip_material_profile": "soft_biomimetic",
-      "tip_contact_profile": "soft_biomimetic"
+      "tip_material_profile": "passive_structural",
+      "tip_contact_profile": "balanced"
     },
     "tactile_right_tip": {
-      "model": "A2",
+      "model": "P1",
       "channel": 0,
-      "tip_material_profile_mode": "profile",
-      "young": 50000.0,
-      "damping": 0.08,
-      "poisson": 0.35,
+      "tip_material_profile_mode": "custom",
+      "young": 1000.0,
+      "damping": 0.3499999940395355,
+      "poisson": 0.0,
       "tip_body": "basic_soft",
-      "tip_material_profile": "soft_biomimetic",
-      "tip_contact_profile": "soft_biomimetic"
+      "tip_material_profile": "passive_structural",
+      "tip_contact_profile": "balanced"
     }
   },
   "controller_type": "MPC",
   "sensor_sync_all_tips": true,
   "controller_input_filter_enabled": false,
-  "controller_input_filter_alpha": 0.8,
+  "controller_input_filter_alpha": 0.07800000160932541,
   "pid_controller_input_filter_alpha": 0.2,
-  "mpc_controller_input_filter_alpha": 0.8,
-  "controller_sampling_rate_hz": 114.5,
+  "mpc_controller_input_filter_alpha": 0.07800000160932541,
+  "controller_sampling_rate_hz": 74.5,
   "pid_controller_sampling_rate_hz": 75.0,
-  "mpc_controller_sampling_rate_hz": 114.5
+  "mpc_controller_sampling_rate_hz": 74.5
 }
