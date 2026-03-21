@@ -226,7 +226,7 @@ class UILayoutMixin:
                         self._refresh_xml_control_schema(self.state.xml_file, reset_values=False)
 
                         with dpg.tab_bar(tag="ui_sim_config_tab_bar"):
-                            with dpg.tab(label="Sim Config", tag="ui_sim_config_tab"):
+                            with dpg.tab(label="Simumlation", tag="ui_sim_config_tab"):
                                 with dpg.collapsing_header(label="Environment", default_open=True, tag="ui_environment_rollup"):
                                     dpg.add_combo(self.available_xmls, default_value=self.state.xml_file,
                                                   label="XML Map", callback=self._set_var, user_data="xml_file", width=compact_combo_w, tag="ui_xml_file")
@@ -240,7 +240,7 @@ class UILayoutMixin:
                                         tag="ui_scenario_combo",
                                     )
 
-                                with dpg.collapsing_header(label="Setup & Simulation", default_open=False, tag="ui_env_setup_sim_section"):
+                                with dpg.collapsing_header(label="Setup", default_open=False, tag="ui_env_setup_sim_section"):
                                     saved_setup_recipes = self.state.get_saved_setup_recipes()
                                     default_setup_recipe = self.state.get_last_used_setup_recipe()
                                     if default_setup_recipe not in saved_setup_recipes and saved_setup_recipes:
@@ -315,7 +315,7 @@ class UILayoutMixin:
                                         tag=self.pin_previous_run_button_tag,
                                     )
 
-                                with dpg.collapsing_header(label="Sensor Models", default_open=False, tag="ui_sensor_models_section"):
+                                with dpg.collapsing_header(label="Sensors", default_open=False, tag="ui_sensor_models_section"):
                                     dpg.add_checkbox(
                                         label="Remove Sensor Saturation Limits",
                                         default_value=not bool(getattr(self.state, "sensor_saturation_limits_enabled", ui_defaults.DEFAULT_SENSOR_SATURATION_LIMITS_ENABLED)),
@@ -336,7 +336,7 @@ class UILayoutMixin:
                                     )
                                     dpg.add_group(tag=self.sensor_control_group_tag)
 
-                                with dpg.collapsing_header(label="Plotted Curves", default_open=False, tag="ui_env_plotted_curves_section"):
+                                with dpg.collapsing_header(label="Plots", default_open=False, tag="ui_env_plotted_curves_section"):
                                     curve_sections = [
                                         ("Force Tracking", "ui_curve_section_force", "show_force_plot", "force"),
                                         ("Raw Sensors", "ui_curve_section_adc", "show_adc_plot", "adc"),
@@ -369,7 +369,7 @@ class UILayoutMixin:
 
                         with dpg.tab_bar(tag="ui_controller_tab_bar"):
                             with dpg.tab(label="Controller", tag="ui_controller_tab"):
-                                with dpg.collapsing_header(label="Controller Mode", default_open=False):
+                                with dpg.collapsing_header(label="Configuration", default_open=False):
                                     dpg.add_combo(list(ui_defaults.CONTROL_MODE_ITEMS), default_value=self.state.control_mode, label="Control Mode",
                                                   callback=self._set_var, user_data="control_mode", width=compact_combo_w, tag="ui_control_mode")
                                     dpg.add_combo(list(ui_defaults.FORCE_COMMAND_MODE_ITEMS), default_value=str(getattr(self.state, "force_command_mode", ui_defaults.DEFAULT_FORCE_COMMAND_MODE) or ui_defaults.DEFAULT_FORCE_COMMAND_MODE), label="Force Command",
@@ -407,7 +407,7 @@ class UILayoutMixin:
                                             tag="ui_controller_input_filter_alpha",
                                         )
 
-                                with dpg.collapsing_header(label="Main Commands", default_open=True):
+                                with dpg.collapsing_header(label="Manual Commands", default_open=True):
                                     dpg.add_slider_float(
                                         label="Force Target",
                                         default_value=self.state.target_force,
@@ -546,15 +546,6 @@ class UILayoutMixin:
                                                              callback=self._set_var, user_data="camera_lookat_y", width=compact_slider_w, tag="ui_camera_lookat_y")
                                         dpg.add_slider_float(label="LookAt Z", default_value=self.state.camera_lookat_z, min_value=-1.0, max_value=1.0,
                                                              callback=self._set_var, user_data="camera_lookat_z", width=compact_slider_w, tag="ui_camera_lookat_z")
-
-                                with dpg.tree_node(label="Plot Channels", default_open=False):
-                                    with dpg.group(horizontal=True):
-                                        dpg.add_button(label="Show all", callback=self._set_torque_visibility_preset, user_data="all", width=88)
-                                        dpg.add_button(label="Hide all", callback=self._set_torque_visibility_preset, user_data="none", width=88)
-                                        dpg.add_button(label="Left only", callback=self._set_torque_visibility_preset, user_data="left", width=88)
-                                        dpg.add_button(label="Right only", callback=self._set_torque_visibility_preset, user_data="right", width=88)
-                                    with dpg.child_window(height=100, autosize_x=True, border=True, horizontal_scrollbar=False):
-                                        dpg.add_group(tag=self.torque_selector_group_tag)
 
                                 with dpg.tree_node(label="Plot View", default_open=False):
                                     dpg.add_slider_float(label="Time Window (s)", default_value=self.state.plot_time_window, tag="ui_plot_time_window",

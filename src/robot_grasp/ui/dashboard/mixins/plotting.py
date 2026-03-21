@@ -322,6 +322,10 @@ class UIPlottingMixin:
             self._apply_curve_visibility_to_series(series_tag)
 
     def _sync_torque_channel_controls(self, channel_names):
+        if not dpg.does_item_exist(self.torque_selector_group_tag):
+            self.dynamic_torque_checks.clear()
+            return
+
         active = set(channel_names)
 
         for channel in list(self.dynamic_torque_tags.keys()):
