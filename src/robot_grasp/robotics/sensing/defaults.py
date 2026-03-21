@@ -1,6 +1,7 @@
 """Centralized sensing defaults and model-family constants."""
 
 from pathlib import Path
+import math
 
 # Canonical model names and available options
 DEFAULT_SENSOR_MODEL = "ideal"
@@ -129,6 +130,13 @@ TIP_MATERIAL_PROFILE_BY_FAMILY = {
     "P1": TIP_MATERIAL_PROFILE_PASSIVE_STRUCTURAL,
     "N1": TIP_MATERIAL_PROFILE_FORCE_TRACKING,
     "A2": TIP_MATERIAL_PROFILE_SOFT_BIOMIMETIC,
+}
+
+_MATERIAL_PROFILE_FROM_CONTACT_PROFILE = {
+    TIP_CONTACT_PROFILE_BALANCED: TIP_MATERIAL_PROFILE_BALANCED,
+    TIP_CONTACT_PROFILE_SOFT_BIOMIMETIC: TIP_MATERIAL_PROFILE_SOFT_BIOMIMETIC,
+    TIP_CONTACT_PROFILE_FORCE_TRACKING: TIP_MATERIAL_PROFILE_FORCE_TRACKING,
+    TIP_CONTACT_PROFILE_HUMAN_TOUCH: TIP_MATERIAL_PROFILE_HUMAN_TOUCH,
 }
 
 DEFAULT_SENSOR_SIGN_MODE = "normalized"
@@ -324,6 +332,71 @@ def default_tip_material_profile_for_family(family_name: str) -> str:
     if not family:
         family = "IDEAL"
     return str(TIP_MATERIAL_PROFILE_BY_FAMILY.get(family, DEFAULT_TIP_MATERIAL_PROFILE))
+
+
+def tip_material_profile_from_contact_profile(profile_name) -> str:
+    """Map contact-profile aliases onto the closest material-profile name."""
+
+    canonical_contact = canonical_tip_contact_profile(profile_name)
+    return str(_MATERIAL_PROFILE_FROM_CONTACT_PROFILE.get(canonical_contact, DEFAULT_TIP_MATERIAL_PROFILE))
+
+
+def solref_solimp_from_material(
+    *,
+    young: float,
+    damping: float,
+    poisson: float,
+) -> tuple[str, str]:
+    """Approximate MuJoCo contact impedance from material-space controls.
+
+    The mapping is monotonic in stiffness and damping so UI slider changes are
+    predictable across both flexcomp and basic-soft tip backends.
+    """
+
+    try:
+        y = float(young)
+    except (TypeError, ValueError):
+        y = 2.4e4
+    try:
+        d = float(damping)
+    except (TypeError, ValueError):
+        d = 0.06
+    try:
+        p = float(poisson)
+    except (TypeError, ValueError):
+        p = 0.35
+
+    y = min(max(y, 1e3), 2e5)
+    d = min(max(d, 0.0), 0.35)
+    p = min(max(p, 0.0), 0.49)
+
+    stiffness_norm = (math.log10(y) - 3.0) / (math.log10(2e5) - 3.0)
+    stiffness_norm = min(max(stiffness_norm, 0.0), 1.0)
+    damping_norm = d / 0.35
+    poisson_norm = p / 0.49
+
+    solref_time = 0.040 - 0.028 * stiffness_norm + 0.006 * damping_norm
+    solref_time = min(max(solref_time, 0.006), 0.055)
+    solref_dampratio = 0.62 + 0.55 * stiffness_norm + 0.20 * damping_norm + 0.12 * poisson_norm
+    solref_dampratio = min(max(solref_dampratio, 0.5), 1.4)
+
+    solimp_a = 0.76 + 0.20 * stiffness_norm
+    solimp_b = 0.90 + 0.09 * stiffness_norm
+    solimp_c = 0.0045 - 0.0033 * stiffness_norm + 0.0014 * damping_norm
+    solimp_c = min(max(solimp_c, 0.0005), 0.01)
+    solimp_d = 0.72 - 0.32 * stiffness_norm + 0.10 * (1.0 - poisson_norm)
+    solimp_d = min(max(solimp_d, 0.2), 0.95)
+
+    solref = f"{solref_time:.6f} {solref_dampratio:.6f}".rstrip("0").rstrip(".")
+    if " " not in solref:
+        solref = f"{solref_time:.6f}".rstrip("0").rstrip(".") + " " + f"{solref_dampratio:.6f}".rstrip("0").rstrip(".")
+
+    a = f"{solimp_a:.6f}".rstrip("0").rstrip(".")
+    b = f"{solimp_b:.6f}".rstrip("0").rstrip(".")
+    c = f"{solimp_c:.6f}".rstrip("0").rstrip(".")
+    d_out = f"{solimp_d:.6f}".rstrip("0").rstrip(".")
+    solimp = f"{a} {b} {c} {d_out} 2"
+    return solref, solimp
 
 
 def canonical_sensor_model_name(model_name: str) -> str:

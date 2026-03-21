@@ -48,6 +48,9 @@ class UIManager(
         self.sensor_model_combo_tags = {}
         self.sensor_tip_profile_combo_tags = {}
         self.sensor_tip_body_combo_tags = {}
+        self.sensor_tip_young_tags = {}
+        self.sensor_tip_damping_tags = {}
+        self.sensor_tip_poisson_tags = {}
         self.previous_run_snapshot = None
         self.show_previous_run_overlay = False
         self.pin_previous_run_mode = False

@@ -139,6 +139,19 @@ class TestUISensorOverrideUpdates(unittest.TestCase):
         self.assertEqual(str(ui.state.sensor_model_overrides["tactile_right_tip"].get("model")), "A2")
         self.assertEqual(str(ui.state.sensor_model_overrides["tactile_palm_tip"].get("model")), "P1")
 
+    def test_material_slider_change_updates_synced_tips_once(self):
+        ui = _DummyControls(_DummyState())
+
+        ui._set_sensor_tip_material_scalar(None, 42000.0, ("tactile_left_tip", "young"))
+
+        self.assertEqual(ui.state.save_sensor_preferences_calls, 1)
+        self.assertEqual(ui.sync_calls, 1)
+        self.assertEqual(ui.reset_calls, 1)
+        self.assertEqual(float(ui.state.sensor_model_overrides["tactile_left_tip"].get("young")), 42000.0)
+        self.assertEqual(float(ui.state.sensor_model_overrides["tactile_right_tip"].get("young")), 42000.0)
+        self.assertEqual(str(ui.state.sensor_model_overrides["tactile_left_tip"].get("tip_material_profile_mode")), "custom")
+        self.assertEqual(str(ui.state.sensor_model_overrides["tactile_right_tip"].get("tip_material_profile_mode")), "custom")
+
 
 if __name__ == "__main__":
     unittest.main()

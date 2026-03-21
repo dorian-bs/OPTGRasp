@@ -21,11 +21,11 @@ _TIP_BODY_BASIC_SOFT = sensor_defaults.TIP_BODY_TYPE_BASIC_SOFT
 _DEFAULT_FLEX_TOUCH_OFFSET_M = float(getattr(sensor_defaults, "DEFAULT_FLEX_TOUCH_OFFSET_M", 0.0))
 
 
-_IDEAL_FLEXCOMP_TEMPLATE = """\
+_FLEXCOMP_TEMPLATE = """\
 <geom name="{side}_distal_link_geom" type="cylinder" fromto="0 0 0 0 0 {distal_link_end_z_flex}" size="{shaft_radius}" rgba="{shaft_rgba}"
     solref="{solref}" solimp="{solimp}" friction="{friction}" mass="{distal_link_mass}" contype="0" conaffinity="0"/>
 <flexcomp
-    name="{side}_ideal_tip_soft"
+    name="{side}_{family_lower}_tip_soft"
     type="{tip_shape}"
     dim="{tip_dim}"
     dof="{tip_dof}"
@@ -44,151 +44,18 @@ _IDEAL_FLEXCOMP_TEMPLATE = """\
     <pin id="{shaft_pin_id}"/>
 </flexcomp>
 <site name="site_touch_{side}_tip" pos="0 0 {touch_site_z_flex}" size="{tip_site_size}" type="sphere" rgba="{touch_site_rgba}"/>
+{family_extra_sites}
 """
 
 
-_IDEAL_BASIC_SOFT_TEMPLATE = """\
+_BASIC_SOFT_TEMPLATE = """\
 <geom name="{side}_distal_link_geom" type="cylinder" fromto="0 0 0 0 0 {distal_link_end_z}" size="{shaft_radius}" rgba="{shaft_rgba}"
     solref="{solref}" solimp="{solimp}" friction="{friction}" mass="{distal_link_mass}" contype="0" conaffinity="0"/>
-<geom name="{side}_ideal_tip_soft_geom" type="sphere" pos="0 0 {tip_center_z}" size="{cap_radius}" rgba="{tip_rgba}"
+<geom name="{side}_{family_lower}_tip_soft_geom" type="sphere" pos="0 0 {tip_center_z}" size="{cap_radius}" rgba="{tip_rgba}"
     solref="{solref}" solimp="{solimp}" friction="{friction}" mass="{tip_soft_mass}" contype="{tip_contype}" conaffinity="{conaffinity}"/>
 <site name="site_touch_{side}_tip" pos="0 0 {touch_site_z}" size="{tip_site_size}" type="sphere" rgba="{touch_site_rgba}"/>
+{family_extra_sites}
 """
-
-
-_P1_FLEXCOMP_TEMPLATE = """\
-<geom name="{side}_distal_link_geom" type="cylinder" fromto="0 0 0 0 0 {distal_link_end_z_flex}" size="{shaft_radius}" rgba="{shaft_rgba}"
-    solref="{solref}" solimp="{solimp}" friction="{friction}" mass="{distal_link_mass}" contype="0" conaffinity="0"/>
-<flexcomp
-    name="{side}_p1_tip_soft"
-    type="{tip_shape}"
-    dim="{tip_dim}"
-    dof="{tip_dof}"
-    count="{tip_count}"
-    spacing="{tip_spacing}"
-    file="{tip_mesh_file}"
-    scale="{tip_mesh_scale}"
-    euler="{tip_euler}"
-    origin="{tip_origin}"
-    pos="0 0 {tip_center_z}"
-    mass="{tip_soft_mass}"
-    radius="{tip_radius}"
-    rgba="{tip_rgba}">
-    <contact selfcollide="none" contype="{tip_contype}" conaffinity="{conaffinity}"/>
-    <elasticity young="{young}" poisson="{poisson}" damping="{damping}"/>
-    <pin id="{shaft_pin_id}"/>
-</flexcomp>
-<site name="site_touch_{side}_tip" pos="0 0 {touch_site_z_flex}" size="{tip_site_size}" type="sphere" rgba="{touch_site_rgba}"/>
-"""
-
-
-_P1_BASIC_SOFT_TEMPLATE = """\
-<geom name="{side}_distal_link_geom" type="cylinder" fromto="0 0 0 0 0 {distal_link_end_z}" size="{shaft_radius}" rgba="{shaft_rgba}"
-    solref="{solref}" solimp="{solimp}" friction="{friction}" mass="{distal_link_mass}" contype="0" conaffinity="0"/>
-<geom name="{side}_p1_tip_soft_geom" type="sphere" pos="0 0 {tip_center_z}" size="{cap_radius}" rgba="{tip_rgba}"
-    solref="{solref}" solimp="{solimp}" friction="{friction}" mass="{tip_soft_mass}" contype="{tip_contype}" conaffinity="{conaffinity}"/>
-<site name="site_touch_{side}_tip" pos="0 0 {touch_site_z}" size="{tip_site_size}" type="sphere" rgba="{touch_site_rgba}"/>
-"""
-
-
-_N1_FLEXCOMP_TEMPLATE = """\
-<geom name="{side}_distal_link_geom" type="cylinder" fromto="0 0 0 0 0 {distal_link_end_z_flex}" size="{shaft_radius}" rgba="{shaft_rgba}"
-    solref="{solref}" solimp="{solimp}" friction="{friction}" mass="{distal_link_mass}" contype="0" conaffinity="0"/>
-<flexcomp
-    name="{side}_n1_tip_soft"
-    type="{tip_shape}"
-    dim="{tip_dim}"
-    dof="{tip_dof}"
-    count="{tip_count}"
-    spacing="{tip_spacing}"
-    file="{tip_mesh_file}"
-    scale="{tip_mesh_scale}"
-    euler="{tip_euler}"
-    origin="{tip_origin}"
-    pos="0 0 {tip_center_z}"
-    mass="{tip_soft_mass}"
-    radius="{tip_radius}"
-    rgba="{tip_rgba}">
-    <contact selfcollide="none" contype="{tip_contype}" conaffinity="{conaffinity}"/>
-    <elasticity young="{young}" poisson="{poisson}" damping="{damping}"/>
-    <pin id="{shaft_pin_id}"/>
-</flexcomp>
-<site name="site_touch_{side}_tip" pos="0 0 {touch_site_z_flex}" size="{tip_site_size}" type="sphere" rgba="{touch_site_rgba}"/>
-<site name="{side}_n1_cavity_site" pos="0 0 {cavity_pos_z}" size="{n1_cavity_site_size}" rgba="{n1_cavity_site_rgba}"/>
-"""
-
-
-_N1_BASIC_SOFT_TEMPLATE = """\
-<geom name="{side}_distal_link_geom" type="cylinder" fromto="0 0 0 0 0 {distal_link_end_z}" size="{shaft_radius}" rgba="{shaft_rgba}"
-    solref="{solref}" solimp="{solimp}" friction="{friction}" mass="{distal_link_mass}" contype="0" conaffinity="0"/>
-<geom name="{side}_n1_tip_soft_geom" type="sphere" pos="0 0 {tip_center_z}" size="{cap_radius}" rgba="{tip_rgba}"
-    solref="{solref}" solimp="{solimp}" friction="{friction}" mass="{tip_soft_mass}" contype="{tip_contype}" conaffinity="{conaffinity}"/>
-<site name="site_touch_{side}_tip" pos="0 0 {touch_site_z}" size="{tip_site_size}" type="sphere" rgba="{touch_site_rgba}"/>
-<site name="{side}_n1_cavity_site" pos="0 0 {cavity_pos_z}" size="{n1_cavity_site_size}" rgba="{n1_cavity_site_rgba}"/>
-"""
-
-
-_A2_FLEXCOMP_TEMPLATE = """\
-<geom name="{side}_distal_link_geom" type="cylinder" fromto="0 0 0 0 0 {distal_link_end_z_flex}" size="{shaft_radius}" rgba="{shaft_rgba}"
-    solref="{solref}" solimp="{solimp}" friction="{friction}" mass="{distal_link_mass}" contype="0" conaffinity="0"/>
-<flexcomp
-    name="{side}_a2_tip_soft"
-    type="{tip_shape}"
-    dim="{tip_dim}"
-    dof="{tip_dof}"
-    count="{tip_count}"
-    spacing="{tip_spacing}"
-    file="{tip_mesh_file}"
-    scale="{tip_mesh_scale}"
-    euler="{tip_euler}"
-    origin="{tip_origin}"
-    pos="0 0 {tip_center_z}"
-    mass="{tip_soft_mass}"
-    radius="{tip_radius}"
-    rgba="{tip_rgba}">
-    <contact selfcollide="none" contype="{tip_contype}" conaffinity="{conaffinity}"/>
-    <elasticity young="{young}" poisson="{poisson}" damping="{damping}"/>
-    <pin id="{shaft_pin_id}"/>
-</flexcomp>
-<site name="site_touch_{side}_tip" pos="0 0 {touch_site_z_flex}" size="{tip_site_size}" type="sphere" rgba="{touch_site_rgba}"/>
-<site name="{side}_a2_surface_0" pos="{a2_surface_x} 0 {ring_z}" size="{a2_surface_site_size}" rgba="{a2_surface_0_rgba}"/>
-<site name="{side}_a2_surface_1" pos="0 {a2_surface_x} {ring_z}" size="{a2_surface_site_size}" rgba="{a2_surface_1_rgba}"/>
-<site name="{side}_a2_surface_2" pos="-{a2_surface_x} 0 {ring_z}" size="{a2_surface_site_size}" rgba="{a2_surface_2_rgba}"/>
-<site name="{side}_a2_surface_3" pos="0 -{a2_surface_x} {ring_z}" size="{a2_surface_site_size}" rgba="{a2_surface_3_rgba}"/>
-"""
-
-
-_A2_BASIC_SOFT_TEMPLATE = """\
-<geom name="{side}_distal_link_geom" type="cylinder" fromto="0 0 0 0 0 {distal_link_end_z}" size="{shaft_radius}" rgba="{shaft_rgba}"
-    solref="{solref}" solimp="{solimp}" friction="{friction}" mass="{distal_link_mass}" contype="0" conaffinity="0"/>
-<geom name="{side}_a2_tip_soft_geom" type="sphere" pos="0 0 {tip_center_z}" size="{cap_radius}" rgba="{tip_rgba}"
-    solref="{solref}" solimp="{solimp}" friction="{friction}" mass="{tip_soft_mass}" contype="{tip_contype}" conaffinity="{conaffinity}"/>
-<site name="site_touch_{side}_tip" pos="0 0 {touch_site_z}" size="{tip_site_size}" type="sphere" rgba="{touch_site_rgba}"/>
-<site name="{side}_a2_surface_0" pos="{a2_surface_x} 0 {ring_z}" size="{a2_surface_site_size}" rgba="{a2_surface_0_rgba}"/>
-<site name="{side}_a2_surface_1" pos="0 {a2_surface_x} {ring_z}" size="{a2_surface_site_size}" rgba="{a2_surface_1_rgba}"/>
-<site name="{side}_a2_surface_2" pos="-{a2_surface_x} 0 {ring_z}" size="{a2_surface_site_size}" rgba="{a2_surface_2_rgba}"/>
-<site name="{side}_a2_surface_3" pos="0 -{a2_surface_x} {ring_z}" size="{a2_surface_site_size}" rgba="{a2_surface_3_rgba}"/>
-"""
-
-
-_FAMILY_TEMPLATES = {
-    "IDEAL": {
-        _TIP_BODY_FLEXCOMP: _IDEAL_FLEXCOMP_TEMPLATE,
-        _TIP_BODY_BASIC_SOFT: _IDEAL_BASIC_SOFT_TEMPLATE,
-    },
-    "P1": {
-        _TIP_BODY_FLEXCOMP: _P1_FLEXCOMP_TEMPLATE,
-        _TIP_BODY_BASIC_SOFT: _P1_BASIC_SOFT_TEMPLATE,
-    },
-    "N1": {
-        _TIP_BODY_FLEXCOMP: _N1_FLEXCOMP_TEMPLATE,
-        _TIP_BODY_BASIC_SOFT: _N1_BASIC_SOFT_TEMPLATE,
-    },
-    "A2": {
-        _TIP_BODY_FLEXCOMP: _A2_FLEXCOMP_TEMPLATE,
-        _TIP_BODY_BASIC_SOFT: _A2_BASIC_SOFT_TEMPLATE,
-    },
-}
 
 
 class _SafeFormatDict(dict):
@@ -285,6 +152,62 @@ def _apply_material_profile_defaults(
         if key in explicit:
             continue
         params[key] = value
+
+
+def _family_extra_sites_xml(family: str) -> str:
+    resolved = _normalize_family(family)
+    if resolved == "N1":
+        return (
+            '<site name="{side}_n1_cavity_site" pos="0 0 {cavity_pos_z}" '
+            'size="{n1_cavity_site_size}" rgba="{n1_cavity_site_rgba}"/>'
+        )
+    if resolved == "A2":
+        return "\n".join(
+            (
+                '<site name="{side}_a2_surface_0" pos="{a2_surface_x} 0 {ring_z}" size="{a2_surface_site_size}" rgba="{a2_surface_0_rgba}"/>',
+                '<site name="{side}_a2_surface_1" pos="0 {a2_surface_x} {ring_z}" size="{a2_surface_site_size}" rgba="{a2_surface_1_rgba}"/>',
+                '<site name="{side}_a2_surface_2" pos="-{a2_surface_x} 0 {ring_z}" size="{a2_surface_site_size}" rgba="{a2_surface_2_rgba}"/>',
+                '<site name="{side}_a2_surface_3" pos="0 -{a2_surface_x} {ring_z}" size="{a2_surface_site_size}" rgba="{a2_surface_3_rgba}"/>',
+            )
+        )
+    return ""
+
+
+def _apply_contact_from_material(
+    params: dict[str, Any],
+    *,
+    explicit_keys: set[str] | None = None,
+) -> None:
+    explicit = set(explicit_keys or ())
+    has_explicit_material = any(
+        key in explicit
+        for key in (
+            "young",
+            "damping",
+            "poisson",
+            "tip_material_profile",
+            "material_profile",
+        )
+    )
+    if not has_explicit_material:
+        return
+    if "solref" in explicit and "solimp" in explicit:
+        return
+
+    young = _coerce_float(params.get("young"), 2.4e4, min_value=1e3)
+    damping = _coerce_float(params.get("damping"), 0.06, min_value=0.0)
+    poisson = _coerce_float(params.get("poisson"), 0.35, min_value=0.0)
+    poisson = min(poisson, 0.49)
+
+    solref, solimp = sensor_defaults.solref_solimp_from_material(
+        young=young,
+        damping=damping,
+        poisson=poisson,
+    )
+    if "solref" not in explicit:
+        params["solref"] = solref
+    if "solimp" not in explicit:
+        params["solimp"] = solimp
 
 
 def _apply_parametric_geometry(
@@ -498,25 +421,25 @@ def _default_params(side: str, family: str, axis_sign: int) -> dict[str, Any]:
 
     if family == "N1":
         if side == "left":
-            params["shaft_rgba"] = "0.88 0.56 0.30 0.9"
-            params["tip_rgba"] = "0.92 0.62 0.35 0.9"
+            params["shaft_rgba"] = "0.88 0.56 0.30 1"
+            params["tip_rgba"] = "0.92 0.62 0.35 1"
         else:
-            params["shaft_rgba"] = "0.89 0.60 0.36 0.9"
-            params["tip_rgba"] = "0.92 0.66 0.40 0.9"
+            params["shaft_rgba"] = "0.89 0.60 0.36 1"
+            params["tip_rgba"] = "0.92 0.66 0.40 1"
     elif family == "A2":
         if side == "left":
-            params["shaft_rgba"] = "0.28 0.68 0.85 0.86"
-            params["tip_rgba"] = "0.34 0.74 0.89 0.86"
+            params["shaft_rgba"] = "0.28 0.68 0.85 1"
+            params["tip_rgba"] = "0.34 0.74 0.89 1"
         else:
-            params["shaft_rgba"] = "0.32 0.72 0.88 0.86"
-            params["tip_rgba"] = "0.38 0.78 0.91 0.86"
+            params["shaft_rgba"] = "0.32 0.72 0.88 1"
+            params["tip_rgba"] = "0.38 0.78 0.91 1"
     elif family == "P1":
         if side == "left":
-            params["shaft_rgba"] = "0.76 0.76 0.80 0.9"
-            params["tip_rgba"] = "0.82 0.82 0.86 0.9"
+            params["shaft_rgba"] = "0.76 0.76 0.80 1"
+            params["tip_rgba"] = "0.82 0.82 0.86 1"
         else:
-            params["shaft_rgba"] = "0.70 0.74 0.76 0.9"
-            params["tip_rgba"] = "0.76 0.79 0.81 0.9"
+            params["shaft_rgba"] = "0.70 0.74 0.76 1"
+            params["tip_rgba"] = "0.76 0.79 0.81 1"
 
     return params
 
@@ -629,24 +552,22 @@ def _resolve_template(
     if isinstance(template_xml, str) and template_xml.strip():
         return template_xml
 
-    resolved_family = _normalize_family(family)
     resolved_body_type = _normalize_tip_body_type(body_type)
 
     if isinstance(template_key, str) and template_key.strip():
         raw_key = str(template_key).strip()
         if ":" in raw_key:
-            key_family_raw, key_body_raw = raw_key.split(":", 1)
-            resolved_family = _normalize_family(key_family_raw)
+            _, key_body_raw = raw_key.split(":", 1)
             resolved_body_type = _normalize_tip_body_type(key_body_raw)
         elif "/" in raw_key:
-            key_family_raw, key_body_raw = raw_key.split("/", 1)
-            resolved_family = _normalize_family(key_family_raw)
+            _, key_body_raw = raw_key.split("/", 1)
             resolved_body_type = _normalize_tip_body_type(key_body_raw)
         else:
-            resolved_family = _normalize_family(raw_key)
+            resolved_body_type = _normalize_tip_body_type(raw_key)
 
-    family_templates = _FAMILY_TEMPLATES.get(resolved_family, _FAMILY_TEMPLATES["IDEAL"])
-    return family_templates.get(resolved_body_type, family_templates[_TIP_BODY_FLEXCOMP])
+    if resolved_body_type == _TIP_BODY_BASIC_SOFT:
+        return _BASIC_SOFT_TEMPLATE
+    return _FLEXCOMP_TEMPLATE
 
 
 def render_tip_xml_fragment(
@@ -692,12 +613,21 @@ def render_tip_xml_fragment(
         family=normalized_family,
         explicit_keys=set(model_params.keys()),
     )
+    _apply_contact_from_material(
+        params,
+        explicit_keys=set(model_params.keys()),
+    )
     _apply_parametric_geometry(
         params,
         axis_sign=axis_sign,
         body_type=body_type,
         explicit_keys=set(model_params.keys()),
     )
+
+    params["family"] = normalized_family
+    params["family_lower"] = normalized_family.lower()
+    family_sites_template = _family_extra_sites_xml(normalized_family)
+    params["family_extra_sites"] = family_sites_template.format_map(_SafeFormatDict(params))
 
     template = _resolve_template(normalized_family, body_type, template_xml, template_key)
     return template.format_map(_SafeFormatDict(params))

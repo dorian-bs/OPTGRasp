@@ -29,7 +29,6 @@ def _base_preset(model: str) -> Dict[str, object]:
 
     if model in _SUPPORTED_MODELS:
         cfg["tip_xml"] = {
-            "template_key": model,
             "params": _tip_params_for_model(model),
         }
     if model in _SUPPORTED_MODELS:

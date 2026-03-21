@@ -4,15 +4,27 @@
     "tactile_left_tip": {
       "model": "A2",
       "channel": 0,
+      "tip_material_profile_mode": "custom",
+      "young": 119943.0,
+      "damping": 0.08,
+      "poisson": 0.35,
       "tip_body": "basic_soft",
-      "tip_contact_profile": "force_tracking"
+      "tip_material_profile": "soft_biomimetic",
+      "tip_contact_profile": "soft_biomimetic"
     },
     "tactile_right_tip": {
       "model": "A2",
       "channel": 0,
+      "tip_material_profile_mode": "custom",
+      "young": 119943.0,
+      "damping": 0.08,
+      "poisson": 0.35,
       "tip_body": "basic_soft",
-      "tip_contact_profile": "force_tracking"
+      "tip_material_profile": "soft_biomimetic",
+      "tip_contact_profile": "soft_biomimetic"
     }
   },
-  "sensor_sync_all_tips": true
+  "sensor_sync_all_tips": true,
+  "controller_input_filter_enabled": true,
+  "controller_input_filter_alpha": 0.2
 }

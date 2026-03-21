@@ -21,6 +21,7 @@ import robot_grasp.ui.runtime.shared.defaults as ui_defaults
 
 
 class UIControlsMixin:
+    _TIP_MATERIAL_PROFILE_CUSTOM = "custom"
     _SENSOR_MODALITY_TOKEN_MAP = (
         ("tactile", ("tactile", "touch", "taxel")),
         ("torque", ("torque", "effort")),
@@ -465,45 +466,58 @@ class UIControlsMixin:
 
     @staticmethod
     def _tip_profile_field_for_body(tip_body_type):
-        normalized = sensor_defaults.canonical_tip_body_type(tip_body_type)
-        if normalized == sensor_defaults.TIP_BODY_TYPE_BASIC_SOFT:
-            return "tip_contact_profile"
         return "tip_material_profile"
 
     @staticmethod
     def _tip_profile_items_for_body(tip_body_type):
-        normalized = sensor_defaults.canonical_tip_body_type(tip_body_type)
-        if normalized == sensor_defaults.TIP_BODY_TYPE_BASIC_SOFT:
-            return list(sensor_defaults.TIP_CONTACT_PROFILE_OPTIONS)
         return list(sensor_defaults.TIP_MATERIAL_PROFILE_OPTIONS)
 
     @staticmethod
     def _canonical_tip_profile_for_body(tip_body_type, profile_name):
-        normalized = sensor_defaults.canonical_tip_body_type(tip_body_type)
-        if normalized == sensor_defaults.TIP_BODY_TYPE_BASIC_SOFT:
-            return sensor_defaults.canonical_tip_contact_profile(profile_name)
         return sensor_defaults.canonical_tip_material_profile(profile_name)
 
     @staticmethod
     def _default_tip_profile_for_family_and_body(family_name, tip_body_type):
-        normalized = sensor_defaults.canonical_tip_body_type(tip_body_type)
-        if normalized == sensor_defaults.TIP_BODY_TYPE_BASIC_SOFT:
-            return sensor_defaults.default_tip_contact_profile_for_family(family_name)
+        _ = sensor_defaults.canonical_tip_body_type(tip_body_type)
         return sensor_defaults.default_tip_material_profile_for_family(family_name)
+
+    @staticmethod
+    def _tip_material_defaults_for_profile(profile_name):
+        profile = sensor_defaults.canonical_tip_material_profile(profile_name)
+        params = sensor_defaults.tip_material_profile_params(profile)
+        young = float(params.get("young", "2.4e4"))
+        damping = float(params.get("damping", "0.06"))
+        poisson = float(params.get("poisson", "0.35")) if "poisson" in params else 0.35
+        return {
+            "tip_material_profile": profile,
+            "young": young,
+            "damping": damping,
+            "poisson": poisson,
+        }
+
+    @staticmethod
+    def _tip_material_value_from_cfg(cfg, key, fallback):
+        try:
+            return float(cfg.get(key, fallback))
+        except (TypeError, ValueError, AttributeError):
+            return float(fallback)
 
     def _resolve_tip_profile_for_sensor_cfg(self, cfg, *, tip_body_type, family_name):
         if not isinstance(cfg, dict):
             return self._default_tip_profile_for_family_and_body(family_name, tip_body_type)
 
-        normalized = sensor_defaults.canonical_tip_body_type(tip_body_type)
-        if normalized == sensor_defaults.TIP_BODY_TYPE_BASIC_SOFT:
-            raw_value = cfg.get("tip_contact_profile", cfg.get("contact_profile", None))
-        else:
-            raw_value = cfg.get("tip_material_profile", cfg.get("material_profile", None))
+        if str(cfg.get("tip_material_profile_mode", "")).strip().lower() == self._TIP_MATERIAL_PROFILE_CUSTOM:
+            return self._TIP_MATERIAL_PROFILE_CUSTOM
+
+        raw_value = cfg.get("tip_material_profile", cfg.get("material_profile", None))
+        if raw_value is None:
+            legacy_contact = cfg.get("tip_contact_profile", cfg.get("contact_profile", None))
+            if legacy_contact is not None:
+                raw_value = sensor_defaults.tip_material_profile_from_contact_profile(legacy_contact)
 
         if raw_value is None:
-            return self._default_tip_profile_for_family_and_body(family_name, normalized)
-        return self._canonical_tip_profile_for_body(normalized, raw_value)
+            return self._default_tip_profile_for_family_and_body(family_name, tip_body_type)
+        return self._canonical_tip_profile_for_body(tip_body_type, raw_value)
 
     def _active_tip_sensor_names(self):
         with self.state.lock:
@@ -516,7 +530,16 @@ class UIControlsMixin:
         fallback = sorted([name for name in self.sensor_row_tags.keys() if self._is_tactile_tip_sensor_name(name)])
         return fallback
 
-    def _update_tip_sensor_overrides(self, sensor_name, *, family_name=None, channel_idx=None, tip_body_type=None, tip_profile=None):
+    def _update_tip_sensor_overrides(
+        self,
+        sensor_name,
+        *,
+        family_name=None,
+        channel_idx=None,
+        tip_body_type=None,
+        tip_profile=None,
+        material_params=None,
+    ):
         src_sensor = str(sensor_name or "").strip()
         if not src_sensor:
             return []
@@ -547,10 +570,20 @@ class UIControlsMixin:
 
                 prev_tip_body = prev.get("tip_body", prev.get("tip_body_type", sensor_defaults.DEFAULT_TIP_BODY_TYPE))
                 prev_tip_body = self._normalize_tip_body_type(prev_tip_body)
+                prev_tip_profile = self._resolve_tip_profile_for_sensor_cfg(
+                    prev,
+                    tip_body_type=prev_tip_body,
+                    family_name=prev_family,
+                )
                 has_tip_body_field = ("tip_body" in prev) or ("tip_body_type" in prev)
                 has_tip_profile_field = any(
                     key in prev for key in ("tip_material_profile", "material_profile", "tip_contact_profile", "contact_profile")
                 )
+                has_contact_profile_field = any(
+                    key in prev for key in ("tip_contact_profile", "contact_profile")
+                )
+                prev_profile_mode = str(prev.get("tip_material_profile_mode", "")).strip().lower()
+                was_custom = prev_profile_mode == self._TIP_MATERIAL_PROFILE_CUSTOM
 
                 next_family = prev_family if family_name is None else ("ideal" if str(family_name).lower() == "ideal" else str(family_name).upper())
 
@@ -575,6 +608,12 @@ class UIControlsMixin:
                         family_name=next_family,
                     )
 
+                resolved_profile_for_defaults = next_tip_profile
+                if resolved_profile_for_defaults == self._TIP_MATERIAL_PROFILE_CUSTOM:
+                    resolved_profile_for_defaults = self._default_tip_profile_for_family_and_body(next_family, next_tip_body)
+                profile_defaults = self._tip_material_defaults_for_profile(resolved_profile_for_defaults)
+                preset_changed = bool(tip_profile is not None and next_tip_profile != prev_tip_profile)
+
                 extra_cfg = {
                     k: v
                     for k, v in prev.items()
@@ -590,6 +629,18 @@ class UIControlsMixin:
                         "contact_profile",
                     }
                 }
+
+                if preset_changed:
+                    # Preset selection should reset per-field material edits to preset defaults.
+                    extra_cfg.pop("young", None)
+                    extra_cfg.pop("damping", None)
+                    extra_cfg.pop("poisson", None)
+
+                if isinstance(material_params, dict):
+                    for mat_key in ("young", "damping", "poisson"):
+                        if mat_key in material_params:
+                            extra_cfg[mat_key] = float(material_params[mat_key])
+
                 model_name = self._build_sensor_model_name(next_family)
                 next_cfg = {
                     "model": model_name,
@@ -606,10 +657,26 @@ class UIControlsMixin:
                 if should_set_tip_body:
                     next_cfg["tip_body"] = next_tip_body
 
-                should_set_tip_profile = tip_profile is not None or family_changed or tip_body_changed or has_tip_profile_field
+                should_set_tip_profile = preset_changed or family_changed or tip_body_changed or has_tip_profile_field
                 if should_set_tip_profile:
                     tip_profile_field = self._tip_profile_field_for_body(next_tip_body)
-                    next_cfg[tip_profile_field] = next_tip_profile
+                    next_cfg[tip_profile_field] = resolved_profile_for_defaults
+                    if has_contact_profile_field or preset_changed or family_changed or tip_body_changed:
+                        next_cfg["tip_contact_profile"] = sensor_defaults.canonical_tip_contact_profile(resolved_profile_for_defaults)
+
+                if preset_changed:
+                    next_cfg["young"] = float(profile_defaults["young"])
+                    next_cfg["damping"] = float(profile_defaults["damping"])
+                    next_cfg["poisson"] = float(profile_defaults["poisson"])
+                    next_cfg["tip_material_profile_mode"] = "profile"
+                elif family_changed or tip_body_changed:
+                    next_cfg["tip_material_profile_mode"] = "profile"
+                elif was_custom:
+                    next_cfg["tip_material_profile_mode"] = "custom"
+
+                if isinstance(material_params, dict):
+                    next_cfg["tip_material_profile_mode"] = "custom"
+                    next_cfg["tip_material_profile"] = resolved_profile_for_defaults
 
                 prev_cfg = dict(overrides.get(target_sensor, {}) or {})
                 if prev_cfg != next_cfg:
@@ -676,7 +743,10 @@ class UIControlsMixin:
                     extra_cfg["tip_material_profile"] = sensor_defaults.canonical_tip_material_profile(raw_tip_material_profile)
                 raw_tip_contact_profile = extra_cfg.pop("tip_contact_profile", extra_cfg.pop("contact_profile", None))
                 if raw_tip_contact_profile is not None:
-                    extra_cfg["tip_contact_profile"] = sensor_defaults.canonical_tip_contact_profile(raw_tip_contact_profile)
+                    canonical_contact = sensor_defaults.canonical_tip_contact_profile(raw_tip_contact_profile)
+                    extra_cfg["tip_contact_profile"] = canonical_contact
+                    if "tip_material_profile" not in extra_cfg:
+                        extra_cfg["tip_material_profile"] = sensor_defaults.tip_material_profile_from_contact_profile(canonical_contact)
                 normalized[str(sensor_name)] = {
                     "model": self._build_sensor_model_name(family_name),
                     "channel": max(0, channel_idx),
@@ -688,13 +758,23 @@ class UIControlsMixin:
 
         return available
 
-    def _apply_sensor_override_update(self, sensor_name, *, family_name=None, channel_idx=None, tip_body_type=None, tip_profile=None):
+    def _apply_sensor_override_update(
+        self,
+        sensor_name,
+        *,
+        family_name=None,
+        channel_idx=None,
+        tip_body_type=None,
+        tip_profile=None,
+        material_params=None,
+    ):
         _, changed = self._update_tip_sensor_overrides(
             sensor_name,
             family_name=family_name,
             channel_idx=channel_idx,
             tip_body_type=tip_body_type,
             tip_profile=tip_profile,
+            material_params=material_params,
         )
         if not changed:
             return
@@ -723,7 +803,31 @@ class UIControlsMixin:
         sensor_name = str(user_data or "").strip()
         if not sensor_name:
             return
+        if str(app_data or "").strip().lower() == self._TIP_MATERIAL_PROFILE_CUSTOM:
+            return
         self._apply_sensor_override_update(sensor_name, tip_profile=app_data)
+
+    def _set_sensor_tip_material_scalar(self, sender, app_data, user_data):
+        if not isinstance(user_data, tuple) or len(user_data) != 2:
+            return
+        sensor_name = str(user_data[0] or "").strip()
+        field_name = str(user_data[1] or "").strip()
+        if not sensor_name or field_name not in {"young", "damping", "poisson"}:
+            return
+
+        try:
+            raw = float(app_data)
+        except (TypeError, ValueError):
+            return
+
+        if field_name == "young":
+            bounded = float(np.clip(raw, 1e3, 2e5))
+        elif field_name == "damping":
+            bounded = float(np.clip(raw, 0.0, 0.35))
+        else:
+            bounded = float(np.clip(raw, 0.0, 0.49))
+
+        self._apply_sensor_override_update(sensor_name, material_params={field_name: bounded})
 
     def _toggle_pin_previous_run_mode(self, sender=None, app_data=None, user_data=None):
         enabled = bool(app_data)
@@ -763,6 +867,9 @@ class UIControlsMixin:
             self.sensor_model_combo_tags.pop(sensor_name, None)
             self.sensor_tip_profile_combo_tags.pop(sensor_name, None)
             self.sensor_tip_body_combo_tags.pop(sensor_name, None)
+            self.sensor_tip_young_tags.pop(sensor_name, None)
+            self.sensor_tip_damping_tags.pop(sensor_name, None)
+            self.sensor_tip_poisson_tags.pop(sensor_name, None)
 
         with self.state.lock:
             overrides = dict(getattr(self.state, "sensor_model_overrides", {}) or {})
@@ -796,13 +903,26 @@ class UIControlsMixin:
                 tip_body_type=tip_body_value,
                 family_name=family_name,
             )
+            if tip_profile_value == self._TIP_MATERIAL_PROFILE_CUSTOM:
+                tip_profile_items.append(self._TIP_MATERIAL_PROFILE_CUSTOM)
             if tip_profile_value not in tip_profile_items:
                 tip_profile_items.append(tip_profile_value)
+
+            profile_for_defaults = tip_profile_value
+            if profile_for_defaults == self._TIP_MATERIAL_PROFILE_CUSTOM:
+                profile_for_defaults = self._default_tip_profile_for_family_and_body(family_name, tip_body_value)
+            profile_defaults = self._tip_material_defaults_for_profile(profile_for_defaults)
+            young_value = self._tip_material_value_from_cfg(merged_cfg, "young", profile_defaults["young"])
+            damping_value = self._tip_material_value_from_cfg(merged_cfg, "damping", profile_defaults["damping"])
+            poisson_value = self._tip_material_value_from_cfg(merged_cfg, "poisson", profile_defaults["poisson"])
 
             row_tag = self.sensor_row_tags.get(sensor_name)
             combo_tag = self.sensor_model_combo_tags.get(sensor_name)
             tip_profile_tag = self.sensor_tip_profile_combo_tags.get(sensor_name)
             tip_body_tag = self.sensor_tip_body_combo_tags.get(sensor_name)
+            young_tag = self.sensor_tip_young_tags.get(sensor_name)
+            damping_tag = self.sensor_tip_damping_tags.get(sensor_name)
+            poisson_tag = self.sensor_tip_poisson_tags.get(sensor_name)
             row_label = self._sensor_row_label(sensor_name, sync_all=sync_all, group_map=sensor_group_map)
 
             if row_tag is None or not dpg.does_item_exist(row_tag):
@@ -810,10 +930,16 @@ class UIControlsMixin:
                 combo_tag = f"ui_sensor_family_{self._safe_tag(sensor_name)}"
                 tip_profile_tag = f"ui_sensor_tip_profile_{self._safe_tag(sensor_name)}"
                 tip_body_tag = f"ui_sensor_tip_body_{self._safe_tag(sensor_name)}"
+                young_tag = f"ui_sensor_tip_young_{self._safe_tag(sensor_name)}"
+                damping_tag = f"ui_sensor_tip_damping_{self._safe_tag(sensor_name)}"
+                poisson_tag = f"ui_sensor_tip_poisson_{self._safe_tag(sensor_name)}"
                 self.sensor_row_tags[sensor_name] = row_tag
                 self.sensor_model_combo_tags[sensor_name] = combo_tag
                 self.sensor_tip_profile_combo_tags[sensor_name] = tip_profile_tag
                 self.sensor_tip_body_combo_tags[sensor_name] = tip_body_tag
+                self.sensor_tip_young_tags[sensor_name] = young_tag
+                self.sensor_tip_damping_tags[sensor_name] = damping_tag
+                self.sensor_tip_poisson_tags[sensor_name] = poisson_tag
 
                 with dpg.tree_node(
                     label=row_label,
@@ -831,15 +957,6 @@ class UIControlsMixin:
                         tag=combo_tag,
                     )
                     dpg.add_combo(
-                        tip_profile_items,
-                        label="Material Profile",
-                        default_value=tip_profile_value,
-                        width=190,
-                        callback=self._set_sensor_tip_profile_override,
-                        user_data=sensor_name,
-                        tag=tip_profile_tag,
-                    )
-                    dpg.add_combo(
                         tip_body_items,
                         label="Body Backend",
                         default_value=tip_body_value,
@@ -848,6 +965,54 @@ class UIControlsMixin:
                         user_data=sensor_name,
                         tag=tip_body_tag,
                     )
+                    dpg.add_combo(
+                        tip_profile_items,
+                        label="Material Profile",
+                        default_value=tip_profile_value,
+                        width=190,
+                        callback=self._set_sensor_tip_profile_override,
+                        user_data=sensor_name,
+                        tag=tip_profile_tag,
+                    )
+                    with dpg.tree_node(
+                        label="Material Sliders",
+                        default_open=False,
+                        bullet=True,
+                        tag=f"ui_sensor_material_roll_{self._safe_tag(sensor_name)}",
+                    ):
+                        dpg.add_slider_float(
+                            label="Young's Modulus",
+                            default_value=float(np.clip(young_value, 1e3, 2e5)),
+                            min_value=1e3,
+                            max_value=2e5,
+                            format="%.0f",
+                            callback=self._set_sensor_tip_material_scalar,
+                            user_data=(sensor_name, "young"),
+                            width=190,
+                            tag=young_tag,
+                        )
+                        dpg.add_slider_float(
+                            label="Damping",
+                            default_value=float(np.clip(damping_value, 0.0, 0.35)),
+                            min_value=0.0,
+                            max_value=0.35,
+                            format="%.4f",
+                            callback=self._set_sensor_tip_material_scalar,
+                            user_data=(sensor_name, "damping"),
+                            width=190,
+                            tag=damping_tag,
+                        )
+                        dpg.add_slider_float(
+                            label="Poisson",
+                            default_value=float(np.clip(poisson_value, 0.0, 0.49)),
+                            min_value=0.0,
+                            max_value=0.49,
+                            format="%.4f",
+                            callback=self._set_sensor_tip_material_scalar,
+                            user_data=(sensor_name, "poisson"),
+                            width=190,
+                            tag=poisson_tag,
+                        )
             else:
                 dpg.configure_item(row_tag, label=row_label)
                 if combo_tag and dpg.does_item_exist(combo_tag):
@@ -859,6 +1024,15 @@ class UIControlsMixin:
                 if tip_body_tag and dpg.does_item_exist(tip_body_tag):
                     dpg.configure_item(tip_body_tag, items=tip_body_items)
                     dpg.set_value(tip_body_tag, tip_body_value)
+                if young_tag and dpg.does_item_exist(young_tag):
+                    dpg.configure_item(young_tag, min_value=1e3, max_value=2e5)
+                    dpg.set_value(young_tag, float(np.clip(young_value, 1e3, 2e5)))
+                if damping_tag and dpg.does_item_exist(damping_tag):
+                    dpg.configure_item(damping_tag, min_value=0.0, max_value=0.35)
+                    dpg.set_value(damping_tag, float(np.clip(damping_value, 0.0, 0.35)))
+                if poisson_tag and dpg.does_item_exist(poisson_tag):
+                    dpg.configure_item(poisson_tag, min_value=0.0, max_value=0.49)
+                    dpg.set_value(poisson_tag, float(np.clip(poisson_value, 0.0, 0.49)))
 
         has_sensors = bool(visible_sensor_names)
         self._set_ui_visibility_if_exists(self.sensor_empty_text_tag, not has_sensors)

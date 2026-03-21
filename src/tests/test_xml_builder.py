@@ -516,6 +516,36 @@ class TestBuildActiveXmlTipInjection(unittest.TestCase):
         self.assertEqual(right_geom.get("contype"), "0")
         self.assertEqual(right_geom.get("conaffinity"), "0")
 
+    def test_basic_soft_material_overrides_drive_contact_impedance(self):
+        cfg = {
+            "tactile_left_tip": {
+                "model": "N1",
+                "channel": 0,
+                "tip_body": "basic_soft",
+                "young": 12000.0,
+                "damping": 0.12,
+                "poisson": 0.31,
+            },
+            "tactile_right_tip": {"model": "ideal", "channel": 0},
+        }
+        xml_str = build_active_xml(
+            self.tmpfile.name,
+            active_sensors=["tactile_left_tip", "tactile_right_tip"],
+            sensor_config=cfg,
+        )
+        root = ET.fromstring(xml_str)
+
+        left_anchor = next(b for b in root.iter("body") if b.get("name") == "left_tip_block_anchor")
+        left_geom = next(g for g in left_anchor.findall("geom") if g.get("name") == "left_distal_link_geom")
+
+        expected_solref, expected_solimp = sensor_defaults.solref_solimp_from_material(
+            young=12000.0,
+            damping=0.12,
+            poisson=0.31,
+        )
+        self.assertEqual(left_geom.get("solref"), expected_solref)
+        self.assertEqual(left_geom.get("solimp"), expected_solimp)
+
 
 _NON_MODULAR_TIP_XML = """\
 <mujoco model="non_modular_tip_test">
