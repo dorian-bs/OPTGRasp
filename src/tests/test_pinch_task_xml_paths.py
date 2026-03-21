@@ -321,6 +321,144 @@ class TestPinchTaskXmlPathResolution(unittest.TestCase):
         touches_branch = env._contact_touches_site_branch(0, site_body_id)
         self.assertFalse(touches_branch)
 
+    def test_surface_projection_maps_cylinder_region(self):
+        xml_in = """\
+<mujoco model="surface_projection_cylinder_test">
+  <worldbody>
+    <body name="finger">
+      <geom name="pad" type="box" size="0.01 0.01 0.01" pos="0 0 0.01"/>
+      <site name="site_touch_left_tip" pos="0 0 0.02" size="0.003" type="sphere"/>
+    </body>
+  </worldbody>
+  <sensor>
+    <touch name="tactile_left_tip" site="site_touch_left_tip"/>
+  </sensor>
+</mujoco>
+"""
+        env = PinchTaskEnv(
+            xml_in,
+            sensor_config={"tactile_left_tip": {"model": "A2", "channel": 0}},
+            load_from_path=False,
+        )
+
+        r = float(env._sensor_tip_radius_m("tactile_left_tip"))
+        proj = env._surface_projection_xy("tactile_left_tip", np.array([r, 0.0, 0.0], dtype=np.float64))
+
+        self.assertIsInstance(proj, list)
+        self.assertAlmostEqual(float(proj[0]), 0.0, places=8)
+        self.assertAlmostEqual(float(proj[1]), 0.0, places=8)
+
+    def test_surface_projection_maps_distal_cap_region(self):
+        xml_in = """\
+<mujoco model="surface_projection_cap_test">
+  <worldbody>
+    <body name="finger">
+      <geom name="pad" type="box" size="0.01 0.01 0.01" pos="0 0 0.01"/>
+      <site name="site_touch_left_tip" pos="0 0 0.02" size="0.003" type="sphere"/>
+    </body>
+  </worldbody>
+  <sensor>
+    <touch name="tactile_left_tip" site="site_touch_left_tip"/>
+  </sensor>
+</mujoco>
+"""
+        env = PinchTaskEnv(
+            xml_in,
+            sensor_config={"tactile_left_tip": {"model": "A2", "channel": 0}},
+            load_from_path=False,
+        )
+
+        r = float(env._sensor_tip_radius_m("tactile_left_tip"))
+        half_len = 0.5 * float(env._sensor_tip_length_m("tactile_left_tip"))
+        proj = env._surface_projection_xy(
+            "tactile_left_tip",
+            np.array([0.0, 0.0, half_len + r], dtype=np.float64),
+        )
+
+        self.assertIsInstance(proj, list)
+        self.assertAlmostEqual(float(proj[0]), 0.0, places=8)
+        self.assertAlmostEqual(float(proj[1]), half_len + r, places=8)
+
+    def test_surface_projection_maps_negative_cap_region(self):
+        xml_in = """\
+<mujoco model="surface_projection_negative_cap_test">
+  <worldbody>
+    <body name="finger">
+      <geom name="pad" type="box" size="0.01 0.01 0.01" pos="0 0 0.01"/>
+      <site name="site_touch_left_tip" pos="0 0 0.02" size="0.003" type="sphere"/>
+    </body>
+  </worldbody>
+  <sensor>
+    <touch name="tactile_left_tip" site="site_touch_left_tip"/>
+  </sensor>
+</mujoco>
+"""
+        env = PinchTaskEnv(
+            xml_in,
+            sensor_config={"tactile_left_tip": {"model": "A2", "channel": 0}},
+            load_from_path=False,
+        )
+
+        r = float(env._sensor_tip_radius_m("tactile_left_tip"))
+        half_len = 0.5 * float(env._sensor_tip_length_m("tactile_left_tip"))
+        proj = env._surface_projection_xy(
+            "tactile_left_tip",
+            np.array([0.0, 0.0, -half_len - r], dtype=np.float64),
+        )
+
+        self.assertIsInstance(proj, list)
+        self.assertAlmostEqual(float(proj[0]), 0.0, places=8)
+        self.assertAlmostEqual(float(proj[1]), -half_len - r, places=8)
+
+    def test_weighted_local_point_uses_site_frame_anchor(self):
+        xml_in = """\
+<mujoco model="weighted_local_site_frame_test">
+  <worldbody>
+    <body name="finger">
+      <geom name="pad" type="box" size="0.01 0.01 0.01" pos="0 0 0.01"/>
+      <site name="site_touch_left_tip" pos="0 0 0.02" size="0.003" type="sphere"/>
+    </body>
+  </worldbody>
+  <sensor>
+    <touch name="tactile_left_tip" site="site_touch_left_tip"/>
+  </sensor>
+</mujoco>
+"""
+        env = PinchTaskEnv(
+            xml_in,
+            sensor_config={"tactile_left_tip": {"model": "A2", "channel": 0}},
+            load_from_path=False,
+        )
+        site_id = int(env._sensor_site_ids.get("tactile_left_tip", -1))
+        site_body_id = int(env._sensor_site_body_ids.get("tactile_left_tip", -1))
+        self.assertGreaterEqual(site_id, 0)
+        self.assertGreaterEqual(site_body_id, 0)
+
+        contact_pos = np.array([1.1, 2.0, 3.0], dtype=np.float64)
+        env.data = mock.Mock()
+        env.data.ncon = 1
+        env.data.contact = [mock.Mock(pos=contact_pos, geom1=0, geom2=1)]
+        env.data.site_xpos = np.array([[1.0, 2.0, 3.0]], dtype=np.float64)
+        env.data.site_xmat = np.array([[1.0, 0.0, 0.0,
+                                        0.0, 1.0, 0.0,
+                                        0.0, 0.0, 1.0]], dtype=np.float64)
+        env._contact_touches_site_branch = lambda idx, bid: (int(idx) == 0 and int(bid) == site_body_id)
+
+        with mock.patch("robot_grasp.simulator.pinch_task.mujoco.mj_contactForce") as mock_force:
+            def _fill_wrench(_model, _data, _contact_idx, wrench):
+                wrench[:] = 0.0
+                wrench[0] = 2.0
+
+            mock_force.side_effect = _fill_wrench
+            local_xyz, total_force, used = env._aggregate_contact_weighted_local_point("tactile_left_tip", site_id)
+
+        self.assertIsNotNone(local_xyz)
+        self.assertAlmostEqual(float(local_xyz[0]), 0.1, places=8)
+        self.assertAlmostEqual(float(local_xyz[1]), 0.0, places=8)
+        self.assertAlmostEqual(float(local_xyz[2]), 0.0, places=8)
+        self.assertAlmostEqual(float(total_force), 2.0, places=8)
+        self.assertEqual(int(used), 1)
+
 
 if __name__ == "__main__":
     unittest.main()

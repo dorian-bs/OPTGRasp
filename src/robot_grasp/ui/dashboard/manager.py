@@ -37,6 +37,18 @@ class UIManager(
         self.dashboard_window_tag = "ui_dashboard_window"
         self.left_panel_tag = "ui_left_panel"
         self.right_panel_tag = "ui_right_panel"
+        self.plot_slot_container_tags = [
+            "ui_plot_slot_1",
+            "ui_plot_slot_2",
+            "ui_plot_slot_3",
+            "ui_plot_slot_4",
+        ]
+        self.plot_slot_selector_tags = {
+            "slot_1": "ui_plot_slot_select_1",
+            "slot_2": "ui_plot_slot_select_2",
+            "slot_3": "ui_plot_slot_select_3",
+            "slot_4": "ui_plot_slot_select_4",
+        }
         self._responsive_layout_sig = None
         self._last_plotted_t = None
         self.xml_control_group_tag = "ui_xml_control_group"

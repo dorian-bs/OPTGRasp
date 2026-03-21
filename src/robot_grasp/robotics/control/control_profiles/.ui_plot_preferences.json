@@ -11,7 +11,7 @@
     "s_trq_dyn_tendon_suspension_frc": false,
     "s_trq_dyn_tendon_suspension_pos": false,
     "s_trq_dyn_tendon_suspension_vel": false,
-    "s_trq_dyn_torque_lift": true,
+    "s_trq_dyn_torque_lift": false,
     "s_force_filt": true,
     "s_target": true,
     "s_force_raw_agg": false,
@@ -27,5 +27,11 @@
     "s_trq_dyn_torque_left_j2": true,
     "s_trq_dyn_torque_right_j1": true,
     "s_trq_dyn_torque_right_j2": true
+  },
+  "plot_slot_assignments": {
+    "slot_1": "force",
+    "slot_2": "adc",
+    "slot_3": "torque",
+    "slot_4": "diag"
   }
 }

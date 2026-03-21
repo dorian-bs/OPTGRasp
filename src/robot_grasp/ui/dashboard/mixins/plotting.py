@@ -1,8 +1,17 @@
 import numpy as np
 import dearpygui.dearpygui as dpg
+import robot_grasp.ui.runtime.shared.defaults as ui_defaults
 
 
 class UIPlottingMixin:
+    _PLOT_TAG_BY_KEY = {
+        "force": "plot_force_tracking",
+        "adc": "plot_adc",
+        "torque": "plot_torque",
+        "diag": "plot_diag",
+        "force_location": "plot_force_location",
+    }
+
     _PLOT_CURVE_SPECS = {
         "force": [
             ("s_target", "Target"),
@@ -31,6 +40,102 @@ class UIPlottingMixin:
 
     _ADC_DYNAMIC_GROUP_TAG = "ui_curve_group_adc_dynamic"
     _TORQUE_DYNAMIC_GROUP_TAG = "ui_curve_group_torque_dynamic"
+
+    @classmethod
+    def _plot_selection_items(cls):
+        return list(cls._PLOT_TAG_BY_KEY.keys())
+
+    def _normalized_plot_slot_assignments(self):
+        with self.state.lock:
+            raw = dict(getattr(self.state, "plot_slot_assignments", {}) or {})
+
+        merged = dict(ui_defaults.DEFAULT_PLOT_SLOT_ASSIGNMENTS)
+        for slot_key in ui_defaults.PLOT_SLOT_KEYS:
+            value = raw.get(slot_key, merged.get(slot_key))
+            if isinstance(value, str) and value in self._plot_selection_items():
+                merged[slot_key] = str(value)
+
+        # Keep slot assignment unique so one plot cannot be moved into two slots.
+        used = set()
+        for slot_key in ui_defaults.PLOT_SLOT_KEYS:
+            picked = merged.get(slot_key)
+            if picked not in used:
+                used.add(picked)
+                continue
+            for candidate in self._plot_selection_items():
+                if candidate not in used:
+                    merged[slot_key] = candidate
+                    used.add(candidate)
+                    break
+
+        return merged
+
+    def _sync_plot_slot_selectors(self):
+        assignments = self._normalized_plot_slot_assignments()
+        selector_tags = dict(getattr(self, "plot_slot_selector_tags", {}) or {})
+        for slot_key in ui_defaults.PLOT_SLOT_KEYS:
+            combo_tag = selector_tags.get(slot_key)
+            if combo_tag and dpg.does_item_exist(combo_tag):
+                dpg.set_value(combo_tag, assignments.get(slot_key, "force"))
+
+    def _set_plot_slot_assignment(self, sender, app_data, user_data=None):
+        slot_key = str(user_data or "").strip()
+        selected = str(app_data or "").strip()
+        if slot_key not in ui_defaults.PLOT_SLOT_KEYS:
+            return
+        if selected not in self._plot_selection_items():
+            return
+
+        with self.state.lock:
+            assignments = dict(getattr(self.state, "plot_slot_assignments", {}) or {})
+            assignments = {
+                slot: str(assignments.get(slot, ui_defaults.DEFAULT_PLOT_SLOT_ASSIGNMENTS.get(slot, "force")))
+                for slot in ui_defaults.PLOT_SLOT_KEYS
+            }
+            current = assignments.get(slot_key)
+            if current == selected:
+                return
+            swap_slot = None
+            for other_slot, plot_key in assignments.items():
+                if other_slot == slot_key:
+                    continue
+                if str(plot_key) == selected:
+                    swap_slot = other_slot
+                    break
+
+            assignments[slot_key] = selected
+            if swap_slot is not None:
+                assignments[swap_slot] = current
+            self.state.plot_slot_assignments = assignments
+
+        self.state.save_plot_preferences()
+        self._sync_plot_slot_selectors()
+        self._sync_plot_visibility()
+
+    def _sync_plot_slot_layout(self):
+        slot_containers = list(getattr(self, "plot_slot_container_tags", []) or [])
+        if not slot_containers:
+            return
+        assignments = self._normalized_plot_slot_assignments()
+        for idx, slot_key in enumerate(ui_defaults.PLOT_SLOT_KEYS):
+            if idx >= len(slot_containers):
+                continue
+            parent_tag = slot_containers[idx]
+            if not dpg.does_item_exist(parent_tag):
+                continue
+            plot_key = assignments.get(slot_key)
+            plot_tag = self._PLOT_TAG_BY_KEY.get(plot_key)
+            if not plot_tag or (not dpg.does_item_exist(plot_tag)):
+                continue
+            try:
+                current_parent = dpg.get_item_parent(plot_tag)
+            except Exception:
+                current_parent = None
+            if current_parent != parent_tag:
+                dpg.move_item(plot_tag, parent=parent_tag)
+
+        with self.state.lock:
+            self.state.plot_slot_assignments = assignments
 
     def _static_curves_for_plot(self, plot_key):
         return list(self._PLOT_CURVE_SPECS.get(str(plot_key), []))
@@ -169,8 +274,16 @@ class UIPlottingMixin:
         self._apply_curve_visibility_to_series(series_tag)
 
     def _sync_plotted_curve_section_visibility(self):
+        assignments = self._normalized_plot_slot_assignments()
+        active_plot_keys = set(assignments.values())
+        key_by_state_attr = {
+            "show_force_plot": "force",
+            "show_adc_plot": "adc",
+            "show_torque_plot": "torque",
+            "show_diag_plot": "diag",
+        }
         for section_tag, state_attr in self._PLOT_SECTION_VISIBILITY:
-            visible = bool(getattr(self.state, state_attr, True))
+            visible = key_by_state_attr.get(state_attr) in active_plot_keys
             if dpg.does_item_exist(section_tag):
                 dpg.configure_item(section_tag, show=visible)
 
@@ -392,96 +505,35 @@ class UIPlottingMixin:
         self._apply_torque_visibility_preset(mode)
 
     def _sync_plot_visibility(self):
+        self._sync_plot_slot_layout()
+        assignments = self._normalized_plot_slot_assignments()
+        active_plot_keys = set(assignments.values())
         plot_map = {
-            "plot_force_tracking": bool(getattr(self.state, "show_force_plot", True)),
-            "plot_adc": bool(getattr(self.state, "show_adc_plot", True)),
-            "plot_torque": bool(getattr(self.state, "show_torque_plot", True)),
-            "plot_diag": bool(getattr(self.state, "show_diag_plot", True)),
+            "plot_force_tracking": "force" in active_plot_keys,
+            "plot_adc": "adc" in active_plot_keys,
+            "plot_torque": "torque" in active_plot_keys,
+            "plot_diag": "diag" in active_plot_keys,
+            "plot_force_location": "force_location" in active_plot_keys,
         }
         for tag, visible in plot_map.items():
             if dpg.does_item_exist(tag):
                 dpg.configure_item(tag, show=visible)
+        self._sync_plot_slot_selectors()
         self._sync_plot_legend_visibility()
         self._sync_plotted_curve_section_visibility()
         self._sync_plot_curve_visibility()
 
     def _sync_plot_legend_visibility(self):
         show_legends = bool(getattr(self.state, "plot_show_legends", True))
-        for legend_tag in ("legend_force", "legend_adc", "legend_torque", "legend_diag"):
+        for legend_tag in ("legend_force", "legend_adc", "legend_torque", "legend_diag", "legend_force_location"):
             if dpg.does_item_exist(legend_tag):
                 dpg.configure_item(legend_tag, show=show_legends)
 
     def _toggle_plot_item(self, sender, app_data, user_data):
-        state_attr = str(user_data)
-        with self.state.lock:
-            setattr(self.state, state_attr, bool(app_data))
+        _ = sender
+        _ = app_data
+        _ = user_data
         self._sync_plot_visibility()
-
-    def _set_plot_layout(self, mode):
-        mode = str(mode or "all").strip().lower()
-        if mode not in {"all", "control", "sensors", "force", "position", "validation"}:
-            mode = "all"
-
-        layout = {
-            "show_force_plot": True,
-            "show_adc_plot": True,
-            "show_torque_plot": True,
-            "show_diag_plot": True,
-        }
-        if mode == "control":
-            layout = {
-                "show_force_plot": True,
-                "show_adc_plot": False,
-                "show_torque_plot": True,
-                "show_diag_plot": True,
-            }
-        elif mode == "sensors":
-            layout = {
-                "show_force_plot": True,
-                "show_adc_plot": True,
-                "show_torque_plot": True,
-                "show_diag_plot": False,
-            }
-        elif mode == "force":
-            layout = {
-                "show_force_plot": True,
-                "show_adc_plot": False,
-                "show_torque_plot": False,
-                "show_diag_plot": True,
-            }
-        elif mode == "position":
-            layout = {
-                "show_force_plot": False,
-                "show_adc_plot": False,
-                "show_torque_plot": True,
-                "show_diag_plot": True,
-            }
-        elif mode == "validation":
-            layout = {
-                "show_force_plot": True,
-                "show_adc_plot": True,
-                "show_torque_plot": True,
-                "show_diag_plot": True,
-            }
-
-        with self.state.lock:
-            self.state.plot_layout_preset = mode
-            for key, value in layout.items():
-                setattr(self.state, key, value)
-
-        for state_attr, chk_tag in [
-            ("show_force_plot", "ui_show_force_plot"),
-            ("show_adc_plot", "ui_show_adc_plot"),
-            ("show_torque_plot", "ui_show_torque_plot"),
-            ("show_diag_plot", "ui_show_diag_plot"),
-        ]:
-            if dpg.does_item_exist(chk_tag):
-                dpg.set_value(chk_tag, bool(getattr(self.state, state_attr, True)))
-        self._set_ui_value_if_exists("ui_plot_layout_preset", mode)
-        self._sync_plot_visibility()
-
-    def _set_plot_layout_preset(self, sender, app_data, user_data=None):
-        self._set_plot_layout(str(app_data))
 
     @staticmethod
     def _set_diag_series_labels(controller_type):
@@ -514,6 +566,8 @@ class UIPlottingMixin:
         ideal = debug_info.get("ideal_force", 0.0)
         tactile_force_map = debug_info.get("tactile_force_map", {})
         signal_summaries = debug_info.get("sensor_signal_summaries", {})
+        force_loc_has_est = bool(debug_info.get("force_location_has_estimate", False))
+        force_loc_complex_channels = int(debug_info.get("force_location_complex_channels", 0) or 0)
         grip_cmd = debug_info.get("grip_cmd", 0.0)
         ptarget = debug_info.get("position_target", 0.0)
         tactile_channels = debug_info.get("active_tactile_channels", [])
@@ -586,6 +640,10 @@ class UIPlottingMixin:
             dpg.set_value("ui_dbg_force_lr", f"tactile channels/force: {len(tactile_force_map)} ({preview})")
         else:
             dpg.set_value("ui_dbg_force_lr", f"tactile channels/force: {len(tactile_channels)}")
+        dpg.set_value(
+            "ui_dbg_force_loc",
+            f"force location: {'active' if force_loc_has_est else 'no-data'} (complex channels={force_loc_complex_channels})",
+        )
         dpg.set_value("ui_dbg_cmd", f"grip cmd: {float(grip_cmd):.4f}")
         dpg.set_value("ui_dbg_pos", f"position target: {ptarget:.4f}")
         if isinstance(signal_summaries, dict) and signal_summaries:
@@ -619,6 +677,9 @@ class UIPlottingMixin:
             "s_force_raw_agg",
             "s_force_raw_peak",
             "s_force_ideal",
+            "s_force_loc_est_path",
+            "s_force_loc_ideal_path",
+            "s_force_loc_geom",
             "s_prev_target",
             "s_prev_force_filt",
             "s_prev_force_raw_agg",
@@ -637,6 +698,10 @@ class UIPlottingMixin:
             "s_prev_adc_mean",
             "s_prev_torque_mean",
         ):
+            if dpg.does_item_exist(tag):
+                dpg.set_value(tag, empty_xy)
+
+        for tag in ("s_force_loc_est_latest", "s_force_loc_ideal_latest"):
             if dpg.does_item_exist(tag):
                 dpg.set_value(tag, empty_xy)
 
@@ -680,6 +745,12 @@ class UIPlottingMixin:
                     "raw_agg": list(self.state.plot_data.get("force_raw_aggregate", [])),
                     "raw_peak": list(self.state.plot_data.get("force_raw_peak", [])),
                     "ideal": list(self.state.plot_data.get("force_ideal", [])),
+                },
+                "force_location": {
+                    "est_x": list(self.state.plot_data.get("force_loc_est_x", [])),
+                    "est_y": list(self.state.plot_data.get("force_loc_est_y", [])),
+                    "ideal_x": list(self.state.plot_data.get("force_loc_ideal_x", [])),
+                    "ideal_y": list(self.state.plot_data.get("force_loc_ideal_y", [])),
                 },
                 "diag": {
                     "err": list(self.state.plot_data.get("ctrl_error", [])),

@@ -4,6 +4,7 @@ import numpy as np
 import mujoco
 
 from robot_grasp.config.paths import DATA_DIR
+from robot_grasp.robotics.sensing import defaults as sensor_defaults
 from robot_grasp.robotics.sensing.utils import (
     available_sensor_names_from_xml,
     obs_scalar,
@@ -14,6 +15,182 @@ from robot_grasp.robotics.sensing.utils import (
 
 
 class PhysicsThreadSensorMixin:
+    @staticmethod
+    def _sensor_cfg_tip_radius_m(sensor_cfg):
+        if not isinstance(sensor_cfg, dict):
+            return 0.5 * float(sensor_defaults.DEFAULT_TIP_DIAMETER_M)
+
+        # Prefer explicit scalar fields when present.
+        for radius_key in ("tip_radius_m", "tip_radius"):
+            if radius_key in sensor_cfg:
+                try:
+                    r = float(sensor_cfg.get(radius_key))
+                    if r > 0.0:
+                        return r
+                except (TypeError, ValueError):
+                    pass
+        for diameter_key in ("tip_diameter_m", "tip_diameter"):
+            if diameter_key in sensor_cfg:
+                try:
+                    d = float(sensor_cfg.get(diameter_key))
+                    if d > 0.0:
+                        return 0.5 * d
+                except (TypeError, ValueError):
+                    pass
+
+        # Fall back to optional nested tip XML parameter fields.
+        tip_xml = sensor_cfg.get("tip_xml", {}) if isinstance(sensor_cfg, dict) else {}
+        params = tip_xml.get("params", {}) if isinstance(tip_xml, dict) else {}
+        if isinstance(params, dict):
+            for radius_key in ("tip_radius_m", "tip_radius"):
+                if radius_key in params:
+                    try:
+                        r = float(params.get(radius_key))
+                        if r > 0.0:
+                            return r
+                    except (TypeError, ValueError):
+                        pass
+            for diameter_key in ("tip_diameter_m", "tip_diameter"):
+                if diameter_key in params:
+                    try:
+                        d = float(params.get(diameter_key))
+                        if d > 0.0:
+                            return 0.5 * d
+                    except (TypeError, ValueError):
+                        pass
+
+        return 0.5 * float(sensor_defaults.DEFAULT_TIP_DIAMETER_M)
+
+    def _nominal_force_location_geom_radius_m(self):
+        active_cfg = dict(getattr(self, "active_sensor_config", {}) or {})
+        tactile_candidates = [
+            str(ch)
+            for ch in list(getattr(self.sensor_layout, "tactile_channels", []) or [])
+            if self._is_complex_force_location_channel(ch)
+        ]
+        radii = []
+        for ch in tactile_candidates:
+            cfg = active_cfg.get(str(ch), {}) if isinstance(active_cfg, dict) else {}
+            radii.append(float(self._sensor_cfg_tip_radius_m(cfg)))
+        if radii:
+            return float(np.mean(np.asarray(radii, dtype=np.float64)))
+        return 0.5 * float(sensor_defaults.DEFAULT_TIP_DIAMETER_M)
+
+    @staticmethod
+    def _sensor_cfg_tip_length_m(sensor_cfg):
+        if not isinstance(sensor_cfg, dict):
+            return float(sensor_defaults.DEFAULT_TIP_LENGTH_M)
+
+        for length_key in ("tip_length_m", "tip_length"):
+            if length_key in sensor_cfg:
+                try:
+                    l = float(sensor_cfg.get(length_key))
+                    if l > 0.0:
+                        return l
+                except (TypeError, ValueError):
+                    pass
+
+        tip_xml = sensor_cfg.get("tip_xml", {}) if isinstance(sensor_cfg, dict) else {}
+        params = tip_xml.get("params", {}) if isinstance(tip_xml, dict) else {}
+        if isinstance(params, dict):
+            for length_key in ("tip_length_m", "tip_length"):
+                if length_key in params:
+                    try:
+                        l = float(params.get(length_key))
+                        if l > 0.0:
+                            return l
+                    except (TypeError, ValueError):
+                        pass
+
+        return float(sensor_defaults.DEFAULT_TIP_LENGTH_M)
+
+    @classmethod
+    def _sensor_cfg_projection_length_m(cls, sensor_cfg):
+        if not isinstance(sensor_cfg, dict):
+            return float(sensor_defaults.DEFAULT_TIP_LENGTH_M)
+
+        tip_xml = sensor_cfg.get("tip_xml", {}) if isinstance(sensor_cfg, dict) else {}
+        params = tip_xml.get("params", {}) if isinstance(tip_xml, dict) else {}
+        if isinstance(params, dict):
+            try:
+                tip_center_z = float(params.get("tip_center_z"))
+                touch_site_z = float(params.get("touch_site_z"))
+                return max(0.0, 2.0 * abs(tip_center_z - touch_site_z))
+            except (TypeError, ValueError):
+                pass
+
+        return float(cls._sensor_cfg_tip_length_m(sensor_cfg))
+
+    def _nominal_force_location_geom_length_m(self):
+        active_cfg = dict(getattr(self, "active_sensor_config", {}) or {})
+        tactile_candidates = [
+            str(ch)
+            for ch in list(getattr(self.sensor_layout, "tactile_channels", []) or [])
+            if self._is_complex_force_location_channel(ch)
+        ]
+        lengths = []
+        for ch in tactile_candidates:
+            cfg = active_cfg.get(str(ch), {}) if isinstance(active_cfg, dict) else {}
+            lengths.append(float(self._sensor_cfg_projection_length_m(cfg)))
+        if lengths:
+            return float(np.mean(np.asarray(lengths, dtype=np.float64)))
+        return float(sensor_defaults.DEFAULT_TIP_LENGTH_M)
+
+    def _is_complex_force_location_channel(self, channel):
+        ch = str(channel or "")
+        if not ch:
+            return False
+
+        active_cfg = dict(getattr(self, "active_sensor_config", {}) or {})
+        cfg = active_cfg.get(ch, {}) if isinstance(active_cfg, dict) else {}
+        family = sensor_defaults.infer_sensor_family(str(cfg.get("model", "ideal") or "ideal"))
+        if family in set(sensor_defaults.SURROGATE_SENSOR_FAMILIES):
+            return True
+
+        processor = getattr(getattr(self, "env", None), "sensor_processors", {}).get(ch)
+        if processor is None:
+            return False
+
+        try:
+            sig = np.asarray(processor.signal_vector(), dtype=np.float64).reshape(-1)
+            if sig.size > 1:
+                return True
+        except Exception:
+            pass
+        return False
+
+    @staticmethod
+    def _weighted_xy(contact_xy_by_channel, weight_map):
+        if (not isinstance(contact_xy_by_channel, dict)) or (not isinstance(weight_map, dict)):
+            return None
+
+        weighted_sum = np.zeros(2, dtype=np.float64)
+        total_weight = 0.0
+        for channel, xy in contact_xy_by_channel.items():
+            if channel not in weight_map:
+                continue
+            try:
+                w = max(0.0, float(weight_map.get(channel, 0.0)))
+            except (TypeError, ValueError):
+                w = 0.0
+            if w <= 0.0:
+                continue
+
+            try:
+                xy_arr = np.asarray(xy, dtype=np.float64).reshape(-1)
+            except (TypeError, ValueError):
+                continue
+            if xy_arr.size < 2:
+                continue
+
+            weighted_sum += w * np.array([float(xy_arr[0]), float(xy_arr[1])], dtype=np.float64)
+            total_weight += w
+
+        if total_weight <= 1e-9:
+            return None
+        out = weighted_sum / total_weight
+        return float(out[0]), float(out[1])
+
     @staticmethod
     def _available_sensor_names_from_xml(xml_path):
         return available_sensor_names_from_xml(xml_path)
@@ -125,7 +302,10 @@ class PhysicsThreadSensorMixin:
         tactile_force = {}
         tactile_ideal_force = {}
         signal_summaries = {}
+        contact_xy_by_channel = {}
         raw_signal_map = obs.get("__sensor_signals__", {}) if isinstance(obs, dict) else {}
+        raw_contact_ctx = obs.get("__contact_context__", {}) if isinstance(obs, dict) else {}
+        complex_channel_count = 0
 
         for channel in self._active_tactile_channels(obs):
             scalar = self._obs_scalar(obs, channel)
@@ -147,10 +327,39 @@ class PhysicsThreadSensorMixin:
                         "max_abs": float(np.max(np.abs(vec))),
                     }
 
+            if isinstance(raw_contact_ctx, dict):
+                ctx = raw_contact_ctx.get(channel)
+                if isinstance(ctx, dict):
+                    if not self._is_complex_force_location_channel(channel):
+                        continue
+                    complex_channel_count += 1
+                    has_surface = bool(ctx.get("contact_surface_has_data", False))
+                    xy = ctx.get("contact_surface_xy", None)
+                    if not has_surface:
+                        continue
+                    if isinstance(xy, (list, tuple, np.ndarray)) and len(xy) >= 2:
+                        try:
+                            contact_xy_by_channel[channel] = (float(xy[0]), float(xy[1]))
+                        except (TypeError, ValueError):
+                            pass
+
         raw_smart_force = self._aggregate_tactile_force(list(tactile_force.values()))
         raw_ideal_force = self._aggregate_tactile_force(list(tactile_ideal_force.values()))
         peak_force = float(max((abs(float(v)) for v in tactile_force.values()), default=0.0))
         smart_force = self._stabilize_smart_force(raw_smart_force, peak_force)
+
+        est_xy = self._weighted_xy(contact_xy_by_channel, tactile_force)
+        ideal_xy = self._weighted_xy(contact_xy_by_channel, tactile_ideal_force)
+        contact_radius = 0.0
+        if contact_xy_by_channel:
+            radii = [
+                float(np.linalg.norm(np.asarray(xy, dtype=np.float64)))
+                for xy in contact_xy_by_channel.values()
+            ]
+            if radii:
+                contact_radius = float(max(radii))
+        geom_radius = float(self._nominal_force_location_geom_radius_m())
+        geom_length = float(self._nominal_force_location_geom_length_m())
         return (
             float(smart_force),
             float(raw_smart_force),
@@ -160,6 +369,12 @@ class PhysicsThreadSensorMixin:
             float(raw_ideal_force),
             dict(tactile_ideal_force),
             dict(signal_summaries),
+            est_xy,
+            ideal_xy,
+            float(contact_radius),
+            float(geom_radius),
+            float(geom_length),
+            int(complex_channel_count),
         )
 
     def _stabilize_smart_force(self, raw_force, peak_force):

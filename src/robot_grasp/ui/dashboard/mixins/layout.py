@@ -152,7 +152,7 @@ class UILayoutMixin:
         if dpg.does_item_exist("ui_btn_reset_env"):
             dpg.configure_item("ui_btn_reset_env", width=button_w)
 
-        for plot_tag in ("plot_force_tracking", "plot_adc", "plot_torque", "plot_diag"):
+        for plot_tag in ("plot_force_tracking", "plot_adc", "plot_torque", "plot_diag", "plot_force_location"):
             if dpg.does_item_exist(plot_tag):
                 dpg.configure_item(plot_tag, width=plot_w, height=plot_h)
 
@@ -366,6 +366,23 @@ class UILayoutMixin:
                                                 dpg.add_separator()
                                                 dpg.add_text("Active Torque Channels", color=(180, 180, 180, 255))
                                                 dpg.add_group(tag=self._TORQUE_DYNAMIC_GROUP_TAG)
+                                    dpg.add_separator()
+                                    dpg.add_text("Plot Slots", color=(180, 180, 180, 255))
+                                    slot_assignments = dict(getattr(self.state, "plot_slot_assignments", ui_defaults.DEFAULT_PLOT_SLOT_ASSIGNMENTS) or {})
+                                    slot_items = list(self._plot_selection_items())
+                                    for slot_idx, slot_key in enumerate(ui_defaults.PLOT_SLOT_KEYS, start=1):
+                                        default_slot_plot = str(slot_assignments.get(slot_key, ui_defaults.DEFAULT_PLOT_SLOT_ASSIGNMENTS.get(slot_key, "force")))
+                                        if default_slot_plot not in slot_items:
+                                            default_slot_plot = slot_items[0]
+                                        dpg.add_combo(
+                                            slot_items,
+                                            default_value=default_slot_plot,
+                                            label=f"Slot {slot_idx}",
+                                            callback=self._set_plot_slot_assignment,
+                                            user_data=slot_key,
+                                            width=compact_combo_w,
+                                            tag=self.plot_slot_selector_tags.get(slot_key),
+                                        )
 
                         with dpg.tab_bar(tag="ui_controller_tab_bar"):
                             with dpg.tab(label="Controller", tag="ui_controller_tab"):
@@ -559,26 +576,6 @@ class UILayoutMixin:
                                         with dpg.tree_node(label=axis_label, default_open=False):
                                             self._build_plot_axis_controls(axis_key)
 
-                                with dpg.tree_node(label="Plot Layout", default_open=False):
-                                    dpg.add_combo(
-                                        list(ui_defaults.PLOT_LAYOUT_PRESET_ITEMS),
-                                        default_value=str(getattr(self.state, "plot_layout_preset", ui_defaults.DEFAULT_PLOT_LAYOUT_PRESET) or ui_defaults.DEFAULT_PLOT_LAYOUT_PRESET),
-                                        label="Layout Preset",
-                                        callback=self._set_plot_layout_preset,
-                                        width=compact_combo_w,
-                                        tag="ui_plot_layout_preset",
-                                    )
-                                    with dpg.group(horizontal=True):
-                                        dpg.add_checkbox(label="Force Plot", default_value=self.state.show_force_plot,
-                                                         callback=self._toggle_plot_item, user_data="show_force_plot", tag="ui_show_force_plot")
-                                        dpg.add_checkbox(label="ADC Plot", default_value=self.state.show_adc_plot,
-                                                         callback=self._toggle_plot_item, user_data="show_adc_plot", tag="ui_show_adc_plot")
-                                    with dpg.group(horizontal=True):
-                                        dpg.add_checkbox(label="Torque Plot", default_value=self.state.show_torque_plot,
-                                                         callback=self._toggle_plot_item, user_data="show_torque_plot", tag="ui_show_torque_plot")
-                                        dpg.add_checkbox(label="Diag Plot", default_value=self.state.show_diag_plot,
-                                                         callback=self._toggle_plot_item, user_data="show_diag_plot", tag="ui_show_diag_plot")
-
                             with dpg.tree_node(label="Debug", default_open=False):
                                 dpg.add_text("mode: -", tag="ui_dbg_mode")
                                 dpg.add_text("controller: -", tag="ui_dbg_ctrl")
@@ -587,6 +584,7 @@ class UILayoutMixin:
                                 dpg.add_text("scenario: -", tag="ui_dbg_scenario")
                                 dpg.add_text("target/filtered/rawAgg/rawPeak: -", tag="ui_dbg_force")
                                 dpg.add_text("tactile channels/force: -", tag="ui_dbg_force_lr")
+                                dpg.add_text("force location: -", tag="ui_dbg_force_loc")
                                 dpg.add_text("grip cmd: -", tag="ui_dbg_cmd")
                                 dpg.add_text("position target: -", tag="ui_dbg_pos")
                                 dpg.add_text("active torque channels: -", tag="ui_dbg_channels")
@@ -600,52 +598,68 @@ class UILayoutMixin:
                     dpg.bind_item_theme(self.right_panel_tag, self._right_panel_theme)
                     adc_plot_label, adc_axis_label, adc_prev_label = self._sensor_measurement_labels()
                     with dpg.group(horizontal=True):
-                        with dpg.plot(label="Force Tracking", height=400, width=540, tag="plot_force_tracking", show=self.state.show_force_plot):
-                            dpg.add_plot_legend(tag="legend_force", show=bool(getattr(self.state, "plot_show_legends", True)))
-                            dpg.add_plot_axis(dpg.mvXAxis, label="Time (s)", tag="x_axis_f")
-                            dpg.add_plot_axis(dpg.mvYAxis, label="Force (N)", tag="y_axis_f")
-                            dpg.set_axis_limits("y_axis_f", self.state.force_y_min, self.state.force_y_max)
-                            dpg.add_line_series([], [], label="Target", parent="y_axis_f", tag="s_target")
-                            dpg.add_line_series([], [], label="Controller Input (Filtered Aggregate)", parent="y_axis_f", tag="s_force_filt")
-                            dpg.add_line_series([], [], label="Tip Aggregate (Raw)", parent="y_axis_f", tag="s_force_raw_agg")
-                            dpg.add_line_series([], [], label="Tip Peak (Raw Max)", parent="y_axis_f", tag="s_force_raw_peak")
-                            dpg.add_line_series([], [], label="Ideal Aggregate (Raw MuJoCo)", parent="y_axis_f", tag="s_force_ideal")
-                            dpg.add_line_series([], [], label="Prev Target", parent="y_axis_f", tag="s_prev_target", show=False)
-                            dpg.add_line_series([], [], label="Prev Controller Input", parent="y_axis_f", tag="s_prev_force_filt", show=False)
-                            dpg.add_line_series([], [], label="Prev Tip Aggregate", parent="y_axis_f", tag="s_prev_force_raw_agg", show=False)
-                            dpg.add_line_series([], [], label="Prev Tip Peak", parent="y_axis_f", tag="s_prev_force_raw_peak", show=False)
-                            dpg.add_line_series([], [], label="Prev Ideal Aggregate", parent="y_axis_f", tag="s_prev_force_ideal", show=False)
+                        with dpg.group(tag="ui_plot_slot_1"):
+                            with dpg.plot(label="Force Tracking", height=400, width=540, tag="plot_force_tracking", show=self.state.show_force_plot):
+                                dpg.add_plot_legend(tag="legend_force", show=bool(getattr(self.state, "plot_show_legends", True)))
+                                dpg.add_plot_axis(dpg.mvXAxis, label="Time (s)", tag="x_axis_f")
+                                dpg.add_plot_axis(dpg.mvYAxis, label="Force (N)", tag="y_axis_f")
+                                dpg.set_axis_limits("y_axis_f", self.state.force_y_min, self.state.force_y_max)
+                                dpg.add_line_series([], [], label="Target", parent="y_axis_f", tag="s_target")
+                                dpg.add_line_series([], [], label="Controller Input (Filtered Aggregate)", parent="y_axis_f", tag="s_force_filt")
+                                dpg.add_line_series([], [], label="Tip Aggregate (Raw)", parent="y_axis_f", tag="s_force_raw_agg")
+                                dpg.add_line_series([], [], label="Tip Peak (Raw Max)", parent="y_axis_f", tag="s_force_raw_peak")
+                                dpg.add_line_series([], [], label="Ideal Aggregate (Raw MuJoCo)", parent="y_axis_f", tag="s_force_ideal")
+                                dpg.add_line_series([], [], label="Prev Target", parent="y_axis_f", tag="s_prev_target", show=False)
+                                dpg.add_line_series([], [], label="Prev Controller Input", parent="y_axis_f", tag="s_prev_force_filt", show=False)
+                                dpg.add_line_series([], [], label="Prev Tip Aggregate", parent="y_axis_f", tag="s_prev_force_raw_agg", show=False)
+                                dpg.add_line_series([], [], label="Prev Tip Peak", parent="y_axis_f", tag="s_prev_force_raw_peak", show=False)
+                                dpg.add_line_series([], [], label="Prev Ideal Aggregate", parent="y_axis_f", tag="s_prev_force_ideal", show=False)
 
-                        with dpg.plot(label=adc_plot_label, height=400, width=540, tag="plot_adc", show=self.state.show_adc_plot):
-                            dpg.add_plot_legend(tag="legend_adc", show=bool(getattr(self.state, "plot_show_legends", True)))
-                            dpg.add_plot_axis(dpg.mvXAxis, label="Time (s)", tag="x_axis_a")
-                            dpg.add_plot_axis(dpg.mvYAxis, label=adc_axis_label, tag="y_axis_a")
-                            dpg.set_axis_limits("y_axis_a", self.state.adc_y_min, self.state.adc_y_max)
-                            dpg.add_line_series([], [], label=adc_prev_label, parent="y_axis_a", tag="s_prev_adc_mean", show=False)
+                        with dpg.group(tag="ui_plot_slot_2"):
+                            with dpg.plot(label=adc_plot_label, height=400, width=540, tag="plot_adc", show=self.state.show_adc_plot):
+                                dpg.add_plot_legend(tag="legend_adc", show=bool(getattr(self.state, "plot_show_legends", True)))
+                                dpg.add_plot_axis(dpg.mvXAxis, label="Time (s)", tag="x_axis_a")
+                                dpg.add_plot_axis(dpg.mvYAxis, label=adc_axis_label, tag="y_axis_a")
+                                dpg.set_axis_limits("y_axis_a", self.state.adc_y_min, self.state.adc_y_max)
+                                dpg.add_line_series([], [], label=adc_prev_label, parent="y_axis_a", tag="s_prev_adc_mean", show=False)
 
                     with dpg.group(horizontal=True):
-                        with dpg.plot(label="Joint Torques", height=400, width=540, tag="plot_torque", show=self.state.show_torque_plot):
-                            dpg.add_plot_legend(tag="legend_torque", show=bool(getattr(self.state, "plot_show_legends", True)))
-                            dpg.add_plot_axis(dpg.mvXAxis, label="Time (s)", tag="x_axis_t")
-                            dpg.add_plot_axis(dpg.mvYAxis, label="Torque (Nm)", tag="y_axis_t")
-                            dpg.set_axis_limits("y_axis_t", self.state.torque_y_min, self.state.torque_y_max)
-                            dpg.add_line_series([], [], label="Prev Mean Torque", parent="y_axis_t", tag="s_prev_torque_mean", show=False)
+                        with dpg.group(tag="ui_plot_slot_3"):
+                            with dpg.plot(label="Joint Torques", height=400, width=540, tag="plot_torque", show=self.state.show_torque_plot):
+                                dpg.add_plot_legend(tag="legend_torque", show=bool(getattr(self.state, "plot_show_legends", True)))
+                                dpg.add_plot_axis(dpg.mvXAxis, label="Time (s)", tag="x_axis_t")
+                                dpg.add_plot_axis(dpg.mvYAxis, label="Torque (Nm)", tag="y_axis_t")
+                                dpg.set_axis_limits("y_axis_t", self.state.torque_y_min, self.state.torque_y_max)
+                                dpg.add_line_series([], [], label="Prev Mean Torque", parent="y_axis_t", tag="s_prev_torque_mean", show=False)
 
-                        with dpg.plot(label="Controller Diagnostics", height=400, width=540, tag="plot_diag", show=self.state.show_diag_plot):
-                            dpg.add_plot_legend(tag="legend_diag", show=bool(getattr(self.state, "plot_show_legends", True)))
-                            dpg.add_plot_axis(dpg.mvXAxis, label="Time (s)", tag="x_axis_diag")
-                            dpg.add_plot_axis(dpg.mvYAxis, label="Cmd / Error", tag="y_axis_diag")
-                            dpg.set_axis_limits("y_axis_diag", -0.7, 0.7)
-                            dpg.add_line_series([], [], label="Error", parent="y_axis_diag", tag="s_err")
-                            dpg.add_line_series([], [], label="Total Output", parent="y_axis_diag", tag="s_tot")
-                            dpg.add_line_series([], [], label="P / dU", parent="y_axis_diag", tag="s_p")
-                            dpg.add_line_series([], [], label="I / d_est", parent="y_axis_diag", tag="s_i")
-                            dpg.add_line_series([], [], label="D Component", parent="y_axis_diag", tag="s_d")
-                            dpg.add_line_series([], [], label="Prev Error", parent="y_axis_diag", tag="s_prev_err", show=False)
-                            dpg.add_line_series([], [], label="Prev Total Output", parent="y_axis_diag", tag="s_prev_tot", show=False)
-                            dpg.add_line_series([], [], label="Prev P / dU", parent="y_axis_diag", tag="s_prev_p", show=False)
-                            dpg.add_line_series([], [], label="Prev I / d_est", parent="y_axis_diag", tag="s_prev_i", show=False)
-                            dpg.add_line_series([], [], label="Prev D Component", parent="y_axis_diag", tag="s_prev_d", show=False)
+                        with dpg.group(tag="ui_plot_slot_4"):
+                            with dpg.plot(label="Controller Diagnostics", height=400, width=540, tag="plot_diag", show=self.state.show_diag_plot):
+                                dpg.add_plot_legend(tag="legend_diag", show=bool(getattr(self.state, "plot_show_legends", True)))
+                                dpg.add_plot_axis(dpg.mvXAxis, label="Time (s)", tag="x_axis_diag")
+                                dpg.add_plot_axis(dpg.mvYAxis, label="Cmd / Error", tag="y_axis_diag")
+                                dpg.set_axis_limits("y_axis_diag", -0.7, 0.7)
+                                dpg.add_line_series([], [], label="Error", parent="y_axis_diag", tag="s_err")
+                                dpg.add_line_series([], [], label="Total Output", parent="y_axis_diag", tag="s_tot")
+                                dpg.add_line_series([], [], label="P / dU", parent="y_axis_diag", tag="s_p")
+                                dpg.add_line_series([], [], label="I / d_est", parent="y_axis_diag", tag="s_i")
+                                dpg.add_line_series([], [], label="D Component", parent="y_axis_diag", tag="s_d")
+                                dpg.add_line_series([], [], label="Prev Error", parent="y_axis_diag", tag="s_prev_err", show=False)
+                                dpg.add_line_series([], [], label="Prev Total Output", parent="y_axis_diag", tag="s_prev_tot", show=False)
+                                dpg.add_line_series([], [], label="Prev P / dU", parent="y_axis_diag", tag="s_prev_p", show=False)
+                                dpg.add_line_series([], [], label="Prev I / d_est", parent="y_axis_diag", tag="s_prev_i", show=False)
+                                dpg.add_line_series([], [], label="Prev D Component", parent="y_axis_diag", tag="s_prev_d", show=False)
+
+                    with dpg.plot(label="Force Location (Capped Surface Projection)", height=400, width=540, tag="plot_force_location", show=bool(getattr(self.state, "show_force_location_plot", ui_defaults.DEFAULT_SHOW_FORCE_LOCATION_PLOT))):
+                        dpg.add_plot_legend(tag="legend_force_location", show=bool(getattr(self.state, "plot_show_legends", True)))
+                        dpg.add_plot_axis(dpg.mvXAxis, label="Arc Length s (m)", tag="x_axis_force_loc")
+                        dpg.add_plot_axis(dpg.mvYAxis, label="Unwrapped Axial u (m)", tag="y_axis_force_loc")
+                        dpg.set_axis_limits("x_axis_force_loc", -0.02, 0.02)
+                        dpg.set_axis_limits("y_axis_force_loc", -0.02, 0.02)
+                        dpg.add_line_series([], [], label="Unwrapped Capped Surface", parent="y_axis_force_loc", tag="s_force_loc_geom")
+                        dpg.add_line_series([], [], label="Estimator Path", parent="y_axis_force_loc", tag="s_force_loc_est_path")
+                        dpg.add_line_series([], [], label="Ideal Path", parent="y_axis_force_loc", tag="s_force_loc_ideal_path")
+                        dpg.add_scatter_series([], [], label="Estimator (latest)", parent="y_axis_force_loc", tag="s_force_loc_est_latest")
+                        dpg.add_scatter_series([], [], label="Ideal (latest)", parent="y_axis_force_loc", tag="s_force_loc_ideal_latest")
 
     def _finalize_build(self):
         dpg.show_viewport()
@@ -653,7 +667,7 @@ class UILayoutMixin:
         self._refresh_xml_control_schema(self.state.xml_file, reset_values=False)
         self._refresh_setup_recipe_list()
         self._sync_ui_from_state()
-        self._set_plot_layout(str(getattr(self.state, "plot_layout_preset", ui_defaults.DEFAULT_PLOT_LAYOUT_PRESET)))
+        self._sync_plot_visibility()
 
     def build(self):
         dpg.create_context()

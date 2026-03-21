@@ -29,6 +29,7 @@ class PhysicsThreadEnvMixin:
             tactile_tokens=self._plugin_tactile_tokens(),
         )
         self.sensor_layout = sensor_layout
+        self.active_sensor_config = dict(active_config)
         self.active_sensor_names = list(active_sensor_names)
         return has_include, active_config, saturation_limits_enabled
 

@@ -2,26 +2,26 @@
   "schema_version": 1,
   "sensor_model_overrides": {
     "tactile_left_tip": {
-      "model": "P1",
+      "model": "A2",
       "channel": 0,
       "tip_material_profile_mode": "profile",
-      "tip_body": "basic_soft",
-      "tip_material_profile": "force_tracking",
-      "tip_contact_profile": "force_tracking",
       "young": 50000.0,
       "damping": 0.08,
-      "poisson": 0.35
+      "poisson": 0.35,
+      "tip_body": "basic_soft",
+      "tip_material_profile": "soft_biomimetic",
+      "tip_contact_profile": "soft_biomimetic"
     },
     "tactile_right_tip": {
-      "model": "P1",
+      "model": "A2",
       "channel": 0,
       "tip_material_profile_mode": "profile",
-      "tip_body": "basic_soft",
-      "tip_material_profile": "force_tracking",
-      "tip_contact_profile": "force_tracking",
       "young": 50000.0,
       "damping": 0.08,
-      "poisson": 0.35
+      "poisson": 0.35,
+      "tip_body": "basic_soft",
+      "tip_material_profile": "soft_biomimetic",
+      "tip_contact_profile": "soft_biomimetic"
     }
   },
   "sensor_sync_all_tips": true,

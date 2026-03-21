@@ -3,6 +3,7 @@ import re
 import time
 
 import dearpygui.dearpygui as dpg
+import numpy as np
 from robot_grasp.config.paths import ASSETS_DIR
 from robot_grasp.config.scenarios import default_camera_for_xml, default_scenario_for_xml, scenario_id_to_label
 from robot_grasp.robotics.robots.profiles import default_controller_profile_for_xml
@@ -245,6 +246,7 @@ class UIRuntimeMixin:
                 t_arr = []
                 mode = ui_defaults.DEFAULT_MODE
                 forces = {"tgt": [], "filt": [], "raw_agg": [], "raw_peak": [], "ideal": []}
+                force_location = {"est_x": [], "est_y": [], "ideal_x": [], "ideal_y": []}
                 tactile_channels = []
                 tactile_data = {}
                 torque_channels = []
@@ -267,6 +269,12 @@ class UIRuntimeMixin:
                         "raw_agg": list(self.state.plot_data["force_raw_aggregate"]),
                         "raw_peak": list(self.state.plot_data["force_raw_peak"]),
                         "ideal": list(self.state.plot_data["force_ideal"]),
+                    }
+                    force_location = {
+                        "est_x": list(self.state.plot_data["force_loc_est_x"]),
+                        "est_y": list(self.state.plot_data["force_loc_est_y"]),
+                        "ideal_x": list(self.state.plot_data["force_loc_ideal_x"]),
+                        "ideal_y": list(self.state.plot_data["force_loc_ideal_y"]),
                     }
                     tactile_channels = list(getattr(self.state, "tactile_channels", []))
                     tactile_data = {k: list(v) for k, v in getattr(self.state, "tactile_data", {}).items() if k in tactile_channels}
@@ -509,6 +517,116 @@ class UIRuntimeMixin:
 
                     if debug_info:
                         self._update_debug_panel(debug_info)
+
+                    est_x = list(force_location.get("est_x", []))
+                    est_y = list(force_location.get("est_y", []))
+                    ideal_x = list(force_location.get("ideal_x", []))
+                    ideal_y = list(force_location.get("ideal_y", []))
+
+                    est_x, est_y = self._aligned_xy(est_x, est_y)
+                    ideal_x, ideal_y = self._aligned_xy(ideal_x, ideal_y)
+
+                    est_pairs = [
+                        (float(x), float(y))
+                        for x, y in zip(est_x, est_y)
+                        if np.isfinite(float(x)) and np.isfinite(float(y))
+                    ]
+                    ideal_pairs = [
+                        (float(x), float(y))
+                        for x, y in zip(ideal_x, ideal_y)
+                        if np.isfinite(float(x)) and np.isfinite(float(y))
+                    ]
+                    est_plot_x = [x for x, _ in est_pairs]
+                    est_plot_y = [y for _, y in est_pairs]
+                    ideal_plot_x = [x for x, _ in ideal_pairs]
+                    ideal_plot_y = [y for _, y in ideal_pairs]
+
+                    all_x = [float(v) for v in est_plot_x + ideal_plot_x]
+                    all_y = [float(v) for v in est_plot_y + ideal_plot_y]
+                    geom_radius = 0.0
+                    geom_length = 0.0
+                    try:
+                        geom_radius = float(dict(debug_info or {}).get("force_location_geom_radius", 0.0))
+                    except (TypeError, ValueError):
+                        geom_radius = 0.0
+                    try:
+                        geom_length = float(dict(debug_info or {}).get("force_location_geom_length", 0.0))
+                    except (TypeError, ValueError):
+                        geom_length = 0.0
+
+                    base_radius = max(0.004, geom_radius)
+                    base_length = max(0.01, geom_length)
+                    half_width = float(np.pi * base_radius)
+                    y_cyl_min = -0.5 * base_length
+                    y_cyl_max = 0.5 * base_length
+                    y_cap_span = base_radius
+                    y_cap_min = y_cyl_min - y_cap_span
+                    y_cap_max = y_cyl_max + y_cap_span
+
+                    x_domain = [half_width] + [abs(v) for v in all_x]
+                    x_bound = max(0.01, float(max(x_domain) * 1.2))
+
+                    y_lo = min([y_cap_min] + all_y) if all_y else y_cap_min
+                    y_hi = max([y_cap_max] + all_y) if all_y else y_cap_max
+                    y_pad = max(0.005, 0.12 * float(max(1e-6, y_hi - y_lo)))
+                    y_min_bound = float(y_lo - y_pad)
+                    y_max_bound = float(y_hi + y_pad)
+
+                    # Match sensing projection with rounded hemispherical caps.
+                    cap_samples = 64
+                    t_vals = np.linspace(0.0, 1.0, cap_samples)
+                    w_vals = [float(np.sqrt(max(0.0, 1.0 - (t * t)))) for t in t_vals]
+
+                    # Bottom cap: right seam -> bottom apex -> left seam
+                    bot_right_x = [float(half_width * w) for w in w_vals]
+                    bot_right_y = [float(y_cyl_min - (base_radius * t)) for t in t_vals]
+                    bot_left_x = [float(-half_width * w) for w in reversed(w_vals)]
+                    bot_left_y = [float(y_cyl_min - (base_radius * t)) for t in reversed(t_vals)]
+
+                    # Top cap: left seam -> top apex -> right seam
+                    top_left_x = [float(-half_width * w) for w in w_vals]
+                    top_left_y = [float(y_cyl_max + (base_radius * t)) for t in t_vals]
+                    top_right_x = [float(half_width * w) for w in reversed(w_vals)]
+                    top_right_y = [float(y_cyl_max + (base_radius * t)) for t in reversed(t_vals)]
+
+                    geom_x = [
+                        *bot_right_x,
+                        *bot_left_x[1:],
+                        -half_width,
+                        *top_left_x[1:],
+                        *top_right_x[1:],
+                        half_width,
+                        bot_right_x[0],
+                    ]
+                    geom_y = [
+                        *bot_right_y,
+                        *bot_left_y[1:],
+                        y_cyl_max,
+                        *top_left_y[1:],
+                        *top_right_y[1:],
+                        y_cyl_min,
+                        bot_right_y[0],
+                    ]
+
+                    if dpg.does_item_exist("x_axis_force_loc") and dpg.does_item_exist("y_axis_force_loc"):
+                        dpg.set_axis_limits("x_axis_force_loc", -x_bound, x_bound)
+                        dpg.set_axis_limits("y_axis_force_loc", y_min_bound, y_max_bound)
+                    if dpg.does_item_exist("s_force_loc_geom"):
+                        dpg.set_value("s_force_loc_geom", [geom_x, geom_y])
+                    if dpg.does_item_exist("s_force_loc_est_path"):
+                        dpg.set_value("s_force_loc_est_path", [est_plot_x, est_plot_y])
+                    if dpg.does_item_exist("s_force_loc_ideal_path"):
+                        dpg.set_value("s_force_loc_ideal_path", [ideal_plot_x, ideal_plot_y])
+                    if dpg.does_item_exist("s_force_loc_est_latest"):
+                        dpg.set_value(
+                            "s_force_loc_est_latest",
+                            [[float(est_plot_x[-1])], [float(est_plot_y[-1])]] if est_plot_x and est_plot_y else [[], []],
+                        )
+                    if dpg.does_item_exist("s_force_loc_ideal_latest"):
+                        dpg.set_value(
+                            "s_force_loc_ideal_latest",
+                            [[float(ideal_plot_x[-1])], [float(ideal_plot_y[-1])]] if ideal_plot_x and ideal_plot_y else [[], []],
+                        )
 
                     self._sync_plot_curve_visibility()
                     self._last_plotted_t = float(last_t)

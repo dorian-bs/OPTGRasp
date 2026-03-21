@@ -191,6 +191,67 @@ class PinchTaskEnv:
         except (TypeError, ValueError):
             return 3000.0
 
+    def _sensor_tip_radius_m(self, sensor_name: str) -> float:
+        cfg = self.sensor_configs.get(str(sensor_name), {})
+        if not isinstance(cfg, dict):
+            return 0.5 * float(sensor_defaults.DEFAULT_TIP_DIAMETER_M)
+
+        tip_xml = cfg.get("tip_xml", {}) if isinstance(cfg, dict) else {}
+        params = tip_xml.get("params", {}) if isinstance(tip_xml, dict) else {}
+        if isinstance(params, dict):
+            for key in ("tip_radius_m", "tip_radius"):
+                if key in params:
+                    try:
+                        r = float(params.get(key))
+                        if r > 0.0:
+                            return r
+                    except (TypeError, ValueError):
+                        pass
+            for key in ("tip_diameter_m", "tip_diameter"):
+                if key in params:
+                    try:
+                        d = float(params.get(key))
+                        if d > 0.0:
+                            return 0.5 * d
+                    except (TypeError, ValueError):
+                        pass
+
+        return 0.5 * float(sensor_defaults.DEFAULT_TIP_DIAMETER_M)
+
+    def _sensor_tip_length_m(self, sensor_name: str) -> float:
+        cfg = self.sensor_configs.get(str(sensor_name), {})
+        if not isinstance(cfg, dict):
+            return float(sensor_defaults.DEFAULT_TIP_LENGTH_M)
+
+        tip_xml = cfg.get("tip_xml", {}) if isinstance(cfg, dict) else {}
+        params = tip_xml.get("params", {}) if isinstance(tip_xml, dict) else {}
+        if isinstance(params, dict):
+            for key in ("tip_length_m", "tip_length"):
+                if key in params:
+                    try:
+                        l = float(params.get(key))
+                        if l > 0.0:
+                            return l
+                    except (TypeError, ValueError):
+                        pass
+
+        return float(sensor_defaults.DEFAULT_TIP_LENGTH_M)
+
+    def _sensor_surface_half_length_m(self, sensor_name: str) -> float:
+        cfg = self.sensor_configs.get(str(sensor_name), {})
+        if isinstance(cfg, dict):
+            tip_xml = cfg.get("tip_xml", {}) if isinstance(cfg, dict) else {}
+            params = tip_xml.get("params", {}) if isinstance(tip_xml, dict) else {}
+            if isinstance(params, dict):
+                try:
+                    tip_center_z = float(params.get("tip_center_z"))
+                    touch_site_z = float(params.get("touch_site_z"))
+                    return max(0.0, abs(tip_center_z - touch_site_z))
+                except (TypeError, ValueError):
+                    pass
+
+        return 0.5 * float(self._sensor_tip_length_m(sensor_name))
+
     def _refresh_sensor_metadata(self):
         self._sensor_ids = {}
         self._sensor_site_ids = {}
@@ -333,6 +394,77 @@ class PinchTaskEnv:
 
         return float(total_normal_force), int(contact_count)
 
+    def _aggregate_contact_weighted_local_point(self, sensor_name: str, site_id: int):
+        if site_id < 0:
+            return None, 0.0, 0
+
+        site_body_id = int(self._sensor_site_body_ids.get(str(sensor_name), -1))
+        try:
+            frame_pos = np.asarray(self.data.site_xpos[site_id], dtype=np.float64).reshape(3)
+            frame_rot = np.asarray(self.data.site_xmat[site_id], dtype=np.float64).reshape(3, 3)
+        except (TypeError, ValueError, IndexError, AttributeError):
+            return None, 0.0, 0
+
+        weighted_local = np.zeros(3, dtype=np.float64)
+        total_weight = 0.0
+        used_contacts = 0
+
+        for idx in range(int(getattr(self.data, "ncon", 0))):
+            if not self._contact_touches_site_branch(idx, site_body_id):
+                continue
+
+            contact = self.data.contact[idx]
+            cpos = np.asarray(contact.pos[:3], dtype=np.float64).reshape(3)
+            local = frame_rot.T @ (cpos - frame_pos)
+            wrench = np.zeros(6, dtype=np.float64)
+            try:
+                mujoco.mj_contactForce(self.model, self.data, int(idx), wrench)
+            except (TypeError, ValueError):
+                continue
+
+            normal_force = float(max(0.0, wrench[0]))
+            if normal_force <= 0.0:
+                continue
+
+            weighted_local += normal_force * np.asarray(local[:3], dtype=np.float64)
+            total_weight += normal_force
+            used_contacts += 1
+
+        if total_weight <= 1e-9:
+            return None, 0.0, used_contacts
+        return weighted_local / total_weight, float(total_weight), used_contacts
+
+    def _strongest_contact_local_point(self, sensor_name: str, site_id: int):
+        if site_id < 0:
+            return None, 0.0
+
+        site_body_id = int(self._sensor_site_body_ids.get(str(sensor_name), -1))
+        try:
+            frame_pos = np.asarray(self.data.site_xpos[site_id], dtype=np.float64).reshape(3)
+            frame_rot = np.asarray(self.data.site_xmat[site_id], dtype=np.float64).reshape(3, 3)
+        except (TypeError, ValueError, IndexError, AttributeError):
+            return None, 0.0
+
+        best_local = None
+        best_force = 0.0
+        for idx in range(int(getattr(self.data, "ncon", 0))):
+            if not self._contact_touches_site_branch(idx, site_body_id):
+                continue
+            contact = self.data.contact[idx]
+            cpos = np.asarray(contact.pos[:3], dtype=np.float64).reshape(3)
+            local = frame_rot.T @ (cpos - frame_pos)
+            wrench = np.zeros(6, dtype=np.float64)
+            try:
+                mujoco.mj_contactForce(self.model, self.data, int(idx), wrench)
+            except (TypeError, ValueError):
+                continue
+            normal_force = float(max(0.0, wrench[0]))
+            if normal_force > best_force:
+                best_force = normal_force
+                best_local = np.asarray(local[:3], dtype=np.float64)
+
+        return best_local, float(best_force)
+
     def _clip_modeled_force(self, force_n: float) -> float:
         force = max(0.0, float(force_n))
         if self._ideal_force_clip_n is None:
@@ -348,6 +480,41 @@ class PinchTaskEnv:
             "effective_contact_force_n": 0.0,
             "compression_depth_m": 0.0,
         }
+
+    def _surface_projection_xy(self, sensor_name: str, local_xyz: np.ndarray | None):
+        if local_xyz is None:
+            return None
+        try:
+            xyz = np.asarray(local_xyz, dtype=np.float64).reshape(3)
+        except (TypeError, ValueError):
+            return None
+
+        theta = float(np.arctan2(float(xyz[1]), float(xyz[0])))
+        radius = float(max(1e-6, self._sensor_tip_radius_m(sensor_name)))
+        half_len = float(max(0.0, self._sensor_surface_half_length_m(sensor_name)))
+
+        # Unwrap coordinate system:
+        # - x: arc-length around circumference
+        # - y: axial coordinate with hemispherical cap continuation on both ends
+        # For caps, x contracts with the local cap radius so the outline remains rounded.
+        z_local = float(xyz[2])
+        if abs(z_local) <= half_len:
+            x_arc = float(radius * theta)
+            y_surface = float(np.clip(z_local, -half_len, half_len))
+        elif z_local > half_len:
+            h = float(max(0.0, z_local - half_len))
+            t = float(np.clip(h / radius, 0.0, 1.0))
+            width_scale = float(np.sqrt(max(0.0, 1.0 - (t * t))))
+            x_arc = float(radius * theta * width_scale)
+            y_surface = float(half_len + (radius * t))
+        else:
+            h = float(max(0.0, (-half_len) - z_local))
+            t = float(np.clip(h / radius, 0.0, 1.0))
+            width_scale = float(np.sqrt(max(0.0, 1.0 - (t * t))))
+            x_arc = float(radius * theta * width_scale)
+            y_surface = float((-half_len) - (radius * t))
+
+        return [x_arc, y_surface]
 
     def _build_contact_context(self, sensor_name: str, raw_scalar=None):
         is_n1_soft = self._is_n1_soft_touch_sensor(sensor_name)
@@ -373,13 +540,40 @@ class PinchTaskEnv:
             penetration_depth_m = 0.0
 
         local_xy = np.array([0.0, 0.0], dtype=np.float64)
+        weighted_local, weighted_force_sum, weighted_count = self._aggregate_contact_weighted_local_point(sensor_name, site_id)
+        if isinstance(weighted_local, np.ndarray) and weighted_local.size >= 2:
+            local_xy = np.asarray(weighted_local[:2], dtype=np.float64)
+        else:
+            try:
+                site_rot = np.asarray(self.data.site_xmat[site_id], dtype=np.float64).reshape(3, 3)
+                local = site_rot.T @ (contact_pos - site_pos)
+                local_xy = np.asarray(local[:2], dtype=np.float64)
+            except (TypeError, ValueError, IndexError):
+                local_xy = np.array([0.0, 0.0], dtype=np.float64)
 
-        try:
-            site_rot = np.asarray(self.data.site_xmat[site_id], dtype=np.float64).reshape(3, 3)
-            local = site_rot.T @ (contact_pos - site_pos)
-            local_xy = np.asarray(local[:2], dtype=np.float64)
-        except (TypeError, ValueError, IndexError):
-            local_xy = np.array([0.0, 0.0], dtype=np.float64)
+        if isinstance(weighted_local, np.ndarray) and weighted_local.size >= 3:
+            local_xyz = np.asarray(weighted_local[:3], dtype=np.float64)
+        else:
+            try:
+                site_rot = np.asarray(self.data.site_xmat[site_id], dtype=np.float64).reshape(3, 3)
+                local = site_rot.T @ (contact_pos - site_pos)
+                local_xyz = np.asarray(local[:3], dtype=np.float64)
+            except (TypeError, ValueError, IndexError):
+                local_xyz = None
+
+        # On rigid/non-flexcomp contacts, symmetric manifolds can collapse the
+        # weighted centroid onto the axis, freezing the arc coordinate. If that
+        # happens, use the strongest contact as the localization anchor.
+        if isinstance(local_xyz, np.ndarray) and local_xyz.size >= 3 and weighted_count >= 2:
+            radial = float(np.hypot(float(local_xyz[0]), float(local_xyz[1])))
+            if radial <= 1e-4:
+                strongest_local, strongest_force = self._strongest_contact_local_point(sensor_name, site_id)
+                if isinstance(strongest_local, np.ndarray) and strongest_local.size >= 3 and strongest_force > 0.0:
+                    local_xyz = np.asarray(strongest_local[:3], dtype=np.float64)
+
+        surface_xy = self._surface_projection_xy(sensor_name, local_xyz)
+        tip_radius = float(self._sensor_tip_radius_m(sensor_name))
+        tip_length = float(2.0 * self._sensor_surface_half_length_m(sensor_name))
 
         wrench = np.zeros(6, dtype=np.float64)
         try:
@@ -389,6 +583,9 @@ class PinchTaskEnv:
 
         normal_force = float(max(0.0, wrench[0]))
         summed_normal_force, contact_count = self._aggregate_contact_normal_force(sensor_name)
+        if weighted_force_sum > 0.0:
+            summed_normal_force = float(max(summed_normal_force, weighted_force_sum))
+            contact_count = int(max(contact_count, weighted_count))
         if summed_normal_force <= 0.0 and normal_force > 0.0:
             summed_normal_force = normal_force
 
@@ -418,6 +615,10 @@ class PinchTaskEnv:
 
         return {
             "contact_xy": [float(local_xy[0]), float(local_xy[1])],
+            "contact_surface_xy": surface_xy if isinstance(surface_xy, list) else [0.0, 0.0],
+            "contact_surface_has_data": bool(surface_xy is not None),
+            "contact_surface_radius_m": tip_radius,
+            "contact_surface_length_m": tip_length,
             "contact_normal_force": normal_force,
             "contact_normal_force_sum": float(summed_normal_force),
             "contact_count": int(contact_count),
@@ -484,6 +685,7 @@ class PinchTaskEnv:
         """Extracts data from MuJoCo and applies the Sim2Real MATLAB filters."""
         obs = {}
         sensor_signals = {}
+        sensor_contact_context = {}
         sensor_ideal_forces = {}
         dt = float(getattr(self.model.opt, "timestep", 0.002))
         sim_time = float(self.data.time)
@@ -504,6 +706,8 @@ class PinchTaskEnv:
                 contact_ctx = self._build_contact_context(name, raw_scalar=raw_scalar)
                 ctx.update(contact_ctx)
                 ctx.setdefault("sim_time", sim_time)
+                if isinstance(contact_ctx, dict) and contact_ctx:
+                    sensor_contact_context[name] = dict(contact_ctx)
 
                 effective_scalar = raw_scalar
                 if self._is_modeled_soft_touch_sensor(name):
@@ -526,6 +730,8 @@ class PinchTaskEnv:
 
         if sensor_signals:
             obs["__sensor_signals__"] = sensor_signals
+        if sensor_contact_context:
+            obs["__contact_context__"] = sensor_contact_context
         if sensor_ideal_forces:
             obs["__ideal_forces__"] = sensor_ideal_forces
 

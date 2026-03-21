@@ -1326,15 +1326,10 @@ class UIControlsMixin:
                 "ui_plot_time_window": self.state.plot_time_window,
                 "ui_plot_full_history": self.state.plot_full_history,
                 "ui_plot_show_legends": bool(getattr(self.state, "plot_show_legends", ui_defaults.DEFAULT_PLOT_SHOW_LEGENDS)),
-                "ui_show_force_plot": self.state.show_force_plot,
-                "ui_show_adc_plot": self.state.show_adc_plot,
-                "ui_show_torque_plot": self.state.show_torque_plot,
-                "ui_show_diag_plot": self.state.show_diag_plot,
                 "ui_scenario_combo": scenario_id_to_label(self.state.scenario_id),
                 "ui_gravity_scale": float(getattr(self.state, "gravity_scale", ui_defaults.DEFAULT_GRAVITY_SCALE)),
                 "ui_setup_recipe_name": self.state.setup_recipe_name,
                 "ui_plot_auto_pad_ratio": float(getattr(self.state, "plot_auto_pad_ratio", ui_defaults.DEFAULT_PLOT_AUTO_PAD_RATIO)),
-                "ui_plot_layout_preset": str(getattr(self.state, "plot_layout_preset", ui_defaults.DEFAULT_PLOT_LAYOUT_PRESET)),
                 "ui_save_name": str(getattr(self.state, "save_name", "") or ""),
             }
             if hasattr(self.state, "mpc_horizon"):
@@ -1343,6 +1338,11 @@ class UIControlsMixin:
                 updates[f"ui_{axis_key}_auto_ylim"] = bool(getattr(self.state, f"{axis_key}_auto_ylim", True))
                 updates[f"ui_{axis_key}_y_min"] = float(getattr(self.state, f"{axis_key}_y_min", 0.0))
                 updates[f"ui_{axis_key}_y_max"] = float(getattr(self.state, f"{axis_key}_y_max", 1.0))
+            slot_assignments = dict(getattr(self.state, "plot_slot_assignments", ui_defaults.DEFAULT_PLOT_SLOT_ASSIGNMENTS) or {})
+            for slot_idx, slot_key in enumerate(ui_defaults.PLOT_SLOT_KEYS, start=1):
+                updates[f"ui_plot_slot_select_{slot_idx}"] = str(
+                    slot_assignments.get(slot_key, ui_defaults.DEFAULT_PLOT_SLOT_ASSIGNMENTS.get(slot_key, "force"))
+                )
 
         for tag, value in updates.items():
             self._set_ui_value_if_exists(tag, value)

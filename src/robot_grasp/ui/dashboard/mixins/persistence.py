@@ -48,15 +48,20 @@ class UIPersistenceMixin:
                         "plot_full_history": bool(getattr(self.state, "plot_full_history", ui_defaults.DEFAULT_PLOT_FULL_HISTORY)),
                         "plot_show_legends": bool(getattr(self.state, "plot_show_legends", ui_defaults.DEFAULT_PLOT_SHOW_LEGENDS)),
                         "plot_auto_pad_ratio": float(getattr(self.state, "plot_auto_pad_ratio", ui_defaults.DEFAULT_PLOT_AUTO_PAD_RATIO)),
-                        "plot_layout_preset": str(getattr(self.state, "plot_layout_preset", ui_defaults.DEFAULT_PLOT_LAYOUT_PRESET) or ui_defaults.DEFAULT_PLOT_LAYOUT_PRESET),
                         "show_force_plot": bool(getattr(self.state, "show_force_plot", ui_defaults.DEFAULT_SHOW_FORCE_PLOT)),
                         "show_adc_plot": bool(getattr(self.state, "show_adc_plot", ui_defaults.DEFAULT_SHOW_ADC_PLOT)),
                         "show_torque_plot": bool(getattr(self.state, "show_torque_plot", ui_defaults.DEFAULT_SHOW_TORQUE_PLOT)),
                         "show_diag_plot": bool(getattr(self.state, "show_diag_plot", ui_defaults.DEFAULT_SHOW_DIAG_PLOT)),
+                        "show_force_location_plot": bool(getattr(self.state, "show_force_location_plot", ui_defaults.DEFAULT_SHOW_FORCE_LOCATION_PLOT)),
                         "plot_curve_visibility": {
                             str(key): bool(value)
                             for key, value in dict(getattr(self.state, "plot_curve_visibility", {}) or {}).items()
                             if isinstance(key, str)
+                        },
+                        "plot_slot_assignments": {
+                            str(slot): str(plot_key)
+                            for slot, plot_key in dict(getattr(self.state, "plot_slot_assignments", {}) or {}).items()
+                            if isinstance(slot, str)
                         },
                     },
                 },
@@ -169,6 +174,7 @@ class UIPersistenceMixin:
                     "show_adc_plot",
                     "show_torque_plot",
                     "show_diag_plot",
+                    "show_force_location_plot",
                 ):
                     if key in plot_piece:
                         setattr(self.state, key, plot_piece[key])
@@ -179,8 +185,14 @@ class UIPersistenceMixin:
                         for key, value in loaded_curve_visibility.items()
                         if isinstance(key, str)
                     }
-                if "plot_layout_preset" in plot_piece:
-                    self.state.plot_layout_preset = str(plot_piece.get("plot_layout_preset", ui_defaults.DEFAULT_PLOT_LAYOUT_PRESET) or ui_defaults.DEFAULT_PLOT_LAYOUT_PRESET)
+                loaded_slot_assignments = plot_piece.get("plot_slot_assignments", None)
+                if isinstance(loaded_slot_assignments, dict):
+                    merged = dict(ui_defaults.DEFAULT_PLOT_SLOT_ASSIGNMENTS)
+                    for slot_key in ui_defaults.PLOT_SLOT_KEYS:
+                        value = loaded_slot_assignments.get(slot_key, merged.get(slot_key))
+                        if isinstance(value, str) and value:
+                            merged[slot_key] = str(value)
+                    self.state.plot_slot_assignments = merged
 
         profile_name = str(profile_piece.get("profile_name", "") or "")
         if profile_name and profile_name in self.state.get_saved_configs():
@@ -194,7 +206,7 @@ class UIPersistenceMixin:
         self.state.save_plot_preferences()
 
         self._sync_ui_from_state()
-        self._set_plot_layout(str(getattr(self.state, "plot_layout_preset", ui_defaults.DEFAULT_PLOT_LAYOUT_PRESET)))
+        self._sync_plot_visibility()
         self._set_ui_value_if_exists("ui_setup_recipe_combo", self.state.active_setup_recipe)
         self._request_full_env_reset(preserve_camera=True)
 

@@ -195,3 +195,13 @@ DEFAULT_SHOW_FORCE_PLOT = True
 DEFAULT_SHOW_ADC_PLOT = True
 DEFAULT_SHOW_TORQUE_PLOT = True
 DEFAULT_SHOW_DIAG_PLOT = True
+DEFAULT_SHOW_FORCE_LOCATION_PLOT = True
+
+# 2x2 dashboard slot assignments. Each slot selects a plot key.
+PLOT_SLOT_KEYS = ("slot_1", "slot_2", "slot_3", "slot_4")
+DEFAULT_PLOT_SLOT_ASSIGNMENTS = {
+    "slot_1": "force",
+    "slot_2": "adc",
+    "slot_3": "torque",
+    "slot_4": "diag",
+}

@@ -94,6 +94,7 @@ class PhysicsThread(
             "torque_right_j1":   {"model": "ideal"},
             "torque_right_j2":   {"model": "ideal"}
         }
+        self.active_sensor_config = {}
         self.active_sensor_names = []
         self.sys_time = 0.0
         self.lift_zero_offset = 0.0
@@ -166,6 +167,12 @@ class PhysicsThread(
             raw_ideal_force,
             tactile_ideal_force_map,
             sensor_signal_summaries,
+            force_location_est_xy,
+            force_location_ideal_xy,
+            force_location_radius,
+            force_location_geom_radius,
+            force_location_geom_length,
+            force_location_complex_channels,
         ) = self._compute_force_observation(obs)
 
         if self._post_reset_warmup_remaining > 0:
@@ -191,6 +198,12 @@ class PhysicsThread(
             raw_ideal_force,
             tactile_ideal_force_map,
             sensor_signal_summaries,
+            force_location_est_xy,
+            force_location_ideal_xy,
+            force_location_radius,
+            force_location_geom_radius,
+            force_location_geom_length,
+            force_location_complex_channels,
         )
 
     def _build_action_and_offsets(
@@ -327,6 +340,12 @@ class PhysicsThread(
                 raw_ideal_force,
                 tactile_ideal_force_map,
                 sensor_signal_summaries,
+                force_location_est_xy,
+                force_location_ideal_xy,
+                force_location_radius,
+                force_location_geom_radius,
+                force_location_geom_length,
+                force_location_complex_channels,
             ) = self._collect_force_observation_bundle()
             self._publish_controller_measurement(smart_force=smart_force, ideal_force=raw_ideal_force)
 
@@ -355,6 +374,12 @@ class PhysicsThread(
                 tactile_force_map=tactile_force_map,
                 tactile_ideal_force_map=tactile_ideal_force_map,
                 sensor_signal_summaries=sensor_signal_summaries,
+                force_location_est_xy=force_location_est_xy,
+                force_location_ideal_xy=force_location_ideal_xy,
+                force_location_radius=force_location_radius,
+                force_location_geom_radius=force_location_geom_radius,
+                force_location_geom_length=force_location_geom_length,
+                force_location_complex_channels=force_location_complex_channels,
             )
 
             if self._maybe_pause_after_scenario(target=target, smart_force=smart_force, peak_force=peak_force):

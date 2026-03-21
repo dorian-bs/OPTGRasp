@@ -190,6 +190,12 @@ class PhysicsThreadLoopMixin:
         tactile_force_map,
         tactile_ideal_force_map,
         sensor_signal_summaries,
+        force_location_est_xy,
+        force_location_ideal_xy,
+        force_location_radius,
+        force_location_geom_radius,
+        force_location_geom_length,
+        force_location_complex_channels,
     ):
         """Append runtime traces and publish a UI-consumable debug snapshot.
 
@@ -229,6 +235,15 @@ class PhysicsThreadLoopMixin:
             self.state.plot_data["force_raw_aggregate"].append(float(raw_smart_force))
             self.state.plot_data["force_raw_peak"].append(float(raw_peak_force))
             self.state.plot_data["force_ideal"].append(float(raw_ideal_force))
+
+            est_x = float(force_location_est_xy[0]) if isinstance(force_location_est_xy, (tuple, list)) and len(force_location_est_xy) >= 2 else float("nan")
+            est_y = float(force_location_est_xy[1]) if isinstance(force_location_est_xy, (tuple, list)) and len(force_location_est_xy) >= 2 else float("nan")
+            ideal_x = float(force_location_ideal_xy[0]) if isinstance(force_location_ideal_xy, (tuple, list)) and len(force_location_ideal_xy) >= 2 else float("nan")
+            ideal_y = float(force_location_ideal_xy[1]) if isinstance(force_location_ideal_xy, (tuple, list)) and len(force_location_ideal_xy) >= 2 else float("nan")
+            self.state.plot_data["force_loc_est_x"].append(est_x)
+            self.state.plot_data["force_loc_est_y"].append(est_y)
+            self.state.plot_data["force_loc_ideal_x"].append(ideal_x)
+            self.state.plot_data["force_loc_ideal_y"].append(ideal_y)
 
             for channel in self.state.tactile_channels:
                 val = self._obs_scalar(obs, channel)
@@ -322,6 +337,13 @@ class PhysicsThreadLoopMixin:
                 "tactile_adc_map": {k: float(v) for k, v in sorted((tactile_adc_map or {}).items())},
                 "tactile_force_map": {k: float(v) for k, v in sorted((tactile_force_map or {}).items())},
                 "tactile_ideal_force_map": {k: float(v) for k, v in sorted((tactile_ideal_force_map or {}).items())},
+                "force_location_est_xy": [est_x, est_y],
+                "force_location_ideal_xy": [ideal_x, ideal_y],
+                "force_location_radius": float(max(0.0, force_location_radius)),
+                "force_location_geom_radius": float(max(0.0, force_location_geom_radius)),
+                "force_location_geom_length": float(max(0.0, force_location_geom_length)),
+                "force_location_complex_channels": int(max(0, force_location_complex_channels)),
+                "force_location_has_estimate": bool(np.isfinite(est_x) and np.isfinite(est_y)),
                 "sensor_signal_summaries": {
                     str(k): {
                         "dim": int(v.get("dim", 0)),

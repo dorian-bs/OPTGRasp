@@ -232,7 +232,12 @@ class SurrogateSensor(BaseSensor):
     def _coerce_xy(context: Mapping[str, Any] | None) -> tuple[float, float]:
         if not isinstance(context, Mapping):
             return 0.0, 0.0
-        raw = context.get("contact_xy", [0.0, 0.0])
+
+        # Prefer fingertip-surface coordinates when provided (arc-length, axial).
+        # Keep backward compatibility with legacy local planar contact_xy.
+        raw = context.get("contact_surface_xy", None)
+        if raw is None:
+            raw = context.get("contact_xy", [0.0, 0.0])
         arr = np.asarray(raw, dtype=np.float64).reshape(-1)
         x = float(arr[0]) if arr.size > 0 else 0.0
         y = float(arr[1]) if arr.size > 1 else 0.0

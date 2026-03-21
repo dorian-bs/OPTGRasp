@@ -91,6 +91,63 @@ class TestSensorPhysicsModels(unittest.TestCase):
         signal = sensor.signal_vector()
         self.assertGreater(signal.size, 0)
 
+    def test_surrogate_prefers_surface_projection_xy(self):
+        sensor = SurrogateSensor(output_dim=8, artifact_path=None)
+        captured = {}
+
+        def _capture_forward(features):
+            captured["features"] = np.asarray(features, dtype=np.float64).copy()
+            return np.zeros((sensor.output_dim,), dtype=np.float64)
+
+        sensor._forward_signal = _capture_forward
+        _ = sensor.read(
+            1.0,
+            context={
+                "contact_xy": [0.009, 0.010],
+                "contact_surface_xy": [0.001, -0.002],
+                "compression_depth_m": 0.0015,
+            },
+        )
+        features = np.asarray(captured.get("features"), dtype=np.float64).reshape(3)
+        self.assertAlmostEqual(
+            float(features[0]),
+            0.001 / sensor.input_scale_xy_m,
+            places=9,
+        )
+        self.assertAlmostEqual(
+            float(features[1]),
+            -0.002 / sensor.input_scale_xy_m,
+            places=9,
+        )
+
+    def test_surrogate_xy_falls_back_to_legacy_contact_xy(self):
+        sensor = SurrogateSensor(output_dim=8, artifact_path=None)
+        captured = {}
+
+        def _capture_forward(features):
+            captured["features"] = np.asarray(features, dtype=np.float64).copy()
+            return np.zeros((sensor.output_dim,), dtype=np.float64)
+
+        sensor._forward_signal = _capture_forward
+        _ = sensor.read(
+            1.0,
+            context={
+                "contact_xy": [0.003, -0.004],
+                "compression_depth_m": 0.0015,
+            },
+        )
+        features = np.asarray(captured.get("features"), dtype=np.float64).reshape(3)
+        self.assertAlmostEqual(
+            float(features[0]),
+            0.003 / sensor.input_scale_xy_m,
+            places=9,
+        )
+        self.assertAlmostEqual(
+            float(features[1]),
+            -0.004 / sensor.input_scale_xy_m,
+            places=9,
+        )
+
     def test_surrogate_artifact_relative_path_is_resolved_from_repo_root(self):
         with tempfile.TemporaryDirectory() as tmp:
             repo_root = Path(tmp)

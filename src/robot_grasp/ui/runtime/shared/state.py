@@ -131,7 +131,9 @@ class SharedState:
         self.show_adc_plot = ui_defaults.DEFAULT_SHOW_ADC_PLOT
         self.show_torque_plot = ui_defaults.DEFAULT_SHOW_TORQUE_PLOT
         self.show_diag_plot = ui_defaults.DEFAULT_SHOW_DIAG_PLOT
+        self.show_force_location_plot = ui_defaults.DEFAULT_SHOW_FORCE_LOCATION_PLOT
         self.plot_curve_visibility = {}
+        self.plot_slot_assignments = dict(ui_defaults.DEFAULT_PLOT_SLOT_ASSIGNMENTS)
 
         # Live Plot Buffers
         self.plot_data = {
@@ -139,6 +141,7 @@ class SharedState:
             for k in [
                 "time", "target_force", "meas_force",
                 "force_filtered", "force_raw_aggregate", "force_raw_peak", "force_ideal",
+                "force_loc_est_x", "force_loc_est_y", "force_loc_ideal_x", "force_loc_ideal_y",
                 "ctrl_error", "ctrl_total", "ctrl_p", "ctrl_i", "ctrl_d"
             ]
         }
@@ -349,6 +352,16 @@ class SharedState:
             with self.lock:
                 self.plot_curve_visibility = parsed
 
+        loaded_slots = data.get("plot_slot_assignments", None)
+        if isinstance(loaded_slots, dict):
+            merged = dict(ui_defaults.DEFAULT_PLOT_SLOT_ASSIGNMENTS)
+            for slot_key in ui_defaults.PLOT_SLOT_KEYS:
+                value = loaded_slots.get(slot_key, merged.get(slot_key))
+                if isinstance(value, str) and value:
+                    merged[slot_key] = str(value)
+            with self.lock:
+                self.plot_slot_assignments = merged
+
     def save_plot_preferences(self):
         """Persist UI plot preferences so they survive restarts."""
         with self.lock:
@@ -358,6 +371,11 @@ class SharedState:
                     str(key): bool(value)
                     for key, value in dict(getattr(self, "plot_curve_visibility", {}) or {}).items()
                     if isinstance(key, str)
+                },
+                "plot_slot_assignments": {
+                    str(slot): str(plot_key)
+                    for slot, plot_key in dict(getattr(self, "plot_slot_assignments", {}) or {}).items()
+                    if isinstance(slot, str)
                 },
             }
         return self._write_json(self._plot_preferences_path(), payload)
@@ -542,10 +560,16 @@ class SharedState:
                 "show_adc_plot": self.show_adc_plot,
                 "show_torque_plot": self.show_torque_plot,
                 "show_diag_plot": self.show_diag_plot,
+                "show_force_location_plot": bool(getattr(self, "show_force_location_plot", ui_defaults.DEFAULT_SHOW_FORCE_LOCATION_PLOT)),
                 "plot_curve_visibility": {
                     str(key): bool(value)
                     for key, value in dict(getattr(self, "plot_curve_visibility", {}) or {}).items()
                     if isinstance(key, str)
+                },
+                "plot_slot_assignments": {
+                    str(slot): str(plot_key)
+                    for slot, plot_key in dict(getattr(self, "plot_slot_assignments", {}) or {}).items()
+                    if isinstance(slot, str)
                 },
                 "scenario_id": self.scenario_id,
                 "gravity_scale": self.gravity_scale,
@@ -662,6 +686,7 @@ class SharedState:
             self.show_adc_plot = data.get("show_adc_plot", ui_defaults.DEFAULT_SHOW_ADC_PLOT)
             self.show_torque_plot = data.get("show_torque_plot", ui_defaults.DEFAULT_SHOW_TORQUE_PLOT)
             self.show_diag_plot = data.get("show_diag_plot", ui_defaults.DEFAULT_SHOW_DIAG_PLOT)
+            self.show_force_location_plot = bool(data.get("show_force_location_plot", ui_defaults.DEFAULT_SHOW_FORCE_LOCATION_PLOT))
             loaded_curve_visibility = data.get("plot_curve_visibility", None)
             if isinstance(loaded_curve_visibility, dict):
                 parsed_curve_visibility = {}
@@ -670,6 +695,14 @@ class SharedState:
                         continue
                     parsed_curve_visibility[str(key)] = bool(value)
                 self.plot_curve_visibility = parsed_curve_visibility
+            loaded_slot_assignments = data.get("plot_slot_assignments", None)
+            if isinstance(loaded_slot_assignments, dict):
+                merged = dict(ui_defaults.DEFAULT_PLOT_SLOT_ASSIGNMENTS)
+                for slot_key in ui_defaults.PLOT_SLOT_KEYS:
+                    value = loaded_slot_assignments.get(slot_key, merged.get(slot_key))
+                    if isinstance(value, str) and value:
+                        merged[slot_key] = str(value)
+                self.plot_slot_assignments = merged
             self.scenario_id = data.get("scenario_id", ui_defaults.DEFAULT_SCENARIO_ID)
             self.gravity_scale = data.get("gravity_scale", ui_defaults.DEFAULT_GRAVITY_SCALE)
             self.plot_auto_pad_ratio = data.get("plot_auto_pad_ratio", ui_defaults.DEFAULT_PLOT_AUTO_PAD_RATIO)
