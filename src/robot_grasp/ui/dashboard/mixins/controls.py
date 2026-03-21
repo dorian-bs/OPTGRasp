@@ -1,5 +1,6 @@
 import logging
 from pathlib import Path
+import re
 
 import dearpygui.dearpygui as dpg
 import numpy as np
@@ -20,6 +21,28 @@ import robot_grasp.ui.runtime.shared.defaults as ui_defaults
 
 
 class UIControlsMixin:
+    _SENSOR_MODALITY_TOKEN_MAP = (
+        ("tactile", ("tactile", "touch", "taxel")),
+        ("torque", ("torque", "effort")),
+        ("encoder", ("encoder", "enc", "position")),
+        ("force", ("force", "load")),
+    )
+    _SENSOR_GROUP_DESCRIPTOR_TOKENS = (
+        "array",
+        "tip",
+        "pad",
+        "joint",
+        "wrist",
+        "palm",
+        "finger",
+        "gripper",
+        "dist",
+        "prox",
+    )
+    _SENSOR_SIDE_TOKENS = {
+        "left", "right", "l", "r", "front", "rear", "inner", "outer", "top", "bottom",
+    }
+
     @staticmethod
     def _clamp_float(value, lo, hi, fallback):
         try:
@@ -100,6 +123,9 @@ class UIControlsMixin:
             self._sync_plot_legend_visibility()
         elif field == "sensor_sync_all_tips":
             self.state.save_sensor_preferences()
+            with self.state.lock:
+                xml_rel = str(getattr(self.state, "xml_file", "") or "")
+            self._sync_sensor_config_controls(xml_rel_path=xml_rel, reset_values=False)
 
         if field in {"control_mode", "controller_type", "force_command_mode"}:
             self._sync_controller_ui_visibility()
@@ -313,6 +339,73 @@ class UIControlsMixin:
         has_tactile = ("tactile" in lname) or ("touch" in lname)
         return bool(has_tip and has_tactile)
 
+    @classmethod
+    def _sensor_sync_group_signature(cls, sensor_name):
+        tokens = [
+            tok
+            for tok in re.split(r"[^a-z0-9]+", str(sensor_name or "").lower())
+            if tok
+        ]
+        if not tokens:
+            return "generic:default"
+
+        modality = "generic"
+        token_set = set(tokens)
+        for candidate_modality, candidate_tokens in cls._SENSOR_MODALITY_TOKEN_MAP:
+            if any(tok in token_set for tok in candidate_tokens):
+                modality = candidate_modality
+                break
+
+        descriptors = [tok for tok in cls._SENSOR_GROUP_DESCRIPTOR_TOKENS if tok in token_set]
+        if not descriptors:
+            filtered = []
+            for tok in tokens:
+                if tok in cls._SENSOR_SIDE_TOKENS:
+                    continue
+                if tok.isdigit():
+                    continue
+                filtered.append(tok)
+            descriptors = filtered[:2] if filtered else ["default"]
+
+        return f"{modality}:{'_'.join(descriptors)}"
+
+    @classmethod
+    def _sensor_sync_group_map(cls, sensor_names):
+        groups = {}
+        for sensor_name in list(sensor_names or []):
+            key = cls._sensor_sync_group_signature(sensor_name)
+            groups.setdefault(key, []).append(str(sensor_name))
+        return groups
+
+    @classmethod
+    def _sensor_sync_representatives(cls, sensor_names):
+        groups = cls._sensor_sync_group_map(sensor_names)
+        return [members[0] for members in groups.values() if members]
+
+    @classmethod
+    def _synced_sensor_peers_for_source(cls, src_sensor, candidate_names):
+        src = str(src_sensor or "").strip()
+        if not src:
+            return []
+        groups = cls._sensor_sync_group_map(candidate_names)
+        src_key = cls._sensor_sync_group_signature(src)
+        peers = list(groups.get(src_key, []))
+        if src not in peers:
+            peers.append(src)
+        # Keep deterministic ordering for stable persistence and tests.
+        return sorted(set(peers))
+
+    @classmethod
+    def _sensor_row_label(cls, sensor_name, *, sync_all, group_map):
+        label = str(sensor_name or "")
+        if not sync_all:
+            return label
+        key = cls._sensor_sync_group_signature(sensor_name)
+        members = list(group_map.get(key, []))
+        if len(members) <= 1:
+            return label
+        return f"{label} ({len(members)} synced)"
+
     @staticmethod
     def _sensor_model_family(model_name):
         stem = Path(str(model_name or "").strip()).stem
@@ -426,7 +519,10 @@ class UIControlsMixin:
                 tip_names.append(src_sensor)
                 tip_names = sorted(tip_names)
 
-            target_names = tip_names if sync_all else [src_sensor]
+            if sync_all:
+                target_names = self._synced_sensor_peers_for_source(src_sensor, tip_names)
+            else:
+                target_names = [src_sensor]
 
             for target_sensor in target_names:
                 prev = dict(overrides.get(target_sensor, {}) or {})
@@ -623,7 +719,12 @@ class UIControlsMixin:
 
         sensor_names = self._normalize_sensor_overrides_for_xml(xml_rel_path, reset_values=reset_values)
         sensor_names = [s for s in sensor_names if self._is_tactile_tip_sensor_name(s)]
-        active_names = set(sensor_names)
+        with self.state.lock:
+            sync_all = bool(getattr(self.state, "sensor_sync_all_tips", ui_defaults.DEFAULT_SENSOR_SYNC_ALL_TIPS))
+
+        sensor_group_map = self._sensor_sync_group_map(sensor_names)
+        visible_sensor_names = self._sensor_sync_representatives(sensor_names) if sync_all else list(sensor_names)
+        active_names = set(visible_sensor_names)
 
         for sensor_name in list(self.sensor_row_tags.keys()):
             if sensor_name in active_names:
@@ -645,7 +746,7 @@ class UIControlsMixin:
 
         family_items = self._sensor_family_items()
         tip_body_items = self._sensor_tip_body_items()
-        for sensor_name in sensor_names:
+        for sensor_name in visible_sensor_names:
             cfg = dict(overrides.get(sensor_name, {}) or {})
             rec_cfg = dict(recommended.get(sensor_name, {}) or {})
             model_name = str(cfg.get("model", rec_cfg.get("model", self._default_model_for_sensor_name(sensor_name))) or "ideal")
@@ -674,6 +775,7 @@ class UIControlsMixin:
             combo_tag = self.sensor_model_combo_tags.get(sensor_name)
             tip_profile_tag = self.sensor_tip_profile_combo_tags.get(sensor_name)
             tip_body_tag = self.sensor_tip_body_combo_tags.get(sensor_name)
+            row_label = self._sensor_row_label(sensor_name, sync_all=sync_all, group_map=sensor_group_map)
 
             if row_tag is None or not dpg.does_item_exist(row_tag):
                 row_tag = f"ui_sensor_row_{self._safe_tag(sensor_name)}"
@@ -686,7 +788,7 @@ class UIControlsMixin:
                 self.sensor_tip_body_combo_tags[sensor_name] = tip_body_tag
 
                 with dpg.tree_node(
-                    label=sensor_name,
+                    label=row_label,
                     parent=self.sensor_control_group_tag,
                     tag=row_tag,
                     default_open=False,
@@ -719,7 +821,7 @@ class UIControlsMixin:
                         tag=tip_body_tag,
                     )
             else:
-                dpg.configure_item(row_tag, label=sensor_name)
+                dpg.configure_item(row_tag, label=row_label)
                 if combo_tag and dpg.does_item_exist(combo_tag):
                     dpg.configure_item(combo_tag, items=family_combo_items)
                     dpg.set_value(combo_tag, display_family_name)
@@ -730,7 +832,7 @@ class UIControlsMixin:
                     dpg.configure_item(tip_body_tag, items=tip_body_items)
                     dpg.set_value(tip_body_tag, tip_body_value)
 
-        has_sensors = bool(sensor_names)
+        has_sensors = bool(visible_sensor_names)
         self._set_ui_visibility_if_exists(self.sensor_empty_text_tag, not has_sensors)
         self._sync_sensor_measurement_axis_labels()
 

@@ -35,6 +35,26 @@ class _DummyControls(UIControlsMixin):
 
 
 class TestUISensorOverrideUpdates(unittest.TestCase):
+    def test_sync_toggle_refreshes_sensor_controls_immediately(self):
+        ui = _DummyControls(_DummyState())
+
+        ui._apply_var_side_effects("sensor_sync_all_tips", True)
+
+        self.assertEqual(ui.state.save_sensor_preferences_calls, 1)
+        self.assertEqual(ui.sync_calls, 1)
+        self.assertEqual(ui.reset_calls, 0)
+
+    def test_sync_group_helpers_return_one_representative_per_type(self):
+        sensor_names = [
+            "tactile_left_tip",
+            "tactile_right_tip",
+            "tactile_palm_tip",
+        ]
+
+        reps = _DummyControls._sensor_sync_representatives(sensor_names)
+
+        self.assertEqual(reps, ["tactile_left_tip", "tactile_palm_tip"])
+
     def test_same_family_selection_skips_persistence_and_reset(self):
         ui = _DummyControls(_DummyState())
 
@@ -104,6 +124,20 @@ class TestUISensorOverrideUpdates(unittest.TestCase):
         self.assertEqual(str(ui.state.sensor_model_overrides["tactile_right_tip"].get("tip_body")), "basic_soft")
         self.assertEqual(str(ui.state.sensor_model_overrides["tactile_left_tip"].get("tip_contact_profile")), "force_tracking")
         self.assertEqual(str(ui.state.sensor_model_overrides["tactile_right_tip"].get("tip_contact_profile")), "force_tracking")
+
+    def test_sync_updates_only_within_same_sensor_type_group(self):
+        ui = _DummyControls(_DummyState())
+        ui.state.sensor_model_overrides["tactile_palm_tip"] = {
+            "model": "P1",
+            "channel": 0,
+            "tip_material_profile": "force_tracking",
+        }
+
+        ui._set_sensor_model_override(None, "A2", "tactile_left_tip")
+
+        self.assertEqual(str(ui.state.sensor_model_overrides["tactile_left_tip"].get("model")), "A2")
+        self.assertEqual(str(ui.state.sensor_model_overrides["tactile_right_tip"].get("model")), "A2")
+        self.assertEqual(str(ui.state.sensor_model_overrides["tactile_palm_tip"].get("model")), "P1")
 
 
 if __name__ == "__main__":
