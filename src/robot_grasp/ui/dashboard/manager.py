@@ -127,6 +127,7 @@ class UIManager(
         self.optimization_input_alpha_max = float(ui_defaults.DEFAULT_OPTIMIZATION_INPUT_ALPHA_MAX)
         self.optimization_run_headless = False
         self.optimization_runtime_speed_scale = float(ui_defaults.DEFAULT_OPTIMIZATION_RUNTIME_SPEED_SCALE)
+        self.optimization_use_noisy_measurement = bool(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_USE_NOISY_MEASUREMENT", True))
         self.optimization_current_run_params = {}
         self.optimization_result_name = ""
         self.optimization_selected_saved_result = ""
@@ -160,6 +161,7 @@ class UIManager(
             "optimization_coevolve_controller",
             "optimization_use_current_values_for_fixed",
             "optimization_run_headless",
+            "optimization_use_noisy_measurement",
         ]
         int_attrs = [
             "optimization_pop_size",

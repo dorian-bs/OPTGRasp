@@ -1439,6 +1439,7 @@ class UIControlsMixin:
                 "ui_opt_poisson_max": float(getattr(self, "optimization_poisson_max", ui_defaults.OPT_POISSON_MAX)),
                 "ui_opt_result_name": str(getattr(self, "optimization_result_name", "") or ""),
                 "ui_opt_run_headless": bool(getattr(self, "optimization_run_headless", False)),
+                "ui_opt_use_noisy_measurement": bool(getattr(self, "optimization_use_noisy_measurement", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_USE_NOISY_MEASUREMENT", True))),
                 "ui_opt_speed_scale": float(getattr(self, "optimization_runtime_speed_scale", ui_defaults.DEFAULT_OPTIMIZATION_RUNTIME_SPEED_SCALE)),
                 "ui_opt_current_run_params_basic": str(self._optimization_current_run_params_basic_text()) if hasattr(self, "_optimization_current_run_params_basic_text") else "run parameters will appear after Start",
                 "ui_opt_current_run_params_advanced": str(self._optimization_current_run_params_text()) if hasattr(self, "_optimization_current_run_params_text") else "run parameters will appear after Start",

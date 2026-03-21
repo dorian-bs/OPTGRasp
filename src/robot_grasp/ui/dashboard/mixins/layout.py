@@ -963,6 +963,13 @@ class UILayoutMixin:
                                         tag="ui_opt_run_headless",
                                     )
                                     dpg.add_checkbox(
+                                        label="Use Noisy Measurement For Fitness",
+                                        default_value=bool(getattr(self, "optimization_use_noisy_measurement", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_USE_NOISY_MEASUREMENT", True))),
+                                        callback=self._set_optimization_param,
+                                        user_data="optimization_use_noisy_measurement",
+                                        tag="ui_opt_use_noisy_measurement",
+                                    )
+                                    dpg.add_checkbox(
                                         label="Enable Material Coevolution",
                                         default_value=bool(getattr(self, "optimization_coevolve_material", True)),
                                         callback=self._set_optimization_param,

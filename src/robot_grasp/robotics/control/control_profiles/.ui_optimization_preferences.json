@@ -51,6 +51,7 @@
     "optimization_input_alpha_max": 0.800000011920929,
     "optimization_result_name": "",
     "optimization_run_headless": false,
-    "optimization_runtime_speed_scale": 1.0
+    "optimization_runtime_speed_scale": 1.0,
+    "optimization_use_noisy_measurement": false
   }
 }

@@ -160,6 +160,7 @@ class UIOptimizationMixin:
             "optimization_result_name": str(getattr(self, "optimization_result_name", "") or ""),
             "optimization_run_headless": bool(getattr(self, "optimization_run_headless", False)),
             "optimization_runtime_speed_scale": float(getattr(self, "optimization_runtime_speed_scale", ui_defaults.DEFAULT_OPTIMIZATION_RUNTIME_SPEED_SCALE)),
+            "optimization_use_noisy_measurement": bool(getattr(self, "optimization_use_noisy_measurement", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_USE_NOISY_MEASUREMENT", True))),
         }
 
     def _optimization_current_run_params_text(self):
@@ -187,6 +188,7 @@ class UIOptimizationMixin:
             f"Population / Generations: {int(params.get('optimization_pop_size', ui_defaults.DEFAULT_OPTIMIZATION_POPULATION_SIZE))} / {int(params.get('optimization_generations', ui_defaults.DEFAULT_OPTIMIZATION_GENERATIONS))}",
             f"Eval Duration (sim s): {float(params.get('optimization_eval_duration_s', ui_defaults.DEFAULT_OPTIMIZATION_EVAL_DURATION_S)):.2f}",
             f"Speed Scale: x{float(params.get('optimization_runtime_speed_scale', ui_defaults.DEFAULT_OPTIMIZATION_RUNTIME_SPEED_SCALE)):.2f}",
+            f"Fitness Measurement: {'noisy' if bool(params.get('optimization_use_noisy_measurement', getattr(ui_defaults, 'DEFAULT_OPTIMIZATION_USE_NOISY_MEASUREMENT', True))) else 'ideal'}",
             f"Selected Tips: {selected_tips if str(selected_tips).strip() else 'auto (all tips)'}",
             f"Sensor Families: {sensor_families if str(sensor_families).strip() else 'default'}",
             f"Scenarios: {scenarios if str(scenarios).strip() else 'active scenario'}",
@@ -266,7 +268,7 @@ class UIOptimizationMixin:
             self._save_optimization_preferences()
             return
 
-        if field in {"optimization_link_selected_tips", "optimization_coevolve_material", "optimization_coevolve_controller", "optimization_use_current_values_for_fixed", "optimization_run_headless"}:
+        if field in {"optimization_link_selected_tips", "optimization_coevolve_material", "optimization_coevolve_controller", "optimization_use_current_values_for_fixed", "optimization_run_headless", "optimization_use_noisy_measurement"}:
             if field == "optimization_coevolve_material":
                 self.optimization_coevolve_material = bool(app_data)
             elif field == "optimization_link_selected_tips":
@@ -277,6 +279,8 @@ class UIOptimizationMixin:
                 self.optimization_use_current_values_for_fixed = bool(app_data)
             elif field == "optimization_run_headless":
                 self.optimization_run_headless = bool(app_data)
+            elif field == "optimization_use_noisy_measurement":
+                self.optimization_use_noisy_measurement = bool(app_data)
             if field in {"optimization_coevolve_material", "optimization_coevolve_controller"}:
                 self._sync_optimization_section_visibility()
             self._save_optimization_preferences()
@@ -829,6 +833,14 @@ class UIOptimizationMixin:
     def _evaluate_candidate(self, candidate, baseline_overrides):
         self._apply_candidate_to_runtime(candidate, baseline_overrides, use_ui_reset=False)
 
+        use_noisy_measurement = bool(
+            getattr(
+                self,
+                "optimization_use_noisy_measurement",
+                getattr(ui_defaults, "DEFAULT_OPTIMIZATION_USE_NOISY_MEASUREMENT", True),
+            )
+        )
+
         speed_scale = float(np.clip(
             float(getattr(self, "optimization_runtime_speed_scale", ui_defaults.DEFAULT_OPTIMIZATION_RUNTIME_SPEED_SCALE)),
             ui_defaults.OPTIMIZATION_RUNTIME_SPEED_SCALE_MIN,
@@ -859,8 +871,12 @@ class UIOptimizationMixin:
                 break
 
             target = float(dbg.get("target_force", 0.0) or 0.0)
-            measured = float(dbg.get("smart_force", 0.0) or 0.0)
-            peak = float(dbg.get("raw_force_peak", 0.0) or 0.0)
+            if use_noisy_measurement:
+                measured = float(dbg.get("smart_force", 0.0) or 0.0)
+                peak = float(dbg.get("raw_force_peak", 0.0) or 0.0)
+            else:
+                measured = float(dbg.get("ideal_force", 0.0) or 0.0)
+                peak = abs(float(measured))
 
             if sim_elapsed >= warmup_duration:
                 force_errors.append(abs(target - measured))
@@ -1267,6 +1283,7 @@ class UIOptimizationMixin:
                     "target_force": float(getattr(self, "optimization_target_force", ui_defaults.DEFAULT_OPTIMIZATION_TARGET_FORCE)),
                     "mutation_std_ratio": float(getattr(self, "optimization_mutation_std_ratio", ui_defaults.DEFAULT_OPTIMIZATION_MUTATION_STD_RATIO)),
                     "elite_count": elite_count,
+                    "use_noisy_measurement": bool(getattr(self, "optimization_use_noisy_measurement", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_USE_NOISY_MEASUREMENT", True))),
                     "ranges": {
                         "young": [float(young_range[0]), float(young_range[1])],
                         "damping": [float(damping_range[0]), float(damping_range[1])],
@@ -1447,6 +1464,7 @@ class UIOptimizationMixin:
         self.optimization_result_name = ""
         self.optimization_run_headless = False
         self.optimization_runtime_speed_scale = float(ui_defaults.DEFAULT_OPTIMIZATION_RUNTIME_SPEED_SCALE)
+        self.optimization_use_noisy_measurement = bool(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_USE_NOISY_MEASUREMENT", True))
         self.optimization_current_run_params = {}
 
         self._save_optimization_preferences()
@@ -1506,6 +1524,7 @@ class UIOptimizationMixin:
             "optimization_result_name": str(getattr(self, "optimization_result_name", "") or ""),
             "optimization_run_headless": bool(getattr(self, "optimization_run_headless", False)),
             "optimization_runtime_speed_scale": float(getattr(self, "optimization_runtime_speed_scale", ui_defaults.DEFAULT_OPTIMIZATION_RUNTIME_SPEED_SCALE)),
+            "optimization_use_noisy_measurement": bool(getattr(self, "optimization_use_noisy_measurement", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_USE_NOISY_MEASUREMENT", True))),
         }
         with self.state.lock:
             payload["active_profile"] = str(getattr(self.state, "active_profile", ui_defaults.DEFAULT_CONTROLLER_CONFIG_FILENAME) or ui_defaults.DEFAULT_CONTROLLER_CONFIG_FILENAME)

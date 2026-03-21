@@ -11,6 +11,38 @@ import robot_grasp.ui.runtime.shared.defaults as ui_defaults
 
 
 class PhysicsThreadSensorMixin:
+    def _channel_uses_surrogate_family(self, channel):
+        channel_key = str(channel or "")
+        if not channel_key:
+            return False
+        cfg = dict(getattr(self, "active_sensor_config", {}) or {}).get(channel_key, {})
+        family = sensor_defaults.infer_sensor_family(str(dict(cfg or {}).get("model", "ideal") or "ideal"))
+        return family in set(sensor_defaults.SURROGATE_SENSOR_FAMILIES)
+
+    @staticmethod
+    def _surrogate_force_from_noisy_reading(clean_reading, noisy_reading, ideal_force):
+        """Approximate force from noisy scalar when no explicit inverse exists.
+
+        Some surrogate models expose a forward map (force -> signal scalar) but keep
+        infer_force reading-invariant. In that case, use a local ratio around the
+        current clean reading so aggregate/peak curves remain measurement-driven.
+        """
+        try:
+            clean = float(clean_reading)
+            noisy = float(noisy_reading)
+            ideal = float(ideal_force)
+        except (TypeError, ValueError):
+            return None
+
+        # If clean reading is close to zero, scaling is ill-conditioned.
+        if abs(clean) <= 1e-9:
+            return float(ideal)
+
+        ratio = float(noisy / clean)
+        # Keep ratio bounded to avoid rare impulse outliers dominating control.
+        ratio = float(np.clip(ratio, -3.0, 3.0))
+        return float(ideal * ratio)
+
     def _sensor_noise_component_config(self):
         with self.state.lock:
             out = {}
@@ -353,8 +385,18 @@ class PhysicsThreadSensorMixin:
                 continue
             noisy_scalar = float(self._apply_sensor_measurement_noise(channel, scalar))
             tactile_adc[channel] = noisy_scalar
-            tactile_force[channel] = self._tactile_force_from_adc(channel, noisy_scalar)
             ideal_force = self._ideal_tactile_force(channel, obs=obs)
+            inferred_force = self._tactile_force_from_adc(channel, noisy_scalar)
+            if self._channel_uses_surrogate_family(channel) and (ideal_force is not None):
+                # Surrogate inverse can be reading-invariant; use noisy reading ratio proxy.
+                surrogate_force = self._surrogate_force_from_noisy_reading(
+                    clean_reading=scalar,
+                    noisy_reading=noisy_scalar,
+                    ideal_force=ideal_force,
+                )
+                tactile_force[channel] = float(inferred_force if surrogate_force is None else surrogate_force)
+            else:
+                tactile_force[channel] = float(inferred_force)
             if ideal_force is not None:
                 tactile_ideal_force[channel] = float(ideal_force)
 
