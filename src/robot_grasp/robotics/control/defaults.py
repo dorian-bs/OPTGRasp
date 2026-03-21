@@ -11,9 +11,9 @@ CONTROLLER_TYPES = {"PID", "MPC"}
 DEFAULT_CONTROL_MODE = "Force"
 DEFAULT_FORCE_COMMAND_MODE = "Closed-loop"
 CONTROL_MODE_ITEMS = ("Force", "Position")
-FORCE_COMMAND_MODE_ITEMS = ("Closed-loop", "Open-loop")
+FORCE_COMMAND_MODE_ITEMS = ("Closed-loop",)
 CONTROL_MODES = {"Force", "Position"}
-FORCE_COMMAND_MODES = {"Closed-loop", "Open-loop"}
+FORCE_COMMAND_MODES = {"Closed-loop"}
 
 # Main commands
 DEFAULT_TARGET_FORCE = 0.0

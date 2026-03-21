@@ -1385,6 +1385,8 @@ class UIControlsMixin:
                 "ui_opt_target_force": float(getattr(self, "optimization_target_force", ui_defaults.DEFAULT_OPTIMIZATION_TARGET_FORCE)),
                 "ui_opt_elites": int(getattr(self, "optimization_elite_count", ui_defaults.DEFAULT_OPTIMIZATION_ELITE_COUNT)),
                 "ui_opt_mutation": float(getattr(self, "optimization_mutation_std_ratio", ui_defaults.DEFAULT_OPTIMIZATION_MUTATION_STD_RATIO)),
+                "ui_opt_link_selected_tips": bool(getattr(self, "optimization_link_selected_tips", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_LINK_SELECTED_TIPS", True))),
+                "ui_opt_fixed_sensor_family": str(getattr(self, "optimization_fixed_sensor_family", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FIXED_SENSOR_FAMILY", "auto")) or "auto"),
                 "ui_opt_young_min": float(getattr(self, "optimization_young_min", ui_defaults.OPT_YOUNG_MIN)),
                 "ui_opt_young_max": float(getattr(self, "optimization_young_max", ui_defaults.OPT_YOUNG_MAX)),
                 "ui_opt_damping_min": float(getattr(self, "optimization_damping_min", ui_defaults.OPT_DAMPING_MIN)),
@@ -1395,12 +1397,16 @@ class UIControlsMixin:
                 "ui_opt_run_headless": bool(getattr(self, "optimization_run_headless", False)),
                 "ui_opt_speed_scale": float(getattr(self, "optimization_runtime_speed_scale", ui_defaults.DEFAULT_OPTIMIZATION_RUNTIME_SPEED_SCALE)),
                 "ui_opt_current_run_params": str(self._optimization_current_run_params_text()) if hasattr(self, "_optimization_current_run_params_text") else "run parameters will appear after Start",
+                "ui_opt_coevolve_material": bool(getattr(self, "optimization_coevolve_material", True)),
+                "ui_opt_material_mode": str(getattr(self, "optimization_material_mode", "continuous") or "continuous"),
+                "ui_opt_material_fixed_family": str(getattr(self, "optimization_material_fixed_family", "ideal") or "ideal"),
+                "ui_opt_material_fixed_young": float(getattr(self, "optimization_material_fixed_young", ui_defaults.OPT_YOUNG_MIN)),
+                "ui_opt_material_fixed_damping": float(getattr(self, "optimization_material_fixed_damping", ui_defaults.OPT_DAMPING_MIN)),
+                "ui_opt_material_fixed_poisson": float(getattr(self, "optimization_material_fixed_poisson", ui_defaults.OPT_POISSON_MIN)),
                 "ui_opt_coevolve_controller": bool(getattr(self, "optimization_coevolve_controller", ui_defaults.DEFAULT_OPTIMIZATION_COEVOLVE_CONTROLLER)),
                 "ui_opt_controller_genes": str(getattr(self, "optimization_controller_genes_text", "") or ""),
                 "ui_opt_use_current_fixed": bool(getattr(self, "optimization_use_current_values_for_fixed", True)),
                 "ui_opt_controller_types": str(getattr(self, "optimization_controller_types_text", ui_defaults.DEFAULT_OPTIMIZATION_CONTROLLER_TYPES)),
-                "ui_opt_control_modes": str(getattr(self, "optimization_control_modes_text", ui_defaults.DEFAULT_OPTIMIZATION_CONTROL_MODES)),
-                "ui_opt_force_command_modes": str(getattr(self, "optimization_force_command_modes_text", ui_defaults.DEFAULT_OPTIMIZATION_FORCE_COMMAND_MODES)),
                 "ui_opt_pid_kp_min": float(getattr(self, "optimization_pid_kp_min", ui_defaults.DEFAULT_PID_KP_MIN)),
                 "ui_opt_pid_kp_max": float(getattr(self, "optimization_pid_kp_max", ui_defaults.DEFAULT_PID_KP_MAX)),
                 "ui_opt_pid_ki_min": float(getattr(self, "optimization_pid_ki_min", ui_defaults.DEFAULT_PID_KI_MIN)),
@@ -1417,22 +1423,10 @@ class UIControlsMixin:
                 "ui_opt_mpc_ld_max": float(getattr(self, "optimization_mpc_ld_max", ui_defaults.MPC_LD_MAX)),
                 "ui_opt_mpc_horizon_min": int(getattr(self, "optimization_mpc_horizon_min", ui_defaults.MPC_HORIZON_MIN)),
                 "ui_opt_mpc_horizon_max": int(getattr(self, "optimization_mpc_horizon_max", ui_defaults.MPC_HORIZON_MAX)),
-                "ui_opt_out_limit_min": float(getattr(self, "optimization_out_limit_min", ui_defaults.DEFAULT_OPTIMIZATION_OUT_LIMIT_MIN)),
-                "ui_opt_out_limit_max": float(getattr(self, "optimization_out_limit_max", ui_defaults.DEFAULT_OPTIMIZATION_OUT_LIMIT_MAX)),
-                "ui_opt_max_vel_min": float(getattr(self, "optimization_max_vel_min", ui_defaults.DEFAULT_OPTIMIZATION_MAX_VEL_MIN)),
-                "ui_opt_max_vel_max": float(getattr(self, "optimization_max_vel_max", ui_defaults.DEFAULT_OPTIMIZATION_MAX_VEL_MAX)),
-                "ui_opt_ctrl_rate_min": float(getattr(self, "optimization_ctrl_rate_min_hz", ui_defaults.CONTROLLER_SAMPLING_RATE_MIN_HZ)),
-                "ui_opt_ctrl_rate_max": float(getattr(self, "optimization_ctrl_rate_max_hz", ui_defaults.CONTROLLER_SAMPLING_RATE_MAX_HZ)),
-                "ui_opt_input_alpha_min": float(getattr(self, "optimization_input_alpha_min", ui_defaults.CONTROLLER_INPUT_FILTER_ALPHA_MIN)),
-                "ui_opt_input_alpha_max": float(getattr(self, "optimization_input_alpha_max", ui_defaults.CONTROLLER_INPUT_FILTER_ALPHA_MAX)),
-                "ui_opt_topology_prox_min": float(getattr(self, "optimization_topology_prox_min", 0.0)),
-                "ui_opt_topology_prox_max": float(getattr(self, "optimization_topology_prox_max", 1.0)),
-                "ui_opt_topology_dist_min": float(getattr(self, "optimization_topology_dist_min", 0.0)),
-                "ui_opt_topology_dist_max": float(getattr(self, "optimization_topology_dist_max", 1.0)),
-                "ui_opt_topology_balance_min": float(getattr(self, "optimization_topology_balance_min", 0.0)),
-                "ui_opt_topology_balance_max": float(getattr(self, "optimization_topology_balance_max", 1.0)),
-                "ui_opt_topology_cross_min": float(getattr(self, "optimization_topology_cross_min", 0.0)),
-                "ui_opt_topology_cross_max": float(getattr(self, "optimization_topology_cross_max", 1.0)),
+                "ui_opt_ctrl_rate_min_hz": float(getattr(self, "optimization_ctrl_rate_min_hz", ui_defaults.DEFAULT_OPTIMIZATION_CTRL_RATE_MIN_HZ)),
+                "ui_opt_ctrl_rate_max_hz": float(getattr(self, "optimization_ctrl_rate_max_hz", ui_defaults.DEFAULT_OPTIMIZATION_CTRL_RATE_MAX_HZ)),
+                "ui_opt_input_alpha_min": float(getattr(self, "optimization_input_alpha_min", ui_defaults.DEFAULT_OPTIMIZATION_INPUT_ALPHA_MIN)),
+                "ui_opt_input_alpha_max": float(getattr(self, "optimization_input_alpha_max", ui_defaults.DEFAULT_OPTIMIZATION_INPUT_ALPHA_MAX)),
             }
             if hasattr(self.state, "mpc_horizon"):
                 updates["ui_mpc_horizon"] = self.state.mpc_horizon
@@ -1463,6 +1457,8 @@ class UIControlsMixin:
             self._sync_optimization_search_space_checkboxes()
         if hasattr(self, "_sync_optimization_controller_gene_checkboxes"):
             self._sync_optimization_controller_gene_checkboxes()
+        if hasattr(self, "_sync_optimization_section_visibility"):
+            self._sync_optimization_section_visibility()
         self._set_ui_value_if_exists("ui_pin_previous_run_mode", bool(getattr(self, "pin_previous_run_mode", False)))
         self._set_ui_visibility_if_exists(self.pin_previous_run_button_tag, bool(getattr(self, "pin_previous_run_mode", False)))
         if dpg.does_item_exist("ui_plot_prev_run_overlay"):

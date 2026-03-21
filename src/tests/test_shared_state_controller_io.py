@@ -72,7 +72,7 @@ class TestSharedStateControllerIO(unittest.TestCase):
 
                 self.assertEqual(state.controller_type, "MPC")
                 self.assertEqual(state.control_mode, "Position")
-                self.assertEqual(state.force_command_mode, "Open-loop")
+                self.assertEqual(state.force_command_mode, "Closed-loop")
                 self.assertAlmostEqual(state.target_force, 2.3)
                 self.assertAlmostEqual(state.position_target, 0.11)
                 self.assertAlmostEqual(state.xml_control_values["cmd_lift"], 0.05)

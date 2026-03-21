@@ -70,11 +70,15 @@ class UIManager(
         self.pin_previous_run_mode = False
         self.pin_previous_run_button_tag = "ui_btn_pin_previous_run"
         self.optimization_sensor_groups_text = ""
+        self.optimization_link_selected_tips = bool(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_LINK_SELECTED_TIPS", True))
+        self.optimization_fixed_sensor_family = str(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FIXED_SENSOR_FAMILY", "auto"))
         self.optimization_sensor_families_text = "ideal, N1"
         self.optimization_scenarios_text = ""
         self.optimization_sensor_group_checkbox_tags = {}
         self.optimization_sensor_family_checkbox_tags = {}
         self.optimization_scenario_checkbox_tags = {}
+        self.optimization_material_preset_checkbox_tags = {}
+        self.optimization_controller_type_checkbox_tags = {}
         self.optimization_controller_gene_checkbox_tags = {}
         self.optimization_controller_gene_run_checkbox_tags = {}
         self.optimization_pop_size = int(ui_defaults.DEFAULT_OPTIMIZATION_POPULATION_SIZE)
@@ -89,12 +93,17 @@ class UIManager(
         self.optimization_damping_max = float(ui_defaults.OPT_DAMPING_MAX)
         self.optimization_poisson_min = float(ui_defaults.OPT_POISSON_MIN)
         self.optimization_poisson_max = float(ui_defaults.OPT_POISSON_MAX)
+        self.optimization_coevolve_material = bool(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_COEVOLVE_MATERIAL", True))
+        self.optimization_material_mode = str(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_MATERIAL_MODE", "continuous"))
+        self.optimization_material_presets_text = str(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_MATERIAL_PRESETS", "balanced, force_tracking, human_touch"))
+        self.optimization_material_fixed_family = "balanced"
+        self.optimization_material_fixed_young = float(ui_defaults.OPT_YOUNG_MIN)
+        self.optimization_material_fixed_damping = float(ui_defaults.OPT_DAMPING_MIN)
+        self.optimization_material_fixed_poisson = float(ui_defaults.OPT_POISSON_MIN)
         self.optimization_coevolve_controller = bool(ui_defaults.DEFAULT_OPTIMIZATION_COEVOLVE_CONTROLLER)
-        self.optimization_controller_genes_text = "controller_type,control_mode,force_command_mode,pid_kp,pid_ki,pid_kd,mpc_q,mpc_r,mpc_lf,mpc_ld,mpc_horizon,out_limit,max_vel,controller_sampling_rate_hz,controller_input_filter_alpha,controller_input_filter_enabled,topology_prox_weight,topology_dist_weight,topology_balance_gain,topology_cross_coupling"
+        self.optimization_controller_genes_text = "controller_type,pid_kp,pid_ki,pid_kd,mpc_q,mpc_r,mpc_lf,mpc_ld,mpc_horizon,controller_sampling_rate_hz,controller_input_filter_alpha"
         self.optimization_use_current_values_for_fixed = True
         self.optimization_controller_types_text = str(ui_defaults.DEFAULT_OPTIMIZATION_CONTROLLER_TYPES)
-        self.optimization_control_modes_text = str(ui_defaults.DEFAULT_OPTIMIZATION_CONTROL_MODES)
-        self.optimization_force_command_modes_text = str(ui_defaults.DEFAULT_OPTIMIZATION_FORCE_COMMAND_MODES)
         self.optimization_pid_kp_min = float(ui_defaults.DEFAULT_OPTIMIZATION_PID_KP_MIN)
         self.optimization_pid_kp_max = float(ui_defaults.DEFAULT_OPTIMIZATION_PID_KP_MAX)
         self.optimization_pid_ki_min = float(ui_defaults.DEFAULT_OPTIMIZATION_PID_KI_MIN)
@@ -111,22 +120,10 @@ class UIManager(
         self.optimization_mpc_ld_max = float(ui_defaults.DEFAULT_OPTIMIZATION_MPC_LD_MAX)
         self.optimization_mpc_horizon_min = int(ui_defaults.DEFAULT_OPTIMIZATION_MPC_HORIZON_MIN)
         self.optimization_mpc_horizon_max = int(ui_defaults.DEFAULT_OPTIMIZATION_MPC_HORIZON_MAX)
-        self.optimization_out_limit_min = float(ui_defaults.DEFAULT_OPTIMIZATION_OUT_LIMIT_MIN)
-        self.optimization_out_limit_max = float(ui_defaults.DEFAULT_OPTIMIZATION_OUT_LIMIT_MAX)
-        self.optimization_max_vel_min = float(ui_defaults.DEFAULT_OPTIMIZATION_MAX_VEL_MIN)
-        self.optimization_max_vel_max = float(ui_defaults.DEFAULT_OPTIMIZATION_MAX_VEL_MAX)
         self.optimization_ctrl_rate_min_hz = float(ui_defaults.DEFAULT_OPTIMIZATION_CTRL_RATE_MIN_HZ)
         self.optimization_ctrl_rate_max_hz = float(ui_defaults.DEFAULT_OPTIMIZATION_CTRL_RATE_MAX_HZ)
         self.optimization_input_alpha_min = float(ui_defaults.DEFAULT_OPTIMIZATION_INPUT_ALPHA_MIN)
         self.optimization_input_alpha_max = float(ui_defaults.DEFAULT_OPTIMIZATION_INPUT_ALPHA_MAX)
-        self.optimization_topology_prox_min = float(ui_defaults.DEFAULT_OPTIMIZATION_TOPOLOGY_PROX_MIN)
-        self.optimization_topology_prox_max = float(ui_defaults.DEFAULT_OPTIMIZATION_TOPOLOGY_PROX_MAX)
-        self.optimization_topology_dist_min = float(ui_defaults.DEFAULT_OPTIMIZATION_TOPOLOGY_DIST_MIN)
-        self.optimization_topology_dist_max = float(ui_defaults.DEFAULT_OPTIMIZATION_TOPOLOGY_DIST_MAX)
-        self.optimization_topology_balance_min = float(ui_defaults.DEFAULT_OPTIMIZATION_TOPOLOGY_BALANCE_MIN)
-        self.optimization_topology_balance_max = float(ui_defaults.DEFAULT_OPTIMIZATION_TOPOLOGY_BALANCE_MAX)
-        self.optimization_topology_cross_min = float(ui_defaults.DEFAULT_OPTIMIZATION_TOPOLOGY_CROSS_MIN)
-        self.optimization_topology_cross_max = float(ui_defaults.DEFAULT_OPTIMIZATION_TOPOLOGY_CROSS_MAX)
         self.optimization_run_headless = False
         self.optimization_runtime_speed_scale = float(ui_defaults.DEFAULT_OPTIMIZATION_RUNTIME_SPEED_SCALE)
         self.optimization_current_run_params = {}
@@ -148,15 +145,17 @@ class UIManager(
 
         str_attrs = [
             "optimization_sensor_groups_text",
+            "optimization_fixed_sensor_family",
             "optimization_sensor_families_text",
             "optimization_scenarios_text",
             "optimization_controller_genes_text",
             "optimization_controller_types_text",
-            "optimization_control_modes_text",
-            "optimization_force_command_modes_text",
             "optimization_result_name",
+            "optimization_material_presets_text",
         ]
         bool_attrs = [
+            "optimization_link_selected_tips",
+            "optimization_coevolve_material",
             "optimization_coevolve_controller",
             "optimization_use_current_values_for_fixed",
             "optimization_run_headless",
@@ -192,24 +191,20 @@ class UIManager(
             "optimization_mpc_lf_max",
             "optimization_mpc_ld_min",
             "optimization_mpc_ld_max",
-            "optimization_out_limit_min",
-            "optimization_out_limit_max",
-            "optimization_max_vel_min",
-            "optimization_max_vel_max",
             "optimization_ctrl_rate_min_hz",
             "optimization_ctrl_rate_max_hz",
             "optimization_input_alpha_min",
             "optimization_input_alpha_max",
-            "optimization_topology_prox_min",
-            "optimization_topology_prox_max",
-            "optimization_topology_dist_min",
-            "optimization_topology_dist_max",
-            "optimization_topology_balance_min",
-            "optimization_topology_balance_max",
-            "optimization_topology_cross_min",
-            "optimization_topology_cross_max",
             "optimization_runtime_speed_scale",
+            "optimization_material_fixed_young",
+            "optimization_material_fixed_damping",
+            "optimization_material_fixed_poisson",
         ]
+
+        str_attrs.extend([
+            "optimization_material_mode",
+            "optimization_material_fixed_family",
+        ])
 
         for attr_name in str_attrs:
             _apply_opt_pref(attr_name, lambda v: str(v or ""))

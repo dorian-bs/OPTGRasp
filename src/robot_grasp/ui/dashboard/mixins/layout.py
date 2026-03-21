@@ -390,8 +390,6 @@ class UILayoutMixin:
                                 with dpg.collapsing_header(label="Configuration", default_open=False):
                                     dpg.add_combo(list(ui_defaults.CONTROL_MODE_ITEMS), default_value=self.state.control_mode, label="Control Mode",
                                                   callback=self._set_var, user_data="control_mode", width=compact_combo_w, tag="ui_control_mode")
-                                    dpg.add_combo(list(ui_defaults.FORCE_COMMAND_MODE_ITEMS), default_value=str(getattr(self.state, "force_command_mode", ui_defaults.DEFAULT_FORCE_COMMAND_MODE) or ui_defaults.DEFAULT_FORCE_COMMAND_MODE), label="Force Command",
-                                                  callback=self._set_var, user_data="force_command_mode", width=compact_combo_w, tag="ui_force_command_mode")
                                     dpg.add_combo(list(ui_defaults.CONTROLLER_TYPE_ITEMS), default_value=self.state.controller_type, label="Controller Type",
                                                   callback=self._set_var, user_data="controller_type", width=compact_combo_w, tag="ui_controller_type")
                                     dpg.add_slider_float(
@@ -531,43 +529,40 @@ class UILayoutMixin:
 
                             with dpg.tab(label="Optimization", tag="ui_optimization_tab"):
                                 with dpg.collapsing_header(label="Search Space", default_open=True):
-                                    selected_group_specs = {
-                                        "+".join(group)
-                                        for group in self._parse_sensor_groups(getattr(self, "optimization_sensor_groups_text", ""))
-                                    }
-                                    group_options = self._optimization_sensor_group_options()
-                                    all_tips_spec = self._optimization_all_tip_group_spec()
-                                    if (not selected_group_specs) and all_tips_spec:
-                                        selected_group_specs = {all_tips_spec}
+                                    tip_options = self._optimization_tip_sensor_options()
+                                    selected_tip_sensors = set(
+                                        self._parse_selected_tip_sensors(getattr(self, "optimization_sensor_groups_text", ""), tip_options)
+                                    )
 
                                     self.optimization_sensor_group_checkbox_tags = {}
-                                    with dpg.tree_node(label="Sensor Groups", default_open=True):
-                                        for idx, option in enumerate(group_options):
-                                            spec = str(option["spec"])
+                                    with dpg.tree_node(label="Tips", default_open=True):
+                                        for idx, tip_name in enumerate(tip_options):
+                                            spec = str(tip_name)
                                             tag = f"ui_opt_sensor_group_cb_{idx}"
                                             self.optimization_sensor_group_checkbox_tags[spec] = tag
                                             dpg.add_checkbox(
-                                                label=str(option["label"]),
-                                                default_value=(spec in selected_group_specs),
+                                                label=spec,
+                                                default_value=(spec in selected_tip_sensors),
                                                 callback=self._set_optimization_selector_checkbox,
-                                                user_data={"kind": "sensor_group", "value": spec},
+                                                user_data={"kind": "tip_sensor", "value": spec},
                                                 tag=tag,
                                             )
-
-                                    selected_families = set(self._selected_sensor_families(getattr(self, "optimization_sensor_families_text", "")))
-                                    self.optimization_sensor_family_checkbox_tags = {}
-                                    with dpg.tree_node(label="Sensor Families", default_open=True):
-                                        for idx, family in enumerate(self._sensor_family_items()):
-                                            family_name = "ideal" if str(family).strip().lower() == "ideal" else str(family).strip().upper()
-                                            tag = f"ui_opt_sensor_family_cb_{idx}"
-                                            self.optimization_sensor_family_checkbox_tags[family_name] = tag
-                                            dpg.add_checkbox(
-                                                label=family_name,
-                                                default_value=(family_name in selected_families),
-                                                callback=self._set_optimization_selector_checkbox,
-                                                user_data={"kind": "sensor_family", "value": family_name},
-                                                tag=tag,
-                                            )
+                                    dpg.add_checkbox(
+                                        label="Use same fingertip model for all selected tips",
+                                        default_value=bool(getattr(self, "optimization_link_selected_tips", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_LINK_SELECTED_TIPS", True))),
+                                        callback=self._set_optimization_param,
+                                        user_data="optimization_link_selected_tips",
+                                        tag="ui_opt_link_selected_tips",
+                                    )
+                                    dpg.add_combo(
+                                        ["auto"] + [str(v) for v in self._sensor_family_items()],
+                                        default_value=str(getattr(self, "optimization_fixed_sensor_family", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FIXED_SENSOR_FAMILY", "auto")) or "auto"),
+                                        label="Fixed Sensor Family (All Runs)",
+                                        callback=self._set_optimization_param,
+                                        user_data="optimization_fixed_sensor_family",
+                                        width=compact_combo_w,
+                                        tag="ui_opt_fixed_sensor_family",
+                                    )
 
                                     selected_scenario_ids = set(self._selected_scenario_ids(getattr(self, "optimization_scenarios_text", "")))
                                     self.optimization_scenario_checkbox_tags = {}
@@ -588,157 +583,158 @@ class UILayoutMixin:
                                                 tag=tag,
                                             )
 
-                                with dpg.collapsing_header(label="Material Ranges", default_open=False):
-                                    dpg.add_separator()
-                                    dpg.add_text("Young | (min,max)", color=(180, 180, 180, 255))
-                                    with dpg.group(horizontal=True):
-                                        dpg.add_input_float(
-                                            label="",
-                                            default_value=float(getattr(self, "optimization_young_min", 1e3)),
+                                with dpg.collapsing_header(label="Material", default_open=False):
+                                    dpg.add_combo(
+                                        ["continuous", "preset_subset"],
+                                        default_value=str(getattr(self, "optimization_material_mode", "continuous")),
+                                        label="Mode",
+                                        callback=self._set_optimization_param,
+                                        user_data="optimization_material_mode",
+                                        width=compact_combo_w,
+                                        tag="ui_opt_material_mode",
+                                    )
+                                    with dpg.tree_node(label="Preset Families", default_open=False, tag="ui_opt_material_presets_tree"):
+                                        selected_presets = set(self._selected_material_presets(getattr(self, "optimization_material_presets_text", "")))
+                                        profile_options = list(self._tip_profile_items_for_body("soft"))
+                                        self.optimization_material_preset_checkbox_tags = {}
+                                        for idx, preset in enumerate(profile_options):
+                                            preset_name = str(preset)
+                                            tag = f"ui_opt_material_preset_cb_{idx}"
+                                            self.optimization_material_preset_checkbox_tags[preset_name] = tag
+                                            dpg.add_checkbox(
+                                                label=preset_name,
+                                                default_value=(preset_name in selected_presets),
+                                                callback=self._set_optimization_selector_checkbox,
+                                                user_data={"kind": "material_preset", "value": preset_name},
+                                                tag=tag,
+                                            )
+                                    with dpg.group(tag="ui_opt_material_fixed_family_group"):
+                                        profile_options = list(self._tip_profile_items_for_body("soft"))
+                                        dpg.add_combo(
+                                            profile_options,
+                                            default_value=str(getattr(self, "optimization_material_fixed_family", profile_options[0] if profile_options else "balanced") or "balanced"),
+                                            label="Fixed Preset",
                                             callback=self._set_optimization_param,
-                                            user_data="optimization_young_min",
+                                            user_data="optimization_material_fixed_family",
+                                            width=compact_combo_w,
+                                            tag="ui_opt_material_fixed_family",
+                                        )
+                                    with dpg.group(tag="ui_opt_material_ranges_group"):
+                                        dpg.add_separator()
+                                        dpg.add_text("Young | (min,max)", color=(180, 180, 180, 255))
+                                        with dpg.group(horizontal=True):
+                                            dpg.add_input_float(
+                                                label="",
+                                                default_value=float(getattr(self, "optimization_young_min", 1e3)),
+                                                callback=self._set_optimization_param,
+                                                user_data="optimization_young_min",
+                                                width=compact_slider_w,
+                                                format="%.0f",
+                                                tag="ui_opt_young_min",
+                                            )
+                                            dpg.add_input_float(
+                                                label="",
+                                                default_value=float(getattr(self, "optimization_young_max", 2e5)),
+                                                callback=self._set_optimization_param,
+                                                user_data="optimization_young_max",
+                                                width=compact_slider_w,
+                                                format="%.0f",
+                                                tag="ui_opt_young_max",
+                                            )
+                                        dpg.add_separator()
+                                        dpg.add_text("Damping | (min,max)", color=(180, 180, 180, 255))
+                                        with dpg.group(horizontal=True):
+                                            dpg.add_input_float(
+                                                label="",
+                                                default_value=float(getattr(self, "optimization_damping_min", 0.0)),
+                                                callback=self._set_optimization_param,
+                                                user_data="optimization_damping_min",
+                                                width=compact_slider_w,
+                                                format="%.4f",
+                                                tag="ui_opt_damping_min",
+                                            )
+                                            dpg.add_input_float(
+                                                label="",
+                                                default_value=float(getattr(self, "optimization_damping_max", 0.35)),
+                                                callback=self._set_optimization_param,
+                                                user_data="optimization_damping_max",
+                                                width=compact_slider_w,
+                                                format="%.4f",
+                                                tag="ui_opt_damping_max",
+                                            )
+                                        dpg.add_separator()
+                                        dpg.add_text("Poisson | (min,max)", color=(180, 180, 180, 255))
+                                        with dpg.group(horizontal=True):
+                                            dpg.add_input_float(
+                                                label="",
+                                                default_value=float(getattr(self, "optimization_poisson_min", 0.0)),
+                                                callback=self._set_optimization_param,
+                                                user_data="optimization_poisson_min",
+                                                width=compact_slider_w,
+                                                format="%.4f",
+                                                tag="ui_opt_poisson_min",
+                                            )
+                                            dpg.add_input_float(
+                                                label="",
+                                                default_value=float(getattr(self, "optimization_poisson_max", 0.49)),
+                                                callback=self._set_optimization_param,
+                                                user_data="optimization_poisson_max",
+                                                width=compact_slider_w,
+                                                format="%.4f",
+                                                tag="ui_opt_poisson_max",
+                                            )
+                                    with dpg.group(tag="ui_opt_material_fixed_cont_group"):
+                                        dpg.add_input_float(
+                                            label="Fixed Young",
+                                            default_value=float(getattr(self, "optimization_material_fixed_young", ui_defaults.OPT_YOUNG_MIN)),
+                                            callback=self._set_optimization_param,
+                                            user_data="optimization_material_fixed_young",
                                             width=compact_slider_w,
                                             format="%.0f",
-                                            tag="ui_opt_young_min",
+                                            tag="ui_opt_material_fixed_young",
                                         )
                                         dpg.add_input_float(
-                                            label="",
-                                            default_value=float(getattr(self, "optimization_young_max", 2e5)),
+                                            label="Fixed Damping",
+                                            default_value=float(getattr(self, "optimization_material_fixed_damping", ui_defaults.OPT_DAMPING_MIN)),
                                             callback=self._set_optimization_param,
-                                            user_data="optimization_young_max",
-                                            width=compact_slider_w,
-                                            format="%.0f",
-                                            tag="ui_opt_young_max",
-                                        )
-                                    dpg.add_separator()
-                                    dpg.add_text("Damping | (min,max)", color=(180, 180, 180, 255))
-                                    with dpg.group(horizontal=True):
-                                        dpg.add_input_float(
-                                            label="",
-                                            default_value=float(getattr(self, "optimization_damping_min", 0.0)),
-                                            callback=self._set_optimization_param,
-                                            user_data="optimization_damping_min",
+                                            user_data="optimization_material_fixed_damping",
                                             width=compact_slider_w,
                                             format="%.4f",
-                                            tag="ui_opt_damping_min",
+                                            tag="ui_opt_material_fixed_damping",
                                         )
                                         dpg.add_input_float(
-                                            label="",
-                                            default_value=float(getattr(self, "optimization_damping_max", 0.35)),
+                                            label="Fixed Poisson",
+                                            default_value=float(getattr(self, "optimization_material_fixed_poisson", ui_defaults.OPT_POISSON_MIN)),
                                             callback=self._set_optimization_param,
-                                            user_data="optimization_damping_max",
+                                            user_data="optimization_material_fixed_poisson",
                                             width=compact_slider_w,
                                             format="%.4f",
-                                            tag="ui_opt_damping_max",
-                                        )
-                                    dpg.add_separator()
-                                    dpg.add_text("Poisson | (min,max)", color=(180, 180, 180, 255))
-                                    with dpg.group(horizontal=True):
-                                        dpg.add_input_float(
-                                            label="",
-                                            default_value=float(getattr(self, "optimization_poisson_min", 0.0)),
-                                            callback=self._set_optimization_param,
-                                            user_data="optimization_poisson_min",
-                                            width=compact_slider_w,
-                                            format="%.4f",
-                                            tag="ui_opt_poisson_min",
-                                        )
-                                        dpg.add_input_float(
-                                            label="",
-                                            default_value=float(getattr(self, "optimization_poisson_max", 0.49)),
-                                            callback=self._set_optimization_param,
-                                            user_data="optimization_poisson_max",
-                                            width=compact_slider_w,
-                                            format="%.4f",
-                                            tag="ui_opt_poisson_max",
+                                            tag="ui_opt_material_fixed_poisson",
                                         )
 
-                                with dpg.collapsing_header(label="Controller Coevolution", default_open=False):
-                                    dpg.add_checkbox(
-                                        label="Enable Controller Coevolution",
-                                        default_value=bool(getattr(self, "optimization_coevolve_controller", True)),
-                                        callback=self._set_optimization_param,
-                                        user_data="optimization_coevolve_controller",
-                                        tag="ui_opt_coevolve_controller",
-                                    )
-                                    selected_controller_genes = set(
-                                        self._selected_gene_set(getattr(self, "optimization_controller_genes_text", ""))
-                                    )
-                                    controller_gene_groups = (
-                                        ("Modes", ("controller_type", "control_mode", "force_command_mode")),
-                                        ("PID", ("pid_kp", "pid_ki", "pid_kd")),
-                                        ("MPC", ("mpc_q", "mpc_r", "mpc_lf", "mpc_ld", "mpc_horizon")),
-                                        (
-                                            "Shared",
-                                            (
-                                                "out_limit",
-                                                "max_vel",
-                                                "controller_sampling_rate_hz",
-                                                "controller_input_filter_alpha",
-                                                "controller_input_filter_enabled",
-                                            ),
-                                        ),
-                                        (
-                                            "Topology",
-                                            (
-                                                "topology_prox_weight",
-                                                "topology_dist_weight",
-                                                "topology_balance_gain",
-                                                "topology_cross_coupling",
-                                            ),
-                                        ),
-                                    )
-                                    self.optimization_controller_gene_checkbox_tags = {}
-                                    with dpg.tree_node(label="Optimized Controller Genes", default_open=False):
-                                        for group_idx, (group_label, group_genes) in enumerate(controller_gene_groups):
-                                            with dpg.tree_node(label=str(group_label), default_open=False):
-                                                for gene_idx, gene in enumerate(group_genes):
-                                                    label_text = self._CONTROLLER_GENE_LABELS.get(gene, gene)
-                                                    tag = f"ui_opt_controller_gene_coev_cb_{group_idx}_{gene_idx}"
-                                                    self.optimization_controller_gene_checkbox_tags[gene] = tag
-                                                    dpg.add_checkbox(
-                                                        label=str(label_text),
-                                                        default_value=(gene in selected_controller_genes),
-                                                        callback=self._set_optimization_controller_gene_checkbox,
-                                                        user_data=gene,
-                                                        tag=tag,
-                                                    )
-                                    dpg.add_text(
-                                        "Only listed genes are evolved. Unchecked genes fallback to optimization_fixed_defaults.json.",
-                                        wrap=360,
-                                        color=(160, 160, 160, 255),
-                                    )
-                                    dpg.add_input_text(
-                                        label="Controller Types",
-                                        default_value=str(getattr(self, "optimization_controller_types_text", "PID, MPC")),
-                                        width=compact_combo_w,
+                                with dpg.collapsing_header(label="Controller", default_open=False):
+                                    selected_controller_types = self._selected_controller_types(getattr(self, "optimization_controller_types_text", ui_defaults.DEFAULT_OPTIMIZATION_CONTROLLER_TYPES))
+                                    dpg.add_combo(
+                                        list(ui_defaults.CONTROLLER_TYPE_ITEMS),
+                                        default_value=str((selected_controller_types or [ui_defaults.DEFAULT_CONTROLLER_TYPE])[0]),
+                                        label="Controller Type",
                                         callback=self._set_optimization_param,
                                         user_data="optimization_controller_types_text",
+                                        width=compact_combo_w,
                                         tag="ui_opt_controller_types",
                                     )
-                                    dpg.add_input_text(
-                                        label="Control Modes",
-                                        default_value=str(getattr(self, "optimization_control_modes_text", "Force")),
-                                        width=compact_combo_w,
-                                        callback=self._set_optimization_param,
-                                        user_data="optimization_control_modes_text",
-                                        tag="ui_opt_control_modes",
-                                    )
-                                    dpg.add_input_text(
-                                        label="Force Command Modes",
-                                        default_value=str(getattr(self, "optimization_force_command_modes_text", "closed_loop")),
-                                        width=compact_combo_w,
-                                        callback=self._set_optimization_param,
-                                        user_data="optimization_force_command_modes_text",
-                                        tag="ui_opt_force_command_modes",
-                                    )
-                                    dpg.add_text(
-                                        "Use comma-separated values. Supported: PID/MPC, Force/Position, closed_loop/direct_open_loop",
-                                        wrap=360,
-                                        color=(160, 160, 160, 255),
-                                    )
-
-                                    with dpg.tree_node(label="PID Ranges", default_open=False):
+                                    with dpg.tree_node(label="Shared Ranges", default_open=False, tag="ui_opt_controller_shared_group"):
+                                        dpg.add_separator()
+                                        dpg.add_text("Sampling Freq (Hz) | (min,max)", color=(180, 180, 180, 255))
+                                        with dpg.group(horizontal=True):
+                                            dpg.add_input_float(label="", default_value=float(getattr(self, "optimization_ctrl_rate_min_hz", ui_defaults.DEFAULT_OPTIMIZATION_CTRL_RATE_MIN_HZ)), callback=self._set_optimization_param, user_data="optimization_ctrl_rate_min_hz", width=compact_slider_w, format="%.3f", tag="ui_opt_ctrl_rate_min_hz")
+                                            dpg.add_input_float(label="", default_value=float(getattr(self, "optimization_ctrl_rate_max_hz", ui_defaults.DEFAULT_OPTIMIZATION_CTRL_RATE_MAX_HZ)), callback=self._set_optimization_param, user_data="optimization_ctrl_rate_max_hz", width=compact_slider_w, format="%.3f", tag="ui_opt_ctrl_rate_max_hz")
+                                        dpg.add_separator()
+                                        dpg.add_text("Input Alpha | (min,max)", color=(180, 180, 180, 255))
+                                        with dpg.group(horizontal=True):
+                                            dpg.add_input_float(label="", default_value=float(getattr(self, "optimization_input_alpha_min", ui_defaults.DEFAULT_OPTIMIZATION_INPUT_ALPHA_MIN)), callback=self._set_optimization_param, user_data="optimization_input_alpha_min", width=compact_slider_w, format="%.4f", tag="ui_opt_input_alpha_min")
+                                            dpg.add_input_float(label="", default_value=float(getattr(self, "optimization_input_alpha_max", ui_defaults.DEFAULT_OPTIMIZATION_INPUT_ALPHA_MAX)), callback=self._set_optimization_param, user_data="optimization_input_alpha_max", width=compact_slider_w, format="%.4f", tag="ui_opt_input_alpha_max")
+                                    with dpg.tree_node(label="PID Ranges", default_open=False, tag="ui_opt_controller_pid_group"):
                                         dpg.add_separator()
                                         dpg.add_text("Kp | (min,max)", color=(180, 180, 180, 255))
                                         with dpg.group(horizontal=True):
@@ -755,7 +751,7 @@ class UILayoutMixin:
                                             dpg.add_input_float(label="", default_value=float(getattr(self, "optimization_pid_kd_min", ui_defaults.DEFAULT_PID_KD_MIN)), callback=self._set_optimization_param, user_data="optimization_pid_kd_min", width=compact_slider_w, format="%.6f", tag="ui_opt_pid_kd_min")
                                             dpg.add_input_float(label="", default_value=float(getattr(self, "optimization_pid_kd_max", ui_defaults.DEFAULT_PID_KD_MAX)), callback=self._set_optimization_param, user_data="optimization_pid_kd_max", width=compact_slider_w, format="%.6f", tag="ui_opt_pid_kd_max")
 
-                                    with dpg.tree_node(label="MPC Ranges", default_open=False):
+                                    with dpg.tree_node(label="MPC Ranges", default_open=False, tag="ui_opt_controller_mpc_group"):
                                         dpg.add_separator()
                                         dpg.add_text("Q | (min,max)", color=(180, 180, 180, 255))
                                         with dpg.group(horizontal=True):
@@ -781,50 +777,8 @@ class UILayoutMixin:
                                         with dpg.group(horizontal=True):
                                             dpg.add_input_int(label="", default_value=int(getattr(self, "optimization_mpc_horizon_min", ui_defaults.MPC_HORIZON_MIN)), callback=self._set_optimization_param, user_data="optimization_mpc_horizon_min", width=compact_slider_w, tag="ui_opt_mpc_horizon_min")
                                             dpg.add_input_int(label="", default_value=int(getattr(self, "optimization_mpc_horizon_max", ui_defaults.MPC_HORIZON_MAX)), callback=self._set_optimization_param, user_data="optimization_mpc_horizon_max", width=compact_slider_w, tag="ui_opt_mpc_horizon_max")
-
-                                    with dpg.tree_node(label="Shared Controller Ranges", default_open=False):
-                                        dpg.add_separator()
-                                        dpg.add_text("Out Limit | (min,max)", color=(180, 180, 180, 255))
-                                        with dpg.group(horizontal=True):
-                                            dpg.add_input_float(label="", default_value=float(getattr(self, "optimization_out_limit_min", ui_defaults.DEFAULT_OPTIMIZATION_OUT_LIMIT_MIN)), callback=self._set_optimization_param, user_data="optimization_out_limit_min", width=compact_slider_w, format="%.4f", tag="ui_opt_out_limit_min")
-                                            dpg.add_input_float(label="", default_value=float(getattr(self, "optimization_out_limit_max", ui_defaults.DEFAULT_OPTIMIZATION_OUT_LIMIT_MAX)), callback=self._set_optimization_param, user_data="optimization_out_limit_max", width=compact_slider_w, format="%.4f", tag="ui_opt_out_limit_max")
-                                        dpg.add_separator()
-                                        dpg.add_text("Max Vel | (min,max)", color=(180, 180, 180, 255))
-                                        with dpg.group(horizontal=True):
-                                            dpg.add_input_float(label="", default_value=float(getattr(self, "optimization_max_vel_min", ui_defaults.DEFAULT_OPTIMIZATION_MAX_VEL_MIN)), callback=self._set_optimization_param, user_data="optimization_max_vel_min", width=compact_slider_w, format="%.4f", tag="ui_opt_max_vel_min")
-                                            dpg.add_input_float(label="", default_value=float(getattr(self, "optimization_max_vel_max", ui_defaults.DEFAULT_OPTIMIZATION_MAX_VEL_MAX)), callback=self._set_optimization_param, user_data="optimization_max_vel_max", width=compact_slider_w, format="%.4f", tag="ui_opt_max_vel_max")
-                                        dpg.add_separator()
-                                        dpg.add_text("Ctrl Rate (Hz) | (min,max)", color=(180, 180, 180, 255))
-                                        with dpg.group(horizontal=True):
-                                            dpg.add_input_float(label="", default_value=float(getattr(self, "optimization_ctrl_rate_min_hz", ui_defaults.CONTROLLER_SAMPLING_RATE_MIN_HZ)), callback=self._set_optimization_param, user_data="optimization_ctrl_rate_min_hz", width=compact_slider_w, format="%.2f", tag="ui_opt_ctrl_rate_min")
-                                            dpg.add_input_float(label="", default_value=float(getattr(self, "optimization_ctrl_rate_max_hz", ui_defaults.CONTROLLER_SAMPLING_RATE_MAX_HZ)), callback=self._set_optimization_param, user_data="optimization_ctrl_rate_max_hz", width=compact_slider_w, format="%.2f", tag="ui_opt_ctrl_rate_max")
-                                        dpg.add_separator()
-                                        dpg.add_text("Input Alpha | (min,max)", color=(180, 180, 180, 255))
-                                        with dpg.group(horizontal=True):
-                                            dpg.add_input_float(label="", default_value=float(getattr(self, "optimization_input_alpha_min", ui_defaults.CONTROLLER_INPUT_FILTER_ALPHA_MIN)), callback=self._set_optimization_param, user_data="optimization_input_alpha_min", width=compact_slider_w, format="%.3f", tag="ui_opt_input_alpha_min")
-                                            dpg.add_input_float(label="", default_value=float(getattr(self, "optimization_input_alpha_max", ui_defaults.CONTROLLER_INPUT_FILTER_ALPHA_MAX)), callback=self._set_optimization_param, user_data="optimization_input_alpha_max", width=compact_slider_w, format="%.3f", tag="ui_opt_input_alpha_max")
-
-                                    with dpg.tree_node(label="Topology Ranges", default_open=False):
-                                        dpg.add_separator()
-                                        dpg.add_text("Prox | (min,max)", color=(180, 180, 180, 255))
-                                        with dpg.group(horizontal=True):
-                                            dpg.add_input_float(label="", default_value=float(getattr(self, "optimization_topology_prox_min", 0.0)), callback=self._set_optimization_param, user_data="optimization_topology_prox_min", width=compact_slider_w, format="%.3f", tag="ui_opt_topology_prox_min")
-                                            dpg.add_input_float(label="", default_value=float(getattr(self, "optimization_topology_prox_max", 1.0)), callback=self._set_optimization_param, user_data="optimization_topology_prox_max", width=compact_slider_w, format="%.3f", tag="ui_opt_topology_prox_max")
-                                        dpg.add_separator()
-                                        dpg.add_text("Dist | (min,max)", color=(180, 180, 180, 255))
-                                        with dpg.group(horizontal=True):
-                                            dpg.add_input_float(label="", default_value=float(getattr(self, "optimization_topology_dist_min", 0.0)), callback=self._set_optimization_param, user_data="optimization_topology_dist_min", width=compact_slider_w, format="%.3f", tag="ui_opt_topology_dist_min")
-                                            dpg.add_input_float(label="", default_value=float(getattr(self, "optimization_topology_dist_max", 1.0)), callback=self._set_optimization_param, user_data="optimization_topology_dist_max", width=compact_slider_w, format="%.3f", tag="ui_opt_topology_dist_max")
-                                        dpg.add_separator()
-                                        dpg.add_text("Balance | (min,max)", color=(180, 180, 180, 255))
-                                        with dpg.group(horizontal=True):
-                                            dpg.add_input_float(label="", default_value=float(getattr(self, "optimization_topology_balance_min", 0.0)), callback=self._set_optimization_param, user_data="optimization_topology_balance_min", width=compact_slider_w, format="%.3f", tag="ui_opt_topology_balance_min")
-                                            dpg.add_input_float(label="", default_value=float(getattr(self, "optimization_topology_balance_max", 1.0)), callback=self._set_optimization_param, user_data="optimization_topology_balance_max", width=compact_slider_w, format="%.3f", tag="ui_opt_topology_balance_max")
-                                        dpg.add_separator()
-                                        dpg.add_text("Cross | (min,max)", color=(180, 180, 180, 255))
-                                        with dpg.group(horizontal=True):
-                                            dpg.add_input_float(label="", default_value=float(getattr(self, "optimization_topology_cross_min", 0.0)), callback=self._set_optimization_param, user_data="optimization_topology_cross_min", width=compact_slider_w, format="%.3f", tag="ui_opt_topology_cross_min")
-                                            dpg.add_input_float(label="", default_value=float(getattr(self, "optimization_topology_cross_max", 1.0)), callback=self._set_optimization_param, user_data="optimization_topology_cross_max", width=compact_slider_w, format="%.3f", tag="ui_opt_topology_cross_max")
+                                    with dpg.group(tag="ui_opt_controller_fixed_group"):
+                                        dpg.add_text("Controller coevolution disabled: optimization uses manual controller values from the active configuration.", color=(160, 160, 160, 255), wrap=360)
 
                                 with dpg.collapsing_header(label="Algorithm", default_open=False):
                                     dpg.add_input_int(
@@ -903,6 +857,20 @@ class UILayoutMixin:
                                         user_data="optimization_run_headless",
                                         tag="ui_opt_run_headless",
                                     )
+                                    dpg.add_checkbox(
+                                        label="Enable Material Coevolution",
+                                        default_value=bool(getattr(self, "optimization_coevolve_material", True)),
+                                        callback=self._set_optimization_param,
+                                        user_data="optimization_coevolve_material",
+                                        tag="ui_opt_coevolve_material",
+                                    )
+                                    dpg.add_checkbox(
+                                        label="Enable Controller Coevolution",
+                                        default_value=bool(getattr(self, "optimization_coevolve_controller", True)),
+                                        callback=self._set_optimization_param,
+                                        user_data="optimization_coevolve_controller",
+                                        tag="ui_opt_coevolve_controller",
+                                    )
                                     dpg.add_slider_float(
                                         label="Optimization Speed x",
                                         default_value=float(getattr(self, "optimization_runtime_speed_scale", ui_defaults.DEFAULT_OPTIMIZATION_RUNTIME_SPEED_SCALE)),
@@ -914,55 +882,13 @@ class UILayoutMixin:
                                         format="%.2fx",
                                         tag="ui_opt_speed_scale",
                                     )
-                                    selected_controller_genes = set(
-                                        self._selected_gene_set(getattr(self, "optimization_controller_genes_text", ""))
-                                    )
-                                    controller_gene_groups = (
-                                        ("Modes", ("controller_type", "control_mode", "force_command_mode")),
-                                        ("PID", ("pid_kp", "pid_ki", "pid_kd")),
-                                        ("MPC", ("mpc_q", "mpc_r", "mpc_lf", "mpc_ld", "mpc_horizon")),
-                                        (
-                                            "Shared",
-                                            (
-                                                "out_limit",
-                                                "max_vel",
-                                                "controller_sampling_rate_hz",
-                                                "controller_input_filter_alpha",
-                                                "controller_input_filter_enabled",
-                                            ),
-                                        ),
-                                        (
-                                            "Topology",
-                                            (
-                                                "topology_prox_weight",
-                                                "topology_dist_weight",
-                                                "topology_balance_gain",
-                                                "topology_cross_coupling",
-                                            ),
-                                        ),
-                                    )
-                                    self.optimization_controller_gene_run_checkbox_tags = {}
-                                    with dpg.tree_node(label="Evolve Controller Ranges", default_open=False):
-                                        for group_idx, (group_label, group_genes) in enumerate(controller_gene_groups):
-                                            with dpg.tree_node(label=str(group_label), default_open=False):
-                                                for gene_idx, gene in enumerate(group_genes):
-                                                    label_text = self._CONTROLLER_GENE_LABELS.get(gene, gene)
-                                                    tag = f"ui_opt_controller_gene_cb_{group_idx}_{gene_idx}"
-                                                    self.optimization_controller_gene_run_checkbox_tags[gene] = tag
-                                                    dpg.add_checkbox(
-                                                        label=str(label_text),
-                                                        default_value=(gene in selected_controller_genes),
-                                                        callback=self._set_optimization_controller_gene_checkbox,
-                                                        user_data=gene,
-                                                        tag=tag,
-                                                    )
                                     with dpg.tree_node(label="Current Run Parameters", default_open=False, tag="ui_opt_run_params_tree"):
                                         dpg.add_text("run parameters will appear after Start", wrap=360, tag="ui_opt_current_run_params")
                                     with dpg.group(horizontal=True):
                                         dpg.add_button(label="Start", callback=self._start_optimization, width=icon_btn_w, tag="ui_btn_opt_start")
                                         dpg.add_button(label="Stop", callback=self._stop_optimization, width=icon_btn_w, tag="ui_btn_opt_stop")
                                     dpg.add_button(
-                                        label="Reset Optimization Profile",
+                                        label="Reset to Defaults",
                                         callback=self._reset_optimization_profile_defaults,
                                         width=compact_action_btn_w,
                                         tag="ui_btn_opt_reset_profile",

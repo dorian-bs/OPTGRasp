@@ -1,0 +1,316 @@
+{
+  "run_config": {
+    "sensor_groups": [
+      [
+        "tactile_left_tip",
+        "tactile_right_tip"
+      ]
+    ],
+    "families": [
+      "A2",
+      "P1"
+    ],
+    "scenarios": [
+      "grip_pulses"
+    ],
+    "population_size": 2,
+    "generations": 2,
+    "eval_duration_s": 15.0,
+    "target_force": 2.0,
+    "mutation_std_ratio": 0.05900000035762787,
+    "elite_count": 2,
+    "ranges": {
+      "young": [
+        1000.0,
+        200000.0
+      ],
+      "damping": [
+        0.0,
+        0.35
+      ],
+      "poisson": [
+        0.0,
+        0.49
+      ]
+    },
+    "controller_coevolution": {
+      "enabled": true,
+      "optimized_genes": [
+        "controller_type",
+        "mpc_ld",
+        "mpc_lf",
+        "mpc_q",
+        "mpc_r",
+        "pid_kd",
+        "pid_ki",
+        "pid_kp"
+      ],
+      "types": [
+        "MPC"
+      ],
+      "control_modes": [
+        "Force"
+      ],
+      "force_command_modes": [
+        "Closed-loop"
+      ],
+      "ranges": {
+        "pid_kp": [
+          0.0,
+          0.5
+        ],
+        "pid_ki": [
+          0.0,
+          0.2
+        ],
+        "pid_kd": [
+          0.0,
+          0.1
+        ],
+        "mpc_q": [
+          0.0001,
+          10000.0
+        ],
+        "mpc_r": [
+          0.0001,
+          10000.0
+        ],
+        "mpc_lf": [
+          0.0,
+          1.0
+        ],
+        "mpc_ld": [
+          0.0,
+          0.2
+        ],
+        "mpc_horizon": [
+          2,
+          12
+        ],
+        "out_limit": [
+          0.05,
+          2.0
+        ],
+        "max_vel": [
+          0.01,
+          0.5
+        ],
+        "controller_sampling_rate_hz": [
+          2.0,
+          150.0
+        ],
+        "controller_input_filter_alpha": [
+          0.01,
+          1.0
+        ],
+        "topology_prox_weight": [
+          0.0,
+          1.0
+        ],
+        "topology_dist_weight": [
+          0.0,
+          1.0
+        ],
+        "topology_balance_gain": [
+          0.0,
+          1.0
+        ],
+        "topology_cross_coupling": [
+          0.0,
+          1.0
+        ]
+      },
+      "fixed_values": {
+        "controller_type": "PID",
+        "control_mode": "Force",
+        "force_command_mode": "Closed-loop",
+        "pid_kp": 0.02,
+        "pid_ki": 0.001,
+        "pid_kd": 0.002,
+        "mpc_q": 100.0,
+        "mpc_r": 1.0,
+        "mpc_lf": 0.3,
+        "mpc_ld": 0.1,
+        "mpc_horizon": 4,
+        "out_limit": 0.6,
+        "max_vel": 2.0,
+        "controller_sampling_rate_hz": 75.0,
+        "controller_input_filter_alpha": 0.2,
+        "controller_input_filter_enabled": true,
+        "topology_prox_weight": 0.4,
+        "topology_dist_weight": 0.6,
+        "topology_balance_gain": 0.12,
+        "topology_cross_coupling": 0.05
+      }
+    }
+  },
+  "best_candidates": [
+    {
+      "candidate": {
+        "sensor_group": [
+          "tactile_left_tip",
+          "tactile_right_tip"
+        ],
+        "family": "P1",
+        "scenario_id": "grip_pulses",
+        "young": 59650.923431760784,
+        "damping": 0.10235891215618513,
+        "poisson": 0.4273250509778426,
+        "controller_type": "MPC",
+        "control_mode": "Force",
+        "force_command_mode": "Closed-loop",
+        "pid_kp": 0.002046828123766886,
+        "pid_ki": 0.058272825418766994,
+        "pid_kd": 0.011507870668839027,
+        "mpc_q": 3731.0527037689494,
+        "mpc_r": 1334.1868740703114,
+        "mpc_lf": 0.27262772410662595,
+        "mpc_ld": 0.0005121500399761558,
+        "mpc_horizon": 4,
+        "out_limit": 0.6,
+        "max_vel": 0.5,
+        "controller_sampling_rate_hz": 75.0,
+        "controller_input_filter_alpha": 0.2,
+        "controller_input_filter_enabled": true,
+        "topology_prox_weight": 0.4,
+        "topology_dist_weight": 0.6,
+        "topology_balance_gain": 0.12,
+        "topology_cross_coupling": 0.05
+      },
+      "fitness": -0.2485327472491099,
+      "metrics": {
+        "mean_abs_error": 0.27426334539110436,
+        "mean_peak_force": 0.514611962839889
+      },
+      "generation": 1
+    },
+    {
+      "candidate": {
+        "sensor_group": [
+          "tactile_left_tip",
+          "tactile_right_tip"
+        ],
+        "family": "P1",
+        "scenario_id": "grip_pulses",
+        "young": 59650.923431760784,
+        "damping": 0.10235891215618513,
+        "poisson": 0.4273250509778426,
+        "controller_type": "MPC",
+        "control_mode": "Force",
+        "force_command_mode": "Closed-loop",
+        "pid_kp": 0.002046828123766886,
+        "pid_ki": 0.058272825418766994,
+        "pid_kd": 0.011507870668839027,
+        "mpc_q": 3731.0527037689494,
+        "mpc_r": 1334.1868740703114,
+        "mpc_lf": 0.27262772410662595,
+        "mpc_ld": 0.0005121500399761558,
+        "mpc_horizon": 4,
+        "out_limit": 0.6,
+        "max_vel": 0.5,
+        "controller_sampling_rate_hz": 75.0,
+        "controller_input_filter_alpha": 0.2,
+        "controller_input_filter_enabled": true,
+        "topology_prox_weight": 0.4,
+        "topology_dist_weight": 0.6,
+        "topology_balance_gain": 0.12,
+        "topology_cross_coupling": 0.05
+      },
+      "fitness": -0.31937404114579404,
+      "metrics": {
+        "mean_abs_error": 0.346079958897881,
+        "mean_peak_force": 0.5341183550417397
+      },
+      "generation": 2
+    },
+    {
+      "candidate": {
+        "sensor_group": [
+          "tactile_left_tip",
+          "tactile_right_tip"
+        ],
+        "family": "P1",
+        "scenario_id": "grip_pulses",
+        "young": 92815.1070278841,
+        "damping": 0.0219149570323542,
+        "poisson": 0.3864593414866662,
+        "controller_type": "MPC",
+        "control_mode": "Force",
+        "force_command_mode": "Closed-loop",
+        "pid_kp": 0.4028976809251783,
+        "pid_ki": 0.1469531985332501,
+        "pid_kd": 0.034676069430154735,
+        "mpc_q": 6294.968386575285,
+        "mpc_r": 6520.379984293961,
+        "mpc_lf": 0.4020752950826396,
+        "mpc_ld": 0.0504880142251041,
+        "mpc_horizon": 4,
+        "out_limit": 0.6,
+        "max_vel": 0.5,
+        "controller_sampling_rate_hz": 75.0,
+        "controller_input_filter_alpha": 0.2,
+        "controller_input_filter_enabled": true,
+        "topology_prox_weight": 0.4,
+        "topology_dist_weight": 0.6,
+        "topology_balance_gain": 0.12,
+        "topology_cross_coupling": 0.05
+      },
+      "fitness": -0.37509827217899927,
+      "metrics": {
+        "mean_abs_error": 0.4055565505019205,
+        "mean_peak_force": 0.6091655664584252
+      },
+      "generation": 2
+    },
+    {
+      "candidate": {
+        "sensor_group": [
+          "tactile_left_tip",
+          "tactile_right_tip"
+        ],
+        "family": "P1",
+        "scenario_id": "grip_pulses",
+        "young": 92815.1070278841,
+        "damping": 0.0219149570323542,
+        "poisson": 0.3864593414866662,
+        "controller_type": "MPC",
+        "control_mode": "Force",
+        "force_command_mode": "Closed-loop",
+        "pid_kp": 0.4028976809251783,
+        "pid_ki": 0.1469531985332501,
+        "pid_kd": 0.034676069430154735,
+        "mpc_q": 6294.968386575285,
+        "mpc_r": 6520.379984293961,
+        "mpc_lf": 0.4020752950826396,
+        "mpc_ld": 0.0504880142251041,
+        "mpc_horizon": 4,
+        "out_limit": 0.6,
+        "max_vel": 0.5,
+        "controller_sampling_rate_hz": 75.0,
+        "controller_input_filter_alpha": 0.2,
+        "controller_input_filter_enabled": true,
+        "topology_prox_weight": 0.4,
+        "topology_dist_weight": 0.6,
+        "topology_balance_gain": 0.12,
+        "topology_cross_coupling": 0.05
+      },
+      "fitness": -0.39085886863367536,
+      "metrics": {
+        "mean_abs_error": 0.42163874995575185,
+        "mean_peak_force": 0.6155976264415303
+      },
+      "generation": 1
+    }
+  ],
+  "generation_mean_fitness": [
+    -0.31969580794139263,
+    -0.34723615666239666
+  ],
+  "generation_best_fitness": [
+    -0.2485327472491099,
+    -0.2485327472491099
+  ],
+  "schema_version": 1,
+  "saved_name": "optimization_20260321_202008",
+  "saved_at_utc": "2026-03-21T19:20:08Z"
+}
