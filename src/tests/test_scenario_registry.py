@@ -102,6 +102,18 @@ class TestScenarioForceTargets(unittest.TestCase):
         self.assertIsNone(s.target_force_times)
         self.assertIsNone(s.target_force_values)
 
+    def test_interaction_stress_long_has_force_targets_and_releases(self):
+        s = get_scenario("interaction_stress_long")
+        self.assertIsNotNone(s.target_force_times)
+        self.assertIsNotNone(s.target_force_values)
+        self.assertEqual(len(s.target_force_times), len(s.target_force_values))
+        self.assertGreater(float(np.max(s.target_force_values)), 0.8)
+        self.assertLessEqual(float(np.min(s.target_force_values)), 0.08)
+
+    def test_interaction_stress_long_has_long_horizon(self):
+        s = get_scenario("interaction_stress_long")
+        self.assertGreaterEqual(float(s.times[-1]), 20.0)
+
 
 class TestScenarioPlayer(unittest.TestCase):
     """Scenario player interpolation logic."""

@@ -162,6 +162,7 @@ class UIOptimizationMixin:
             "optimization_input_alpha_max": float(getattr(self, "optimization_input_alpha_max", ui_defaults.DEFAULT_OPTIMIZATION_INPUT_ALPHA_MAX)),
             "optimization_result_name": str(getattr(self, "optimization_result_name", "") or ""),
             "optimization_run_headless": bool(getattr(self, "optimization_run_headless", False)),
+            "optimization_evolution_use_moving_average": bool(getattr(self, "optimization_evolution_use_moving_average", False)),
             "optimization_runtime_speed_scale": float(getattr(self, "optimization_runtime_speed_scale", ui_defaults.DEFAULT_OPTIMIZATION_RUNTIME_SPEED_SCALE)),
             "optimization_sensor_model_strict_mode": bool(getattr(self, "optimization_sensor_model_strict_mode", True)),
             "optimization_use_noisy_measurement": bool(getattr(self, "optimization_use_noisy_measurement", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_USE_NOISY_MEASUREMENT", True))),
@@ -306,7 +307,7 @@ class UIOptimizationMixin:
             self._save_optimization_preferences()
             return
 
-        if field in {"optimization_link_selected_tips", "optimization_coevolve_material", "optimization_coevolve_controller", "optimization_use_current_values_for_fixed", "optimization_run_headless", "optimization_sensor_model_strict_mode", "optimization_use_noisy_measurement"}:
+        if field in {"optimization_link_selected_tips", "optimization_coevolve_material", "optimization_coevolve_controller", "optimization_use_current_values_for_fixed", "optimization_run_headless", "optimization_evolution_use_moving_average", "optimization_sensor_model_strict_mode", "optimization_use_noisy_measurement"}:
             if field == "optimization_coevolve_material":
                 self.optimization_coevolve_material = bool(app_data)
             elif field == "optimization_link_selected_tips":
@@ -317,12 +318,16 @@ class UIOptimizationMixin:
                 self.optimization_use_current_values_for_fixed = bool(app_data)
             elif field == "optimization_run_headless":
                 self.optimization_run_headless = bool(app_data)
+            elif field == "optimization_evolution_use_moving_average":
+                self.optimization_evolution_use_moving_average = bool(app_data)
             elif field == "optimization_sensor_model_strict_mode":
                 self.optimization_sensor_model_strict_mode = bool(app_data)
             elif field == "optimization_use_noisy_measurement":
                 self.optimization_use_noisy_measurement = bool(app_data)
             if field in {"optimization_coevolve_material", "optimization_coevolve_controller"}:
                 self._sync_optimization_section_visibility()
+            if field == "optimization_evolution_use_moving_average":
+                self._sync_optimization_evolution_plot_series()
             self._save_optimization_preferences()
             return
 
@@ -359,6 +364,8 @@ class UIOptimizationMixin:
                 value = int(np.clip(value, ui_defaults.OPTIMIZATION_ELITE_COUNT_MIN, max(ui_defaults.OPTIMIZATION_ELITE_COUNT_MIN, pop_size)))
 
             setattr(self, field, value)
+            if field == "optimization_pop_size" and bool(getattr(self, "optimization_evolution_use_moving_average", False)):
+                self._sync_optimization_evolution_plot_series()
             self._save_optimization_preferences()
             return
 

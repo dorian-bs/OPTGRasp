@@ -631,6 +631,22 @@ class UIPlottingMixin:
                 for param, cat_map in dict(getattr(self.state, "optimization_evolved_categorical_fraction_history", {}) or {}).items()
             }
 
+        use_moving_average = bool(getattr(self, "optimization_evolution_use_moving_average", False))
+        moving_avg_window = int(max(1, int(getattr(self, "optimization_pop_size", ui_defaults.DEFAULT_OPTIMIZATION_POPULATION_SIZE))))
+
+        if use_moving_average:
+            numeric_hist = {
+                key: self._rolling_average(vals, moving_avg_window)
+                for key, vals in numeric_hist.items()
+            }
+            categorical_hist = {
+                param: {
+                    category: self._rolling_average(vals, moving_avg_window)
+                    for category, vals in dict(cat_map or {}).items()
+                }
+                for param, cat_map in categorical_hist.items()
+            }
+
         def _short_token(token):
             raw = str(token or "").strip()
             if not raw:
@@ -754,6 +770,23 @@ class UIPlottingMixin:
             dpg.set_axis_limits("x_axis_opt_evo", 1.0, max_x + 0.25)
         if dpg.does_item_exist("y_axis_opt_evo"):
             dpg.set_axis_limits("y_axis_opt_evo", 0.0, 1.0)
+
+    @staticmethod
+    def _rolling_average(values, window):
+        vals = [float(v) for v in list(values or [])]
+        if not vals:
+            return []
+
+        win = int(max(1, int(window)))
+        out = []
+        running_sum = 0.0
+        for idx, val in enumerate(vals):
+            running_sum += val
+            if idx >= win:
+                running_sum -= vals[idx - win]
+            denom = min(idx + 1, win)
+            out.append(running_sum / float(denom))
+        return out
 
     def _toggle_plot_item(self, sender, app_data, user_data):
         _ = sender

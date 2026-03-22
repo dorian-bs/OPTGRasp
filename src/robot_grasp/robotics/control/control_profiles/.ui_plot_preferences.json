@@ -38,12 +38,15 @@
     "s_opt_evo_num_pid_kp": true,
     "s_opt_evo_num_poisson": true,
     "s_opt_evo_num_young": true,
-    "s_opt_evo_cat_family_N1": false,
+    "s_opt_evo_cat_family_N1": true,
     "s_opt_evo_cat_family_ideal": true,
     "s_opt_evo_cat_family_P1": true,
     "s_opt_evo_cat_tip_material_profile_balanced": true,
     "s_opt_evo_cat_tip_material_profile_force_tracking": true,
-    "s_opt_evo_cat_tip_material_profile_soft_biomimetic": true
+    "s_opt_evo_cat_tip_material_profile_soft_biomimetic": true,
+    "s_opt_evo_cat_scenario_id_grip_pulses": true,
+    "s_opt_evo_cat_scenario_id_lift_cycle": true,
+    "s_opt_evo_cat_family_A2": true
   },
   "plot_slot_assignments": {
     "slot_1": "force",
