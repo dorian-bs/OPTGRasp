@@ -60,6 +60,22 @@ class UIControlsMixin:
         if field == "scenario_id":
             return scenario_label_to_id(str(app_data))
 
+        if field == "scenario_end_time_s":
+            return self._clamp_float(
+                app_data,
+                float(getattr(ui_defaults, "SCENARIO_END_TIME_MIN_S", 0.25)),
+                float(getattr(ui_defaults, "SCENARIO_END_TIME_MAX_S", 60.0)),
+                float(getattr(ui_defaults, "DEFAULT_SCENARIO_END_TIME_S", 8.0)),
+            )
+
+        if field == "scenario_max_force_n":
+            return self._clamp_float(
+                app_data,
+                float(getattr(ui_defaults, "SCENARIO_MAX_FORCE_MIN_N", 0.05)),
+                float(getattr(ui_defaults, "SCENARIO_MAX_FORCE_MAX_N", 25.0)),
+                float(getattr(ui_defaults, "DEFAULT_SCENARIO_MAX_FORCE_N", 1.0)),
+            )
+
         if field == "force_command_mode":
             selected = str(app_data)
             return selected if selected in ui_defaults.FORCE_COMMAND_MODES else ui_defaults.DEFAULT_FORCE_COMMAND_MODE
@@ -168,6 +184,14 @@ class UIControlsMixin:
             self._handle_xml_file_change(str(app_data))
         elif field == "scenario_id":
             self._trigger_reset()
+        elif field in {"scenario_end_time_s", "scenario_max_force_n"}:
+            self.state.save_sensor_preferences()
+            with self.state.lock:
+                if field == "scenario_end_time_s":
+                    value = float(getattr(self.state, "scenario_end_time_s", getattr(ui_defaults, "DEFAULT_SCENARIO_END_TIME_S", 8.0)))
+                else:
+                    value = float(getattr(self.state, "scenario_max_force_n", getattr(ui_defaults, "DEFAULT_SCENARIO_MAX_FORCE_N", 1.0)))
+            self._set_ui_value_if_exists("ui_scenario_end_time_s" if field == "scenario_end_time_s" else "ui_scenario_max_force_n", value)
         elif field in {"gravity_scale", "sensor_sign_mode", "grasped_object_material_preset"}:
             self._request_full_env_reset(preserve_camera=True)
         elif field == "plot_show_legends":
@@ -1426,6 +1450,8 @@ class UIControlsMixin:
                 "ui_plot_full_history": self.state.plot_full_history,
                 "ui_plot_show_legends": bool(getattr(self.state, "plot_show_legends", ui_defaults.DEFAULT_PLOT_SHOW_LEGENDS)),
                 "ui_scenario_combo": scenario_id_to_label(self.state.scenario_id),
+                "ui_scenario_end_time_s": float(getattr(self.state, "scenario_end_time_s", getattr(ui_defaults, "DEFAULT_SCENARIO_END_TIME_S", 8.0))),
+                "ui_scenario_max_force_n": float(getattr(self.state, "scenario_max_force_n", getattr(ui_defaults, "DEFAULT_SCENARIO_MAX_FORCE_N", 1.0))),
                 "ui_gravity_scale": float(getattr(self.state, "gravity_scale", ui_defaults.DEFAULT_GRAVITY_SCALE)),
                 "ui_sensor_noise_type": str(getattr(self.state, "sensor_noise_type", ui_defaults.DEFAULT_SENSOR_NOISE_TYPE) or ui_defaults.DEFAULT_SENSOR_NOISE_TYPE),
                 "ui_sensor_noise_scale": float(getattr(self.state, "sensor_noise_scale", ui_defaults.DEFAULT_SENSOR_NOISE_SCALE)),

@@ -1,30 +1,23 @@
-import random
 import unittest
 
 from robot_grasp.ui.dashboard.mixins.optimization import UIOptimizationMixin
 
 
 class TestOptimizationScenarioSampling(unittest.TestCase):
-    def test_sample_eval_scenario_id_uses_selected_pool(self):
-        rng = random.Random(123)
-        candidate = {"scenario_id": "manual_hold"}
-        pool = ["manual_hold", "grip_pulses"]
+    def test_evaluation_scenario_sequence_uses_selected_pool_in_order(self):
+        candidate = {"scenario_id": "lift_cycle"}
+        pool = ["manual_hold", "grip_pulses", "manual_hold", "squeeze_hold"]
 
-        picks = [
-            UIOptimizationMixin._sample_eval_scenario_id(candidate, pool, rng)
-            for _ in range(20)
-        ]
+        sequence = UIOptimizationMixin._evaluation_scenario_sequence(candidate, pool)
 
-        self.assertTrue(all(p in set(pool) for p in picks))
-        self.assertGreaterEqual(len(set(picks)), 2)
+        self.assertEqual(sequence, ["manual_hold", "grip_pulses", "squeeze_hold"])
 
-    def test_sample_eval_scenario_id_falls_back_to_candidate_when_pool_empty(self):
-        rng = random.Random(7)
+    def test_evaluation_scenario_sequence_falls_back_to_candidate_when_pool_empty(self):
         candidate = {"scenario_id": "grip_pulses"}
 
-        picked = UIOptimizationMixin._sample_eval_scenario_id(candidate, [], rng)
+        sequence = UIOptimizationMixin._evaluation_scenario_sequence(candidate, [])
 
-        self.assertEqual(picked, "grip_pulses")
+        self.assertEqual(sequence, ["grip_pulses"])
 
 
 if __name__ == "__main__":

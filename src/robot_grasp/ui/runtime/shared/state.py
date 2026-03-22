@@ -47,6 +47,8 @@ class SharedState:
         self.preserve_camera_on_reset = False
         self.xml_file = ui_defaults.DEFAULT_XML_FILE
         self.scenario_id = ui_defaults.DEFAULT_SCENARIO_ID
+        self.scenario_end_time_s = float(getattr(ui_defaults, "DEFAULT_SCENARIO_END_TIME_S", 8.0))
+        self.scenario_max_force_n = float(getattr(ui_defaults, "DEFAULT_SCENARIO_MAX_FORCE_N", 1.0))
         self.gravity_scale = ui_defaults.DEFAULT_GRAVITY_SCALE
         self.sensor_noise_type = ui_defaults.DEFAULT_SENSOR_NOISE_TYPE
         self.sensor_noise_scale = ui_defaults.DEFAULT_SENSOR_NOISE_SCALE
@@ -476,6 +478,28 @@ class SharedState:
 
         with self.lock:
             self.sensor_model_overrides = parsed_overrides
+            try:
+                raw_end_time = float(data.get("scenario_end_time_s", getattr(ui_defaults, "DEFAULT_SCENARIO_END_TIME_S", 8.0)))
+            except (TypeError, ValueError):
+                raw_end_time = float(getattr(ui_defaults, "DEFAULT_SCENARIO_END_TIME_S", 8.0))
+            self.scenario_end_time_s = float(
+                max(
+                    float(getattr(ui_defaults, "SCENARIO_END_TIME_MIN_S", 0.25)),
+                    min(float(getattr(ui_defaults, "SCENARIO_END_TIME_MAX_S", 60.0)), raw_end_time),
+                )
+            )
+
+            try:
+                raw_max_force = float(data.get("scenario_max_force_n", getattr(ui_defaults, "DEFAULT_SCENARIO_MAX_FORCE_N", 1.0)))
+            except (TypeError, ValueError):
+                raw_max_force = float(getattr(ui_defaults, "DEFAULT_SCENARIO_MAX_FORCE_N", 1.0))
+            self.scenario_max_force_n = float(
+                max(
+                    float(getattr(ui_defaults, "SCENARIO_MAX_FORCE_MIN_N", 0.05)),
+                    min(float(getattr(ui_defaults, "SCENARIO_MAX_FORCE_MAX_N", 25.0)), raw_max_force),
+                )
+            )
+
             if "sensor_sync_all_tips" in data:
                 self.sensor_sync_all_tips = bool(data.get("sensor_sync_all_tips", ui_defaults.DEFAULT_SENSOR_SYNC_ALL_TIPS))
             raw_sensor_noise_type = str(data.get("sensor_noise_type", ui_defaults.DEFAULT_SENSOR_NOISE_TYPE) or ui_defaults.DEFAULT_SENSOR_NOISE_TYPE).strip().lower()
@@ -596,6 +620,8 @@ class SharedState:
                     for key, value in dict(getattr(self, "sensor_model_overrides", {}) or {}).items()
                     if isinstance(key, str) and isinstance(value, dict)
                 },
+                "scenario_end_time_s": float(getattr(self, "scenario_end_time_s", getattr(ui_defaults, "DEFAULT_SCENARIO_END_TIME_S", 8.0))),
+                "scenario_max_force_n": float(getattr(self, "scenario_max_force_n", getattr(ui_defaults, "DEFAULT_SCENARIO_MAX_FORCE_N", 1.0))),
                 "controller_type": str(getattr(self, "controller_type", ui_defaults.DEFAULT_CONTROLLER_TYPE) or ui_defaults.DEFAULT_CONTROLLER_TYPE),
                 "sensor_sync_all_tips": bool(getattr(self, "sensor_sync_all_tips", ui_defaults.DEFAULT_SENSOR_SYNC_ALL_TIPS)),
                 "sensor_noise_type": str(getattr(self, "sensor_noise_type", ui_defaults.DEFAULT_SENSOR_NOISE_TYPE) or ui_defaults.DEFAULT_SENSOR_NOISE_TYPE),

@@ -114,6 +114,20 @@ class PhysicsThreadLoopMixin:
             self._scenario_settle_started_at = None
 
     def _scenario_should_pause(self, scenario_t_max, target, smart_force, peak_force):
+        with self.state.lock:
+            control_mode = str(getattr(self.state, "control_mode", ui_defaults.DEFAULT_CONTROL_MODE) or ui_defaults.DEFAULT_CONTROL_MODE)
+            scenario_end_time = float(getattr(self.state, "scenario_end_time_s", getattr(ui_defaults, "DEFAULT_SCENARIO_END_TIME_S", 8.0)))
+
+        is_manual_force_mode = (
+            str(getattr(self, "_active_scenario_id", "")) == str(ui_defaults.DEFAULT_SCENARIO_ID)
+            and control_mode == str(ui_defaults.DEFAULT_CONTROL_MODE)
+        )
+        if is_manual_force_mode:
+            cutoff_time = float(max(0.0, scenario_end_time - float(getattr(ui_defaults, "DEFAULT_SCENARIO_CUTOFF_PAUSE_OFFSET_S", 0.05))))
+            if float(self.sys_time) >= cutoff_time:
+                self._scenario_settle_started_at = None
+                return True
+
         if scenario_t_max is None:
             self._scenario_settle_started_at = None
             return False
@@ -150,7 +164,15 @@ class PhysicsThreadLoopMixin:
             return
 
         desired_target = float(np.interp(self.sys_time, t_force, v_force))
-        desired_target = float(max(0.0, desired_target))
+
+        with self.state.lock:
+            scenario_max_force = float(getattr(self.state, "scenario_max_force_n", getattr(ui_defaults, "DEFAULT_SCENARIO_MAX_FORCE_N", 1.0)))
+
+        base_peak = float(np.max(np.abs(v_force))) if len(v_force) else 0.0
+        if base_peak > 1e-9:
+            desired_target = float(desired_target * (scenario_max_force / base_peak))
+
+        desired_target = float(max(0.0, min(max(0.0, scenario_max_force), desired_target)))
 
         with self.state.lock:
             control_mode = str(getattr(self.state, "control_mode", ui_defaults.DEFAULT_CONTROL_MODE) or ui_defaults.DEFAULT_CONTROL_MODE)
@@ -161,8 +183,17 @@ class PhysicsThreadLoopMixin:
     def _scenario_max_time(self):
         scenario = getattr(self.scenario_player, "scenario", None)
         scenario_id = str(getattr(self.scenario_player, "scenario_id", ui_defaults.DEFAULT_SCENARIO_ID))
-        if scenario is None or scenario_id == ui_defaults.DEFAULT_SCENARIO_ID:
-            return None
+        with self.state.lock:
+            configured_end_time = float(getattr(self.state, "scenario_end_time_s", getattr(ui_defaults, "DEFAULT_SCENARIO_END_TIME_S", 8.0)))
+        configured_end_time = float(max(
+            float(getattr(ui_defaults, "SCENARIO_END_TIME_MIN_S", 0.25)),
+            min(float(getattr(ui_defaults, "SCENARIO_END_TIME_MAX_S", 60.0)), configured_end_time),
+        ))
+
+        if scenario is None:
+            return configured_end_time if scenario_id == ui_defaults.DEFAULT_SCENARIO_ID else None
+        if scenario_id == ui_defaults.DEFAULT_SCENARIO_ID:
+            return configured_end_time
 
         max_candidates = []
         times = getattr(scenario, "times", None)
@@ -173,8 +204,8 @@ class PhysicsThreadLoopMixin:
             max_candidates.append(float(t_force[-1]))
 
         if not max_candidates:
-            return None
-        return float(max(max_candidates))
+            return configured_end_time
+        return float(min(float(max(max_candidates)), configured_end_time))
 
     def _append_plot_and_debug(
         self,

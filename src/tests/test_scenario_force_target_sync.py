@@ -11,10 +11,18 @@ from robot_grasp.ui.runtime.physics.mixins.loop import PhysicsThreadLoopMixin
 class _DummyLoop(PhysicsThreadLoopMixin):
     def __init__(self):
         self.sys_time = 0.5
+        self._active_scenario_id = "lift_cycle"
+        self._scenario_settle_started_at = None
+        self.scenario_stop_tail_s = 1.0
+        self.scenario_settle_target_eps = 0.03
+        self.scenario_settle_force_eps = 0.05
+        self.scenario_settle_hold_s = 0.30
         self.state = SimpleNamespace(
             lock=threading.Lock(),
             control_mode=ui_defaults.DEFAULT_CONTROL_MODE,
             target_force=0.0,
+            scenario_end_time_s=float(getattr(ui_defaults, "DEFAULT_SCENARIO_END_TIME_S", 8.0)),
+            scenario_max_force_n=float(getattr(ui_defaults, "DEFAULT_SCENARIO_MAX_FORCE_N", 1.0)),
         )
         self.scenario_player = SimpleNamespace(
             scenario_id="lift_cycle",
@@ -50,6 +58,38 @@ class TestScenarioForceTargetSync(unittest.TestCase):
         loop._sync_target_force_from_scenario()
 
         self.assertAlmostEqual(loop.state.target_force, 0.44)
+
+    def test_scales_target_force_to_configured_max_force(self):
+        loop = _DummyLoop()
+        loop.state.scenario_max_force_n = 2.0
+
+        loop._sync_target_force_from_scenario()
+
+        # At t=0.5, base target is 0.6 from [0.2, 1.0]; scaled by 2.0/1.0.
+        self.assertAlmostEqual(loop.state.target_force, 1.2, places=6)
+
+    def test_manual_force_mode_pauses_using_cutoff_minus_offset(self):
+        loop = _DummyLoop()
+        loop._active_scenario_id = ui_defaults.DEFAULT_SCENARIO_ID
+        loop.state.scenario_end_time_s = 8.0
+        loop.sys_time = 7.96
+
+        should_pause = loop._scenario_should_pause(
+            scenario_t_max=None,
+            target=0.5,
+            smart_force=0.4,
+            peak_force=0.5,
+        )
+
+        self.assertTrue(should_pause)
+
+    def test_scenario_max_time_is_clamped_by_configured_end_time(self):
+        loop = _DummyLoop()
+        loop.state.scenario_end_time_s = 0.6
+
+        t_max = loop._scenario_max_time()
+
+        self.assertAlmostEqual(t_max, 0.6, places=6)
 
 
 if __name__ == "__main__":

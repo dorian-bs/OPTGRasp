@@ -13,6 +13,7 @@ import dearpygui.dearpygui as dpg
 import numpy as np
 
 from robot_grasp.config.scenarios import (
+    get_scenario,
     list_scenario_labels,
     scenario_id_to_label,
     scenario_label_to_id,
@@ -1005,19 +1006,43 @@ class UIOptimizationMixin:
             self._request_worker_reset()
 
     @staticmethod
-    def _sample_eval_scenario_id(candidate, scenario_pool, rng):
-        pool = [str(v) for v in list(scenario_pool or []) if str(v)]
-        if pool:
-            return str(rng.choice(pool))
-        return str(candidate.get("scenario_id", ui_defaults.DEFAULT_SCENARIO_ID) or ui_defaults.DEFAULT_SCENARIO_ID)
+    def _evaluation_scenario_sequence(candidate, scenario_pool):
+        seen = set()
+        ordered_pool = []
+        for value in list(scenario_pool or []):
+            scenario_id = str(value or "").strip()
+            if not scenario_id or scenario_id in seen:
+                continue
+            ordered_pool.append(scenario_id)
+            seen.add(scenario_id)
+
+        if ordered_pool:
+            return ordered_pool
+
+        fallback = str(candidate.get("scenario_id", ui_defaults.DEFAULT_SCENARIO_ID) or ui_defaults.DEFAULT_SCENARIO_ID)
+        return [fallback]
+
+    @staticmethod
+    def _scenario_duration_s(scenario_id):
+        try:
+            scenario = get_scenario(str(scenario_id))
+        except Exception:
+            return None
+
+        max_candidates = []
+        times = getattr(scenario, "times", None)
+        if times is not None and len(times) > 0:
+            max_candidates.append(float(times[-1]))
+        t_force = getattr(scenario, "target_force_times", None)
+        if t_force is not None and len(t_force) > 0:
+            max_candidates.append(float(t_force[-1]))
+        if not max_candidates:
+            return None
+        return float(max(max_candidates))
 
     def _evaluate_candidate(self, candidate, baseline_overrides, *, scenario_pool=None, rng=None):
-        eval_rng = rng if rng is not None else random
-        eval_scenario_id = self._sample_eval_scenario_id(candidate, scenario_pool, eval_rng)
-
-        eval_candidate = dict(candidate)
-        eval_candidate["scenario_id"] = str(eval_scenario_id)
-        self._apply_candidate_to_runtime(eval_candidate, baseline_overrides, use_ui_reset=False)
+        _ = rng
+        eval_scenarios = self._evaluation_scenario_sequence(candidate, scenario_pool)
 
         use_noisy_measurement = bool(
             getattr(
@@ -1033,6 +1058,8 @@ class UIOptimizationMixin:
             ui_defaults.OPTIMIZATION_RUNTIME_SPEED_SCALE_MAX,
         ))
         eval_duration = float(getattr(self, "optimization_eval_duration_s", ui_defaults.DEFAULT_OPTIMIZATION_EVAL_DURATION_S))
+        scenario_count = max(1, len(eval_scenarios))
+        per_scenario_budget = max(1e-3, float(eval_duration) / float(scenario_count))
         warmup_ratio = float(np.clip(
             float(getattr(self, "optimization_fitness_warmup_ratio", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_WARMUP_RATIO", 0.30))),
             getattr(ui_defaults, "OPTIMIZATION_FITNESS_WARMUP_RATIO_MIN", 0.0),
@@ -1044,46 +1071,112 @@ class UIOptimizationMixin:
             getattr(ui_defaults, "OPTIMIZATION_FITNESS_WARMUP_CAP_S_MAX", 5.0),
         ))
         warmup_duration = min(float(warmup_cap_s), float(warmup_ratio * eval_duration))
-        wall_deadline = time.perf_counter() + max(2.0, (eval_duration / max(1e-6, speed_scale)) * 20.0)
 
         force_errors = []
         peak_forces = []
-        sim_start = None
+
+        total_sim_elapsed = 0.0
+        rolled_segments = 0
+        pending_budgets = [float(per_scenario_budget) for _ in eval_scenarios]
+        active_idx = 0
+        budget_guard = 0
 
         while True:
+            if not pending_budgets or max(pending_budgets) <= 1e-6:
+                break
+
+            if budget_guard > (len(eval_scenarios) * 256):
+                break
+            budget_guard += 1
+
+            idx = None
+            for step in range(len(eval_scenarios)):
+                candidate_idx = (active_idx + step) % len(eval_scenarios)
+                if float(pending_budgets[candidate_idx]) > 1e-6:
+                    idx = candidate_idx
+                    break
+            if idx is None:
+                break
+
+            active_idx = idx
+            budget_s = float(pending_budgets[idx])
+            pending_budgets[idx] = 0.0
+
             with self.state.lock:
                 if bool(getattr(self.state, "optimization_stop_requested", False)):
                     return float("-inf"), {"stopped": True}
-                dbg = dict(getattr(self.state, "debug_info", {}) or {})
 
-            sim_now = float(dbg.get("sim_time_s", 0.0) or 0.0)
-            if sim_start is None:
-                sim_start = sim_now
-            sim_elapsed = max(0.0, sim_now - sim_start)
-
-            if sim_elapsed >= eval_duration:
-                break
-            if time.perf_counter() >= wall_deadline:
-                break
-
-            target = float(dbg.get("target_force", 0.0) or 0.0)
-            if use_noisy_measurement:
-                measured = float(dbg.get("smart_force", 0.0) or 0.0)
-                peak = float(dbg.get("raw_force_peak", 0.0) or 0.0)
+            eval_scenario_id = str(eval_scenarios[idx])
+            scenario_duration = self._scenario_duration_s(eval_scenario_id)
+            if scenario_duration is None:
+                sub_segment_duration = float(max(1e-3, budget_s))
             else:
-                measured = float(dbg.get("ideal_force", 0.0) or 0.0)
-                peak = abs(float(measured))
+                sub_segment_duration = float(max(1e-3, min(budget_s, max(1e-6, float(scenario_duration)))))
 
-            if sim_elapsed >= warmup_duration:
-                force_errors.append(abs(target - measured))
-                peak_forces.append(abs(peak))
-            time.sleep(max(0.005, 0.05 / speed_scale))
+            eval_candidate = dict(candidate)
+            eval_candidate["scenario_id"] = str(eval_scenario_id)
+            self._apply_candidate_to_runtime(eval_candidate, baseline_overrides, use_ui_reset=False)
+
+            wall_deadline = time.perf_counter() + max(2.0, (sub_segment_duration / max(1e-6, speed_scale)) * 20.0)
+            sim_start = None
+            sim_elapsed = 0.0
+            hit_wall_deadline = False
+
+            while True:
+                with self.state.lock:
+                    if bool(getattr(self.state, "optimization_stop_requested", False)):
+                        return float("-inf"), {"stopped": True}
+                    dbg = dict(getattr(self.state, "debug_info", {}) or {})
+
+                sim_now = float(dbg.get("sim_time_s", 0.0) or 0.0)
+                if sim_start is None:
+                    sim_start = sim_now
+                sim_elapsed = max(0.0, sim_now - sim_start)
+
+                if sim_elapsed >= sub_segment_duration:
+                    break
+                if time.perf_counter() >= wall_deadline:
+                    hit_wall_deadline = True
+                    break
+
+                target = float(dbg.get("target_force", 0.0) or 0.0)
+                if use_noisy_measurement:
+                    measured = float(dbg.get("smart_force", 0.0) or 0.0)
+                    peak = float(dbg.get("raw_force_peak", 0.0) or 0.0)
+                else:
+                    measured = float(dbg.get("ideal_force", 0.0) or 0.0)
+                    peak = abs(float(measured))
+
+                absolute_elapsed = float(total_sim_elapsed + sim_elapsed)
+                if absolute_elapsed >= warmup_duration:
+                    force_errors.append(abs(target - measured))
+                    peak_forces.append(abs(peak))
+                time.sleep(max(0.005, 0.05 / speed_scale))
+
+            consumed = float(min(sub_segment_duration, max(0.0, sim_elapsed)))
+            total_sim_elapsed += consumed
+            leftover_budget = max(0.0, float(budget_s - consumed))
+
+            ended_by_duration = (
+                (scenario_duration is not None)
+                and (not hit_wall_deadline)
+                and (consumed + 1e-9 >= sub_segment_duration)
+                and (float(scenario_duration) + 1e-9 <= float(budget_s))
+            )
+            if ended_by_duration and leftover_budget > 1e-6:
+                next_idx = int((idx + 1) % len(eval_scenarios))
+                pending_budgets[next_idx] = float(pending_budgets[next_idx]) + float(leftover_budget)
+                rolled_segments += 1
+
+            active_idx = int((idx + 1) % len(eval_scenarios))
 
         if not force_errors:
             return -1e6, {
                 "mean_abs_error": float("inf"),
                 "mean_peak_force": 0.0,
-                "eval_scenario_id": str(eval_scenario_id),
+                "eval_scenario_id": str(eval_scenarios[0]),
+                "eval_scenario_ids": list(eval_scenarios),
+                "scenario_rollovers": int(rolled_segments),
             }
 
         mean_error = float(np.mean(force_errors))
@@ -1107,7 +1200,10 @@ class UIOptimizationMixin:
             "error_weight": error_weight,
             "peak_weight": peak_weight,
             "warmup_duration_s": float(warmup_duration),
-            "eval_scenario_id": str(eval_scenario_id),
+            "eval_scenario_id": str(eval_scenarios[0]),
+            "eval_scenario_ids": list(eval_scenarios),
+            "scenario_rollovers": int(rolled_segments),
+            "eval_sim_covered_s": float(total_sim_elapsed),
         }
 
     def _random_candidate(

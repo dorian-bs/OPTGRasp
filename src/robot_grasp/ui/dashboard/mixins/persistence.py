@@ -63,6 +63,8 @@ class UIPersistenceMixin:
                     },
                     "scenario": {
                         "scenario_id": str(getattr(self.state, "scenario_id", ui_defaults.DEFAULT_SCENARIO_ID) or ui_defaults.DEFAULT_SCENARIO_ID),
+                        "scenario_end_time_s": float(getattr(self.state, "scenario_end_time_s", getattr(ui_defaults, "DEFAULT_SCENARIO_END_TIME_S", 8.0))),
+                        "scenario_max_force_n": float(getattr(self.state, "scenario_max_force_n", getattr(ui_defaults, "DEFAULT_SCENARIO_MAX_FORCE_N", 1.0))),
                     },
                     "controller_profile": {
                         "profile_name": str(getattr(self.state, "active_profile", "") or ""),
@@ -207,6 +209,30 @@ class UIPersistenceMixin:
         if scenario_id:
             with self.state.lock:
                 self.state.scenario_id = scenario_id
+
+        raw_scenario_end_time = scenario_piece.get("scenario_end_time_s", None)
+        raw_scenario_max_force = scenario_piece.get("scenario_max_force_n", None)
+        with self.state.lock:
+            if raw_scenario_end_time is not None:
+                try:
+                    parsed_end = float(raw_scenario_end_time)
+                except (TypeError, ValueError):
+                    parsed_end = float(getattr(ui_defaults, "DEFAULT_SCENARIO_END_TIME_S", 8.0))
+                self.state.scenario_end_time_s = float(np.clip(
+                    parsed_end,
+                    float(getattr(ui_defaults, "SCENARIO_END_TIME_MIN_S", 0.25)),
+                    float(getattr(ui_defaults, "SCENARIO_END_TIME_MAX_S", 60.0)),
+                ))
+            if raw_scenario_max_force is not None:
+                try:
+                    parsed_force = float(raw_scenario_max_force)
+                except (TypeError, ValueError):
+                    parsed_force = float(getattr(ui_defaults, "DEFAULT_SCENARIO_MAX_FORCE_N", 1.0))
+                self.state.scenario_max_force_n = float(np.clip(
+                    parsed_force,
+                    float(getattr(ui_defaults, "SCENARIO_MAX_FORCE_MIN_N", 0.05)),
+                    float(getattr(ui_defaults, "SCENARIO_MAX_FORCE_MAX_N", 25.0)),
+                ))
 
         control_mode = str(control_piece.get("control_mode", "") or "")
         force_command_mode = str(control_piece.get("force_command_mode", "") or "")

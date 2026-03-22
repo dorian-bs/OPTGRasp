@@ -4,6 +4,7 @@
         "xml_map": {
             "xml_file": "pincer/two_finger/pincer_lifting_modular_tips.xml",
             "gravity_scale": 1.0,
+            "sensor_noise_master_enabled": false,
             "sensor_noise_components": {
                 "white": {
                     "enabled": false,
@@ -26,7 +27,7 @@
             "grasped_object_material_preset": "slippery_hard"
         },
         "scenario": {
-            "scenario_id": "manual_hold"
+            "scenario_id": "squeeze_hold"
         },
         "controller_profile": {
             "profile_name": "default_config.json"
@@ -35,28 +36,28 @@
             "control_mode": "Force",
             "force_command_mode": "Closed-loop",
             "sensor_sign_mode": "raw",
-            "controller_sampling_rate_hz": 50.0
+            "controller_sampling_rate_hz": 25.922047578973547
         },
         "sensor_models": {
             "overrides": {
                 "tactile_left_tip": {
-                    "model": "N1",
+                    "model": "A2",
                     "channel": 0,
-                    "tip_material_profile_mode": "profile",
-                    "young": 32000.0,
-                    "damping": 0.07,
-                    "poisson": 0.35,
+                    "tip_material_profile_mode": "custom",
+                    "young": 183920.6463917709,
+                    "damping": 0.1289380610614287,
+                    "poisson": 0.4010000725339311,
                     "tip_body": "basic_soft",
                     "tip_material_profile": "force_tracking",
                     "tip_contact_profile": "force_tracking"
                 },
                 "tactile_right_tip": {
-                    "model": "N1",
+                    "model": "A2",
                     "channel": 0,
-                    "tip_material_profile_mode": "profile",
-                    "young": 32000.0,
-                    "damping": 0.07,
-                    "poisson": 0.35,
+                    "tip_material_profile_mode": "custom",
+                    "young": 183920.6463917709,
+                    "damping": 0.1289380610614287,
+                    "poisson": 0.4010000725339311,
                     "tip_body": "basic_soft",
                     "tip_material_profile": "force_tracking",
                     "tip_contact_profile": "force_tracking"
@@ -65,7 +66,7 @@
             "saturation_limits_enabled": true,
             "sync_all_tips": true,
             "controller_input_filter_enabled": true,
-            "controller_input_filter_alpha": 0.3059999942779541
+            "controller_input_filter_alpha": 0.3284780058744202
         },
         "camera_defaults": {
             "azimuth": -90.0,
@@ -79,7 +80,7 @@
         },
         "plot_defaults": {
             "plot_time_window": 6.0,
-            "plot_full_history": true,
+            "plot_full_history": false,
             "plot_show_legends": true,
             "plot_auto_pad_ratio": 0.1,
             "show_force_plot": true,
