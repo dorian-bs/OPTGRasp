@@ -1573,6 +1573,7 @@ class UIControlsMixin:
                 "ui_opt_current_run_params_advanced": str(self._optimization_current_run_params_text()) if hasattr(self, "_optimization_current_run_params_text") else "run parameters will appear after Start",
                 "ui_opt_coevolve_material": bool(getattr(self, "optimization_coevolve_material", True)),
                 "ui_opt_material_mode": str(getattr(self, "optimization_material_mode", "continuous") or "continuous"),
+                "ui_opt_material_backend_body": str(getattr(self, "optimization_material_backend_body_type", sensor_defaults.DEFAULT_TIP_BODY_TYPE) or sensor_defaults.DEFAULT_TIP_BODY_TYPE),
                 "ui_opt_material_fixed_family": str(getattr(self, "optimization_material_fixed_family", "ideal") or "ideal"),
                 "ui_opt_material_fixed_young": float(getattr(self, "optimization_material_fixed_young", ui_defaults.OPT_YOUNG_MIN)),
                 "ui_opt_material_fixed_damping": float(getattr(self, "optimization_material_fixed_damping", ui_defaults.OPT_DAMPING_MIN)),

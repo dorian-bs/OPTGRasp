@@ -130,6 +130,7 @@ class UIOptimizationMixin:
             "optimization_poisson_max": float(getattr(self, "optimization_poisson_max", ui_defaults.OPT_POISSON_MAX)),
             "optimization_coevolve_material": bool(getattr(self, "optimization_coevolve_material", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_COEVOLVE_MATERIAL", True))),
             "optimization_material_mode": str(getattr(self, "optimization_material_mode", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_MATERIAL_MODE", "continuous")) or "continuous"),
+            "optimization_material_backend_body_type": str(self._selected_optimization_material_body_type()),
             "optimization_material_presets_text": str(getattr(self, "optimization_material_presets_text", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_MATERIAL_PRESETS", "balanced, force_tracking, human_touch")) or ""),
             "optimization_material_fixed_family": str(getattr(self, "optimization_material_fixed_family", sensor_defaults.DEFAULT_TIP_MATERIAL_PROFILE) or sensor_defaults.DEFAULT_TIP_MATERIAL_PROFILE),
             "optimization_material_fixed_young": float(getattr(self, "optimization_material_fixed_young", ui_defaults.OPT_YOUNG_MIN)),
@@ -218,6 +219,7 @@ class UIOptimizationMixin:
             f"Sensor Families: {sensor_families if str(sensor_families).strip() else 'default'}",
             f"Scenarios: {scenarios if str(scenarios).strip() else 'active scenario'}",
             f"Material Coevolution: {bool(params.get('optimization_coevolve_material', True))}",
+            f"Material Body Backend: {str(params.get('optimization_material_backend_body_type', sensor_defaults.DEFAULT_TIP_BODY_TYPE))}",
             f"Controller Coevolution: {bool(params.get('optimization_coevolve_controller', True))}",
         ]
         return "\n".join(lines)
@@ -281,6 +283,7 @@ class UIOptimizationMixin:
             "optimization_scenarios_text",
             "optimization_result_name",
             "optimization_material_mode",
+            "optimization_material_backend_body_type",
             "optimization_material_presets_text",
             "optimization_material_fixed_family",
             "optimization_controller_types_text",
@@ -288,6 +291,9 @@ class UIOptimizationMixin:
             "optimization_algorithm",
         }:
             setattr(self, field, str(app_data or "").strip())
+            if field == "optimization_material_backend_body_type":
+                self.optimization_material_backend_body_type = self._selected_optimization_material_body_type()
+                self._sync_optimization_material_profile_controls()
             if field == "optimization_algorithm":
                 self.optimization_algorithm = self._selected_optimization_algorithm(getattr(self, "optimization_algorithm", ""))
                 if dpg.does_item_exist("ui_opt_algorithm"):
@@ -558,6 +564,8 @@ class UIOptimizationMixin:
         return sorted(set(normalized))
 
     def _sync_optimization_search_space_checkboxes(self):
+        self._sync_optimization_material_profile_controls()
+
         tip_options = self._optimization_tip_sensor_options()
         selected_tips = set(self._parse_selected_tip_sensors(getattr(self, "optimization_sensor_groups_text", ""), tip_options))
 
@@ -591,6 +599,61 @@ class UIOptimizationMixin:
         for scenario_id, tag in dict(getattr(self, "optimization_scenario_checkbox_tags", {}) or {}).items():
             if dpg.does_item_exist(tag):
                 dpg.set_value(tag, str(scenario_id) in selected_scenarios)
+
+    def _selected_optimization_material_body_type(self):
+        raw = getattr(self, "optimization_material_backend_body_type", sensor_defaults.DEFAULT_TIP_BODY_TYPE)
+        return self._normalize_tip_body_type(raw)
+
+    def _sync_optimization_material_profile_controls(self):
+        tip_body = self._selected_optimization_material_body_type()
+        self.optimization_material_backend_body_type = tip_body
+
+        if dpg.does_item_exist("ui_opt_material_backend_body"):
+            dpg.set_value("ui_opt_material_backend_body", tip_body)
+
+        available_profiles = [str(v) for v in list(self._tip_profile_items_for_body(tip_body))]
+        allowed_profiles = set(available_profiles)
+
+        selected = [
+            profile
+            for profile in self._selected_material_presets(getattr(self, "optimization_material_presets_text", ""))
+            if profile in allowed_profiles
+        ]
+        if not selected:
+            fallback = sensor_defaults.canonical_tip_material_profile(sensor_defaults.DEFAULT_TIP_MATERIAL_PROFILE)
+            selected = [fallback] if fallback in allowed_profiles else list(available_profiles[:1])
+        self.optimization_material_presets_text = ", ".join(selected)
+
+        fixed_profile = sensor_defaults.canonical_tip_material_profile(
+            getattr(self, "optimization_material_fixed_family", (selected[0] if selected else sensor_defaults.DEFAULT_TIP_MATERIAL_PROFILE))
+        )
+        if fixed_profile not in allowed_profiles:
+            fixed_profile = selected[0] if selected else (available_profiles[0] if available_profiles else sensor_defaults.DEFAULT_TIP_MATERIAL_PROFILE)
+        self.optimization_material_fixed_family = str(fixed_profile)
+
+        parent_tag = "ui_opt_material_presets_group"
+        if dpg.does_item_exist(parent_tag):
+            for chk_tag in dict(getattr(self, "optimization_material_preset_checkbox_tags", {}) or {}).values():
+                if dpg.does_item_exist(chk_tag):
+                    dpg.delete_item(chk_tag)
+            self.optimization_material_preset_checkbox_tags = {}
+
+            selected_set = set(selected)
+            for idx, preset_name in enumerate(available_profiles):
+                chk_tag = f"ui_opt_material_preset_cb_{idx}"
+                self.optimization_material_preset_checkbox_tags[preset_name] = chk_tag
+                dpg.add_checkbox(
+                    label=preset_name,
+                    default_value=(preset_name in selected_set),
+                    callback=self._set_optimization_selector_checkbox,
+                    user_data={"kind": "material_preset", "value": preset_name},
+                    parent=parent_tag,
+                    tag=chk_tag,
+                )
+
+        if dpg.does_item_exist("ui_opt_material_fixed_family"):
+            dpg.configure_item("ui_opt_material_fixed_family", items=available_profiles)
+            dpg.set_value("ui_opt_material_fixed_family", str(self.optimization_material_fixed_family))
 
     def _sync_optimization_controller_gene_checkboxes(self):
         selected = set(self._selected_gene_set(getattr(self, "optimization_controller_genes_text", "")))
@@ -675,7 +738,7 @@ class UIOptimizationMixin:
                 selected.add(preset_name)
             else:
                 selected.discard(preset_name)
-            preferred_order = list(sensor_defaults.TIP_MATERIAL_PROFILE_OPTIONS)
+            preferred_order = [str(v) for v in list(self._tip_profile_items_for_body(self._selected_optimization_material_body_type()))]
             ordered = [name for name in preferred_order if name in selected]
             self.optimization_material_presets_text = ", ".join(ordered)
             if not getattr(self, "optimization_material_fixed_family", "") and ordered:
@@ -972,6 +1035,10 @@ class UIOptimizationMixin:
         out["poisson"] = float(np.clip(float(out.get("poisson", ui_defaults.OPT_POISSON_MIN)), ui_defaults.OPT_POISSON_MIN, ui_defaults.OPT_POISSON_MAX))
         out["scenario_id"] = str(out.get("scenario_id", ui_defaults.DEFAULT_SCENARIO_ID))
         out["family"] = str(out.get("family", "ideal") or "ideal")
+        if "tip_body" in out:
+            out["tip_body"] = sensor_defaults.canonical_tip_body_type(
+                out.get("tip_body", sensor_defaults.DEFAULT_TIP_BODY_TYPE)
+            )
         if "controller_type" in out:
             out["controller_type"] = str(out.get("controller_type", ui_defaults.DEFAULT_CONTROLLER_TYPE) or ui_defaults.DEFAULT_CONTROLLER_TYPE)
         if "pid_kp" in out:
@@ -1103,6 +1170,10 @@ class UIOptimizationMixin:
             for sensor_name in sensor_group:
                 prev = dict(overrides.get(sensor_name, {}) or {})
                 prev["model"] = self._build_sensor_model_name(family)
+                if "tip_body" in config:
+                    prev["tip_body"] = sensor_defaults.canonical_tip_body_type(
+                        config.get("tip_body", sensor_defaults.DEFAULT_TIP_BODY_TYPE)
+                    )
                 if "tip_material_profile" in config:
                     profile = sensor_defaults.canonical_tip_material_profile(
                         config.get("tip_material_profile", sensor_defaults.DEFAULT_TIP_MATERIAL_PROFILE)
@@ -1429,6 +1500,7 @@ class UIOptimizationMixin:
             "sensor_group": list(rng.choice(sensor_groups)),
             "family": family,
             "scenario_id": str(rng.choice(scenarios)),
+            "tip_body": sensor_defaults.canonical_tip_body_type(material_cfg.get("tip_body", sensor_defaults.DEFAULT_TIP_BODY_TYPE)),
         }
         if str(material_cfg.get("mode", "continuous")) == "continuous":
             if bool(material_cfg.get("enabled", True)):
@@ -1481,6 +1553,9 @@ class UIOptimizationMixin:
         controller_cfg,
     ):
         out = dict(base)
+        out["tip_body"] = sensor_defaults.canonical_tip_body_type(
+            out.get("tip_body", material_cfg.get("tip_body", sensor_defaults.DEFAULT_TIP_BODY_TYPE))
+        )
         mutation_ratio = float(getattr(self, "optimization_mutation_std_ratio", ui_defaults.DEFAULT_OPTIMIZATION_MUTATION_STD_RATIO))
 
         if rng.random() < 0.2:
@@ -1960,6 +2035,7 @@ class UIOptimizationMixin:
             },
         }
         material_mode = self._selected_material_mode(getattr(self, "optimization_material_mode", "continuous"))
+        material_tip_body = self._selected_optimization_material_body_type()
         material_profiles = self._selected_material_presets(getattr(self, "optimization_material_presets_text", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_MATERIAL_PRESETS", "")))
         fixed_material_profile = sensor_defaults.canonical_tip_material_profile(
             getattr(self, "optimization_material_fixed_family", (material_profiles[0] if material_profiles else sensor_defaults.DEFAULT_TIP_MATERIAL_PROFILE))
@@ -1967,6 +2043,7 @@ class UIOptimizationMixin:
         material_cfg = {
             "enabled": bool(getattr(self, "optimization_coevolve_material", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_COEVOLVE_MATERIAL", True))),
             "mode": material_mode,
+            "tip_body": material_tip_body,
             "presets": list(material_profiles),
             "fixed_profile": fixed_material_profile,
             "fixed_young": float(getattr(self, "optimization_material_fixed_young", ui_defaults.OPT_YOUNG_MIN)),
@@ -2342,6 +2419,7 @@ class UIOptimizationMixin:
         self.optimization_poisson_max = float(ui_defaults.OPT_POISSON_MAX)
         self.optimization_coevolve_material = bool(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_COEVOLVE_MATERIAL", True))
         self.optimization_material_mode = str(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_MATERIAL_MODE", "continuous"))
+        self.optimization_material_backend_body_type = str(sensor_defaults.DEFAULT_TIP_BODY_TYPE)
         self.optimization_material_presets_text = str(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_MATERIAL_PRESETS", "balanced, force_tracking, human_touch"))
         self.optimization_material_fixed_family = str(sensor_defaults.DEFAULT_TIP_MATERIAL_PROFILE)
         self.optimization_material_fixed_young = float(ui_defaults.OPT_YOUNG_MIN)
@@ -2418,6 +2496,7 @@ class UIOptimizationMixin:
             "optimization_poisson_max": float(getattr(self, "optimization_poisson_max", ui_defaults.OPT_POISSON_MAX)),
             "optimization_coevolve_material": bool(getattr(self, "optimization_coevolve_material", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_COEVOLVE_MATERIAL", True))),
             "optimization_material_mode": str(getattr(self, "optimization_material_mode", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_MATERIAL_MODE", "continuous")) or "continuous"),
+            "optimization_material_backend_body_type": str(self._selected_optimization_material_body_type()),
             "optimization_material_presets_text": str(getattr(self, "optimization_material_presets_text", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_MATERIAL_PRESETS", "balanced, force_tracking, human_touch")) or ""),
             "optimization_material_fixed_family": str(getattr(self, "optimization_material_fixed_family", sensor_defaults.DEFAULT_TIP_MATERIAL_PROFILE) or sensor_defaults.DEFAULT_TIP_MATERIAL_PROFILE),
             "optimization_material_fixed_young": float(getattr(self, "optimization_material_fixed_young", ui_defaults.OPT_YOUNG_MIN)),

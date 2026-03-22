@@ -2,6 +2,7 @@ import dearpygui.dearpygui as dpg
 import numpy as np
 
 from robot_grasp.config.scenarios import list_scenario_labels, scenario_id_to_label, scenario_label_to_id
+from robot_grasp.robotics.sensing import defaults as sensor_defaults
 import robot_grasp.ui.runtime.shared.defaults as ui_defaults
 
 
@@ -753,6 +754,19 @@ class UILayoutMixin:
                                             )
 
                                 with dpg.collapsing_header(label="Material", default_open=False):
+                                    material_body_items = list(self._sensor_tip_body_items())
+                                    selected_material_body = self._normalize_tip_body_type(
+                                        getattr(self, "optimization_material_backend_body_type", sensor_defaults.DEFAULT_TIP_BODY_TYPE)
+                                    )
+                                    dpg.add_combo(
+                                        material_body_items,
+                                        default_value=selected_material_body,
+                                        label="Body Backend",
+                                        callback=self._set_optimization_param,
+                                        user_data="optimization_material_backend_body_type",
+                                        width=compact_combo_w,
+                                        tag="ui_opt_material_backend_body",
+                                    )
                                     dpg.add_combo(
                                         ["continuous", "preset_subset"],
                                         default_value=str(getattr(self, "optimization_material_mode", "continuous")),
@@ -764,21 +778,22 @@ class UILayoutMixin:
                                     )
                                     with dpg.tree_node(label="Preset Families", default_open=False, tag="ui_opt_material_presets_tree"):
                                         selected_presets = set(self._selected_material_presets(getattr(self, "optimization_material_presets_text", "")))
-                                        profile_options = list(self._tip_profile_items_for_body("soft"))
+                                        profile_options = list(self._tip_profile_items_for_body(selected_material_body))
                                         self.optimization_material_preset_checkbox_tags = {}
-                                        for idx, preset in enumerate(profile_options):
-                                            preset_name = str(preset)
-                                            tag = f"ui_opt_material_preset_cb_{idx}"
-                                            self.optimization_material_preset_checkbox_tags[preset_name] = tag
-                                            dpg.add_checkbox(
-                                                label=preset_name,
-                                                default_value=(preset_name in selected_presets),
-                                                callback=self._set_optimization_selector_checkbox,
-                                                user_data={"kind": "material_preset", "value": preset_name},
-                                                tag=tag,
-                                            )
+                                        with dpg.group(tag="ui_opt_material_presets_group"):
+                                            for idx, preset in enumerate(profile_options):
+                                                preset_name = str(preset)
+                                                tag = f"ui_opt_material_preset_cb_{idx}"
+                                                self.optimization_material_preset_checkbox_tags[preset_name] = tag
+                                                dpg.add_checkbox(
+                                                    label=preset_name,
+                                                    default_value=(preset_name in selected_presets),
+                                                    callback=self._set_optimization_selector_checkbox,
+                                                    user_data={"kind": "material_preset", "value": preset_name},
+                                                    tag=tag,
+                                                )
                                     with dpg.group(tag="ui_opt_material_fixed_family_group"):
-                                        profile_options = list(self._tip_profile_items_for_body("soft"))
+                                        profile_options = list(self._tip_profile_items_for_body(selected_material_body))
                                         dpg.add_combo(
                                             profile_options,
                                             default_value=str(getattr(self, "optimization_material_fixed_family", profile_options[0] if profile_options else "balanced") or "balanced"),

@@ -5,6 +5,7 @@ from .mixins.optimization import UIOptimizationMixin
 from .mixins.persistence import UIPersistenceMixin
 from .mixins.plotting import UIPlottingMixin
 from .mixins.runtime import UIRuntimeMixin
+from robot_grasp.robotics.sensing import defaults as sensor_defaults
 import robot_grasp.ui.runtime.shared.defaults as ui_defaults
 
 
@@ -97,6 +98,7 @@ class UIManager(
         self.optimization_poisson_max = float(ui_defaults.OPT_POISSON_MAX)
         self.optimization_coevolve_material = bool(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_COEVOLVE_MATERIAL", True))
         self.optimization_material_mode = str(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_MATERIAL_MODE", "continuous"))
+        self.optimization_material_backend_body_type = str(sensor_defaults.DEFAULT_TIP_BODY_TYPE)
         self.optimization_material_presets_text = str(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_MATERIAL_PRESETS", "balanced, force_tracking, human_touch"))
         self.optimization_material_fixed_family = "balanced"
         self.optimization_material_fixed_young = float(ui_defaults.OPT_YOUNG_MIN)
@@ -233,6 +235,7 @@ class UIManager(
 
         str_attrs.extend([
             "optimization_material_mode",
+            "optimization_material_backend_body_type",
             "optimization_material_fixed_family",
         ])
 
