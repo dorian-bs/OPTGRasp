@@ -274,6 +274,12 @@ class UIOptimizationMixin:
             self.state.mode = "run"
             self.state.preserve_camera_on_reset = True
             self.state.reset_flag = True
+        reset_event = getattr(self.state, "optimization_runtime_reset_event", None)
+        if isinstance(reset_event, threading.Event):
+            reset_event.clear()
+        debug_event = getattr(self.state, "optimization_debug_update_event", None)
+        if isinstance(debug_event, threading.Event):
+            debug_event.clear()
 
     def _set_optimization_param(self, sender, app_data, user_data):
         field = str(user_data or "").strip()
@@ -1402,15 +1408,20 @@ class UIOptimizationMixin:
                 sub_segment_duration,
                 speed_scale,
             )
+            debug_event = getattr(self.state, "optimization_debug_update_event", None)
+            if isinstance(debug_event, threading.Event):
+                debug_event.clear()
             sim_start = None
             sim_elapsed = 0.0
             hit_wall_deadline = False
+            last_debug_seq = -1
 
             while True:
                 with self.state.lock:
                     if bool(getattr(self.state, "optimization_stop_requested", False)):
                         return float("-inf"), {"stopped": True}
                     dbg = getattr(self.state, "debug_info", {}) or {}
+                    dbg_seq = int(getattr(self.state, "optimization_debug_update_seq", 0) or 0)
                     sim_now = float(dbg.get("sim_time_s", 0.0) or 0.0)
                     target = float(dbg.get("target_force", 0.0) or 0.0)
                     controller_input = float(dbg.get("smart_force", 0.0) or 0.0)
@@ -1426,18 +1437,25 @@ class UIOptimizationMixin:
                 if time.perf_counter() >= wall_deadline:
                     hit_wall_deadline = True
                     break
-                if use_noisy_measurement:
-                    measured = controller_input
-                else:
-                    measured = ideal_force
+                if dbg_seq != last_debug_seq:
+                    last_debug_seq = dbg_seq
+                    if use_noisy_measurement:
+                        measured = controller_input
+                    else:
+                        measured = ideal_force
 
-                absolute_elapsed = float(total_sim_elapsed + sim_elapsed)
-                if absolute_elapsed >= warmup_duration:
-                    force_errors.append(abs(target - measured))
-                    ideal_input_gaps.append(abs(ideal_force - controller_input))
-                    overshoots.append(max(0.0, abs(measured) - abs(target)))
-                    command_efforts.append(grip_cmd)
-                time.sleep(poll_sleep_s)
+                    absolute_elapsed = float(total_sim_elapsed + sim_elapsed)
+                    if absolute_elapsed >= warmup_duration:
+                        force_errors.append(abs(target - measured))
+                        ideal_input_gaps.append(abs(ideal_force - controller_input))
+                        overshoots.append(max(0.0, abs(measured) - abs(target)))
+                        command_efforts.append(grip_cmd)
+
+                if isinstance(debug_event, threading.Event):
+                    debug_event.wait(timeout=poll_sleep_s)
+                    debug_event.clear()
+                else:
+                    time.sleep(poll_sleep_s)
 
             consumed = float(min(sub_segment_duration, max(0.0, sim_elapsed)))
             total_sim_elapsed += consumed
@@ -1892,6 +1910,20 @@ class UIOptimizationMixin:
 
     def _wait_for_optimization_runtime_reset(self, timeout_s=12.0):
         deadline = time.perf_counter() + float(max(0.1, timeout_s))
+        reset_event = getattr(self.state, "optimization_runtime_reset_event", None)
+        if isinstance(reset_event, threading.Event):
+            while time.perf_counter() < deadline:
+                with self.state.lock:
+                    if not bool(getattr(self.state, "reset_flag", False)):
+                        return True
+                    if bool(getattr(self.state, "optimization_stop_requested", False)):
+                        return False
+                wait_s = min(0.05, max(1e-3, deadline - time.perf_counter()))
+                if reset_event.wait(timeout=wait_s):
+                    with self.state.lock:
+                        return (not bool(getattr(self.state, "reset_flag", False)))
+            return False
+
         while time.perf_counter() < deadline:
             with self.state.lock:
                 if not bool(getattr(self.state, "reset_flag", False)):
@@ -3033,17 +3065,37 @@ class UIOptimizationMixin:
             mean_hist = list(getattr(self.state, "optimization_generation_history", []))
             best_hist = list(getattr(self.state, "optimization_best_history", []))
 
-        x_mean = [float(i + 1) for i in range(len(mean_hist))]
-        x_best = [float(i + 1) for i in range(len(best_hist))]
+        mean_y = [float(v) for v in mean_hist]
+        best_y = [float(v) for v in best_hist]
+
+        signature = (
+            len(mean_y),
+            len(best_y),
+            (mean_y[-1] if mean_y else None),
+            (best_y[-1] if best_y else None),
+        )
+        if signature == getattr(self, "_optimization_plot_signature", None):
+            return
+
+        self._optimization_plot_signature = signature
+
+        x_cache = getattr(self, "_optimization_plot_x_cache", None)
+        max_len = max(len(mean_y), len(best_y))
+        if not isinstance(x_cache, list) or len(x_cache) < max_len:
+            x_cache = [float(i + 1) for i in range(max_len)]
+            self._optimization_plot_x_cache = x_cache
+
+        x_mean = x_cache[:len(mean_y)]
+        x_best = x_cache[:len(best_y)]
 
         if dpg.does_item_exist("s_opt_avg"):
-            dpg.set_value("s_opt_avg", [x_mean, [float(v) for v in mean_hist]])
+            dpg.set_value("s_opt_avg", [x_mean, mean_y])
         if dpg.does_item_exist("s_opt_best"):
-            dpg.set_value("s_opt_best", [x_best, [float(v) for v in best_hist]])
+            dpg.set_value("s_opt_best", [x_best, best_y])
 
-        y_values = [float(v) for v in mean_hist] + [float(v) for v in best_hist]
+        y_values = mean_y + best_y
         if dpg.does_item_exist("x_axis_opt"):
-            max_x = max(len(mean_hist), len(best_hist), 1)
+            max_x = max(max_len, 1)
             dpg.set_axis_limits("x_axis_opt", 1.0, float(max_x) + 0.25)
 
         if dpg.does_item_exist("y_axis_opt"):

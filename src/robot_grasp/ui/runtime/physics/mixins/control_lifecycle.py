@@ -141,7 +141,15 @@ class PhysicsThreadControlLifecycleMixin:
         self.capture_frame()
         with self.state.lock:
             self.state.reset_flag = False
-            return self.state.mode
+            next_mode = self.state.mode
+
+        reset_event = getattr(self.state, "optimization_runtime_reset_event", None)
+        if reset_event is not None:
+            try:
+                reset_event.set()
+            except Exception:
+                pass
+        return next_mode
 
     def _maybe_refresh_controller(self, curr_ctrl, last_ctrl_type):
         if curr_ctrl != last_ctrl_type:

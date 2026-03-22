@@ -188,6 +188,10 @@ class SharedState:
         # Optimization runtime and history
         self.optimization_running = False
         self.optimization_stop_requested = False
+        self.optimization_runtime_reset_event = threading.Event()
+        self.optimization_runtime_reset_event.set()
+        self.optimization_debug_update_event = threading.Event()
+        self.optimization_debug_update_seq = 0
         self.optimization_status = "idle"
         self.optimization_generation = 0
         self.optimization_best_fitness = float("-inf")

@@ -1,4 +1,7 @@
 import unittest
+import collections
+import threading
+import time
 
 from robot_grasp.ui.dashboard.mixins.optimization import UIOptimizationMixin
 from robot_grasp.ui.runtime.physics.thread import PhysicsThread
@@ -41,6 +44,76 @@ class TestOptimizationRuntimeSpeedScale(unittest.TestCase):
         self.assertTrue(PhysicsThread._optimization_diagnostics_enabled(1.0))
         self.assertTrue(PhysicsThread._optimization_diagnostics_enabled(4.0))
         self.assertFalse(PhysicsThread._optimization_diagnostics_enabled(8.0))
+
+    def test_wait_for_runtime_reset_uses_event_signal(self):
+        class _DummyState:
+            def __init__(self):
+                self.lock = threading.Lock()
+                self.reset_flag = True
+                self.optimization_stop_requested = False
+                self.optimization_runtime_reset_event = threading.Event()
+
+        class _Dummy(UIOptimizationMixin):
+            def __init__(self):
+                self.state = _DummyState()
+
+        dummy = _Dummy()
+
+        def _release_reset():
+            time.sleep(0.03)
+            with dummy.state.lock:
+                dummy.state.reset_flag = False
+            dummy.state.optimization_runtime_reset_event.set()
+
+        t = threading.Thread(target=_release_reset, daemon=True)
+        t.start()
+        self.assertTrue(dummy._wait_for_optimization_runtime_reset(timeout_s=0.5))
+
+    def test_wait_for_runtime_reset_stops_when_requested(self):
+        class _DummyState:
+            def __init__(self):
+                self.lock = threading.Lock()
+                self.reset_flag = True
+                self.optimization_stop_requested = True
+                self.optimization_runtime_reset_event = threading.Event()
+
+        class _Dummy(UIOptimizationMixin):
+            def __init__(self):
+                self.state = _DummyState()
+
+        dummy = _Dummy()
+        self.assertFalse(dummy._wait_for_optimization_runtime_reset(timeout_s=0.2))
+
+    def test_worker_reset_clears_optimization_events(self):
+        class _DummyState:
+            def __init__(self):
+                self.lock = threading.Lock()
+                self.plot_data = {"time": collections.deque([1.0], maxlen=10)}
+                self.torque_data = {"torque": collections.deque([2.0], maxlen=10)}
+                self.tactile_data = {"tip": collections.deque([3.0], maxlen=10)}
+                self.debug_info = {"sim_time_s": 1.23}
+                self.mode = "pause"
+                self.preserve_camera_on_reset = False
+                self.reset_flag = False
+                self.optimization_runtime_reset_event = threading.Event()
+                self.optimization_runtime_reset_event.set()
+                self.optimization_debug_update_event = threading.Event()
+                self.optimization_debug_update_event.set()
+
+        class _Dummy(UIOptimizationMixin):
+            def __init__(self):
+                self.state = _DummyState()
+
+        dummy = _Dummy()
+        dummy._request_worker_reset()
+
+        self.assertTrue(dummy.state.reset_flag)
+        self.assertEqual(dummy.state.mode, "run")
+        self.assertFalse(dummy.state.optimization_runtime_reset_event.is_set())
+        self.assertFalse(dummy.state.optimization_debug_update_event.is_set())
+        self.assertEqual(len(dummy.state.plot_data["time"]), 0)
+        self.assertEqual(len(dummy.state.torque_data["torque"]), 0)
+        self.assertEqual(len(dummy.state.tactile_data["tip"]), 0)
 
 
 if __name__ == "__main__":

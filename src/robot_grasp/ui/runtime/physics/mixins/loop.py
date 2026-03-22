@@ -479,6 +479,14 @@ class PhysicsThreadLoopMixin:
                     effective_sim_rate / max(1e-9, float(optimization_speed_scale))
                 ),
             }
+            self.state.optimization_debug_update_seq = int(getattr(self.state, "optimization_debug_update_seq", 0)) + 1
+
+            debug_event = getattr(self.state, "optimization_debug_update_event", None)
+            if debug_event is not None:
+                try:
+                    debug_event.set()
+                except Exception:
+                    pass
 
             self.state.plot_data["ctrl_error"].append(float(ctrl_last_error))
             self.state.plot_data["ctrl_total"].append(float(ctrl_last_output))

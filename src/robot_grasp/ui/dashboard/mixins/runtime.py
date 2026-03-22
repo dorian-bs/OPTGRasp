@@ -1,5 +1,6 @@
 import logging
 import re
+import threading
 import time
 
 import dearpygui.dearpygui as dpg
@@ -164,6 +165,9 @@ class UIRuntimeMixin:
         with self.state.lock:
             self.state.preserve_camera_on_reset = bool(preserve_camera)
             self.state.reset_flag = True
+        reset_event = getattr(self.state, "optimization_runtime_reset_event", None)
+        if isinstance(reset_event, threading.Event):
+            reset_event.clear()
 
     def _clear_runtime_traces(self, capture_previous_run=False):
         if capture_previous_run and (not bool(getattr(self, "pin_previous_run_mode", False))):
