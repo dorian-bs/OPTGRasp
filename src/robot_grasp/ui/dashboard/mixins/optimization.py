@@ -906,8 +906,20 @@ class UIOptimizationMixin:
         else:
             self._request_worker_reset()
 
-    def _evaluate_candidate(self, candidate, baseline_overrides):
-        self._apply_candidate_to_runtime(candidate, baseline_overrides, use_ui_reset=False)
+    @staticmethod
+    def _sample_eval_scenario_id(candidate, scenario_pool, rng):
+        pool = [str(v) for v in list(scenario_pool or []) if str(v)]
+        if pool:
+            return str(rng.choice(pool))
+        return str(candidate.get("scenario_id", ui_defaults.DEFAULT_SCENARIO_ID) or ui_defaults.DEFAULT_SCENARIO_ID)
+
+    def _evaluate_candidate(self, candidate, baseline_overrides, *, scenario_pool=None, rng=None):
+        eval_rng = rng if rng is not None else random
+        eval_scenario_id = self._sample_eval_scenario_id(candidate, scenario_pool, eval_rng)
+
+        eval_candidate = dict(candidate)
+        eval_candidate["scenario_id"] = str(eval_scenario_id)
+        self._apply_candidate_to_runtime(eval_candidate, baseline_overrides, use_ui_reset=False)
 
         use_noisy_measurement = bool(
             getattr(
@@ -970,7 +982,11 @@ class UIOptimizationMixin:
             time.sleep(max(0.005, 0.05 / speed_scale))
 
         if not force_errors:
-            return -1e6, {"mean_abs_error": float("inf"), "mean_peak_force": 0.0}
+            return -1e6, {
+                "mean_abs_error": float("inf"),
+                "mean_peak_force": 0.0,
+                "eval_scenario_id": str(eval_scenario_id),
+            }
 
         mean_error = float(np.mean(force_errors))
         mean_peak = float(np.mean(peak_forces)) if peak_forces else 0.0
@@ -993,6 +1009,7 @@ class UIOptimizationMixin:
             "error_weight": error_weight,
             "peak_weight": peak_weight,
             "warmup_duration_s": float(warmup_duration),
+            "eval_scenario_id": str(eval_scenario_id),
         }
 
     def _random_candidate(
@@ -1552,9 +1569,18 @@ class UIOptimizationMixin:
                     with self.state.lock:
                         if bool(getattr(self.state, "optimization_stop_requested", False)):
                             break
-                    fitness, metrics = self._evaluate_candidate(candidate, baseline["sensor_model_overrides"])
+                    fitness, metrics = self._evaluate_candidate(
+                        candidate,
+                        baseline["sensor_model_overrides"],
+                        scenario_pool=scenarios,
+                        rng=rng,
+                    )
+                    row_candidate = dict(candidate)
+                    eval_scenario = str(dict(metrics or {}).get("eval_scenario_id", "") or "")
+                    if eval_scenario:
+                        row_candidate["scenario_id"] = eval_scenario
                     row = {
-                        "candidate": dict(candidate),
+                        "candidate": row_candidate,
                         "fitness": float(fitness),
                         "metrics": dict(metrics or {}),
                         "generation": gen_idx,
