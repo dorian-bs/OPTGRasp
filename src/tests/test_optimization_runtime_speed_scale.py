@@ -37,6 +37,11 @@ class TestOptimizationRuntimeSpeedScale(unittest.TestCase):
         self.assertGreaterEqual(s_10, 2)
         self.assertGreater(s_30, s_10)
 
+    def test_diagnostics_gating_for_high_speed(self):
+        self.assertTrue(PhysicsThread._optimization_diagnostics_enabled(1.0))
+        self.assertTrue(PhysicsThread._optimization_diagnostics_enabled(4.0))
+        self.assertFalse(PhysicsThread._optimization_diagnostics_enabled(8.0))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -851,6 +851,11 @@ class UIPlottingMixin:
         mpc_lf_active = debug_info.get("mpc_lf_active", None)
         mpc_ld_state = debug_info.get("mpc_ld_state", None)
         mpc_ld_active = debug_info.get("mpc_ld_active", None)
+        opt_running = bool(debug_info.get("optimization_running", False))
+        opt_scale = debug_info.get("optimization_speed_scale", None)
+        opt_stride = debug_info.get("optimization_publish_stride", None)
+        opt_sim_rate = debug_info.get("optimization_effective_sim_rate", None)
+        opt_eff = debug_info.get("optimization_speed_efficiency", None)
 
         dpg.set_value("ui_dbg_mode", f"mode: {mode_val}")
         dpg.set_value("ui_dbg_ctrl", f"controller: {ctrl_val}")
@@ -886,6 +891,19 @@ class UIPlottingMixin:
             dpg.set_value("ui_dbg_mpc", "mpc N/Q/R state-active-solver: -")
             dpg.set_value("ui_dbg_mpc_observer", "mpc Lf/Ld state-active: -")
         dpg.set_value("ui_dbg_scenario", f"scenario: {scen_val}")
+        if opt_running:
+            dpg.set_value(
+                "ui_dbg_opt_speed",
+                (
+                    "optimization speed: "
+                    f"x{_fmt_or_dash(opt_scale, '.2f')} | "
+                    f"effective { _fmt_or_dash(opt_sim_rate, '.2f') } sim_s/s | "
+                    f"eff { _fmt_or_dash(opt_eff, '.2f') } | "
+                    f"stride {int(opt_stride) if opt_stride is not None else '-'}"
+                ),
+            )
+        else:
+            dpg.set_value("ui_dbg_opt_speed", "optimization speed: idle")
         dpg.set_value(
             "ui_dbg_force",
             f"target/filtered/rawAgg/rawPeak/ideal: {tgt:.3f} / {smart:.3f} / {raw_agg:.3f} / {raw_peak:.3f} / {ideal:.3f}",

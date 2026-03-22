@@ -143,6 +143,10 @@ class PhysicsThread(
         self._sensor_noise_brown = {}
         self._sensor_noise_nominal_dt_s = float(max(1e-6, self.control_steps * self.sim_dt))
         self._sensor_noise_sample_dt_s = float(self._sensor_noise_nominal_dt_s)
+        self._optimization_publish_stride_current = 1
+        self._opt_tp_prev_wall_s = None
+        self._opt_tp_prev_sim_s = None
+        self._opt_tp_ema_sim_per_wall = None
         self._reset_force_filter_state()
         self._reset_direct_open_loop_state()
 
@@ -157,7 +161,13 @@ class PhysicsThread(
 
     def _sync_scenario_runtime_state(self, loop_state):
         self._sync_scenario_if_needed(loop_state["scenario_id"], loop_state["xml_rel_path"])
-        self._sync_target_force_from_scenario()
+
+    @staticmethod
+    def _optimization_diagnostics_enabled(speed_scale):
+        """Keep full diagnostics at low speed, reduce overhead at high speed."""
+
+        scale = float(max(1.0, float(speed_scale)))
+        return bool(scale <= 4.0)
 
     def _control_snapshot(self, control_cfg):
         with self.state.lock:
@@ -169,6 +179,10 @@ class PhysicsThread(
 
     def _collect_force_observation_bundle(self):
         obs = self.env._get_observations() if (self.env is not None) else {}
+        with self.state.lock:
+            optimization_running = bool(getattr(self.state, "optimization_running", False))
+            speed_scale = float(getattr(self.state, "optimization_speed_scale", ui_defaults.DEFAULT_OPTIMIZATION_RUNTIME_SPEED_SCALE))
+        include_diagnostics = (not optimization_running) or self._optimization_diagnostics_enabled(speed_scale)
         (
             smart_force,
             raw_smart_force,
@@ -184,7 +198,7 @@ class PhysicsThread(
             force_location_geom_radius,
             force_location_geom_length,
             force_location_complex_channels,
-        ) = self._compute_force_observation(obs)
+        ) = self._compute_force_observation(obs, include_diagnostics=include_diagnostics)
 
         if self._post_reset_warmup_remaining > 0:
             self._post_reset_warmup_remaining -= 1
@@ -380,6 +394,7 @@ class PhysicsThread(
             speed_scale = float(self._optimization_speed_scale())
             sim_batches = self._optimization_sim_batches()
             publish_stride = self._optimization_publish_stride(speed_scale)
+            self._optimization_publish_stride_current = int(max(1, publish_stride))
 
             obs = {}
             smart_force = 0.0

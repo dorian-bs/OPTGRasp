@@ -372,6 +372,34 @@ class PhysicsThreadLoopMixin:
                 except (AttributeError, RuntimeError, TypeError, ValueError):
                     mpc_r_solver = None
 
+            optimization_running = bool(getattr(self.state, "optimization_running", False))
+            optimization_speed_scale = float(
+                getattr(self.state, "optimization_speed_scale", ui_defaults.DEFAULT_OPTIMIZATION_RUNTIME_SPEED_SCALE)
+            )
+            optimization_publish_stride = int(max(1, int(getattr(self, "_optimization_publish_stride_current", 1))))
+            if optimization_running:
+                now_wall = float(time.perf_counter())
+                prev_wall = getattr(self, "_opt_tp_prev_wall_s", None)
+                prev_sim = getattr(self, "_opt_tp_prev_sim_s", None)
+                ema_tp = getattr(self, "_opt_tp_ema_sim_per_wall", None)
+                if prev_wall is not None and prev_sim is not None:
+                    d_wall = max(1e-9, float(now_wall - prev_wall))
+                    d_sim = max(0.0, float(self.sys_time - float(prev_sim)))
+                    instant_tp = float(d_sim / d_wall)
+                    if ema_tp is None:
+                        ema_tp = instant_tp
+                    else:
+                        ema_tp = float((0.8 * float(ema_tp)) + (0.2 * instant_tp))
+                self._opt_tp_prev_wall_s = float(now_wall)
+                self._opt_tp_prev_sim_s = float(self.sys_time)
+                self._opt_tp_ema_sim_per_wall = ema_tp
+                effective_sim_rate = float(ema_tp if ema_tp is not None else 0.0)
+            else:
+                self._opt_tp_prev_wall_s = None
+                self._opt_tp_prev_sim_s = None
+                self._opt_tp_ema_sim_per_wall = None
+                effective_sim_rate = 0.0
+
             self.state.debug_info = {
                 "mode": str(control_mode),
                 "sim_time_s": float(self.sys_time),
@@ -443,6 +471,13 @@ class PhysicsThreadLoopMixin:
                 "mpc_ld_state": float(mpc_ld_state),
                 "mpc_lf_active": mpc_lf_active,
                 "mpc_ld_active": mpc_ld_active,
+                "optimization_running": bool(optimization_running),
+                "optimization_speed_scale": float(optimization_speed_scale),
+                "optimization_publish_stride": int(optimization_publish_stride),
+                "optimization_effective_sim_rate": float(effective_sim_rate),
+                "optimization_speed_efficiency": float(
+                    effective_sim_rate / max(1e-9, float(optimization_speed_scale))
+                ),
             }
 
             self.state.plot_data["ctrl_error"].append(float(ctrl_last_error))

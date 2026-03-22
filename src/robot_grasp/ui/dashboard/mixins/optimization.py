@@ -1410,9 +1410,13 @@ class UIOptimizationMixin:
                 with self.state.lock:
                     if bool(getattr(self.state, "optimization_stop_requested", False)):
                         return float("-inf"), {"stopped": True}
-                    dbg = dict(getattr(self.state, "debug_info", {}) or {})
+                    dbg = getattr(self.state, "debug_info", {}) or {}
+                    sim_now = float(dbg.get("sim_time_s", 0.0) or 0.0)
+                    target = float(dbg.get("target_force", 0.0) or 0.0)
+                    controller_input = float(dbg.get("smart_force", 0.0) or 0.0)
+                    ideal_force = float(dbg.get("ideal_force", 0.0) or 0.0)
+                    grip_cmd = abs(float(dbg.get("grip_cmd", 0.0) or 0.0))
 
-                sim_now = float(dbg.get("sim_time_s", 0.0) or 0.0)
                 if sim_start is None:
                     sim_start = sim_now
                 sim_elapsed = max(0.0, sim_now - sim_start)
@@ -1422,15 +1426,10 @@ class UIOptimizationMixin:
                 if time.perf_counter() >= wall_deadline:
                     hit_wall_deadline = True
                     break
-
-                target = float(dbg.get("target_force", 0.0) or 0.0)
-                controller_input = float(dbg.get("smart_force", 0.0) or 0.0)
-                ideal_force = float(dbg.get("ideal_force", 0.0) or 0.0)
                 if use_noisy_measurement:
                     measured = controller_input
                 else:
                     measured = ideal_force
-                grip_cmd = abs(float(dbg.get("grip_cmd", 0.0) or 0.0))
 
                 absolute_elapsed = float(total_sim_elapsed + sim_elapsed)
                 if absolute_elapsed >= warmup_duration:

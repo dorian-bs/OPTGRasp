@@ -394,14 +394,14 @@ class PhysicsThreadSensorMixin:
         values = np.array([max(0.0, float(v)) for v in force_values], dtype=np.float64)
         return float(np.mean(values))
 
-    def _compute_force_observation(self, obs):
+    def _compute_force_observation(self, obs, include_diagnostics=True):
         tactile_adc = {}
         tactile_force = {}
         tactile_ideal_force = {}
         signal_summaries = {}
         contact_xy_by_channel = {}
-        raw_signal_map = obs.get("__sensor_signals__", {}) if isinstance(obs, dict) else {}
-        raw_contact_ctx = obs.get("__contact_context__", {}) if isinstance(obs, dict) else {}
+        raw_signal_map = obs.get("__sensor_signals__", {}) if (include_diagnostics and isinstance(obs, dict)) else {}
+        raw_contact_ctx = obs.get("__contact_context__", {}) if (include_diagnostics and isinstance(obs, dict)) else {}
         complex_channel_count = 0
 
         for channel in self._active_tactile_channels(obs):
@@ -425,7 +425,7 @@ class PhysicsThreadSensorMixin:
             if ideal_force is not None:
                 tactile_ideal_force[channel] = float(ideal_force)
 
-            if isinstance(raw_signal_map, dict) and channel in raw_signal_map:
+            if include_diagnostics and isinstance(raw_signal_map, dict) and channel in raw_signal_map:
                 vec = np.asarray(raw_signal_map.get(channel), dtype=np.float64).reshape(-1)
                 if vec.size > 0:
                     signal_summaries[channel] = {
@@ -435,7 +435,7 @@ class PhysicsThreadSensorMixin:
                         "max_abs": float(np.max(np.abs(vec))),
                     }
 
-            if isinstance(raw_contact_ctx, dict):
+            if include_diagnostics and isinstance(raw_contact_ctx, dict):
                 ctx = raw_contact_ctx.get(channel)
                 if isinstance(ctx, dict):
                     if not self._is_complex_force_location_channel(channel):
@@ -456,18 +456,26 @@ class PhysicsThreadSensorMixin:
         peak_force = float(max((abs(float(v)) for v in tactile_force.values()), default=0.0))
         smart_force = self._stabilize_smart_force(raw_smart_force, peak_force)
 
-        est_xy = self._weighted_xy(contact_xy_by_channel, tactile_force)
-        ideal_xy = self._weighted_xy(contact_xy_by_channel, tactile_ideal_force)
-        contact_radius = 0.0
-        if contact_xy_by_channel:
-            radii = [
-                float(np.linalg.norm(np.asarray(xy, dtype=np.float64)))
-                for xy in contact_xy_by_channel.values()
-            ]
-            if radii:
-                contact_radius = float(max(radii))
-        geom_radius = float(self._nominal_force_location_geom_radius_m())
-        geom_length = float(self._nominal_force_location_geom_length_m())
+        if include_diagnostics:
+            est_xy = self._weighted_xy(contact_xy_by_channel, tactile_force)
+            ideal_xy = self._weighted_xy(contact_xy_by_channel, tactile_ideal_force)
+            contact_radius = 0.0
+            if contact_xy_by_channel:
+                radii = [
+                    float(np.linalg.norm(np.asarray(xy, dtype=np.float64)))
+                    for xy in contact_xy_by_channel.values()
+                ]
+                if radii:
+                    contact_radius = float(max(radii))
+            geom_radius = float(self._nominal_force_location_geom_radius_m())
+            geom_length = float(self._nominal_force_location_geom_length_m())
+        else:
+            est_xy = (float("nan"), float("nan"))
+            ideal_xy = (float("nan"), float("nan"))
+            contact_radius = 0.0
+            geom_radius = 0.0
+            geom_length = 0.0
+            complex_channel_count = 0
         return (
             float(smart_force),
             float(raw_smart_force),

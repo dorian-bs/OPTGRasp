@@ -1353,6 +1353,7 @@ class UILayoutMixin:
                                 dpg.add_text("mpc N/Q/R state-active-solver: -", tag="ui_dbg_mpc")
                                 dpg.add_text("mpc Lf/Ld state-active: -", tag="ui_dbg_mpc_observer")
                                 dpg.add_text("scenario: -", tag="ui_dbg_scenario")
+                                dpg.add_text("optimization speed: -", tag="ui_dbg_opt_speed")
                                 dpg.add_text("target/filtered/rawAgg/rawPeak: -", tag="ui_dbg_force")
                                 dpg.add_text("tactile channels/force: -", tag="ui_dbg_force_lr")
                                 dpg.add_text("force location: -", tag="ui_dbg_force_loc")
