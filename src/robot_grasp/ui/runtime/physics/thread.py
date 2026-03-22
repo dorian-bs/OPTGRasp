@@ -137,7 +137,14 @@ class PhysicsThread(
         self._post_reset_warmup_remaining = 0
         self._latest_tactile_force_map = {}
         self._smart_force_filter_enabled = bool(ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ENABLED)
+        self._smart_force_filter_method = str(
+            ui_defaults.canonical_input_filter_method(
+                getattr(self.state, "controller_input_filter_method", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_METHOD)
+            )
+        )
         self._smart_force_alpha = float(ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ALPHA)
+        self._smart_force_beta = float(getattr(ui_defaults, "DEFAULT_CONTROLLER_INPUT_FILTER_BETA", 0.10))
+        self._smart_force_gamma = float(getattr(ui_defaults, "DEFAULT_CONTROLLER_INPUT_FILTER_GAMMA", 0.01))
         self._noise_rng = np.random.default_rng()
         self._sensor_noise_states = {}
         self._sensor_noise_brown = {}
@@ -152,6 +159,9 @@ class PhysicsThread(
 
     def _reset_force_filter_state(self):
         self._smart_force_filtered = 0.0
+        self._smart_force_velocity = 0.0
+        self._smart_force_acceleration = 0.0
+        self._smart_force_filter_initialized = False
 
     def _reset_direct_open_loop_state(self):
         self._direct_open_loop_output = 0.0

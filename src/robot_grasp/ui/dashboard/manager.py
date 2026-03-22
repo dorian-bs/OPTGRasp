@@ -105,7 +105,7 @@ class UIManager(
         self.optimization_material_fixed_damping = float(ui_defaults.OPT_DAMPING_MIN)
         self.optimization_material_fixed_poisson = float(ui_defaults.OPT_POISSON_MIN)
         self.optimization_coevolve_controller = bool(ui_defaults.DEFAULT_OPTIMIZATION_COEVOLVE_CONTROLLER)
-        self.optimization_controller_genes_text = "controller_type,pid_kp,pid_ki,pid_kd,mpc_q,mpc_r,mpc_lf,mpc_ld,mpc_horizon,controller_sampling_rate_hz,controller_input_filter_alpha"
+        self.optimization_controller_genes_text = "controller_type,pid_kp,pid_ki,pid_kd,mpc_q,mpc_r,mpc_lf,mpc_ld,mpc_horizon,controller_sampling_rate_hz,controller_input_filter_alpha,controller_input_filter_method,controller_input_filter_beta,controller_input_filter_gamma"
         self.optimization_use_current_values_for_fixed = True
         self.optimization_controller_types_text = str(ui_defaults.DEFAULT_OPTIMIZATION_CONTROLLER_TYPES)
         self.optimization_pid_kp_min = float(ui_defaults.DEFAULT_OPTIMIZATION_PID_KP_MIN)
@@ -128,6 +128,10 @@ class UIManager(
         self.optimization_ctrl_rate_max_hz = float(ui_defaults.DEFAULT_OPTIMIZATION_CTRL_RATE_MAX_HZ)
         self.optimization_input_alpha_min = float(ui_defaults.DEFAULT_OPTIMIZATION_INPUT_ALPHA_MIN)
         self.optimization_input_alpha_max = float(ui_defaults.DEFAULT_OPTIMIZATION_INPUT_ALPHA_MAX)
+        self.optimization_input_beta_min = float(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_INPUT_BETA_MIN", 0.0))
+        self.optimization_input_beta_max = float(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_INPUT_BETA_MAX", 1.0))
+        self.optimization_input_gamma_min = float(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_INPUT_GAMMA_MIN", 0.0))
+        self.optimization_input_gamma_max = float(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_INPUT_GAMMA_MAX", 1.0))
         self.optimization_run_headless = False
         self.optimization_evolution_use_moving_average = False
         self.optimization_sensor_model_strict_mode = True
@@ -218,6 +222,10 @@ class UIManager(
             "optimization_ctrl_rate_max_hz",
             "optimization_input_alpha_min",
             "optimization_input_alpha_max",
+            "optimization_input_beta_min",
+            "optimization_input_beta_max",
+            "optimization_input_gamma_min",
+            "optimization_input_gamma_max",
             "optimization_runtime_speed_scale",
             "optimization_material_fixed_young",
             "optimization_material_fixed_damping",

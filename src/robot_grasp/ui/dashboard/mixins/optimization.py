@@ -36,7 +36,10 @@ class UIOptimizationMixin:
         "mpc_ld",
         "mpc_horizon",
         "controller_sampling_rate_hz",
+        "controller_input_filter_method",
         "controller_input_filter_alpha",
+        "controller_input_filter_beta",
+        "controller_input_filter_gamma",
     )
 
     _CONTROLLER_GENE_LABELS = {
@@ -50,7 +53,10 @@ class UIOptimizationMixin:
         "mpc_ld": "MPC L_d",
         "mpc_horizon": "MPC Horizon",
         "controller_sampling_rate_hz": "Sampling Freq (Hz)",
+        "controller_input_filter_method": "Input Filter Method",
         "controller_input_filter_alpha": "Input Alpha",
+        "controller_input_filter_beta": "Input Beta",
+        "controller_input_filter_gamma": "Input Gamma",
     }
 
     @staticmethod
@@ -75,7 +81,10 @@ class UIOptimizationMixin:
             "mpc_ld": float(ui_defaults.DEFAULT_MPC_LD),
             "mpc_horizon": int(ui_defaults.DEFAULT_MPC_HORIZON),
             "controller_sampling_rate_hz": float(ui_defaults.DEFAULT_CONTROLLER_SAMPLING_RATE_HZ),
+            "controller_input_filter_method": str(getattr(ui_defaults, "DEFAULT_CONTROLLER_INPUT_FILTER_METHOD", "lpf")),
             "controller_input_filter_alpha": float(ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ALPHA),
+            "controller_input_filter_beta": float(getattr(ui_defaults, "DEFAULT_CONTROLLER_INPUT_FILTER_BETA", 0.10)),
+            "controller_input_filter_gamma": float(getattr(ui_defaults, "DEFAULT_CONTROLLER_INPUT_FILTER_GAMMA", 0.01)),
         }
 
         path = self._optimization_fixed_defaults_path()
@@ -98,6 +107,8 @@ class UIOptimizationMixin:
             value = data.get(key)
             if key in {"controller_type"}:
                 merged[key] = str(value)
+            elif key in {"controller_input_filter_method"}:
+                merged[key] = str(ui_defaults.canonical_input_filter_method(value))
             elif key in {"mpc_horizon"}:
                 try:
                     merged[key] = int(value)
@@ -160,6 +171,10 @@ class UIOptimizationMixin:
             "optimization_ctrl_rate_max_hz": float(getattr(self, "optimization_ctrl_rate_max_hz", ui_defaults.DEFAULT_OPTIMIZATION_CTRL_RATE_MAX_HZ)),
             "optimization_input_alpha_min": float(getattr(self, "optimization_input_alpha_min", ui_defaults.DEFAULT_OPTIMIZATION_INPUT_ALPHA_MIN)),
             "optimization_input_alpha_max": float(getattr(self, "optimization_input_alpha_max", ui_defaults.DEFAULT_OPTIMIZATION_INPUT_ALPHA_MAX)),
+            "optimization_input_beta_min": float(getattr(self, "optimization_input_beta_min", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_INPUT_BETA_MIN", 0.0))),
+            "optimization_input_beta_max": float(getattr(self, "optimization_input_beta_max", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_INPUT_BETA_MAX", 1.0))),
+            "optimization_input_gamma_min": float(getattr(self, "optimization_input_gamma_min", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_INPUT_GAMMA_MIN", 0.0))),
+            "optimization_input_gamma_max": float(getattr(self, "optimization_input_gamma_max", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_INPUT_GAMMA_MAX", 1.0))),
             "optimization_result_name": str(getattr(self, "optimization_result_name", "") or ""),
             "optimization_run_headless": bool(getattr(self, "optimization_run_headless", False)),
             "optimization_evolution_use_moving_average": bool(getattr(self, "optimization_evolution_use_moving_average", False)),
@@ -463,6 +478,22 @@ class UIOptimizationMixin:
             "optimization_input_alpha_max": (
                 getattr(ui_defaults, "OPTIMIZATION_INPUT_ALPHA_SEARCH_MIN", 0.0),
                 getattr(ui_defaults, "OPTIMIZATION_INPUT_ALPHA_SEARCH_MAX", 1.0),
+            ),
+            "optimization_input_beta_min": (
+                getattr(ui_defaults, "OPTIMIZATION_INPUT_BETA_SEARCH_MIN", 0.0),
+                getattr(ui_defaults, "OPTIMIZATION_INPUT_BETA_SEARCH_MAX", 1.0),
+            ),
+            "optimization_input_beta_max": (
+                getattr(ui_defaults, "OPTIMIZATION_INPUT_BETA_SEARCH_MIN", 0.0),
+                getattr(ui_defaults, "OPTIMIZATION_INPUT_BETA_SEARCH_MAX", 1.0),
+            ),
+            "optimization_input_gamma_min": (
+                getattr(ui_defaults, "OPTIMIZATION_INPUT_GAMMA_SEARCH_MIN", 0.0),
+                getattr(ui_defaults, "OPTIMIZATION_INPUT_GAMMA_SEARCH_MAX", 1.0),
+            ),
+            "optimization_input_gamma_max": (
+                getattr(ui_defaults, "OPTIMIZATION_INPUT_GAMMA_SEARCH_MIN", 0.0),
+                getattr(ui_defaults, "OPTIMIZATION_INPUT_GAMMA_SEARCH_MAX", 1.0),
             ),
             "optimization_runtime_speed_scale": (
                 ui_defaults.OPTIMIZATION_RUNTIME_SPEED_SCALE_MIN,
@@ -979,6 +1010,8 @@ class UIOptimizationMixin:
                 "mpc_horizon": controller_cfg.get("mpc_horizon"),
                 "controller_sampling_rate_hz": controller_cfg.get("controller_sampling_rate_hz"),
                 "controller_input_filter_alpha": controller_cfg.get("controller_input_filter_alpha"),
+                "controller_input_filter_beta": controller_cfg.get("controller_input_filter_beta"),
+                "controller_input_filter_gamma": controller_cfg.get("controller_input_filter_gamma"),
             }
             for gene, bounds in numeric_gene_ranges.items():
                 if gene not in opt_genes:
@@ -993,6 +1026,11 @@ class UIOptimizationMixin:
 
             if ("controller_type" in opt_genes) and (len(list(controller_cfg.get("types", []) or [])) > 1):
                 categorical_values["controller_type"] = [str(v) for v in list(controller_cfg.get("types", []) or [])]
+            if ("controller_input_filter_method" in opt_genes) and (len(list(controller_cfg.get("controller_input_filter_method", []) or [])) > 1):
+                categorical_values["controller_input_filter_method"] = sorted(set([
+                    str(ui_defaults.canonical_input_filter_method(v))
+                    for v in list(controller_cfg.get("controller_input_filter_method", []) or [])
+                ]))
 
         return {
             "numeric_bounds": numeric_bounds,
@@ -1112,11 +1150,29 @@ class UIOptimizationMixin:
                 getattr(ui_defaults, "OPTIMIZATION_CTRL_RATE_SEARCH_MIN_HZ", 0.1),
                 getattr(ui_defaults, "OPTIMIZATION_CTRL_RATE_SEARCH_MAX_HZ", 5000.0),
             ))
+        if "controller_input_filter_method" in out:
+            out["controller_input_filter_method"] = str(
+                ui_defaults.canonical_input_filter_method(
+                    out.get("controller_input_filter_method", getattr(ui_defaults, "DEFAULT_CONTROLLER_INPUT_FILTER_METHOD", "lpf"))
+                )
+            )
         if "controller_input_filter_alpha" in out:
             out["controller_input_filter_alpha"] = float(np.clip(
                 float(out.get("controller_input_filter_alpha", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ALPHA)),
                 getattr(ui_defaults, "OPTIMIZATION_INPUT_ALPHA_SEARCH_MIN", 0.0),
                 getattr(ui_defaults, "OPTIMIZATION_INPUT_ALPHA_SEARCH_MAX", 1.0),
+            ))
+        if "controller_input_filter_beta" in out:
+            out["controller_input_filter_beta"] = float(np.clip(
+                float(out.get("controller_input_filter_beta", getattr(ui_defaults, "DEFAULT_CONTROLLER_INPUT_FILTER_BETA", 0.10))),
+                getattr(ui_defaults, "OPTIMIZATION_INPUT_BETA_SEARCH_MIN", 0.0),
+                getattr(ui_defaults, "OPTIMIZATION_INPUT_BETA_SEARCH_MAX", 1.0),
+            ))
+        if "controller_input_filter_gamma" in out:
+            out["controller_input_filter_gamma"] = float(np.clip(
+                float(out.get("controller_input_filter_gamma", getattr(ui_defaults, "DEFAULT_CONTROLLER_INPUT_FILTER_GAMMA", 0.01))),
+                getattr(ui_defaults, "OPTIMIZATION_INPUT_GAMMA_SEARCH_MIN", 0.0),
+                getattr(ui_defaults, "OPTIMIZATION_INPUT_GAMMA_SEARCH_MAX", 1.0),
             ))
         if "tip_material_profile" in out:
             out["tip_material_profile"] = sensor_defaults.canonical_tip_material_profile(
@@ -1231,9 +1287,31 @@ class UIOptimizationMixin:
                 self.state.mpc_horizon = int(config.get("mpc_horizon", self.state.mpc_horizon))
             if "controller_sampling_rate_hz" in config:
                 self.state.controller_sampling_rate_hz = float(config.get("controller_sampling_rate_hz", self.state.controller_sampling_rate_hz))
+            if "controller_input_filter_method" in config:
+                self.state.controller_input_filter_method = str(
+                    ui_defaults.canonical_input_filter_method(
+                        config.get("controller_input_filter_method", getattr(self.state, "controller_input_filter_method", getattr(ui_defaults, "DEFAULT_CONTROLLER_INPUT_FILTER_METHOD", "lpf")))
+                    )
+                )
             if "controller_input_filter_alpha" in config:
                 self.state.controller_input_filter_alpha = float(config.get("controller_input_filter_alpha", self.state.controller_input_filter_alpha))
+            if "controller_input_filter_beta" in config:
+                self.state.controller_input_filter_beta = float(config.get("controller_input_filter_beta", getattr(self.state, "controller_input_filter_beta", getattr(ui_defaults, "DEFAULT_CONTROLLER_INPUT_FILTER_BETA", 0.10))))
+            if "controller_input_filter_gamma" in config:
+                self.state.controller_input_filter_gamma = float(config.get("controller_input_filter_gamma", getattr(self.state, "controller_input_filter_gamma", getattr(ui_defaults, "DEFAULT_CONTROLLER_INPUT_FILTER_GAMMA", 0.01))))
             self.state.controller_input_filter_enabled = True
+
+            active_type = str(getattr(self.state, "controller_type", ui_defaults.DEFAULT_CONTROLLER_TYPE) or ui_defaults.DEFAULT_CONTROLLER_TYPE)
+            if active_type == "MPC":
+                self.state.mpc_controller_input_filter_method = str(getattr(self.state, "controller_input_filter_method", getattr(ui_defaults, "DEFAULT_MPC_CONTROLLER_INPUT_FILTER_METHOD", "abg")))
+                self.state.mpc_controller_input_filter_alpha = float(getattr(self.state, "controller_input_filter_alpha", ui_defaults.DEFAULT_MPC_CONTROLLER_INPUT_FILTER_ALPHA))
+                self.state.mpc_controller_input_filter_beta = float(getattr(self.state, "controller_input_filter_beta", getattr(ui_defaults, "DEFAULT_MPC_CONTROLLER_INPUT_FILTER_BETA", 0.18)))
+                self.state.mpc_controller_input_filter_gamma = float(getattr(self.state, "controller_input_filter_gamma", getattr(ui_defaults, "DEFAULT_MPC_CONTROLLER_INPUT_FILTER_GAMMA", 0.02)))
+            else:
+                self.state.pid_controller_input_filter_method = str(getattr(self.state, "controller_input_filter_method", getattr(ui_defaults, "DEFAULT_PID_CONTROLLER_INPUT_FILTER_METHOD", "lpf")))
+                self.state.pid_controller_input_filter_alpha = float(getattr(self.state, "controller_input_filter_alpha", ui_defaults.DEFAULT_PID_CONTROLLER_INPUT_FILTER_ALPHA))
+                self.state.pid_controller_input_filter_beta = float(getattr(self.state, "controller_input_filter_beta", getattr(ui_defaults, "DEFAULT_PID_CONTROLLER_INPUT_FILTER_BETA", 0.10)))
+                self.state.pid_controller_input_filter_gamma = float(getattr(self.state, "controller_input_filter_gamma", getattr(ui_defaults, "DEFAULT_PID_CONTROLLER_INPUT_FILTER_GAMMA", 0.01)))
             self.state.optimization_status = (
                 f"running generation {int(getattr(self.state, 'optimization_generation', 0))}"
                 f" | {family} | {str(getattr(self.state, 'controller_type', ui_defaults.DEFAULT_CONTROLLER_TYPE))} | {self.state.scenario_id}"
@@ -1583,7 +1661,10 @@ class UIOptimizationMixin:
                     "mpc_ld": self._sample_uniform(rng, *controller_cfg["mpc_ld"]) if "mpc_ld" in opt_genes else float(fixed.get("mpc_ld", ui_defaults.DEFAULT_MPC_LD)),
                     "mpc_horizon": int(round(self._sample_uniform(rng, *controller_cfg["mpc_horizon"]))) if "mpc_horizon" in opt_genes else int(fixed.get("mpc_horizon", ui_defaults.DEFAULT_MPC_HORIZON)),
                     "controller_sampling_rate_hz": self._sample_uniform(rng, *controller_cfg["controller_sampling_rate_hz"]) if "controller_sampling_rate_hz" in opt_genes else float(fixed.get("controller_sampling_rate_hz", ui_defaults.DEFAULT_CONTROLLER_SAMPLING_RATE_HZ)),
+                    "controller_input_filter_method": str(rng.choice(controller_cfg["controller_input_filter_method"])) if "controller_input_filter_method" in opt_genes else str(fixed.get("controller_input_filter_method", getattr(ui_defaults, "DEFAULT_CONTROLLER_INPUT_FILTER_METHOD", "lpf"))),
                     "controller_input_filter_alpha": self._sample_uniform(rng, *controller_cfg["controller_input_filter_alpha"]) if "controller_input_filter_alpha" in opt_genes else float(fixed.get("controller_input_filter_alpha", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ALPHA)),
+                    "controller_input_filter_beta": self._sample_uniform(rng, *controller_cfg["controller_input_filter_beta"]) if "controller_input_filter_beta" in opt_genes else float(fixed.get("controller_input_filter_beta", getattr(ui_defaults, "DEFAULT_CONTROLLER_INPUT_FILTER_BETA", 0.10))),
+                    "controller_input_filter_gamma": self._sample_uniform(rng, *controller_cfg["controller_input_filter_gamma"]) if "controller_input_filter_gamma" in opt_genes else float(fixed.get("controller_input_filter_gamma", getattr(ui_defaults, "DEFAULT_CONTROLLER_INPUT_FILTER_GAMMA", 0.01))),
                 }
             )
         else:
@@ -1638,6 +1719,8 @@ class UIOptimizationMixin:
             opt_genes = set(controller_cfg.get("opt_genes", set()))
             if ("controller_type" in opt_genes) and rng.random() < 0.2:
                 out["controller_type"] = str(rng.choice(controller_cfg["types"]))
+            if ("controller_input_filter_method" in opt_genes) and rng.random() < 0.2:
+                out["controller_input_filter_method"] = str(rng.choice(controller_cfg["controller_input_filter_method"]))
 
             for key, span_key in (
                 ("pid_kp", "pid_kp"),
@@ -1649,6 +1732,8 @@ class UIOptimizationMixin:
                 ("mpc_ld", "mpc_ld"),
                 ("controller_sampling_rate_hz", "controller_sampling_rate_hz"),
                 ("controller_input_filter_alpha", "controller_input_filter_alpha"),
+                ("controller_input_filter_beta", "controller_input_filter_beta"),
+                ("controller_input_filter_gamma", "controller_input_filter_gamma"),
             ):
                 lo, hi = controller_cfg[span_key]
                 span = max(1e-9, float(hi - lo))
@@ -1677,6 +1762,8 @@ class UIOptimizationMixin:
                 "mpc_ld",
                 "controller_sampling_rate_hz",
                 "controller_input_filter_alpha",
+                "controller_input_filter_beta",
+                "controller_input_filter_gamma",
             ):
                 lo, hi = controller_cfg[key]
                 out[key] = float(np.clip(float(out.get(key, lo)), lo, hi))
@@ -1709,6 +1796,8 @@ class UIOptimizationMixin:
                 "mpc_ld",
                 "controller_sampling_rate_hz",
                 "controller_input_filter_alpha",
+                "controller_input_filter_beta",
+                "controller_input_filter_gamma",
             ):
                 if key in opt_genes and (key in controller_cfg):
                     lo, hi = controller_cfg[key]
@@ -1965,7 +2054,32 @@ class UIOptimizationMixin:
                 "max_vel": float(getattr(self.state, "max_vel", ui_defaults.DEFAULT_MAX_VEL)),
                 "controller_sampling_rate_hz": float(getattr(self.state, "controller_sampling_rate_hz", ui_defaults.DEFAULT_CONTROLLER_SAMPLING_RATE_HZ)),
                 "controller_input_filter_enabled": bool(getattr(self.state, "controller_input_filter_enabled", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ENABLED)),
+                "controller_input_filter_method": str(
+                    ui_defaults.canonical_input_filter_method(
+                        getattr(self.state, "controller_input_filter_method", getattr(ui_defaults, "DEFAULT_CONTROLLER_INPUT_FILTER_METHOD", "lpf"))
+                    )
+                ),
                 "controller_input_filter_alpha": float(getattr(self.state, "controller_input_filter_alpha", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ALPHA)),
+                "controller_input_filter_beta": float(getattr(self.state, "controller_input_filter_beta", getattr(ui_defaults, "DEFAULT_CONTROLLER_INPUT_FILTER_BETA", 0.10))),
+                "controller_input_filter_gamma": float(getattr(self.state, "controller_input_filter_gamma", getattr(ui_defaults, "DEFAULT_CONTROLLER_INPUT_FILTER_GAMMA", 0.01))),
+                "pid_controller_input_filter_method": str(
+                    ui_defaults.canonical_input_filter_method(
+                        getattr(self.state, "pid_controller_input_filter_method", getattr(ui_defaults, "DEFAULT_PID_CONTROLLER_INPUT_FILTER_METHOD", "lpf"))
+                    )
+                ),
+                "mpc_controller_input_filter_method": str(
+                    ui_defaults.canonical_input_filter_method(
+                        getattr(self.state, "mpc_controller_input_filter_method", getattr(ui_defaults, "DEFAULT_MPC_CONTROLLER_INPUT_FILTER_METHOD", "abg"))
+                    )
+                ),
+                "pid_controller_input_filter_alpha": float(getattr(self.state, "pid_controller_input_filter_alpha", ui_defaults.DEFAULT_PID_CONTROLLER_INPUT_FILTER_ALPHA)),
+                "mpc_controller_input_filter_alpha": float(getattr(self.state, "mpc_controller_input_filter_alpha", ui_defaults.DEFAULT_MPC_CONTROLLER_INPUT_FILTER_ALPHA)),
+                "pid_controller_input_filter_beta": float(getattr(self.state, "pid_controller_input_filter_beta", getattr(ui_defaults, "DEFAULT_PID_CONTROLLER_INPUT_FILTER_BETA", 0.10))),
+                "mpc_controller_input_filter_beta": float(getattr(self.state, "mpc_controller_input_filter_beta", getattr(ui_defaults, "DEFAULT_MPC_CONTROLLER_INPUT_FILTER_BETA", 0.18))),
+                "pid_controller_input_filter_gamma": float(getattr(self.state, "pid_controller_input_filter_gamma", getattr(ui_defaults, "DEFAULT_PID_CONTROLLER_INPUT_FILTER_GAMMA", 0.01))),
+                "mpc_controller_input_filter_gamma": float(getattr(self.state, "mpc_controller_input_filter_gamma", getattr(ui_defaults, "DEFAULT_MPC_CONTROLLER_INPUT_FILTER_GAMMA", 0.02))),
+                "pid_controller_sampling_rate_hz": float(getattr(self.state, "pid_controller_sampling_rate_hz", ui_defaults.DEFAULT_PID_CONTROLLER_SAMPLING_RATE_HZ)),
+                "mpc_controller_sampling_rate_hz": float(getattr(self.state, "mpc_controller_sampling_rate_hz", ui_defaults.DEFAULT_MPC_CONTROLLER_SAMPLING_RATE_HZ)),
                 "topology_prox_weight": float(getattr(self.state, "topology_prox_weight", ui_defaults.DEFAULT_TOPOLOGY_PROX_WEIGHT)),
                 "topology_dist_weight": float(getattr(self.state, "topology_dist_weight", ui_defaults.DEFAULT_TOPOLOGY_DIST_WEIGHT)),
                 "topology_balance_gain": float(getattr(self.state, "topology_balance_gain", ui_defaults.DEFAULT_TOPOLOGY_BALANCE_GAIN)),
@@ -2091,11 +2205,27 @@ class UIOptimizationMixin:
                 getattr(ui_defaults, "OPTIMIZATION_CTRL_RATE_SEARCH_MIN_HZ", 0.1),
                 getattr(ui_defaults, "OPTIMIZATION_CTRL_RATE_SEARCH_MAX_HZ", 5000.0),
             ),
+            "controller_input_filter_method": [
+                str(ui_defaults.canonical_input_filter_method(v))
+                for v in list(getattr(ui_defaults, "CONTROLLER_INPUT_FILTER_METHOD_ITEMS", ("lpf", "abg")))
+            ],
             "controller_input_filter_alpha": self._clip_range(
                 getattr(self, "optimization_input_alpha_min", ui_defaults.DEFAULT_OPTIMIZATION_INPUT_ALPHA_MIN),
                 getattr(self, "optimization_input_alpha_max", ui_defaults.DEFAULT_OPTIMIZATION_INPUT_ALPHA_MAX),
                 getattr(ui_defaults, "OPTIMIZATION_INPUT_ALPHA_SEARCH_MIN", 0.0),
                 getattr(ui_defaults, "OPTIMIZATION_INPUT_ALPHA_SEARCH_MAX", 1.0),
+            ),
+            "controller_input_filter_beta": self._clip_range(
+                getattr(self, "optimization_input_beta_min", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_INPUT_BETA_MIN", 0.0)),
+                getattr(self, "optimization_input_beta_max", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_INPUT_BETA_MAX", 1.0)),
+                getattr(ui_defaults, "OPTIMIZATION_INPUT_BETA_SEARCH_MIN", 0.0),
+                getattr(ui_defaults, "OPTIMIZATION_INPUT_BETA_SEARCH_MAX", 1.0),
+            ),
+            "controller_input_filter_gamma": self._clip_range(
+                getattr(self, "optimization_input_gamma_min", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_INPUT_GAMMA_MIN", 0.0)),
+                getattr(self, "optimization_input_gamma_max", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_INPUT_GAMMA_MAX", 1.0)),
+                getattr(ui_defaults, "OPTIMIZATION_INPUT_GAMMA_SEARCH_MIN", 0.0),
+                getattr(ui_defaults, "OPTIMIZATION_INPUT_GAMMA_SEARCH_MAX", 1.0),
             ),
             "fixed": self._load_optimization_fixed_defaults(),
             "fixed_manual": {
@@ -2109,7 +2239,14 @@ class UIOptimizationMixin:
                 "mpc_ld": float(baseline.get("mpc_ld", ui_defaults.DEFAULT_MPC_LD)),
                 "mpc_horizon": int(baseline.get("mpc_horizon", ui_defaults.DEFAULT_MPC_HORIZON)),
                 "controller_sampling_rate_hz": float(baseline.get("controller_sampling_rate_hz", ui_defaults.DEFAULT_CONTROLLER_SAMPLING_RATE_HZ)),
+                "controller_input_filter_method": str(
+                    ui_defaults.canonical_input_filter_method(
+                        baseline.get("controller_input_filter_method", getattr(ui_defaults, "DEFAULT_CONTROLLER_INPUT_FILTER_METHOD", "lpf"))
+                    )
+                ),
                 "controller_input_filter_alpha": float(baseline.get("controller_input_filter_alpha", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ALPHA)),
+                "controller_input_filter_beta": float(baseline.get("controller_input_filter_beta", getattr(ui_defaults, "DEFAULT_CONTROLLER_INPUT_FILTER_BETA", 0.10))),
+                "controller_input_filter_gamma": float(baseline.get("controller_input_filter_gamma", getattr(ui_defaults, "DEFAULT_CONTROLLER_INPUT_FILTER_GAMMA", 0.01))),
             },
         }
         material_mode = self._selected_material_mode(getattr(self, "optimization_material_mode", "continuous"))
@@ -2362,7 +2499,13 @@ class UIOptimizationMixin:
                             "mpc_ld": [float(controller_cfg["mpc_ld"][0]), float(controller_cfg["mpc_ld"][1])],
                             "mpc_horizon": [int(controller_cfg["mpc_horizon"][0]), int(controller_cfg["mpc_horizon"][1])],
                             "controller_sampling_rate_hz": [float(controller_cfg["controller_sampling_rate_hz"][0]), float(controller_cfg["controller_sampling_rate_hz"][1])],
+                            "controller_input_filter_method": [
+                                str(ui_defaults.canonical_input_filter_method(v))
+                                for v in list(controller_cfg.get("controller_input_filter_method", []))
+                            ],
                             "controller_input_filter_alpha": [float(controller_cfg["controller_input_filter_alpha"][0]), float(controller_cfg["controller_input_filter_alpha"][1])],
+                            "controller_input_filter_beta": [float(controller_cfg["controller_input_filter_beta"][0]), float(controller_cfg["controller_input_filter_beta"][1])],
+                            "controller_input_filter_gamma": [float(controller_cfg["controller_input_filter_gamma"][0]), float(controller_cfg["controller_input_filter_gamma"][1])],
                         },
                         "fixed_values": dict(controller_cfg.get("fixed", {})),
                     },
@@ -2437,7 +2580,32 @@ class UIOptimizationMixin:
                 self.state.max_vel = float(baseline["max_vel"])
                 self.state.controller_sampling_rate_hz = float(baseline["controller_sampling_rate_hz"])
                 self.state.controller_input_filter_enabled = bool(baseline["controller_input_filter_enabled"])
+                self.state.controller_input_filter_method = str(
+                    ui_defaults.canonical_input_filter_method(
+                        baseline.get("controller_input_filter_method", getattr(ui_defaults, "DEFAULT_CONTROLLER_INPUT_FILTER_METHOD", "lpf"))
+                    )
+                )
                 self.state.controller_input_filter_alpha = float(baseline["controller_input_filter_alpha"])
+                self.state.controller_input_filter_beta = float(baseline.get("controller_input_filter_beta", getattr(ui_defaults, "DEFAULT_CONTROLLER_INPUT_FILTER_BETA", 0.10)))
+                self.state.controller_input_filter_gamma = float(baseline.get("controller_input_filter_gamma", getattr(ui_defaults, "DEFAULT_CONTROLLER_INPUT_FILTER_GAMMA", 0.01)))
+                self.state.pid_controller_input_filter_method = str(
+                    ui_defaults.canonical_input_filter_method(
+                        baseline.get("pid_controller_input_filter_method", getattr(ui_defaults, "DEFAULT_PID_CONTROLLER_INPUT_FILTER_METHOD", "lpf"))
+                    )
+                )
+                self.state.mpc_controller_input_filter_method = str(
+                    ui_defaults.canonical_input_filter_method(
+                        baseline.get("mpc_controller_input_filter_method", getattr(ui_defaults, "DEFAULT_MPC_CONTROLLER_INPUT_FILTER_METHOD", "abg"))
+                    )
+                )
+                self.state.pid_controller_input_filter_alpha = float(baseline.get("pid_controller_input_filter_alpha", ui_defaults.DEFAULT_PID_CONTROLLER_INPUT_FILTER_ALPHA))
+                self.state.mpc_controller_input_filter_alpha = float(baseline.get("mpc_controller_input_filter_alpha", ui_defaults.DEFAULT_MPC_CONTROLLER_INPUT_FILTER_ALPHA))
+                self.state.pid_controller_input_filter_beta = float(baseline.get("pid_controller_input_filter_beta", getattr(ui_defaults, "DEFAULT_PID_CONTROLLER_INPUT_FILTER_BETA", 0.10)))
+                self.state.mpc_controller_input_filter_beta = float(baseline.get("mpc_controller_input_filter_beta", getattr(ui_defaults, "DEFAULT_MPC_CONTROLLER_INPUT_FILTER_BETA", 0.18)))
+                self.state.pid_controller_input_filter_gamma = float(baseline.get("pid_controller_input_filter_gamma", getattr(ui_defaults, "DEFAULT_PID_CONTROLLER_INPUT_FILTER_GAMMA", 0.01)))
+                self.state.mpc_controller_input_filter_gamma = float(baseline.get("mpc_controller_input_filter_gamma", getattr(ui_defaults, "DEFAULT_MPC_CONTROLLER_INPUT_FILTER_GAMMA", 0.02)))
+                self.state.pid_controller_sampling_rate_hz = float(baseline.get("pid_controller_sampling_rate_hz", ui_defaults.DEFAULT_PID_CONTROLLER_SAMPLING_RATE_HZ))
+                self.state.mpc_controller_sampling_rate_hz = float(baseline.get("mpc_controller_sampling_rate_hz", ui_defaults.DEFAULT_MPC_CONTROLLER_SAMPLING_RATE_HZ))
                 self.state.topology_prox_weight = float(baseline["topology_prox_weight"])
                 self.state.topology_dist_weight = float(baseline["topology_dist_weight"])
                 self.state.topology_balance_gain = float(baseline["topology_balance_gain"])
@@ -2529,7 +2697,8 @@ class UIOptimizationMixin:
         self.optimization_controller_genes_text = (
             "controller_type,pid_kp,pid_ki,pid_kd,"
             "mpc_q,mpc_r,mpc_lf,mpc_ld,mpc_horizon,"
-            "controller_sampling_rate_hz,controller_input_filter_alpha"
+            "controller_sampling_rate_hz,controller_input_filter_alpha,"
+            "controller_input_filter_method,controller_input_filter_beta,controller_input_filter_gamma"
         )
         self.optimization_use_current_values_for_fixed = True
         self.optimization_controller_types_text = str(ui_defaults.DEFAULT_OPTIMIZATION_CONTROLLER_TYPES)
@@ -2553,6 +2722,10 @@ class UIOptimizationMixin:
         self.optimization_ctrl_rate_max_hz = float(ui_defaults.DEFAULT_OPTIMIZATION_CTRL_RATE_MAX_HZ)
         self.optimization_input_alpha_min = float(ui_defaults.DEFAULT_OPTIMIZATION_INPUT_ALPHA_MIN)
         self.optimization_input_alpha_max = float(ui_defaults.DEFAULT_OPTIMIZATION_INPUT_ALPHA_MAX)
+        self.optimization_input_beta_min = float(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_INPUT_BETA_MIN", 0.0))
+        self.optimization_input_beta_max = float(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_INPUT_BETA_MAX", 1.0))
+        self.optimization_input_gamma_min = float(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_INPUT_GAMMA_MIN", 0.0))
+        self.optimization_input_gamma_max = float(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_INPUT_GAMMA_MAX", 1.0))
         self.optimization_result_name = ""
         self.optimization_run_headless = False
         self.optimization_sensor_model_strict_mode = True
@@ -2627,6 +2800,10 @@ class UIOptimizationMixin:
             "optimization_ctrl_rate_max_hz": float(getattr(self, "optimization_ctrl_rate_max_hz", ui_defaults.DEFAULT_OPTIMIZATION_CTRL_RATE_MAX_HZ)),
             "optimization_input_alpha_min": float(getattr(self, "optimization_input_alpha_min", ui_defaults.DEFAULT_OPTIMIZATION_INPUT_ALPHA_MIN)),
             "optimization_input_alpha_max": float(getattr(self, "optimization_input_alpha_max", ui_defaults.DEFAULT_OPTIMIZATION_INPUT_ALPHA_MAX)),
+            "optimization_input_beta_min": float(getattr(self, "optimization_input_beta_min", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_INPUT_BETA_MIN", 0.0))),
+            "optimization_input_beta_max": float(getattr(self, "optimization_input_beta_max", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_INPUT_BETA_MAX", 1.0))),
+            "optimization_input_gamma_min": float(getattr(self, "optimization_input_gamma_min", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_INPUT_GAMMA_MIN", 0.0))),
+            "optimization_input_gamma_max": float(getattr(self, "optimization_input_gamma_max", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_INPUT_GAMMA_MAX", 1.0))),
             "optimization_result_name": str(getattr(self, "optimization_result_name", "") or ""),
             "optimization_run_headless": bool(getattr(self, "optimization_run_headless", False)),
             "optimization_sensor_model_strict_mode": bool(getattr(self, "optimization_sensor_model_strict_mode", True)),
@@ -2975,7 +3152,14 @@ class UIOptimizationMixin:
             mpc_ld = float(getattr(self.state, "mpc_ld", ui_defaults.DEFAULT_MPC_LD))
             mpc_horizon = int(getattr(self.state, "mpc_horizon", ui_defaults.DEFAULT_MPC_HORIZON))
             ctrl_rate_hz = float(getattr(self.state, "controller_sampling_rate_hz", ui_defaults.DEFAULT_CONTROLLER_SAMPLING_RATE_HZ))
+            input_method = str(
+                ui_defaults.canonical_input_filter_method(
+                    getattr(self.state, "controller_input_filter_method", getattr(ui_defaults, "DEFAULT_CONTROLLER_INPUT_FILTER_METHOD", "lpf"))
+                )
+            )
             input_alpha = float(getattr(self.state, "controller_input_filter_alpha", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ALPHA))
+            input_beta = float(getattr(self.state, "controller_input_filter_beta", getattr(ui_defaults, "DEFAULT_CONTROLLER_INPUT_FILTER_BETA", 0.10)))
+            input_gamma = float(getattr(self.state, "controller_input_filter_gamma", getattr(ui_defaults, "DEFAULT_CONTROLLER_INPUT_FILTER_GAMMA", 0.01)))
             input_filter_enabled = bool(getattr(self.state, "controller_input_filter_enabled", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ENABLED))
             dbg = dict(getattr(self.state, "debug_info", {}) or {})
             overrides = {
@@ -2985,6 +3169,11 @@ class UIOptimizationMixin:
             }
 
         active_filter_enabled = bool(dbg.get("controller_input_filter_enabled", input_filter_enabled))
+        active_filter_method = str(
+            ui_defaults.canonical_input_filter_method(
+                dbg.get("controller_input_filter_method", input_method)
+            )
+        )
         raw_agg = float(dbg.get("raw_force_aggregate", 0.0) or 0.0)
         filtered = float(dbg.get("smart_force", 0.0) or 0.0)
         def _row(name, value):
@@ -2995,7 +3184,10 @@ class UIOptimizationMixin:
             _row("Target Force (N)", f"{target_force:.3f}"),
             _row("Controller", controller_type),
             _row("Sampling Rate Hz", f"{ctrl_rate_hz:.3f}"),
+            _row("Input Filter Method", active_filter_method),
             _row("Input Alpha", f"{input_alpha:.4f}"),
+            _row("Input Beta", f"{input_beta:.4f}"),
+            _row("Input Gamma", f"{input_gamma:.4f}"),
             _row("Input Filter Enabled", str(active_filter_enabled)),
             _row("Controller Input (raw|filtered)", f"{raw_agg:.4f} | {filtered:.4f}"),
             "",

@@ -574,6 +574,17 @@ class UILayoutMixin:
                                             user_data="controller_input_filter_enabled",
                                             tag="ui_controller_input_filter_enabled",
                                         )
+                                        dpg.add_combo(
+                                            list(getattr(ui_defaults, "CONTROLLER_INPUT_FILTER_METHOD_ITEMS", ("lpf", "abg"))),
+                                            label="Method",
+                                            default_value=str(
+                                                getattr(self.state, "controller_input_filter_method", getattr(ui_defaults, "DEFAULT_CONTROLLER_INPUT_FILTER_METHOD", "lpf"))
+                                            ),
+                                            callback=self._set_var,
+                                            user_data="controller_input_filter_method",
+                                            width=compact_combo_w,
+                                            tag="ui_controller_input_filter_method",
+                                        )
                                         dpg.add_slider_float(
                                             label="LPF (1.0 = no filter)",
                                             default_value=float(getattr(self.state, "controller_input_filter_alpha", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ALPHA)),
@@ -584,6 +595,33 @@ class UILayoutMixin:
                                             user_data="controller_input_filter_alpha",
                                             width=compact_slider_w,
                                             tag="ui_controller_input_filter_alpha",
+                                        )
+                                        dpg.add_slider_float(
+                                            label="ABG Beta",
+                                            default_value=float(getattr(self.state, "controller_input_filter_beta", getattr(ui_defaults, "DEFAULT_CONTROLLER_INPUT_FILTER_BETA", 0.10))),
+                                            min_value=float(getattr(ui_defaults, "CONTROLLER_INPUT_FILTER_BETA_MIN", 0.0)),
+                                            max_value=float(getattr(ui_defaults, "CONTROLLER_INPUT_FILTER_BETA_MAX", 1.0)),
+                                            format="%.4f",
+                                            callback=self._set_var,
+                                            user_data="controller_input_filter_beta",
+                                            width=compact_slider_w,
+                                            tag="ui_controller_input_filter_beta",
+                                        )
+                                        dpg.add_slider_float(
+                                            label="ABG Gamma",
+                                            default_value=float(getattr(self.state, "controller_input_filter_gamma", getattr(ui_defaults, "DEFAULT_CONTROLLER_INPUT_FILTER_GAMMA", 0.01))),
+                                            min_value=float(getattr(ui_defaults, "CONTROLLER_INPUT_FILTER_GAMMA_MIN", 0.0)),
+                                            max_value=float(getattr(ui_defaults, "CONTROLLER_INPUT_FILTER_GAMMA_MAX", 1.0)),
+                                            format="%.4f",
+                                            callback=self._set_var,
+                                            user_data="controller_input_filter_gamma",
+                                            width=compact_slider_w,
+                                            tag="ui_controller_input_filter_gamma",
+                                        )
+                                        dpg.add_text(
+                                            "ABG is a real-world tracking filter (state: force, slope, curvature).",
+                                            color=(160, 160, 160, 255),
+                                            wrap=compact_slider_w,
                                         )
                                     dpg.add_button(
                                         label="Reset",
@@ -918,6 +956,16 @@ class UILayoutMixin:
                                         with dpg.group(horizontal=True):
                                             dpg.add_input_float(label="", default_value=float(getattr(self, "optimization_input_alpha_min", ui_defaults.DEFAULT_OPTIMIZATION_INPUT_ALPHA_MIN)), callback=self._set_optimization_param, user_data="optimization_input_alpha_min", width=optimization_range_input_w, format="%.4f", tag="ui_opt_input_alpha_min")
                                             dpg.add_input_float(label="", default_value=float(getattr(self, "optimization_input_alpha_max", ui_defaults.DEFAULT_OPTIMIZATION_INPUT_ALPHA_MAX)), callback=self._set_optimization_param, user_data="optimization_input_alpha_max", width=optimization_range_input_w, format="%.4f", tag="ui_opt_input_alpha_max")
+                                        dpg.add_separator()
+                                        dpg.add_text("Input Beta | (min,max)", color=(180, 180, 180, 255))
+                                        with dpg.group(horizontal=True):
+                                            dpg.add_input_float(label="", default_value=float(getattr(self, "optimization_input_beta_min", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_INPUT_BETA_MIN", 0.0))), callback=self._set_optimization_param, user_data="optimization_input_beta_min", width=optimization_range_input_w, format="%.4f", tag="ui_opt_input_beta_min")
+                                            dpg.add_input_float(label="", default_value=float(getattr(self, "optimization_input_beta_max", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_INPUT_BETA_MAX", 1.0))), callback=self._set_optimization_param, user_data="optimization_input_beta_max", width=optimization_range_input_w, format="%.4f", tag="ui_opt_input_beta_max")
+                                        dpg.add_separator()
+                                        dpg.add_text("Input Gamma | (min,max)", color=(180, 180, 180, 255))
+                                        with dpg.group(horizontal=True):
+                                            dpg.add_input_float(label="", default_value=float(getattr(self, "optimization_input_gamma_min", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_INPUT_GAMMA_MIN", 0.0))), callback=self._set_optimization_param, user_data="optimization_input_gamma_min", width=optimization_range_input_w, format="%.4f", tag="ui_opt_input_gamma_min")
+                                            dpg.add_input_float(label="", default_value=float(getattr(self, "optimization_input_gamma_max", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_INPUT_GAMMA_MAX", 1.0))), callback=self._set_optimization_param, user_data="optimization_input_gamma_max", width=optimization_range_input_w, format="%.4f", tag="ui_opt_input_gamma_max")
                                     with dpg.tree_node(label="PID Ranges", default_open=False, tag="ui_opt_controller_pid_group"):
                                         dpg.add_separator()
                                         dpg.add_text("Kp | (min,max)", color=(180, 180, 180, 255))

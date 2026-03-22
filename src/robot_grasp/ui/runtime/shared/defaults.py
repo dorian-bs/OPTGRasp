@@ -153,11 +153,26 @@ DEFAULT_SENSOR_SATURATION_LIMITS_ENABLED = sensor_defaults.DEFAULT_SENSOR_SATURA
 DEFAULT_SENSOR_SYNC_ALL_TIPS = sensor_defaults.DEFAULT_SENSOR_SYNC_ALL_TIPS
 DEFAULT_SENSOR_MODEL_STRICT_MODE = False
 DEFAULT_CONTROLLER_INPUT_FILTER_ENABLED = True
+CONTROLLER_INPUT_FILTER_METHOD_ITEMS = ("lpf", "abg")
+CONTROLLER_INPUT_FILTER_METHODS = set(CONTROLLER_INPUT_FILTER_METHOD_ITEMS)
+DEFAULT_CONTROLLER_INPUT_FILTER_METHOD = "lpf"
+DEFAULT_PID_CONTROLLER_INPUT_FILTER_METHOD = "lpf"
+DEFAULT_MPC_CONTROLLER_INPUT_FILTER_METHOD = "abg"
 DEFAULT_PID_CONTROLLER_INPUT_FILTER_ALPHA = 0.2
 DEFAULT_MPC_CONTROLLER_INPUT_FILTER_ALPHA = 0.8
 DEFAULT_CONTROLLER_INPUT_FILTER_ALPHA = DEFAULT_PID_CONTROLLER_INPUT_FILTER_ALPHA
 CONTROLLER_INPUT_FILTER_ALPHA_MIN = 0.01
 CONTROLLER_INPUT_FILTER_ALPHA_MAX = 1.0
+DEFAULT_PID_CONTROLLER_INPUT_FILTER_BETA = 0.10
+DEFAULT_MPC_CONTROLLER_INPUT_FILTER_BETA = 0.18
+DEFAULT_CONTROLLER_INPUT_FILTER_BETA = DEFAULT_PID_CONTROLLER_INPUT_FILTER_BETA
+CONTROLLER_INPUT_FILTER_BETA_MIN = 0.0
+CONTROLLER_INPUT_FILTER_BETA_MAX = 1.0
+DEFAULT_PID_CONTROLLER_INPUT_FILTER_GAMMA = 0.01
+DEFAULT_MPC_CONTROLLER_INPUT_FILTER_GAMMA = 0.02
+DEFAULT_CONTROLLER_INPUT_FILTER_GAMMA = DEFAULT_PID_CONTROLLER_INPUT_FILTER_GAMMA
+CONTROLLER_INPUT_FILTER_GAMMA_MIN = 0.0
+CONTROLLER_INPUT_FILTER_GAMMA_MAX = 1.0
 DEFAULT_PID_CONTROLLER_SAMPLING_RATE_HZ = 75.0
 DEFAULT_MPC_CONTROLLER_SAMPLING_RATE_HZ = 50.0
 DEFAULT_CONTROLLER_SAMPLING_RATE_HZ = DEFAULT_PID_CONTROLLER_SAMPLING_RATE_HZ
@@ -438,6 +453,14 @@ DEFAULT_OPTIMIZATION_INPUT_ALPHA_MIN = CONTROLLER_INPUT_FILTER_ALPHA_MIN
 DEFAULT_OPTIMIZATION_INPUT_ALPHA_MAX = CONTROLLER_INPUT_FILTER_ALPHA_MAX
 OPTIMIZATION_INPUT_ALPHA_SEARCH_MIN = 0.0
 OPTIMIZATION_INPUT_ALPHA_SEARCH_MAX = 1.0
+DEFAULT_OPTIMIZATION_INPUT_BETA_MIN = CONTROLLER_INPUT_FILTER_BETA_MIN
+DEFAULT_OPTIMIZATION_INPUT_BETA_MAX = CONTROLLER_INPUT_FILTER_BETA_MAX
+OPTIMIZATION_INPUT_BETA_SEARCH_MIN = 0.0
+OPTIMIZATION_INPUT_BETA_SEARCH_MAX = 1.0
+DEFAULT_OPTIMIZATION_INPUT_GAMMA_MIN = CONTROLLER_INPUT_FILTER_GAMMA_MIN
+DEFAULT_OPTIMIZATION_INPUT_GAMMA_MAX = CONTROLLER_INPUT_FILTER_GAMMA_MAX
+OPTIMIZATION_INPUT_GAMMA_SEARCH_MIN = 0.0
+OPTIMIZATION_INPUT_GAMMA_SEARCH_MAX = 1.0
 DEFAULT_OPTIMIZATION_TOPOLOGY_PROX_MIN = 0.0
 DEFAULT_OPTIMIZATION_TOPOLOGY_PROX_MAX = 1.0
 DEFAULT_OPTIMIZATION_TOPOLOGY_DIST_MIN = 0.0
@@ -489,10 +512,22 @@ CONTROL_RUNTIME_DEFAULTS = {
     "lift_target": DEFAULT_LIFT_TARGET,
     "lift_target_bounds": (DEFAULT_LIFT_TARGET_MIN, DEFAULT_LIFT_TARGET_MAX),
     "controller_input_filter_enabled": DEFAULT_CONTROLLER_INPUT_FILTER_ENABLED,
+    "controller_input_filter_method": DEFAULT_CONTROLLER_INPUT_FILTER_METHOD,
+    "controller_input_filter_method_items": CONTROLLER_INPUT_FILTER_METHOD_ITEMS,
     "controller_input_filter_alpha": DEFAULT_CONTROLLER_INPUT_FILTER_ALPHA,
     "controller_input_filter_alpha_bounds": (
         CONTROLLER_INPUT_FILTER_ALPHA_MIN,
         CONTROLLER_INPUT_FILTER_ALPHA_MAX,
+    ),
+    "controller_input_filter_beta": DEFAULT_CONTROLLER_INPUT_FILTER_BETA,
+    "controller_input_filter_beta_bounds": (
+        CONTROLLER_INPUT_FILTER_BETA_MIN,
+        CONTROLLER_INPUT_FILTER_BETA_MAX,
+    ),
+    "controller_input_filter_gamma": DEFAULT_CONTROLLER_INPUT_FILTER_GAMMA,
+    "controller_input_filter_gamma_bounds": (
+        CONTROLLER_INPUT_FILTER_GAMMA_MIN,
+        CONTROLLER_INPUT_FILTER_GAMMA_MAX,
     ),
     "controller_sampling_rate_hz": DEFAULT_CONTROLLER_SAMPLING_RATE_HZ,
     "controller_sampling_rate_bounds_hz": (
@@ -504,11 +539,17 @@ CONTROL_RUNTIME_DEFAULTS = {
 CONTROLLER_TYPE_DEFAULTS = {
     "PID": {
         "sampling_rate_hz": DEFAULT_PID_CONTROLLER_SAMPLING_RATE_HZ,
+        "input_filter_method": DEFAULT_PID_CONTROLLER_INPUT_FILTER_METHOD,
         "input_filter_alpha": DEFAULT_PID_CONTROLLER_INPUT_FILTER_ALPHA,
+        "input_filter_beta": DEFAULT_PID_CONTROLLER_INPUT_FILTER_BETA,
+        "input_filter_gamma": DEFAULT_PID_CONTROLLER_INPUT_FILTER_GAMMA,
     },
     "MPC": {
         "sampling_rate_hz": DEFAULT_MPC_CONTROLLER_SAMPLING_RATE_HZ,
+        "input_filter_method": DEFAULT_MPC_CONTROLLER_INPUT_FILTER_METHOD,
         "input_filter_alpha": DEFAULT_MPC_CONTROLLER_INPUT_FILTER_ALPHA,
+        "input_filter_beta": DEFAULT_MPC_CONTROLLER_INPUT_FILTER_BETA,
+        "input_filter_gamma": DEFAULT_MPC_CONTROLLER_INPUT_FILTER_GAMMA,
     },
 }
 
@@ -608,6 +649,12 @@ OPTIMIZATION_DEFAULTS = {
                 DEFAULT_OPTIMIZATION_MPC_HORIZON_MAX,
             ),
         },
+        "filter_bounds": {
+            "method_items": CONTROLLER_INPUT_FILTER_METHOD_ITEMS,
+            "alpha": (DEFAULT_OPTIMIZATION_INPUT_ALPHA_MIN, DEFAULT_OPTIMIZATION_INPUT_ALPHA_MAX),
+            "beta": (DEFAULT_OPTIMIZATION_INPUT_BETA_MIN, DEFAULT_OPTIMIZATION_INPUT_BETA_MAX),
+            "gamma": (DEFAULT_OPTIMIZATION_INPUT_GAMMA_MIN, DEFAULT_OPTIMIZATION_INPUT_GAMMA_MAX),
+        },
     },
 }
 
@@ -619,6 +666,46 @@ def default_input_filter_alpha_for_controller(controller_type: str) -> float:
     if token in CONTROLLER_TYPE_DEFAULTS:
         return float(CONTROLLER_TYPE_DEFAULTS[token]["input_filter_alpha"])
     return float(DEFAULT_CONTROLLER_INPUT_FILTER_ALPHA)
+
+
+def canonical_input_filter_method(method_name: str) -> str:
+    """Return canonical controller input filter method token."""
+
+    token = str(method_name or DEFAULT_CONTROLLER_INPUT_FILTER_METHOD).strip().lower()
+    if token in {"ema", "ewma", "lowpass", "lpf"}:
+        return "lpf"
+    if token in {"ab", "abf", "abg", "alpha_beta", "alpha-beta", "alpha_beta_gamma", "alpha-beta-gamma"}:
+        return "abg"
+    if token in CONTROLLER_INPUT_FILTER_METHODS:
+        return token
+    return DEFAULT_CONTROLLER_INPUT_FILTER_METHOD
+
+
+def default_input_filter_method_for_controller(controller_type: str) -> str:
+    """Return default controller input filter method for a controller token."""
+
+    token = str(controller_type or DEFAULT_CONTROLLER_TYPE).strip().upper()
+    if token in CONTROLLER_TYPE_DEFAULTS:
+        return canonical_input_filter_method(CONTROLLER_TYPE_DEFAULTS[token].get("input_filter_method", DEFAULT_CONTROLLER_INPUT_FILTER_METHOD))
+    return DEFAULT_CONTROLLER_INPUT_FILTER_METHOD
+
+
+def default_input_filter_beta_for_controller(controller_type: str) -> float:
+    """Return default input filter beta gain for a controller token."""
+
+    token = str(controller_type or DEFAULT_CONTROLLER_TYPE).strip().upper()
+    if token in CONTROLLER_TYPE_DEFAULTS:
+        return float(CONTROLLER_TYPE_DEFAULTS[token].get("input_filter_beta", DEFAULT_CONTROLLER_INPUT_FILTER_BETA))
+    return float(DEFAULT_CONTROLLER_INPUT_FILTER_BETA)
+
+
+def default_input_filter_gamma_for_controller(controller_type: str) -> float:
+    """Return default input filter gamma gain for a controller token."""
+
+    token = str(controller_type or DEFAULT_CONTROLLER_TYPE).strip().upper()
+    if token in CONTROLLER_TYPE_DEFAULTS:
+        return float(CONTROLLER_TYPE_DEFAULTS[token].get("input_filter_gamma", DEFAULT_CONTROLLER_INPUT_FILTER_GAMMA))
+    return float(DEFAULT_CONTROLLER_INPUT_FILTER_GAMMA)
 
 
 def default_sampling_rate_for_controller(controller_type: str) -> float:

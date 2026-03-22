@@ -92,15 +92,27 @@ class SharedState:
         self.sensor_sign_mode = ui_defaults.DEFAULT_SENSOR_SIGN_MODE
         self.sensor_sync_all_tips = ui_defaults.DEFAULT_SENSOR_SYNC_ALL_TIPS
         self.controller_input_filter_enabled = ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ENABLED
+        self.pid_controller_input_filter_method = ui_defaults.DEFAULT_PID_CONTROLLER_INPUT_FILTER_METHOD
+        self.mpc_controller_input_filter_method = ui_defaults.DEFAULT_MPC_CONTROLLER_INPUT_FILTER_METHOD
         self.pid_controller_input_filter_alpha = ui_defaults.DEFAULT_PID_CONTROLLER_INPUT_FILTER_ALPHA
         self.mpc_controller_input_filter_alpha = ui_defaults.DEFAULT_MPC_CONTROLLER_INPUT_FILTER_ALPHA
+        self.pid_controller_input_filter_beta = ui_defaults.DEFAULT_PID_CONTROLLER_INPUT_FILTER_BETA
+        self.mpc_controller_input_filter_beta = ui_defaults.DEFAULT_MPC_CONTROLLER_INPUT_FILTER_BETA
+        self.pid_controller_input_filter_gamma = ui_defaults.DEFAULT_PID_CONTROLLER_INPUT_FILTER_GAMMA
+        self.mpc_controller_input_filter_gamma = ui_defaults.DEFAULT_MPC_CONTROLLER_INPUT_FILTER_GAMMA
         self.pid_controller_sampling_rate_hz = ui_defaults.DEFAULT_PID_CONTROLLER_SAMPLING_RATE_HZ
         self.mpc_controller_sampling_rate_hz = ui_defaults.DEFAULT_MPC_CONTROLLER_SAMPLING_RATE_HZ
         if str(self.controller_type) == "MPC":
+            self.controller_input_filter_method = str(self.mpc_controller_input_filter_method)
             self.controller_input_filter_alpha = float(self.mpc_controller_input_filter_alpha)
+            self.controller_input_filter_beta = float(self.mpc_controller_input_filter_beta)
+            self.controller_input_filter_gamma = float(self.mpc_controller_input_filter_gamma)
             self.controller_sampling_rate_hz = float(self.mpc_controller_sampling_rate_hz)
         else:
+            self.controller_input_filter_method = str(self.pid_controller_input_filter_method)
             self.controller_input_filter_alpha = float(self.pid_controller_input_filter_alpha)
+            self.controller_input_filter_beta = float(self.pid_controller_input_filter_beta)
+            self.controller_input_filter_gamma = float(self.pid_controller_input_filter_gamma)
             self.controller_sampling_rate_hz = float(self.pid_controller_sampling_rate_hz)
 
         # PID
@@ -613,9 +625,26 @@ class SharedState:
             if raw_controller_type in ui_defaults.CONTROLLER_TYPES:
                 self.controller_type = raw_controller_type
             self.controller_input_filter_enabled = bool(data.get("controller_input_filter_enabled", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ENABLED))
+            legacy_raw_method = data.get("controller_input_filter_method", None)
+            raw_pid_method = data.get(
+                "pid_controller_input_filter_method",
+                legacy_raw_method if self.controller_type == "PID" else ui_defaults.DEFAULT_PID_CONTROLLER_INPUT_FILTER_METHOD,
+            )
+            raw_mpc_method = data.get(
+                "mpc_controller_input_filter_method",
+                legacy_raw_method if self.controller_type == "MPC" else ui_defaults.DEFAULT_MPC_CONTROLLER_INPUT_FILTER_METHOD,
+            )
+            self.pid_controller_input_filter_method = ui_defaults.canonical_input_filter_method(raw_pid_method)
+            self.mpc_controller_input_filter_method = ui_defaults.canonical_input_filter_method(raw_mpc_method)
             legacy_raw_alpha = data.get("controller_input_filter_alpha", None)
             raw_pid_alpha = data.get("pid_controller_input_filter_alpha", legacy_raw_alpha if self.controller_type == "PID" else ui_defaults.DEFAULT_PID_CONTROLLER_INPUT_FILTER_ALPHA)
             raw_mpc_alpha = data.get("mpc_controller_input_filter_alpha", legacy_raw_alpha if self.controller_type == "MPC" else ui_defaults.DEFAULT_MPC_CONTROLLER_INPUT_FILTER_ALPHA)
+            legacy_raw_beta = data.get("controller_input_filter_beta", None)
+            raw_pid_beta = data.get("pid_controller_input_filter_beta", legacy_raw_beta if self.controller_type == "PID" else ui_defaults.DEFAULT_PID_CONTROLLER_INPUT_FILTER_BETA)
+            raw_mpc_beta = data.get("mpc_controller_input_filter_beta", legacy_raw_beta if self.controller_type == "MPC" else ui_defaults.DEFAULT_MPC_CONTROLLER_INPUT_FILTER_BETA)
+            legacy_raw_gamma = data.get("controller_input_filter_gamma", None)
+            raw_pid_gamma = data.get("pid_controller_input_filter_gamma", legacy_raw_gamma if self.controller_type == "PID" else ui_defaults.DEFAULT_PID_CONTROLLER_INPUT_FILTER_GAMMA)
+            raw_mpc_gamma = data.get("mpc_controller_input_filter_gamma", legacy_raw_gamma if self.controller_type == "MPC" else ui_defaults.DEFAULT_MPC_CONTROLLER_INPUT_FILTER_GAMMA)
             try:
                 self.pid_controller_input_filter_alpha = float(raw_pid_alpha)
             except (TypeError, ValueError):
@@ -624,6 +653,22 @@ class SharedState:
                 self.mpc_controller_input_filter_alpha = float(raw_mpc_alpha)
             except (TypeError, ValueError):
                 self.mpc_controller_input_filter_alpha = float(ui_defaults.DEFAULT_MPC_CONTROLLER_INPUT_FILTER_ALPHA)
+            try:
+                self.pid_controller_input_filter_beta = float(raw_pid_beta)
+            except (TypeError, ValueError):
+                self.pid_controller_input_filter_beta = float(ui_defaults.DEFAULT_PID_CONTROLLER_INPUT_FILTER_BETA)
+            try:
+                self.mpc_controller_input_filter_beta = float(raw_mpc_beta)
+            except (TypeError, ValueError):
+                self.mpc_controller_input_filter_beta = float(ui_defaults.DEFAULT_MPC_CONTROLLER_INPUT_FILTER_BETA)
+            try:
+                self.pid_controller_input_filter_gamma = float(raw_pid_gamma)
+            except (TypeError, ValueError):
+                self.pid_controller_input_filter_gamma = float(ui_defaults.DEFAULT_PID_CONTROLLER_INPUT_FILTER_GAMMA)
+            try:
+                self.mpc_controller_input_filter_gamma = float(raw_mpc_gamma)
+            except (TypeError, ValueError):
+                self.mpc_controller_input_filter_gamma = float(ui_defaults.DEFAULT_MPC_CONTROLLER_INPUT_FILTER_GAMMA)
 
             self.pid_controller_input_filter_alpha = float(
                 max(ui_defaults.CONTROLLER_INPUT_FILTER_ALPHA_MIN, min(ui_defaults.CONTROLLER_INPUT_FILTER_ALPHA_MAX, self.pid_controller_input_filter_alpha))
@@ -631,10 +676,28 @@ class SharedState:
             self.mpc_controller_input_filter_alpha = float(
                 max(ui_defaults.CONTROLLER_INPUT_FILTER_ALPHA_MIN, min(ui_defaults.CONTROLLER_INPUT_FILTER_ALPHA_MAX, self.mpc_controller_input_filter_alpha))
             )
+            self.pid_controller_input_filter_beta = float(
+                max(ui_defaults.CONTROLLER_INPUT_FILTER_BETA_MIN, min(ui_defaults.CONTROLLER_INPUT_FILTER_BETA_MAX, self.pid_controller_input_filter_beta))
+            )
+            self.mpc_controller_input_filter_beta = float(
+                max(ui_defaults.CONTROLLER_INPUT_FILTER_BETA_MIN, min(ui_defaults.CONTROLLER_INPUT_FILTER_BETA_MAX, self.mpc_controller_input_filter_beta))
+            )
+            self.pid_controller_input_filter_gamma = float(
+                max(ui_defaults.CONTROLLER_INPUT_FILTER_GAMMA_MIN, min(ui_defaults.CONTROLLER_INPUT_FILTER_GAMMA_MAX, self.pid_controller_input_filter_gamma))
+            )
+            self.mpc_controller_input_filter_gamma = float(
+                max(ui_defaults.CONTROLLER_INPUT_FILTER_GAMMA_MIN, min(ui_defaults.CONTROLLER_INPUT_FILTER_GAMMA_MAX, self.mpc_controller_input_filter_gamma))
+            )
             if self.controller_type == "MPC":
+                self.controller_input_filter_method = str(self.mpc_controller_input_filter_method)
                 self.controller_input_filter_alpha = float(self.mpc_controller_input_filter_alpha)
+                self.controller_input_filter_beta = float(self.mpc_controller_input_filter_beta)
+                self.controller_input_filter_gamma = float(self.mpc_controller_input_filter_gamma)
             else:
+                self.controller_input_filter_method = str(self.pid_controller_input_filter_method)
                 self.controller_input_filter_alpha = float(self.pid_controller_input_filter_alpha)
+                self.controller_input_filter_beta = float(self.pid_controller_input_filter_beta)
+                self.controller_input_filter_gamma = float(self.pid_controller_input_filter_gamma)
 
             legacy_raw_rate = data.get("controller_sampling_rate_hz", None)
             raw_pid_rate = data.get("pid_controller_sampling_rate_hz", legacy_raw_rate if self.controller_type == "PID" else ui_defaults.DEFAULT_PID_CONTROLLER_SAMPLING_RATE_HZ)
@@ -702,9 +765,30 @@ class SharedState:
                     for key in ui_defaults.SENSOR_NOISE_COMPONENT_KEYS
                 },
                 "controller_input_filter_enabled": bool(getattr(self, "controller_input_filter_enabled", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ENABLED)),
+                "controller_input_filter_method": str(
+                    ui_defaults.canonical_input_filter_method(
+                        getattr(self, "controller_input_filter_method", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_METHOD)
+                    )
+                ),
                 "controller_input_filter_alpha": float(getattr(self, "controller_input_filter_alpha", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ALPHA)),
+                "controller_input_filter_beta": float(getattr(self, "controller_input_filter_beta", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_BETA)),
+                "controller_input_filter_gamma": float(getattr(self, "controller_input_filter_gamma", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_GAMMA)),
+                "pid_controller_input_filter_method": str(
+                    ui_defaults.canonical_input_filter_method(
+                        getattr(self, "pid_controller_input_filter_method", ui_defaults.DEFAULT_PID_CONTROLLER_INPUT_FILTER_METHOD)
+                    )
+                ),
+                "mpc_controller_input_filter_method": str(
+                    ui_defaults.canonical_input_filter_method(
+                        getattr(self, "mpc_controller_input_filter_method", ui_defaults.DEFAULT_MPC_CONTROLLER_INPUT_FILTER_METHOD)
+                    )
+                ),
                 "pid_controller_input_filter_alpha": float(getattr(self, "pid_controller_input_filter_alpha", ui_defaults.DEFAULT_PID_CONTROLLER_INPUT_FILTER_ALPHA)),
                 "mpc_controller_input_filter_alpha": float(getattr(self, "mpc_controller_input_filter_alpha", ui_defaults.DEFAULT_MPC_CONTROLLER_INPUT_FILTER_ALPHA)),
+                "pid_controller_input_filter_beta": float(getattr(self, "pid_controller_input_filter_beta", ui_defaults.DEFAULT_PID_CONTROLLER_INPUT_FILTER_BETA)),
+                "mpc_controller_input_filter_beta": float(getattr(self, "mpc_controller_input_filter_beta", ui_defaults.DEFAULT_MPC_CONTROLLER_INPUT_FILTER_BETA)),
+                "pid_controller_input_filter_gamma": float(getattr(self, "pid_controller_input_filter_gamma", ui_defaults.DEFAULT_PID_CONTROLLER_INPUT_FILTER_GAMMA)),
+                "mpc_controller_input_filter_gamma": float(getattr(self, "mpc_controller_input_filter_gamma", ui_defaults.DEFAULT_MPC_CONTROLLER_INPUT_FILTER_GAMMA)),
                 "controller_sampling_rate_hz": float(getattr(self, "controller_sampling_rate_hz", ui_defaults.DEFAULT_CONTROLLER_SAMPLING_RATE_HZ)),
                 "pid_controller_sampling_rate_hz": float(getattr(self, "pid_controller_sampling_rate_hz", ui_defaults.DEFAULT_PID_CONTROLLER_SAMPLING_RATE_HZ)),
                 "mpc_controller_sampling_rate_hz": float(getattr(self, "mpc_controller_sampling_rate_hz", ui_defaults.DEFAULT_MPC_CONTROLLER_SAMPLING_RATE_HZ)),
@@ -921,10 +1005,31 @@ class SharedState:
                 "sensor_saturation_limits_enabled": bool(getattr(self, "sensor_saturation_limits_enabled", ui_defaults.DEFAULT_SENSOR_SATURATION_LIMITS_ENABLED)),
                 "sensor_sync_all_tips": bool(getattr(self, "sensor_sync_all_tips", ui_defaults.DEFAULT_SENSOR_SYNC_ALL_TIPS)),
                 "controller_input_filter_enabled": bool(getattr(self, "controller_input_filter_enabled", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ENABLED)),
+                "controller_input_filter_method": str(
+                    ui_defaults.canonical_input_filter_method(
+                        getattr(self, "controller_input_filter_method", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_METHOD)
+                    )
+                ),
                 "controller_input_filter_alpha": float(getattr(self, "controller_input_filter_alpha", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ALPHA)),
+                "controller_input_filter_beta": float(getattr(self, "controller_input_filter_beta", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_BETA)),
+                "controller_input_filter_gamma": float(getattr(self, "controller_input_filter_gamma", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_GAMMA)),
                 "controller_sampling_rate_hz": float(getattr(self, "controller_sampling_rate_hz", ui_defaults.DEFAULT_CONTROLLER_SAMPLING_RATE_HZ)),
+                "pid_controller_input_filter_method": str(
+                    ui_defaults.canonical_input_filter_method(
+                        getattr(self, "pid_controller_input_filter_method", ui_defaults.DEFAULT_PID_CONTROLLER_INPUT_FILTER_METHOD)
+                    )
+                ),
+                "mpc_controller_input_filter_method": str(
+                    ui_defaults.canonical_input_filter_method(
+                        getattr(self, "mpc_controller_input_filter_method", ui_defaults.DEFAULT_MPC_CONTROLLER_INPUT_FILTER_METHOD)
+                    )
+                ),
                 "pid_controller_input_filter_alpha": float(getattr(self, "pid_controller_input_filter_alpha", ui_defaults.DEFAULT_PID_CONTROLLER_INPUT_FILTER_ALPHA)),
                 "mpc_controller_input_filter_alpha": float(getattr(self, "mpc_controller_input_filter_alpha", ui_defaults.DEFAULT_MPC_CONTROLLER_INPUT_FILTER_ALPHA)),
+                "pid_controller_input_filter_beta": float(getattr(self, "pid_controller_input_filter_beta", ui_defaults.DEFAULT_PID_CONTROLLER_INPUT_FILTER_BETA)),
+                "mpc_controller_input_filter_beta": float(getattr(self, "mpc_controller_input_filter_beta", ui_defaults.DEFAULT_MPC_CONTROLLER_INPUT_FILTER_BETA)),
+                "pid_controller_input_filter_gamma": float(getattr(self, "pid_controller_input_filter_gamma", ui_defaults.DEFAULT_PID_CONTROLLER_INPUT_FILTER_GAMMA)),
+                "mpc_controller_input_filter_gamma": float(getattr(self, "mpc_controller_input_filter_gamma", ui_defaults.DEFAULT_MPC_CONTROLLER_INPUT_FILTER_GAMMA)),
                 "pid_controller_sampling_rate_hz": float(getattr(self, "pid_controller_sampling_rate_hz", ui_defaults.DEFAULT_PID_CONTROLLER_SAMPLING_RATE_HZ)),
                 "mpc_controller_sampling_rate_hz": float(getattr(self, "mpc_controller_sampling_rate_hz", ui_defaults.DEFAULT_MPC_CONTROLLER_SAMPLING_RATE_HZ)),
                 "topology_prox_weight": self.topology_prox_weight,
@@ -1050,10 +1155,25 @@ class SharedState:
             self.sensor_saturation_limits_enabled = bool(data.get("sensor_saturation_limits_enabled", ui_defaults.DEFAULT_SENSOR_SATURATION_LIMITS_ENABLED))
             self.sensor_sync_all_tips = bool(data.get("sensor_sync_all_tips", ui_defaults.DEFAULT_SENSOR_SYNC_ALL_TIPS))
             self.controller_input_filter_enabled = bool(data.get("controller_input_filter_enabled", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ENABLED))
+            self.controller_input_filter_method = ui_defaults.canonical_input_filter_method(
+                data.get("controller_input_filter_method", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_METHOD)
+            )
             self.controller_input_filter_alpha = data.get("controller_input_filter_alpha", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ALPHA)
+            self.controller_input_filter_beta = data.get("controller_input_filter_beta", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_BETA)
+            self.controller_input_filter_gamma = data.get("controller_input_filter_gamma", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_GAMMA)
             self.controller_sampling_rate_hz = data.get("controller_sampling_rate_hz", ui_defaults.DEFAULT_CONTROLLER_SAMPLING_RATE_HZ)
+            self.pid_controller_input_filter_method = ui_defaults.canonical_input_filter_method(
+                data.get("pid_controller_input_filter_method", ui_defaults.DEFAULT_PID_CONTROLLER_INPUT_FILTER_METHOD)
+            )
+            self.mpc_controller_input_filter_method = ui_defaults.canonical_input_filter_method(
+                data.get("mpc_controller_input_filter_method", ui_defaults.DEFAULT_MPC_CONTROLLER_INPUT_FILTER_METHOD)
+            )
             self.pid_controller_input_filter_alpha = data.get("pid_controller_input_filter_alpha", ui_defaults.DEFAULT_PID_CONTROLLER_INPUT_FILTER_ALPHA)
             self.mpc_controller_input_filter_alpha = data.get("mpc_controller_input_filter_alpha", ui_defaults.DEFAULT_MPC_CONTROLLER_INPUT_FILTER_ALPHA)
+            self.pid_controller_input_filter_beta = data.get("pid_controller_input_filter_beta", ui_defaults.DEFAULT_PID_CONTROLLER_INPUT_FILTER_BETA)
+            self.mpc_controller_input_filter_beta = data.get("mpc_controller_input_filter_beta", ui_defaults.DEFAULT_MPC_CONTROLLER_INPUT_FILTER_BETA)
+            self.pid_controller_input_filter_gamma = data.get("pid_controller_input_filter_gamma", ui_defaults.DEFAULT_PID_CONTROLLER_INPUT_FILTER_GAMMA)
+            self.mpc_controller_input_filter_gamma = data.get("mpc_controller_input_filter_gamma", ui_defaults.DEFAULT_MPC_CONTROLLER_INPUT_FILTER_GAMMA)
             self.pid_controller_sampling_rate_hz = data.get("pid_controller_sampling_rate_hz", ui_defaults.DEFAULT_PID_CONTROLLER_SAMPLING_RATE_HZ)
             self.mpc_controller_sampling_rate_hz = data.get("mpc_controller_sampling_rate_hz", ui_defaults.DEFAULT_MPC_CONTROLLER_SAMPLING_RATE_HZ)
             self.topology_prox_weight = data.get("topology_prox_weight", ui_defaults.DEFAULT_TOPOLOGY_PROX_WEIGHT)
@@ -1142,6 +1262,22 @@ class SharedState:
                 min(ui_defaults.CONTROLLER_INPUT_FILTER_ALPHA_MAX, self.controller_input_filter_alpha),
             )
             try:
+                self.controller_input_filter_beta = float(self.controller_input_filter_beta)
+            except (TypeError, ValueError):
+                self.controller_input_filter_beta = ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_BETA
+            self.controller_input_filter_beta = max(
+                ui_defaults.CONTROLLER_INPUT_FILTER_BETA_MIN,
+                min(ui_defaults.CONTROLLER_INPUT_FILTER_BETA_MAX, self.controller_input_filter_beta),
+            )
+            try:
+                self.controller_input_filter_gamma = float(self.controller_input_filter_gamma)
+            except (TypeError, ValueError):
+                self.controller_input_filter_gamma = ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_GAMMA
+            self.controller_input_filter_gamma = max(
+                ui_defaults.CONTROLLER_INPUT_FILTER_GAMMA_MIN,
+                min(ui_defaults.CONTROLLER_INPUT_FILTER_GAMMA_MAX, self.controller_input_filter_gamma),
+            )
+            try:
                 self.pid_controller_input_filter_alpha = float(self.pid_controller_input_filter_alpha)
             except (TypeError, ValueError):
                 self.pid_controller_input_filter_alpha = ui_defaults.DEFAULT_PID_CONTROLLER_INPUT_FILTER_ALPHA
@@ -1150,12 +1286,44 @@ class SharedState:
                 min(ui_defaults.CONTROLLER_INPUT_FILTER_ALPHA_MAX, self.pid_controller_input_filter_alpha),
             )
             try:
+                self.pid_controller_input_filter_beta = float(self.pid_controller_input_filter_beta)
+            except (TypeError, ValueError):
+                self.pid_controller_input_filter_beta = ui_defaults.DEFAULT_PID_CONTROLLER_INPUT_FILTER_BETA
+            self.pid_controller_input_filter_beta = max(
+                ui_defaults.CONTROLLER_INPUT_FILTER_BETA_MIN,
+                min(ui_defaults.CONTROLLER_INPUT_FILTER_BETA_MAX, self.pid_controller_input_filter_beta),
+            )
+            try:
+                self.pid_controller_input_filter_gamma = float(self.pid_controller_input_filter_gamma)
+            except (TypeError, ValueError):
+                self.pid_controller_input_filter_gamma = ui_defaults.DEFAULT_PID_CONTROLLER_INPUT_FILTER_GAMMA
+            self.pid_controller_input_filter_gamma = max(
+                ui_defaults.CONTROLLER_INPUT_FILTER_GAMMA_MIN,
+                min(ui_defaults.CONTROLLER_INPUT_FILTER_GAMMA_MAX, self.pid_controller_input_filter_gamma),
+            )
+            try:
                 self.mpc_controller_input_filter_alpha = float(self.mpc_controller_input_filter_alpha)
             except (TypeError, ValueError):
                 self.mpc_controller_input_filter_alpha = ui_defaults.DEFAULT_MPC_CONTROLLER_INPUT_FILTER_ALPHA
             self.mpc_controller_input_filter_alpha = max(
                 ui_defaults.CONTROLLER_INPUT_FILTER_ALPHA_MIN,
                 min(ui_defaults.CONTROLLER_INPUT_FILTER_ALPHA_MAX, self.mpc_controller_input_filter_alpha),
+            )
+            try:
+                self.mpc_controller_input_filter_beta = float(self.mpc_controller_input_filter_beta)
+            except (TypeError, ValueError):
+                self.mpc_controller_input_filter_beta = ui_defaults.DEFAULT_MPC_CONTROLLER_INPUT_FILTER_BETA
+            self.mpc_controller_input_filter_beta = max(
+                ui_defaults.CONTROLLER_INPUT_FILTER_BETA_MIN,
+                min(ui_defaults.CONTROLLER_INPUT_FILTER_BETA_MAX, self.mpc_controller_input_filter_beta),
+            )
+            try:
+                self.mpc_controller_input_filter_gamma = float(self.mpc_controller_input_filter_gamma)
+            except (TypeError, ValueError):
+                self.mpc_controller_input_filter_gamma = ui_defaults.DEFAULT_MPC_CONTROLLER_INPUT_FILTER_GAMMA
+            self.mpc_controller_input_filter_gamma = max(
+                ui_defaults.CONTROLLER_INPUT_FILTER_GAMMA_MIN,
+                min(ui_defaults.CONTROLLER_INPUT_FILTER_GAMMA_MAX, self.mpc_controller_input_filter_gamma),
             )
             self.controller_input_filter_enabled = bool(self.controller_input_filter_enabled)
 
@@ -1185,10 +1353,20 @@ class SharedState:
             )
 
             if str(self.controller_type) == "MPC":
+                self.controller_input_filter_method = ui_defaults.canonical_input_filter_method(
+                    getattr(self, "mpc_controller_input_filter_method", ui_defaults.DEFAULT_MPC_CONTROLLER_INPUT_FILTER_METHOD)
+                )
                 self.controller_input_filter_alpha = float(self.mpc_controller_input_filter_alpha)
+                self.controller_input_filter_beta = float(self.mpc_controller_input_filter_beta)
+                self.controller_input_filter_gamma = float(self.mpc_controller_input_filter_gamma)
                 self.controller_sampling_rate_hz = float(self.mpc_controller_sampling_rate_hz)
             else:
+                self.controller_input_filter_method = ui_defaults.canonical_input_filter_method(
+                    getattr(self, "pid_controller_input_filter_method", ui_defaults.DEFAULT_PID_CONTROLLER_INPUT_FILTER_METHOD)
+                )
                 self.controller_input_filter_alpha = float(self.pid_controller_input_filter_alpha)
+                self.controller_input_filter_beta = float(self.pid_controller_input_filter_beta)
+                self.controller_input_filter_gamma = float(self.pid_controller_input_filter_gamma)
                 self.controller_sampling_rate_hz = float(self.pid_controller_sampling_rate_hz)
 
             if str(self.plot_layout_preset) not in ui_defaults.PLOT_LAYOUT_PRESETS:

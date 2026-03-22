@@ -499,10 +499,57 @@ class PhysicsThreadSensorMixin:
 
         if not bool(getattr(self, "_smart_force_filter_enabled", True)):
             self._smart_force_filtered = float(raw)
+            self._smart_force_velocity = 0.0
+            self._smart_force_acceleration = 0.0
+            self._smart_force_filter_initialized = False
             return float(raw)
+
+        method = str(getattr(self, "_smart_force_filter_method", "lpf") or "lpf").strip().lower()
+        if method == "abg":
+            dt = float(getattr(self, "_controller_last_dt_s", max(1e-3, getattr(self, "sim_dt", 0.002))))
+            dt = max(1e-6, dt)
+            alpha = float(np.clip(getattr(self, "_smart_force_alpha", 0.2), 0.0, 1.0))
+            beta = float(np.clip(getattr(self, "_smart_force_beta", 0.10), 0.0, 1.0))
+            gamma = float(np.clip(getattr(self, "_smart_force_gamma", 0.01), 0.0, 1.0))
+
+            initialized = bool(getattr(self, "_smart_force_filter_initialized", False))
+            if not initialized:
+                self._smart_force_filtered = float(raw)
+                self._smart_force_velocity = 0.0
+                self._smart_force_acceleration = 0.0
+                self._smart_force_filter_initialized = True
+                return float(raw)
+
+            x_prev = float(getattr(self, "_smart_force_filtered", raw))
+            v_prev = float(getattr(self, "_smart_force_velocity", 0.0))
+            a_prev = float(getattr(self, "_smart_force_acceleration", 0.0))
+
+            x_pred = x_prev + (v_prev * dt) + (0.5 * a_prev * dt * dt)
+            v_pred = v_prev + (a_prev * dt)
+            residual = raw - x_pred
+
+            x_new = x_pred + (alpha * residual)
+            v_new = v_pred + ((beta / dt) * residual)
+            a_new = a_prev + ((2.0 * gamma / max(1e-12, dt * dt)) * residual)
+
+            if not np.isfinite(x_new):
+                x_new = raw
+            if not np.isfinite(v_new):
+                v_new = 0.0
+            if not np.isfinite(a_new):
+                a_new = 0.0
+
+            self._smart_force_filtered = float(max(0.0, x_new))
+            self._smart_force_velocity = float(v_new)
+            self._smart_force_acceleration = float(a_new)
+            self._smart_force_filter_initialized = True
+            return float(self._smart_force_filtered)
 
         alpha = float(np.clip(getattr(self, "_smart_force_alpha", 0.2), 0.0, 1.0))
         self._smart_force_filtered = (alpha * raw) + ((1.0 - alpha) * float(self._smart_force_filtered))
+        self._smart_force_velocity = 0.0
+        self._smart_force_acceleration = 0.0
+        self._smart_force_filter_initialized = True
 
         return float(self._smart_force_filtered)
 

@@ -76,10 +76,25 @@ class PhysicsThreadControlLifecycleMixin:
             bal_gain = float(getattr(self.state, "topology_balance_gain", ui_defaults.DEFAULT_TOPOLOGY_BALANCE_GAIN))
             cross_gain = float(getattr(self.state, "topology_cross_coupling", ui_defaults.DEFAULT_TOPOLOGY_CROSS_COUPLING))
             input_filter_enabled = bool(getattr(self.state, "controller_input_filter_enabled", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ENABLED))
+            input_filter_method = str(
+                ui_defaults.canonical_input_filter_method(
+                    getattr(self.state, "controller_input_filter_method", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_METHOD)
+                )
+            )
             input_filter_alpha = float(np.clip(
                 float(getattr(self.state, "controller_input_filter_alpha", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ALPHA)),
                 ui_defaults.CONTROLLER_INPUT_FILTER_ALPHA_MIN,
                 ui_defaults.CONTROLLER_INPUT_FILTER_ALPHA_MAX,
+            ))
+            input_filter_beta = float(np.clip(
+                float(getattr(self.state, "controller_input_filter_beta", getattr(ui_defaults, "DEFAULT_CONTROLLER_INPUT_FILTER_BETA", 0.10))),
+                getattr(ui_defaults, "CONTROLLER_INPUT_FILTER_BETA_MIN", 0.0),
+                getattr(ui_defaults, "CONTROLLER_INPUT_FILTER_BETA_MAX", 1.0),
+            ))
+            input_filter_gamma = float(np.clip(
+                float(getattr(self.state, "controller_input_filter_gamma", getattr(ui_defaults, "DEFAULT_CONTROLLER_INPUT_FILTER_GAMMA", 0.01))),
+                getattr(ui_defaults, "CONTROLLER_INPUT_FILTER_GAMMA_MIN", 0.0),
+                getattr(ui_defaults, "CONTROLLER_INPUT_FILTER_GAMMA_MAX", 1.0),
             ))
             out_limit = float(self.state.out_limit)
             max_vel = float(self.state.max_vel)
@@ -105,7 +120,10 @@ class PhysicsThreadControlLifecycleMixin:
                 self.ctrl.output_limit = out_limit
                 self.ctrl.max_velocity = max_vel
                 self._smart_force_filter_enabled = bool(input_filter_enabled)
+                self._smart_force_filter_method = str(input_filter_method)
                 self._smart_force_alpha = float(input_filter_alpha)
+                self._smart_force_beta = float(input_filter_beta)
+                self._smart_force_gamma = float(input_filter_gamma)
                 if ctrl_type == "PID":
                     self.ctrl.kp = pid_kp
                     self.ctrl.ki = pid_ki

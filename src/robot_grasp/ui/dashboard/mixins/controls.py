@@ -212,6 +212,25 @@ class UIControlsMixin:
                 getattr(self.state, "controller_input_filter_alpha", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ALPHA),
             )
 
+        if field == "controller_input_filter_method":
+            return ui_defaults.canonical_input_filter_method(app_data)
+
+        if field == "controller_input_filter_beta":
+            return self._clamp_float(
+                app_data,
+                ui_defaults.CONTROLLER_INPUT_FILTER_BETA_MIN,
+                ui_defaults.CONTROLLER_INPUT_FILTER_BETA_MAX,
+                getattr(self.state, "controller_input_filter_beta", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_BETA),
+            )
+
+        if field == "controller_input_filter_gamma":
+            return self._clamp_float(
+                app_data,
+                ui_defaults.CONTROLLER_INPUT_FILTER_GAMMA_MIN,
+                ui_defaults.CONTROLLER_INPUT_FILTER_GAMMA_MAX,
+                getattr(self.state, "controller_input_filter_gamma", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_GAMMA),
+            )
+
         if field == "controller_sampling_rate_hz":
             return self._clamp_float(
                 app_data,
@@ -274,22 +293,59 @@ class UIControlsMixin:
             with self.state.lock:
                 controller_type = str(getattr(self.state, "controller_type", ui_defaults.DEFAULT_CONTROLLER_TYPE) or ui_defaults.DEFAULT_CONTROLLER_TYPE)
                 if controller_type == "MPC":
+                    self.state.controller_input_filter_method = str(
+                        ui_defaults.canonical_input_filter_method(
+                            getattr(self.state, "mpc_controller_input_filter_method", ui_defaults.DEFAULT_MPC_CONTROLLER_INPUT_FILTER_METHOD)
+                        )
+                    )
                     self.state.controller_input_filter_alpha = float(getattr(self.state, "mpc_controller_input_filter_alpha", ui_defaults.DEFAULT_MPC_CONTROLLER_INPUT_FILTER_ALPHA))
+                    self.state.controller_input_filter_beta = float(getattr(self.state, "mpc_controller_input_filter_beta", ui_defaults.DEFAULT_MPC_CONTROLLER_INPUT_FILTER_BETA))
+                    self.state.controller_input_filter_gamma = float(getattr(self.state, "mpc_controller_input_filter_gamma", ui_defaults.DEFAULT_MPC_CONTROLLER_INPUT_FILTER_GAMMA))
                     self.state.controller_sampling_rate_hz = float(getattr(self.state, "mpc_controller_sampling_rate_hz", ui_defaults.DEFAULT_MPC_CONTROLLER_SAMPLING_RATE_HZ))
                 else:
+                    self.state.controller_input_filter_method = str(
+                        ui_defaults.canonical_input_filter_method(
+                            getattr(self.state, "pid_controller_input_filter_method", ui_defaults.DEFAULT_PID_CONTROLLER_INPUT_FILTER_METHOD)
+                        )
+                    )
                     self.state.controller_input_filter_alpha = float(getattr(self.state, "pid_controller_input_filter_alpha", ui_defaults.DEFAULT_PID_CONTROLLER_INPUT_FILTER_ALPHA))
+                    self.state.controller_input_filter_beta = float(getattr(self.state, "pid_controller_input_filter_beta", ui_defaults.DEFAULT_PID_CONTROLLER_INPUT_FILTER_BETA))
+                    self.state.controller_input_filter_gamma = float(getattr(self.state, "pid_controller_input_filter_gamma", ui_defaults.DEFAULT_PID_CONTROLLER_INPUT_FILTER_GAMMA))
                     self.state.controller_sampling_rate_hz = float(getattr(self.state, "pid_controller_sampling_rate_hz", ui_defaults.DEFAULT_PID_CONTROLLER_SAMPLING_RATE_HZ))
+            self._set_ui_value_if_exists("ui_controller_input_filter_method", str(getattr(self.state, "controller_input_filter_method", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_METHOD)))
             self._set_ui_value_if_exists("ui_controller_input_filter_alpha", float(getattr(self.state, "controller_input_filter_alpha", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ALPHA)))
+            self._set_ui_value_if_exists("ui_controller_input_filter_beta", float(getattr(self.state, "controller_input_filter_beta", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_BETA)))
+            self._set_ui_value_if_exists("ui_controller_input_filter_gamma", float(getattr(self.state, "controller_input_filter_gamma", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_GAMMA)))
             self._set_ui_value_if_exists("ui_controller_sampling_rate_hz", float(getattr(self.state, "controller_sampling_rate_hz", ui_defaults.DEFAULT_CONTROLLER_SAMPLING_RATE_HZ)))
             self.state.save_sensor_preferences()
-        if field in {"controller_input_filter_alpha", "controller_sampling_rate_hz"}:
+        if field in {
+            "controller_input_filter_method",
+            "controller_input_filter_alpha",
+            "controller_input_filter_beta",
+            "controller_input_filter_gamma",
+            "controller_sampling_rate_hz",
+        }:
             with self.state.lock:
                 controller_type = str(getattr(self.state, "controller_type", ui_defaults.DEFAULT_CONTROLLER_TYPE) or ui_defaults.DEFAULT_CONTROLLER_TYPE)
                 if controller_type == "MPC":
+                    self.state.mpc_controller_input_filter_method = str(
+                        ui_defaults.canonical_input_filter_method(
+                            getattr(self.state, "controller_input_filter_method", ui_defaults.DEFAULT_MPC_CONTROLLER_INPUT_FILTER_METHOD)
+                        )
+                    )
                     self.state.mpc_controller_input_filter_alpha = float(getattr(self.state, "controller_input_filter_alpha", ui_defaults.DEFAULT_MPC_CONTROLLER_INPUT_FILTER_ALPHA))
+                    self.state.mpc_controller_input_filter_beta = float(getattr(self.state, "controller_input_filter_beta", ui_defaults.DEFAULT_MPC_CONTROLLER_INPUT_FILTER_BETA))
+                    self.state.mpc_controller_input_filter_gamma = float(getattr(self.state, "controller_input_filter_gamma", ui_defaults.DEFAULT_MPC_CONTROLLER_INPUT_FILTER_GAMMA))
                     self.state.mpc_controller_sampling_rate_hz = float(getattr(self.state, "controller_sampling_rate_hz", ui_defaults.DEFAULT_MPC_CONTROLLER_SAMPLING_RATE_HZ))
                 else:
+                    self.state.pid_controller_input_filter_method = str(
+                        ui_defaults.canonical_input_filter_method(
+                            getattr(self.state, "controller_input_filter_method", ui_defaults.DEFAULT_PID_CONTROLLER_INPUT_FILTER_METHOD)
+                        )
+                    )
                     self.state.pid_controller_input_filter_alpha = float(getattr(self.state, "controller_input_filter_alpha", ui_defaults.DEFAULT_PID_CONTROLLER_INPUT_FILTER_ALPHA))
+                    self.state.pid_controller_input_filter_beta = float(getattr(self.state, "controller_input_filter_beta", ui_defaults.DEFAULT_PID_CONTROLLER_INPUT_FILTER_BETA))
+                    self.state.pid_controller_input_filter_gamma = float(getattr(self.state, "controller_input_filter_gamma", ui_defaults.DEFAULT_PID_CONTROLLER_INPUT_FILTER_GAMMA))
                     self.state.pid_controller_sampling_rate_hz = float(getattr(self.state, "controller_sampling_rate_hz", ui_defaults.DEFAULT_PID_CONTROLLER_SAMPLING_RATE_HZ))
             self.state.save_sensor_preferences()
 
@@ -1332,16 +1388,28 @@ class UIControlsMixin:
             self.state.controller_type = controller_type
             self.state.controller_input_filter_enabled = bool(ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ENABLED)
 
+            self.state.pid_controller_input_filter_method = str(ui_defaults.DEFAULT_PID_CONTROLLER_INPUT_FILTER_METHOD)
+            self.state.mpc_controller_input_filter_method = str(ui_defaults.DEFAULT_MPC_CONTROLLER_INPUT_FILTER_METHOD)
             self.state.pid_controller_input_filter_alpha = float(ui_defaults.DEFAULT_PID_CONTROLLER_INPUT_FILTER_ALPHA)
             self.state.mpc_controller_input_filter_alpha = float(ui_defaults.DEFAULT_MPC_CONTROLLER_INPUT_FILTER_ALPHA)
+            self.state.pid_controller_input_filter_beta = float(ui_defaults.DEFAULT_PID_CONTROLLER_INPUT_FILTER_BETA)
+            self.state.mpc_controller_input_filter_beta = float(ui_defaults.DEFAULT_MPC_CONTROLLER_INPUT_FILTER_BETA)
+            self.state.pid_controller_input_filter_gamma = float(ui_defaults.DEFAULT_PID_CONTROLLER_INPUT_FILTER_GAMMA)
+            self.state.mpc_controller_input_filter_gamma = float(ui_defaults.DEFAULT_MPC_CONTROLLER_INPUT_FILTER_GAMMA)
             self.state.pid_controller_sampling_rate_hz = float(ui_defaults.DEFAULT_PID_CONTROLLER_SAMPLING_RATE_HZ)
             self.state.mpc_controller_sampling_rate_hz = float(ui_defaults.DEFAULT_MPC_CONTROLLER_SAMPLING_RATE_HZ)
 
             if controller_type == "MPC":
+                self.state.controller_input_filter_method = str(self.state.mpc_controller_input_filter_method)
                 self.state.controller_input_filter_alpha = float(self.state.mpc_controller_input_filter_alpha)
+                self.state.controller_input_filter_beta = float(self.state.mpc_controller_input_filter_beta)
+                self.state.controller_input_filter_gamma = float(self.state.mpc_controller_input_filter_gamma)
                 self.state.controller_sampling_rate_hz = float(self.state.mpc_controller_sampling_rate_hz)
             else:
+                self.state.controller_input_filter_method = str(self.state.pid_controller_input_filter_method)
                 self.state.controller_input_filter_alpha = float(self.state.pid_controller_input_filter_alpha)
+                self.state.controller_input_filter_beta = float(self.state.pid_controller_input_filter_beta)
+                self.state.controller_input_filter_gamma = float(self.state.pid_controller_input_filter_gamma)
                 self.state.controller_sampling_rate_hz = float(self.state.pid_controller_sampling_rate_hz)
 
         self._sync_ui_from_state()
@@ -1422,7 +1490,14 @@ class UIControlsMixin:
                 "sensor_saturation_limits_enabled": bool(getattr(self.state, "sensor_saturation_limits_enabled", ui_defaults.DEFAULT_SENSOR_SATURATION_LIMITS_ENABLED)),
                 "sensor_sync_all_tips": bool(getattr(self.state, "sensor_sync_all_tips", ui_defaults.DEFAULT_SENSOR_SYNC_ALL_TIPS)),
                 "controller_input_filter_enabled": bool(getattr(self.state, "controller_input_filter_enabled", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ENABLED)),
+                "controller_input_filter_method": str(
+                    ui_defaults.canonical_input_filter_method(
+                        getattr(self.state, "controller_input_filter_method", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_METHOD)
+                    )
+                ),
                 "controller_input_filter_alpha": float(getattr(self.state, "controller_input_filter_alpha", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ALPHA)),
+                "controller_input_filter_beta": float(getattr(self.state, "controller_input_filter_beta", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_BETA)),
+                "controller_input_filter_gamma": float(getattr(self.state, "controller_input_filter_gamma", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_GAMMA)),
                 "controller_sampling_rate_hz": float(getattr(self.state, "controller_sampling_rate_hz", ui_defaults.DEFAULT_CONTROLLER_SAMPLING_RATE_HZ)),
                 "topology_prox_weight": float(getattr(self.state, "topology_prox_weight", ui_defaults.DEFAULT_TOPOLOGY_PROX_WEIGHT)),
                 "topology_dist_weight": float(getattr(self.state, "topology_dist_weight", ui_defaults.DEFAULT_TOPOLOGY_DIST_WEIGHT)),
@@ -1440,7 +1515,8 @@ class UIControlsMixin:
                 "lift_target", "pid_kp", "pid_ki", "pid_kd", "mpc_q", "mpc_r", "mpc_lf", "mpc_ld",
                 "out_limit", "max_vel", "sensor_saturation_limits_enabled",
                 "sensor_sync_all_tips",
-                "controller_input_filter_enabled", "controller_input_filter_alpha", "controller_sampling_rate_hz",
+                "controller_input_filter_enabled", "controller_input_filter_method", "controller_input_filter_alpha",
+                "controller_input_filter_beta", "controller_input_filter_gamma", "controller_sampling_rate_hz",
                 "topology_prox_weight", "topology_dist_weight",
                 "topology_balance_gain", "topology_cross_coupling",
             ):
@@ -1451,16 +1527,44 @@ class UIControlsMixin:
                 self.state.mpc_horizon = int(snapshot["mpc_horizon"])
 
             self.state.controller_input_filter_enabled = bool(getattr(self.state, "controller_input_filter_enabled", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ENABLED))
+            self.state.controller_input_filter_method = str(
+                ui_defaults.canonical_input_filter_method(
+                    getattr(self.state, "controller_input_filter_method", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_METHOD)
+                )
+            )
             self.state.controller_input_filter_alpha = float(np.clip(
                 float(getattr(self.state, "controller_input_filter_alpha", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ALPHA)),
                 ui_defaults.CONTROLLER_INPUT_FILTER_ALPHA_MIN,
                 ui_defaults.CONTROLLER_INPUT_FILTER_ALPHA_MAX,
+            ))
+            self.state.controller_input_filter_beta = float(np.clip(
+                float(getattr(self.state, "controller_input_filter_beta", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_BETA)),
+                ui_defaults.CONTROLLER_INPUT_FILTER_BETA_MIN,
+                ui_defaults.CONTROLLER_INPUT_FILTER_BETA_MAX,
+            ))
+            self.state.controller_input_filter_gamma = float(np.clip(
+                float(getattr(self.state, "controller_input_filter_gamma", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_GAMMA)),
+                ui_defaults.CONTROLLER_INPUT_FILTER_GAMMA_MIN,
+                ui_defaults.CONTROLLER_INPUT_FILTER_GAMMA_MAX,
             ))
             self.state.controller_sampling_rate_hz = float(np.clip(
                 float(getattr(self.state, "controller_sampling_rate_hz", ui_defaults.DEFAULT_CONTROLLER_SAMPLING_RATE_HZ)),
                 ui_defaults.CONTROLLER_SAMPLING_RATE_MIN_HZ,
                 ui_defaults.CONTROLLER_SAMPLING_RATE_MAX_HZ,
             ))
+            controller_type = str(getattr(self.state, "controller_type", ui_defaults.DEFAULT_CONTROLLER_TYPE) or ui_defaults.DEFAULT_CONTROLLER_TYPE)
+            if controller_type == "MPC":
+                self.state.mpc_controller_input_filter_method = str(self.state.controller_input_filter_method)
+                self.state.mpc_controller_input_filter_alpha = float(self.state.controller_input_filter_alpha)
+                self.state.mpc_controller_input_filter_beta = float(self.state.controller_input_filter_beta)
+                self.state.mpc_controller_input_filter_gamma = float(self.state.controller_input_filter_gamma)
+                self.state.mpc_controller_sampling_rate_hz = float(self.state.controller_sampling_rate_hz)
+            else:
+                self.state.pid_controller_input_filter_method = str(self.state.controller_input_filter_method)
+                self.state.pid_controller_input_filter_alpha = float(self.state.controller_input_filter_alpha)
+                self.state.pid_controller_input_filter_beta = float(self.state.controller_input_filter_beta)
+                self.state.pid_controller_input_filter_gamma = float(self.state.controller_input_filter_gamma)
+                self.state.pid_controller_sampling_rate_hz = float(self.state.controller_sampling_rate_hz)
 
             if "xml_control_values" in snapshot and isinstance(snapshot["xml_control_values"], dict):
                 specs = list(getattr(self.state, "xml_control_specs", []))
@@ -1506,7 +1610,14 @@ class UIControlsMixin:
                 "ui_topology_cross": self.state.topology_cross_coupling,
                 "ui_sensor_sync_all_tips": bool(getattr(self.state, "sensor_sync_all_tips", ui_defaults.DEFAULT_SENSOR_SYNC_ALL_TIPS)),
                 "ui_controller_input_filter_enabled": bool(getattr(self.state, "controller_input_filter_enabled", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ENABLED)),
+                "ui_controller_input_filter_method": str(
+                    ui_defaults.canonical_input_filter_method(
+                        getattr(self.state, "controller_input_filter_method", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_METHOD)
+                    )
+                ),
                 "ui_controller_input_filter_alpha": float(getattr(self.state, "controller_input_filter_alpha", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ALPHA)),
+                "ui_controller_input_filter_beta": float(getattr(self.state, "controller_input_filter_beta", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_BETA)),
+                "ui_controller_input_filter_gamma": float(getattr(self.state, "controller_input_filter_gamma", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_GAMMA)),
                 "ui_controller_sampling_rate_hz": float(getattr(self.state, "controller_sampling_rate_hz", ui_defaults.DEFAULT_CONTROLLER_SAMPLING_RATE_HZ)),
                 "ui_plot_time_window": self.state.plot_time_window,
                 "ui_plot_full_history": self.state.plot_full_history,

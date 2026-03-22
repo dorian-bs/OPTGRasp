@@ -88,7 +88,14 @@ class UIPersistenceMixin:
                         "saturation_limits_enabled": bool(getattr(self.state, "sensor_saturation_limits_enabled", ui_defaults.DEFAULT_SENSOR_SATURATION_LIMITS_ENABLED)),
                         "sync_all_tips": bool(getattr(self.state, "sensor_sync_all_tips", ui_defaults.DEFAULT_SENSOR_SYNC_ALL_TIPS)),
                         "controller_input_filter_enabled": bool(getattr(self.state, "controller_input_filter_enabled", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ENABLED)),
+                        "controller_input_filter_method": str(
+                            ui_defaults.canonical_input_filter_method(
+                                getattr(self.state, "controller_input_filter_method", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_METHOD)
+                            )
+                        ),
                         "controller_input_filter_alpha": float(getattr(self.state, "controller_input_filter_alpha", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ALPHA)),
+                        "controller_input_filter_beta": float(getattr(self.state, "controller_input_filter_beta", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_BETA)),
+                        "controller_input_filter_gamma": float(getattr(self.state, "controller_input_filter_gamma", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_GAMMA)),
                     },
                     "camera_defaults": {
                         "azimuth": float(getattr(self.state, "camera_azimuth", ui_defaults.DEFAULT_RECIPE_CAMERA_AZIMUTH)),
@@ -325,12 +332,29 @@ class UIPersistenceMixin:
             self.state.sensor_saturation_limits_enabled = bool(sensor_piece.get("saturation_limits_enabled", ui_defaults.DEFAULT_SENSOR_SATURATION_LIMITS_ENABLED))
             self.state.sensor_sync_all_tips = bool(sensor_piece.get("sync_all_tips", ui_defaults.DEFAULT_SENSOR_SYNC_ALL_TIPS))
             self.state.controller_input_filter_enabled = bool(sensor_piece.get("controller_input_filter_enabled", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ENABLED))
+            self.state.controller_input_filter_method = str(
+                ui_defaults.canonical_input_filter_method(
+                    sensor_piece.get("controller_input_filter_method", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_METHOD)
+                )
+            )
             raw_alpha = sensor_piece.get("controller_input_filter_alpha", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ALPHA)
             try:
                 alpha = float(raw_alpha)
             except (TypeError, ValueError):
                 alpha = float(ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ALPHA)
             self.state.controller_input_filter_alpha = float(np.clip(alpha, ui_defaults.CONTROLLER_INPUT_FILTER_ALPHA_MIN, ui_defaults.CONTROLLER_INPUT_FILTER_ALPHA_MAX))
+            raw_beta = sensor_piece.get("controller_input_filter_beta", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_BETA)
+            try:
+                beta = float(raw_beta)
+            except (TypeError, ValueError):
+                beta = float(ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_BETA)
+            self.state.controller_input_filter_beta = float(np.clip(beta, ui_defaults.CONTROLLER_INPUT_FILTER_BETA_MIN, ui_defaults.CONTROLLER_INPUT_FILTER_BETA_MAX))
+            raw_gamma = sensor_piece.get("controller_input_filter_gamma", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_GAMMA)
+            try:
+                gamma = float(raw_gamma)
+            except (TypeError, ValueError):
+                gamma = float(ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_GAMMA)
+            self.state.controller_input_filter_gamma = float(np.clip(gamma, ui_defaults.CONTROLLER_INPUT_FILTER_GAMMA_MIN, ui_defaults.CONTROLLER_INPUT_FILTER_GAMMA_MAX))
         self.state.save_sensor_preferences()
         self._sync_sensor_config_controls(self.state.xml_file, reset_values=False)
         self._sync_sensor_saturation_button_state()
@@ -591,10 +615,24 @@ class UIPersistenceMixin:
                         self.state.controller_type = prev_controller_type
                     active_type = str(getattr(self.state, "controller_type", ui_defaults.DEFAULT_CONTROLLER_TYPE) or ui_defaults.DEFAULT_CONTROLLER_TYPE)
                     if active_type == "MPC":
+                        self.state.controller_input_filter_method = str(
+                            ui_defaults.canonical_input_filter_method(
+                                getattr(self.state, "mpc_controller_input_filter_method", ui_defaults.DEFAULT_MPC_CONTROLLER_INPUT_FILTER_METHOD)
+                            )
+                        )
                         self.state.controller_input_filter_alpha = float(getattr(self.state, "mpc_controller_input_filter_alpha", ui_defaults.DEFAULT_MPC_CONTROLLER_INPUT_FILTER_ALPHA))
+                        self.state.controller_input_filter_beta = float(getattr(self.state, "mpc_controller_input_filter_beta", ui_defaults.DEFAULT_MPC_CONTROLLER_INPUT_FILTER_BETA))
+                        self.state.controller_input_filter_gamma = float(getattr(self.state, "mpc_controller_input_filter_gamma", ui_defaults.DEFAULT_MPC_CONTROLLER_INPUT_FILTER_GAMMA))
                         self.state.controller_sampling_rate_hz = float(getattr(self.state, "mpc_controller_sampling_rate_hz", ui_defaults.DEFAULT_MPC_CONTROLLER_SAMPLING_RATE_HZ))
                     else:
+                        self.state.controller_input_filter_method = str(
+                            ui_defaults.canonical_input_filter_method(
+                                getattr(self.state, "pid_controller_input_filter_method", ui_defaults.DEFAULT_PID_CONTROLLER_INPUT_FILTER_METHOD)
+                            )
+                        )
                         self.state.controller_input_filter_alpha = float(getattr(self.state, "pid_controller_input_filter_alpha", ui_defaults.DEFAULT_PID_CONTROLLER_INPUT_FILTER_ALPHA))
+                        self.state.controller_input_filter_beta = float(getattr(self.state, "pid_controller_input_filter_beta", ui_defaults.DEFAULT_PID_CONTROLLER_INPUT_FILTER_BETA))
+                        self.state.controller_input_filter_gamma = float(getattr(self.state, "pid_controller_input_filter_gamma", ui_defaults.DEFAULT_PID_CONTROLLER_INPUT_FILTER_GAMMA))
                         self.state.controller_sampling_rate_hz = float(getattr(self.state, "pid_controller_sampling_rate_hz", ui_defaults.DEFAULT_PID_CONTROLLER_SAMPLING_RATE_HZ))
             self.state.save_plot_preferences()
             self.state.save_sensor_preferences()
