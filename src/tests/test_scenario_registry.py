@@ -91,6 +91,14 @@ class TestScenarioLabelMapping(unittest.TestCase):
 class TestScenarioForceTargets(unittest.TestCase):
     """Scenarios with force targets have valid time-series data."""
 
+    @staticmethod
+    def _longest_exact_hold_duration(times, values, level):
+        longest = 0.0
+        for idx in range(len(values) - 1):
+            if float(values[idx]) == float(level) and float(values[idx + 1]) == float(level):
+                longest = max(longest, float(times[idx + 1]) - float(times[idx]))
+        return float(longest)
+
     def test_lift_cycle_has_force_targets(self):
         s = get_scenario("lift_cycle")
         self.assertIsNotNone(s.target_force_times)
@@ -113,6 +121,21 @@ class TestScenarioForceTargets(unittest.TestCase):
     def test_interaction_stress_long_has_long_horizon(self):
         s = get_scenario("interaction_stress_long")
         self.assertGreaterEqual(float(s.times[-1]), 20.0)
+
+    def test_interaction_stress_long_has_stabilization_plateaus(self):
+        s = get_scenario("interaction_stress_long")
+        self.assertIsNotNone(s.target_force_times)
+        self.assertIsNotNone(s.target_force_values)
+
+        t = np.asarray(s.target_force_times, dtype=float)
+        v = np.asarray(s.target_force_values, dtype=float)
+        peak = float(np.max(v))
+
+        max_hold = self._longest_exact_hold_duration(t, v, peak)
+        near_08_hold = self._longest_exact_hold_duration(t, v, 0.8)
+
+        self.assertGreaterEqual(max_hold, 2.0)
+        self.assertGreaterEqual(near_08_hold, 2.0)
 
 
 class TestScenarioPlayer(unittest.TestCase):
