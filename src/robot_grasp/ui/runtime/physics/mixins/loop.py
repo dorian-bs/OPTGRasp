@@ -140,6 +140,14 @@ class PhysicsThreadLoopMixin:
     def _scenario_should_pause(self, scenario_t_max, target, smart_force, peak_force):
         with self.state.lock:
             control_mode = str(getattr(self.state, "control_mode", ui_defaults.DEFAULT_CONTROL_MODE) or ui_defaults.DEFAULT_CONTROL_MODE)
+            optimization_running = bool(getattr(self.state, "optimization_running", False))
+
+        # During optimization, scripted scenario boundaries are evaluation boundaries,
+        # not UI pause boundaries. Pausing here can stall candidate timing.
+        if optimization_running:
+            self._scenario_settle_started_at = None
+            return False
+
         tuning = self._scenario_runtime_tuning(getattr(self, "_active_scenario_id", ui_defaults.DEFAULT_SCENARIO_ID))
         scenario_end_time = tuning.get("end_time_s", None)
 

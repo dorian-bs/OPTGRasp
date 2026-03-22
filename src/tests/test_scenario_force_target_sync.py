@@ -20,6 +20,7 @@ class _DummyLoop(PhysicsThreadLoopMixin):
         self.state = SimpleNamespace(
             lock=threading.Lock(),
             control_mode=ui_defaults.DEFAULT_CONTROL_MODE,
+            optimization_running=False,
             target_force=0.0,
             scenario_end_time_s=float(getattr(ui_defaults, "DEFAULT_SCENARIO_END_TIME_S", 8.0)),
             scenario_max_force_n=float(getattr(ui_defaults, "DEFAULT_SCENARIO_MAX_FORCE_N", 1.0)),
@@ -130,6 +131,22 @@ class TestScenarioForceTargetSync(unittest.TestCase):
         t_max = loop._scenario_max_time()
 
         self.assertAlmostEqual(t_max, 11.0, places=6)
+
+    def test_optimization_running_disables_scenario_auto_pause(self):
+        loop = _DummyLoop()
+        loop.state.optimization_running = True
+        loop._active_scenario_id = ui_defaults.DEFAULT_SCENARIO_ID
+        loop.state.scenario_end_time_s = 8.0
+        loop.sys_time = 8.5
+
+        should_pause = loop._scenario_should_pause(
+            scenario_t_max=8.0,
+            target=0.0,
+            smart_force=0.0,
+            peak_force=0.0,
+        )
+
+        self.assertFalse(should_pause)
 
 
 if __name__ == "__main__":
