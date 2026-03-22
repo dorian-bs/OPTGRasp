@@ -631,6 +631,68 @@ class UIPlottingMixin:
                 for param, cat_map in dict(getattr(self.state, "optimization_evolved_categorical_fraction_history", {}) or {}).items()
             }
 
+        def _short_token(token):
+            raw = str(token or "").strip()
+            if not raw:
+                return "?"
+            aliases = {
+                "young": "E",
+                "damping": "dmp",
+                "poisson": "nu",
+                "family": "fam",
+                "sensor_group": "sg",
+                "scenario_id": "sc",
+                "controller_type": "ct",
+                "controller_sampling_rate_hz": "fs",
+                "controller_input_filter_alpha": "alpha",
+                "pid_kp": "kp",
+                "pid_ki": "ki",
+                "pid_kd": "kd",
+                "mpc_q": "Q",
+                "mpc_r": "R",
+                "mpc_lf": "Lf",
+                "mpc_ld": "Ld",
+                "mpc_horizon": "N",
+                "tip_material_profile": "mat",
+            }
+            if raw in aliases:
+                return aliases[raw]
+
+            out = raw
+            for src, dst in (
+                ("optimization_", ""),
+                ("controller_", "c_"),
+                ("material_", "m_"),
+                ("sensor_", "s_"),
+                ("scenario_", "sc_"),
+            ):
+                out = out.replace(src, dst)
+
+            if len(out) > 14:
+                out = out[:14]
+            return out
+
+        def _short_category(token):
+            raw = str(token or "").strip()
+            if not raw:
+                return "?"
+            aliases = {
+                "manual_hold": "hold",
+                "grip_pulses": "pulse",
+                "ideal": "id",
+            }
+            if raw in aliases:
+                return aliases[raw]
+            if len(raw) <= 10:
+                return raw
+            return raw[:10]
+
+        def _numeric_label(key):
+            return f"{_short_token(key)}~"
+
+        def _categorical_label(param, category):
+            return f"{_short_token(param)}={_short_category(category)}"
+
         expected_numeric_keys = set(numeric_hist.keys())
         existing_numeric = dict(getattr(self, "dynamic_opt_numeric_tags", {}) or {})
         for key, tag in list(existing_numeric.items()):
@@ -642,12 +704,15 @@ class UIPlottingMixin:
 
         for key in sorted(expected_numeric_keys):
             tag = self.dynamic_opt_numeric_tags.get(key)
+            label = _numeric_label(key)
             if (tag is None) or (not dpg.does_item_exist(tag)):
                 tag = f"s_opt_evo_num_{self._safe_tag(key)}"
                 if not dpg.does_item_exist(tag):
-                    dpg.add_line_series([], [], label=f"{key} (norm)", parent="y_axis_opt_evo", tag=tag)
+                    dpg.add_line_series([], [], label=label, parent="y_axis_opt_evo", tag=tag)
                 self.dynamic_opt_numeric_tags[key] = tag
-            self._remember_curve_label(tag, fallback_label=f"{key} (norm)")
+            else:
+                dpg.set_item_label(tag, label)
+            self._remember_curve_label(tag, fallback_label=label)
             dpg.set_value(tag, [x_hist, list(numeric_hist.get(key, []))])
 
         expected_cat_pairs = set()
@@ -666,12 +731,15 @@ class UIPlottingMixin:
         for param, category in sorted(expected_cat_pairs):
             pair = (str(param), str(category))
             tag = self.dynamic_opt_categorical_tags.get(pair)
+            label = _categorical_label(param, category)
             if (tag is None) or (not dpg.does_item_exist(tag)):
                 tag = f"s_opt_evo_cat_{self._safe_tag(param)}_{self._safe_tag(category)}"
                 if not dpg.does_item_exist(tag):
-                    dpg.add_line_series([], [], label=f"{param}:{category}", parent="y_axis_opt_evo", tag=tag)
+                    dpg.add_line_series([], [], label=label, parent="y_axis_opt_evo", tag=tag)
                 self.dynamic_opt_categorical_tags[pair] = tag
-            self._remember_curve_label(tag, fallback_label=f"{param}:{category}")
+            else:
+                dpg.set_item_label(tag, label)
+            self._remember_curve_label(tag, fallback_label=label)
             y_vals = list(categorical_hist.get(param, {}).get(category, []))
             dpg.set_value(tag, [x_hist, y_vals])
 

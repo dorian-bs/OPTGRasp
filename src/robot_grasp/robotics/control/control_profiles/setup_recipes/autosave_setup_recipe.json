@@ -8,26 +8,26 @@
             "sensor_noise_components": {
                 "white": {
                     "enabled": true,
-                    "scale": 0.1469999998807907
+                    "scale": 1.2940000295639038
                 },
                 "pink": {
                     "enabled": true,
-                    "scale": 0.38199999928474426
+                    "scale": 2.809000015258789
                 },
                 "quantization": {
                     "enabled": true,
-                    "scale": 0.25
+                    "scale": 1.75
                 },
                 "impulse": {
                     "enabled": true,
-                    "scale": 0.9559999704360962
+                    "scale": 2.234999895095825
                 }
             },
             "object_noise_scale": 0.29899999499320984,
             "grasped_object_material_preset": "slippery_hard"
         },
         "scenario": {
-            "scenario_id": "manual_hold",
+            "scenario_id": "squeeze_hold",
             "scenario_end_time_s": 8.800000190734863,
             "scenario_max_force_n": 1.8000009059906006,
             "scenario_runtime_tuning": {
@@ -52,37 +52,39 @@
             "control_mode": "Force",
             "force_command_mode": "Closed-loop",
             "sensor_sign_mode": "raw",
-            "controller_sampling_rate_hz": 123.9000015258789
+            "controller_sampling_rate_hz": 35.700813418469885
         },
         "sensor_models": {
             "overrides": {
                 "tactile_left_tip": {
-                    "model": "A2",
+                    "model": "ideal",
                     "channel": 0,
-                    "tip_material_profile_mode": "custom",
-                    "young": 31252.95021069076,
-                    "damping": 0.2580235721100147,
-                    "poisson": 0.16084666168212722,
+                    "tip_material_profile_mode": "preset",
+                    "young": 10000.0,
+                    "damping": 0.09,
+                    "poisson": 0.35,
                     "tip_body": "basic_soft",
-                    "tip_material_profile": "force_tracking",
-                    "tip_contact_profile": "force_tracking"
+                    "tip_material_profile": "soft_biomimetic",
+                    "tip_contact_profile": "force_tracking",
+                    "material_profile": "soft_biomimetic"
                 },
                 "tactile_right_tip": {
-                    "model": "A2",
+                    "model": "ideal",
                     "channel": 0,
-                    "tip_material_profile_mode": "custom",
-                    "young": 31252.95021069076,
-                    "damping": 0.2580235721100147,
-                    "poisson": 0.16084666168212722,
+                    "tip_material_profile_mode": "preset",
+                    "young": 10000.0,
+                    "damping": 0.09,
+                    "poisson": 0.35,
                     "tip_body": "basic_soft",
-                    "tip_material_profile": "force_tracking",
-                    "tip_contact_profile": "force_tracking"
+                    "tip_material_profile": "soft_biomimetic",
+                    "tip_contact_profile": "force_tracking",
+                    "material_profile": "soft_biomimetic"
                 }
             },
-            "saturation_limits_enabled": false,
+            "saturation_limits_enabled": true,
             "sync_all_tips": true,
             "controller_input_filter_enabled": true,
-            "controller_input_filter_alpha": 0.8
+            "controller_input_filter_alpha": 0.4448101484462745
         },
         "camera_defaults": {
             "azimuth": -90.0,
@@ -129,21 +131,25 @@
                 "s_trq_dyn_torque_right_j2": true,
                 "s_adc_dyn_noisy_tactile_left_tip": true,
                 "s_adc_dyn_noisy_tactile_right_tip": true,
-                "s_opt_evo_num_controller_input_filter_alpha": false,
-                "s_opt_evo_num_controller_sampling_rate_hz": false,
+                "s_opt_evo_num_controller_input_filter_alpha": true,
+                "s_opt_evo_num_controller_sampling_rate_hz": true,
                 "s_opt_evo_num_damping": true,
-                "s_opt_evo_num_mpc_horizon": false,
+                "s_opt_evo_num_mpc_horizon": true,
                 "s_opt_evo_num_mpc_ld": true,
                 "s_opt_evo_num_mpc_lf": true,
-                "s_opt_evo_num_mpc_q": false,
-                "s_opt_evo_num_mpc_r": false,
-                "s_opt_evo_num_pid_kd": false,
-                "s_opt_evo_num_pid_ki": false,
-                "s_opt_evo_num_pid_kp": false,
+                "s_opt_evo_num_mpc_q": true,
+                "s_opt_evo_num_mpc_r": true,
+                "s_opt_evo_num_pid_kd": true,
+                "s_opt_evo_num_pid_ki": true,
+                "s_opt_evo_num_pid_kp": true,
                 "s_opt_evo_num_poisson": true,
                 "s_opt_evo_num_young": true,
                 "s_opt_evo_cat_family_N1": false,
-                "s_opt_evo_cat_family_ideal": false
+                "s_opt_evo_cat_family_ideal": true,
+                "s_opt_evo_cat_family_P1": true,
+                "s_opt_evo_cat_tip_material_profile_balanced": true,
+                "s_opt_evo_cat_tip_material_profile_force_tracking": true,
+                "s_opt_evo_cat_tip_material_profile_soft_biomimetic": true
             },
             "plot_slot_assignments": {
                 "slot_1": "force",

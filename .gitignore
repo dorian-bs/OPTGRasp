@@ -33,4 +33,3 @@ workspace/**/mpc_nn_weights.pth
 
 # Optimization saved artifacts
 src/robot_grasp/robotics/control/control_profiles/optimization_results/
-src/robot_grasp/robotics/control/control_profiles/.ui_optimization_preferences.json

@@ -5,29 +5,27 @@
       "model": "ideal",
       "channel": 0,
       "tip_material_profile_mode": "preset",
-      "young": 24000.0,
-      "damping": 0.06,
+      "young": 10000.0,
+      "damping": 0.09,
       "poisson": 0.35,
       "tip_body": "basic_soft",
-      "tip_material_profile": "balanced",
-      "tip_contact_profile": "force_tracking",
-      "material_profile": "balanced"
+      "tip_material_profile": "soft_biomimetic",
+      "tip_contact_profile": "force_tracking"
     },
     "tactile_right_tip": {
       "model": "ideal",
       "channel": 0,
       "tip_material_profile_mode": "preset",
-      "young": 24000.0,
-      "damping": 0.06,
+      "young": 10000.0,
+      "damping": 0.09,
       "poisson": 0.35,
       "tip_body": "basic_soft",
-      "tip_material_profile": "balanced",
-      "tip_contact_profile": "force_tracking",
-      "material_profile": "balanced"
+      "tip_material_profile": "soft_biomimetic",
+      "tip_contact_profile": "force_tracking"
     }
   },
-  "scenario_end_time_s": 8.800000190734863,
-  "scenario_max_force_n": 1.8000009059906006,
+  "scenario_end_time_s": 7.600000381469727,
+  "scenario_max_force_n": 1.0000007152557373,
   "scenario_runtime_tuning": {
     "lift_cycle": {
       "end_time_s": 8.800000190734863,
@@ -39,39 +37,39 @@
     },
     "grip_pulses": {
       "end_time_s": 7.600000381469727,
-      "max_force_n": 3.9999990463256836
+      "max_force_n": 1.0000007152557373
     }
   },
   "controller_type": "MPC",
   "sensor_sync_all_tips": true,
   "sensor_noise_type": "brown",
   "sensor_noise_scale": 0.9800000190734863,
-  "sensor_noise_master_enabled": true,
-  "object_noise_scale": 0.29899999499320984,
+  "sensor_noise_master_enabled": false,
+  "object_noise_scale": 1.0,
   "grasped_object_material_preset": "slippery_hard",
   "sensor_noise_components": {
     "white": {
       "enabled": true,
-      "scale": 1.2940000295639038
+      "scale": 3.0
     },
     "pink": {
       "enabled": true,
-      "scale": 2.809000015258789
+      "scale": 3.0
     },
     "quantization": {
       "enabled": true,
-      "scale": 1.75
+      "scale": 3.0
     },
     "impulse": {
       "enabled": true,
-      "scale": 2.234999895095825
+      "scale": 3.0
     }
   },
   "controller_input_filter_enabled": true,
-  "controller_input_filter_alpha": 0.8481415762336691,
+  "controller_input_filter_alpha": 0.8,
   "pid_controller_input_filter_alpha": 0.2,
   "mpc_controller_input_filter_alpha": 0.8,
-  "controller_sampling_rate_hz": 61.757310756863774,
+  "controller_sampling_rate_hz": 123.9000015258789,
   "pid_controller_sampling_rate_hz": 75.0,
   "mpc_controller_sampling_rate_hz": 123.9000015258789
 }
