@@ -495,7 +495,7 @@ class PhysicsThreadSensorMixin:
 
     def _stabilize_smart_force(self, raw_force, peak_force):
         raw = max(0.0, float(raw_force))
-        _ = peak_force
+        peak = max(0.0, float(peak_force))
 
         if not bool(getattr(self, "_smart_force_filter_enabled", True)):
             self._smart_force_filtered = float(raw)
@@ -506,11 +506,25 @@ class PhysicsThreadSensorMixin:
 
         method = str(getattr(self, "_smart_force_filter_method", "lpf") or "lpf").strip().lower()
         if method == "abg":
-            dt = float(getattr(self, "_controller_last_dt_s", max(1e-3, getattr(self, "sim_dt", 0.002))))
-            dt = max(1e-6, dt)
+            rate_hz = float(max(1e-3, float(getattr(self, "controller_rate_hz", 50.0))))
+            nominal_dt = float(1.0 / rate_hz)
+            dt_raw = float(getattr(self, "_controller_last_dt_s", nominal_dt))
+            dt = float(np.clip(dt_raw, 0.25 * nominal_dt, 4.0 * nominal_dt))
             alpha = float(np.clip(getattr(self, "_smart_force_alpha", 0.2), 0.0, 1.0))
             beta = float(np.clip(getattr(self, "_smart_force_beta", 0.10), 0.0, 1.0))
             gamma = float(np.clip(getattr(self, "_smart_force_gamma", 0.01), 0.0, 1.0))
+
+            # Keep ABG states within physically plausible force scales. This avoids
+            # rare divergence where velocity/acceleration terms explode and feed back.
+            with self.state.lock:
+                target_force = float(getattr(self.state, "target_force", ui_defaults.DEFAULT_TARGET_FORCE))
+                scenario_force = float(getattr(self.state, "scenario_max_force_n", ui_defaults.DEFAULT_SCENARIO_MAX_FORCE_N))
+            force_scale = float(max(1.0, 2.0 * peak, 2.0 * raw, 4.0 * target_force, 2.0 * scenario_force))
+            force_cap = float(max(25.0, 10.0 * force_scale))
+            residual_cap = float(force_cap)
+            vel_cap = float(force_cap / max(1e-6, nominal_dt))
+            acc_cap = float(vel_cap / max(1e-6, nominal_dt))
+            zero_force_eps = float(max(1e-9, 1e-4 * force_scale))
 
             initialized = bool(getattr(self, "_smart_force_filter_initialized", False))
             if not initialized:
@@ -524,9 +538,35 @@ class PhysicsThreadSensorMixin:
             v_prev = float(getattr(self, "_smart_force_velocity", 0.0))
             a_prev = float(getattr(self, "_smart_force_acceleration", 0.0))
 
+            if not np.isfinite(x_prev):
+                x_prev = float(raw)
+            if not np.isfinite(v_prev):
+                v_prev = 0.0
+            if not np.isfinite(a_prev):
+                a_prev = 0.0
+
+            x_prev = float(np.clip(x_prev, 0.0, force_cap))
+            v_prev = float(np.clip(v_prev, -vel_cap, vel_cap))
+            a_prev = float(np.clip(a_prev, -acc_cap, acc_cap))
+
+            # When forces are effectively zero, drain estimator momentum quickly
+            # to avoid rebound-like exponential growth around contact release.
+            if raw <= zero_force_eps:
+                if x_prev <= zero_force_eps:
+                    self._smart_force_filtered = 0.0
+                    self._smart_force_velocity = 0.0
+                    self._smart_force_acceleration = 0.0
+                    self._smart_force_filter_initialized = True
+                    return 0.0
+                v_prev *= 0.5
+                a_prev *= 0.5
+
             x_pred = x_prev + (v_prev * dt) + (0.5 * a_prev * dt * dt)
             v_pred = v_prev + (a_prev * dt)
-            residual = raw - x_pred
+            x_pred = float(np.clip(x_pred, 0.0, force_cap))
+            v_pred = float(np.clip(v_pred, -vel_cap, vel_cap))
+
+            residual = float(np.clip(raw - x_pred, -residual_cap, residual_cap))
 
             x_new = x_pred + (alpha * residual)
             v_new = v_pred + ((beta / dt) * residual)
@@ -539,9 +579,9 @@ class PhysicsThreadSensorMixin:
             if not np.isfinite(a_new):
                 a_new = 0.0
 
-            self._smart_force_filtered = float(max(0.0, x_new))
-            self._smart_force_velocity = float(v_new)
-            self._smart_force_acceleration = float(a_new)
+            self._smart_force_filtered = float(np.clip(x_new, 0.0, force_cap))
+            self._smart_force_velocity = float(np.clip(v_new, -vel_cap, vel_cap))
+            self._smart_force_acceleration = float(np.clip(a_new, -acc_cap, acc_cap))
             self._smart_force_filter_initialized = True
             return float(self._smart_force_filtered)
 

@@ -108,6 +108,12 @@ class UIManager(
         self.optimization_controller_genes_text = "controller_type,pid_kp,pid_ki,pid_kd,mpc_q,mpc_r,mpc_lf,mpc_ld,mpc_horizon,controller_sampling_rate_hz,controller_input_filter_alpha,controller_input_filter_method,controller_input_filter_beta,controller_input_filter_gamma"
         self.optimization_use_current_values_for_fixed = True
         self.optimization_controller_types_text = str(ui_defaults.DEFAULT_OPTIMIZATION_CONTROLLER_TYPES)
+        self.optimization_input_filter_methods_text = ", ".join(
+            [
+                str(ui_defaults.canonical_input_filter_method(v))
+                for v in list(getattr(ui_defaults, "CONTROLLER_INPUT_FILTER_METHOD_ITEMS", ("lpf", "abg")))
+            ]
+        )
         self.optimization_pid_kp_min = float(ui_defaults.DEFAULT_OPTIMIZATION_PID_KP_MIN)
         self.optimization_pid_kp_max = float(ui_defaults.DEFAULT_OPTIMIZATION_PID_KP_MAX)
         self.optimization_pid_ki_min = float(ui_defaults.DEFAULT_OPTIMIZATION_PID_KI_MIN)
@@ -174,6 +180,7 @@ class UIManager(
             "optimization_scenarios_text",
             "optimization_controller_genes_text",
             "optimization_controller_types_text",
+            "optimization_input_filter_methods_text",
             "optimization_result_name",
             "optimization_material_presets_text",
             "optimization_algorithm",
@@ -259,6 +266,21 @@ class UIManager(
             _apply_opt_pref(attr_name, int)
         for attr_name in float_attrs:
             _apply_opt_pref(attr_name, float)
+
+        # Backward-compatibility migration: older saved optimization preferences
+        # may omit newer controller filter genes, which prevents their evolution
+        # traces from being recorded and shown in the evolution graph.
+        selected_genes = set(self._selected_gene_set(getattr(self, "optimization_controller_genes_text", "")))
+        if selected_genes:
+            for gene in (
+                "controller_input_filter_method",
+                "controller_input_filter_beta",
+                "controller_input_filter_gamma",
+            ):
+                selected_genes.add(gene)
+            self.optimization_controller_genes_text = ",".join(
+                [gene for gene in self._CONTROLLER_GENE_ORDER if gene in selected_genes]
+            )
 
         with self.state.lock:
             self._startup_controller_profile = str(getattr(self.state, "active_profile", ui_defaults.DEFAULT_CONTROLLER_CONFIG_FILENAME) or ui_defaults.DEFAULT_CONTROLLER_CONFIG_FILENAME)

@@ -936,6 +936,7 @@ class UILayoutMixin:
 
                                 with dpg.collapsing_header(label="Controller", default_open=False):
                                     selected_controller_types = self._selected_controller_types(getattr(self, "optimization_controller_types_text", ui_defaults.DEFAULT_OPTIMIZATION_CONTROLLER_TYPES))
+                                    selected_filter_methods = self._selected_input_filter_methods(getattr(self, "optimization_input_filter_methods_text", ""))
                                     dpg.add_combo(
                                         list(ui_defaults.CONTROLLER_TYPE_ITEMS),
                                         default_value=str((selected_controller_types or [ui_defaults.DEFAULT_CONTROLLER_TYPE])[0]),
@@ -945,27 +946,39 @@ class UILayoutMixin:
                                         width=compact_combo_w,
                                         tag="ui_opt_controller_types",
                                     )
+                                    dpg.add_combo(
+                                        list(getattr(ui_defaults, "CONTROLLER_INPUT_FILTER_METHOD_ITEMS", ("lpf", "abg"))),
+                                        default_value=str(
+                                            (selected_filter_methods or [getattr(ui_defaults, "DEFAULT_CONTROLLER_INPUT_FILTER_METHOD", "lpf")])[0]
+                                        ),
+                                        label="Input Filter Method",
+                                        callback=self._set_optimization_param,
+                                        user_data="optimization_input_filter_methods_text",
+                                        width=compact_combo_w,
+                                        tag="ui_opt_input_filter_methods",
+                                    )
                                     with dpg.tree_node(label="Shared Ranges", default_open=False, tag="ui_opt_controller_shared_group"):
                                         dpg.add_separator()
                                         dpg.add_text("Sampling Freq (Hz) | (min,max)", color=(180, 180, 180, 255))
                                         with dpg.group(horizontal=True):
                                             dpg.add_input_float(label="", default_value=float(getattr(self, "optimization_ctrl_rate_min_hz", ui_defaults.DEFAULT_OPTIMIZATION_CTRL_RATE_MIN_HZ)), callback=self._set_optimization_param, user_data="optimization_ctrl_rate_min_hz", width=optimization_range_input_w, format="%.3f", tag="ui_opt_ctrl_rate_min_hz")
                                             dpg.add_input_float(label="", default_value=float(getattr(self, "optimization_ctrl_rate_max_hz", ui_defaults.DEFAULT_OPTIMIZATION_CTRL_RATE_MAX_HZ)), callback=self._set_optimization_param, user_data="optimization_ctrl_rate_max_hz", width=optimization_range_input_w, format="%.3f", tag="ui_opt_ctrl_rate_max_hz")
-                                        dpg.add_separator()
-                                        dpg.add_text("Input Alpha | (min,max)", color=(180, 180, 180, 255))
-                                        with dpg.group(horizontal=True):
-                                            dpg.add_input_float(label="", default_value=float(getattr(self, "optimization_input_alpha_min", ui_defaults.DEFAULT_OPTIMIZATION_INPUT_ALPHA_MIN)), callback=self._set_optimization_param, user_data="optimization_input_alpha_min", width=optimization_range_input_w, format="%.4f", tag="ui_opt_input_alpha_min")
-                                            dpg.add_input_float(label="", default_value=float(getattr(self, "optimization_input_alpha_max", ui_defaults.DEFAULT_OPTIMIZATION_INPUT_ALPHA_MAX)), callback=self._set_optimization_param, user_data="optimization_input_alpha_max", width=optimization_range_input_w, format="%.4f", tag="ui_opt_input_alpha_max")
-                                        dpg.add_separator()
-                                        dpg.add_text("Input Beta | (min,max)", color=(180, 180, 180, 255))
-                                        with dpg.group(horizontal=True):
-                                            dpg.add_input_float(label="", default_value=float(getattr(self, "optimization_input_beta_min", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_INPUT_BETA_MIN", 0.0))), callback=self._set_optimization_param, user_data="optimization_input_beta_min", width=optimization_range_input_w, format="%.4f", tag="ui_opt_input_beta_min")
-                                            dpg.add_input_float(label="", default_value=float(getattr(self, "optimization_input_beta_max", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_INPUT_BETA_MAX", 1.0))), callback=self._set_optimization_param, user_data="optimization_input_beta_max", width=optimization_range_input_w, format="%.4f", tag="ui_opt_input_beta_max")
-                                        dpg.add_separator()
-                                        dpg.add_text("Input Gamma | (min,max)", color=(180, 180, 180, 255))
-                                        with dpg.group(horizontal=True):
-                                            dpg.add_input_float(label="", default_value=float(getattr(self, "optimization_input_gamma_min", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_INPUT_GAMMA_MIN", 0.0))), callback=self._set_optimization_param, user_data="optimization_input_gamma_min", width=optimization_range_input_w, format="%.4f", tag="ui_opt_input_gamma_min")
-                                            dpg.add_input_float(label="", default_value=float(getattr(self, "optimization_input_gamma_max", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_INPUT_GAMMA_MAX", 1.0))), callback=self._set_optimization_param, user_data="optimization_input_gamma_max", width=optimization_range_input_w, format="%.4f", tag="ui_opt_input_gamma_max")
+                                        with dpg.tree_node(label="Input Filter Ranges", default_open=False, tag="ui_opt_controller_filter_ranges_group"):
+                                            dpg.add_separator()
+                                            dpg.add_text("Input Alpha | (min,max)", color=(180, 180, 180, 255))
+                                            with dpg.group(horizontal=True):
+                                                dpg.add_input_float(label="", default_value=float(getattr(self, "optimization_input_alpha_min", ui_defaults.DEFAULT_OPTIMIZATION_INPUT_ALPHA_MIN)), callback=self._set_optimization_param, user_data="optimization_input_alpha_min", width=optimization_range_input_w, format="%.4f", tag="ui_opt_input_alpha_min")
+                                                dpg.add_input_float(label="", default_value=float(getattr(self, "optimization_input_alpha_max", ui_defaults.DEFAULT_OPTIMIZATION_INPUT_ALPHA_MAX)), callback=self._set_optimization_param, user_data="optimization_input_alpha_max", width=optimization_range_input_w, format="%.4f", tag="ui_opt_input_alpha_max")
+                                            dpg.add_separator()
+                                            dpg.add_text("Input Beta | (min,max)", color=(180, 180, 180, 255))
+                                            with dpg.group(horizontal=True):
+                                                dpg.add_input_float(label="", default_value=float(getattr(self, "optimization_input_beta_min", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_INPUT_BETA_MIN", 0.0))), callback=self._set_optimization_param, user_data="optimization_input_beta_min", width=optimization_range_input_w, format="%.4f", tag="ui_opt_input_beta_min")
+                                                dpg.add_input_float(label="", default_value=float(getattr(self, "optimization_input_beta_max", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_INPUT_BETA_MAX", 1.0))), callback=self._set_optimization_param, user_data="optimization_input_beta_max", width=optimization_range_input_w, format="%.4f", tag="ui_opt_input_beta_max")
+                                            dpg.add_separator()
+                                            dpg.add_text("Input Gamma | (min,max)", color=(180, 180, 180, 255))
+                                            with dpg.group(horizontal=True):
+                                                dpg.add_input_float(label="", default_value=float(getattr(self, "optimization_input_gamma_min", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_INPUT_GAMMA_MIN", 0.0))), callback=self._set_optimization_param, user_data="optimization_input_gamma_min", width=optimization_range_input_w, format="%.4f", tag="ui_opt_input_gamma_min")
+                                                dpg.add_input_float(label="", default_value=float(getattr(self, "optimization_input_gamma_max", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_INPUT_GAMMA_MAX", 1.0))), callback=self._set_optimization_param, user_data="optimization_input_gamma_max", width=optimization_range_input_w, format="%.4f", tag="ui_opt_input_gamma_max")
                                     with dpg.tree_node(label="PID Ranges", default_open=False, tag="ui_opt_controller_pid_group"):
                                         dpg.add_separator()
                                         dpg.add_text("Kp | (min,max)", color=(180, 180, 180, 255))

@@ -151,6 +151,7 @@ class UIOptimizationMixin:
             "optimization_controller_genes_text": str(getattr(self, "optimization_controller_genes_text", "") or ""),
             "optimization_use_current_values_for_fixed": bool(getattr(self, "optimization_use_current_values_for_fixed", True)),
             "optimization_controller_types_text": str(getattr(self, "optimization_controller_types_text", ui_defaults.DEFAULT_OPTIMIZATION_CONTROLLER_TYPES)),
+            "optimization_input_filter_methods_text": str(getattr(self, "optimization_input_filter_methods_text", ", ".join([str(ui_defaults.canonical_input_filter_method(v)) for v in list(getattr(ui_defaults, "CONTROLLER_INPUT_FILTER_METHOD_ITEMS", ("lpf", "abg")))])) or ""),
             "optimization_pid_kp_min": float(getattr(self, "optimization_pid_kp_min", ui_defaults.DEFAULT_OPTIMIZATION_PID_KP_MIN)),
             "optimization_pid_kp_max": float(getattr(self, "optimization_pid_kp_max", ui_defaults.DEFAULT_OPTIMIZATION_PID_KP_MAX)),
             "optimization_pid_ki_min": float(getattr(self, "optimization_pid_ki_min", ui_defaults.DEFAULT_OPTIMIZATION_PID_KI_MIN)),
@@ -311,10 +312,16 @@ class UIOptimizationMixin:
             "optimization_material_presets_text",
             "optimization_material_fixed_family",
             "optimization_controller_types_text",
+            "optimization_input_filter_methods_text",
             "optimization_controller_genes_text",
             "optimization_algorithm",
         }:
             setattr(self, field, str(app_data or "").strip())
+            if field == "optimization_input_filter_methods_text":
+                selected_methods = self._selected_input_filter_methods(getattr(self, "optimization_input_filter_methods_text", ""))
+                self.optimization_input_filter_methods_text = ", ".join(selected_methods)
+                if dpg.does_item_exist("ui_opt_input_filter_methods"):
+                    dpg.set_value("ui_opt_input_filter_methods", str((selected_methods or [getattr(ui_defaults, "DEFAULT_CONTROLLER_INPUT_FILTER_METHOD", "lpf")])[0]))
             if field == "optimization_material_backend_body_type":
                 self.optimization_material_backend_body_type = self._selected_optimization_material_body_type()
                 self._sync_optimization_material_profile_controls()
@@ -627,6 +634,14 @@ class UIOptimizationMixin:
         if dpg.does_item_exist("ui_opt_controller_types"):
             selected_types = self._selected_controller_types(getattr(self, "optimization_controller_types_text", ui_defaults.DEFAULT_OPTIMIZATION_CONTROLLER_TYPES))
             dpg.set_value("ui_opt_controller_types", str((selected_types or [ui_defaults.DEFAULT_CONTROLLER_TYPE])[0]))
+        if dpg.does_item_exist("ui_opt_input_filter_methods"):
+            selected_methods = self._selected_input_filter_methods(getattr(self, "optimization_input_filter_methods_text", ""))
+            dpg.set_value(
+                "ui_opt_input_filter_methods",
+                str(
+                    (selected_methods or [getattr(ui_defaults, "DEFAULT_CONTROLLER_INPUT_FILTER_METHOD", "lpf")])[0]
+                ),
+            )
 
         selected_families = set(self._selected_sensor_families(getattr(self, "optimization_sensor_families_text", "")))
         for family_name, tag in dict(getattr(self, "optimization_sensor_family_checkbox_tags", {}) or {}).items():
@@ -903,6 +918,22 @@ class UIOptimizationMixin:
         return sorted(set(chosen))
 
     @staticmethod
+    def _selected_input_filter_methods(raw_text):
+        tokens = [
+            str(ui_defaults.canonical_input_filter_method(tok))
+            for tok in UIOptimizationMixin._split_csv_tokens(raw_text)
+        ]
+        preferred_order = [
+            str(ui_defaults.canonical_input_filter_method(v))
+            for v in list(getattr(ui_defaults, "CONTROLLER_INPUT_FILTER_METHOD_ITEMS", ("lpf", "abg")))
+        ]
+        allowed = set(preferred_order)
+        chosen = [tok for tok in tokens if tok in allowed]
+        if not chosen:
+            return list(preferred_order)
+        return [method for method in preferred_order if method in set(chosen)]
+
+    @staticmethod
     def _selected_control_modes(raw_text):
         tokens = [str(tok).strip().title() for tok in UIOptimizationMixin._split_csv_tokens(raw_text)]
         allowed = set(ui_defaults.CONTROL_MODES)
@@ -1026,11 +1057,13 @@ class UIOptimizationMixin:
 
             if ("controller_type" in opt_genes) and (len(list(controller_cfg.get("types", []) or [])) > 1):
                 categorical_values["controller_type"] = [str(v) for v in list(controller_cfg.get("types", []) or [])]
-            if ("controller_input_filter_method" in opt_genes) and (len(list(controller_cfg.get("controller_input_filter_method", []) or [])) > 1):
-                categorical_values["controller_input_filter_method"] = sorted(set([
+            if "controller_input_filter_method" in opt_genes:
+                method_items = sorted(set([
                     str(ui_defaults.canonical_input_filter_method(v))
                     for v in list(controller_cfg.get("controller_input_filter_method", []) or [])
                 ]))
+                if len(method_items) > 1:
+                    categorical_values["controller_input_filter_method"] = method_items
 
         return {
             "numeric_bounds": numeric_bounds,
@@ -2205,10 +2238,9 @@ class UIOptimizationMixin:
                 getattr(ui_defaults, "OPTIMIZATION_CTRL_RATE_SEARCH_MIN_HZ", 0.1),
                 getattr(ui_defaults, "OPTIMIZATION_CTRL_RATE_SEARCH_MAX_HZ", 5000.0),
             ),
-            "controller_input_filter_method": [
-                str(ui_defaults.canonical_input_filter_method(v))
-                for v in list(getattr(ui_defaults, "CONTROLLER_INPUT_FILTER_METHOD_ITEMS", ("lpf", "abg")))
-            ],
+            "controller_input_filter_method": self._selected_input_filter_methods(
+                getattr(self, "optimization_input_filter_methods_text", "")
+            ),
             "controller_input_filter_alpha": self._clip_range(
                 getattr(self, "optimization_input_alpha_min", ui_defaults.DEFAULT_OPTIMIZATION_INPUT_ALPHA_MIN),
                 getattr(self, "optimization_input_alpha_max", ui_defaults.DEFAULT_OPTIMIZATION_INPUT_ALPHA_MAX),
@@ -2702,6 +2734,12 @@ class UIOptimizationMixin:
         )
         self.optimization_use_current_values_for_fixed = True
         self.optimization_controller_types_text = str(ui_defaults.DEFAULT_OPTIMIZATION_CONTROLLER_TYPES)
+        self.optimization_input_filter_methods_text = ", ".join(
+            [
+                str(ui_defaults.canonical_input_filter_method(v))
+                for v in list(getattr(ui_defaults, "CONTROLLER_INPUT_FILTER_METHOD_ITEMS", ("lpf", "abg")))
+            ]
+        )
         self.optimization_pid_kp_min = float(ui_defaults.DEFAULT_OPTIMIZATION_PID_KP_MIN)
         self.optimization_pid_kp_max = float(ui_defaults.DEFAULT_OPTIMIZATION_PID_KP_MAX)
         self.optimization_pid_ki_min = float(ui_defaults.DEFAULT_OPTIMIZATION_PID_KI_MIN)

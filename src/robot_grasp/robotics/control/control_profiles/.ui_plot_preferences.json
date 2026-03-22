@@ -2,7 +2,7 @@
   "schema_version": 1,
   "plot_curve_visibility": {
     "s_target": true,
-    "s_force_filt": true,
+    "s_force_filt": false,
     "s_force_raw_agg": false,
     "s_force_raw_peak": true,
     "s_force_ideal": true,
@@ -46,7 +46,10 @@
     "s_opt_evo_cat_tip_material_profile_soft_biomimetic": true,
     "s_opt_evo_cat_scenario_id_grip_pulses": true,
     "s_opt_evo_cat_scenario_id_lift_cycle": true,
-    "s_opt_evo_cat_family_A2": true
+    "s_opt_evo_cat_family_A2": true,
+    "s_opt_evo_num_controller_input_filter_beta": true,
+    "s_opt_evo_num_controller_input_filter_gamma": true,
+    "s_opt_evo_cat_controller_input_filter_method_abg": false
   },
   "plot_slot_assignments": {
     "slot_1": "force",
