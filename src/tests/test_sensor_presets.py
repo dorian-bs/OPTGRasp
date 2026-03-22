@@ -127,5 +127,78 @@ class TestSensorPresets(unittest.TestCase):
         self.assertEqual(str(overrides["tactile_right_tip"].get("model")), "N1")
 
 
+class TestMaterialToContactCalibration(unittest.TestCase):
+    def test_solref_time_is_monotonic_with_stiffness(self):
+        baseline = dict(
+            damping=0.09,
+            poisson=0.35,
+            tip_diameter_m=0.025,
+            timestep_s=0.002,
+            effective_mass_kg=0.012,
+        )
+        low_solref, low_solimp = sensor_defaults.solref_solimp_from_material(young=1.2e4, **baseline)
+        high_solref, high_solimp = sensor_defaults.solref_solimp_from_material(young=8.0e4, **baseline)
+
+        low_time = float(str(low_solref).split()[0])
+        high_time = float(str(high_solref).split()[0])
+        low_a = float(str(low_solimp).split()[0])
+        high_a = float(str(high_solimp).split()[0])
+        low_c = float(str(low_solimp).split()[2])
+        high_c = float(str(high_solimp).split()[2])
+
+        self.assertLess(high_time, low_time)
+        self.assertGreater(high_a, low_a)
+        self.assertLess(high_c, low_c)
+
+    def test_conversion_changes_with_timestep_and_geometry(self):
+        material = dict(young=2.4e4, damping=0.08, poisson=0.35)
+
+        ref_solref, ref_solimp = sensor_defaults.solref_solimp_from_material(
+            **material,
+            tip_diameter_m=0.025,
+            timestep_s=0.002,
+            effective_mass_kg=0.012,
+        )
+        slower_solref, slower_solimp = sensor_defaults.solref_solimp_from_material(
+            **material,
+            tip_diameter_m=0.025,
+            timestep_s=0.004,
+            effective_mass_kg=0.012,
+        )
+        larger_tip_solref, larger_tip_solimp = sensor_defaults.solref_solimp_from_material(
+            **material,
+            tip_diameter_m=0.03,
+            timestep_s=0.002,
+            effective_mass_kg=0.012,
+        )
+
+        self.assertNotEqual(ref_solref, slower_solref)
+        self.assertNotEqual(ref_solimp, slower_solimp)
+        self.assertNotEqual(ref_solref, larger_tip_solref)
+        self.assertNotEqual(ref_solimp, larger_tip_solimp)
+
+    def test_default_output_stays_within_expected_calibration_envelope(self):
+        solref, solimp = sensor_defaults.solref_solimp_from_material(
+            young=5.0e4,
+            damping=0.08,
+            poisson=0.35,
+        )
+        time_s, damping_ratio = (float(tok) for tok in str(solref).split())
+        a, b, c, d, _power = (float(tok) for tok in str(solimp).split())
+
+        self.assertGreaterEqual(time_s, 0.012)
+        self.assertLessEqual(time_s, 0.050)
+        self.assertGreaterEqual(damping_ratio, 0.62)
+        self.assertLessEqual(damping_ratio, 1.45)
+        self.assertGreaterEqual(a, 0.76)
+        self.assertLessEqual(a, 0.96)
+        self.assertGreaterEqual(b, 0.9)
+        self.assertLessEqual(b, 0.99)
+        self.assertGreaterEqual(c, 0.0012)
+        self.assertLessEqual(c, 0.0059)
+        self.assertGreaterEqual(d, 0.4)
+        self.assertLessEqual(d, 0.82)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -92,6 +92,7 @@ class HeadlessOptimizationSession(UIOptimizationMixin, UIControlsMixin):
         self.optimization_input_alpha_max = float(config.get("optimization_input_alpha_max", ui_defaults.DEFAULT_OPTIMIZATION_INPUT_ALPHA_MAX))
 
         self.optimization_result_name = str(config.get("optimization_result_name", "") or "")
+        self.optimization_sensor_model_strict_mode = bool(config.get("optimization_sensor_model_strict_mode", True))
         self.optimization_selected_saved_result = ""
         self.optimization_selected_best_candidate = ""
         self.optimization_best_candidate_map = {}
@@ -146,6 +147,7 @@ def run_headless_optimization_batch(config, xml_list, *, result_prefix="", progr
 
     state.load_sensor_preferences()
     state.headless_no_render = True
+    state.sensor_model_strict_mode = bool(config.get("optimization_sensor_model_strict_mode", True))
     state.xml_file = xmls[0]
     state.set_last_used_xml(state.xml_file)
     state.lift_target_min, state.lift_target_max = infer_lift_target_bounds(state.xml_file)
@@ -166,7 +168,10 @@ def run_headless_optimization_batch(config, xml_list, *, result_prefix="", progr
             state.xml_file = str(xml_rel_path)
             state.scenario_id = default_scenario_for_xml(xml_rel_path)
             state.reset_flag = True
-        _wait_for_reset_cycle(state)
+        if not _wait_for_reset_cycle(state):
+            raise RuntimeError(
+                f"Runtime reset timed out for xml '{xml_rel_path}'. Strict sensor model checks may have rejected the active sensor configuration."
+            )
 
         suffix = _sanitize_result_suffix(xml_rel_path)
         base_name = str(result_prefix or config.get("optimization_result_name", "") or "headless_opt")
@@ -212,7 +217,7 @@ def run_headless_optimization_batch(config, xml_list, *, result_prefix="", progr
                 },
             )
 
-        session._run_optimization_worker(progress_callback=_on_generation_progress)
+        session._run_optimization_worker(progress_callback=_on_generation_progress, raise_on_failure=True)
 
         with state.lock:
             result_entry = {

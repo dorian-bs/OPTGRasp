@@ -201,6 +201,12 @@ class PhysicsThreadEnvMixin:
                     getattr(ui_defaults, "DEFAULT_OBJECT_MATERIAL_PRESET", "balanced"),
                 )
             )
+            strict_sensor_mode = bool(
+                getattr(self.state, "sensor_model_strict_mode", getattr(ui_defaults, "DEFAULT_SENSOR_MODEL_STRICT_MODE", False))
+                or getattr(self.state, "optimization_running", False)
+                or getattr(self.state, "validation_running", False)
+                or getattr(self.state, "headless_no_render", False)
+            )
         object_material_preset = ui_defaults.canonical_object_material_preset(object_material_preset)
         object_material_params = ui_defaults.object_material_preset_params(object_material_preset)
         xml_string = build_active_xml(
@@ -216,6 +222,7 @@ class PhysicsThreadEnvMixin:
                 xml_path=xml_path,
                 sensor_saturation_limits_enabled=sensor_saturation_limits_enabled,
                 load_from_path=True,
+                sensor_strict_mode=strict_sensor_mode,
             )
         else:
             self.env = PinchTaskEnv(
@@ -223,6 +230,7 @@ class PhysicsThreadEnvMixin:
                 active_config,
                 xml_path=xml_path,
                 sensor_saturation_limits_enabled=sensor_saturation_limits_enabled,
+                sensor_strict_mode=strict_sensor_mode,
             )
 
     def _refresh_sensor_signs(self, xml_rel_path):

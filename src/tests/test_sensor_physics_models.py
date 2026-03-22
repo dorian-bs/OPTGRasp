@@ -6,6 +6,7 @@ from pathlib import Path
 import numpy as np
 
 from robot_grasp.robotics.sensing.factory import (
+    SensorModelResolutionError,
     build_sensor_processor,
     infer_default_sensor_context,
     infer_is_ac_model,
@@ -321,6 +322,33 @@ class TestSensorPhysicsModels(unittest.TestCase):
         self.assertIsInstance(sensor, IdealSensor)
         self.assertEqual(str(cfg.get("model")), "ideal")
         self.assertTrue(any("not implemented in phase-1 routing" in str(w.message) for w in captured))
+
+    def test_unknown_model_raises_in_strict_mode(self):
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            with self.assertRaises(SensorModelResolutionError):
+                build_sensor_processor(
+                    sensor_name="tactile_left_tip",
+                    config_value={"model": "X9_unknown", "channel": 0},
+                    data_dir=tmp_dir,
+                    saturate_limits=False,
+                    strict_mode=True,
+                )
+
+    def test_missing_surrogate_artifact_raises_in_strict_mode(self):
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            with self.assertRaises(SensorModelResolutionError):
+                build_sensor_processor(
+                    sensor_name="tactile_right_tip",
+                    config_value={
+                        "model": "A2",
+                        "surrogate": {
+                            "artifact_path": "does/not/exist/A2_surrogate.npz",
+                        },
+                    },
+                    data_dir=tmp_dir,
+                    saturate_limits=False,
+                    strict_mode=True,
+                )
 
     def test_inference_helpers_match_phase1_families(self):
         self.assertTrue(infer_is_ac_model("A2"))

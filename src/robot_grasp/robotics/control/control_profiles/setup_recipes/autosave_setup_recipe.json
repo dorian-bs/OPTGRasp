@@ -79,7 +79,7 @@
                     "tip_contact_profile": "force_tracking"
                 }
             },
-            "saturation_limits_enabled": true,
+            "saturation_limits_enabled": false,
             "sync_all_tips": true,
             "controller_input_filter_enabled": true,
             "controller_input_filter_alpha": 0.8
@@ -87,7 +87,7 @@
         "camera_defaults": {
             "azimuth": -90.0,
             "elevation": -18.0,
-            "distance": 0.59,
+            "distance": 0.6,
             "lookat": [
                 0.0,
                 0.02,

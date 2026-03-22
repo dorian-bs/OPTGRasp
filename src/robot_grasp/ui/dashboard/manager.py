@@ -129,6 +129,7 @@ class UIManager(
         self.optimization_input_alpha_min = float(ui_defaults.DEFAULT_OPTIMIZATION_INPUT_ALPHA_MIN)
         self.optimization_input_alpha_max = float(ui_defaults.DEFAULT_OPTIMIZATION_INPUT_ALPHA_MAX)
         self.optimization_run_headless = False
+        self.optimization_sensor_model_strict_mode = True
         self.optimization_runtime_speed_scale = float(ui_defaults.DEFAULT_OPTIMIZATION_RUNTIME_SPEED_SCALE)
         self.optimization_use_noisy_measurement = bool(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_USE_NOISY_MEASUREMENT", True))
         self.optimization_algorithm = str(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_ALGORITHM", "ga_elite"))
@@ -178,6 +179,7 @@ class UIManager(
             "optimization_coevolve_controller",
             "optimization_use_current_values_for_fixed",
             "optimization_run_headless",
+            "optimization_sensor_model_strict_mode",
             "optimization_use_noisy_measurement",
         ]
         int_attrs = [

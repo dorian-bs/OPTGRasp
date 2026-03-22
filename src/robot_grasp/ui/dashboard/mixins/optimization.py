@@ -163,6 +163,7 @@ class UIOptimizationMixin:
             "optimization_result_name": str(getattr(self, "optimization_result_name", "") or ""),
             "optimization_run_headless": bool(getattr(self, "optimization_run_headless", False)),
             "optimization_runtime_speed_scale": float(getattr(self, "optimization_runtime_speed_scale", ui_defaults.DEFAULT_OPTIMIZATION_RUNTIME_SPEED_SCALE)),
+            "optimization_sensor_model_strict_mode": bool(getattr(self, "optimization_sensor_model_strict_mode", True)),
             "optimization_use_noisy_measurement": bool(getattr(self, "optimization_use_noisy_measurement", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_USE_NOISY_MEASUREMENT", True))),
             "optimization_algorithm": str(getattr(self, "optimization_algorithm", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_ALGORITHM", "ga_elite")) or getattr(ui_defaults, "DEFAULT_OPTIMIZATION_ALGORITHM", "ga_elite")),
             "optimization_cma_step_scale": float(getattr(self, "optimization_cma_step_scale", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_CMA_STEP_SCALE", 0.35))),
@@ -200,6 +201,7 @@ class UIOptimizationMixin:
         lines = [
             f"XML: {params.get('xml_file', '')}",
             f"Headless: {bool(params.get('headless', False))}",
+            f"Strict Sensor Models: {bool(params.get('optimization_sensor_model_strict_mode', True))}",
             f"Controller: {params.get('controller_type', '')}",
             f"Algorithm: {str(params.get('optimization_algorithm', getattr(ui_defaults, 'DEFAULT_OPTIMIZATION_ALGORITHM', 'ga_elite')))}",
             f"Population / Generations: {int(params.get('optimization_pop_size', ui_defaults.DEFAULT_OPTIMIZATION_POPULATION_SIZE))} / {int(params.get('optimization_generations', ui_defaults.DEFAULT_OPTIMIZATION_GENERATIONS))}",
@@ -304,7 +306,7 @@ class UIOptimizationMixin:
             self._save_optimization_preferences()
             return
 
-        if field in {"optimization_link_selected_tips", "optimization_coevolve_material", "optimization_coevolve_controller", "optimization_use_current_values_for_fixed", "optimization_run_headless", "optimization_use_noisy_measurement"}:
+        if field in {"optimization_link_selected_tips", "optimization_coevolve_material", "optimization_coevolve_controller", "optimization_use_current_values_for_fixed", "optimization_run_headless", "optimization_sensor_model_strict_mode", "optimization_use_noisy_measurement"}:
             if field == "optimization_coevolve_material":
                 self.optimization_coevolve_material = bool(app_data)
             elif field == "optimization_link_selected_tips":
@@ -315,6 +317,8 @@ class UIOptimizationMixin:
                 self.optimization_use_current_values_for_fixed = bool(app_data)
             elif field == "optimization_run_headless":
                 self.optimization_run_headless = bool(app_data)
+            elif field == "optimization_sensor_model_strict_mode":
+                self.optimization_sensor_model_strict_mode = bool(app_data)
             elif field == "optimization_use_noisy_measurement":
                 self.optimization_use_noisy_measurement = bool(app_data)
             if field in {"optimization_coevolve_material", "optimization_coevolve_controller"}:
@@ -1366,6 +1370,10 @@ class UIOptimizationMixin:
             eval_candidate = dict(candidate)
             eval_candidate["scenario_id"] = str(eval_scenario_id)
             self._apply_candidate_to_runtime(eval_candidate, baseline_overrides, use_ui_reset=False)
+            if not self._wait_for_optimization_runtime_reset(timeout_s=12.0):
+                raise RuntimeError(
+                    "Optimization runtime reset timed out. Strict sensor resolution likely rejected an invalid sensor model configuration."
+                )
 
             wall_deadline = time.perf_counter() + max(2.0, (sub_segment_duration / max(1e-6, speed_scale)) * 20.0)
             sim_start = None
@@ -1857,7 +1865,18 @@ class UIOptimizationMixin:
 
         return next_population
 
-    def _run_optimization_worker(self, progress_callback=None):
+    def _wait_for_optimization_runtime_reset(self, timeout_s=12.0):
+        deadline = time.perf_counter() + float(max(0.1, timeout_s))
+        while time.perf_counter() < deadline:
+            with self.state.lock:
+                if not bool(getattr(self.state, "reset_flag", False)):
+                    return True
+                if bool(getattr(self.state, "optimization_stop_requested", False)):
+                    return False
+            time.sleep(0.01)
+        return False
+
+    def _run_optimization_worker(self, progress_callback=None, raise_on_failure=False):
         def _emit_progress(payload):
             if not callable(progress_callback):
                 return
@@ -1894,12 +1913,14 @@ class UIOptimizationMixin:
                 "topology_dist_weight": float(getattr(self.state, "topology_dist_weight", ui_defaults.DEFAULT_TOPOLOGY_DIST_WEIGHT)),
                 "topology_balance_gain": float(getattr(self.state, "topology_balance_gain", ui_defaults.DEFAULT_TOPOLOGY_BALANCE_GAIN)),
                 "topology_cross_coupling": float(getattr(self.state, "topology_cross_coupling", ui_defaults.DEFAULT_TOPOLOGY_CROSS_COUPLING)),
+                "sensor_model_strict_mode": bool(getattr(self.state, "sensor_model_strict_mode", getattr(ui_defaults, "DEFAULT_SENSOR_MODEL_STRICT_MODE", False))),
             }
             self.state.optimization_running = True
             self.state.optimization_stop_requested = False
             self.state.optimization_status = "running generation 0"
             self.state.optimization_generation = 0
             self.state.optimization_best_fitness = float("-inf")
+            self.state.sensor_model_strict_mode = bool(getattr(self, "optimization_sensor_model_strict_mode", True))
             self.state.controller_input_filter_enabled = True
             self.state.optimization_generation_history.clear()
             self.state.optimization_best_history.clear()
@@ -2108,6 +2129,7 @@ class UIOptimizationMixin:
 
         global_scored = []
         cma_state = {}
+        failed_exc = None
         try:
             for gen_idx in range(1, generations + 1):
                 with self.state.lock:
@@ -2323,6 +2345,23 @@ class UIOptimizationMixin:
                 "done": True,
             })
 
+        except Exception as exc:
+            failed_exc = exc
+            with self.state.lock:
+                self.state.optimization_status = f"failed: {exc}"
+
+            with self.state.lock:
+                _failed_generation = int(getattr(self.state, "optimization_generation", 0) or 0)
+                _failed_best = float(getattr(self.state, "optimization_best_fitness", float("-inf")))
+                _failed_status = str(getattr(self.state, "optimization_status", "failed") or "failed")
+            _emit_progress({
+                "generation": _failed_generation,
+                "generations": int(generations),
+                "best_fitness": _failed_best,
+                "status": _failed_status,
+                "done": True,
+            })
+
         finally:
             with self.state.lock:
                 self.state.sensor_model_overrides = dict(baseline["sensor_model_overrides"])
@@ -2346,11 +2385,15 @@ class UIOptimizationMixin:
                 self.state.topology_dist_weight = float(baseline["topology_dist_weight"])
                 self.state.topology_balance_gain = float(baseline["topology_balance_gain"])
                 self.state.topology_cross_coupling = float(baseline["topology_cross_coupling"])
+                self.state.sensor_model_strict_mode = bool(baseline["sensor_model_strict_mode"])
                 self.state.optimization_speed_scale = float(ui_defaults.DEFAULT_OPTIMIZATION_RUNTIME_SPEED_SCALE)
                 self.state.optimization_running = False
                 self.state.optimization_stop_requested = False
 
             self._request_worker_reset()
+
+        if failed_exc is not None and bool(raise_on_failure):
+            raise failed_exc
 
     def _start_optimization(self, sender=None, app_data=None, user_data=None):
         if bool(getattr(self, "optimization_run_headless", False)):
@@ -2455,6 +2498,7 @@ class UIOptimizationMixin:
         self.optimization_input_alpha_max = float(ui_defaults.DEFAULT_OPTIMIZATION_INPUT_ALPHA_MAX)
         self.optimization_result_name = ""
         self.optimization_run_headless = False
+        self.optimization_sensor_model_strict_mode = True
         self.optimization_runtime_speed_scale = float(ui_defaults.DEFAULT_OPTIMIZATION_RUNTIME_SPEED_SCALE)
         self.optimization_use_noisy_measurement = bool(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_USE_NOISY_MEASUREMENT", True))
         self.optimization_algorithm = str(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_ALGORITHM", "ga_elite"))
@@ -2528,6 +2572,7 @@ class UIOptimizationMixin:
             "optimization_input_alpha_max": float(getattr(self, "optimization_input_alpha_max", ui_defaults.DEFAULT_OPTIMIZATION_INPUT_ALPHA_MAX)),
             "optimization_result_name": str(getattr(self, "optimization_result_name", "") or ""),
             "optimization_run_headless": bool(getattr(self, "optimization_run_headless", False)),
+            "optimization_sensor_model_strict_mode": bool(getattr(self, "optimization_sensor_model_strict_mode", True)),
             "optimization_runtime_speed_scale": float(getattr(self, "optimization_runtime_speed_scale", ui_defaults.DEFAULT_OPTIMIZATION_RUNTIME_SPEED_SCALE)),
             "optimization_use_noisy_measurement": bool(getattr(self, "optimization_use_noisy_measurement", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_USE_NOISY_MEASUREMENT", True))),
             "optimization_algorithm": str(getattr(self, "optimization_algorithm", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_ALGORITHM", "ga_elite")) or getattr(ui_defaults, "DEFAULT_OPTIMIZATION_ALGORITHM", "ga_elite")),

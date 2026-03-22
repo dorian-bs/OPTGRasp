@@ -115,7 +115,16 @@ def _detect_soft_touch_sensor_names(xml_string):
 class PinchTaskEnv:
     """Environment wrapper used by runtime and validation workflows."""
 
-    def __init__(self, xml_string, sensor_config, xml_path=None, sensor_saturation_limits_enabled=True, load_from_path=False, ideal_force_clip_n=200.0):
+    def __init__(
+        self,
+        xml_string,
+        sensor_config,
+        xml_path=None,
+        sensor_saturation_limits_enabled=True,
+        load_from_path=False,
+        ideal_force_clip_n=200.0,
+        sensor_strict_mode=False,
+    ):
         """
         sensor_config is a dictionary
         Example: {"tactile_left_tip": "N1", "tactile_right_tip": "G1", "torque_left_j1": "ideal"}
@@ -144,6 +153,7 @@ class PinchTaskEnv:
         self._contact_scan_cache = {}
         self._soft_touch_sensor_names = _detect_soft_touch_sensor_names(xml_for_metadata)
         self.sensor_saturation_limits_enabled = bool(sensor_saturation_limits_enabled)
+        self.sensor_strict_mode = bool(sensor_strict_mode)
         try:
             clip_n = float(ideal_force_clip_n)
             self._ideal_force_clip_n = clip_n if clip_n > 0.0 else None
@@ -156,6 +166,7 @@ class PinchTaskEnv:
                 config_value=config_val,
                 data_dir=DATA_DIR,
                 saturate_limits=self.sensor_saturation_limits_enabled,
+                strict_mode=self.sensor_strict_mode,
             )
             self.sensor_processors[s_name] = processor
             self.sensor_configs[s_name] = normalized_cfg

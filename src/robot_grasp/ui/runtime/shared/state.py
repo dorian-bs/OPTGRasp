@@ -88,6 +88,7 @@ class SharedState:
         self.xml_control_values = {}
         self.lift_control_name = ""
         self.sensor_model_overrides = {}
+        self.sensor_model_strict_mode = bool(getattr(ui_defaults, "DEFAULT_SENSOR_MODEL_STRICT_MODE", False))
         self.sensor_sign_mode = ui_defaults.DEFAULT_SENSOR_SIGN_MODE
         self.sensor_sync_all_tips = ui_defaults.DEFAULT_SENSOR_SYNC_ALL_TIPS
         self.controller_input_filter_enabled = ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ENABLED

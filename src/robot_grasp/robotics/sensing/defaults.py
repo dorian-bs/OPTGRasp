@@ -3,6 +3,7 @@
 from pathlib import Path
 from copy import deepcopy
 import math
+from typing import Mapping, Sequence
 
 # Canonical model names and available options
 DEFAULT_SENSOR_MODEL = "ideal"
@@ -200,6 +201,31 @@ DEFAULT_TIP_COUNT = "6 6 12"
 DEFAULT_TIP_SPACING = "0.005 0.005 0.0035"
 DEFAULT_TIP_FLEX_RADIUS = "0.00"
 
+# Contact calibration defaults used for material-to-MuJoCo conversion.
+DEFAULT_CONTACT_CALIBRATION_TIMESTEP_S = 0.002
+DEFAULT_CONTACT_CALIBRATION_EFFECTIVE_MASS_KG = float(DEFAULT_TIP_SOFT_MASS)
+DEFAULT_CONTACT_CALIBRATION_INDENTATION_RATIO = 0.08
+
+# Piecewise-linear calibration curves. Inputs are normalized scalars in [0, 1].
+CONTACT_IMPEDANCE_CALIBRATION_CURVES = {
+    "solref_time": ((0.0, 0.046), (0.32, 0.034), (0.68, 0.021), (1.0, 0.012)),
+    "solref_dampratio": ((0.0, 0.62), (0.28, 0.88), (0.62, 1.14), (1.0, 1.4)),
+    "solimp_a": ((0.0, 0.76), (0.45, 0.86), (1.0, 0.96)),
+    "solimp_b": ((0.0, 0.9), (0.45, 0.955), (1.0, 0.99)),
+    "solimp_c": ((0.0, 0.0059), (0.42, 0.0037), (1.0, 0.0012)),
+    "solimp_d": ((0.0, 0.82), (0.44, 0.61), (1.0, 0.4)),
+}
+
+# Calibrated bounds over the supported material envelope and default geometry.
+CONTACT_IMPEDANCE_CALIBRATION_RANGE = {
+    "young_min": 1e3,
+    "young_max": 2e5,
+    "damping_min": 0.0,
+    "damping_max": 0.35,
+    "poisson_min": 0.0,
+    "poisson_max": 0.49,
+}
+
 DEFAULT_P1_TIP_YOUNG = TIP_MATERIAL_PROFILE_PARAMS[TIP_MATERIAL_PROFILE_PASSIVE_STRUCTURAL]["young"]
 DEFAULT_P1_TIP_DAMPING = TIP_MATERIAL_PROFILE_PARAMS[TIP_MATERIAL_PROFILE_PASSIVE_STRUCTURAL]["damping"]
 DEFAULT_N1_TIP_YOUNG = TIP_MATERIAL_PROFILE_PARAMS[TIP_MATERIAL_PROFILE_FORCE_TRACKING]["young"]
@@ -227,6 +253,9 @@ TIP_BACKEND_DEFAULTS = {
     "tip_contact_profile_options": TIP_CONTACT_PROFILE_OPTIONS,
     "default_tip_material_profile": DEFAULT_TIP_MATERIAL_PROFILE,
     "tip_material_profile_options": TIP_MATERIAL_PROFILE_OPTIONS,
+    "contact_calibration_timestep_s": DEFAULT_CONTACT_CALIBRATION_TIMESTEP_S,
+    "contact_calibration_effective_mass_kg": DEFAULT_CONTACT_CALIBRATION_EFFECTIVE_MASS_KG,
+    "contact_calibration_indentation_ratio": DEFAULT_CONTACT_CALIBRATION_INDENTATION_RATIO,
 }
 
 TIP_GEOMETRY_DEFAULTS = {
@@ -282,6 +311,39 @@ SENSOR_CONTEXT_DEFAULTS = {
     "human_touch": DEFAULT_SENSOR_CONTEXT_HUMAN_TOUCH,
     "compression_depth_m": DEFAULT_SENSOR_CONTEXT_COMPRESSION_DEPTH_M,
 }
+
+
+def _piecewise_linear(points: Sequence[tuple[float, float]], x: float) -> float:
+    if not points:
+        raise ValueError("Calibration curve cannot be empty")
+    if len(points) == 1:
+        return float(points[0][1])
+
+    x_val = float(x)
+    sorted_points = sorted((float(px), float(py)) for px, py in points)
+    if x_val <= sorted_points[0][0]:
+        return float(sorted_points[0][1])
+    if x_val >= sorted_points[-1][0]:
+        return float(sorted_points[-1][1])
+
+    for (x0, y0), (x1, y1) in zip(sorted_points, sorted_points[1:]):
+        if x0 <= x_val <= x1:
+            if x1 == x0:
+                return float(y1)
+            alpha = (x_val - x0) / (x1 - x0)
+            return float(y0 + alpha * (y1 - y0))
+    return float(sorted_points[-1][1])
+
+
+def _calibration_curve_points(
+    calibration_curves: Mapping[str, Sequence[tuple[float, float]]] | None,
+    key: str,
+) -> Sequence[tuple[float, float]]:
+    if calibration_curves and key in calibration_curves:
+        candidate = calibration_curves[key]
+        if candidate:
+            return candidate
+    return CONTACT_IMPEDANCE_CALIBRATION_CURVES[key]
 
 
 def export_defaults() -> dict[str, object]:
@@ -452,11 +514,17 @@ def solref_solimp_from_material(
     young: float,
     damping: float,
     poisson: float,
+    tip_diameter_m: float | None = None,
+    indentation_depth_m: float | None = None,
+    timestep_s: float | None = None,
+    effective_mass_kg: float | None = None,
+    calibration_curves: Mapping[str, Sequence[tuple[float, float]]] | None = None,
 ) -> tuple[str, str]:
-    """Approximate MuJoCo contact impedance from material-space controls.
+    """Calibrate MuJoCo contact impedance from material and runtime context.
 
-    The mapping is monotonic in stiffness and damping so UI slider changes are
-    predictable across both flexcomp and basic-soft tip backends.
+    The mapping uses geometry- and timestep-aware stiffness dynamics so the
+    same material tuple does not produce unrealistically similar contact across
+    different robot scales or integration rates.
     """
 
     try:
@@ -472,25 +540,88 @@ def solref_solimp_from_material(
     except (TypeError, ValueError):
         p = 0.35
 
-    y = min(max(y, 1e3), 2e5)
-    d = min(max(d, 0.0), 0.35)
-    p = min(max(p, 0.0), 0.49)
+    y = min(max(y, CONTACT_IMPEDANCE_CALIBRATION_RANGE["young_min"]), CONTACT_IMPEDANCE_CALIBRATION_RANGE["young_max"])
+    d = min(max(d, CONTACT_IMPEDANCE_CALIBRATION_RANGE["damping_min"]), CONTACT_IMPEDANCE_CALIBRATION_RANGE["damping_max"])
+    p = min(max(p, CONTACT_IMPEDANCE_CALIBRATION_RANGE["poisson_min"]), CONTACT_IMPEDANCE_CALIBRATION_RANGE["poisson_max"])
 
-    stiffness_norm = (math.log10(y) - 3.0) / (math.log10(2e5) - 3.0)
+    try:
+        diameter = float(tip_diameter_m) if tip_diameter_m is not None else DEFAULT_TIP_DIAMETER_M
+    except (TypeError, ValueError):
+        diameter = DEFAULT_TIP_DIAMETER_M
+    diameter = max(1e-5, diameter)
+    radius = 0.5 * diameter
+
+    try:
+        depth = float(indentation_depth_m) if indentation_depth_m is not None else radius * DEFAULT_CONTACT_CALIBRATION_INDENTATION_RATIO
+    except (TypeError, ValueError):
+        depth = radius * DEFAULT_CONTACT_CALIBRATION_INDENTATION_RATIO
+    depth = max(1e-6, depth)
+
+    try:
+        dt = float(timestep_s) if timestep_s is not None else DEFAULT_CONTACT_CALIBRATION_TIMESTEP_S
+    except (TypeError, ValueError):
+        dt = DEFAULT_CONTACT_CALIBRATION_TIMESTEP_S
+    dt = max(1e-6, dt)
+
+    try:
+        mass = float(effective_mass_kg) if effective_mass_kg is not None else DEFAULT_CONTACT_CALIBRATION_EFFECTIVE_MASS_KG
+    except (TypeError, ValueError):
+        mass = DEFAULT_CONTACT_CALIBRATION_EFFECTIVE_MASS_KG
+    mass = max(1e-6, mass)
+
+    poisson_denom = max(1e-6, 1.0 - p * p)
+    effective_modulus = y / poisson_denom
+    contact_stiffness = 2.0 * effective_modulus * math.sqrt(max(radius * depth, 1e-12))
+    stiffness_rate = contact_stiffness * (dt * dt) / mass
+
+    # Calibrate by comparing against a fixed reference envelope so geometry,
+    # mass, and timestep shifts remain observable in the mapped contact values.
+    y_min = CONTACT_IMPEDANCE_CALIBRATION_RANGE["young_min"]
+    y_max = CONTACT_IMPEDANCE_CALIBRATION_RANGE["young_max"]
+    p_ref = 0.35
+    p_ref_denom = max(1e-6, 1.0 - p_ref * p_ref)
+    e_min = y_min / p_ref_denom
+    e_max = y_max / p_ref_denom
+    ref_radius = 0.5 * DEFAULT_TIP_DIAMETER_M
+    ref_depth = max(1e-6, ref_radius * DEFAULT_CONTACT_CALIBRATION_INDENTATION_RATIO)
+    k_min = 2.0 * e_min * math.sqrt(max(ref_radius * ref_depth, 1e-12))
+    k_max = 2.0 * e_max * math.sqrt(max(ref_radius * ref_depth, 1e-12))
+    ref_dt = DEFAULT_CONTACT_CALIBRATION_TIMESTEP_S
+    ref_mass = DEFAULT_CONTACT_CALIBRATION_EFFECTIVE_MASS_KG
+    rate_min = max(1e-9, k_min * (ref_dt * ref_dt) / ref_mass)
+    rate_max = max(rate_min * 1.001, k_max * (ref_dt * ref_dt) / ref_mass)
+
+    stiffness_norm = (math.log10(max(stiffness_rate, 1e-9)) - math.log10(rate_min)) / (
+        math.log10(rate_max) - math.log10(rate_min)
+    )
     stiffness_norm = min(max(stiffness_norm, 0.0), 1.0)
-    damping_norm = d / 0.35
-    poisson_norm = p / 0.49
+    damping_norm = d / max(1e-9, CONTACT_IMPEDANCE_CALIBRATION_RANGE["damping_max"])
+    damping_norm = min(max(damping_norm, 0.0), 1.0)
+    poisson_norm = p / max(1e-9, CONTACT_IMPEDANCE_CALIBRATION_RANGE["poisson_max"])
+    poisson_norm = min(max(poisson_norm, 0.0), 1.0)
 
-    solref_time = 0.040 - 0.028 * stiffness_norm + 0.006 * damping_norm
-    solref_time = min(max(solref_time, 0.006), 0.055)
-    solref_dampratio = 0.62 + 0.55 * stiffness_norm + 0.20 * damping_norm + 0.12 * poisson_norm
-    solref_dampratio = min(max(solref_dampratio, 0.5), 1.4)
+    solref_time = _piecewise_linear(_calibration_curve_points(calibration_curves, "solref_time"), stiffness_norm)
+    solref_time += 0.004 * damping_norm * (1.0 - 0.45 * stiffness_norm)
 
-    solimp_a = 0.76 + 0.20 * stiffness_norm
-    solimp_b = 0.90 + 0.09 * stiffness_norm
-    solimp_c = 0.0045 - 0.0033 * stiffness_norm + 0.0014 * damping_norm
-    solimp_c = min(max(solimp_c, 0.0005), 0.01)
-    solimp_d = 0.72 - 0.32 * stiffness_norm + 0.10 * (1.0 - poisson_norm)
+    damping_driver = min(max(0.65 * damping_norm + 0.25 * stiffness_norm + 0.10 * poisson_norm, 0.0), 1.0)
+    solref_dampratio = _piecewise_linear(
+        _calibration_curve_points(calibration_curves, "solref_dampratio"),
+        damping_driver,
+    )
+
+    solimp_a = _piecewise_linear(_calibration_curve_points(calibration_curves, "solimp_a"), stiffness_norm)
+    solimp_b = _piecewise_linear(_calibration_curve_points(calibration_curves, "solimp_b"), stiffness_norm)
+    solimp_c = _piecewise_linear(_calibration_curve_points(calibration_curves, "solimp_c"), stiffness_norm)
+    solimp_c += 0.0011 * damping_norm * (1.0 - 0.50 * stiffness_norm)
+    solimp_d = _piecewise_linear(_calibration_curve_points(calibration_curves, "solimp_d"), stiffness_norm)
+    solimp_d += 0.05 * (1.0 - poisson_norm)
+
+    # Keep hard validity bounds narrow and physically motivated for MuJoCo fields.
+    solref_time = min(max(solref_time, 0.006), 0.060)
+    solref_dampratio = min(max(solref_dampratio, 0.5), 1.45)
+    solimp_a = min(max(solimp_a, 0.6), 0.995)
+    solimp_b = min(max(solimp_b, 0.7), 0.999)
+    solimp_c = min(max(solimp_c, 0.0005), 0.02)
     solimp_d = min(max(solimp_d, 0.2), 0.95)
 
     solref = f"{solref_time:.6f} {solref_dampratio:.6f}".rstrip("0").rstrip(".")

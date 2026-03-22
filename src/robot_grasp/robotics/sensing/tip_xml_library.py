@@ -199,10 +199,32 @@ def _apply_contact_from_material(
     poisson = _coerce_float(params.get("poisson"), 0.35, min_value=0.0)
     poisson = min(poisson, 0.49)
 
+    tip_diameter_m = _coerce_float(
+        params.get("tip_diameter_m", sensor_defaults.DEFAULT_TIP_DIAMETER_M),
+        sensor_defaults.DEFAULT_TIP_DIAMETER_M,
+        min_value=1e-6,
+    )
+    indentation_depth_m = params.get("indentation_depth_m")
+    timestep_s = (
+        params.get("physics_timestep_s")
+        or params.get("sim_dt")
+        or params.get("timestep_s")
+        or params.get("model_timestep_s")
+    )
+    effective_mass_kg = params.get("effective_contact_mass_kg", params.get("tip_soft_mass"))
+
+    raw_curves = params.get("contact_impedance_calibration_curves")
+    curve_overrides = raw_curves if isinstance(raw_curves, Mapping) else None
+
     solref, solimp = sensor_defaults.solref_solimp_from_material(
         young=young,
         damping=damping,
         poisson=poisson,
+        tip_diameter_m=tip_diameter_m,
+        indentation_depth_m=indentation_depth_m,
+        timestep_s=timestep_s,
+        effective_mass_kg=effective_mass_kg,
+        calibration_curves=curve_overrides,
     )
     if "solref" not in explicit:
         params["solref"] = solref

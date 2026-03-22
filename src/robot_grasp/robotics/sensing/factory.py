@@ -20,6 +20,10 @@ _ANALYTICAL_SENSOR_FAMILIES = sensor_defaults.ANALYTICAL_SENSOR_FAMILIES
 _SURROGATE_SENSOR_FAMILIES = sensor_defaults.SURROGATE_SENSOR_FAMILIES
 
 
+class SensorModelResolutionError(RuntimeError):
+    """Raised when strict sensor model resolution cannot honor configured routing."""
+
+
 def infer_sensor_family(model_name: str) -> str:
     return sensor_defaults.infer_sensor_family(model_name)
 
@@ -108,10 +112,12 @@ def build_sensor_processor(
     config_value: str | Mapping[str, Any],
     data_dir,
     saturate_limits: bool = True,
+    strict_mode: bool = False,
 ):
     """Build one sensor processor and normalized config from UI/runtime settings."""
 
     saturate_limits = bool(saturate_limits)
+    strict_mode = bool(strict_mode)
     _ = sensor_name
 
     if isinstance(config_value, Mapping):
@@ -240,8 +246,16 @@ def build_sensor_processor(
             data_dir,
         )
         if not artifact_path.exists():
+            message = (
+                f"Surrogate artifact not found at '{artifact_path}' for sensor '{sensor_name}' "
+                f"(model '{requested_model}')."
+            )
+            if strict_mode:
+                raise SensorModelResolutionError(
+                    f"{message} Strict sensor mode forbids deterministic fallback signal generation."
+                )
             warnings.warn(
-                f"Surrogate artifact not found at '{artifact_path}'. Using deterministic fallback signal generator.",
+                f"{message} Using deterministic fallback signal generator.",
                 RuntimeWarning,
             )
 
@@ -290,8 +304,16 @@ def build_sensor_processor(
 
     # Unknown families are intentionally degraded to ideal to keep runtime stable.
     if requested_model.lower() != sensor_defaults.DEFAULT_SENSOR_MODEL:
+        message = (
+            f"Sensor model '{requested_model}' is not implemented in phase-1 routing. "
+            f"Supported models: {', '.join(sensor_defaults.SENSOR_MODEL_OPTIONS)}."
+        )
+        if strict_mode:
+            raise SensorModelResolutionError(
+                f"{message} Strict sensor mode forbids fallback to '{sensor_defaults.DEFAULT_SENSOR_MODEL}'."
+            )
         warnings.warn(
-            f"Sensor model '{requested_model}' is not implemented in phase-1 routing. Falling back to '{sensor_defaults.DEFAULT_SENSOR_MODEL}'.",
+            f"{message} Falling back to '{sensor_defaults.DEFAULT_SENSOR_MODEL}'.",
             RuntimeWarning,
         )
     normalized_cfg["model"] = sensor_defaults.DEFAULT_SENSOR_MODEL
