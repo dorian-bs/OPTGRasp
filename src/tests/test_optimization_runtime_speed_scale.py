@@ -21,6 +21,22 @@ class TestOptimizationRuntimeSpeedScale(unittest.TestCase):
         self.assertLess(fast, 0.001)
         self.assertGreaterEqual(fast, 0.0002)
 
+    def test_segment_wall_timeout_continues_to_scale_above_ten(self):
+        t_10 = UIOptimizationMixin._optimization_segment_wall_timeout_s(1.0, 10.0)
+        t_30 = UIOptimizationMixin._optimization_segment_wall_timeout_s(1.0, 30.0)
+
+        self.assertLess(t_30, t_10)
+        self.assertGreaterEqual(t_30, 0.4)
+
+    def test_publish_stride_increases_for_high_speed(self):
+        s_1 = PhysicsThread._optimization_publish_stride(1.0)
+        s_10 = PhysicsThread._optimization_publish_stride(10.0)
+        s_30 = PhysicsThread._optimization_publish_stride(30.0)
+
+        self.assertEqual(s_1, 1)
+        self.assertGreaterEqual(s_10, 2)
+        self.assertGreater(s_30, s_10)
+
 
 if __name__ == "__main__":
     unittest.main()

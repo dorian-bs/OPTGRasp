@@ -265,6 +265,13 @@ class PhysicsThread(
         scale = float(max(1e-6, float(speed_scale)))
         return float(max(2e-4, 0.005 / scale))
 
+    @staticmethod
+    def _optimization_publish_stride(speed_scale):
+        """Return debug publish stride to avoid high-scale telemetry bottlenecks."""
+
+        scale = float(max(1.0, float(speed_scale)))
+        return int(max(1, round(scale / 6.0)))
+
     def _controller_period_s(self):
         rate_hz = float(max(1e-3, float(getattr(self, "controller_rate_hz", ui_defaults.DEFAULT_CONTROLLER_SAMPLING_RATE_HZ))))
         return float(1.0 / rate_hz)
@@ -370,7 +377,9 @@ class PhysicsThread(
                 continue
 
             self._sync_scenario_runtime_state(loop_state)
+            speed_scale = float(self._optimization_speed_scale())
             sim_batches = self._optimization_sim_batches()
+            publish_stride = self._optimization_publish_stride(speed_scale)
 
             obs = {}
             smart_force = 0.0
@@ -392,7 +401,7 @@ class PhysicsThread(
             grip_cmd = 0.0
             control_cfg = {}
 
-            for _ in range(sim_batches):
+            for batch_idx in range(sim_batches):
                 self._sync_target_force_from_scenario()
                 sim_batch_dt = float(self.control_steps * self.sim_dt)
                 self._sensor_noise_sample_dt_s = sim_batch_dt
@@ -430,32 +439,33 @@ class PhysicsThread(
                     grip_cmd,
                 )
                 self._step_env_action(action)
-                self._append_plot_and_debug(
-                    obs=obs,
-                    target=target,
-                    smart_force=smart_force,
-                    raw_smart_force=raw_smart_force,
-                    raw_ideal_force=raw_ideal_force,
-                    raw_peak_force=peak_force,
-                    grip_cmd=grip_cmd,
-                    control_cfg=control_cfg,
-                    joint_offset_named=joint_offset_named,
-                    tactile_adc_map=tactile_adc_map,
-                    tactile_force_map=tactile_force_map,
-                    tactile_ideal_force_map=tactile_ideal_force_map,
-                    sensor_signal_summaries=sensor_signal_summaries,
-                    force_location_est_xy=force_location_est_xy,
-                    force_location_ideal_xy=force_location_ideal_xy,
-                    force_location_radius=force_location_radius,
-                    force_location_geom_radius=force_location_geom_radius,
-                    force_location_geom_length=force_location_geom_length,
-                    force_location_complex_channels=force_location_complex_channels,
-                )
+                should_publish = (batch_idx % publish_stride) == 0 or batch_idx == (sim_batches - 1)
+                if should_publish:
+                    self._append_plot_and_debug(
+                        obs=obs,
+                        target=target,
+                        smart_force=smart_force,
+                        raw_smart_force=raw_smart_force,
+                        raw_ideal_force=raw_ideal_force,
+                        raw_peak_force=peak_force,
+                        grip_cmd=grip_cmd,
+                        control_cfg=control_cfg,
+                        joint_offset_named=joint_offset_named,
+                        tactile_adc_map=tactile_adc_map,
+                        tactile_force_map=tactile_force_map,
+                        tactile_ideal_force_map=tactile_ideal_force_map,
+                        sensor_signal_summaries=sensor_signal_summaries,
+                        force_location_est_xy=force_location_est_xy,
+                        force_location_ideal_xy=force_location_ideal_xy,
+                        force_location_radius=force_location_radius,
+                        force_location_geom_radius=force_location_geom_radius,
+                        force_location_geom_length=force_location_geom_length,
+                        force_location_complex_channels=force_location_complex_channels,
+                    )
                 
             self.capture_frame()
 
             if self._maybe_pause_after_scenario(target=target, smart_force=smart_force, peak_force=peak_force):
                 continue
 
-            speed_scale = float(self._optimization_speed_scale())
             time.sleep(self._runtime_loop_sleep_s(speed_scale))

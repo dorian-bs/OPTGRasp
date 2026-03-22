@@ -1309,6 +1309,14 @@ class UIOptimizationMixin:
         scale = float(max(1e-6, float(speed_scale)))
         return float(max(5e-4, 0.05 / scale))
 
+    @staticmethod
+    def _optimization_segment_wall_timeout_s(sub_segment_duration, speed_scale):
+        """Return watchdog timeout that still scales for high speed factors."""
+
+        duration_s = float(max(1e-3, float(sub_segment_duration)))
+        scale = float(max(1e-6, float(speed_scale)))
+        return float(max(0.4, (duration_s / scale) * 20.0))
+
     def _evaluate_candidate(self, candidate, baseline_overrides, *, scenario_pool=None, rng=None):
         _ = rng
         eval_scenarios = self._evaluation_scenario_sequence(candidate, scenario_pool)
@@ -1390,7 +1398,10 @@ class UIOptimizationMixin:
                     "Optimization runtime reset timed out. Strict sensor resolution likely rejected an invalid sensor model configuration."
                 )
 
-            wall_deadline = time.perf_counter() + max(2.0, (sub_segment_duration / max(1e-6, speed_scale)) * 20.0)
+            wall_deadline = time.perf_counter() + self._optimization_segment_wall_timeout_s(
+                sub_segment_duration,
+                speed_scale,
+            )
             sim_start = None
             sim_elapsed = 0.0
             hit_wall_deadline = False

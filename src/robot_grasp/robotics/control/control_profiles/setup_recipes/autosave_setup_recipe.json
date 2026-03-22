@@ -4,32 +4,32 @@
         "xml_map": {
             "xml_file": "pincer/two_finger/pincer_lifting_modular_tips.xml",
             "gravity_scale": 1.0,
-            "sensor_noise_master_enabled": true,
+            "sensor_noise_master_enabled": false,
             "sensor_noise_components": {
                 "white": {
                     "enabled": true,
-                    "scale": 0.6909999847412109
+                    "scale": 1.5440000295639038
                 },
                 "pink": {
                     "enabled": true,
-                    "scale": 1.25
+                    "scale": 2.0739998817443848
                 },
                 "quantization": {
                     "enabled": true,
-                    "scale": 0.5879999995231628
+                    "scale": 2.484999895095825
                 },
                 "impulse": {
                     "enabled": true,
-                    "scale": 0.6179999709129333
+                    "scale": 2.484999895095825
                 }
             },
             "object_noise_scale": 1.0,
-            "grasped_object_material_preset": "grippy_soft"
+            "grasped_object_material_preset": "slippery_hard"
         },
         "scenario": {
-            "scenario_id": "grip_pulses",
-            "scenario_end_time_s": 7.600000381469727,
-            "scenario_max_force_n": 1.0000007152557373,
+            "scenario_id": "interaction_stress_long",
+            "scenario_end_time_s": 20.0,
+            "scenario_max_force_n": 2.499999761581421,
             "scenario_runtime_tuning": {
                 "lift_cycle": {
                     "end_time_s": 8.800000190734863,
@@ -42,6 +42,10 @@
                 "grip_pulses": {
                     "end_time_s": 7.600000381469727,
                     "max_force_n": 1.0000007152557373
+                },
+                "interaction_stress_long": {
+                    "end_time_s": 20.0,
+                    "max_force_n": 2.499999761581421
                 }
             }
         },
@@ -52,39 +56,37 @@
             "control_mode": "Force",
             "force_command_mode": "Closed-loop",
             "sensor_sign_mode": "raw",
-            "controller_sampling_rate_hz": 88.16868607085333
+            "controller_sampling_rate_hz": 73.85286037462842
         },
         "sensor_models": {
             "overrides": {
                 "tactile_left_tip": {
                     "model": "A2",
                     "channel": 0,
-                    "tip_material_profile_mode": "preset",
-                    "young": 50000.0,
-                    "damping": 0.08,
-                    "poisson": 0.35,
+                    "tip_material_profile_mode": "custom",
+                    "young": 107026.74333233602,
+                    "damping": 0.333573185408703,
+                    "poisson": 0.13414558741688506,
                     "tip_body": "basic_soft",
                     "tip_material_profile": "force_tracking",
-                    "tip_contact_profile": "force_tracking",
-                    "material_profile": "force_tracking"
+                    "tip_contact_profile": "force_tracking"
                 },
                 "tactile_right_tip": {
                     "model": "A2",
                     "channel": 0,
-                    "tip_material_profile_mode": "preset",
-                    "young": 50000.0,
-                    "damping": 0.08,
-                    "poisson": 0.35,
+                    "tip_material_profile_mode": "custom",
+                    "young": 107026.74333233602,
+                    "damping": 0.333573185408703,
+                    "poisson": 0.13414558741688506,
                     "tip_body": "basic_soft",
                     "tip_material_profile": "force_tracking",
-                    "tip_contact_profile": "force_tracking",
-                    "material_profile": "force_tracking"
+                    "tip_contact_profile": "force_tracking"
                 }
             },
             "saturation_limits_enabled": true,
             "sync_all_tips": true,
             "controller_input_filter_enabled": true,
-            "controller_input_filter_alpha": 0.3413768320285895
+            "controller_input_filter_alpha": 0.37912462289447957
         },
         "camera_defaults": {
             "azimuth": -90.0,
