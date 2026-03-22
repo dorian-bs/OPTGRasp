@@ -143,6 +143,7 @@ class UIOptimizationMixin:
             "optimization_material_mode": str(getattr(self, "optimization_material_mode", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_MATERIAL_MODE", "continuous")) or "continuous"),
             "optimization_material_backend_body_type": str(self._selected_optimization_material_body_type()),
             "optimization_material_presets_text": str(getattr(self, "optimization_material_presets_text", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_MATERIAL_PRESETS", "balanced, force_tracking, human_touch")) or ""),
+            "optimization_object_material_presets_text": str(getattr(self, "optimization_object_material_presets_text", ", ".join([str(v) for v in list(getattr(ui_defaults, "OBJECT_MATERIAL_PRESET_OPTIONS", ("balanced",)))])) or ""),
             "optimization_material_fixed_family": str(getattr(self, "optimization_material_fixed_family", sensor_defaults.DEFAULT_TIP_MATERIAL_PROFILE) or sensor_defaults.DEFAULT_TIP_MATERIAL_PROFILE),
             "optimization_material_fixed_young": float(getattr(self, "optimization_material_fixed_young", ui_defaults.OPT_YOUNG_MIN)),
             "optimization_material_fixed_damping": float(getattr(self, "optimization_material_fixed_damping", ui_defaults.OPT_DAMPING_MIN)),
@@ -302,6 +303,100 @@ class UIOptimizationMixin:
         if not field:
             return
 
+        range_pair_specs = {
+            "optimization_mpc_q_range": {
+                "min_field": "optimization_mpc_q_min",
+                "max_field": "optimization_mpc_q_max",
+                "min_tag": "ui_opt_mpc_q_min",
+                "max_tag": "ui_opt_mpc_q_max",
+                "range_tag": "ui_opt_mpc_q_range",
+                "hard_lo": float(getattr(ui_defaults, "OPTIMIZATION_MPC_Q_SEARCH_MIN", 1e-8)),
+                "hard_hi": float(getattr(ui_defaults, "OPTIMIZATION_MPC_Q_SEARCH_MAX", 1e9)),
+                "as_int": False,
+            },
+            "optimization_mpc_r_range": {
+                "min_field": "optimization_mpc_r_min",
+                "max_field": "optimization_mpc_r_max",
+                "min_tag": "ui_opt_mpc_r_min",
+                "max_tag": "ui_opt_mpc_r_max",
+                "range_tag": "ui_opt_mpc_r_range",
+                "hard_lo": float(getattr(ui_defaults, "OPTIMIZATION_MPC_R_SEARCH_MIN", 1e-8)),
+                "hard_hi": float(getattr(ui_defaults, "OPTIMIZATION_MPC_R_SEARCH_MAX", 1e9)),
+                "as_int": False,
+            },
+            "optimization_mpc_lf_range": {
+                "min_field": "optimization_mpc_lf_min",
+                "max_field": "optimization_mpc_lf_max",
+                "min_tag": "ui_opt_mpc_lf_min",
+                "max_tag": "ui_opt_mpc_lf_max",
+                "range_tag": "ui_opt_mpc_lf_range",
+                "hard_lo": float(getattr(ui_defaults, "OPTIMIZATION_MPC_LF_SEARCH_MIN", 0.0)),
+                "hard_hi": float(getattr(ui_defaults, "OPTIMIZATION_MPC_LF_SEARCH_MAX", 1e4)),
+                "as_int": False,
+            },
+            "optimization_mpc_ld_range": {
+                "min_field": "optimization_mpc_ld_min",
+                "max_field": "optimization_mpc_ld_max",
+                "min_tag": "ui_opt_mpc_ld_min",
+                "max_tag": "ui_opt_mpc_ld_max",
+                "range_tag": "ui_opt_mpc_ld_range",
+                "hard_lo": float(getattr(ui_defaults, "OPTIMIZATION_MPC_LD_SEARCH_MIN", 0.0)),
+                "hard_hi": float(getattr(ui_defaults, "OPTIMIZATION_MPC_LD_SEARCH_MAX", 1e3)),
+                "as_int": False,
+            },
+            "optimization_mpc_horizon_range": {
+                "min_field": "optimization_mpc_horizon_min",
+                "max_field": "optimization_mpc_horizon_max",
+                "min_tag": "ui_opt_mpc_horizon_min",
+                "max_tag": "ui_opt_mpc_horizon_max",
+                "range_tag": "ui_opt_mpc_horizon_range",
+                "hard_lo": int(getattr(ui_defaults, "OPTIMIZATION_MPC_HORIZON_SEARCH_MIN", 1)),
+                "hard_hi": int(getattr(ui_defaults, "OPTIMIZATION_MPC_HORIZON_SEARCH_MAX", 2000)),
+                "as_int": True,
+            },
+        }
+
+        if field in range_pair_specs:
+            spec = dict(range_pair_specs[field])
+            try:
+                vals = list(app_data or [])
+            except Exception:
+                vals = []
+            if len(vals) < 2:
+                lo_v = getattr(self, spec["min_field"], spec["hard_lo"])
+                hi_v = getattr(self, spec["max_field"], spec["hard_hi"])
+            else:
+                lo_v = vals[0]
+                hi_v = vals[1]
+
+            if bool(spec.get("as_int", False)):
+                lo_i = int(np.clip(int(lo_v), int(spec["hard_lo"]), int(spec["hard_hi"])))
+                hi_i = int(np.clip(int(hi_v), int(spec["hard_lo"]), int(spec["hard_hi"])))
+                lo_i, hi_i = sorted((lo_i, hi_i))
+                setattr(self, spec["min_field"], lo_i)
+                setattr(self, spec["max_field"], hi_i)
+                if dpg.does_item_exist(spec["min_tag"]):
+                    dpg.set_value(spec["min_tag"], int(lo_i))
+                if dpg.does_item_exist(spec["max_tag"]):
+                    dpg.set_value(spec["max_tag"], int(hi_i))
+                if dpg.does_item_exist(spec["range_tag"]):
+                    dpg.set_value(spec["range_tag"], [int(lo_i), int(hi_i)])
+            else:
+                lo_f = float(np.clip(float(lo_v), float(spec["hard_lo"]), float(spec["hard_hi"])))
+                hi_f = float(np.clip(float(hi_v), float(spec["hard_lo"]), float(spec["hard_hi"])))
+                lo_f, hi_f = sorted((lo_f, hi_f))
+                setattr(self, spec["min_field"], lo_f)
+                setattr(self, spec["max_field"], hi_f)
+                if dpg.does_item_exist(spec["min_tag"]):
+                    dpg.set_value(spec["min_tag"], float(lo_f))
+                if dpg.does_item_exist(spec["max_tag"]):
+                    dpg.set_value(spec["max_tag"], float(hi_f))
+                if dpg.does_item_exist(spec["range_tag"]):
+                    dpg.set_value(spec["range_tag"], [float(lo_f), float(hi_f)])
+
+            self._save_optimization_preferences()
+            return
+
         if field in {
             "optimization_sensor_groups_text",
             "optimization_sensor_families_text",
@@ -310,6 +405,7 @@ class UIOptimizationMixin:
             "optimization_material_mode",
             "optimization_material_backend_body_type",
             "optimization_material_presets_text",
+            "optimization_object_material_presets_text",
             "optimization_material_fixed_family",
             "optimization_controller_types_text",
             "optimization_input_filter_methods_text",
@@ -332,6 +428,8 @@ class UIOptimizationMixin:
                 self._sync_optimization_section_visibility()
             if field in {"optimization_material_mode", "optimization_controller_types_text"}:
                 self._sync_optimization_section_visibility()
+            if field in {"optimization_controller_types_text", "optimization_input_filter_methods_text"}:
+                self._sync_optimization_evolution_plot_series()
             self._save_optimization_preferences()
             return
 
@@ -394,6 +492,10 @@ class UIOptimizationMixin:
             setattr(self, field, value)
             if field == "optimization_pop_size" and bool(getattr(self, "optimization_evolution_use_moving_average", False)):
                 self._sync_optimization_evolution_plot_series()
+            if field in {"optimization_mpc_horizon_min", "optimization_mpc_horizon_max"} and dpg.does_item_exist("ui_opt_mpc_horizon_range"):
+                lo_i = int(getattr(self, "optimization_mpc_horizon_min", value))
+                hi_i = int(getattr(self, "optimization_mpc_horizon_max", value))
+                dpg.set_value("ui_opt_mpc_horizon_range", [int(min(lo_i, hi_i)), int(max(lo_i, hi_i))])
             self._save_optimization_preferences()
             return
 
@@ -565,6 +667,23 @@ class UIOptimizationMixin:
         if field == "optimization_runtime_speed_scale":
             with self.state.lock:
                 self.state.optimization_speed_scale = float(value)
+
+        mpc_range_pairs = {
+            "optimization_mpc_q_min": ("optimization_mpc_q_min", "optimization_mpc_q_max", "ui_opt_mpc_q_range"),
+            "optimization_mpc_q_max": ("optimization_mpc_q_min", "optimization_mpc_q_max", "ui_opt_mpc_q_range"),
+            "optimization_mpc_r_min": ("optimization_mpc_r_min", "optimization_mpc_r_max", "ui_opt_mpc_r_range"),
+            "optimization_mpc_r_max": ("optimization_mpc_r_min", "optimization_mpc_r_max", "ui_opt_mpc_r_range"),
+            "optimization_mpc_lf_min": ("optimization_mpc_lf_min", "optimization_mpc_lf_max", "ui_opt_mpc_lf_range"),
+            "optimization_mpc_lf_max": ("optimization_mpc_lf_min", "optimization_mpc_lf_max", "ui_opt_mpc_lf_range"),
+            "optimization_mpc_ld_min": ("optimization_mpc_ld_min", "optimization_mpc_ld_max", "ui_opt_mpc_ld_range"),
+            "optimization_mpc_ld_max": ("optimization_mpc_ld_min", "optimization_mpc_ld_max", "ui_opt_mpc_ld_range"),
+        }
+        if field in mpc_range_pairs:
+            lo_field, hi_field, range_tag = mpc_range_pairs[field]
+            if dpg.does_item_exist(range_tag):
+                lo_v = float(getattr(self, lo_field, 0.0))
+                hi_v = float(getattr(self, hi_field, 0.0))
+                dpg.set_value(range_tag, [float(min(lo_v, hi_v)), float(max(lo_v, hi_v))])
         self._save_optimization_preferences()
 
     @staticmethod
@@ -653,6 +772,11 @@ class UIOptimizationMixin:
             if dpg.does_item_exist(tag):
                 dpg.set_value(tag, str(family_name) in selected_material_presets)
 
+        selected_object_material_presets = set(self._selected_object_material_presets(getattr(self, "optimization_object_material_presets_text", "")))
+        for preset_name, tag in dict(getattr(self, "optimization_object_material_preset_checkbox_tags", {}) or {}).items():
+            if dpg.does_item_exist(tag):
+                dpg.set_value(tag, str(preset_name) in selected_object_material_presets)
+
         selected_controller_types = set(self._selected_controller_types(getattr(self, "optimization_controller_types_text", ui_defaults.DEFAULT_OPTIMIZATION_CONTROLLER_TYPES)))
         for controller_type, tag in dict(getattr(self, "optimization_controller_type_checkbox_tags", {}) or {}).items():
             if dpg.does_item_exist(tag):
@@ -738,6 +862,8 @@ class UIOptimizationMixin:
             dpg.configure_item("ui_opt_material_fixed_cont_group", show=((not coevolve_material) and material_mode == "continuous"))
         if dpg.does_item_exist("ui_opt_material_presets_tree"):
             dpg.configure_item("ui_opt_material_presets_tree", show=(coevolve_material and material_mode == "preset_subset"))
+        if dpg.does_item_exist("ui_opt_object_material_presets_tree"):
+            dpg.configure_item("ui_opt_object_material_presets_tree", show=(not coevolve_material))
         if dpg.does_item_exist("ui_opt_material_fixed_family_group"):
             dpg.configure_item("ui_opt_material_fixed_family_group", show=((not coevolve_material) and material_mode == "preset_subset"))
 
@@ -809,6 +935,19 @@ class UIOptimizationMixin:
             self._save_optimization_preferences()
             return
 
+        if kind == "object_material_preset":
+            selected = set(self._selected_object_material_presets(getattr(self, "optimization_object_material_presets_text", "")))
+            preset_name = ui_defaults.canonical_object_material_preset(value)
+            if checked:
+                selected.add(preset_name)
+            else:
+                selected.discard(preset_name)
+            preferred_order = [str(v) for v in list(getattr(ui_defaults, "OBJECT_MATERIAL_PRESET_OPTIONS", ("balanced",)))]
+            ordered = [name for name in preferred_order if name in selected]
+            self.optimization_object_material_presets_text = ", ".join(ordered)
+            self._save_optimization_preferences()
+            return
+
         if kind == "controller_type":
             selected = set(self._selected_controller_types(getattr(self, "optimization_controller_types_text", ui_defaults.DEFAULT_OPTIMIZATION_CONTROLLER_TYPES)))
             controller_type = str(value).strip().upper()
@@ -819,6 +958,7 @@ class UIOptimizationMixin:
             preferred_order = [str(v).upper() for v in ui_defaults.CONTROLLER_TYPE_ITEMS]
             ordered = [name for name in preferred_order if name in selected]
             self.optimization_controller_types_text = ", ".join(ordered)
+            self._sync_optimization_evolution_plot_series()
             self._save_optimization_preferences()
             return
 
@@ -904,6 +1044,20 @@ class UIOptimizationMixin:
         if not selected:
             selected = [sensor_defaults.DEFAULT_TIP_MATERIAL_PROFILE]
         return sorted(set(selected))
+
+    @staticmethod
+    def _selected_object_material_presets(raw_text):
+        tokens = UIOptimizationMixin._split_csv_tokens(raw_text)
+        preferred_order = [str(v) for v in list(getattr(ui_defaults, "OBJECT_MATERIAL_PRESET_OPTIONS", ("balanced",)))]
+        allowed = set(preferred_order)
+        chosen = []
+        for token in tokens:
+            preset = ui_defaults.canonical_object_material_preset(token)
+            if preset in allowed:
+                chosen.append(preset)
+        if not chosen:
+            return list(preferred_order)
+        return [name for name in preferred_order if name in set(chosen)]
 
     @staticmethod
     def _selected_controller_types(raw_text):
@@ -1027,6 +1181,11 @@ class UIOptimizationMixin:
             presets = [str(v) for v in list(material_cfg.get("presets", []) or []) if str(v)]
             if len(presets) > 1:
                 categorical_values["tip_material_profile"] = sorted(set(presets))
+
+        if bool(material_cfg.get("enabled", True)):
+            numeric_bounds["object_young"] = (float(young_range[0]), float(young_range[1]))
+            numeric_bounds["object_damping"] = (float(damping_range[0]), float(damping_range[1]))
+            numeric_bounds["object_poisson"] = (float(poisson_range[0]), float(poisson_range[1]))
 
         opt_genes = set(controller_cfg.get("opt_genes", set())) if bool(controller_cfg.get("enabled", False)) else set()
         if bool(controller_cfg.get("enabled", False)):
@@ -1211,6 +1370,13 @@ class UIOptimizationMixin:
             out["tip_material_profile"] = sensor_defaults.canonical_tip_material_profile(
                 out.get("tip_material_profile", sensor_defaults.DEFAULT_TIP_MATERIAL_PROFILE)
             )
+        for object_key, fallback, lo, hi in (
+            ("object_young", ui_defaults.OPT_YOUNG_MIN, ui_defaults.OPT_YOUNG_MIN, ui_defaults.OPT_YOUNG_MAX),
+            ("object_damping", ui_defaults.OPT_DAMPING_MIN, ui_defaults.OPT_DAMPING_MIN, ui_defaults.OPT_DAMPING_MAX),
+            ("object_poisson", ui_defaults.OPT_POISSON_MIN, ui_defaults.OPT_POISSON_MIN, ui_defaults.OPT_POISSON_MAX),
+        ):
+            if object_key in out:
+                out[object_key] = float(np.clip(float(out.get(object_key, fallback)), lo, hi))
         sensor_group = out.get("sensor_group", [])
         out["sensor_group"] = [str(name) for name in list(sensor_group or []) if str(name)]
         return out
@@ -1303,6 +1469,20 @@ class UIOptimizationMixin:
 
             self.state.sensor_model_overrides = overrides
             self.state.scenario_id = str(config["scenario_id"])
+            if all(k in config for k in ("object_young", "object_damping", "object_poisson")):
+                self.state.grasped_object_material_override_params = ui_defaults.object_material_params_from_continuous(
+                    config.get("object_young", ui_defaults.OPT_YOUNG_MIN),
+                    config.get("object_damping", ui_defaults.OPT_DAMPING_MIN),
+                    config.get("object_poisson", ui_defaults.OPT_POISSON_MIN),
+                )
+            else:
+                self.state.grasped_object_material_override_params = None
+            if "object_material_preset" in config:
+                self.state.grasped_object_material_preset = str(
+                    ui_defaults.canonical_object_material_preset(
+                        config.get("object_material_preset", getattr(self.state, "grasped_object_material_preset", getattr(ui_defaults, "DEFAULT_OBJECT_MATERIAL_PRESET", "balanced")))
+                    )
+                )
             if "controller_type" in config:
                 self.state.controller_type = str(config.get("controller_type", self.state.controller_type))
             for key in (
@@ -1679,6 +1859,18 @@ class UIOptimizationMixin:
             else:
                 profile = str(material_cfg.get("fixed_profile", sensor_defaults.DEFAULT_TIP_MATERIAL_PROFILE))
             candidate["tip_material_profile"] = sensor_defaults.canonical_tip_material_profile(profile)
+
+        if bool(material_cfg.get("enabled", True)):
+            candidate["object_young"] = self._sample_uniform(rng, young_range[0], young_range[1])
+            candidate["object_damping"] = self._sample_uniform(rng, damping_range[0], damping_range[1])
+            candidate["object_poisson"] = self._sample_uniform(rng, poisson_range[0], poisson_range[1])
+        else:
+            fixed_object = ui_defaults.object_material_continuous_from_preset(
+                material_cfg.get("fixed_object_preset", getattr(ui_defaults, "DEFAULT_OBJECT_MATERIAL_PRESET", "balanced"))
+            )
+            candidate["object_young"] = float(fixed_object.get("young", ui_defaults.OPT_YOUNG_MIN))
+            candidate["object_damping"] = float(fixed_object.get("damping", ui_defaults.OPT_DAMPING_MIN))
+            candidate["object_poisson"] = float(fixed_object.get("poisson", ui_defaults.OPT_POISSON_MIN))
         if bool(controller_cfg.get("enabled", False)):
             opt_genes = set(controller_cfg.get("opt_genes", set()))
             fixed = dict(controller_cfg.get("fixed", {}))
@@ -1748,6 +1940,18 @@ class UIOptimizationMixin:
         else:
             out["tip_material_profile"] = str(material_cfg.get("fixed_profile", sensor_defaults.DEFAULT_TIP_MATERIAL_PROFILE))
 
+        if bool(material_cfg.get("enabled", True)):
+            out["object_young"] = float(out.get("object_young", young_range[0])) + rng.normalvariate(0.0, mutation_ratio * young_span)
+            out["object_damping"] = float(out.get("object_damping", damping_range[0])) + rng.normalvariate(0.0, mutation_ratio * damping_span)
+            out["object_poisson"] = float(out.get("object_poisson", poisson_range[0])) + rng.normalvariate(0.0, mutation_ratio * poisson_span)
+        else:
+            fixed_object = ui_defaults.object_material_continuous_from_preset(
+                material_cfg.get("fixed_object_preset", getattr(ui_defaults, "DEFAULT_OBJECT_MATERIAL_PRESET", "balanced"))
+            )
+            out["object_young"] = float(fixed_object.get("young", ui_defaults.OPT_YOUNG_MIN))
+            out["object_damping"] = float(fixed_object.get("damping", ui_defaults.OPT_DAMPING_MIN))
+            out["object_poisson"] = float(fixed_object.get("poisson", ui_defaults.OPT_POISSON_MIN))
+
         if bool(controller_cfg.get("enabled", False)):
             opt_genes = set(controller_cfg.get("opt_genes", set()))
             if ("controller_type" in opt_genes) and rng.random() < 0.2:
@@ -1784,6 +1988,11 @@ class UIOptimizationMixin:
             out["damping"] = float(np.clip(out["damping"], damping_range[0], damping_range[1]))
             out["poisson"] = float(np.clip(out["poisson"], poisson_range[0], poisson_range[1]))
 
+        if bool(material_cfg.get("enabled", True)):
+            out["object_young"] = float(np.clip(float(out.get("object_young", young_range[0])), young_range[0], young_range[1]))
+            out["object_damping"] = float(np.clip(float(out.get("object_damping", damping_range[0])), damping_range[0], damping_range[1]))
+            out["object_poisson"] = float(np.clip(float(out.get("object_poisson", poisson_range[0])), poisson_range[0], poisson_range[1]))
+
         if bool(controller_cfg.get("enabled", False)):
             for key in (
                 "pid_kp",
@@ -1815,6 +2024,12 @@ class UIOptimizationMixin:
                 {"key": "young", "lo": float(young_range[0]), "hi": float(young_range[1]), "integer": False},
                 {"key": "damping", "lo": float(damping_range[0]), "hi": float(damping_range[1]), "integer": False},
                 {"key": "poisson", "lo": float(poisson_range[0]), "hi": float(poisson_range[1]), "integer": False},
+            ])
+        if bool(material_cfg.get("enabled", True)):
+            specs.extend([
+                {"key": "object_young", "lo": float(young_range[0]), "hi": float(young_range[1]), "integer": False},
+                {"key": "object_damping", "lo": float(damping_range[0]), "hi": float(damping_range[1]), "integer": False},
+                {"key": "object_poisson", "lo": float(poisson_range[0]), "hi": float(poisson_range[1]), "integer": False},
             ])
 
         if bool(controller_cfg.get("enabled", False)):
@@ -2023,6 +2238,14 @@ class UIOptimizationMixin:
                 elif not bool(material_cfg.get("enabled", True)):
                     child["tip_material_profile"] = str(material_cfg.get("fixed_profile", sensor_defaults.DEFAULT_TIP_MATERIAL_PROFILE))
 
+            if not bool(material_cfg.get("enabled", True)):
+                fixed_object = ui_defaults.object_material_continuous_from_preset(
+                    material_cfg.get("fixed_object_preset", getattr(ui_defaults, "DEFAULT_OBJECT_MATERIAL_PRESET", "balanced"))
+                )
+                child["object_young"] = float(fixed_object.get("young", ui_defaults.OPT_YOUNG_MIN))
+                child["object_damping"] = float(fixed_object.get("damping", ui_defaults.OPT_DAMPING_MIN))
+                child["object_poisson"] = float(fixed_object.get("poisson", ui_defaults.OPT_POISSON_MIN))
+
             if bool(controller_cfg.get("enabled", False)) and ("controller_type" in opt_genes) and (rng.random() < category_mut_prob):
                 child["controller_type"] = str(rng.choice(controller_cfg.get("types", [ui_defaults.DEFAULT_CONTROLLER_TYPE])))
 
@@ -2073,6 +2296,14 @@ class UIOptimizationMixin:
                     if isinstance(k, str) and isinstance(v, dict)
                 },
                 "scenario_id": str(getattr(self.state, "scenario_id", ui_defaults.DEFAULT_SCENARIO_ID)),
+                "grasped_object_material_preset": str(
+                    ui_defaults.canonical_object_material_preset(
+                        getattr(self.state, "grasped_object_material_preset", getattr(ui_defaults, "DEFAULT_OBJECT_MATERIAL_PRESET", "balanced"))
+                    )
+                ),
+                "grasped_object_material_override_params": dict(
+                    getattr(self.state, "grasped_object_material_override_params", {}) or {}
+                ),
                 "target_force": float(getattr(self.state, "target_force", ui_defaults.DEFAULT_TARGET_FORCE)),
                 "controller_type": str(getattr(self.state, "controller_type", ui_defaults.DEFAULT_CONTROLLER_TYPE)),
                 "pid_kp": float(getattr(self.state, "pid_kp", ui_defaults.DEFAULT_PID_KP)),
@@ -2284,6 +2515,13 @@ class UIOptimizationMixin:
         material_mode = self._selected_material_mode(getattr(self, "optimization_material_mode", "continuous"))
         material_tip_body = self._selected_optimization_material_body_type()
         material_profiles = self._selected_material_presets(getattr(self, "optimization_material_presets_text", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_MATERIAL_PRESETS", "")))
+        object_material_presets = self._selected_object_material_presets(getattr(self, "optimization_object_material_presets_text", ""))
+        with self.state.lock:
+            fixed_object_material_preset = str(
+                ui_defaults.canonical_object_material_preset(
+                    getattr(self.state, "grasped_object_material_preset", getattr(ui_defaults, "DEFAULT_OBJECT_MATERIAL_PRESET", "balanced"))
+                )
+            )
         fixed_material_profile = sensor_defaults.canonical_tip_material_profile(
             getattr(self, "optimization_material_fixed_family", (material_profiles[0] if material_profiles else sensor_defaults.DEFAULT_TIP_MATERIAL_PROFILE))
         )
@@ -2292,7 +2530,9 @@ class UIOptimizationMixin:
             "mode": material_mode,
             "tip_body": material_tip_body,
             "presets": list(material_profiles),
+            "object_presets": list(object_material_presets),
             "fixed_profile": fixed_material_profile,
+            "fixed_object_preset": fixed_object_material_preset,
             "fixed_young": float(getattr(self, "optimization_material_fixed_young", ui_defaults.OPT_YOUNG_MIN)),
             "fixed_damping": float(getattr(self, "optimization_material_fixed_damping", ui_defaults.OPT_DAMPING_MIN)),
             "fixed_poisson": float(getattr(self, "optimization_material_fixed_poisson", ui_defaults.OPT_POISSON_MIN)),
@@ -2598,6 +2838,14 @@ class UIOptimizationMixin:
             with self.state.lock:
                 self.state.sensor_model_overrides = dict(baseline["sensor_model_overrides"])
                 self.state.scenario_id = str(baseline["scenario_id"])
+                self.state.grasped_object_material_preset = str(
+                    ui_defaults.canonical_object_material_preset(
+                        baseline.get("grasped_object_material_preset", getattr(ui_defaults, "DEFAULT_OBJECT_MATERIAL_PRESET", "balanced"))
+                    )
+                )
+                self.state.grasped_object_material_override_params = dict(
+                    baseline.get("grasped_object_material_override_params", {}) or {}
+                )
                 self.state.target_force = float(baseline["target_force"])
                 self.state.controller_type = str(baseline["controller_type"])
                 self.state.pid_kp = float(baseline["pid_kp"])
@@ -2721,6 +2969,9 @@ class UIOptimizationMixin:
         self.optimization_material_mode = str(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_MATERIAL_MODE", "continuous"))
         self.optimization_material_backend_body_type = str(sensor_defaults.DEFAULT_TIP_BODY_TYPE)
         self.optimization_material_presets_text = str(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_MATERIAL_PRESETS", "balanced, force_tracking, human_touch"))
+        self.optimization_object_material_presets_text = ", ".join(
+            [str(v) for v in list(getattr(ui_defaults, "OBJECT_MATERIAL_PRESET_OPTIONS", ("balanced",)))]
+        )
         self.optimization_material_fixed_family = str(sensor_defaults.DEFAULT_TIP_MATERIAL_PROFILE)
         self.optimization_material_fixed_young = float(ui_defaults.OPT_YOUNG_MIN)
         self.optimization_material_fixed_damping = float(ui_defaults.OPT_DAMPING_MIN)
@@ -2810,6 +3061,14 @@ class UIOptimizationMixin:
             "optimization_material_mode": str(getattr(self, "optimization_material_mode", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_MATERIAL_MODE", "continuous")) or "continuous"),
             "optimization_material_backend_body_type": str(self._selected_optimization_material_body_type()),
             "optimization_material_presets_text": str(getattr(self, "optimization_material_presets_text", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_MATERIAL_PRESETS", "balanced, force_tracking, human_touch")) or ""),
+            "optimization_object_material_presets_text": str(
+                getattr(
+                    self,
+                    "optimization_object_material_presets_text",
+                    ", ".join([str(v) for v in list(getattr(ui_defaults, "OBJECT_MATERIAL_PRESET_OPTIONS", ("balanced",)))]),
+                )
+                or ""
+            ),
             "optimization_material_fixed_family": str(getattr(self, "optimization_material_fixed_family", sensor_defaults.DEFAULT_TIP_MATERIAL_PROFILE) or sensor_defaults.DEFAULT_TIP_MATERIAL_PROFILE),
             "optimization_material_fixed_young": float(getattr(self, "optimization_material_fixed_young", ui_defaults.OPT_YOUNG_MIN)),
             "optimization_material_fixed_damping": float(getattr(self, "optimization_material_fixed_damping", ui_defaults.OPT_DAMPING_MIN)),

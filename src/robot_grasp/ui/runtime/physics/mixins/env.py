@@ -201,6 +201,9 @@ class PhysicsThreadEnvMixin:
                     getattr(ui_defaults, "DEFAULT_OBJECT_MATERIAL_PRESET", "balanced"),
                 )
             )
+            object_material_override = dict(
+                getattr(self.state, "grasped_object_material_override_params", {}) or {}
+            )
             strict_sensor_mode = bool(
                 getattr(self.state, "sensor_model_strict_mode", getattr(ui_defaults, "DEFAULT_SENSOR_MODEL_STRICT_MODE", False))
                 or getattr(self.state, "optimization_running", False)
@@ -208,7 +211,10 @@ class PhysicsThreadEnvMixin:
                 or getattr(self.state, "headless_no_render", False)
             )
         object_material_preset = ui_defaults.canonical_object_material_preset(object_material_preset)
-        object_material_params = ui_defaults.object_material_preset_params(object_material_preset)
+        if object_material_override:
+            object_material_params = dict(object_material_override)
+        else:
+            object_material_params = ui_defaults.object_material_preset_params(object_material_preset)
         xml_string = build_active_xml(
             xml_path,
             self.active_sensor_names,

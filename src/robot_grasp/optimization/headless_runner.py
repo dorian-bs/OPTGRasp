@@ -60,6 +60,13 @@ class HeadlessOptimizationSession(UIOptimizationMixin, UIControlsMixin):
         self.optimization_coevolve_material = bool(config.get("optimization_coevolve_material", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_COEVOLVE_MATERIAL", True)))
         self.optimization_material_mode = str(config.get("optimization_material_mode", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_MATERIAL_MODE", "continuous")) or "continuous")
         self.optimization_material_presets_text = str(config.get("optimization_material_presets_text", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_MATERIAL_PRESETS", "balanced, force_tracking, human_touch")) or "")
+        self.optimization_object_material_presets_text = str(
+            config.get(
+                "optimization_object_material_presets_text",
+                ", ".join([str(v) for v in list(getattr(ui_defaults, "OBJECT_MATERIAL_PRESET_OPTIONS", ("balanced",)))]),
+            )
+            or ""
+        )
         self.optimization_material_fixed_family = str(config.get("optimization_material_fixed_family", "balanced") or "balanced")
         self.optimization_material_fixed_young = float(config.get("optimization_material_fixed_young", ui_defaults.OPT_YOUNG_MIN))
         self.optimization_material_fixed_damping = float(config.get("optimization_material_fixed_damping", ui_defaults.OPT_DAMPING_MIN))

@@ -631,6 +631,57 @@ class UIPlottingMixin:
                 for param, cat_map in dict(getattr(self.state, "optimization_evolved_categorical_fraction_history", {}) or {}).items()
             }
 
+        selected_controller_types = set()
+        selected_filter_methods = set()
+        _selected_controller_types_fn = getattr(self, "_selected_controller_types", None)
+        _selected_filter_methods_fn = getattr(self, "_selected_input_filter_methods", None)
+
+        if callable(_selected_controller_types_fn):
+            selected_controller_types = {
+                str(v).strip().upper()
+                for v in list(_selected_controller_types_fn(getattr(self, "optimization_controller_types_text", ui_defaults.DEFAULT_OPTIMIZATION_CONTROLLER_TYPES)) or [])
+                if str(v).strip()
+            }
+        else:
+            selected_controller_types = {
+                str(tok).strip().upper()
+                for tok in str(getattr(self, "optimization_controller_types_text", ui_defaults.DEFAULT_OPTIMIZATION_CONTROLLER_TYPES) or "").split(",")
+                if str(tok).strip()
+            }
+
+        if callable(_selected_filter_methods_fn):
+            selected_filter_methods = {
+                str(v).strip().lower()
+                for v in list(_selected_filter_methods_fn(getattr(self, "optimization_input_filter_methods_text", "")) or [])
+                if str(v).strip()
+            }
+        else:
+            selected_filter_methods = {
+                str(ui_defaults.canonical_input_filter_method(tok)).strip().lower()
+                for tok in str(getattr(self, "optimization_input_filter_methods_text", "") or "").split(",")
+                if str(tok).strip()
+            }
+
+        if not selected_controller_types:
+            selected_controller_types = {str(getattr(ui_defaults, "DEFAULT_CONTROLLER_TYPE", "PID")).strip().upper()}
+        if not selected_filter_methods:
+            selected_filter_methods = {
+                str(ui_defaults.canonical_input_filter_method(v)).strip().lower()
+                for v in list(getattr(ui_defaults, "CONTROLLER_INPUT_FILTER_METHOD_ITEMS", ("lpf", "abg")))
+            }
+
+        if "PID" not in selected_controller_types:
+            numeric_hist = {k: vals for k, vals in numeric_hist.items() if not str(k).startswith("pid_")}
+        if "MPC" not in selected_controller_types:
+            numeric_hist = {k: vals for k, vals in numeric_hist.items() if not str(k).startswith("mpc_")}
+
+        if "abg" not in selected_filter_methods:
+            numeric_hist = {
+                k: vals
+                for k, vals in numeric_hist.items()
+                if str(k) not in {"controller_input_filter_beta", "controller_input_filter_gamma"}
+            }
+
         use_moving_average = bool(getattr(self, "optimization_evolution_use_moving_average", False))
         moving_avg_window = int(max(1, int(getattr(self, "optimization_pop_size", ui_defaults.DEFAULT_OPTIMIZATION_POPULATION_SIZE))))
 
@@ -646,6 +697,28 @@ class UIPlottingMixin:
                 }
                 for param, cat_map in categorical_hist.items()
             }
+
+        if "controller_type" in categorical_hist:
+            filtered = {
+                str(cat): list(vals)
+                for cat, vals in dict(categorical_hist.get("controller_type", {}) or {}).items()
+                if str(cat).strip().upper() in selected_controller_types
+            }
+            if len(filtered) <= 1:
+                categorical_hist.pop("controller_type", None)
+            else:
+                categorical_hist["controller_type"] = filtered
+
+        if "controller_input_filter_method" in categorical_hist:
+            filtered = {
+                str(cat): list(vals)
+                for cat, vals in dict(categorical_hist.get("controller_input_filter_method", {}) or {}).items()
+                if str(cat).strip().lower() in selected_filter_methods
+            }
+            if len(filtered) <= 1:
+                categorical_hist.pop("controller_input_filter_method", None)
+            else:
+                categorical_hist["controller_input_filter_method"] = filtered
 
         def _short_token(token):
             raw = str(token or "").strip()
@@ -673,6 +746,11 @@ class UIPlottingMixin:
                 "mpc_ld": "Ld",
                 "mpc_horizon": "N",
                 "tip_material_profile": "mat",
+                "object_material_preset": "omat",
+                "object_material_prese": "omat",
+                "object_young": "oE",
+                "object_damping": "odmp",
+                "object_poisson": "onu",
             }
             if raw in aliases:
                 return aliases[raw]
@@ -712,6 +790,72 @@ class UIPlottingMixin:
         def _categorical_label(param, category):
             return f"{_short_token(param)}={_short_category(category)}"
 
+        numeric_order = [
+            "young",
+            "damping",
+            "poisson",
+            "object_young",
+            "object_damping",
+            "object_poisson",
+            "controller_sampling_rate_hz",
+            "controller_input_filter_alpha",
+            "controller_input_filter_beta",
+            "controller_input_filter_gamma",
+            "pid_kp",
+            "pid_ki",
+            "pid_kd",
+            "mpc_q",
+            "mpc_r",
+            "mpc_lf",
+            "mpc_ld",
+            "mpc_horizon",
+        ]
+        numeric_rank = {name: idx for idx, name in enumerate(numeric_order)}
+
+        categorical_param_order = [
+            "family",
+            "scenario_id",
+            "sensor_group",
+            "controller_type",
+            "controller_input_filter_method",
+            "tip_material_profile",
+            "object_material_preset",
+        ]
+        categorical_param_rank = {name: idx for idx, name in enumerate(categorical_param_order)}
+
+        def _numeric_sort_key(key):
+            raw = str(key)
+            return (int(numeric_rank.get(raw, 10_000)), raw)
+
+        def _category_sort_key(param, category):
+            param_s = str(param)
+            cat_s = str(category)
+            base = (int(categorical_param_rank.get(param_s, 10_000)), param_s)
+
+            if param_s == "controller_type":
+                rank = {"PID": 0, "MPC": 1}
+                return (*base, int(rank.get(cat_s.upper(), 10_000)), cat_s)
+            if param_s == "controller_input_filter_method":
+                rank = {"lpf": 0, "abg": 1}
+                return (*base, int(rank.get(cat_s.lower(), 10_000)), cat_s)
+            if param_s == "family":
+                rank = {"ideal": 0, "P1": 1, "N1": 2, "A2": 3}
+                return (*base, int(rank.get(cat_s, 10_000)), cat_s)
+            if param_s == "object_material_preset":
+                rank = {
+                    "balanced": 0,
+                    "grippy_soft": 1,
+                    "human_touch": 2,
+                    "slippery_hard": 3,
+                }
+                return (*base, int(rank.get(cat_s, 10_000)), cat_s)
+
+            if param_s == "sensor_group":
+                width = len([tok for tok in cat_s.split("+") if tok])
+                return (*base, width, cat_s)
+
+            return (*base, cat_s)
+
         expected_numeric_keys = set(numeric_hist.keys())
         existing_numeric = dict(getattr(self, "dynamic_opt_numeric_tags", {}) or {})
         for key, tag in list(existing_numeric.items()):
@@ -721,7 +865,7 @@ class UIPlottingMixin:
                 dpg.delete_item(tag)
             self.dynamic_opt_numeric_tags.pop(key, None)
 
-        for key in sorted(expected_numeric_keys):
+        for key in sorted(expected_numeric_keys, key=_numeric_sort_key):
             tag = self.dynamic_opt_numeric_tags.get(key)
             label = _numeric_label(key)
             if (tag is None) or (not dpg.does_item_exist(tag)):
@@ -747,7 +891,7 @@ class UIPlottingMixin:
                 dpg.delete_item(tag)
             self.dynamic_opt_categorical_tags.pop(pair, None)
 
-        for param, category in sorted(expected_cat_pairs):
+        for param, category in sorted(expected_cat_pairs, key=lambda item: _category_sort_key(item[0], item[1])):
             pair = (str(param), str(category))
             tag = self.dynamic_opt_categorical_tags.get(pair)
             label = _categorical_label(param, category)

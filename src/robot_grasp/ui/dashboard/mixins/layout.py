@@ -830,6 +830,25 @@ class UILayoutMixin:
                                                     user_data={"kind": "material_preset", "value": preset_name},
                                                     tag=tag,
                                                 )
+                                    with dpg.tree_node(label="Object Material Presets (Fixed Anchor)", default_open=False, tag="ui_opt_object_material_presets_tree"):
+                                        selected_object_presets = set(self._selected_object_material_presets(getattr(self, "optimization_object_material_presets_text", "")))
+                                        object_preset_options = [
+                                            str(v)
+                                            for v in list(getattr(ui_defaults, "OBJECT_MATERIAL_PRESET_OPTIONS", ("balanced",)))
+                                        ]
+                                        self.optimization_object_material_preset_checkbox_tags = {}
+                                        with dpg.group(tag="ui_opt_object_material_presets_group"):
+                                            for idx, preset in enumerate(object_preset_options):
+                                                preset_name = str(preset)
+                                                tag = f"ui_opt_object_material_preset_cb_{idx}"
+                                                self.optimization_object_material_preset_checkbox_tags[preset_name] = tag
+                                                dpg.add_checkbox(
+                                                    label=preset_name,
+                                                    default_value=(preset_name in selected_object_presets),
+                                                    callback=self._set_optimization_selector_checkbox,
+                                                    user_data={"kind": "object_material_preset", "value": preset_name},
+                                                    tag=tag,
+                                                )
                                     with dpg.group(tag="ui_opt_material_fixed_family_group"):
                                         profile_options = list(self._tip_profile_items_for_body(selected_material_body))
                                         dpg.add_combo(
@@ -1002,26 +1021,85 @@ class UILayoutMixin:
                                         with dpg.group(horizontal=True):
                                             dpg.add_input_float(label="", default_value=float(getattr(self, "optimization_mpc_q_min", ui_defaults.MPC_Q_MIN)), callback=self._set_optimization_param, user_data="optimization_mpc_q_min", width=optimization_range_input_w, format="%.6f", tag="ui_opt_mpc_q_min")
                                             dpg.add_input_float(label="", default_value=float(getattr(self, "optimization_mpc_q_max", ui_defaults.MPC_Q_MAX)), callback=self._set_optimization_param, user_data="optimization_mpc_q_max", width=optimization_range_input_w, format="%.6f", tag="ui_opt_mpc_q_max")
+                                        dpg.add_slider_floatx(
+                                            label="",
+                                            default_value=[float(getattr(self, "optimization_mpc_q_min", ui_defaults.MPC_Q_MIN)), float(getattr(self, "optimization_mpc_q_max", ui_defaults.MPC_Q_MAX))],
+                                            size=2,
+                                            min_value=float(getattr(ui_defaults, "OPTIMIZATION_MPC_Q_SEARCH_MIN", 1e-8)),
+                                            max_value=float(getattr(ui_defaults, "OPTIMIZATION_MPC_Q_SEARCH_MAX", 1e9)),
+                                            callback=self._set_optimization_param,
+                                            user_data="optimization_mpc_q_range",
+                                            width=compact_slider_w,
+                                            format="%.6f",
+                                            tag="ui_opt_mpc_q_range",
+                                        )
                                         dpg.add_separator()
                                         dpg.add_text("R | (min,max)", color=(180, 180, 180, 255))
                                         with dpg.group(horizontal=True):
                                             dpg.add_input_float(label="", default_value=float(getattr(self, "optimization_mpc_r_min", ui_defaults.MPC_R_MIN)), callback=self._set_optimization_param, user_data="optimization_mpc_r_min", width=optimization_range_input_w, format="%.6f", tag="ui_opt_mpc_r_min")
                                             dpg.add_input_float(label="", default_value=float(getattr(self, "optimization_mpc_r_max", ui_defaults.MPC_R_MAX)), callback=self._set_optimization_param, user_data="optimization_mpc_r_max", width=optimization_range_input_w, format="%.6f", tag="ui_opt_mpc_r_max")
+                                        dpg.add_slider_floatx(
+                                            label="",
+                                            default_value=[float(getattr(self, "optimization_mpc_r_min", ui_defaults.MPC_R_MIN)), float(getattr(self, "optimization_mpc_r_max", ui_defaults.MPC_R_MAX))],
+                                            size=2,
+                                            min_value=float(getattr(ui_defaults, "OPTIMIZATION_MPC_R_SEARCH_MIN", 1e-8)),
+                                            max_value=float(getattr(ui_defaults, "OPTIMIZATION_MPC_R_SEARCH_MAX", 1e9)),
+                                            callback=self._set_optimization_param,
+                                            user_data="optimization_mpc_r_range",
+                                            width=compact_slider_w,
+                                            format="%.6f",
+                                            tag="ui_opt_mpc_r_range",
+                                        )
                                         dpg.add_separator()
                                         dpg.add_text("L_f | (min,max)", color=(180, 180, 180, 255))
                                         with dpg.group(horizontal=True):
                                             dpg.add_input_float(label="", default_value=float(getattr(self, "optimization_mpc_lf_min", ui_defaults.MPC_LF_MIN)), callback=self._set_optimization_param, user_data="optimization_mpc_lf_min", width=optimization_range_input_w, format="%.4f", tag="ui_opt_mpc_lf_min")
                                             dpg.add_input_float(label="", default_value=float(getattr(self, "optimization_mpc_lf_max", ui_defaults.MPC_LF_MAX)), callback=self._set_optimization_param, user_data="optimization_mpc_lf_max", width=optimization_range_input_w, format="%.4f", tag="ui_opt_mpc_lf_max")
+                                        dpg.add_slider_floatx(
+                                            label="",
+                                            default_value=[float(getattr(self, "optimization_mpc_lf_min", ui_defaults.MPC_LF_MIN)), float(getattr(self, "optimization_mpc_lf_max", ui_defaults.MPC_LF_MAX))],
+                                            size=2,
+                                            min_value=float(getattr(ui_defaults, "OPTIMIZATION_MPC_LF_SEARCH_MIN", 0.0)),
+                                            max_value=float(getattr(ui_defaults, "OPTIMIZATION_MPC_LF_SEARCH_MAX", 1e4)),
+                                            callback=self._set_optimization_param,
+                                            user_data="optimization_mpc_lf_range",
+                                            width=compact_slider_w,
+                                            format="%.4f",
+                                            tag="ui_opt_mpc_lf_range",
+                                        )
                                         dpg.add_separator()
                                         dpg.add_text("L_d | (min,max)", color=(180, 180, 180, 255))
                                         with dpg.group(horizontal=True):
                                             dpg.add_input_float(label="", default_value=float(getattr(self, "optimization_mpc_ld_min", ui_defaults.MPC_LD_MIN)), callback=self._set_optimization_param, user_data="optimization_mpc_ld_min", width=optimization_range_input_w, format="%.5f", tag="ui_opt_mpc_ld_min")
                                             dpg.add_input_float(label="", default_value=float(getattr(self, "optimization_mpc_ld_max", ui_defaults.MPC_LD_MAX)), callback=self._set_optimization_param, user_data="optimization_mpc_ld_max", width=optimization_range_input_w, format="%.5f", tag="ui_opt_mpc_ld_max")
+                                        dpg.add_slider_floatx(
+                                            label="",
+                                            default_value=[float(getattr(self, "optimization_mpc_ld_min", ui_defaults.MPC_LD_MIN)), float(getattr(self, "optimization_mpc_ld_max", ui_defaults.MPC_LD_MAX))],
+                                            size=2,
+                                            min_value=float(getattr(ui_defaults, "OPTIMIZATION_MPC_LD_SEARCH_MIN", 0.0)),
+                                            max_value=float(getattr(ui_defaults, "OPTIMIZATION_MPC_LD_SEARCH_MAX", 1e3)),
+                                            callback=self._set_optimization_param,
+                                            user_data="optimization_mpc_ld_range",
+                                            width=compact_slider_w,
+                                            format="%.5f",
+                                            tag="ui_opt_mpc_ld_range",
+                                        )
                                         dpg.add_separator()
                                         dpg.add_text("Horizon | (min,max)", color=(180, 180, 180, 255))
                                         with dpg.group(horizontal=True):
                                             dpg.add_input_int(label="", default_value=int(getattr(self, "optimization_mpc_horizon_min", ui_defaults.MPC_HORIZON_MIN)), callback=self._set_optimization_param, user_data="optimization_mpc_horizon_min", width=optimization_range_input_w, tag="ui_opt_mpc_horizon_min")
                                             dpg.add_input_int(label="", default_value=int(getattr(self, "optimization_mpc_horizon_max", ui_defaults.MPC_HORIZON_MAX)), callback=self._set_optimization_param, user_data="optimization_mpc_horizon_max", width=optimization_range_input_w, tag="ui_opt_mpc_horizon_max")
+                                        dpg.add_slider_intx(
+                                            label="",
+                                            default_value=[int(getattr(self, "optimization_mpc_horizon_min", ui_defaults.MPC_HORIZON_MIN)), int(getattr(self, "optimization_mpc_horizon_max", ui_defaults.MPC_HORIZON_MAX))],
+                                            size=2,
+                                            min_value=int(getattr(ui_defaults, "OPTIMIZATION_MPC_HORIZON_SEARCH_MIN", 1)),
+                                            max_value=int(getattr(ui_defaults, "OPTIMIZATION_MPC_HORIZON_SEARCH_MAX", 2000)),
+                                            callback=self._set_optimization_param,
+                                            user_data="optimization_mpc_horizon_range",
+                                            width=compact_slider_w,
+                                            tag="ui_opt_mpc_horizon_range",
+                                        )
                                     with dpg.group(tag="ui_opt_controller_fixed_group"):
                                         dpg.add_text("Controller coevolution disabled: optimization uses manual controller values from the active configuration.", color=(160, 160, 160, 255), wrap=360)
 

@@ -82,6 +82,7 @@ class UIManager(
         self.optimization_sensor_family_checkbox_tags = {}
         self.optimization_scenario_checkbox_tags = {}
         self.optimization_material_preset_checkbox_tags = {}
+        self.optimization_object_material_preset_checkbox_tags = {}
         self.optimization_controller_type_checkbox_tags = {}
         self.optimization_controller_gene_checkbox_tags = {}
         self.optimization_controller_gene_run_checkbox_tags = {}
@@ -100,6 +101,9 @@ class UIManager(
         self.optimization_material_mode = str(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_MATERIAL_MODE", "continuous"))
         self.optimization_material_backend_body_type = str(sensor_defaults.DEFAULT_TIP_BODY_TYPE)
         self.optimization_material_presets_text = str(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_MATERIAL_PRESETS", "balanced, force_tracking, human_touch"))
+        self.optimization_object_material_presets_text = ", ".join(
+            [str(v) for v in list(getattr(ui_defaults, "OBJECT_MATERIAL_PRESET_OPTIONS", ("balanced",)))]
+        )
         self.optimization_material_fixed_family = "balanced"
         self.optimization_material_fixed_young = float(ui_defaults.OPT_YOUNG_MIN)
         self.optimization_material_fixed_damping = float(ui_defaults.OPT_DAMPING_MIN)
@@ -183,6 +187,7 @@ class UIManager(
             "optimization_input_filter_methods_text",
             "optimization_result_name",
             "optimization_material_presets_text",
+            "optimization_object_material_presets_text",
             "optimization_algorithm",
         ]
         bool_attrs = [

@@ -120,6 +120,73 @@ def object_material_preset_params(preset_name):
     canonical = canonical_object_material_preset(preset_name)
     return dict(OBJECT_MATERIAL_PRESET_PARAMS.get(canonical, OBJECT_MATERIAL_PRESET_PARAMS[DEFAULT_OBJECT_MATERIAL_PRESET]))
 
+
+def _clip_object_material_continuous(young, damping, poisson):
+    y = float(min(max(float(young), OPT_YOUNG_MIN), OPT_YOUNG_MAX))
+    d = float(min(max(float(damping), OPT_DAMPING_MIN), OPT_DAMPING_MAX))
+    p = float(min(max(float(poisson), OPT_POISSON_MIN), OPT_POISSON_MAX))
+    return y, d, p
+
+
+def object_material_params_from_continuous(young, damping, poisson):
+    """Map continuous material-style params to stable MuJoCo contact params.
+
+    This is used by optimization runtime overrides only. Manual setup keeps preset behavior.
+    """
+    y, d, p = _clip_object_material_continuous(young, damping, poisson)
+
+    yn = float((y - OPT_YOUNG_MIN) / max(1e-9, (OPT_YOUNG_MAX - OPT_YOUNG_MIN)))
+    dn = float((d - OPT_DAMPING_MIN) / max(1e-9, (OPT_DAMPING_MAX - OPT_DAMPING_MIN)))
+    pn = float((p - OPT_POISSON_MIN) / max(1e-9, (OPT_POISSON_MAX - OPT_POISSON_MIN)))
+
+    # Friction components (slide, torsion, roll).
+    mu_slide = float(min(max(0.04 + 0.46 * pn + 0.08 * (1.0 - yn), 0.03), 0.70))
+    mu_torsion = float(min(max(0.01 + 0.09 * dn, 0.005), 0.12))
+    mu_roll = float(min(max(0.0002 + 0.0030 * (0.45 * dn + 0.55 * pn), 0.0001), 0.0045))
+
+    # solref: (timeconst, damping ratio-ish second term).
+    solref_tc = float(min(max(0.045 - 0.030 * yn + 0.004 * (1.0 - dn), 0.010), 0.055))
+    solref_damp = float(min(max(0.85 + 0.40 * dn, 0.80), 1.35))
+
+    # solimp: first 3 terms vary; tail remains stable defaults.
+    solimp0 = float(min(max(0.88 + 0.10 * (1.0 - yn), 0.86), 0.98))
+    solimp1 = float(min(max(0.94 + 0.05 * (1.0 - yn) + 0.01 * dn, 0.93), 0.995))
+    solimp2 = float(min(max(0.0010 + 0.0022 * dn, 0.0008), 0.0040))
+
+    return {
+        "friction": f"{mu_slide:.4f} {mu_torsion:.4f} {mu_roll:.5f}",
+        "solref": f"{solref_tc:.4f} {solref_damp:.3f}",
+        "solimp": f"{solimp0:.3f} {solimp1:.3f} {solimp2:.4f} 0.5 2",
+    }
+
+
+def object_material_continuous_from_preset(preset_name):
+    canonical = canonical_object_material_preset(preset_name)
+    # Anchor presets to continuous search-space defaults.
+    if canonical == OBJECT_MATERIAL_PRESET_GRIPPY_SOFT:
+        return {
+            "young": float(OPT_YOUNG_MIN + 0.22 * (OPT_YOUNG_MAX - OPT_YOUNG_MIN)),
+            "damping": float(OPT_DAMPING_MIN + 0.82 * (OPT_DAMPING_MAX - OPT_DAMPING_MIN)),
+            "poisson": float(OPT_POISSON_MIN + 0.72 * (OPT_POISSON_MAX - OPT_POISSON_MIN)),
+        }
+    if canonical == OBJECT_MATERIAL_PRESET_SLIPPERY_HARD:
+        return {
+            "young": float(OPT_YOUNG_MIN + 0.88 * (OPT_YOUNG_MAX - OPT_YOUNG_MIN)),
+            "damping": float(OPT_DAMPING_MIN + 0.18 * (OPT_DAMPING_MAX - OPT_DAMPING_MIN)),
+            "poisson": float(OPT_POISSON_MIN + 0.18 * (OPT_POISSON_MAX - OPT_POISSON_MIN)),
+        }
+    if canonical == OBJECT_MATERIAL_PRESET_HUMAN_TOUCH:
+        return {
+            "young": float(OPT_YOUNG_MIN + 0.36 * (OPT_YOUNG_MAX - OPT_YOUNG_MIN)),
+            "damping": float(OPT_DAMPING_MIN + 0.56 * (OPT_DAMPING_MAX - OPT_DAMPING_MIN)),
+            "poisson": float(OPT_POISSON_MIN + 0.52 * (OPT_POISSON_MAX - OPT_POISSON_MIN)),
+        }
+    return {
+        "young": float(OPT_YOUNG_MIN + 0.52 * (OPT_YOUNG_MAX - OPT_YOUNG_MIN)),
+        "damping": float(OPT_DAMPING_MIN + 0.46 * (OPT_DAMPING_MAX - OPT_DAMPING_MIN)),
+        "poisson": float(OPT_POISSON_MIN + 0.44 * (OPT_POISSON_MAX - OPT_POISSON_MIN)),
+    }
+
 # Controller/profile naming
 DEFAULT_CONTROLLER_CONFIG_NAME = "default_config"
 DEFAULT_CONTROLLER_CONFIG_FILENAME = f"{DEFAULT_CONTROLLER_CONFIG_NAME}.json"

@@ -66,6 +66,7 @@ class SharedState:
         self.grasped_object_material_preset = str(
             getattr(ui_defaults, "DEFAULT_OBJECT_MATERIAL_PRESET", "balanced")
         )
+        self.grasped_object_material_override_params = None
 
         # Controller IO
         self.save_name = ui_defaults.DEFAULT_CONTROLLER_CONFIG_NAME
