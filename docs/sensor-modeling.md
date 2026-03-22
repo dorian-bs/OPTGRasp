@@ -1,118 +1,91 @@
 # Sensor Modeling
 
-Goal: keep sensor behavior scientifically grounded while staying practical inside the current MuJoCo runtime and UI loops.
+Goal: keep sensor behavior empirically grounded while remaining stable in real-time UI/physics loops.
 
-**Navigation:** [Home](../README.md) · [Getting Started](./getting-started.md) · [Architecture](./simulator-architecture.md) · [Control + Onboarding](./control-and-robot-onboarding.md) · [Sensor Modeling](./sensor-modeling.md) · [Control Modeling](./control-modeling.md) · [Collaboration](./collaboration-playbook.md) · [Paper Summary](./paper-summary-hardman-2025.md)
+**Navigation:** [Home](../README.md) · [Architecture](./simulator-architecture.md) · [Control Modeling](./control-modeling.md) · [Optimization + Validation](./optimization-and-validation.md)
 
-## Current implementation state
+## Current Implemented Families
 
-Implemented families in runtime routing:
+Runtime routing currently supports:
 
-- P1 (passive)
-- N1 (analytical pneumatic)
-- A2 (surrogate path with artifact loading + deterministic fallback)
+- `ideal` (baseline direct-force behavior)
+- `P1` (passive mechanical family)
+- `N1` (analytical pneumatic-style model)
+- `A2` (surrogate artifact path)
 
-Current behavior highlights:
+Behavior contracts:
 
-- strict family routing in sensor factory
-- unknown models fall back to ideal to keep runtime stable
-- tip injection uses editable XML templates with explicit family parameters
-- supported tip families in injection path: IDEAL, P1, N1, A2
-- tactile channel backend is modular per channel: `flexcomp` or `basic_soft`
+- unknown/unavailable model names safely fall back to `ideal`
+- family routing is normalized and explicit in the factory layer
+- sensor context includes contact XY, force proxy, and compression depth
+- tip XML injection supports `IDEAL`, `P1`, `N1`, `A2`
+- tactile backend is selectable (`flexcomp` or `basic_soft`)
 
-## Paper alignment status by family group
+## Model Layers
 
-Baseline benchmark geometry target:
+### 1) Runtime layer (implemented)
 
-- cylinder diameter: 25 mm
-- tip cap radius: 12.5 mm
+- per-sensor config normalization
+- family processor construction
+- channel clipping/saturation and sign handling
 
-Family coverage:
+### 2) Morphology/XML layer (implemented)
 
-- data-rich EIT: A2 partial, G1 pending
-- sim2sim EIT twins: A1/F1/F2/R1 pending
-- analytical low-dimensional: N1 implemented, B1/Z1/H1 pending
-- passive mechanics: P1 implemented, P2/T1/T2 pending
-- Q1: intentionally not prioritized due to reliability limitations noted in paper
+- editable family templates in tip XML library
+- family-aligned contact and material profile defaults
+- per-tip parameter injection at runtime
 
-## Architecture layers
+### 3) Data/calibration layer (in progress)
 
-Runtime layer (implemented):
+- reproducible artifact packaging for modeled families
+- paper-grounded calibration and validation datasets
 
-- family processor routing
-- contact-derived context (contact xy, force, compression depth)
-- normalized per-sensor configuration before processor build
+## Family Notes
 
-Morphology/XML layer (implemented):
+### P1
 
-- explicit family templates in tip XML library
-- per-sensor parameter injection
-- model fields surfaced into template formatting context
+- currently passive/proxy behavior path
+- relies on contact/material tuning for realism
 
-Data/calibration layer (major remaining gap):
+### N1
 
-- reproducible calibration datasets/artifacts still need formalized packaging
-- A2 still needs fully paper-grounded trained artifacts as default path
+- polynomial voltage-depth response defaults
+- bounded deadzone and voltage-range controls
 
-## Family plans
+Equation details: [reference/n1-equation-sheet.md](./reference/n1-equation-sheet.md)
 
-### P1 (passive)
+### A2
 
-- keep output simple (empty/pass-through proxy)
-- calibrate contact/material parameters to normal/inward/outward curves
-- promote tuned defaults into tip XML and profile presets
+- uses exported NPZ artifact contract
+- runtime expects selected channels + MLP weights/biases payload
+- training entrypoint: `run/model_validation/train_a2_surrogate.py`
 
-### N1 (analytical)
+## Adding a New Family (Recommended Workflow)
 
-- keep polynomial voltage-depth core
-- improve calibration with measured curve fitting
-- add bounded hysteresis option after fit pass is stable
+1. Add family constants and canonicalization in sensing defaults.
+2. Add preset support in `presets.py`.
+3. Implement processor/model path in sensing models/factory.
+4. Add tip template support in XML tip library/injection.
+5. Add tests for routing, bounds, and fallback behavior.
+6. Add calibration artifact/report contract.
 
-Equation details are in [N1 Equation Sheet](./reference/n1-equation-sheet.md).
+## Minimum Validation Pack Per Family Update
 
-### A2 (surrogate)
-
-- keep existing artifact contract
-- train and export paper-grounded artifact (PCA + MLP style pipeline)
-- validate against localization and response quality targets from benchmark data
-
-### Remaining families
-
-Priority queue:
-
-1. G1, B1, Z1
-2. H1, P2, T1, T2
-3. A1, F1, F2, R1 once supporting data-generation tooling is ready
-
-## Multimodal overlays
-
-Introduce overlays after baseline force/mechanics fidelity is stable:
-
-- human-touch overlay for conductive AC families (`is_human` context tag)
-- temperature overlay with calibrated baseline shift where relevant
-
-## Reporting pack for each family update
-
-Ship all of these together:
-
-- calibration dataset/version
-- coefficients or artifact hash/version
+- calibration dataset identifier and version
+- coefficients/artifact hash
 - fixed-seed reproducibility runs
-- comparative plots vs previous baseline
-- pass/fail against explicit thresholds
+- regression comparison plots versus baseline
+- explicit pass/fail thresholds
 
-Minimum metrics:
+Suggested metrics:
 
-- curve-fit error for normal/inward/outward
+- fit error against measured response curves
 - run-to-run variance under fixed seeds
 - fallback activation rate
-- runtime latency impact
+- runtime latency overhead
 
-## Definition of done for sensor modeling v1.5
+## Current Roadmap Priority
 
-Sensor modeling is complete for this stage when:
-
-- P1, N1, A2, and G1 are all runnable from presets and XML injection
-- at least one calibrated artifact/config exists per implemented family
-- validation outputs are reproducible with metadata (dataset, fit settings, seed)
-- fallback behavior is explicit and documented
+1. deepen calibration quality for P1/N1/A2
+2. add next modeled families with explicit data contracts
+3. keep fallback behavior explicit and documented for all new families

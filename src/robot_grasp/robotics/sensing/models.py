@@ -91,6 +91,9 @@ class AnalyticalPneumaticSensor(BaseSensor):
         min_voltage_v: float | None = sensor_defaults.DEFAULT_ANALYTICAL_MIN_VOLTAGE_V,
         max_voltage_v: float | None = sensor_defaults.DEFAULT_ANALYTICAL_MAX_VOLTAGE_V,
         force_deadzone_n: float = sensor_defaults.DEFAULT_ANALYTICAL_FORCE_DEADZONE_N,
+        depth_force_consistency_ratio: float = sensor_defaults.DEFAULT_ANALYTICAL_DEPTH_FORCE_CONSISTENCY_RATIO,
+        depth_force_blend: float = sensor_defaults.DEFAULT_ANALYTICAL_DEPTH_FORCE_BLEND,
+        depth_dynamics_tau_s: float = sensor_defaults.DEFAULT_ANALYTICAL_DEPTH_DYNAMICS_TAU_S,
     ):
         self.stiffness_n_per_m = max(1e-6, float(stiffness_n_per_m))
         self.c0 = float(voltage_bias_v)
@@ -99,7 +102,11 @@ class AnalyticalPneumaticSensor(BaseSensor):
         self.vmin = None if min_voltage_v is None else float(min_voltage_v)
         self.vmax = None if max_voltage_v is None else float(max_voltage_v)
         self.force_deadzone_n = max(0.0, float(force_deadzone_n))
+        self.depth_force_consistency_ratio = max(0.0, float(depth_force_consistency_ratio))
+        self.depth_force_blend = float(np.clip(depth_force_blend, 0.0, 1.0))
+        self.depth_dynamics_tau_s = max(0.0, float(depth_dynamics_tau_s))
         self._last_voltage = 0.0
+        self._last_depth_m = 0.0
 
     @staticmethod
     def _coerce_depth_from_context(context: Mapping[str, Any] | None, fallback_depth_m: float) -> float:
@@ -112,10 +119,42 @@ class AnalyticalPneumaticSensor(BaseSensor):
         return max(0.0, depth)
 
     def read(self, ideal_force, dt: float | None = None, context: Mapping[str, Any] | None = None):
-        _ = dt
         force_n = max(0.0, float(np.asarray(ideal_force, dtype=np.float64).reshape(-1)[0]))
-        fallback_depth = force_n / self.stiffness_n_per_m
-        depth_m = self._coerce_depth_from_context(context, fallback_depth)
+        force_depth_m = force_n / self.stiffness_n_per_m
+        context_depth_m = self._coerce_depth_from_context(context, force_depth_m)
+
+        if force_depth_m <= 0.0:
+            target_depth_m = 0.0
+        else:
+            if self.depth_force_consistency_ratio > 0.0:
+                depth_cap = force_depth_m * self.depth_force_consistency_ratio
+                bounded_context_depth_m = min(context_depth_m, float(depth_cap))
+            else:
+                bounded_context_depth_m = context_depth_m
+
+            # Blend force-anchored and contact-anchored depths. This keeps the
+            # model physically plausible while allowing local contact geometry
+            # to modulate the signal without introducing sustained force bias.
+            target_depth_m = (
+                (self.depth_force_blend * force_depth_m)
+                + ((1.0 - self.depth_force_blend) * bounded_context_depth_m)
+            )
+
+        dt_s = None
+        try:
+            if dt is not None:
+                dt_s = max(0.0, float(dt))
+        except (TypeError, ValueError):
+            dt_s = None
+
+        if self.depth_dynamics_tau_s > 0.0 and dt_s is not None and dt_s > 0.0:
+            alpha = 1.0 - float(np.exp(-dt_s / self.depth_dynamics_tau_s))
+            depth_m = ((1.0 - alpha) * self._last_depth_m) + (alpha * target_depth_m)
+        else:
+            depth_m = target_depth_m
+
+        depth_m = max(0.0, float(depth_m))
+        self._last_depth_m = depth_m
 
         voltage = self.c0 + (self.c1 * depth_m) + (self.c2 * depth_m * depth_m)
         if self.vmin is not None:
@@ -155,6 +194,10 @@ class AnalyticalPneumaticSensor(BaseSensor):
 
     def signal_vector(self) -> np.ndarray:
         return np.array([self._last_voltage], dtype=np.float64)
+
+    def reset(self) -> None:
+        self._last_voltage = 0.0
+        self._last_depth_m = 0.0
 
 
 class SurrogateSensor(BaseSensor):

@@ -91,6 +91,8 @@ Main grouped blocks:
 - `ui_defaults.RUNTIME_DEFAULTS`
 - `ui_defaults.CONTROL_RUNTIME_DEFAULTS`
 - `ui_defaults.CONTROLLER_TYPE_DEFAULTS`
+- `ui_defaults.SENSOR_NOISE_DEFAULTS`
+- `ui_defaults.OBJECT_MATERIAL_DEFAULTS`
 - `ui_defaults.PLOT_DEFAULTS`
 - `ui_defaults.PLOT_AXIS_DEFAULTS`
 - `ui_defaults.OPTIMIZATION_DEFAULTS`
@@ -112,6 +114,13 @@ Example:
 ui_cfg = ui_defaults.export_defaults()
 pid_rate = ui_defaults.default_sampling_rate_for_controller("PID")
 ```
+
+Runtime helpers also include object-material preset normalization:
+
+- `ui_defaults.canonical_object_material_preset(name)`
+- `ui_defaults.object_material_preset_params(name)`
+
+These should be used when applying object-contact behavior presets from UI or recipe payloads.
 
 ## Usage Guidance
 

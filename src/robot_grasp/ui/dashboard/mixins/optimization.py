@@ -113,7 +113,6 @@ class UIOptimizationMixin:
         return {
             "optimization_sensor_groups_text": str(getattr(self, "optimization_sensor_groups_text", "") or ""),
             "optimization_link_selected_tips": bool(getattr(self, "optimization_link_selected_tips", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_LINK_SELECTED_TIPS", True))),
-            "optimization_fixed_sensor_family": str(getattr(self, "optimization_fixed_sensor_family", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FIXED_SENSOR_FAMILY", "auto")) or "auto"),
             "optimization_sensor_families_text": str(getattr(self, "optimization_sensor_families_text", "") or ""),
             "optimization_scenarios_text": str(getattr(self, "optimization_scenarios_text", "") or ""),
             "optimization_pop_size": int(getattr(self, "optimization_pop_size", ui_defaults.DEFAULT_OPTIMIZATION_POPULATION_SIZE)),
@@ -268,7 +267,6 @@ class UIOptimizationMixin:
 
         if field in {
             "optimization_sensor_groups_text",
-            "optimization_fixed_sensor_family",
             "optimization_sensor_families_text",
             "optimization_scenarios_text",
             "optimization_result_name",
@@ -325,9 +323,17 @@ class UIOptimizationMixin:
             elif field == "optimization_generations":
                 value = int(np.clip(value, ui_defaults.OPTIMIZATION_GENERATIONS_MIN, ui_defaults.OPTIMIZATION_GENERATIONS_MAX))
             elif field == "optimization_mpc_horizon_min":
-                value = int(np.clip(value, ui_defaults.MPC_HORIZON_MIN, ui_defaults.MPC_HORIZON_MAX))
+                value = int(np.clip(
+                    value,
+                    int(getattr(ui_defaults, "OPTIMIZATION_MPC_HORIZON_SEARCH_MIN", 1)),
+                    int(getattr(ui_defaults, "OPTIMIZATION_MPC_HORIZON_SEARCH_MAX", 2000)),
+                ))
             elif field == "optimization_mpc_horizon_max":
-                value = int(np.clip(value, ui_defaults.MPC_HORIZON_MIN, ui_defaults.MPC_HORIZON_MAX))
+                value = int(np.clip(
+                    value,
+                    int(getattr(ui_defaults, "OPTIMIZATION_MPC_HORIZON_SEARCH_MIN", 1)),
+                    int(getattr(ui_defaults, "OPTIMIZATION_MPC_HORIZON_SEARCH_MAX", 2000)),
+                ))
             else:
                 pop_size = int(getattr(self, "optimization_pop_size", ui_defaults.DEFAULT_OPTIMIZATION_POPULATION_SIZE))
                 value = int(np.clip(value, ui_defaults.OPTIMIZATION_ELITE_COUNT_MIN, max(ui_defaults.OPTIMIZATION_ELITE_COUNT_MIN, pop_size)))
@@ -354,24 +360,78 @@ class UIOptimizationMixin:
             "optimization_material_fixed_young": (ui_defaults.OPT_YOUNG_MIN, ui_defaults.OPT_YOUNG_MAX),
             "optimization_material_fixed_damping": (ui_defaults.OPT_DAMPING_MIN, ui_defaults.OPT_DAMPING_MAX),
             "optimization_material_fixed_poisson": (ui_defaults.OPT_POISSON_MIN, ui_defaults.OPT_POISSON_MAX),
-            "optimization_pid_kp_min": (ui_defaults.DEFAULT_PID_KP_MIN, ui_defaults.DEFAULT_PID_KP_MAX),
-            "optimization_pid_kp_max": (ui_defaults.DEFAULT_PID_KP_MIN, ui_defaults.DEFAULT_PID_KP_MAX),
-            "optimization_pid_ki_min": (ui_defaults.DEFAULT_PID_KI_MIN, ui_defaults.DEFAULT_PID_KI_MAX),
-            "optimization_pid_ki_max": (ui_defaults.DEFAULT_PID_KI_MIN, ui_defaults.DEFAULT_PID_KI_MAX),
-            "optimization_pid_kd_min": (ui_defaults.DEFAULT_PID_KD_MIN, ui_defaults.DEFAULT_PID_KD_MAX),
-            "optimization_pid_kd_max": (ui_defaults.DEFAULT_PID_KD_MIN, ui_defaults.DEFAULT_PID_KD_MAX),
-            "optimization_mpc_q_min": (ui_defaults.MPC_Q_MIN, ui_defaults.MPC_Q_MAX),
-            "optimization_mpc_q_max": (ui_defaults.MPC_Q_MIN, ui_defaults.MPC_Q_MAX),
-            "optimization_mpc_r_min": (ui_defaults.MPC_R_MIN, ui_defaults.MPC_R_MAX),
-            "optimization_mpc_r_max": (ui_defaults.MPC_R_MIN, ui_defaults.MPC_R_MAX),
-            "optimization_mpc_lf_min": (ui_defaults.MPC_LF_MIN, ui_defaults.MPC_LF_MAX),
-            "optimization_mpc_lf_max": (ui_defaults.MPC_LF_MIN, ui_defaults.MPC_LF_MAX),
-            "optimization_mpc_ld_min": (ui_defaults.MPC_LD_MIN, ui_defaults.MPC_LD_MAX),
-            "optimization_mpc_ld_max": (ui_defaults.MPC_LD_MIN, ui_defaults.MPC_LD_MAX),
-            "optimization_ctrl_rate_min_hz": (ui_defaults.CONTROLLER_SAMPLING_RATE_MIN_HZ, ui_defaults.CONTROLLER_SAMPLING_RATE_MAX_HZ),
-            "optimization_ctrl_rate_max_hz": (ui_defaults.CONTROLLER_SAMPLING_RATE_MIN_HZ, ui_defaults.CONTROLLER_SAMPLING_RATE_MAX_HZ),
-            "optimization_input_alpha_min": (ui_defaults.CONTROLLER_INPUT_FILTER_ALPHA_MIN, ui_defaults.CONTROLLER_INPUT_FILTER_ALPHA_MAX),
-            "optimization_input_alpha_max": (ui_defaults.CONTROLLER_INPUT_FILTER_ALPHA_MIN, ui_defaults.CONTROLLER_INPUT_FILTER_ALPHA_MAX),
+            "optimization_pid_kp_min": (
+                getattr(ui_defaults, "OPTIMIZATION_PID_KP_SEARCH_MIN", 0.0),
+                getattr(ui_defaults, "OPTIMIZATION_PID_KP_SEARCH_MAX", 1e6),
+            ),
+            "optimization_pid_kp_max": (
+                getattr(ui_defaults, "OPTIMIZATION_PID_KP_SEARCH_MIN", 0.0),
+                getattr(ui_defaults, "OPTIMIZATION_PID_KP_SEARCH_MAX", 1e6),
+            ),
+            "optimization_pid_ki_min": (
+                getattr(ui_defaults, "OPTIMIZATION_PID_KI_SEARCH_MIN", 0.0),
+                getattr(ui_defaults, "OPTIMIZATION_PID_KI_SEARCH_MAX", 1e6),
+            ),
+            "optimization_pid_ki_max": (
+                getattr(ui_defaults, "OPTIMIZATION_PID_KI_SEARCH_MIN", 0.0),
+                getattr(ui_defaults, "OPTIMIZATION_PID_KI_SEARCH_MAX", 1e6),
+            ),
+            "optimization_pid_kd_min": (
+                getattr(ui_defaults, "OPTIMIZATION_PID_KD_SEARCH_MIN", 0.0),
+                getattr(ui_defaults, "OPTIMIZATION_PID_KD_SEARCH_MAX", 1e6),
+            ),
+            "optimization_pid_kd_max": (
+                getattr(ui_defaults, "OPTIMIZATION_PID_KD_SEARCH_MIN", 0.0),
+                getattr(ui_defaults, "OPTIMIZATION_PID_KD_SEARCH_MAX", 1e6),
+            ),
+            "optimization_mpc_q_min": (
+                getattr(ui_defaults, "OPTIMIZATION_MPC_Q_SEARCH_MIN", 1e-8),
+                getattr(ui_defaults, "OPTIMIZATION_MPC_Q_SEARCH_MAX", 1e9),
+            ),
+            "optimization_mpc_q_max": (
+                getattr(ui_defaults, "OPTIMIZATION_MPC_Q_SEARCH_MIN", 1e-8),
+                getattr(ui_defaults, "OPTIMIZATION_MPC_Q_SEARCH_MAX", 1e9),
+            ),
+            "optimization_mpc_r_min": (
+                getattr(ui_defaults, "OPTIMIZATION_MPC_R_SEARCH_MIN", 1e-8),
+                getattr(ui_defaults, "OPTIMIZATION_MPC_R_SEARCH_MAX", 1e9),
+            ),
+            "optimization_mpc_r_max": (
+                getattr(ui_defaults, "OPTIMIZATION_MPC_R_SEARCH_MIN", 1e-8),
+                getattr(ui_defaults, "OPTIMIZATION_MPC_R_SEARCH_MAX", 1e9),
+            ),
+            "optimization_mpc_lf_min": (
+                getattr(ui_defaults, "OPTIMIZATION_MPC_LF_SEARCH_MIN", 0.0),
+                getattr(ui_defaults, "OPTIMIZATION_MPC_LF_SEARCH_MAX", 1e4),
+            ),
+            "optimization_mpc_lf_max": (
+                getattr(ui_defaults, "OPTIMIZATION_MPC_LF_SEARCH_MIN", 0.0),
+                getattr(ui_defaults, "OPTIMIZATION_MPC_LF_SEARCH_MAX", 1e4),
+            ),
+            "optimization_mpc_ld_min": (
+                getattr(ui_defaults, "OPTIMIZATION_MPC_LD_SEARCH_MIN", 0.0),
+                getattr(ui_defaults, "OPTIMIZATION_MPC_LD_SEARCH_MAX", 1e3),
+            ),
+            "optimization_mpc_ld_max": (
+                getattr(ui_defaults, "OPTIMIZATION_MPC_LD_SEARCH_MIN", 0.0),
+                getattr(ui_defaults, "OPTIMIZATION_MPC_LD_SEARCH_MAX", 1e3),
+            ),
+            "optimization_ctrl_rate_min_hz": (
+                getattr(ui_defaults, "OPTIMIZATION_CTRL_RATE_SEARCH_MIN_HZ", 0.1),
+                getattr(ui_defaults, "OPTIMIZATION_CTRL_RATE_SEARCH_MAX_HZ", 5000.0),
+            ),
+            "optimization_ctrl_rate_max_hz": (
+                getattr(ui_defaults, "OPTIMIZATION_CTRL_RATE_SEARCH_MIN_HZ", 0.1),
+                getattr(ui_defaults, "OPTIMIZATION_CTRL_RATE_SEARCH_MAX_HZ", 5000.0),
+            ),
+            "optimization_input_alpha_min": (
+                getattr(ui_defaults, "OPTIMIZATION_INPUT_ALPHA_SEARCH_MIN", 0.0),
+                getattr(ui_defaults, "OPTIMIZATION_INPUT_ALPHA_SEARCH_MAX", 1.0),
+            ),
+            "optimization_input_alpha_max": (
+                getattr(ui_defaults, "OPTIMIZATION_INPUT_ALPHA_SEARCH_MIN", 0.0),
+                getattr(ui_defaults, "OPTIMIZATION_INPUT_ALPHA_SEARCH_MAX", 1.0),
+            ),
             "optimization_runtime_speed_scale": (
                 ui_defaults.OPTIMIZATION_RUNTIME_SPEED_SCALE_MIN,
                 ui_defaults.OPTIMIZATION_RUNTIME_SPEED_SCALE_MAX,
@@ -486,8 +546,6 @@ class UIOptimizationMixin:
 
         if dpg.does_item_exist("ui_opt_link_selected_tips"):
             dpg.set_value("ui_opt_link_selected_tips", bool(getattr(self, "optimization_link_selected_tips", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_LINK_SELECTED_TIPS", True))))
-        if dpg.does_item_exist("ui_opt_fixed_sensor_family"):
-            dpg.set_value("ui_opt_fixed_sensor_family", str(getattr(self, "optimization_fixed_sensor_family", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FIXED_SENSOR_FAMILY", "auto")) or "auto"))
 
         if dpg.does_item_exist("ui_opt_controller_types"):
             selected_types = self._selected_controller_types(getattr(self, "optimization_controller_types_text", ui_defaults.DEFAULT_OPTIMIZATION_CONTROLLER_TYPES))
@@ -764,25 +822,65 @@ class UIOptimizationMixin:
         if "controller_type" in out:
             out["controller_type"] = str(out.get("controller_type", ui_defaults.DEFAULT_CONTROLLER_TYPE) or ui_defaults.DEFAULT_CONTROLLER_TYPE)
         if "pid_kp" in out:
-            out["pid_kp"] = float(np.clip(float(out.get("pid_kp", ui_defaults.DEFAULT_PID_KP)), ui_defaults.DEFAULT_PID_KP_MIN, ui_defaults.DEFAULT_PID_KP_MAX))
+            out["pid_kp"] = float(np.clip(
+                float(out.get("pid_kp", ui_defaults.DEFAULT_PID_KP)),
+                getattr(ui_defaults, "OPTIMIZATION_PID_KP_SEARCH_MIN", 0.0),
+                getattr(ui_defaults, "OPTIMIZATION_PID_KP_SEARCH_MAX", 1e6),
+            ))
         if "pid_ki" in out:
-            out["pid_ki"] = float(np.clip(float(out.get("pid_ki", ui_defaults.DEFAULT_PID_KI)), ui_defaults.DEFAULT_PID_KI_MIN, ui_defaults.DEFAULT_PID_KI_MAX))
+            out["pid_ki"] = float(np.clip(
+                float(out.get("pid_ki", ui_defaults.DEFAULT_PID_KI)),
+                getattr(ui_defaults, "OPTIMIZATION_PID_KI_SEARCH_MIN", 0.0),
+                getattr(ui_defaults, "OPTIMIZATION_PID_KI_SEARCH_MAX", 1e6),
+            ))
         if "pid_kd" in out:
-            out["pid_kd"] = float(np.clip(float(out.get("pid_kd", ui_defaults.DEFAULT_PID_KD)), ui_defaults.DEFAULT_PID_KD_MIN, ui_defaults.DEFAULT_PID_KD_MAX))
+            out["pid_kd"] = float(np.clip(
+                float(out.get("pid_kd", ui_defaults.DEFAULT_PID_KD)),
+                getattr(ui_defaults, "OPTIMIZATION_PID_KD_SEARCH_MIN", 0.0),
+                getattr(ui_defaults, "OPTIMIZATION_PID_KD_SEARCH_MAX", 1e6),
+            ))
         if "mpc_q" in out:
-            out["mpc_q"] = float(np.clip(float(out.get("mpc_q", ui_defaults.DEFAULT_MPC_Q)), ui_defaults.MPC_Q_MIN, ui_defaults.MPC_Q_MAX))
+            out["mpc_q"] = float(np.clip(
+                float(out.get("mpc_q", ui_defaults.DEFAULT_MPC_Q)),
+                getattr(ui_defaults, "OPTIMIZATION_MPC_Q_SEARCH_MIN", 1e-8),
+                getattr(ui_defaults, "OPTIMIZATION_MPC_Q_SEARCH_MAX", 1e9),
+            ))
         if "mpc_r" in out:
-            out["mpc_r"] = float(np.clip(float(out.get("mpc_r", ui_defaults.DEFAULT_MPC_R)), ui_defaults.MPC_R_MIN, ui_defaults.MPC_R_MAX))
+            out["mpc_r"] = float(np.clip(
+                float(out.get("mpc_r", ui_defaults.DEFAULT_MPC_R)),
+                getattr(ui_defaults, "OPTIMIZATION_MPC_R_SEARCH_MIN", 1e-8),
+                getattr(ui_defaults, "OPTIMIZATION_MPC_R_SEARCH_MAX", 1e9),
+            ))
         if "mpc_lf" in out:
-            out["mpc_lf"] = float(np.clip(float(out.get("mpc_lf", ui_defaults.DEFAULT_MPC_LF)), ui_defaults.MPC_LF_MIN, ui_defaults.MPC_LF_MAX))
+            out["mpc_lf"] = float(np.clip(
+                float(out.get("mpc_lf", ui_defaults.DEFAULT_MPC_LF)),
+                getattr(ui_defaults, "OPTIMIZATION_MPC_LF_SEARCH_MIN", 0.0),
+                getattr(ui_defaults, "OPTIMIZATION_MPC_LF_SEARCH_MAX", 1e4),
+            ))
         if "mpc_ld" in out:
-            out["mpc_ld"] = float(np.clip(float(out.get("mpc_ld", ui_defaults.DEFAULT_MPC_LD)), ui_defaults.MPC_LD_MIN, ui_defaults.MPC_LD_MAX))
+            out["mpc_ld"] = float(np.clip(
+                float(out.get("mpc_ld", ui_defaults.DEFAULT_MPC_LD)),
+                getattr(ui_defaults, "OPTIMIZATION_MPC_LD_SEARCH_MIN", 0.0),
+                getattr(ui_defaults, "OPTIMIZATION_MPC_LD_SEARCH_MAX", 1e3),
+            ))
         if "mpc_horizon" in out:
-            out["mpc_horizon"] = int(np.clip(int(out.get("mpc_horizon", ui_defaults.DEFAULT_MPC_HORIZON)), ui_defaults.MPC_HORIZON_MIN, ui_defaults.MPC_HORIZON_MAX))
+            out["mpc_horizon"] = int(np.clip(
+                int(out.get("mpc_horizon", ui_defaults.DEFAULT_MPC_HORIZON)),
+                int(getattr(ui_defaults, "OPTIMIZATION_MPC_HORIZON_SEARCH_MIN", 1)),
+                int(getattr(ui_defaults, "OPTIMIZATION_MPC_HORIZON_SEARCH_MAX", 2000)),
+            ))
         if "controller_sampling_rate_hz" in out:
-            out["controller_sampling_rate_hz"] = float(np.clip(float(out.get("controller_sampling_rate_hz", ui_defaults.DEFAULT_CONTROLLER_SAMPLING_RATE_HZ)), ui_defaults.CONTROLLER_SAMPLING_RATE_MIN_HZ, ui_defaults.CONTROLLER_SAMPLING_RATE_MAX_HZ))
+            out["controller_sampling_rate_hz"] = float(np.clip(
+                float(out.get("controller_sampling_rate_hz", ui_defaults.DEFAULT_CONTROLLER_SAMPLING_RATE_HZ)),
+                getattr(ui_defaults, "OPTIMIZATION_CTRL_RATE_SEARCH_MIN_HZ", 0.1),
+                getattr(ui_defaults, "OPTIMIZATION_CTRL_RATE_SEARCH_MAX_HZ", 5000.0),
+            ))
         if "controller_input_filter_alpha" in out:
-            out["controller_input_filter_alpha"] = float(np.clip(float(out.get("controller_input_filter_alpha", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ALPHA)), ui_defaults.CONTROLLER_INPUT_FILTER_ALPHA_MIN, ui_defaults.CONTROLLER_INPUT_FILTER_ALPHA_MAX))
+            out["controller_input_filter_alpha"] = float(np.clip(
+                float(out.get("controller_input_filter_alpha", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ALPHA)),
+                getattr(ui_defaults, "OPTIMIZATION_INPUT_ALPHA_SEARCH_MIN", 0.0),
+                getattr(ui_defaults, "OPTIMIZATION_INPUT_ALPHA_SEARCH_MAX", 1.0),
+            ))
         if "tip_material_profile" in out:
             out["tip_material_profile"] = sensor_defaults.canonical_tip_material_profile(
                 out.get("tip_material_profile", sensor_defaults.DEFAULT_TIP_MATERIAL_PROFILE)
@@ -1448,12 +1546,6 @@ class UIOptimizationMixin:
             sensor_groups = [[tip] for tip in selected_tips] if selected_tips else [[]]
 
         families = self._selected_sensor_families(getattr(self, "optimization_sensor_families_text", ""))
-        fixed_family = str(getattr(self, "optimization_fixed_sensor_family", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FIXED_SENSOR_FAMILY", "auto")) or "auto")
-        if fixed_family.lower() != "auto":
-            if fixed_family.lower() == "ideal":
-                families = ["ideal"]
-            else:
-                families = [str(fixed_family).upper()]
         scenarios = self._selected_scenario_ids(getattr(self, "optimization_scenarios_text", ""))
 
         young_range = self._clip_range(
@@ -1490,16 +1582,66 @@ class UIOptimizationMixin:
             "enabled": bool(getattr(self, "optimization_coevolve_controller", ui_defaults.DEFAULT_OPTIMIZATION_COEVOLVE_CONTROLLER)),
             "opt_genes": selected_controller_genes,
             "types": self._selected_controller_types(getattr(self, "optimization_controller_types_text", ui_defaults.DEFAULT_OPTIMIZATION_CONTROLLER_TYPES)),
-            "pid_kp": self._clip_range(getattr(self, "optimization_pid_kp_min", ui_defaults.DEFAULT_PID_KP_MIN), getattr(self, "optimization_pid_kp_max", ui_defaults.DEFAULT_PID_KP_MAX), ui_defaults.DEFAULT_PID_KP_MIN, ui_defaults.DEFAULT_PID_KP_MAX),
-            "pid_ki": self._clip_range(getattr(self, "optimization_pid_ki_min", ui_defaults.DEFAULT_PID_KI_MIN), getattr(self, "optimization_pid_ki_max", ui_defaults.DEFAULT_PID_KI_MAX), ui_defaults.DEFAULT_PID_KI_MIN, ui_defaults.DEFAULT_PID_KI_MAX),
-            "pid_kd": self._clip_range(getattr(self, "optimization_pid_kd_min", ui_defaults.DEFAULT_PID_KD_MIN), getattr(self, "optimization_pid_kd_max", ui_defaults.DEFAULT_PID_KD_MAX), ui_defaults.DEFAULT_PID_KD_MIN, ui_defaults.DEFAULT_PID_KD_MAX),
-            "mpc_q": self._clip_range(getattr(self, "optimization_mpc_q_min", ui_defaults.MPC_Q_MIN), getattr(self, "optimization_mpc_q_max", ui_defaults.MPC_Q_MAX), ui_defaults.MPC_Q_MIN, ui_defaults.MPC_Q_MAX),
-            "mpc_r": self._clip_range(getattr(self, "optimization_mpc_r_min", ui_defaults.MPC_R_MIN), getattr(self, "optimization_mpc_r_max", ui_defaults.MPC_R_MAX), ui_defaults.MPC_R_MIN, ui_defaults.MPC_R_MAX),
-            "mpc_lf": self._clip_range(getattr(self, "optimization_mpc_lf_min", ui_defaults.MPC_LF_MIN), getattr(self, "optimization_mpc_lf_max", ui_defaults.MPC_LF_MAX), ui_defaults.MPC_LF_MIN, ui_defaults.MPC_LF_MAX),
-            "mpc_ld": self._clip_range(getattr(self, "optimization_mpc_ld_min", ui_defaults.MPC_LD_MIN), getattr(self, "optimization_mpc_ld_max", ui_defaults.MPC_LD_MAX), ui_defaults.MPC_LD_MIN, ui_defaults.MPC_LD_MAX),
-            "mpc_horizon": self._clip_range(getattr(self, "optimization_mpc_horizon_min", ui_defaults.MPC_HORIZON_MIN), getattr(self, "optimization_mpc_horizon_max", ui_defaults.MPC_HORIZON_MAX), ui_defaults.MPC_HORIZON_MIN, ui_defaults.MPC_HORIZON_MAX),
-            "controller_sampling_rate_hz": self._clip_range(getattr(self, "optimization_ctrl_rate_min_hz", ui_defaults.CONTROLLER_SAMPLING_RATE_MIN_HZ), getattr(self, "optimization_ctrl_rate_max_hz", ui_defaults.CONTROLLER_SAMPLING_RATE_MAX_HZ), ui_defaults.CONTROLLER_SAMPLING_RATE_MIN_HZ, ui_defaults.CONTROLLER_SAMPLING_RATE_MAX_HZ),
-            "controller_input_filter_alpha": self._clip_range(getattr(self, "optimization_input_alpha_min", ui_defaults.CONTROLLER_INPUT_FILTER_ALPHA_MIN), getattr(self, "optimization_input_alpha_max", ui_defaults.CONTROLLER_INPUT_FILTER_ALPHA_MAX), ui_defaults.CONTROLLER_INPUT_FILTER_ALPHA_MIN, ui_defaults.CONTROLLER_INPUT_FILTER_ALPHA_MAX),
+            "pid_kp": self._clip_range(
+                getattr(self, "optimization_pid_kp_min", ui_defaults.DEFAULT_OPTIMIZATION_PID_KP_MIN),
+                getattr(self, "optimization_pid_kp_max", ui_defaults.DEFAULT_OPTIMIZATION_PID_KP_MAX),
+                getattr(ui_defaults, "OPTIMIZATION_PID_KP_SEARCH_MIN", 0.0),
+                getattr(ui_defaults, "OPTIMIZATION_PID_KP_SEARCH_MAX", 1e6),
+            ),
+            "pid_ki": self._clip_range(
+                getattr(self, "optimization_pid_ki_min", ui_defaults.DEFAULT_OPTIMIZATION_PID_KI_MIN),
+                getattr(self, "optimization_pid_ki_max", ui_defaults.DEFAULT_OPTIMIZATION_PID_KI_MAX),
+                getattr(ui_defaults, "OPTIMIZATION_PID_KI_SEARCH_MIN", 0.0),
+                getattr(ui_defaults, "OPTIMIZATION_PID_KI_SEARCH_MAX", 1e6),
+            ),
+            "pid_kd": self._clip_range(
+                getattr(self, "optimization_pid_kd_min", ui_defaults.DEFAULT_OPTIMIZATION_PID_KD_MIN),
+                getattr(self, "optimization_pid_kd_max", ui_defaults.DEFAULT_OPTIMIZATION_PID_KD_MAX),
+                getattr(ui_defaults, "OPTIMIZATION_PID_KD_SEARCH_MIN", 0.0),
+                getattr(ui_defaults, "OPTIMIZATION_PID_KD_SEARCH_MAX", 1e6),
+            ),
+            "mpc_q": self._clip_range(
+                getattr(self, "optimization_mpc_q_min", ui_defaults.DEFAULT_OPTIMIZATION_MPC_Q_MIN),
+                getattr(self, "optimization_mpc_q_max", ui_defaults.DEFAULT_OPTIMIZATION_MPC_Q_MAX),
+                getattr(ui_defaults, "OPTIMIZATION_MPC_Q_SEARCH_MIN", 1e-8),
+                getattr(ui_defaults, "OPTIMIZATION_MPC_Q_SEARCH_MAX", 1e9),
+            ),
+            "mpc_r": self._clip_range(
+                getattr(self, "optimization_mpc_r_min", ui_defaults.DEFAULT_OPTIMIZATION_MPC_R_MIN),
+                getattr(self, "optimization_mpc_r_max", ui_defaults.DEFAULT_OPTIMIZATION_MPC_R_MAX),
+                getattr(ui_defaults, "OPTIMIZATION_MPC_R_SEARCH_MIN", 1e-8),
+                getattr(ui_defaults, "OPTIMIZATION_MPC_R_SEARCH_MAX", 1e9),
+            ),
+            "mpc_lf": self._clip_range(
+                getattr(self, "optimization_mpc_lf_min", ui_defaults.DEFAULT_OPTIMIZATION_MPC_LF_MIN),
+                getattr(self, "optimization_mpc_lf_max", ui_defaults.DEFAULT_OPTIMIZATION_MPC_LF_MAX),
+                getattr(ui_defaults, "OPTIMIZATION_MPC_LF_SEARCH_MIN", 0.0),
+                getattr(ui_defaults, "OPTIMIZATION_MPC_LF_SEARCH_MAX", 1e4),
+            ),
+            "mpc_ld": self._clip_range(
+                getattr(self, "optimization_mpc_ld_min", ui_defaults.DEFAULT_OPTIMIZATION_MPC_LD_MIN),
+                getattr(self, "optimization_mpc_ld_max", ui_defaults.DEFAULT_OPTIMIZATION_MPC_LD_MAX),
+                getattr(ui_defaults, "OPTIMIZATION_MPC_LD_SEARCH_MIN", 0.0),
+                getattr(ui_defaults, "OPTIMIZATION_MPC_LD_SEARCH_MAX", 1e3),
+            ),
+            "mpc_horizon": self._clip_range(
+                getattr(self, "optimization_mpc_horizon_min", ui_defaults.DEFAULT_OPTIMIZATION_MPC_HORIZON_MIN),
+                getattr(self, "optimization_mpc_horizon_max", ui_defaults.DEFAULT_OPTIMIZATION_MPC_HORIZON_MAX),
+                float(getattr(ui_defaults, "OPTIMIZATION_MPC_HORIZON_SEARCH_MIN", 1)),
+                float(getattr(ui_defaults, "OPTIMIZATION_MPC_HORIZON_SEARCH_MAX", 2000)),
+            ),
+            "controller_sampling_rate_hz": self._clip_range(
+                getattr(self, "optimization_ctrl_rate_min_hz", ui_defaults.DEFAULT_OPTIMIZATION_CTRL_RATE_MIN_HZ),
+                getattr(self, "optimization_ctrl_rate_max_hz", ui_defaults.DEFAULT_OPTIMIZATION_CTRL_RATE_MAX_HZ),
+                getattr(ui_defaults, "OPTIMIZATION_CTRL_RATE_SEARCH_MIN_HZ", 0.1),
+                getattr(ui_defaults, "OPTIMIZATION_CTRL_RATE_SEARCH_MAX_HZ", 5000.0),
+            ),
+            "controller_input_filter_alpha": self._clip_range(
+                getattr(self, "optimization_input_alpha_min", ui_defaults.DEFAULT_OPTIMIZATION_INPUT_ALPHA_MIN),
+                getattr(self, "optimization_input_alpha_max", ui_defaults.DEFAULT_OPTIMIZATION_INPUT_ALPHA_MAX),
+                getattr(ui_defaults, "OPTIMIZATION_INPUT_ALPHA_SEARCH_MIN", 0.0),
+                getattr(ui_defaults, "OPTIMIZATION_INPUT_ALPHA_SEARCH_MAX", 1.0),
+            ),
             "fixed": self._load_optimization_fixed_defaults(),
             "fixed_manual": {
                 "controller_type": str(baseline.get("controller_type", ui_defaults.DEFAULT_CONTROLLER_TYPE)),
@@ -1668,7 +1810,6 @@ class UIOptimizationMixin:
                     "sensor_groups": sensor_groups,
                     "selected_tips": list(selected_tips),
                     "link_selected_tips": bool(link_selected_tips),
-                    "fixed_sensor_family": str(fixed_family),
                     "families": families,
                     "scenarios": scenarios,
                     "population_size": pop_size,
@@ -1844,7 +1985,6 @@ class UIOptimizationMixin:
     def _reset_optimization_profile_defaults(self, sender=None, app_data=None, user_data=None):
         self.optimization_sensor_groups_text = ""
         self.optimization_link_selected_tips = bool(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_LINK_SELECTED_TIPS", True))
-        self.optimization_fixed_sensor_family = str(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FIXED_SENSOR_FAMILY", "auto"))
         self.optimization_sensor_families_text = "ideal, N1"
         self.optimization_scenarios_text = ""
         self.optimization_pop_size = int(ui_defaults.DEFAULT_OPTIMIZATION_POPULATION_SIZE)
@@ -1919,7 +2059,6 @@ class UIOptimizationMixin:
         payload = {
             "optimization_sensor_groups_text": str(getattr(self, "optimization_sensor_groups_text", "") or ""),
             "optimization_link_selected_tips": bool(getattr(self, "optimization_link_selected_tips", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_LINK_SELECTED_TIPS", True))),
-            "optimization_fixed_sensor_family": str(getattr(self, "optimization_fixed_sensor_family", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FIXED_SENSOR_FAMILY", "auto")) or "auto"),
             "optimization_sensor_families_text": str(getattr(self, "optimization_sensor_families_text", "") or ""),
             "optimization_scenarios_text": str(getattr(self, "optimization_scenarios_text", "") or ""),
             "optimization_pop_size": int(getattr(self, "optimization_pop_size", ui_defaults.DEFAULT_OPTIMIZATION_POPULATION_SIZE)),

@@ -283,6 +283,12 @@ class UILayoutMixin:
                                     dpg.add_button(label="Reset Gravity", callback=self._reset_gravity_scale, width=compact_action_btn_w)
                                     dpg.add_separator()
                                     dpg.add_text("Noise Injection", color=(180, 180, 180, 255))
+                                    dpg.add_checkbox(
+                                        label="Master Noise Toggle",
+                                        default_value=bool(getattr(self.state, "sensor_noise_master_enabled", getattr(ui_defaults, "DEFAULT_SENSOR_NOISE_MASTER_ENABLED", False))),
+                                        callback=self._set_all_sensor_noise_components_enabled,
+                                        tag="ui_noise_all_enabled",
+                                    )
                                     with dpg.tree_node(label="Sensor Noise Components", default_open=False, tag="ui_sensor_noise_components_rollup"):
                                         dpg.add_text("Enable and stack multiple noise effects for more realistic signals.", color=(160, 160, 160, 255), wrap=compact_slider_w)
 
@@ -675,15 +681,6 @@ class UILayoutMixin:
                                         user_data="optimization_link_selected_tips",
                                         tag="ui_opt_link_selected_tips",
                                     )
-                                    dpg.add_combo(
-                                        ["auto"] + [str(v) for v in self._sensor_family_items()],
-                                        default_value=str(getattr(self, "optimization_fixed_sensor_family", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FIXED_SENSOR_FAMILY", "auto")) or "auto"),
-                                        label="Fixed Sensor Family (All Runs)",
-                                        callback=self._set_optimization_param,
-                                        user_data="optimization_fixed_sensor_family",
-                                        width=compact_combo_w,
-                                        tag="ui_opt_fixed_sensor_family",
-                                    )
 
                                     selected_families = set(self._selected_sensor_families(getattr(self, "optimization_sensor_families_text", "")))
                                     self.optimization_sensor_family_checkbox_tags = {}
@@ -1041,7 +1038,7 @@ class UILayoutMixin:
                                             tag="ui_opt_cma_cov_reg",
                                         )
                                         dpg.add_slider_float(
-                                            label="Category Mutation Prob",
+                                            label="Cat. Mutation Prob",
                                             default_value=float(getattr(self, "optimization_cma_category_mutation_prob", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_CMA_CATEGORY_MUTATION_PROB", 0.20))),
                                             min_value=float(getattr(ui_defaults, "OPTIMIZATION_CMA_CATEGORY_MUTATION_PROB_MIN", 0.0)),
                                             max_value=float(getattr(ui_defaults, "OPTIMIZATION_CMA_CATEGORY_MUTATION_PROB_MAX", 1.0)),

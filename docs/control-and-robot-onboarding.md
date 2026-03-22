@@ -1,116 +1,106 @@
 # Control and Robot Onboarding
 
-This guide connects configuration, controller behavior, and XML onboarding in one place.
+This guide covers controller tuning, profile inference, and XML onboarding.
 
-**Navigation:** [Home](../README.md) · [Getting Started](./getting-started.md) · [Architecture](./simulator-architecture.md) · [Control + Onboarding](./control-and-robot-onboarding.md) · [Sensor Modeling](./sensor-modeling.md) · [Control Modeling](./control-modeling.md) · [Collaboration](./collaboration-playbook.md) · [Paper Summary](./paper-summary-hardman-2025.md)
+**Navigation:** [Home](../README.md) · [Getting Started](./getting-started.md) · [Architecture](./simulator-architecture.md) · [Control Modeling](./control-modeling.md) · [Optimization + Validation](./optimization-and-validation.md)
 
-## Configuration sources
+## Configuration and Persistence Surfaces
 
-Main files/state buckets:
+Primary persistence locations:
 
 - controller profiles: `src/robot_grasp/robotics/control/control_profiles/*.json`
 - setup recipes: `src/robot_grasp/robotics/control/control_profiles/setup_recipes/*.json`
-- persisted last-used files:
-  - `.last_profile.json`
-  - `.last_xml.json`
-  - `.last_setup_recipe.json`
+- runtime pointers and UI preferences: JSON files managed by `SharedState`
 
-Scenario defaults and aliases come from the scenario registry.
+Last-used pointers are persisted for profile, XML, and setup recipe. Plot, sensor, and optimization preferences are also persisted.
 
-## What shared state persists
+Whenever serialized semantics change, keep schema versions explicit in `SharedState` constants.
 
-`SharedState` persists:
-
-- selected controller path and targets
-- PID/MPC parameter groups
-- runtime output/rate limits
-- topology distribution fields
-- XML actuator control values
-- sensor-model overrides
-- plot/layout settings
-
-Keep `schema_version` explicit whenever persistence semantics change.
-
-## Control stack at runtime
+## Runtime Control Stack
 
 ```text
-Intent policy -> Controller (PID/MPC) -> Topology mapping -> Runtime clamp -> MuJoCo ctrl
+Force intent policy -> PID/MPC -> topology mapping -> runtime clamp -> MuJoCo ctrl
 ```
 
-Responsibilities:
+Key roles:
 
-- intent policy: pre-contact/contact/release shaping
-- controller: scalar command generation
-- topology inference: actuator distribution
-- runtime clamp: safety limits before final control write
+- force intent policy: phase-aware shaping (pre-contact, track, release)
+- PID/MPC: scalar command generation
+- topology mapping: scalar -> multi-actuator distribution
+- clamp/rate gates: final safety limits before actuator write
 
-Key parameters:
+Most-used parameters:
 
-- path selection: `controller_type`, `control_mode`, `force_command_mode`
-- PID: `pid_kp`, `pid_ki`, `pid_kd`
-- MPC: `mpc_horizon`, `mpc_q`, `mpc_r`, `mpc_lf`, `mpc_ld`
-- shared limits: `out_limit`, `max_vel`
+- controller selection: `controller_type`, `control_mode`, `force_command_mode`
+- PID gains: `pid_kp`, `pid_ki`, `pid_kd`
+- MPC tuning: `mpc_q`, `mpc_r`, `mpc_lf`, `mpc_ld`, `mpc_horizon`
+- generic limits: `out_limit`, `max_vel`
 - topology: `topology_prox_weight`, `topology_dist_weight`, `topology_balance_gain`, `topology_cross_coupling`
 
-## Practical tuning order
+## Recommended Tuning Sequence
 
-1. Pick scenario + XML profile.
-2. Validate sign/topology inference in debug outputs.
-3. Tune `out_limit` and `max_vel` first.
+1. Choose XML and scenario.
+2. Validate inferred profile/sign/topology in debug output.
+3. Set safe output/rate limits first.
 4. Tune PID or MPC gains/weights second.
-5. Validate on scripted scenarios and persisted recipes.
+5. Validate across at least `manual_hold`, `squeeze_hold`, and `grip_pulses`.
+6. Save profile + setup recipe and confirm reload behavior.
 
-## New robot onboarding
+## Robot/XML Onboarding Procedure
 
-Step A: XML naming that helps inference
+### A. Improve naming for inference
+
+Use explicit actuator/sensor tokens where possible:
 
 - side: `left`, `right`, `_l`, `_r`
 - gripper: `grip`, `finger`, `claw`
-- lift: `lift`
+- lift axis: `lift`
 - tactile: `touch`, `tactile`, `fingertip`, `pad`
-- torque: `torque`, `tendon`, `joint_torque`
+- torque/tendon: `torque`, `tendon`, `joint_torque`
 
-Step B: robot profile
+### B. Add or update robot profile
 
-- add/update profile metadata
-- add XML signature tokens
-- define default scenario/camera behavior
+- update profile metadata and XML signature hints
+- set default scenario and default camera behavior for that profile
 
-Step C: control plugin
+### C. Verify plugin mapping
 
-- define profile/token selectors
-- add actuator and sensor token hints
+- ensure control plugin resolves correctly
+- verify actuator discovery and control bounds extraction
 
-Step D: optional numeric overrides
+### D. Add numeric overrides only when needed
 
-Use `<custom><numeric .../></custom>` keys to force signs/topology when inference is ambiguous.
+Use XML custom numerics when heuristics are ambiguous:
 
-## XML-driven runtime controls
+- force sign overrides
+- sensor sign overrides
+- topology/binding hints
 
-Runtime actuator controls are inferred directly from XML actuator definitions:
+## XML-Driven Controls
 
-- names from actuator identifiers
-- limits from actuator control ranges
-- include-aware XML parsing for full trees
+At runtime, controllable actuator fields are inferred from XML definitions and their `ctrlrange`. Position mode uses these inferred controls directly.
 
-Position mode uses inferred actuator controls directly.
+Include-aware parsing is used so nested XML assets resolve consistently.
 
-## Verification checklist
+## Verification Checklist
 
-1. Load XML in UI and inspect compatibility/debug fields.
-2. Validate actuator directions in both force and position modes.
-3. Validate tactile/torque channels in plots.
-4. Save and reload setup recipe.
-5. Run tests:
+1. Load XML and inspect compatibility metadata.
+2. Validate force direction in Force and Position modes.
+3. Validate tactile and torque channel behavior.
+4. Save and reload profile + recipe.
+5. Run onboarding regression tests:
 
 ```bash
-python -m pytest src/tests/test_shared_state_controller_io.py src/tests/test_robot_profile_defaults.py -q
-python -m pytest src/tests -q
+python -m pytest \
+  src/tests/test_robot_profile_defaults.py \
+  src/tests/test_robot_control_plugins.py \
+  src/tests/test_physics_thread_gripper_mapping.py \
+  src/tests/test_pinch_task_xml_paths.py -q
 ```
 
-## Common failure patterns
+## Common Failure Patterns
 
-- ambiguous XML naming causing generic fallback mappings
-- persistence mismatch after schema updates
-- include/path edge cases in XML loading
-- missing sensor artifacts/data for modeled runs
+- weak XML naming causes fallback profile selection
+- stale persistence payload after schema updates
+- include/path mismatch for moved XML assets
+- missing surrogate artifact for A2 modeled channels

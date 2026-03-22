@@ -1,101 +1,107 @@
 # Simulator Architecture
 
-This is the practical mental model for how OPT behaves at runtime.
+This document is the runtime contract for OPT.
 
-**Navigation:** [Home](../README.md) · [Getting Started](./getting-started.md) · [Architecture](./simulator-architecture.md) · [Control + Onboarding](./control-and-robot-onboarding.md) · [Sensor Modeling](./sensor-modeling.md) · [Control Modeling](./control-modeling.md) · [Collaboration](./collaboration-playbook.md) · [Paper Summary](./paper-summary-hardman-2025.md)
+**Navigation:** [Home](../README.md) · [Getting Started](./getting-started.md) · [Control + Onboarding](./control-and-robot-onboarding.md) · [Sensor Modeling](./sensor-modeling.md) · [Control Modeling](./control-modeling.md) · [Optimization + Validation](./optimization-and-validation.md)
 
-## Runtime model
+## Runtime Topology
 
-Two loops cooperate:
+Two long-lived loops communicate through one shared state object:
 
-1. UI loop (`UIManager`) for controls, display, and user intent.
+1. UI loop (`UIManager`) for interaction, tuning, and persistence actions.
 2. Physics loop (`PhysicsThread`) for MuJoCo stepping, control, and telemetry.
 
-They communicate only through thread-safe shared state.
-
 ```text
-User Inputs -> UIManager -> SharedState -> PhysicsThread -> MuJoCo Env
-                                  ^                           |
-                                  |                           v
-                          Plot/Render Data <- Telemetry Publish
+UI widgets -> UIManager -> SharedState -> PhysicsThread -> MuJoCo env
+                                              ^               |
+                                              |               v
+                           plot/render buffers <- telemetry publish
 ```
 
-## Boot flow (`run/testing_ui/run_ui.py`)
+Direct UI->physics bypasses are intentionally avoided.
 
-1. Discover XML assets and restore persisted state.
-2. Build shared defaults and inferred bounds.
-3. Start physics thread.
-4. Start dashboard manager.
+## Boot Sequence
 
-## Thread contract
+Entry: `run/testing_ui/run_ui.py` -> `run_interactive_ui()`
 
-UI writes:
+1. Instantiate `SharedState`.
+2. Restore last used profile/XML when present.
+3. Apply persisted plot/sensor/optimization preferences.
+4. Resolve XML list and lift target bounds.
+5. Start `PhysicsThread`.
+6. Build and run `UIManager`.
 
-- scenario + XML selection: `xml_file`, `scenario_id`, `reset_flag`, `mode`
-- control path selection: `controller_type`, `control_mode`, `force_command_mode`
-- targets: `target_force`, `position_target`, `lift_target`
-- tuning knobs: PID/MPC params, output/rate limits, topology weights, XML controls
+## Shared State Contract
 
-Physics writes:
+`SharedState` is the only mutable cross-thread configuration surface.
 
-- frame data and render-ready flags
-- force/tactile/torque plot channels
-- sensor metadata and debug diagnostics
+UI-side write domains:
 
-## Code map
+- execution and scene: `mode`, `xml_file`, `scenario_id`, `reset_flag`
+- control selection: `controller_type`, `control_mode`, `force_command_mode`
+- targets and gains: force/position/lift targets, PID/MPC parameters
+- mapping limits: topology weights, output/velocity limits, XML control values
+- sensor configuration: family overrides, sign mode, sync toggles
+- optimization settings: algorithm, generations, populations, objective weights
+
+Physics-side write domains:
+
+- frame buffer + frame-ready flags
+- force/tactile/torque/diagnostic histories
+- runtime debug metadata (profile compatibility, plugin info, control state)
+- optimization progress summaries and best-candidate history
+
+Persistence managed by `SharedState`:
+
+- controller profiles
+- setup recipes
+- plot preferences
+- sensor preferences
+- optimization preferences/results
+- last-used XML/profile/recipe pointers
+
+## Module Map
 
 ```text
 src/robot_grasp/
-├── config/
-│   ├── paths.py
-│   ├── scenarios/
-│   │   ├── catalog.py
-│   │   ├── models.py
-│   │   └── runtime.py
-│   └── xml/
-│       ├── parser.py
-│       ├── builder.py
-│       ├── controls.py
-│       └── tip_injection.py
-├── robotics/
-│   ├── control/
-│   │   ├── pid.py
-│   │   ├── mpc.py
-│   │   ├── force_intent.py
-│   │   └── inference/
-│   ├── sensing/
-│   │   ├── models.py
-│   │   ├── factory.py
-│   │   ├── presets.py
-│   │   ├── utils.py
-│   │   └── tip_xml_library.py
-│   └── robots/
-│       ├── profiles.py
-│       └── control_plugins.py
-├── simulator/
-│   └── pinch_task.py
-└── ui/
-    ├── runtime/shared/state.py
-    ├── runtime/physics/thread.py
-    └── dashboard/manager.py
-
-run/
-├── architecture/analyze_codebase_graph.py
-├── testing_ui/run_ui.py
-└── model_validation/*.py
+    config/
+        scenarios/     scenario registry + runtime binding helpers
+        xml/           parser/builder/control extraction/tip injection
+    robotics/
+        control/       PID, MPC, intent policy, inference helpers, defaults
+        sensing/       sensor families, presets, defaults, tip XML templates
+        robots/        profile detection + control plugin registry
+    simulator/
+        pinch_task.py  MuJoCo task wrapper with sensor integration
+    optimization/
+        headless_runner.py  UI-compatible optimization flow without renderer
+    ui/
+        dashboard/     DearPyGui manager + mixin composition
+        runtime/
+            app.py       runtime assembly
+            physics/     worker thread + mixins
+            shared/      state + defaults
 ```
 
-## Architectural guardrails
+## Current Architectural Guardrails
 
-1. Keep executable orchestration in `run/*`.
-2. Keep domain logic in `src/robot_grasp/*`.
-3. Do not bypass shared state for UI/physics communication.
-4. Keep scenario and robot-profile matching deterministic.
-5. Keep XML include/path behavior consistent for both file and string loading modes.
+1. Keep orchestration scripts in `run/`, reusable logic in `src/robot_grasp/`.
+2. Keep scenario IDs deterministic and alias-resolution explicit.
+3. Keep XML behavior consistent between path-based and string-based loading.
+4. Keep controller refresh lifecycle explicit on tuning/horizon changes.
+5. Keep UI/physics interactions lock-safe through `SharedState`.
 
-## Where to edit
+## Where to Extend
 
-- New scenario: `src/robot_grasp/config/scenarios/catalog.py` and `src/robot_grasp/config/scenarios/runtime.py`
-- New robot family: `src/robot_grasp/robotics/robots/profiles.py` and plugin mappings
-- New sensor family: `src/robot_grasp/robotics/sensing/*` plus tip XML templates/injection
-- Persistence schema changes: `src/robot_grasp/ui/runtime/shared/state.py`
+- New scenario: `src/robot_grasp/config/scenarios/catalog.py`
+- New robot profile or binding hints: `src/robot_grasp/robotics/robots/profiles.py`
+- New sensor family: `src/robot_grasp/robotics/sensing/models.py`, `presets.py`, `defaults.py`, `tip_xml_library.py`
+- New dashboard control: `src/robot_grasp/ui/dashboard/mixins/controls.py`
+- New persisted runtime field: `src/robot_grasp/ui/runtime/shared/state.py`
+
+## Regression Tests Protecting This Contract
+
+- `src/tests/test_shared_state_controller_io.py`
+- `src/tests/test_physics_thread_gripper_mapping.py`
+- `src/tests/test_pinch_task_xml_paths.py`
+- `src/tests/test_xml_builder.py`

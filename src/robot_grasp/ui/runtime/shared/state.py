@@ -50,6 +50,7 @@ class SharedState:
         self.gravity_scale = ui_defaults.DEFAULT_GRAVITY_SCALE
         self.sensor_noise_type = ui_defaults.DEFAULT_SENSOR_NOISE_TYPE
         self.sensor_noise_scale = ui_defaults.DEFAULT_SENSOR_NOISE_SCALE
+        self.sensor_noise_master_enabled = bool(getattr(ui_defaults, "DEFAULT_SENSOR_NOISE_MASTER_ENABLED", False))
         self.sensor_noise_white_enabled = bool(ui_defaults.SENSOR_NOISE_COMPONENT_DEFAULT_ENABLED.get("white", False))
         self.sensor_noise_pink_enabled = bool(ui_defaults.SENSOR_NOISE_COMPONENT_DEFAULT_ENABLED.get("pink", False))
         self.sensor_noise_quantization_enabled = bool(ui_defaults.SENSOR_NOISE_COMPONENT_DEFAULT_ENABLED.get("quantization", False))
@@ -526,6 +527,15 @@ class SharedState:
                 if self.sensor_noise_type in set(ui_defaults.SENSOR_NOISE_COMPONENT_KEYS) and self.sensor_noise_scale > 0.0:
                     setattr(self, f"sensor_noise_{self.sensor_noise_type}_enabled", True)
                     setattr(self, f"sensor_noise_{self.sensor_noise_type}_scale", float(self.sensor_noise_scale))
+
+            raw_noise_master = data.get("sensor_noise_master_enabled", None)
+            if raw_noise_master is None:
+                self.sensor_noise_master_enabled = any(
+                    bool(getattr(self, f"sensor_noise_{key}_enabled", False))
+                    for key in ui_defaults.SENSOR_NOISE_COMPONENT_KEYS
+                )
+            else:
+                self.sensor_noise_master_enabled = bool(raw_noise_master)
             raw_controller_type = str(data.get("controller_type", getattr(self, "controller_type", ui_defaults.DEFAULT_CONTROLLER_TYPE)) or ui_defaults.DEFAULT_CONTROLLER_TYPE)
             if raw_controller_type in ui_defaults.CONTROLLER_TYPES:
                 self.controller_type = raw_controller_type
@@ -590,6 +600,7 @@ class SharedState:
                 "sensor_sync_all_tips": bool(getattr(self, "sensor_sync_all_tips", ui_defaults.DEFAULT_SENSOR_SYNC_ALL_TIPS)),
                 "sensor_noise_type": str(getattr(self, "sensor_noise_type", ui_defaults.DEFAULT_SENSOR_NOISE_TYPE) or ui_defaults.DEFAULT_SENSOR_NOISE_TYPE),
                 "sensor_noise_scale": float(getattr(self, "sensor_noise_scale", ui_defaults.DEFAULT_SENSOR_NOISE_SCALE)),
+                "sensor_noise_master_enabled": bool(getattr(self, "sensor_noise_master_enabled", getattr(ui_defaults, "DEFAULT_SENSOR_NOISE_MASTER_ENABLED", False))),
                 "object_noise_scale": float(getattr(self, "object_noise_scale", ui_defaults.DEFAULT_OBJECT_NOISE_SCALE)),
                 "grasped_object_material_preset": str(
                     ui_defaults.canonical_object_material_preset(

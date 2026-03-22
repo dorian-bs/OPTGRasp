@@ -187,6 +187,24 @@ def build_sensor_processor(
                     sensor_defaults.DEFAULT_ANALYTICAL_FORCE_DEADZONE_N,
                 )
             ),
+            depth_force_consistency_ratio=float(
+                analytical_cfg.get(
+                    "depth_force_consistency_ratio",
+                    sensor_defaults.DEFAULT_ANALYTICAL_DEPTH_FORCE_CONSISTENCY_RATIO,
+                )
+            ),
+            depth_force_blend=float(
+                analytical_cfg.get(
+                    "depth_force_blend",
+                    sensor_defaults.DEFAULT_ANALYTICAL_DEPTH_FORCE_BLEND,
+                )
+            ),
+            depth_dynamics_tau_s=float(
+                analytical_cfg.get(
+                    "depth_dynamics_tau_s",
+                    sensor_defaults.DEFAULT_ANALYTICAL_DEPTH_DYNAMICS_TAU_S,
+                )
+            ),
         )
         normalized_cfg.setdefault("processor", "analytical")
         return processor, normalized_cfg, infer_default_sensor_context(requested_model)

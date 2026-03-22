@@ -179,6 +179,8 @@ class UIControlsMixin:
             self._sync_sensor_config_controls(xml_rel_path=xml_rel, reset_values=False)
         elif field in {"sensor_noise_type", "sensor_noise_scale", "object_noise_scale", "grasped_object_material_preset"} or field.startswith("sensor_noise_"):
             self.state.save_sensor_preferences()
+            if field.endswith("_enabled"):
+                self._sync_sensor_noise_master_toggle()
 
         if field in {"control_mode", "controller_type", "force_command_mode"}:
             self._sync_controller_ui_visibility()
@@ -204,6 +206,19 @@ class UIControlsMixin:
                     self.state.pid_controller_input_filter_alpha = float(getattr(self.state, "controller_input_filter_alpha", ui_defaults.DEFAULT_PID_CONTROLLER_INPUT_FILTER_ALPHA))
                     self.state.pid_controller_sampling_rate_hz = float(getattr(self.state, "controller_sampling_rate_hz", ui_defaults.DEFAULT_PID_CONTROLLER_SAMPLING_RATE_HZ))
             self.state.save_sensor_preferences()
+
+    def _sync_sensor_noise_master_toggle(self):
+        with self.state.lock:
+            master_enabled = bool(getattr(self.state, "sensor_noise_master_enabled", getattr(ui_defaults, "DEFAULT_SENSOR_NOISE_MASTER_ENABLED", False)))
+        self._set_ui_value_if_exists("ui_noise_all_enabled", master_enabled)
+
+    def _set_all_sensor_noise_components_enabled(self, sender=None, app_data=None, user_data=None):
+        enabled = bool(app_data)
+        with self.state.lock:
+            self.state.sensor_noise_master_enabled = bool(enabled)
+        self._set_ui_value_if_exists("ui_noise_all_enabled", enabled)
+
+        self.state.save_sensor_preferences()
 
     def _set_lift_slider(self, sender, app_data, user_data):
         lift_spec = self._find_lift_spec()
@@ -1414,6 +1429,7 @@ class UIControlsMixin:
                 "ui_gravity_scale": float(getattr(self.state, "gravity_scale", ui_defaults.DEFAULT_GRAVITY_SCALE)),
                 "ui_sensor_noise_type": str(getattr(self.state, "sensor_noise_type", ui_defaults.DEFAULT_SENSOR_NOISE_TYPE) or ui_defaults.DEFAULT_SENSOR_NOISE_TYPE),
                 "ui_sensor_noise_scale": float(getattr(self.state, "sensor_noise_scale", ui_defaults.DEFAULT_SENSOR_NOISE_SCALE)),
+                "ui_noise_all_enabled": bool(getattr(self.state, "sensor_noise_master_enabled", getattr(ui_defaults, "DEFAULT_SENSOR_NOISE_MASTER_ENABLED", False))),
                 "ui_noise_white_enabled": bool(getattr(self.state, "sensor_noise_white_enabled", False)),
                 "ui_noise_pink_enabled": bool(getattr(self.state, "sensor_noise_pink_enabled", False)),
                 "ui_noise_quantization_enabled": bool(getattr(self.state, "sensor_noise_quantization_enabled", False)),
@@ -1442,7 +1458,6 @@ class UIControlsMixin:
                 "ui_opt_elites": int(getattr(self, "optimization_elite_count", ui_defaults.DEFAULT_OPTIMIZATION_ELITE_COUNT)),
                 "ui_opt_mutation": float(getattr(self, "optimization_mutation_std_ratio", ui_defaults.DEFAULT_OPTIMIZATION_MUTATION_STD_RATIO)),
                 "ui_opt_link_selected_tips": bool(getattr(self, "optimization_link_selected_tips", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_LINK_SELECTED_TIPS", True))),
-                "ui_opt_fixed_sensor_family": str(getattr(self, "optimization_fixed_sensor_family", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FIXED_SENSOR_FAMILY", "auto")) or "auto"),
                 "ui_opt_young_min": float(getattr(self, "optimization_young_min", ui_defaults.OPT_YOUNG_MIN)),
                 "ui_opt_young_max": float(getattr(self, "optimization_young_max", ui_defaults.OPT_YOUNG_MAX)),
                 "ui_opt_damping_min": float(getattr(self, "optimization_damping_min", ui_defaults.OPT_DAMPING_MIN)),

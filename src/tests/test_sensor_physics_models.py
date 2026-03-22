@@ -53,6 +53,59 @@ class TestSensorPhysicsModels(unittest.TestCase):
         self.assertGreaterEqual(inferred_force, 0.0)
         self.assertEqual(sensor.signal_vector().shape, (1,))
 
+    def test_analytical_n1_caps_depth_when_context_implies_force_far_above_input(self):
+        sensor = AnalyticalPneumaticSensor(
+            stiffness_n_per_m=3000.0,
+            voltage_bias_v=0.0,
+            voltage_gain_v_per_m=3000.0,
+            voltage_quadratic_v_per_m2=0.0,
+            depth_force_consistency_ratio=1.05,
+            depth_force_blend=0.9,
+            depth_dynamics_tau_s=0.0,
+        )
+
+        # Force-consistent depth is 1.0 / 3000, but contact context reports 3x.
+        reading = float(sensor.read(1.0, context={"compression_depth_m": 0.001}))
+        inferred_force = float(sensor.infer_force(reading))
+
+        self.assertAlmostEqual(inferred_force, 1.005, places=6)
+
+    def test_analytical_n1_depth_consistency_guard_can_be_disabled(self):
+        sensor = AnalyticalPneumaticSensor(
+            stiffness_n_per_m=3000.0,
+            voltage_bias_v=0.0,
+            voltage_gain_v_per_m=3000.0,
+            voltage_quadratic_v_per_m2=0.0,
+            depth_force_consistency_ratio=0.0,
+            depth_force_blend=0.0,
+            depth_dynamics_tau_s=0.0,
+        )
+
+        reading = float(sensor.read(1.0, context={"compression_depth_m": 0.001}))
+        inferred_force = float(sensor.infer_force(reading))
+
+        self.assertAlmostEqual(inferred_force, 3.0, places=6)
+
+    def test_analytical_n1_depth_dynamics_introduce_realistic_rise_transient(self):
+        sensor = AnalyticalPneumaticSensor(
+            stiffness_n_per_m=3000.0,
+            voltage_bias_v=0.0,
+            voltage_gain_v_per_m=3000.0,
+            voltage_quadratic_v_per_m2=0.0,
+            depth_force_consistency_ratio=1.0,
+            depth_force_blend=1.0,
+            depth_dynamics_tau_s=0.02,
+        )
+
+        first = float(sensor.infer_force(sensor.read(1.0, dt=0.002, context={"compression_depth_m": 0.001})))
+        for _ in range(80):
+            sensor.read(1.0, dt=0.002, context={"compression_depth_m": 0.001})
+        settled = float(sensor.infer_force(sensor.signal_vector()[0]))
+
+        self.assertGreater(first, 0.0)
+        self.assertLess(first, 0.5)
+        self.assertAlmostEqual(settled, 1.0, places=2)
+
     def test_factory_rejects_legacy_variant_suffixes(self):
         with tempfile.TemporaryDirectory() as tmp_dir:
             with warnings.catch_warnings(record=True) as captured:

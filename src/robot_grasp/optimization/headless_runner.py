@@ -44,7 +44,6 @@ class HeadlessOptimizationSession(UIOptimizationMixin, UIControlsMixin):
         # Optimization fields expected by UIOptimizationMixin.
         self.optimization_sensor_groups_text = str(config.get("optimization_sensor_groups_text", "") or "")
         self.optimization_link_selected_tips = bool(config.get("optimization_link_selected_tips", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_LINK_SELECTED_TIPS", True)))
-        self.optimization_fixed_sensor_family = str(config.get("optimization_fixed_sensor_family", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FIXED_SENSOR_FAMILY", "auto")) or "auto")
         self.optimization_sensor_families_text = str(config.get("optimization_sensor_families_text", "ideal, N1") or "ideal, N1")
         self.optimization_scenarios_text = str(config.get("optimization_scenarios_text", "") or "")
         self.optimization_pop_size = int(config.get("optimization_pop_size", ui_defaults.DEFAULT_OPTIMIZATION_POPULATION_SIZE))

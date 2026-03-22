@@ -2,6 +2,7 @@ import threading
 import unittest
 
 from robot_grasp.ui.dashboard.mixins.controls import UIControlsMixin
+import robot_grasp.ui.runtime.shared.defaults as ui_defaults
 
 
 class _DummyState:
@@ -13,6 +14,9 @@ class _DummyState:
             "tactile_left_tip": {"model": "N1", "channel": 0, "tip_material_profile": "force_tracking"},
             "tactile_right_tip": {"model": "N1", "channel": 0, "tip_material_profile": "force_tracking"},
         }
+        self.sensor_noise_master_enabled = False
+        for key in ui_defaults.SENSOR_NOISE_COMPONENT_KEYS:
+            setattr(self, f"sensor_noise_{key}_enabled", False)
         self.save_sensor_preferences_calls = 0
 
     def save_sensor_preferences(self):
@@ -26,12 +30,16 @@ class _DummyControls(UIControlsMixin):
         self.sensor_row_tags = {}
         self.sync_calls = 0
         self.reset_calls = 0
+        self.ui_values = {}
 
     def _sync_sensor_config_controls(self, xml_rel_path=None, reset_values=False):
         self.sync_calls += 1
 
     def _request_full_env_reset(self, preserve_camera=True):
         self.reset_calls += 1
+
+    def _set_ui_value_if_exists(self, tag, value):
+        self.ui_values[str(tag)] = value
 
 
 class TestUISensorOverrideUpdates(unittest.TestCase):
@@ -151,6 +159,37 @@ class TestUISensorOverrideUpdates(unittest.TestCase):
         self.assertEqual(float(ui.state.sensor_model_overrides["tactile_right_tip"].get("young")), 42000.0)
         self.assertEqual(str(ui.state.sensor_model_overrides["tactile_left_tip"].get("tip_material_profile_mode")), "custom")
         self.assertEqual(str(ui.state.sensor_model_overrides["tactile_right_tip"].get("tip_material_profile_mode")), "custom")
+
+    def test_master_noise_toggle_updates_only_global_gate(self):
+        ui = _DummyControls(_DummyState())
+        with ui.state.lock:
+            ui.state.sensor_noise_white_enabled = True
+            ui.state.sensor_noise_pink_enabled = False
+
+        ui._set_all_sensor_noise_components_enabled(app_data=True)
+
+        self.assertTrue(bool(ui.state.sensor_noise_master_enabled))
+        self.assertTrue(bool(ui.ui_values.get("ui_noise_all_enabled", False)))
+        self.assertTrue(bool(ui.state.sensor_noise_white_enabled))
+        self.assertFalse(bool(ui.state.sensor_noise_pink_enabled))
+
+        ui._set_all_sensor_noise_components_enabled(app_data=False)
+
+        self.assertFalse(bool(ui.state.sensor_noise_master_enabled))
+        self.assertFalse(bool(ui.ui_values.get("ui_noise_all_enabled", True)))
+        self.assertTrue(bool(ui.state.sensor_noise_white_enabled))
+        self.assertFalse(bool(ui.state.sensor_noise_pink_enabled))
+        self.assertEqual(ui.state.save_sensor_preferences_calls, 2)
+
+    def test_individual_noise_toggle_does_not_enable_master_checkbox(self):
+        ui = _DummyControls(_DummyState())
+
+        with ui.state.lock:
+            ui.state.sensor_noise_master_enabled = False
+            ui.state.sensor_noise_white_enabled = False
+
+        ui._apply_var_side_effects("sensor_noise_white_enabled", True)
+        self.assertFalse(bool(ui.ui_values.get("ui_noise_all_enabled", True)))
 
 
 if __name__ == "__main__":

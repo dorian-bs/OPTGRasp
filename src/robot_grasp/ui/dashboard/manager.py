@@ -72,7 +72,6 @@ class UIManager(
         self.pin_previous_run_button_tag = "ui_btn_pin_previous_run"
         self.optimization_sensor_groups_text = ""
         self.optimization_link_selected_tips = bool(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_LINK_SELECTED_TIPS", True))
-        self.optimization_fixed_sensor_family = str(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FIXED_SENSOR_FAMILY", "auto"))
         self.optimization_sensor_families_text = "ideal, N1"
         self.optimization_scenarios_text = ""
         self.optimization_sensor_group_checkbox_tags = {}
@@ -158,7 +157,6 @@ class UIManager(
 
         str_attrs = [
             "optimization_sensor_groups_text",
-            "optimization_fixed_sensor_family",
             "optimization_sensor_families_text",
             "optimization_scenarios_text",
             "optimization_controller_genes_text",

@@ -3,6 +3,17 @@ import unittest
 import numpy as np
 
 from robot_grasp.ui.dashboard.mixins.optimization import UIOptimizationMixin
+import robot_grasp.ui.runtime.shared.defaults as ui_defaults
+
+
+class _DummyOptimizationBounds(UIOptimizationMixin):
+    def __init__(self):
+        self.optimization_mpc_q_min = float(ui_defaults.DEFAULT_OPTIMIZATION_MPC_Q_MIN)
+        self.optimization_mpc_q_max = float(ui_defaults.DEFAULT_OPTIMIZATION_MPC_Q_MAX)
+        self.save_calls = 0
+
+    def _save_optimization_preferences(self):
+        self.save_calls += 1
 
 
 class TestOptimizationScaleNormalization(unittest.TestCase):
@@ -48,6 +59,54 @@ class TestOptimizationScaleNormalization(unittest.TestCase):
         self.assertAlmostEqual(restored["damping"], candidate["damping"], places=6)
         self.assertAlmostEqual(restored["poisson"], candidate["poisson"], places=6)
         self.assertEqual(restored["mpc_horizon"], candidate["mpc_horizon"])
+
+    def test_large_optimizer_q_range_inputs_are_not_clamped_to_runtime_defaults(self):
+        ui = _DummyOptimizationBounds()
+        requested_q_max = float(ui_defaults.MPC_Q_MAX) * 50.0
+
+        ui._set_optimization_param(
+            sender=None,
+            app_data=requested_q_max,
+            user_data="optimization_mpc_q_max",
+        )
+
+        self.assertEqual(ui.optimization_mpc_q_max, requested_q_max)
+
+    def test_clip_candidate_preserves_large_q_within_optimizer_search_bounds(self):
+        requested_q = float(ui_defaults.MPC_Q_MAX) * 20.0
+
+        clipped = UIOptimizationMixin._clip_candidate({"mpc_q": requested_q})
+
+        self.assertEqual(float(clipped["mpc_q"]), float(requested_q))
+
+    def test_large_optimizer_pid_kp_input_is_not_clamped_to_runtime_defaults(self):
+        ui = _DummyOptimizationBounds()
+        requested_kp_max = float(ui_defaults.DEFAULT_PID_KP_MAX) * 10.0
+
+        ui._set_optimization_param(
+            sender=None,
+            app_data=requested_kp_max,
+            user_data="optimization_pid_kp_max",
+        )
+
+        self.assertEqual(float(ui.optimization_pid_kp_max), float(requested_kp_max))
+
+    def test_clip_candidate_preserves_large_controller_values_within_optimizer_search_bounds(self):
+        requested = {
+            "pid_kp": float(ui_defaults.DEFAULT_PID_KP_MAX) * 5.0,
+            "mpc_lf": float(ui_defaults.MPC_LF_MAX) * 8.0,
+            "mpc_ld": float(ui_defaults.MPC_LD_MAX) * 8.0,
+            "controller_sampling_rate_hz": float(ui_defaults.CONTROLLER_SAMPLING_RATE_MAX_HZ) * 10.0,
+            "mpc_horizon": int(ui_defaults.MPC_HORIZON_MAX * 4),
+        }
+
+        clipped = UIOptimizationMixin._clip_candidate(dict(requested))
+
+        self.assertEqual(float(clipped["pid_kp"]), float(requested["pid_kp"]))
+        self.assertEqual(float(clipped["mpc_lf"]), float(requested["mpc_lf"]))
+        self.assertEqual(float(clipped["mpc_ld"]), float(requested["mpc_ld"]))
+        self.assertEqual(float(clipped["controller_sampling_rate_hz"]), float(requested["controller_sampling_rate_hz"]))
+        self.assertEqual(int(clipped["mpc_horizon"]), int(requested["mpc_horizon"]))
 
 
 if __name__ == "__main__":

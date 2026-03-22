@@ -1,16 +1,14 @@
 # Getting Started
 
-If you just want OPT running quickly, this is the only file you need first.
+If you only read one doc before running OPT, read this one.
 
-**Navigation:** [Home](../README.md) · [Getting Started](./getting-started.md) · [Architecture](./simulator-architecture.md) · [Control + Onboarding](./control-and-robot-onboarding.md) · [Sensor Modeling](./sensor-modeling.md) · [Control Modeling](./control-modeling.md) · [Collaboration](./collaboration-playbook.md) · [Paper Summary](./paper-summary-hardman-2025.md)
+**Navigation:** [Home](../README.md) · [Architecture](./simulator-architecture.md) · [Control + Onboarding](./control-and-robot-onboarding.md) · [Sensor Modeling](./sensor-modeling.md) · [Control Modeling](./control-modeling.md) · [Optimization + Validation](./optimization-and-validation.md) · [Test Coverage Map](./test-coverage-map.md)
 
-## Quick setup
+## 1) Environment Setup
 
 From repository root:
 
 ```bash
-# from repository root (one-command setup)
-
 # Windows (PowerShell)
 powershell -ExecutionPolicy Bypass -File src/scripts/bootstrap.ps1
 
@@ -18,7 +16,7 @@ powershell -ExecutionPolicy Bypass -File src/scripts/bootstrap.ps1
 bash src/scripts/bootstrap.sh
 ```
 
-Manual setup (fallback):
+Manual fallback setup:
 
 ```bash
 python -m venv .venv
@@ -28,51 +26,90 @@ python -m venv .venv
 
 # macOS/Linux
 source .venv/bin/activate
-python -m pip install --upgrade pip
+
+python -m pip install --upgrade pip setuptools wheel
 python -m pip install -r requirements.txt
 ```
 
-Run UI:
+## 2) Run the Interactive UI
 
 ```bash
 python run/testing_ui/run_ui.py
 ```
 
-If OpenGL viewer behavior is unstable, prefer `mjpython` for interactive sessions.
+Startup behavior:
 
-## Most-used commands
+1. Loads last profile and last XML when available.
+2. Applies persisted plot and sensor preferences.
+3. Starts physics thread and dashboard manager.
+
+If OpenGL is unstable on your system, prefer `mjpython` for interactive viewer sessions.
+
+## 3) Core Commands
 
 ```bash
-# Main UI
-python run/testing_ui/run_ui.py
-
-# Sensor surrogate training / model validation
-python run/model_validation/train_a2_surrogate.py
-
-# Sanity checks (macOS/Linux)
+# Full sanity gate (compile + py_compile + pytest)
 bash src/scripts/check_sanity.sh
 
-# Sanity checks (Windows PowerShell)
+# Windows equivalent
 powershell -ExecutionPolicy Bypass -File src/scripts/check_sanity.ps1
 
-# Direct pytest
-python -m pytest src/tests -q
+# Train/export A2 surrogate artifact + report
+python run/model_validation/train_a2_surrogate.py
 
-# Architecture dependency graph + report
-python run/architecture/analyze_codebase_graph.py --repo-root . --roots src/robot_grasp run --output-dir data/plots/architecture
+# Architecture graph artifacts
+python run/architecture/analyze_codebase_graph.py \
+	--repo-root . \
+	--roots src/robot_grasp run \
+	--output-dir data/plots/architecture
+
+# Headless optimization on specific XML(s)
+python run/optimization/run_headless_optimization.py \
+	--config data/plots/optimization/example_config.json \
+	--xml pincer/two_finger/scene.xml
+
+# Headless optimization across all supported XMLs
+python run/optimization/run_headless_optimization.py \
+	--config data/plots/optimization/example_config.json \
+	--all-xml
 ```
 
-## Fast troubleshooting
+## 4) Fast Troubleshooting
 
-When the UI does not start or behaves strangely:
+When UI startup or runtime behavior looks wrong:
 
-1. Confirm your virtual environment is active.
-2. Re-run sanity checks on macOS/Linux with `bash src/scripts/check_sanity.sh`.
-3. Re-run sanity checks on Windows PowerShell with `powershell -ExecutionPolicy Bypass -File src/scripts/check_sanity.ps1`.
-4. Run focused tests:
+1. Confirm virtual environment activation.
+2. Run sanity gate (`check_sanity.sh` or `check_sanity.ps1`).
+3. Run focused regression tests:
 
 ```bash
-python -m pytest src/tests/test_shared_state_controller_io.py src/tests/test_robot_profile_defaults.py -q
+python -m pytest \
+	src/tests/test_shared_state_controller_io.py \
+	src/tests/test_robot_profile_defaults.py \
+	src/tests/test_pinch_task_xml_paths.py -q
 ```
 
-5. If failure mentions XML includes or path resolution, inspect XML parser/builder behavior and active robot profile matching.
+4. If control updates look stale, verify controller lifecycle tests:
+
+```bash
+python -m pytest \
+	src/tests/test_controller_lifecycle_mpc_horizon_refresh.py \
+	src/tests/test_mpc_controller.py \
+	src/tests/test_pid_controller.py -q
+```
+
+5. If sensor channels/overrides look wrong, run sensor/UI sync tests:
+
+```bash
+python -m pytest \
+	src/tests/test_sensor_presets.py \
+	src/tests/test_sensor_physics_models.py \
+	src/tests/test_ui_sensor_override_updates.py -q
+```
+
+## 5) What to Read Next
+
+- Runtime contracts and thread boundaries: [simulator-architecture.md](./simulator-architecture.md)
+- Tuning and robot XML onboarding: [control-and-robot-onboarding.md](./control-and-robot-onboarding.md)
+- Optimization and validation workflow: [optimization-and-validation.md](./optimization-and-validation.md)
+- Test suite purpose map: [test-coverage-map.md](./test-coverage-map.md)

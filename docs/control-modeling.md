@@ -1,90 +1,83 @@
 # Control Modeling
 
-Goal: keep force control physically credible for soft contact while keeping the controller path compact and testable.
+Goal: keep force control robust across contact regimes while preserving a compact, testable implementation.
 
-**Navigation:** [Home](../README.md) · [Getting Started](./getting-started.md) · [Architecture](./simulator-architecture.md) · [Control + Onboarding](./control-and-robot-onboarding.md) · [Sensor Modeling](./sensor-modeling.md) · [Control Modeling](./control-modeling.md) · [Collaboration](./collaboration-playbook.md) · [Paper Summary](./paper-summary-hardman-2025.md)
+**Navigation:** [Home](../README.md) · [Architecture](./simulator-architecture.md) · [Control + Onboarding](./control-and-robot-onboarding.md) · [Sensor Modeling](./sensor-modeling.md) · [Test Coverage Map](./test-coverage-map.md)
 
-## Current runtime behavior
+## Current Runtime Behavior
 
-- controllers: PID and MPC
-- shared force intent policy is centralized
-- MPC has contact-phase behavior (pre-contact, track, release)
-- soft-contact adaptation is implemented with runtime modes:
-  - NO_CONTACT
-  - RIGID
-  - SOFT_ELASTIC
-- mode detection uses measured force-rise behavior with hysteresis
-- rigid observer gains remain explicit and user-configurable
+Implemented controller paths:
 
-## Scope kept in
+- PID controller for lightweight and stable baseline control.
+- MPC controller for mode-aware force control with observer terms.
+- centralized force intent policy shared across paths.
 
-- robust force tracking inside current MuJoCo loop
-- stable behavior around first contact
-- lightweight adaptation for compliant fingertips
-- runtime tuning through shared UI state
-- stable fallback behavior on solver issues
+MPC contact-mode adaptation currently uses:
 
-## Scope kept out (for now)
+- `NO_CONTACT`
+- `RIGID`
+- `SOFT_ELASTIC`
 
-- plastic deformation switching in core controller logic
-- slip-specific MPC mode in core path
-- full nonlinear soft-contact dynamics in prediction model
+Mode switching is driven by measured force-rise behavior (hysteresis-aware), not by command-only proxies.
 
-## Technical direction
+## Control Scope
 
-### A. Keep the proven path tight
+In scope now:
 
-- preserve only runtime-proven contact modes
-- keep detection tied to measured dF/dt, not command proxies
-- keep fallback bounded and explicit
+- robust force tracking in the current MuJoCo loop
+- stable first-contact behavior
+- bounded fallback behavior when solver/path fails
+- runtime tunability through shared state and UI
 
-### B. Data-driven soft tuning
+Out of scope for current core path:
 
-- benchmark script for mode timeline + dF/dt distribution
-- tune soft thresholds per sensor family preset (N1/P1/A2/G1)
-- lock acceptance thresholds for soft-tip force tracking
+- slip-specialized mode branches in default runtime
+- plastic deformation branch logic in main controller loop
+- full nonlinear soft-body prediction in online MPC model
 
-### C. Small model upgrades behind flags
+## Design Principles
 
-- optional soft-mode smoothing term in MPC objective
-- optional horizon adaptation behind feature flag
-- rigid path remains default behavior
+1. Keep one proven control path per feature.
+2. Keep adaptation localized to MPC internals.
+3. Keep fallback explicit and bounded.
+4. Keep controller refresh deterministic on lifecycle changes.
+5. Keep user-facing tuning parameters stable and documented.
 
-### D. Co-design integration
+## Quality Gates for Control Changes
 
-- bind controller presets to sensor family presets
-- version validated preset bundles
-- integrate validation report generation into model-validation scripts
+Every control change should preserve:
 
-## Quality gates for control changes
+- bounded output guarantees
+- deterministic fallback semantics
+- controller/UI synchronization
 
-Every control update should include:
+Minimum validation set:
 
-- passing MPC unit tests
-- passing controller/shared-state integration tests
-- bounded output guarantees preserved
-- short behavior delta report (overshoot, settling, mode churn)
+```bash
+python -m pytest \
+  src/tests/test_mpc_controller.py \
+  src/tests/test_pid_controller.py \
+  src/tests/test_controller_lifecycle_mpc_horizon_refresh.py \
+  src/tests/test_shared_state_controller_io.py -q
+```
 
-Minimum metrics:
+Recommended behavior metrics:
 
-- force RMSE at low and medium targets
+- force RMSE at low/medium targets
 - overshoot percentage
 - settling time
-- mode-switch frequency under fixed seeds
+- mode-switch frequency (fixed seed)
 - solver fallback activation rate
 
-## Compactness rules
+## Integration Direction
 
-- prefer one proven path over many speculative branches
-- remove dead branches tied to deferred ideas
-- keep adaptation logic localized to MPC
-- keep UI/runtime synchronization explicit
-- add tests for each behavior claim
+- keep controller presets compatible with sensor family presets
+- keep scenario force-target synchronization deterministic
+- keep optimization-controller coevolution bounded by explicit ranges
 
-## Definition of done for this stage
+## Definition of Done for Control Updates
 
-- soft-contact adaptation stable across benchmark scenarios
-- mode detection reproducible with low chatter
-- rigid tuning remains user-configurable
-- docs and code behavior stay aligned
-- no unnecessary branches remain in MPC core path
+- controller tests pass
+- no regression in force/position mode switch behavior
+- mode detection remains reproducible (low chatter)
+- docs and defaults remain synchronized

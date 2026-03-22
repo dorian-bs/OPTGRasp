@@ -45,6 +45,7 @@ class PhysicsThreadSensorMixin:
 
     def _sensor_noise_component_config(self):
         with self.state.lock:
+            master_enabled = bool(getattr(self.state, "sensor_noise_master_enabled", getattr(ui_defaults, "DEFAULT_SENSOR_NOISE_MASTER_ENABLED", False)))
             out = {}
             for key in ui_defaults.SENSOR_NOISE_COMPONENT_KEYS:
                 enabled = bool(getattr(self.state, f"sensor_noise_{key}_enabled", False))
@@ -53,7 +54,7 @@ class PhysicsThreadSensorMixin:
                 except (TypeError, ValueError):
                     scale = 0.0
                 scale = float(np.clip(scale, ui_defaults.SENSOR_NOISE_SCALE_MIN, ui_defaults.SENSOR_NOISE_SCALE_MAX))
-                out[key] = {"enabled": enabled, "scale": scale}
+                out[key] = {"enabled": bool(master_enabled and enabled), "scale": scale}
         return out
 
     def _apply_sensor_measurement_noise(self, channel, scalar_value):

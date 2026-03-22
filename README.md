@@ -1,16 +1,20 @@
 # OPT - Manipulator Sensor Optimization
 
-OPT is a MuJoCo-based platform for tactile sensing, force/position grasp control, and morphology plus sensor co-design experiments.
+OPT is a MuJoCo-based robotics platform for tactile sensing, force/position grasp control, and morphology plus sensor co-design workflows.
 
-**Navigation:** [Getting Started](docs/getting-started.md) · [Architecture](docs/simulator-architecture.md) · [Control + Onboarding](docs/control-and-robot-onboarding.md) · [Sensor Modeling](docs/sensor-modeling.md) · [Control Modeling](docs/control-modeling.md) · [Collaboration](docs/collaboration-playbook.md) · [Paper Summary](docs/paper-summary-hardman-2025.md)
+This repository now supports three production workflows:
 
-## Start Here
+1. Interactive runtime tuning via DearPyGui UI.
+2. Headless optimization batches for morphology/controller search.
+3. Sensor surrogate training and model-validation reporting.
 
-If you want to run the simulator now:
+**Navigation:** [Getting Started](docs/getting-started.md) · [Architecture](docs/simulator-architecture.md) · [Control + Onboarding](docs/control-and-robot-onboarding.md) · [Sensor Modeling](docs/sensor-modeling.md) · [Control Modeling](docs/control-modeling.md) · [Optimization + Validation](docs/optimization-and-validation.md) · [Test Coverage Map](docs/test-coverage-map.md) · [Collaboration](docs/collaboration-playbook.md) · [Paper Summary](docs/paper-summary-hardman-2025.md)
+
+## Quick Start
+
+From repository root, bootstrap once:
 
 ```bash
-# from repository root (one-command setup)
-
 # Windows (PowerShell)
 powershell -ExecutionPolicy Bypass -File src/scripts/bootstrap.ps1
 
@@ -18,58 +22,43 @@ powershell -ExecutionPolicy Bypass -File src/scripts/bootstrap.ps1
 bash src/scripts/bootstrap.sh
 ```
 
-Manual setup (fallback):
-
-```bash
-python -m venv .venv
-
-# Windows (PowerShell)
-.\.venv\Scripts\Activate.ps1
-
-# macOS/Linux
-source .venv/bin/activate
-python -m pip install --upgrade pip
-python -m pip install -r requirements.txt
-```
-
-Run UI:
+Then run the interactive UI:
 
 ```bash
 python run/testing_ui/run_ui.py
 ```
 
-If OpenGL viewer behavior is unstable, use `mjpython` for interactive sessions.
+If your OpenGL session is unstable, prefer `mjpython` for interactive viewer execution.
 
-## What You Can Find
-
-- Quick setup and common fixes: [docs/getting-started.md](docs/getting-started.md)
-- Runtime mental model and architecture contracts: [docs/simulator-architecture.md](docs/simulator-architecture.md)
-- Controller tuning and robot XML onboarding: [docs/control-and-robot-onboarding.md](docs/control-and-robot-onboarding.md)
-- Sensor family status, calibration direction, implementation plan: [docs/sensor-modeling.md](docs/sensor-modeling.md)
-- MPC/PID behavior direction and guardrails: [docs/control-modeling.md](docs/control-modeling.md)
-- Collaboration standards, validation gates, handoff format: [docs/collaboration-playbook.md](docs/collaboration-playbook.md)
-- Research context and benchmark numbers (kept intact): [docs/paper-summary-hardman-2025.md](docs/paper-summary-hardman-2025.md)
-
-Reference:
-
-- Architecture graph workflow: [docs/reference/codebase-graph-analysis.md](docs/reference/codebase-graph-analysis.md)
-- Modularization program: [docs/reference/modularization-program.md](docs/reference/modularization-program.md)
-- N1 force/ADC equations: [docs/reference/n1-equation-sheet.md](docs/reference/n1-equation-sheet.md)
-
-## Runtime In One Screen
+## Primary Entry Points
 
 ```text
 run/testing_ui/run_ui.py
-	-> UIManager
-	-> SharedState
-	-> PhysicsThread
-	-> PinchTaskEnv (MuJoCo)
+	-> run_interactive_ui()
+	-> SharedState + PhysicsThread + UIManager
+
+run/optimization/run_headless_optimization.py
+	-> discover_optimizable_xmls()
+	-> run_headless_optimization_batch()
+
+run/model_validation/train_a2_surrogate.py
+	-> trains and exports A2 surrogate artifact + validation report
+
+run/architecture/analyze_codebase_graph.py
+	-> import/call graph + coupling hotspot report
+```
+
+## Runtime Model in One Screen
+
+```text
+UI loop (UIManager) <-> SharedState <-> Physics loop (PhysicsThread)
 
 Control path:
-	intent policy -> PID/MPC -> topology mapping -> runtime clamp -> MuJoCo ctrl
+force intent policy -> PID/MPC -> topology mapping -> runtime clamp -> MuJoCo controls
 
 Sensor path:
-	MuJoCo sensordata/contact context -> family processor -> force/tactile channels -> UI plots + controller feedback
+MuJoCo contacts/sensordata -> sensor family processor (ideal/P1/N1/A2)
+-> force/tactile channels -> plots + controller feedback
 ```
 
 ## Most Used Commands
@@ -78,33 +67,62 @@ Sensor path:
 # Main UI
 python run/testing_ui/run_ui.py
 
-# Model validation / surrogate training
-python run/model_validation/train_a2_surrogate.py
-
-# Sanity and tests (macOS/Linux)
+# Full sanity gate (compile + tests)
 bash src/scripts/check_sanity.sh
 
-# Sanity and tests (Windows PowerShell)
-powershell -ExecutionPolicy Bypass -File src/scripts/check_sanity.ps1
+# Train/export A2 surrogate
+python run/model_validation/train_a2_surrogate.py
 
-# Direct pytest
+# Headless optimization (single XML)
+python run/optimization/run_headless_optimization.py \
+	--config data/plots/optimization/example_config.json \
+	--xml pincer/two_finger/scene.xml
+
+# Headless optimization (all supported XMLs)
+python run/optimization/run_headless_optimization.py \
+	--config data/plots/optimization/example_config.json \
+	--all-xml
+
+# Run tests directly
 python -m pytest src/tests -q
 
-# Architecture graph + coupling report
-python run/architecture/analyze_codebase_graph.py --repo-root . --roots src/robot_grasp run --output-dir data/plots/architecture
+# Architecture dependency graph + report
+python run/architecture/analyze_codebase_graph.py \
+	--repo-root . \
+	--roots src/robot_grasp run \
+	--output-dir data/plots/architecture
 ```
 
-## Repo Structure
+## Repository Layout
 
 ```text
-run/*                 executable entrypoints
-src/robot_grasp/*     reusable domain logic
-docs/*                operational docs and references
+run/                 executable entrypoints and scripts
+src/robot_grasp/     runtime, control, sensing, optimization, UI modules
+src/tests/           behavior/regression contract tests
+docs/                operational guides and architecture references
+data/                XML assets, sensor data, plots, and artifacts
 ```
 
-## Project Scope
+## Documentation Map
 
-- interactive tuning for force/position grasp control
-- empirical sensor behavior modeling
-- benchmark scenario execution and diagnostics
-- design-space contract validation for co-design workflows
+- Setup and troubleshooting: [docs/getting-started.md](docs/getting-started.md)
+- Runtime architecture and thread contract: [docs/simulator-architecture.md](docs/simulator-architecture.md)
+- Controller tuning and robot/XML onboarding: [docs/control-and-robot-onboarding.md](docs/control-and-robot-onboarding.md)
+- Sensor families and calibration roadmap: [docs/sensor-modeling.md](docs/sensor-modeling.md)
+- MPC/PID behavior guardrails and acceptance metrics: [docs/control-modeling.md](docs/control-modeling.md)
+- Optimization and model-validation workflows: [docs/optimization-and-validation.md](docs/optimization-and-validation.md)
+- Test suites and behavior contracts: [docs/test-coverage-map.md](docs/test-coverage-map.md)
+- Collaboration and merge quality gates: [docs/collaboration-playbook.md](docs/collaboration-playbook.md)
+
+Reference material:
+
+- Architecture graph generation: [docs/reference/codebase-graph-analysis.md](docs/reference/codebase-graph-analysis.md)
+- Defaults surface by subsystem: [docs/reference/defaults-reference.md](docs/reference/defaults-reference.md)
+- N1 equation sheet: [docs/reference/n1-equation-sheet.md](docs/reference/n1-equation-sheet.md)
+
+## Scope
+
+- force and position grasp control under scenario playback
+- sensor-model experimentation with modeled and ideal families
+- morphology/controller optimization in UI and headless modes
+- reproducible validation with saved profiles, recipes, and results

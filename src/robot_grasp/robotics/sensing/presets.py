@@ -46,6 +46,9 @@ def _analytical_defaults() -> dict[str, object]:
         "min_voltage_v": sensor_defaults.DEFAULT_ANALYTICAL_MIN_VOLTAGE_V,
         "max_voltage_v": sensor_defaults.DEFAULT_ANALYTICAL_MAX_VOLTAGE_V,
         "force_deadzone_n": sensor_defaults.DEFAULT_ANALYTICAL_FORCE_DEADZONE_N,
+        "depth_force_consistency_ratio": sensor_defaults.DEFAULT_ANALYTICAL_DEPTH_FORCE_CONSISTENCY_RATIO,
+        "depth_force_blend": sensor_defaults.DEFAULT_ANALYTICAL_DEPTH_FORCE_BLEND,
+        "depth_dynamics_tau_s": sensor_defaults.DEFAULT_ANALYTICAL_DEPTH_DYNAMICS_TAU_S,
     }
 
 

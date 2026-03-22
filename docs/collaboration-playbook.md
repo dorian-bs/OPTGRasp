@@ -1,117 +1,108 @@
 # Collaboration Playbook
 
-This is the practical collaboration contract for runtime, sensor, benchmark, and optimization work.
+This is the collaboration contract for runtime, sensing, optimization, and validation changes.
 
-**Navigation:** [Home](../README.md) · [Getting Started](./getting-started.md) · [Architecture](./simulator-architecture.md) · [Control + Onboarding](./control-and-robot-onboarding.md) · [Sensor Modeling](./sensor-modeling.md) · [Control Modeling](./control-modeling.md) · [Collaboration](./collaboration-playbook.md) · [Paper Summary](./paper-summary-hardman-2025.md)
+**Navigation:** [Home](../README.md) · [Getting Started](./getting-started.md) · [Architecture](./simulator-architecture.md) · [Optimization + Validation](./optimization-and-validation.md) · [Test Coverage Map](./test-coverage-map.md)
 
-## Program objective
+## Program Objective
 
-Build a reproducible system that can:
+Build a reproducible platform that can:
 
-- generate and evaluate morphology + sensing configurations
-- score them under multi-objective criteria
-- produce auditable artifacts for comparison and reuse
+- evaluate morphology + sensing + control configurations
+- compare them under explicit multi-objective criteria
+- produce auditable artifacts for reuse and review
+
+## Collaboration Principles
+
+1. Contracts before convenience.
+2. Reproducibility before anecdotal wins.
+3. Documentation updates in the same change set as behavior changes.
+4. Explicit fallback behavior whenever data/artifacts are missing.
 
 ## Workstreams
 
-### Workstream A: runtime and interfaces
+### Runtime and Interfaces
 
-- harden module boundaries and avoid circular imports
-- standardize runtime context propagation for sensor models
-- keep XML load behavior deterministic for file and string paths
-- expand contract tests for startup and scenario initialization
+- preserve module boundaries and avoid circular imports
+- preserve lock-safe `SharedState` usage
+- preserve deterministic startup/reset flow
 
-### Workstream B: sensor modeling
+### Sensor Modeling
 
-- close calibration loops for P1/N1
-- replace A2 fallback-first behavior with trained artifact workflow
-- extend family coverage in staged order
-- keep model parameterization explicit in editable tip XML templates
+- keep implemented families calibrated and reproducible
+- keep fallback semantics explicit
+- keep XML template parameterization inspectable
 
-### Workstream C: benchmarks and validation
+### Optimization and Validation
 
-- freeze benchmark tasks, seeds, and replay protocol
-- version validation datasets and calibration artifacts
-- auto-generate force/displacement and sensing-fit comparison plots
-- track confidence intervals and run-to-run variance
+- keep objective decomposition and normalization explicit
+- keep scenario sampling and seeds reproducible
+- keep progress/result artifacts machine-readable
 
-### Workstream D: fitness and optimization
+### Docs and Reporting
 
-- define objective decomposition and normalization
-- add optimizer adapters (random, evolutionary, Bayesian)
-- support checkpoint/resume and budget-aware early stop
-- enforce reproducible ranking summaries under fixed seeds
+- update docs with contract changes
+- include concise validation evidence in handoff
 
-### Workstream E: registry, reporting, docs
-
-- keep experiment registry + metadata schema as first-class interface
-- auto-generate report bundles (plots, configs, seeds, versions)
-- update docs in the same change set as contract changes
-- require review gates for release-quality docs and reproducibility
-
-## Current state snapshot
-
-- runtime/UI/control baseline is stable for daily workflows
-- phase-1 sensor families are implemented (P1, N1, A2)
-- startup/import boundary work has improved stability
-- benchmark and optimization layers exist but still need stronger automation contracts
-
-## Quality gates
-
-- reproducibility: same seed yields stable score distributions
-- traceability: every score links to manifest, controller, scenario, sensor config, seed
-- comparability: new models evaluated against frozen baselines
-- scientific grounding: calibration tied to paper observations or explicit assumptions
-- documentation fidelity: docs updated with contract changes
-
-## Change checklist (before merge)
+## Merge Checklist
 
 1. Update impacted docs.
-2. Run sanity + focused tests for touched areas.
-3. Confirm no stale paths or naming drift.
-4. Keep fallback behavior explicit when data/artifacts are missing.
-5. Include a concise handoff block in PR/task notes.
+2. Run sanity plus focused tests for touched behavior.
+3. Check naming/path drift in scripts, defaults, and docs.
+4. Confirm fallback behavior and error messaging are explicit.
+5. Include a concise handoff block.
 
-## Handoff block template
+## Handoff Block Template
 
 ```text
 Summary:
 - What changed
 - Why it changed
 
-Code changes:
-- Files touched
-- Symbols/behaviors added, changed, removed
-
 Behavior impact:
-- Runtime/UI/config/model effects
+- Runtime/UI/control/sensor/optimization effects
 - Compatibility notes
 
 Validation:
 - Commands run
-- Test outcomes
+- Results
 
-Next steps:
-- Remaining tasks
-- Risks and assumptions
+Risks and next steps:
+- Known risks
+- Follow-up tasks
 ```
 
-## Validation matrix
+## Validation Matrix
 
 ```bash
-# Baseline safety
-# macOS/Linux
+# Full baseline
 bash src/scripts/check_sanity.sh
 
-# Windows PowerShell
-powershell -ExecutionPolicy Bypass -File src/scripts/check_sanity.ps1
-
-# Direct pytest
+# Full test suite
 python -m pytest src/tests -q
 
-# Runtime/UI-sensitive changes
-python -m pytest src/tests/test_physics_thread_gripper_mapping.py src/tests/test_shared_state_controller_io.py -q
+# Runtime + state contract
+python -m pytest \
+	src/tests/test_shared_state_controller_io.py \
+	src/tests/test_physics_thread_gripper_mapping.py \
+	src/tests/test_pinch_task_xml_paths.py -q
 
-# Control/config-sensitive changes
-python -m pytest src/tests/test_robot_profile_defaults.py src/tests/test_shared_state_controller_io.py -q
+# Control path contract
+python -m pytest \
+	src/tests/test_pid_controller.py \
+	src/tests/test_mpc_controller.py \
+	src/tests/test_controller_lifecycle_mpc_horizon_refresh.py -q
+
+# Sensor path contract
+python -m pytest \
+	src/tests/test_sensor_presets.py \
+	src/tests/test_sensor_physics_models.py \
+	src/tests/test_sensor_channel_bounds.py \
+	src/tests/test_ui_sensor_override_updates.py -q
+
+# Optimization contract
+python -m pytest \
+	src/tests/test_optimization_family_selector.py \
+	src/tests/test_optimization_scale_normalization.py \
+	src/tests/test_optimization_scenario_sampling.py -q
 ```

@@ -1,0 +1,220 @@
+{
+  "run_config": {
+    "sensor_groups": [
+      [
+        "tactile_left_tip",
+        "tactile_right_tip"
+      ]
+    ],
+    "selected_tips": [
+      "tactile_left_tip",
+      "tactile_right_tip"
+    ],
+    "link_selected_tips": true,
+    "families": [
+      "A2"
+    ],
+    "scenarios": [
+      "grip_pulses"
+    ],
+    "population_size": 10,
+    "generations": 60,
+    "eval_duration_s": 8.0,
+    "target_force": 3.5,
+    "mutation_std_ratio": 0.15,
+    "elite_count": 2,
+    "algorithm": "cmaes_cov",
+    "use_noisy_measurement": false,
+    "fitness": {
+      "error_weight": 8.725000381469727,
+      "peak_weight": 0.0,
+      "warmup_ratio": 0.009999999776482582,
+      "warmup_cap_s": 0.05000000447034836
+    },
+    "covariance_es": {
+      "step_scale": 1.0479999780654907,
+      "mean_lr": 0.4180000126361847,
+      "cov_lr": 0.28200000524520874,
+      "elite_frac": 0.375,
+      "cov_reg": 9.999999747378752e-06,
+      "category_mutation_prob": 0.3970000147819519
+    },
+    "ranges": {
+      "young": [
+        1000.0,
+        200000.0
+      ],
+      "damping": [
+        0.0,
+        0.35
+      ],
+      "poisson": [
+        0.0,
+        0.49
+      ]
+    },
+    "material_coevolution": {
+      "enabled": true,
+      "mode": "continuous",
+      "presets": [
+        "balanced",
+        "force_tracking",
+        "soft_biomimetic"
+      ],
+      "fixed_profile": "force_tracking",
+      "fixed_continuous": {
+        "young": 1000.0,
+        "damping": 0.0,
+        "poisson": 0.0
+      }
+    },
+    "controller_coevolution": {
+      "enabled": true,
+      "optimized_genes": [
+        "controller_input_filter_alpha",
+        "controller_sampling_rate_hz",
+        "controller_type",
+        "mpc_horizon",
+        "mpc_ld",
+        "mpc_lf",
+        "mpc_q",
+        "mpc_r",
+        "pid_kd",
+        "pid_ki",
+        "pid_kp"
+      ],
+      "types": [
+        "MPC"
+      ],
+      "ranges": {
+        "pid_kp": [
+          0.0,
+          0.5
+        ],
+        "pid_ki": [
+          0.10000000149011612,
+          0.2
+        ],
+        "pid_kd": [
+          0.0,
+          0.0010000000474974513
+        ],
+        "mpc_q": [
+          0.0001,
+          10000.0
+        ],
+        "mpc_r": [
+          0.0001,
+          10000.0
+        ],
+        "mpc_lf": [
+          0.30000001192092896,
+          1.0
+        ],
+        "mpc_ld": [
+          0.0,
+          0.009999999776482582
+        ],
+        "mpc_horizon": [
+          5,
+          10
+        ],
+        "controller_sampling_rate_hz": [
+          40.0,
+          120.0
+        ],
+        "controller_input_filter_alpha": [
+          0.20000000298023224,
+          1.0
+        ]
+      },
+      "fixed_values": {
+        "controller_type": "PID",
+        "pid_kp": 0.02,
+        "pid_ki": 0.001,
+        "pid_kd": 0.002,
+        "mpc_q": 100.0,
+        "mpc_r": 1.0,
+        "mpc_lf": 0.3,
+        "mpc_ld": 0.1,
+        "mpc_horizon": 4,
+        "controller_sampling_rate_hz": 75.0,
+        "controller_input_filter_alpha": 0.2
+      }
+    }
+  },
+  "best_candidates": [
+    {
+      "candidate": {
+        "sensor_group": [
+          "tactile_left_tip",
+          "tactile_right_tip"
+        ],
+        "family": "A2",
+        "scenario_id": "grip_pulses",
+        "young": 179107.39027004523,
+        "damping": 0.23891939305359597,
+        "poisson": 0.13617021861251286,
+        "controller_type": "MPC",
+        "pid_kp": 0.15564523421794257,
+        "pid_ki": 0.19294818173913647,
+        "pid_kd": 0.0009655937314765746,
+        "mpc_q": 5956.477018410907,
+        "mpc_r": 4601.214245635904,
+        "mpc_lf": 0.46232271858782825,
+        "mpc_ld": 0.008708433570295472,
+        "mpc_horizon": 5,
+        "controller_sampling_rate_hz": 109.20480447636528,
+        "controller_input_filter_alpha": 0.8106455428210366
+      },
+      "fitness": -1.8831278652258314,
+      "metrics": {
+        "mean_abs_error": 0.21583126451492698,
+        "mean_peak_force": 0.3929616864984128,
+        "error_weight": 8.725000381469727,
+        "peak_weight": 0.0,
+        "warmup_duration_s": 0.05000000447034836,
+        "eval_scenario_id": "grip_pulses"
+      },
+      "generation": 1
+    },
+    {
+      "candidate": {
+        "sensor_group": [
+          "tactile_left_tip",
+          "tactile_right_tip"
+        ],
+        "family": "A2",
+        "scenario_id": "grip_pulses",
+        "young": 40653.959108827665,
+        "damping": 0.17906420969443573,
+        "poisson": 0.44093481425193604,
+        "controller_type": "MPC",
+        "pid_kp": 0.08431046600466519,
+        "pid_ki": 0.1432741942380359,
+        "pid_kd": 0.0008048548638440354,
+        "mpc_q": 2818.204969879658,
+        "mpc_r": 8528.532639333465,
+        "mpc_lf": 0.8548201408569019,
+        "mpc_ld": 0.006279402804433273,
+        "mpc_horizon": 6,
+        "controller_sampling_rate_hz": 82.53304300889128,
+        "controller_input_filter_alpha": 0.6542055056952416
+      },
+      "fitness": -Infinity,
+      "metrics": {
+        "stopped": true
+      },
+      "generation": 1
+    }
+  ],
+  "generation_mean_fitness": [
+    -Infinity
+  ],
+  "generation_best_fitness": [
+    -1.8831278652258314
+  ],
+  "schema_version": 1,
+  "saved_name": "opt_0048",
+  "saved_at_utc": "2026-03-22T14:12:49Z"
+}

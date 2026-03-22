@@ -42,6 +42,7 @@ class UIPersistenceMixin:
                     "xml_map": {
                         "xml_file": str(getattr(self.state, "xml_file", "") or ""),
                         "gravity_scale": float(getattr(self.state, "gravity_scale", ui_defaults.DEFAULT_GRAVITY_SCALE)),
+                        "sensor_noise_master_enabled": bool(getattr(self.state, "sensor_noise_master_enabled", getattr(ui_defaults, "DEFAULT_SENSOR_NOISE_MASTER_ENABLED", False))),
                         "sensor_noise_components": {
                             str(key): {
                                 "enabled": bool(getattr(self.state, f"sensor_noise_{key}_enabled", ui_defaults.SENSOR_NOISE_COMPONENT_DEFAULT_ENABLED.get(key, False))),
@@ -183,6 +184,14 @@ class UIPersistenceMixin:
         object_noise_scale = float(np.clip(object_noise_scale, ui_defaults.OBJECT_NOISE_SCALE_MIN, ui_defaults.OBJECT_NOISE_SCALE_MAX))
 
         with self.state.lock:
+            raw_noise_master = xml_piece.get("sensor_noise_master_enabled", None)
+            if raw_noise_master is None:
+                self.state.sensor_noise_master_enabled = any(
+                    bool(component_state.get(key, {}).get("enabled", False))
+                    for key in ui_defaults.SENSOR_NOISE_COMPONENT_KEYS
+                )
+            else:
+                self.state.sensor_noise_master_enabled = bool(raw_noise_master)
             for key in ui_defaults.SENSOR_NOISE_COMPONENT_KEYS:
                 setattr(self.state, f"sensor_noise_{key}_enabled", bool(component_state.get(key, {}).get("enabled", False)))
                 setattr(self.state, f"sensor_noise_{key}_scale", float(component_state.get(key, {}).get("scale", 0.0)))
@@ -382,11 +391,13 @@ class UIPersistenceMixin:
         with self.state.lock:
             self.state.sensor_noise_type = ui_defaults.DEFAULT_SENSOR_NOISE_TYPE
             self.state.sensor_noise_scale = ui_defaults.DEFAULT_SENSOR_NOISE_SCALE
+            self.state.sensor_noise_master_enabled = bool(getattr(ui_defaults, "DEFAULT_SENSOR_NOISE_MASTER_ENABLED", False))
             for key in ui_defaults.SENSOR_NOISE_COMPONENT_KEYS:
                 setattr(self.state, f"sensor_noise_{key}_enabled", False)
                 setattr(self.state, f"sensor_noise_{key}_scale", float(ui_defaults.SENSOR_NOISE_COMPONENT_DEFAULT_SCALE.get(key, 0.0)))
         self._set_ui_value_if_exists("ui_sensor_noise_type", ui_defaults.DEFAULT_SENSOR_NOISE_TYPE)
         self._set_ui_value_if_exists("ui_sensor_noise_scale", ui_defaults.DEFAULT_SENSOR_NOISE_SCALE)
+        self._set_ui_value_if_exists("ui_noise_all_enabled", False)
         self._set_ui_value_if_exists("ui_noise_white_enabled", False)
         self._set_ui_value_if_exists("ui_noise_pink_enabled", False)
         self._set_ui_value_if_exists("ui_noise_quantization_enabled", False)
