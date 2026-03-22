@@ -70,10 +70,10 @@
     }
   },
   "controller_input_filter_enabled": true,
-  "controller_input_filter_alpha": 0.37912462289447957,
+  "controller_input_filter_alpha": 0.8,
   "pid_controller_input_filter_alpha": 0.2,
   "mpc_controller_input_filter_alpha": 0.8,
-  "controller_sampling_rate_hz": 73.85286037462842,
+  "controller_sampling_rate_hz": 123.9000015258789,
   "pid_controller_sampling_rate_hz": 75.0,
   "mpc_controller_sampling_rate_hz": 123.9000015258789
 }

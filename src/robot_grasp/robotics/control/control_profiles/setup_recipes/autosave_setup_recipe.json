@@ -27,7 +27,7 @@
             "grasped_object_material_preset": "slippery_hard"
         },
         "scenario": {
-            "scenario_id": "interaction_stress_long",
+            "scenario_id": "manual_hold",
             "scenario_end_time_s": 20.0,
             "scenario_max_force_n": 2.499999761581421,
             "scenario_runtime_tuning": {
@@ -56,7 +56,7 @@
             "control_mode": "Force",
             "force_command_mode": "Closed-loop",
             "sensor_sign_mode": "raw",
-            "controller_sampling_rate_hz": 73.85286037462842
+            "controller_sampling_rate_hz": 123.9000015258789
         },
         "sensor_models": {
             "overrides": {
@@ -86,7 +86,7 @@
             "saturation_limits_enabled": true,
             "sync_all_tips": true,
             "controller_input_filter_enabled": true,
-            "controller_input_filter_alpha": 0.37912462289447957
+            "controller_input_filter_alpha": 0.8
         },
         "camera_defaults": {
             "azimuth": -90.0,

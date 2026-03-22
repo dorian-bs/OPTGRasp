@@ -857,7 +857,8 @@ class UIPlottingMixin:
         opt_sim_rate = debug_info.get("optimization_effective_sim_rate", None)
         opt_eff = debug_info.get("optimization_speed_efficiency", None)
 
-        dpg.set_value("ui_dbg_mode", f"mode: {mode_val}")
+        sim_time_val = debug_info.get("sim_time_s", None)
+        dpg.set_value("ui_dbg_mode", f"mode: {mode_val} | t={_fmt_or_dash(sim_time_val, '.2f')}s")
         dpg.set_value("ui_dbg_ctrl", f"controller: {ctrl_val}")
         if str(ctrl_val) == "MPC":
             h_state_txt = "-"
@@ -873,18 +874,18 @@ class UIPlottingMixin:
             dpg.set_value(
                 "ui_dbg_mpc",
                 (
-                    "mpc N/Q/R state-active-solver: "
-                    f"N {h_state_txt}/{h_active_txt} | "
-                    f"Q {_fmt_or_dash(mpc_q_state, '.4g')}/{_fmt_or_dash(mpc_q_active, '.4g')}/{_fmt_or_dash(mpc_q_solver, '.4g')} | "
-                    f"R {_fmt_or_dash(mpc_r_state, '.6g')}/{_fmt_or_dash(mpc_r_active, '.6g')}/{_fmt_or_dash(mpc_r_solver, '.6g')}"
+                    "MPC N/Q/R\n"
+                    f"N state/active: {h_state_txt}/{h_active_txt}\n"
+                    f"Q s/a/sol: {_fmt_or_dash(mpc_q_state, '.4g')} / {_fmt_or_dash(mpc_q_active, '.4g')} / {_fmt_or_dash(mpc_q_solver, '.4g')}\n"
+                    f"R s/a/sol: {_fmt_or_dash(mpc_r_state, '.6g')} / {_fmt_or_dash(mpc_r_active, '.6g')} / {_fmt_or_dash(mpc_r_solver, '.6g')}"
                 ),
             )
             dpg.set_value(
                 "ui_dbg_mpc_observer",
                 (
-                    "mpc Lf/Ld state-active: "
-                    f"Lf {_fmt_or_dash(mpc_lf_state, '.3f')}/{_fmt_or_dash(mpc_lf_active, '.3f')} | "
-                    f"Ld {_fmt_or_dash(mpc_ld_state, '.4f')}/{_fmt_or_dash(mpc_ld_active, '.4f')}"
+                    "MPC observer\n"
+                    f"Lf state/active: {_fmt_or_dash(mpc_lf_state, '.3f')} / {_fmt_or_dash(mpc_lf_active, '.3f')}\n"
+                    f"Ld state/active: {_fmt_or_dash(mpc_ld_state, '.4f')} / {_fmt_or_dash(mpc_ld_active, '.4f')}"
                 ),
             )
         else:
@@ -895,31 +896,65 @@ class UIPlottingMixin:
             dpg.set_value(
                 "ui_dbg_opt_speed",
                 (
-                    "optimization speed: "
-                    f"x{_fmt_or_dash(opt_scale, '.2f')} | "
-                    f"effective { _fmt_or_dash(opt_sim_rate, '.2f') } sim_s/s | "
-                    f"eff { _fmt_or_dash(opt_eff, '.2f') } | "
-                    f"stride {int(opt_stride) if opt_stride is not None else '-'}"
+                    "optimization speed\n"
+                    f"requested: x{_fmt_or_dash(opt_scale, '.2f')}\n"
+                    f"effective: {_fmt_or_dash(opt_sim_rate, '.2f')} sim_s/s\n"
+                    f"efficiency: {_fmt_or_dash(opt_eff, '.2f')} | stride: {int(opt_stride) if opt_stride is not None else '-'}"
                 ),
             )
         else:
             dpg.set_value("ui_dbg_opt_speed", "optimization speed: idle")
         dpg.set_value(
             "ui_dbg_force",
-            f"target/filtered/rawAgg/rawPeak/ideal: {tgt:.3f} / {smart:.3f} / {raw_agg:.3f} / {raw_peak:.3f} / {ideal:.3f}",
+            (
+                "force values\n"
+                f"target: {tgt:.3f} | filt: {smart:.3f}\n"
+                f"raw agg: {raw_agg:.3f} | raw peak: {raw_peak:.3f}\n"
+                f"ideal: {ideal:.3f}"
+            ),
         )
         if isinstance(tactile_force_map, dict) and tactile_force_map:
-            preview = ", ".join(
-                [f"{k}={float(v):.3f}" for k, v in list(sorted(tactile_force_map.items()))[:3]]
-            )
-            if len(tactile_force_map) > 3:
-                preview = f"{preview}, ..."
-            dpg.set_value("ui_dbg_force_lr", f"tactile channels/force: {len(tactile_force_map)} ({preview})")
+            pairs = [(str(k), float(v)) for k, v in sorted(tactile_force_map.items())]
+
+            def _is_left_tip(name: str) -> bool:
+                lower = name.lower()
+                return "tactile_left_tip" in lower or ("left" in lower and "tip" in lower)
+
+            def _is_right_tip(name: str) -> bool:
+                lower = name.lower()
+                return "tactile_right_tip" in lower or ("right" in lower and "tip" in lower)
+
+            left_pair = next((item for item in pairs if _is_left_tip(item[0])), None)
+            right_pair = next((item for item in pairs if _is_right_tip(item[0])), None)
+
+            lines = [f"tactile channels: {len(tactile_force_map)}"]
+            if left_pair is not None:
+                lines.append(f"tactile_left_tip: {left_pair[1]:.3f}")
+            if right_pair is not None:
+                lines.append(f"tactile_right_tip: {right_pair[1]:.3f}")
+
+            shown_keys = set()
+            if left_pair is not None:
+                shown_keys.add(left_pair[0])
+            if right_pair is not None:
+                shown_keys.add(right_pair[0])
+
+            extras = [f"{k}={v:.3f}" for k, v in pairs if k not in shown_keys]
+            if extras:
+                lines.append(f"other: {', '.join(extras[:2])}{', ...' if len(extras) > 2 else ''}")
+
+            dpg.set_value("ui_dbg_force_lr", "\n".join(lines))
         else:
-            dpg.set_value("ui_dbg_force_lr", f"tactile channels/force: {len(tactile_channels)}")
+            lines = [f"tactile channels: {len(tactile_channels)}"]
+            channel_names = [str(name).lower() for name in tactile_channels]
+            if any("tactile_left_tip" in name for name in channel_names):
+                lines.append("tactile_left_tip: -")
+            if any("tactile_right_tip" in name for name in channel_names):
+                lines.append("tactile_right_tip: -")
+            dpg.set_value("ui_dbg_force_lr", "\n".join(lines))
         dpg.set_value(
             "ui_dbg_force_loc",
-            f"force location: {'active' if force_loc_has_est else 'no-data'} (complex channels={force_loc_complex_channels})",
+            f"force location: {'active' if force_loc_has_est else 'no-data'}\ncomplex channels: {force_loc_complex_channels}",
         )
         dpg.set_value("ui_dbg_cmd", f"grip cmd: {float(grip_cmd):.4f}")
         dpg.set_value("ui_dbg_pos", f"position target: {ptarget:.4f}")
@@ -932,13 +967,22 @@ class UIPlottingMixin:
             preview_text = ", ".join(preview_items) if preview_items else "-"
             dpg.set_value(
                 "ui_dbg_channels",
-                f"active torque channels: {len(channels)} | signal vectors: {len(signal_summaries)} ({preview_text})",
+                f"active torque channels: {len(channels)}\nsignal vectors: {len(signal_summaries)}\n{preview_text}",
             )
         else:
             dpg.set_value("ui_dbg_channels", f"active torque channels: {len(channels)} | signal vectors: 0")
-        dpg.set_value("ui_dbg_profile", f"detected profile: {compat_profile} (resolved={compat_resolved})")
-        dpg.set_value("ui_dbg_camera", f"camera profile: {compat_camera} (fallback_defaults={compat_fallback})")
-        dpg.set_value("ui_dbg_plugin", f"control plugin: {plugin_id} (generic={plugin_generic}, profile_match={plugin_profile_match})")
+        dpg.set_value(
+            "ui_dbg_profile",
+            f"detected profile: {compat_profile}\nresolved: {compat_resolved}",
+        )
+        dpg.set_value(
+            "ui_dbg_camera",
+            f"camera profile: {compat_camera}\nfallback defaults: {compat_fallback}",
+        )
+        dpg.set_value(
+            "ui_dbg_plugin",
+            f"control plugin: {plugin_id}\ngeneric: {plugin_generic} | profile match: {plugin_profile_match}",
+        )
 
         if offsets:
             lines = [f"{k}: {v:+.5f}" for k, v in offsets.items()]
