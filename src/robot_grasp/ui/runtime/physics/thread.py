@@ -79,6 +79,8 @@ class PhysicsThread(
             "smart_force": 0.0,
             "ideal_force": 0.0,
         }
+        self._controller_sim_accum_s = 0.0
+        self._controller_last_dt_s = float(max(1e-3, 1.0 / max(1e-3, self.controller_rate_hz)))
         
         self.env = None
         self.renderer = None
@@ -235,12 +237,6 @@ class PhysicsThread(
 
         return grip_cmd, action, self._named_joint_offsets(joint_offsets)
 
-    def _start_controller_thread_if_needed(self):
-        if self._controller_thread is not None and self._controller_thread.is_alive():
-            return
-        self._controller_thread = threading.Thread(target=self._controller_loop, daemon=True, name="ControllerThread")
-        self._controller_thread.start()
-
     def _publish_controller_measurement(self, smart_force, ideal_force):
         with self._controller_data_lock:
             self._controller_measurement = {
@@ -260,36 +256,44 @@ class PhysicsThread(
             return 1.0
         return float(np.clip(raw_scale, ui_defaults.OPTIMIZATION_RUNTIME_SPEED_SCALE_MIN, ui_defaults.OPTIMIZATION_RUNTIME_SPEED_SCALE_MAX))
 
-    def _controller_loop(self):
-        next_deadline = time.perf_counter()
-        while True:
-            control_cfg = self.sync_controller_params()
-            with self._controller_data_lock:
-                measurement = dict(self._controller_measurement)
+    def _controller_period_s(self):
+        rate_hz = float(max(1e-3, float(getattr(self, "controller_rate_hz", ui_defaults.DEFAULT_CONTROLLER_SAMPLING_RATE_HZ))))
+        return float(1.0 / rate_hz)
 
-            with self._controller_lock:
-                if self.ctrl is None:
-                    grip_cmd = 0.0
-                else:
-                    grip_cmd = self._compute_gripper_commands(
-                        control_cfg,
-                        measured_force=float(measurement.get("smart_force", 0.0)),
-                        ideal_force=float(measurement.get("ideal_force", 0.0)),
-                    )
+    def _advance_controller_with_sim_time(self, smart_force: float, ideal_force: float, sim_dt: float) -> None:
+        """Advance control using simulation-time accumulation instead of wall-clock sleeps."""
 
+        period_s = self._controller_period_s()
+        self._controller_sim_accum_s += float(max(0.0, sim_dt))
+
+        control_cfg = self.sync_controller_params()
+
+        if self._controller_sim_accum_s + 1e-12 < period_s:
             with self._controller_data_lock:
-                self._controller_latest_cmd = float(grip_cmd)
                 self._controller_latest_cfg = dict(control_cfg)
+            return
 
-            rate_hz = float(max(1e-3, float(getattr(self, "controller_rate_hz", ui_defaults.DEFAULT_CONTROLLER_SAMPLING_RATE_HZ))))
-            rate_hz *= self._optimization_speed_scale()
-            period_s = 1.0 / rate_hz
-            next_deadline += period_s
-            sleep_s = next_deadline - time.perf_counter()
-            if sleep_s > 0.0:
-                time.sleep(sleep_s)
+        controller_dt = float(np.clip(self._controller_sim_accum_s, period_s, 4.0 * period_s))
+        self._controller_sim_accum_s = 0.0
+        self._controller_last_dt_s = controller_dt
+
+        with self._controller_lock:
+            if self.ctrl is None:
+                grip_cmd = 0.0
             else:
-                next_deadline = time.perf_counter()
+                grip_cmd = self._compute_gripper_commands(
+                    control_cfg,
+                    measured_force=float(smart_force),
+                    ideal_force=float(ideal_force),
+                    controller_dt=controller_dt,
+                )
+
+        control_cfg_with_timing = dict(control_cfg)
+        control_cfg_with_timing["controller_dt_s"] = float(controller_dt)
+        control_cfg_with_timing["controller_period_s"] = float(period_s)
+        with self._controller_data_lock:
+            self._controller_latest_cmd = float(grip_cmd)
+            self._controller_latest_cfg = control_cfg_with_timing
 
     def _step_env_action(self, action):
         for _ in range(self.control_steps):
@@ -338,7 +342,7 @@ class PhysicsThread(
             
         self.init_env()
         self.init_controllers()
-        self._start_controller_thread_if_needed()
+        self._controller_sim_accum_s = self._controller_period_s()
         
         with self.state.lock:
             last_ctrl_type = self.state.controller_type
@@ -380,8 +384,6 @@ class PhysicsThread(
             control_cfg = {}
 
             for _ in range(sim_batches):
-                grip_cmd, control_cfg = self._controller_snapshot()
-                target, control_mode, xml_control_values, controller_override_active = self._control_snapshot(control_cfg)
                 (
                     obs,
                     smart_force,
@@ -400,6 +402,14 @@ class PhysicsThread(
                     force_location_complex_channels,
                 ) = self._collect_force_observation_bundle()
                 self._publish_controller_measurement(smart_force=smart_force, ideal_force=raw_ideal_force)
+                sim_batch_dt = float(self.control_steps * self.sim_dt)
+                self._advance_controller_with_sim_time(
+                    smart_force=float(smart_force),
+                    ideal_force=float(raw_ideal_force),
+                    sim_dt=sim_batch_dt,
+                )
+                grip_cmd, control_cfg = self._controller_snapshot()
+                target, control_mode, xml_control_values, controller_override_active = self._control_snapshot(control_cfg)
 
                 _, action, joint_offset_named = self._build_action_and_offsets(
                     control_cfg,

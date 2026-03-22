@@ -59,6 +59,7 @@ class RobustGraspMPC:
         self.m = block_mass
         self.mu = friction_coeff
         self.dt = dt
+        self.nominal_dt = float(max(1e-4, dt))
         self.N = horizon
         self.safety_margin = safety_margin
 
@@ -121,6 +122,7 @@ class RobustGraspMPC:
         self.f_ref_p = self.opti.parameter(self.N)
         self.u_curr_p = self.opti.parameter()
         self.max_du_p = self.opti.parameter()
+        self.dt_p = self.opti.parameter()
         self.min_f_p = self.opti.parameter(self.N)
         self.q_p = self.opti.parameter()
         self.r_p = self.opti.parameter()
@@ -133,12 +135,12 @@ class RobustGraspMPC:
         u_k = self.u_curr_p
         for k in range(self.N):
             stiffness = self.k0 + self.k1 * self.F_pred[k]
-            f_next = self.F_pred[k] + stiffness * self.dU[k] + self.d_est_p
+            f_next = self.F_pred[k] + self.dt_p * (stiffness * self.dU[k] + (self.d_est_p / self.nominal_dt))
 
             self.opti.subject_to(self.F_pred[k + 1] == f_next)
 
             stiffness_ref = self.k0 + self.k1 * self.f_ref_p[k]
-            d_u_s = -self.d_est_p / ca.fmax(stiffness_ref, 1.0)
+            d_u_s = -(self.d_est_p / self.nominal_dt) / ca.fmax(stiffness_ref, 1.0)
 
             # Keep tracking and slew terms dimensionless so Q/R tuning stays meaningful.
             force_err_norm = (self.F_pred[k + 1] - self.f_ref_p[k]) / self.force_err_scale_p
@@ -148,7 +150,7 @@ class RobustGraspMPC:
             self.opti.subject_to(self.dU[k] >= -self.max_du_p)
             self.opti.subject_to(self.dU[k] <= self.max_du_p)
 
-            u_k = u_k + self.dU[k]
+            u_k = u_k + (self.dU[k] * self.dt_p)
             self.opti.subject_to(u_k >= -self.output_limit)
             self.opti.subject_to(u_k <= self.output_limit)
 
@@ -221,6 +223,21 @@ class RobustGraspMPC:
         self.F_est = max(0.0, float(current_force))
         self.d_est = 0.0
 
+    def _normalized_dt(self, dt: float) -> float:
+        """Clamp runtime dt to a stable range around the nominal controller dt."""
+
+        nominal_dt = float(max(1e-4, self.dt))
+        return float(np.clip(float(dt), 0.25 * nominal_dt, 4.0 * nominal_dt))
+
+    def _dt_scaled_observer_gain(self, nominal_gain: float, dt: float) -> float:
+        """Map nominal per-step gain to the current dt while preserving observer bandwidth."""
+
+        dt_nom = float(max(1e-4, self.dt))
+        dt_eff = float(max(1e-6, dt))
+        g_nom = float(np.clip(float(nominal_gain), 0.0, 0.999999))
+        # Preserve continuous-time equivalent pole when dt changes.
+        return float(1.0 - ((1.0 - g_nom) ** (dt_eff / dt_nom)))
+
     def _apply_open_loop_phase(self, current_force, target_f0, command_du, new_output, was_releasing):
         self.last_dU = float(command_du)
         self.last_output = float(new_output)
@@ -255,7 +272,7 @@ class RobustGraspMPC:
         )
         return self._apply_open_loop_phase(current_force, target_f0, optimal_du, new_output, was_releasing=True)
 
-    def _update_observer(self, current_force: float) -> None:
+    def _update_observer(self, current_force: float, dt: float) -> None:
         """One-step disturbance observer update with bounded disturbance estimate."""
 
         if self.last_dU is None:
@@ -263,14 +280,17 @@ class RobustGraspMPC:
             self.d_est = 0.0
             return
 
+        dt_eff = self._normalized_dt(dt)
         stiffness_est = self.k0 + (self.k1 * max(0.0, float(self.F_est)))
-        f_model = float(self.F_est) + (stiffness_est * float(self.last_dU)) + float(self.d_est)
+        f_model = float(self.F_est) + dt_eff * ((stiffness_est * float(self.last_dU)) + (float(self.d_est) / self.nominal_dt))
         meas_error = float(current_force) - f_model
 
-        self.F_est = f_model + (float(self.L_f) * meas_error)
+        l_f_eff = self._dt_scaled_observer_gain(float(self.L_f), dt_eff)
+        l_d_eff = self._dt_scaled_observer_gain(float(self.L_d), dt_eff)
+        self.F_est = f_model + (l_f_eff * meas_error)
 
         disturbance_limit = max(0.05, float(self.observer_disturbance_limit))
-        d_next = float(self.d_est) + (float(self.L_d) * meas_error)
+        d_next = float(self.d_est) + (l_d_eff * meas_error)
         self.d_est = float(np.clip(d_next, -disturbance_limit, disturbance_limit))
 
     @staticmethod
@@ -304,6 +324,7 @@ class RobustGraspMPC:
 
         if dt <= 0.0:
             return self.last_output
+        dt_eff = self._normalized_dt(dt)
 
         self._sync_intent_policy()
         current_force = max(0.0, float(current_force))
@@ -325,7 +346,7 @@ class RobustGraspMPC:
             self.d_est = 0.0
             self.last_dU = 0.0
 
-        self._update_observer(current_force)
+        self._update_observer(current_force, dt_eff)
 
         safe_mu = max(self.mu, 1e-6)
         calculated_slip = (self.m * (9.81 + z_accel)) / (2.0 * safe_mu)
@@ -344,13 +365,14 @@ class RobustGraspMPC:
                 f_ref_horizon[k] = max(float(target_force_seq[k]), base_f_req)
                 f_req_horizon[k] = base_f_req
 
-        max_du = float(max(0.0, self.max_velocity) * dt)
+        max_du = float(max(0.0, self.max_velocity))
 
         self.opti.set_value(self.f_curr_p, float(self.F_est))
         self.opti.set_value(self.d_est_p, float(self.d_est))
         self.opti.set_value(self.f_ref_p, f_ref_horizon)
         self.opti.set_value(self.u_curr_p, float(self.last_output))
         self.opti.set_value(self.max_du_p, max_du)
+        self.opti.set_value(self.dt_p, dt_eff)
         self.opti.set_value(self.min_f_p, f_req_horizon)
 
         force_context = float(
@@ -419,15 +441,16 @@ class RobustGraspMPC:
             logger.debug("MPC solve failed, using proportional fallback (err=%.4f)", fallback_err)
 
         prev_output = float(self.last_output)
-        raw_output = prev_output + float(optimal_du)
+        raw_output = prev_output + float(optimal_du) * dt_eff
         bounded_output = float(np.clip(raw_output, -self.output_limit, self.output_limit))
 
         applied_du = float(bounded_output - prev_output)
-        self.last_dU = applied_du
+        applied_du_rate = float(applied_du / max(1e-6, dt_eff))
+        self.last_dU = applied_du_rate
         self.last_output = bounded_output
 
         self.last_error = float(f_ref_horizon[0] - current_force)
-        self.last_p = float(applied_du)
+        self.last_p = float(applied_du_rate)
         self.last_i = float(self.d_est)
         self.last_d = float(current_force - self.F_est)
         self.last_total = float(self.last_output)

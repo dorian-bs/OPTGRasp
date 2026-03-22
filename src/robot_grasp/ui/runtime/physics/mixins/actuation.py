@@ -559,14 +559,16 @@ class PhysicsThreadActuationMixin:
 
         return offsets
 
-    def _compute_gripper_commands(self, control_cfg, measured_force, ideal_force=None):
+    def _compute_gripper_commands(self, control_cfg, measured_force, ideal_force=None, controller_dt=None):
         target = control_cfg["target_force"]
         ctrl_type = control_cfg["control_type"]
         control_mode = control_cfg["control_mode"]
         force_command_mode = str(control_cfg.get("force_command_mode", ui_defaults.DEFAULT_FORCE_COMMAND_MODE) or ui_defaults.DEFAULT_FORCE_COMMAND_MODE)
         position_target = control_cfg["position_target"]
-        controller_rate_hz = float(max(1e-3, float(getattr(self, "controller_rate_hz", self.control_rate))))
-        controller_dt = 1.0 / controller_rate_hz
+        if controller_dt is None:
+            controller_rate_hz = float(max(1e-3, float(getattr(self, "controller_rate_hz", self.control_rate))))
+            controller_dt = 1.0 / controller_rate_hz
+        controller_dt = float(max(1e-6, controller_dt))
 
         if control_mode == "Position":
             grip_cmd = float(position_target)
