@@ -2,6 +2,7 @@ import random
 import threading
 import time
 import json
+import collections
 import subprocess
 import sys
 import os
@@ -808,6 +809,138 @@ class UIOptimizationMixin:
     @staticmethod
     def _sample_uniform(rng, lo, hi):
         return float(rng.uniform(float(lo), float(hi)))
+
+    @staticmethod
+    def _normalize_to_unit(value, lo, hi):
+        lo_v = float(lo)
+        hi_v = float(hi)
+        if hi_v <= lo_v:
+            return 0.0
+        try:
+            raw = float(value)
+        except (TypeError, ValueError):
+            return 0.0
+        return float(np.clip((raw - lo_v) / (hi_v - lo_v), 0.0, 1.0))
+
+    @staticmethod
+    def _candidate_category_value(key, candidate):
+        if str(key) == "sensor_group":
+            return "+".join(sorted([str(v) for v in list(candidate.get("sensor_group", []) or [])]))
+        return str(candidate.get(key, ""))
+
+    def _optimization_evolution_spec(
+        self,
+        *,
+        sensor_groups,
+        families,
+        scenarios,
+        young_range,
+        damping_range,
+        poisson_range,
+        material_cfg,
+        controller_cfg,
+    ):
+        numeric_bounds = {}
+        categorical_values = {}
+
+        if str(material_cfg.get("mode", "continuous")) == "continuous" and bool(material_cfg.get("enabled", True)):
+            numeric_bounds["young"] = (float(young_range[0]), float(young_range[1]))
+            numeric_bounds["damping"] = (float(damping_range[0]), float(damping_range[1]))
+            numeric_bounds["poisson"] = (float(poisson_range[0]), float(poisson_range[1]))
+
+        if bool(material_cfg.get("enabled", True)) and (len(list(families or [])) > 1):
+            categorical_values["family"] = [str(v) for v in list(families or [])]
+
+        if len(list(scenarios or [])) > 1:
+            categorical_values["scenario_id"] = [str(v) for v in list(scenarios or [])]
+
+        sensor_group_tokens = ["+".join(sorted([str(v) for v in list(group or [])])) for group in list(sensor_groups or [])]
+        sensor_group_tokens = [tok for tok in sensor_group_tokens if tok]
+        if len(sensor_group_tokens) > 1:
+            categorical_values["sensor_group"] = sorted(set(sensor_group_tokens))
+
+        if str(material_cfg.get("mode", "continuous")) == "preset_subset" and bool(material_cfg.get("enabled", True)):
+            presets = [str(v) for v in list(material_cfg.get("presets", []) or []) if str(v)]
+            if len(presets) > 1:
+                categorical_values["tip_material_profile"] = sorted(set(presets))
+
+        opt_genes = set(controller_cfg.get("opt_genes", set())) if bool(controller_cfg.get("enabled", False)) else set()
+        if bool(controller_cfg.get("enabled", False)):
+            numeric_gene_ranges = {
+                "pid_kp": controller_cfg.get("pid_kp"),
+                "pid_ki": controller_cfg.get("pid_ki"),
+                "pid_kd": controller_cfg.get("pid_kd"),
+                "mpc_q": controller_cfg.get("mpc_q"),
+                "mpc_r": controller_cfg.get("mpc_r"),
+                "mpc_lf": controller_cfg.get("mpc_lf"),
+                "mpc_ld": controller_cfg.get("mpc_ld"),
+                "mpc_horizon": controller_cfg.get("mpc_horizon"),
+                "controller_sampling_rate_hz": controller_cfg.get("controller_sampling_rate_hz"),
+                "controller_input_filter_alpha": controller_cfg.get("controller_input_filter_alpha"),
+            }
+            for gene, bounds in numeric_gene_ranges.items():
+                if gene not in opt_genes:
+                    continue
+                if not isinstance(bounds, (tuple, list)) or len(bounds) < 2:
+                    continue
+                lo_v = float(bounds[0])
+                hi_v = float(bounds[1])
+                if hi_v <= lo_v:
+                    continue
+                numeric_bounds[gene] = (lo_v, hi_v)
+
+            if ("controller_type" in opt_genes) and (len(list(controller_cfg.get("types", []) or [])) > 1):
+                categorical_values["controller_type"] = [str(v) for v in list(controller_cfg.get("types", []) or [])]
+
+        return {
+            "numeric_bounds": numeric_bounds,
+            "categorical_values": categorical_values,
+        }
+
+    def _record_optimization_individual_evolution(self, candidate, spec, category_counts, evaluated_count):
+        total = int(evaluated_count) + 1
+        numeric_bounds = dict(spec.get("numeric_bounds", {}) or {})
+        categorical_values = dict(spec.get("categorical_values", {}) or {})
+
+        with self.state.lock:
+            x_hist = getattr(self.state, "optimization_individual_index_history", None)
+            if x_hist is None:
+                return total
+            maxlen = int(getattr(x_hist, "maxlen", 500) or 500)
+            x_hist.append(float(total))
+
+            numeric_hist = dict(getattr(self.state, "optimization_evolved_numeric_history", {}) or {})
+            categorical_hist = dict(getattr(self.state, "optimization_evolved_categorical_fraction_history", {}) or {})
+
+            for key, (lo_v, hi_v) in numeric_bounds.items():
+                series = numeric_hist.get(key)
+                if series is None:
+                    series = collections.deque(maxlen=maxlen)
+                    numeric_hist[key] = series
+                series.append(float(self._normalize_to_unit(candidate.get(key, lo_v), lo_v, hi_v)))
+
+            for key, categories in categorical_values.items():
+                counts_for_key = category_counts.setdefault(key, {})
+                for category in list(categories or []):
+                    counts_for_key.setdefault(str(category), 0)
+
+                chosen = self._candidate_category_value(key, candidate)
+                counts_for_key.setdefault(str(chosen), 0)
+                counts_for_key[str(chosen)] += 1
+
+                key_hist = dict(categorical_hist.get(key, {}) or {})
+                for category, count in counts_for_key.items():
+                    series = key_hist.get(category)
+                    if series is None:
+                        series = collections.deque(maxlen=maxlen)
+                        key_hist[category] = series
+                    series.append(float(count) / float(total))
+                categorical_hist[key] = key_hist
+
+            self.state.optimization_evolved_numeric_history = numeric_hist
+            self.state.optimization_evolved_categorical_fraction_history = categorical_hist
+
+        return total
 
     @staticmethod
     def _clip_candidate(candidate):
@@ -1781,6 +1914,37 @@ class UIOptimizationMixin:
             "fixed_poisson": float(getattr(self, "optimization_material_fixed_poisson", ui_defaults.OPT_POISSON_MIN)),
         }
 
+        evolution_spec = self._optimization_evolution_spec(
+            sensor_groups=sensor_groups,
+            families=families,
+            scenarios=scenarios,
+            young_range=young_range,
+            damping_range=damping_range,
+            poisson_range=poisson_range,
+            material_cfg=material_cfg,
+            controller_cfg=controller_cfg,
+        )
+        evolution_category_counts = {
+            str(param): {str(category): 0 for category in list(categories or [])}
+            for param, categories in dict(evolution_spec.get("categorical_values", {}) or {}).items()
+        }
+        evaluated_individuals = 0
+
+        with self.state.lock:
+            maxlen = int(getattr(self.state.optimization_generation_history, "maxlen", 500) or 500)
+            self.state.optimization_individual_index_history = collections.deque(maxlen=maxlen)
+            self.state.optimization_evolved_numeric_history = {
+                str(k): collections.deque(maxlen=maxlen)
+                for k in dict(evolution_spec.get("numeric_bounds", {}) or {}).keys()
+            }
+            self.state.optimization_evolved_categorical_fraction_history = {
+                str(param): {
+                    str(category): collections.deque(maxlen=maxlen)
+                    for category in list(categories or [])
+                }
+                for param, categories in dict(evolution_spec.get("categorical_values", {}) or {}).items()
+            }
+
         pop_size = int(np.clip(
             int(getattr(self, "optimization_pop_size", ui_defaults.DEFAULT_OPTIMIZATION_POPULATION_SIZE)),
             ui_defaults.OPTIMIZATION_POPULATION_SIZE_MIN,
@@ -1838,6 +2002,12 @@ class UIOptimizationMixin:
                     }
                     scored.append(row)
                     global_scored.append(row)
+                    evaluated_individuals = self._record_optimization_individual_evolution(
+                        dict(candidate),
+                        evolution_spec,
+                        evolution_category_counts,
+                        evaluated_individuals,
+                    )
 
                 if not scored:
                     break

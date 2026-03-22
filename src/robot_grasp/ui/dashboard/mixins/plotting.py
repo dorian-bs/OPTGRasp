@@ -11,6 +11,7 @@ class UIPlottingMixin:
         "diag": "plot_diag",
         "force_location": "plot_force_location",
         "optimization": "plot_optimization",
+        "optimization_evolution": "plot_optimization_evolution",
     }
 
     _PLOT_CURVE_SPECS = {
@@ -42,6 +43,7 @@ class UIPlottingMixin:
         ("ui_curve_section_torque", "show_torque_plot"),
         ("ui_curve_section_diag", "show_diag_plot"),
         ("ui_curve_section_optimization", "show_optimization_plot"),
+        ("ui_curve_section_optimization_evolution", "show_optimization_evolution_plot"),
     )
 
     _ADC_DYNAMIC_GROUP_TAG = "ui_curve_group_adc_dynamic"
@@ -302,6 +304,7 @@ class UIPlottingMixin:
             "show_torque_plot": "torque",
             "show_diag_plot": "diag",
             "show_optimization_plot": "optimization",
+            "show_optimization_evolution_plot": "optimization_evolution",
         }
         for section_tag, state_attr in self._PLOT_SECTION_VISIBILITY:
             visible = key_by_state_attr.get(state_attr) in active_plot_keys
@@ -549,6 +552,7 @@ class UIPlottingMixin:
             "plot_diag": "diag" in active_plot_keys,
             "plot_force_location": "force_location" in active_plot_keys,
             "plot_optimization": "optimization" in active_plot_keys,
+            "plot_optimization_evolution": "optimization_evolution" in active_plot_keys,
         }
         for tag, visible in plot_map.items():
             if dpg.does_item_exist(tag):
@@ -560,9 +564,82 @@ class UIPlottingMixin:
 
     def _sync_plot_legend_visibility(self):
         show_legends = bool(getattr(self.state, "plot_show_legends", True))
-        for legend_tag in ("legend_force", "legend_adc", "legend_torque", "legend_diag", "legend_force_location", "legend_optimization"):
+        for legend_tag in (
+            "legend_force",
+            "legend_adc",
+            "legend_torque",
+            "legend_diag",
+            "legend_force_location",
+            "legend_optimization",
+            "legend_optimization_evolution",
+        ):
             if dpg.does_item_exist(legend_tag):
                 dpg.configure_item(legend_tag, show=show_legends)
+
+    def _sync_optimization_evolution_plot_series(self):
+        with self.state.lock:
+            x_hist = [float(v) for v in list(getattr(self.state, "optimization_individual_index_history", []))]
+            numeric_hist = {
+                str(k): [float(v) for v in list(vals or [])]
+                for k, vals in dict(getattr(self.state, "optimization_evolved_numeric_history", {}) or {}).items()
+            }
+            categorical_hist = {
+                str(param): {
+                    str(category): [float(v) for v in list(fracs or [])]
+                    for category, fracs in dict(cat_map or {}).items()
+                }
+                for param, cat_map in dict(getattr(self.state, "optimization_evolved_categorical_fraction_history", {}) or {}).items()
+            }
+
+        expected_numeric_keys = set(numeric_hist.keys())
+        existing_numeric = dict(getattr(self, "dynamic_opt_numeric_tags", {}) or {})
+        for key, tag in list(existing_numeric.items()):
+            if key in expected_numeric_keys:
+                continue
+            if dpg.does_item_exist(tag):
+                dpg.delete_item(tag)
+            self.dynamic_opt_numeric_tags.pop(key, None)
+
+        for key in sorted(expected_numeric_keys):
+            tag = self.dynamic_opt_numeric_tags.get(key)
+            if (tag is None) or (not dpg.does_item_exist(tag)):
+                tag = f"s_opt_evo_num_{self._safe_tag(key)}"
+                if not dpg.does_item_exist(tag):
+                    dpg.add_line_series([], [], label=f"{key} (norm)", parent="y_axis_opt_evo", tag=tag)
+                self.dynamic_opt_numeric_tags[key] = tag
+            self._remember_curve_label(tag, fallback_label=f"{key} (norm)")
+            dpg.set_value(tag, [x_hist, list(numeric_hist.get(key, []))])
+
+        expected_cat_pairs = set()
+        for param, cat_map in categorical_hist.items():
+            for category in cat_map.keys():
+                expected_cat_pairs.add((str(param), str(category)))
+
+        existing_categorical = dict(getattr(self, "dynamic_opt_categorical_tags", {}) or {})
+        for pair, tag in list(existing_categorical.items()):
+            if pair in expected_cat_pairs:
+                continue
+            if dpg.does_item_exist(tag):
+                dpg.delete_item(tag)
+            self.dynamic_opt_categorical_tags.pop(pair, None)
+
+        for param, category in sorted(expected_cat_pairs):
+            pair = (str(param), str(category))
+            tag = self.dynamic_opt_categorical_tags.get(pair)
+            if (tag is None) or (not dpg.does_item_exist(tag)):
+                tag = f"s_opt_evo_cat_{self._safe_tag(param)}_{self._safe_tag(category)}"
+                if not dpg.does_item_exist(tag):
+                    dpg.add_line_series([], [], label=f"{param}:{category}", parent="y_axis_opt_evo", tag=tag)
+                self.dynamic_opt_categorical_tags[pair] = tag
+            self._remember_curve_label(tag, fallback_label=f"{param}:{category}")
+            y_vals = list(categorical_hist.get(param, {}).get(category, []))
+            dpg.set_value(tag, [x_hist, y_vals])
+
+        if dpg.does_item_exist("x_axis_opt_evo"):
+            max_x = max(1.0, float(len(x_hist)))
+            dpg.set_axis_limits("x_axis_opt_evo", 1.0, max_x + 0.25)
+        if dpg.does_item_exist("y_axis_opt_evo"):
+            dpg.set_axis_limits("y_axis_opt_evo", 0.0, 1.0)
 
     def _toggle_plot_item(self, sender, app_data, user_data):
         _ = sender
@@ -753,6 +830,16 @@ class UIPlottingMixin:
         for tag in getattr(self, "dynamic_adc_noisy_tags", {}).values():
             if dpg.does_item_exist(tag):
                 dpg.set_value(tag, empty_xy)
+
+        for tag in dict(getattr(self, "dynamic_opt_numeric_tags", {}) or {}).values():
+            if dpg.does_item_exist(tag):
+                dpg.delete_item(tag)
+        self.dynamic_opt_numeric_tags = {}
+
+        for tag in dict(getattr(self, "dynamic_opt_categorical_tags", {}) or {}).values():
+            if dpg.does_item_exist(tag):
+                dpg.delete_item(tag)
+        self.dynamic_opt_categorical_tags = {}
 
         self._last_plotted_t = None
 

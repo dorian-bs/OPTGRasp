@@ -303,6 +303,7 @@ DEFAULT_SHOW_ADC_PLOT = True
 DEFAULT_SHOW_TORQUE_PLOT = True
 DEFAULT_SHOW_DIAG_PLOT = True
 DEFAULT_SHOW_FORCE_LOCATION_PLOT = True
+DEFAULT_SHOW_OPTIMIZATION_EVOLUTION_PLOT = False
 
 # 2x2 dashboard slot assignments. Each slot selects a plot key.
 PLOT_SLOT_KEYS = ("slot_1", "slot_2", "slot_3", "slot_4")
@@ -517,6 +518,7 @@ PLOT_DEFAULTS = {
     "show_torque_plot": DEFAULT_SHOW_TORQUE_PLOT,
     "show_diag_plot": DEFAULT_SHOW_DIAG_PLOT,
     "show_force_location_plot": DEFAULT_SHOW_FORCE_LOCATION_PLOT,
+    "show_optimization_evolution_plot": DEFAULT_SHOW_OPTIMIZATION_EVOLUTION_PLOT,
 }
 
 PLOT_AXIS_DEFAULTS = {

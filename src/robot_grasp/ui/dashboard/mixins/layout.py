@@ -492,6 +492,7 @@ class UILayoutMixin:
                                         ("Joint Torques", "ui_curve_section_torque", "show_torque_plot", "torque"),
                                         ("Controller Diagnostics", "ui_curve_section_diag", "show_diag_plot", "diag"),
                                         ("Optimization", "ui_curve_section_optimization", "show_optimization_plot", "optimization"),
+                                        ("Optimization Evolution", "ui_curve_section_optimization_evolution", "show_optimization_evolution_plot", "optimization_evolution"),
                                     ]
                                     for section_label, section_tag, state_attr, plot_key in curve_sections:
                                         with dpg.tree_node(
@@ -1359,6 +1360,13 @@ class UILayoutMixin:
                         dpg.set_axis_limits("y_axis_opt", -1.0, 1.0)
                         dpg.add_line_series([], [], label="Best Fitness", parent="y_axis_opt", tag="s_opt_best")
                         dpg.add_line_series([], [], label="Mean Fitness", parent="y_axis_opt", tag="s_opt_avg")
+
+                    with dpg.plot(label="Optimization Evolution (Per Individual)", height=400, width=540, tag="plot_optimization_evolution", show=False):
+                        dpg.add_plot_legend(tag="legend_optimization_evolution", show=bool(getattr(self.state, "plot_show_legends", True)))
+                        dpg.add_plot_axis(dpg.mvXAxis, label="Evaluated Individual Index", tag="x_axis_opt_evo")
+                        dpg.add_plot_axis(dpg.mvYAxis, label="Normalized Value / Category Fraction", tag="y_axis_opt_evo")
+                        dpg.set_axis_limits("x_axis_opt_evo", 1.0, 2.0)
+                        dpg.set_axis_limits("y_axis_opt_evo", 0.0, 1.0)
 
     def _finalize_build(self):
         dpg.show_viewport()

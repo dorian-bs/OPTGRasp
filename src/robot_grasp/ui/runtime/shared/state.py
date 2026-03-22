@@ -162,6 +162,7 @@ class SharedState:
         self.show_torque_plot = ui_defaults.DEFAULT_SHOW_TORQUE_PLOT
         self.show_diag_plot = ui_defaults.DEFAULT_SHOW_DIAG_PLOT
         self.show_force_location_plot = ui_defaults.DEFAULT_SHOW_FORCE_LOCATION_PLOT
+        self.show_optimization_evolution_plot = bool(getattr(ui_defaults, "DEFAULT_SHOW_OPTIMIZATION_EVOLUTION_PLOT", False))
         self.plot_curve_visibility = {}
         self.plot_slot_assignments = dict(ui_defaults.DEFAULT_PLOT_SLOT_ASSIGNMENTS)
 
@@ -192,6 +193,9 @@ class SharedState:
         self.optimization_generation_history = collections.deque(maxlen=MAX_HISTORY)
         self.optimization_best_history = collections.deque(maxlen=MAX_HISTORY)
         self.optimization_best_candidates = []
+        self.optimization_individual_index_history = collections.deque(maxlen=MAX_HISTORY)
+        self.optimization_evolved_numeric_history = {}
+        self.optimization_evolved_categorical_fraction_history = {}
         self.optimization_saved_result_name = ""
         self.optimization_preferences = {}
         self.optimization_speed_scale = float(ui_defaults.DEFAULT_OPTIMIZATION_RUNTIME_SPEED_SCALE)
