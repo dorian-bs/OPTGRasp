@@ -252,6 +252,7 @@ class TestBuildActiveXmlTipInjection(unittest.TestCase):
                     "params": {
                         "tip_contact_profile": "soft",
                         "solref": "0.05 0.5",
+                        "solimp": "0.91 0.99 0.0015 0.6 2",
                         "friction": "2.2 0.4 0.0007",
                     }
                 },
@@ -268,10 +269,31 @@ class TestBuildActiveXmlTipInjection(unittest.TestCase):
         left_anchor = next(b for b in root.iter("body") if b.get("name") == "left_tip_block_anchor")
         left_geom = next(g for g in left_anchor.findall("geom") if g.get("name") == "left_distal_link_geom")
 
-        soft_expected = sensor_defaults.tip_contact_profile_params("soft")
         self.assertEqual(left_geom.get("solref"), "0.05 0.5")
+        self.assertEqual(left_geom.get("solimp"), "0.91 0.99 0.0015 0.6 2")
         self.assertEqual(left_geom.get("friction"), "2.2 0.4 0.0007")
-        self.assertEqual(left_geom.get("solimp"), soft_expected["solimp"])
+
+    def test_partial_contact_override_is_rejected(self):
+        cfg = {
+            "tactile_left_tip": {
+                "model": "N1",
+                "channel": 0,
+                "tip_xml": {
+                    "params": {
+                        "solref": "0.05 0.5",
+                        "tip_material_profile": "human_touch",
+                    }
+                },
+            },
+            "tactile_right_tip": {"model": "ideal", "channel": 0},
+        }
+
+        with self.assertRaisesRegex(ValueError, "set both solref and solimp or neither"):
+            build_active_xml(
+                self.tmpfile.name,
+                active_sensors=["tactile_left_tip", "tactile_right_tip"],
+                sensor_config=cfg,
+            )
 
     def test_family_default_material_profiles_are_applied(self):
         cfg = {

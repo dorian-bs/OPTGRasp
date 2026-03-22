@@ -37,16 +37,37 @@ class BaseSensor:
 class IdealSensor(BaseSensor):
     """Perfect pass-through sensor used as the temporary global baseline."""
 
+    def __init__(
+        self,
+        *,
+        saturate_limits: bool = True,
+        min_force_n: float | None = None,
+        max_force_n: float | None = None,
+    ):
+        self.saturate_limits = bool(saturate_limits)
+        self.min_force_n = None if min_force_n is None else float(min_force_n)
+        self.max_force_n = None if max_force_n is None else float(max_force_n)
+
+    def _clip_force(self, values):
+        if not self.saturate_limits:
+            return values
+        out = np.asarray(values, dtype=np.float64)
+        if self.min_force_n is not None:
+            out = np.maximum(out, self.min_force_n)
+        if self.max_force_n is not None:
+            out = np.minimum(out, self.max_force_n)
+        return out
+
     def read(self, ideal_force, dt: float | None = None, context: Mapping[str, Any] | None = None):
         _ = dt
         _ = context
-        arr = np.asarray(ideal_force, dtype=np.float64)
+        arr = self._clip_force(np.asarray(ideal_force, dtype=np.float64))
         if arr.ndim == 0:
             return float(arr)
         return arr
 
     def infer_force(self, reading):
-        arr = np.asarray(reading, dtype=np.float64)
+        arr = self._clip_force(np.asarray(reading, dtype=np.float64))
         if arr.ndim == 0:
             return float(arr)
         return arr
@@ -58,16 +79,37 @@ class PassiveMechanicalSensor(BaseSensor):
     No electrical signal is produced; reading/inference are pass-through in force units.
     """
 
+    def __init__(
+        self,
+        *,
+        saturate_limits: bool = True,
+        min_force_n: float | None = None,
+        max_force_n: float | None = None,
+    ):
+        self.saturate_limits = bool(saturate_limits)
+        self.min_force_n = None if min_force_n is None else float(min_force_n)
+        self.max_force_n = None if max_force_n is None else float(max_force_n)
+
+    def _clip_force(self, values):
+        if not self.saturate_limits:
+            return values
+        out = np.asarray(values, dtype=np.float64)
+        if self.min_force_n is not None:
+            out = np.maximum(out, self.min_force_n)
+        if self.max_force_n is not None:
+            out = np.minimum(out, self.max_force_n)
+        return out
+
     def read(self, ideal_force, dt: float | None = None, context: Mapping[str, Any] | None = None):
         _ = dt
         _ = context
-        arr = np.asarray(ideal_force, dtype=np.float64)
+        arr = self._clip_force(np.asarray(ideal_force, dtype=np.float64))
         if arr.ndim == 0:
             return float(arr)
         return arr
 
     def infer_force(self, reading):
-        arr = np.asarray(reading, dtype=np.float64)
+        arr = self._clip_force(np.asarray(reading, dtype=np.float64))
         if arr.ndim == 0:
             return float(arr)
         return arr
@@ -84,6 +126,7 @@ class AnalyticalPneumaticSensor(BaseSensor):
     def __init__(
         self,
         *,
+        saturate_limits: bool = True,
         stiffness_n_per_m: float = sensor_defaults.DEFAULT_ANALYTICAL_STIFFNESS_N_PER_M,
         voltage_bias_v: float = sensor_defaults.DEFAULT_ANALYTICAL_VOLTAGE_BIAS_V,
         voltage_gain_v_per_m: float = sensor_defaults.DEFAULT_ANALYTICAL_VOLTAGE_GAIN_V_PER_M,
@@ -95,6 +138,7 @@ class AnalyticalPneumaticSensor(BaseSensor):
         depth_force_blend: float = sensor_defaults.DEFAULT_ANALYTICAL_DEPTH_FORCE_BLEND,
         depth_dynamics_tau_s: float = sensor_defaults.DEFAULT_ANALYTICAL_DEPTH_DYNAMICS_TAU_S,
     ):
+        self.saturate_limits = bool(saturate_limits)
         self.stiffness_n_per_m = max(1e-6, float(stiffness_n_per_m))
         self.c0 = float(voltage_bias_v)
         self.c1 = float(voltage_gain_v_per_m)
@@ -107,6 +151,16 @@ class AnalyticalPneumaticSensor(BaseSensor):
         self.depth_dynamics_tau_s = max(0.0, float(depth_dynamics_tau_s))
         self._last_voltage = 0.0
         self._last_depth_m = 0.0
+
+    def _clip_voltage(self, voltage_v: float) -> float:
+        if not self.saturate_limits:
+            return float(voltage_v)
+        voltage = float(voltage_v)
+        if self.vmin is not None:
+            voltage = max(self.vmin, voltage)
+        if self.vmax is not None:
+            voltage = min(self.vmax, voltage)
+        return float(voltage)
 
     @staticmethod
     def _coerce_depth_from_context(context: Mapping[str, Any] | None, fallback_depth_m: float) -> float:
@@ -157,10 +211,7 @@ class AnalyticalPneumaticSensor(BaseSensor):
         self._last_depth_m = depth_m
 
         voltage = self.c0 + (self.c1 * depth_m) + (self.c2 * depth_m * depth_m)
-        if self.vmin is not None:
-            voltage = max(self.vmin, voltage)
-        if self.vmax is not None:
-            voltage = min(self.vmax, voltage)
+        voltage = self._clip_voltage(float(voltage))
 
         self._last_voltage = float(voltage)
         return self._last_voltage
@@ -170,6 +221,8 @@ class AnalyticalPneumaticSensor(BaseSensor):
             voltage = float(np.asarray(reading, dtype=np.float64).reshape(-1)[0])
         except (TypeError, ValueError, IndexError):
             return 0.0
+
+        voltage = self._clip_voltage(voltage)
 
         if abs(self.c2) <= 1e-12:
             if abs(self.c1) <= 1e-12:
@@ -211,6 +264,7 @@ class SurrogateSensor(BaseSensor):
     def __init__(
         self,
         *,
+        saturate_limits: bool = True,
         artifact_path: str | Path | None = None,
         output_dim: int = sensor_defaults.DEFAULT_SURROGATE_OUTPUT_DIM,
         input_scale_xy_m: float = sensor_defaults.DEFAULT_SURROGATE_INPUT_SCALE_XY_M,
@@ -218,7 +272,10 @@ class SurrogateSensor(BaseSensor):
         output_scale: float = sensor_defaults.DEFAULT_SURROGATE_OUTPUT_SCALE,
         scalar_mode: str = sensor_defaults.DEFAULT_SURROGATE_SCALAR_MODE,
         force_to_depth_m_per_n: float = sensor_defaults.DEFAULT_SURROGATE_FORCE_TO_DEPTH_M_PER_N,
+        min_scalar_output: float | None = None,
+        max_scalar_output: float | None = None,
     ):
+        self.saturate_limits = bool(saturate_limits)
         self.artifact_path = None if artifact_path is None else Path(artifact_path)
         self.output_dim = max(1, int(output_dim))
         self.input_scale_xy_m = max(1e-6, float(input_scale_xy_m))
@@ -226,11 +283,23 @@ class SurrogateSensor(BaseSensor):
         self.output_scale = max(0.0, float(output_scale))
         self.scalar_mode = str(scalar_mode or "l2").strip().lower()
         self.force_to_depth_m_per_n = max(0.0, float(force_to_depth_m_per_n))
+        self.min_scalar_output = None if min_scalar_output is None else float(min_scalar_output)
+        self.max_scalar_output = None if max_scalar_output is None else float(max_scalar_output)
 
         self._layers: list[tuple[np.ndarray, np.ndarray]] = []
         self._last_signal = np.zeros((self.output_dim,), dtype=np.float64)
         self._last_force_n = 0.0
         self._load_artifact_if_available()
+
+    def _clip_scalar_output(self, value: float) -> float:
+        if not self.saturate_limits:
+            return float(value)
+        out = float(value)
+        if self.min_scalar_output is not None:
+            out = max(out, self.min_scalar_output)
+        if self.max_scalar_output is not None:
+            out = min(out, self.max_scalar_output)
+        return float(out)
 
     def _load_artifact_if_available(self) -> None:
         if self.artifact_path is None or not self.artifact_path.exists():
@@ -332,7 +401,8 @@ class SurrogateSensor(BaseSensor):
 
     def read(self, ideal_force, dt: float | None = None, context: Mapping[str, Any] | None = None):
         _ = dt
-        self._last_force_n = max(0.0, float(np.asarray(ideal_force, dtype=np.float64).reshape(-1)[0]))
+        raw_force = float(np.asarray(ideal_force, dtype=np.float64).reshape(-1)[0])
+        self._last_force_n = max(0.0, raw_force) if self.saturate_limits else raw_force
 
         x_m, y_m = self._coerce_xy(context)
         depth_m = self._coerce_depth(context)
@@ -346,7 +416,7 @@ class SurrogateSensor(BaseSensor):
         )
 
         self._last_signal = self._forward_signal(features)
-        return self._scalarize(self._last_signal)
+        return self._clip_scalar_output(self._scalarize(self._last_signal))
 
     def infer_force(self, reading):
         _ = reading

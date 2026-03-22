@@ -210,6 +210,17 @@ def _apply_contact_from_material(
         params["solimp"] = solimp
 
 
+def _validate_contact_pair_overrides(explicit_keys: set[str]) -> None:
+    has_solref = "solref" in explicit_keys
+    has_solimp = "solimp" in explicit_keys
+    if has_solref == has_solimp:
+        return
+    raise ValueError(
+        "Invalid tip contact override: set both solref and solimp or neither. "
+        "Partial overrides produce inconsistent contact dynamics."
+    )
+
+
 def _apply_parametric_geometry(
     params: dict[str, Any],
     *,
@@ -602,26 +613,28 @@ def render_tip_xml_fragment(
     normalized_family = _normalize_family(family)
     params = _default_params(side=side, family=normalized_family, axis_sign=axis_sign)
     template_xml, template_key, model_params, body_type = _template_and_params_overrides(sensor_model_cfg, normalized_family)
+    explicit_keys = set(model_params.keys())
+    _validate_contact_pair_overrides(explicit_keys)
     params.update(model_params)
     _apply_contact_profile_defaults(
         params,
         family=normalized_family,
-        explicit_keys=set(model_params.keys()),
+        explicit_keys=explicit_keys,
     )
     _apply_material_profile_defaults(
         params,
         family=normalized_family,
-        explicit_keys=set(model_params.keys()),
+        explicit_keys=explicit_keys,
     )
     _apply_contact_from_material(
         params,
-        explicit_keys=set(model_params.keys()),
+        explicit_keys=explicit_keys,
     )
     _apply_parametric_geometry(
         params,
         axis_sign=axis_sign,
         body_type=body_type,
-        explicit_keys=set(model_params.keys()),
+        explicit_keys=explicit_keys,
     )
 
     params["family"] = normalized_family

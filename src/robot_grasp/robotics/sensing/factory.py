@@ -111,7 +111,7 @@ def build_sensor_processor(
 ):
     """Build one sensor processor and normalized config from UI/runtime settings."""
 
-    _ = saturate_limits
+    saturate_limits = bool(saturate_limits)
     _ = sensor_name
 
     if isinstance(config_value, Mapping):
@@ -130,18 +130,38 @@ def build_sensor_processor(
     normalized_cfg = dict(cfg)
     normalized_cfg["model"] = requested_model
     normalized_cfg["channel"] = channel_idx
+    normalized_cfg["saturate_limits"] = saturate_limits
+
+    limits_cfg = normalized_cfg.get("limits", {})
+    if not isinstance(limits_cfg, Mapping):
+        limits_cfg = {}
+
+    min_force_n = limits_cfg.get("min_force_n") if saturate_limits else None
+    max_force_n = limits_cfg.get("max_force_n") if saturate_limits else None
 
     if requested_model.lower() == sensor_defaults.DEFAULT_SENSOR_MODEL:
         normalized_cfg["processor"] = sensor_defaults.DEFAULT_SENSOR_MODEL
         return (
-            IdealSensor(),
+            IdealSensor(
+                saturate_limits=saturate_limits,
+                min_force_n=min_force_n,
+                max_force_n=max_force_n,
+            ),
             normalized_cfg,
             infer_default_sensor_context(sensor_defaults.DEFAULT_SENSOR_MODEL),
         )
 
     if requested_model in _PASSIVE_SENSOR_FAMILIES:
         normalized_cfg.setdefault("processor", "passive")
-        return PassiveMechanicalSensor(), normalized_cfg, infer_default_sensor_context(requested_model)
+        return (
+            PassiveMechanicalSensor(
+                saturate_limits=saturate_limits,
+                min_force_n=min_force_n,
+                max_force_n=max_force_n,
+            ),
+            normalized_cfg,
+            infer_default_sensor_context(requested_model),
+        )
 
     if requested_model in _ANALYTICAL_SENSOR_FAMILIES:
         analytical_cfg = normalized_cfg.get("analytical", {})
@@ -149,6 +169,7 @@ def build_sensor_processor(
             analytical_cfg = {}
 
         processor = AnalyticalPneumaticSensor(
+            saturate_limits=saturate_limits,
             stiffness_n_per_m=float(
                 analytical_cfg.get(
                     "stiffness_n_per_m",
@@ -176,11 +197,11 @@ def build_sensor_processor(
             min_voltage_v=analytical_cfg.get(
                 "min_voltage_v",
                 sensor_defaults.DEFAULT_ANALYTICAL_MIN_VOLTAGE_V,
-            ),
+            ) if saturate_limits else None,
             max_voltage_v=analytical_cfg.get(
                 "max_voltage_v",
                 sensor_defaults.DEFAULT_ANALYTICAL_MAX_VOLTAGE_V,
-            ),
+            ) if saturate_limits else None,
             force_deadzone_n=float(
                 analytical_cfg.get(
                     "force_deadzone_n",
@@ -225,6 +246,7 @@ def build_sensor_processor(
             )
 
         processor = SurrogateSensor(
+            saturate_limits=saturate_limits,
             artifact_path=artifact_path,
             output_dim=int(surrogate_cfg.get("output_dim", sensor_defaults.DEFAULT_SURROGATE_OUTPUT_DIM)),
             input_scale_xy_m=float(
@@ -255,6 +277,8 @@ def build_sensor_processor(
                     sensor_defaults.DEFAULT_SURROGATE_FORCE_TO_DEPTH_M_PER_N,
                 )
             ),
+            min_scalar_output=surrogate_cfg.get("min_scalar_output") if saturate_limits else None,
+            max_scalar_output=surrogate_cfg.get("max_scalar_output") if saturate_limits else None,
         )
         normalized_cfg.setdefault("processor", "surrogate")
         normalized_cfg.setdefault("surrogate", dict(surrogate_cfg))

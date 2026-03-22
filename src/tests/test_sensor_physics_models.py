@@ -53,6 +53,75 @@ class TestSensorPhysicsModels(unittest.TestCase):
         self.assertGreaterEqual(inferred_force, 0.0)
         self.assertEqual(sensor.signal_vector().shape, (1,))
 
+    def test_factory_saturation_toggle_controls_analytical_voltage_clipping(self):
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            sat_sensor, sat_cfg, _ = build_sensor_processor(
+                sensor_name="tactile_left_tip",
+                config_value={
+                    "model": "N1",
+                    "channel": 0,
+                    "analytical": {
+                        "stiffness_n_per_m": 1.0,
+                        "voltage_gain_v_per_m": 1000.0,
+                        "min_voltage_v": 0.0,
+                        "max_voltage_v": 1.0,
+                        "depth_force_consistency_ratio": 1.0,
+                        "depth_force_blend": 1.0,
+                        "depth_dynamics_tau_s": 0.0,
+                    },
+                },
+                data_dir=tmp_dir,
+                saturate_limits=True,
+            )
+            unsat_sensor, unsat_cfg, _ = build_sensor_processor(
+                sensor_name="tactile_left_tip",
+                config_value={
+                    "model": "N1",
+                    "channel": 0,
+                    "analytical": {
+                        "stiffness_n_per_m": 1.0,
+                        "voltage_gain_v_per_m": 1000.0,
+                        "min_voltage_v": 0.0,
+                        "max_voltage_v": 1.0,
+                        "depth_force_consistency_ratio": 1.0,
+                        "depth_force_blend": 1.0,
+                        "depth_dynamics_tau_s": 0.0,
+                    },
+                },
+                data_dir=tmp_dir,
+                saturate_limits=False,
+            )
+
+        self.assertTrue(bool(sat_cfg.get("saturate_limits", False)))
+        self.assertFalse(bool(unsat_cfg.get("saturate_limits", True)))
+
+        # Very large depth-induced voltage saturates only when limits are enabled.
+        sat_reading = float(sat_sensor.read(0.01, context={"compression_depth_m": 0.01}))
+        unsat_reading = float(unsat_sensor.read(0.01, context={"compression_depth_m": 0.01}))
+        self.assertAlmostEqual(sat_reading, 1.0, places=9)
+        self.assertGreater(unsat_reading, 1.0)
+
+    def test_factory_saturation_toggle_controls_surrogate_negative_force_clamp(self):
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            sat_sensor, _, _ = build_sensor_processor(
+                sensor_name="tactile_right_tip",
+                config_value={"model": "A2", "channel": 0},
+                data_dir=tmp_dir,
+                saturate_limits=True,
+            )
+            unsat_sensor, _, _ = build_sensor_processor(
+                sensor_name="tactile_right_tip",
+                config_value={"model": "A2", "channel": 0},
+                data_dir=tmp_dir,
+                saturate_limits=False,
+            )
+
+        _ = sat_sensor.read(-0.5, context={"compression_depth_m": 0.0})
+        _ = unsat_sensor.read(-0.5, context={"compression_depth_m": 0.0})
+
+        self.assertEqual(float(sat_sensor.infer_force(0.0)), 0.0)
+        self.assertLess(float(unsat_sensor.infer_force(0.0)), 0.0)
+
     def test_analytical_n1_caps_depth_when_context_implies_force_far_above_input(self):
         sensor = AnalyticalPneumaticSensor(
             stiffness_n_per_m=3000.0,
