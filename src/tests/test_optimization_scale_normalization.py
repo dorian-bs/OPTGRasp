@@ -108,6 +108,34 @@ class TestOptimizationScaleNormalization(unittest.TestCase):
         self.assertEqual(float(clipped["controller_sampling_rate_hz"]), float(requested["controller_sampling_rate_hz"]))
         self.assertEqual(int(clipped["mpc_horizon"]), int(requested["mpc_horizon"]))
 
+    def test_covariance_regularization_is_clamped_to_min_bound(self):
+        ui = _DummyOptimizationBounds()
+
+        ui._set_optimization_param(
+            sender=None,
+            app_data=float(getattr(ui_defaults, "OPTIMIZATION_CMA_COV_REG_MIN", 1e-8)) * 0.01,
+            user_data="optimization_cma_cov_reg",
+        )
+
+        self.assertEqual(
+            float(ui.optimization_cma_cov_reg),
+            float(getattr(ui_defaults, "OPTIMIZATION_CMA_COV_REG_MIN", 1e-8)),
+        )
+
+    def test_covariance_regularization_is_clamped_to_max_bound(self):
+        ui = _DummyOptimizationBounds()
+
+        ui._set_optimization_param(
+            sender=None,
+            app_data=float(getattr(ui_defaults, "OPTIMIZATION_CMA_COV_REG_MAX", 1e-2)) * 100.0,
+            user_data="optimization_cma_cov_reg",
+        )
+
+        self.assertEqual(
+            float(ui.optimization_cma_cov_reg),
+            float(getattr(ui_defaults, "OPTIMIZATION_CMA_COV_REG_MAX", 1e-2)),
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

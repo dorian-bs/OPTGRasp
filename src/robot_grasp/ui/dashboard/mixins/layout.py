@@ -1069,6 +1069,12 @@ class UILayoutMixin:
                                         dpg.add_input_float(
                                             label="Cov Regularization",
                                             default_value=float(getattr(self, "optimization_cma_cov_reg", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_CMA_COV_REG", 1e-5))),
+                                            min_value=float(getattr(ui_defaults, "OPTIMIZATION_CMA_COV_REG_MIN", 1e-8)),
+                                            max_value=float(getattr(ui_defaults, "OPTIMIZATION_CMA_COV_REG_MAX", 1e-2)),
+                                            min_clamped=True,
+                                            max_clamped=True,
+                                            step=1e-7,
+                                            step_fast=1e-6,
                                             callback=self._set_optimization_param,
                                             user_data="optimization_cma_cov_reg",
                                             width=compact_slider_w,

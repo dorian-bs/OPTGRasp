@@ -1302,6 +1302,13 @@ class UIOptimizationMixin:
         ))
         return float(max(1e-3, end_time))
 
+    @staticmethod
+    def _optimization_eval_poll_sleep_s(speed_scale):
+        """Return optimization polling sleep with high-speed scaling support."""
+
+        scale = float(max(1e-6, float(speed_scale)))
+        return float(max(5e-4, 0.05 / scale))
+
     def _evaluate_candidate(self, candidate, baseline_overrides, *, scenario_pool=None, rng=None):
         _ = rng
         eval_scenarios = self._evaluation_scenario_sequence(candidate, scenario_pool)
@@ -1319,6 +1326,7 @@ class UIOptimizationMixin:
             ui_defaults.OPTIMIZATION_RUNTIME_SPEED_SCALE_MIN,
             ui_defaults.OPTIMIZATION_RUNTIME_SPEED_SCALE_MAX,
         ))
+        poll_sleep_s = self._optimization_eval_poll_sleep_s(speed_scale)
         scenario_budgets = [self._scenario_eval_budget_s(scenario_id) for scenario_id in eval_scenarios]
         eval_duration = float(max(1e-3, sum(float(v) for v in scenario_budgets)))
         warmup_ratio = float(np.clip(
@@ -1419,7 +1427,7 @@ class UIOptimizationMixin:
                     ideal_input_gaps.append(abs(ideal_force - controller_input))
                     overshoots.append(max(0.0, abs(measured) - abs(target)))
                     command_efforts.append(grip_cmd)
-                time.sleep(max(0.005, 0.05 / speed_scale))
+                time.sleep(poll_sleep_s)
 
             consumed = float(min(sub_segment_duration, max(0.0, sim_elapsed)))
             total_sim_elapsed += consumed

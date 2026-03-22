@@ -258,6 +258,13 @@ class PhysicsThread(
             return 1.0
         return float(np.clip(raw_scale, ui_defaults.OPTIMIZATION_RUNTIME_SPEED_SCALE_MIN, ui_defaults.OPTIMIZATION_RUNTIME_SPEED_SCALE_MAX))
 
+    @staticmethod
+    def _runtime_loop_sleep_s(speed_scale):
+        """Compute runtime loop sleep while preserving high speed-scale response."""
+
+        scale = float(max(1e-6, float(speed_scale)))
+        return float(max(2e-4, 0.005 / scale))
+
     def _controller_period_s(self):
         rate_hz = float(max(1e-3, float(getattr(self, "controller_rate_hz", ui_defaults.DEFAULT_CONTROLLER_SAMPLING_RATE_HZ))))
         return float(1.0 / rate_hz)
@@ -451,7 +458,4 @@ class PhysicsThread(
                 continue
 
             speed_scale = float(self._optimization_speed_scale())
-            if speed_scale > 1.0:
-                time.sleep(0.001)
-            else:
-                time.sleep(max(0.001, 0.005 / speed_scale))
+            time.sleep(self._runtime_loop_sleep_s(speed_scale))
