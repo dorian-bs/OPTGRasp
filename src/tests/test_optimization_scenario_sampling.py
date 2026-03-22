@@ -59,7 +59,10 @@ class _EvalDummyOptimization(UIOptimizationMixin):
         self.optimization_use_noisy_measurement = True
         self.optimization_runtime_speed_scale = 10.0
         self.optimization_fitness_error_weight = 1.0
-        self.optimization_fitness_peak_weight = 0.0
+        self.optimization_fitness_ideal_input_similarity_weight = 0.0
+        self.optimization_fitness_overshoot_weight = 0.0
+        self.optimization_fitness_stability_weight = 0.0
+        self.optimization_fitness_command_effort_weight = 0.0
         self.optimization_fitness_warmup_ratio = 0.0
         self.optimization_fitness_warmup_cap_s = 0.0
         self.applied_scenarios = []

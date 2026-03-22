@@ -136,7 +136,10 @@ class UIManager(
         self.optimization_cma_cov_reg = float(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_CMA_COV_REG", 1e-5))
         self.optimization_cma_category_mutation_prob = float(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_CMA_CATEGORY_MUTATION_PROB", 0.20))
         self.optimization_fitness_error_weight = float(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_ERROR_WEIGHT", 1.0))
-        self.optimization_fitness_peak_weight = float(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_PEAK_WEIGHT", 0.05))
+        self.optimization_fitness_ideal_input_similarity_weight = float(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_IDEAL_INPUT_SIMILARITY_WEIGHT", 0.35))
+        self.optimization_fitness_overshoot_weight = float(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_OVERSHOOT_WEIGHT", 0.60))
+        self.optimization_fitness_stability_weight = float(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_STABILITY_WEIGHT", 0.20))
+        self.optimization_fitness_command_effort_weight = float(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_COMMAND_EFFORT_WEIGHT", 0.05))
         self.optimization_fitness_warmup_ratio = float(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_WARMUP_RATIO", 0.30))
         self.optimization_fitness_warmup_cap_s = float(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_WARMUP_CAP_S", 0.35))
         self.optimization_current_run_params = {}
@@ -219,7 +222,10 @@ class UIManager(
             "optimization_cma_cov_reg",
             "optimization_cma_category_mutation_prob",
             "optimization_fitness_error_weight",
-            "optimization_fitness_peak_weight",
+            "optimization_fitness_ideal_input_similarity_weight",
+            "optimization_fitness_overshoot_weight",
+            "optimization_fitness_stability_weight",
+            "optimization_fitness_command_effort_weight",
             "optimization_fitness_warmup_ratio",
             "optimization_fitness_warmup_cap_s",
         ]

@@ -4,7 +4,7 @@
     "optimization_sensor_groups_text": "",
     "optimization_link_selected_tips": true,
     "optimization_sensor_families_text": "ideal, N1",
-    "optimization_scenarios_text": "Grip Pulses, Lift Cycle, Squeeze Hold",
+    "optimization_scenarios_text": "Squeeze Hold",
     "optimization_pop_size": 15,
     "optimization_generations": 60,
     "optimization_eval_duration_s": 15.0,

@@ -171,7 +171,10 @@ class UIOptimizationMixin:
             "optimization_cma_cov_reg": float(getattr(self, "optimization_cma_cov_reg", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_CMA_COV_REG", 1e-5))),
             "optimization_cma_category_mutation_prob": float(getattr(self, "optimization_cma_category_mutation_prob", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_CMA_CATEGORY_MUTATION_PROB", 0.20))),
             "optimization_fitness_error_weight": float(getattr(self, "optimization_fitness_error_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_ERROR_WEIGHT", 1.0))),
-            "optimization_fitness_peak_weight": float(getattr(self, "optimization_fitness_peak_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_PEAK_WEIGHT", 0.05))),
+            "optimization_fitness_ideal_input_similarity_weight": float(getattr(self, "optimization_fitness_ideal_input_similarity_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_IDEAL_INPUT_SIMILARITY_WEIGHT", 0.35))),
+            "optimization_fitness_overshoot_weight": float(getattr(self, "optimization_fitness_overshoot_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_OVERSHOOT_WEIGHT", 0.60))),
+            "optimization_fitness_stability_weight": float(getattr(self, "optimization_fitness_stability_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_STABILITY_WEIGHT", 0.20))),
+            "optimization_fitness_command_effort_weight": float(getattr(self, "optimization_fitness_command_effort_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_COMMAND_EFFORT_WEIGHT", 0.05))),
             "optimization_fitness_warmup_ratio": float(getattr(self, "optimization_fitness_warmup_ratio", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_WARMUP_RATIO", 0.30))),
             "optimization_fitness_warmup_cap_s": float(getattr(self, "optimization_fitness_warmup_cap_s", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_WARMUP_CAP_S", 0.35))),
         }
@@ -202,7 +205,14 @@ class UIOptimizationMixin:
             "Eval Duration (sim s): auto (derived from selected scenario end-times)",
             f"Speed Scale: x{float(params.get('optimization_runtime_speed_scale', ui_defaults.DEFAULT_OPTIMIZATION_RUNTIME_SPEED_SCALE)):.2f}",
             f"Fitness Measurement: {'noisy' if bool(params.get('optimization_use_noisy_measurement', getattr(ui_defaults, 'DEFAULT_OPTIMIZATION_USE_NOISY_MEASUREMENT', True))) else 'ideal'}",
-            f"Fitness Weights (error, peak): ({float(params.get('optimization_fitness_error_weight', getattr(ui_defaults, 'DEFAULT_OPTIMIZATION_FITNESS_ERROR_WEIGHT', 1.0))):.3f}, {float(params.get('optimization_fitness_peak_weight', getattr(ui_defaults, 'DEFAULT_OPTIMIZATION_FITNESS_PEAK_WEIGHT', 0.05))):.3f})",
+            (
+                "Fitness Weights (error, ideal-input, overshoot, stability, effort): "
+                f"({float(params.get('optimization_fitness_error_weight', getattr(ui_defaults, 'DEFAULT_OPTIMIZATION_FITNESS_ERROR_WEIGHT', 1.0))):.3f}, "
+                f"{float(params.get('optimization_fitness_ideal_input_similarity_weight', getattr(ui_defaults, 'DEFAULT_OPTIMIZATION_FITNESS_IDEAL_INPUT_SIMILARITY_WEIGHT', 0.35))):.3f}, "
+                f"{float(params.get('optimization_fitness_overshoot_weight', getattr(ui_defaults, 'DEFAULT_OPTIMIZATION_FITNESS_OVERSHOOT_WEIGHT', 0.60))):.3f}, "
+                f"{float(params.get('optimization_fitness_stability_weight', getattr(ui_defaults, 'DEFAULT_OPTIMIZATION_FITNESS_STABILITY_WEIGHT', 0.20))):.3f}, "
+                f"{float(params.get('optimization_fitness_command_effort_weight', getattr(ui_defaults, 'DEFAULT_OPTIMIZATION_FITNESS_COMMAND_EFFORT_WEIGHT', 0.05))):.3f})"
+            ),
             f"Warmup (ratio, cap s): ({float(params.get('optimization_fitness_warmup_ratio', getattr(ui_defaults, 'DEFAULT_OPTIMIZATION_FITNESS_WARMUP_RATIO', 0.30))):.3f}, {float(params.get('optimization_fitness_warmup_cap_s', getattr(ui_defaults, 'DEFAULT_OPTIMIZATION_FITNESS_WARMUP_CAP_S', 0.35))):.3f})",
             f"Selected Tips: {selected_tips if str(selected_tips).strip() else 'auto (all tips)'}",
             f"Sensor Families: {sensor_families if str(sensor_families).strip() else 'default'}",
@@ -463,9 +473,21 @@ class UIOptimizationMixin:
                 getattr(ui_defaults, "OPTIMIZATION_FITNESS_ERROR_WEIGHT_MIN", 0.0),
                 getattr(ui_defaults, "OPTIMIZATION_FITNESS_ERROR_WEIGHT_MAX", 10.0),
             ),
-            "optimization_fitness_peak_weight": (
-                getattr(ui_defaults, "OPTIMIZATION_FITNESS_PEAK_WEIGHT_MIN", 0.0),
-                getattr(ui_defaults, "OPTIMIZATION_FITNESS_PEAK_WEIGHT_MAX", 5.0),
+            "optimization_fitness_ideal_input_similarity_weight": (
+                getattr(ui_defaults, "OPTIMIZATION_FITNESS_IDEAL_INPUT_SIMILARITY_WEIGHT_MIN", 0.0),
+                getattr(ui_defaults, "OPTIMIZATION_FITNESS_IDEAL_INPUT_SIMILARITY_WEIGHT_MAX", 10.0),
+            ),
+            "optimization_fitness_overshoot_weight": (
+                getattr(ui_defaults, "OPTIMIZATION_FITNESS_OVERSHOOT_WEIGHT_MIN", 0.0),
+                getattr(ui_defaults, "OPTIMIZATION_FITNESS_OVERSHOOT_WEIGHT_MAX", 10.0),
+            ),
+            "optimization_fitness_stability_weight": (
+                getattr(ui_defaults, "OPTIMIZATION_FITNESS_STABILITY_WEIGHT_MIN", 0.0),
+                getattr(ui_defaults, "OPTIMIZATION_FITNESS_STABILITY_WEIGHT_MAX", 10.0),
+            ),
+            "optimization_fitness_command_effort_weight": (
+                getattr(ui_defaults, "OPTIMIZATION_FITNESS_COMMAND_EFFORT_WEIGHT_MIN", 0.0),
+                getattr(ui_defaults, "OPTIMIZATION_FITNESS_COMMAND_EFFORT_WEIGHT_MAX", 5.0),
             ),
             "optimization_fitness_warmup_ratio": (
                 getattr(ui_defaults, "OPTIMIZATION_FITNESS_WARMUP_RATIO_MIN", 0.0),
@@ -1230,7 +1252,9 @@ class UIOptimizationMixin:
         warmup_duration = min(float(warmup_cap_s), float(warmup_ratio * eval_duration))
 
         force_errors = []
-        peak_forces = []
+        ideal_input_gaps = []
+        overshoots = []
+        command_efforts = []
 
         total_sim_elapsed = 0.0
         rolled_segments = 0
@@ -1295,17 +1319,20 @@ class UIOptimizationMixin:
                     break
 
                 target = float(dbg.get("target_force", 0.0) or 0.0)
+                controller_input = float(dbg.get("smart_force", 0.0) or 0.0)
+                ideal_force = float(dbg.get("ideal_force", 0.0) or 0.0)
                 if use_noisy_measurement:
-                    measured = float(dbg.get("smart_force", 0.0) or 0.0)
-                    peak = float(dbg.get("raw_force_peak", 0.0) or 0.0)
+                    measured = controller_input
                 else:
-                    measured = float(dbg.get("ideal_force", 0.0) or 0.0)
-                    peak = abs(float(measured))
+                    measured = ideal_force
+                grip_cmd = abs(float(dbg.get("grip_cmd", 0.0) or 0.0))
 
                 absolute_elapsed = float(total_sim_elapsed + sim_elapsed)
                 if absolute_elapsed >= warmup_duration:
                     force_errors.append(abs(target - measured))
-                    peak_forces.append(abs(peak))
+                    ideal_input_gaps.append(abs(ideal_force - controller_input))
+                    overshoots.append(max(0.0, abs(measured) - abs(target)))
+                    command_efforts.append(grip_cmd)
                 time.sleep(max(0.005, 0.05 / speed_scale))
 
             consumed = float(min(sub_segment_duration, max(0.0, sim_elapsed)))
@@ -1319,32 +1346,65 @@ class UIOptimizationMixin:
         if not force_errors:
             return -1e6, {
                 "mean_abs_error": float("inf"),
-                "mean_peak_force": 0.0,
+                "mean_abs_ideal_input_gap": float("inf"),
+                "mean_overshoot": float("inf"),
+                "std_abs_error": float("inf"),
+                "mean_abs_command": float("inf"),
                 "eval_scenario_id": str(eval_scenarios[0]),
                 "eval_scenario_ids": list(eval_scenarios),
                 "scenario_rollovers": int(rolled_segments),
             }
 
         mean_error = float(np.mean(force_errors))
-        mean_peak = float(np.mean(peak_forces)) if peak_forces else 0.0
+        mean_ideal_input_gap = float(np.mean(ideal_input_gaps)) if ideal_input_gaps else 0.0
+        mean_overshoot = float(np.mean(overshoots)) if overshoots else 0.0
+        std_abs_error = float(np.std(force_errors)) if len(force_errors) > 1 else 0.0
+        mean_abs_command = float(np.mean(command_efforts)) if command_efforts else 0.0
         error_weight = float(np.clip(
             float(getattr(self, "optimization_fitness_error_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_ERROR_WEIGHT", 1.0))),
             getattr(ui_defaults, "OPTIMIZATION_FITNESS_ERROR_WEIGHT_MIN", 0.0),
             getattr(ui_defaults, "OPTIMIZATION_FITNESS_ERROR_WEIGHT_MAX", 10.0),
         ))
-        peak_weight = float(np.clip(
-            float(getattr(self, "optimization_fitness_peak_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_PEAK_WEIGHT", 0.05))),
-            getattr(ui_defaults, "OPTIMIZATION_FITNESS_PEAK_WEIGHT_MIN", 0.0),
-            getattr(ui_defaults, "OPTIMIZATION_FITNESS_PEAK_WEIGHT_MAX", 5.0),
+        ideal_input_weight = float(np.clip(
+            float(getattr(self, "optimization_fitness_ideal_input_similarity_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_IDEAL_INPUT_SIMILARITY_WEIGHT", 0.35))),
+            getattr(ui_defaults, "OPTIMIZATION_FITNESS_IDEAL_INPUT_SIMILARITY_WEIGHT_MIN", 0.0),
+            getattr(ui_defaults, "OPTIMIZATION_FITNESS_IDEAL_INPUT_SIMILARITY_WEIGHT_MAX", 10.0),
+        ))
+        overshoot_weight = float(np.clip(
+            float(getattr(self, "optimization_fitness_overshoot_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_OVERSHOOT_WEIGHT", 0.60))),
+            getattr(ui_defaults, "OPTIMIZATION_FITNESS_OVERSHOOT_WEIGHT_MIN", 0.0),
+            getattr(ui_defaults, "OPTIMIZATION_FITNESS_OVERSHOOT_WEIGHT_MAX", 10.0),
+        ))
+        stability_weight = float(np.clip(
+            float(getattr(self, "optimization_fitness_stability_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_STABILITY_WEIGHT", 0.20))),
+            getattr(ui_defaults, "OPTIMIZATION_FITNESS_STABILITY_WEIGHT_MIN", 0.0),
+            getattr(ui_defaults, "OPTIMIZATION_FITNESS_STABILITY_WEIGHT_MAX", 10.0),
+        ))
+        command_effort_weight = float(np.clip(
+            float(getattr(self, "optimization_fitness_command_effort_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_COMMAND_EFFORT_WEIGHT", 0.05))),
+            getattr(ui_defaults, "OPTIMIZATION_FITNESS_COMMAND_EFFORT_WEIGHT_MIN", 0.0),
+            getattr(ui_defaults, "OPTIMIZATION_FITNESS_COMMAND_EFFORT_WEIGHT_MAX", 5.0),
         ))
 
-        # Maximize fitness by minimizing force-tracking error while keeping some force authority.
-        fitness = float(-(error_weight * mean_error) + (peak_weight * mean_peak))
+        # Maximize fitness by minimizing multi-objective penalties across tracking and control realism.
+        fitness = float(-(
+            (error_weight * mean_error)
+            + (ideal_input_weight * mean_ideal_input_gap)
+            + (overshoot_weight * mean_overshoot)
+            + (stability_weight * std_abs_error)
+            + (command_effort_weight * mean_abs_command)
+        ))
         return fitness, {
             "mean_abs_error": mean_error,
-            "mean_peak_force": mean_peak,
+            "mean_abs_ideal_input_gap": mean_ideal_input_gap,
+            "mean_overshoot": mean_overshoot,
+            "std_abs_error": std_abs_error,
+            "mean_abs_command": mean_abs_command,
             "error_weight": error_weight,
-            "peak_weight": peak_weight,
+            "ideal_input_weight": ideal_input_weight,
+            "overshoot_weight": overshoot_weight,
+            "stability_weight": stability_weight,
+            "command_effort_weight": command_effort_weight,
             "warmup_duration_s": float(warmup_duration),
             "eval_scenario_id": str(eval_scenarios[0]),
             "eval_scenario_ids": list(eval_scenarios),
@@ -2101,7 +2161,10 @@ class UIOptimizationMixin:
                     "use_noisy_measurement": bool(getattr(self, "optimization_use_noisy_measurement", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_USE_NOISY_MEASUREMENT", True))),
                     "fitness": {
                         "error_weight": float(getattr(self, "optimization_fitness_error_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_ERROR_WEIGHT", 1.0))),
-                        "peak_weight": float(getattr(self, "optimization_fitness_peak_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_PEAK_WEIGHT", 0.05))),
+                        "ideal_input_similarity_weight": float(getattr(self, "optimization_fitness_ideal_input_similarity_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_IDEAL_INPUT_SIMILARITY_WEIGHT", 0.35))),
+                        "overshoot_weight": float(getattr(self, "optimization_fitness_overshoot_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_OVERSHOOT_WEIGHT", 0.60))),
+                        "stability_weight": float(getattr(self, "optimization_fitness_stability_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_STABILITY_WEIGHT", 0.20))),
+                        "command_effort_weight": float(getattr(self, "optimization_fitness_command_effort_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_COMMAND_EFFORT_WEIGHT", 0.05))),
                         "warmup_ratio": float(getattr(self, "optimization_fitness_warmup_ratio", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_WARMUP_RATIO", 0.30))),
                         "warmup_cap_s": float(getattr(self, "optimization_fitness_warmup_cap_s", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_WARMUP_CAP_S", 0.35))),
                     },
@@ -2324,7 +2387,10 @@ class UIOptimizationMixin:
         self.optimization_cma_cov_reg = float(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_CMA_COV_REG", 1e-5))
         self.optimization_cma_category_mutation_prob = float(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_CMA_CATEGORY_MUTATION_PROB", 0.20))
         self.optimization_fitness_error_weight = float(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_ERROR_WEIGHT", 1.0))
-        self.optimization_fitness_peak_weight = float(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_PEAK_WEIGHT", 0.05))
+        self.optimization_fitness_ideal_input_similarity_weight = float(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_IDEAL_INPUT_SIMILARITY_WEIGHT", 0.35))
+        self.optimization_fitness_overshoot_weight = float(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_OVERSHOOT_WEIGHT", 0.60))
+        self.optimization_fitness_stability_weight = float(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_STABILITY_WEIGHT", 0.20))
+        self.optimization_fitness_command_effort_weight = float(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_COMMAND_EFFORT_WEIGHT", 0.05))
         self.optimization_fitness_warmup_ratio = float(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_WARMUP_RATIO", 0.30))
         self.optimization_fitness_warmup_cap_s = float(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_WARMUP_CAP_S", 0.35))
         self.optimization_current_run_params = {}
@@ -2393,7 +2459,10 @@ class UIOptimizationMixin:
             "optimization_cma_cov_reg": float(getattr(self, "optimization_cma_cov_reg", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_CMA_COV_REG", 1e-5))),
             "optimization_cma_category_mutation_prob": float(getattr(self, "optimization_cma_category_mutation_prob", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_CMA_CATEGORY_MUTATION_PROB", 0.20))),
             "optimization_fitness_error_weight": float(getattr(self, "optimization_fitness_error_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_ERROR_WEIGHT", 1.0))),
-            "optimization_fitness_peak_weight": float(getattr(self, "optimization_fitness_peak_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_PEAK_WEIGHT", 0.05))),
+            "optimization_fitness_ideal_input_similarity_weight": float(getattr(self, "optimization_fitness_ideal_input_similarity_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_IDEAL_INPUT_SIMILARITY_WEIGHT", 0.35))),
+            "optimization_fitness_overshoot_weight": float(getattr(self, "optimization_fitness_overshoot_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_OVERSHOOT_WEIGHT", 0.60))),
+            "optimization_fitness_stability_weight": float(getattr(self, "optimization_fitness_stability_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_STABILITY_WEIGHT", 0.20))),
+            "optimization_fitness_command_effort_weight": float(getattr(self, "optimization_fitness_command_effort_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_COMMAND_EFFORT_WEIGHT", 0.05))),
             "optimization_fitness_warmup_ratio": float(getattr(self, "optimization_fitness_warmup_ratio", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_WARMUP_RATIO", 0.30))),
             "optimization_fitness_warmup_cap_s": float(getattr(self, "optimization_fitness_warmup_cap_s", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_WARMUP_CAP_S", 0.35))),
         }

@@ -1073,17 +1073,53 @@ class UILayoutMixin:
                                         )
                                         dpg.add_text("Scales the penalty on force-tracking error. Higher values push the optimizer to prioritize target tracking.", color=(150, 150, 150, 255), wrap=compact_slider_w)
                                         dpg.add_slider_float(
-                                            label="Peak Reward Weight",
-                                            default_value=float(getattr(self, "optimization_fitness_peak_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_PEAK_WEIGHT", 0.05))),
-                                            min_value=float(getattr(ui_defaults, "OPTIMIZATION_FITNESS_PEAK_WEIGHT_MIN", 0.0)),
-                                            max_value=float(getattr(ui_defaults, "OPTIMIZATION_FITNESS_PEAK_WEIGHT_MAX", 5.0)),
+                                            label="Ideal/Input Similarity Weight",
+                                            default_value=float(getattr(self, "optimization_fitness_ideal_input_similarity_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_IDEAL_INPUT_SIMILARITY_WEIGHT", 0.35))),
+                                            min_value=float(getattr(ui_defaults, "OPTIMIZATION_FITNESS_IDEAL_INPUT_SIMILARITY_WEIGHT_MIN", 0.0)),
+                                            max_value=float(getattr(ui_defaults, "OPTIMIZATION_FITNESS_IDEAL_INPUT_SIMILARITY_WEIGHT_MAX", 10.0)),
                                             callback=self._set_optimization_param,
-                                            user_data="optimization_fitness_peak_weight",
+                                            user_data="optimization_fitness_ideal_input_similarity_weight",
                                             width=compact_slider_w,
                                             format="%.3f",
-                                            tag="ui_opt_fit_peak_weight",
+                                            tag="ui_opt_fit_ideal_input_similarity_weight",
                                         )
-                                        dpg.add_text("Adds reward for maintaining force authority (mean peak force). Set near zero for pure error minimization.", color=(150, 150, 150, 255), wrap=compact_slider_w)
+                                        dpg.add_text("Penalizes mismatch between ideal force and controller input aggregate, improving realism alignment.", color=(150, 150, 150, 255), wrap=compact_slider_w)
+                                        dpg.add_slider_float(
+                                            label="Overshoot Weight",
+                                            default_value=float(getattr(self, "optimization_fitness_overshoot_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_OVERSHOOT_WEIGHT", 0.60))),
+                                            min_value=float(getattr(ui_defaults, "OPTIMIZATION_FITNESS_OVERSHOOT_WEIGHT_MIN", 0.0)),
+                                            max_value=float(getattr(ui_defaults, "OPTIMIZATION_FITNESS_OVERSHOOT_WEIGHT_MAX", 10.0)),
+                                            callback=self._set_optimization_param,
+                                            user_data="optimization_fitness_overshoot_weight",
+                                            width=compact_slider_w,
+                                            format="%.3f",
+                                            tag="ui_opt_fit_overshoot_weight",
+                                        )
+                                        dpg.add_text("Penalizes force above target magnitude (overshoot), reducing aggressive transients.", color=(150, 150, 150, 255), wrap=compact_slider_w)
+                                        dpg.add_slider_float(
+                                            label="Stability Weight",
+                                            default_value=float(getattr(self, "optimization_fitness_stability_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_STABILITY_WEIGHT", 0.20))),
+                                            min_value=float(getattr(ui_defaults, "OPTIMIZATION_FITNESS_STABILITY_WEIGHT_MIN", 0.0)),
+                                            max_value=float(getattr(ui_defaults, "OPTIMIZATION_FITNESS_STABILITY_WEIGHT_MAX", 10.0)),
+                                            callback=self._set_optimization_param,
+                                            user_data="optimization_fitness_stability_weight",
+                                            width=compact_slider_w,
+                                            format="%.3f",
+                                            tag="ui_opt_fit_stability_weight",
+                                        )
+                                        dpg.add_text("Penalizes high variation in tracking error over time for smoother behavior.", color=(150, 150, 150, 255), wrap=compact_slider_w)
+                                        dpg.add_slider_float(
+                                            label="Command Effort Weight",
+                                            default_value=float(getattr(self, "optimization_fitness_command_effort_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_COMMAND_EFFORT_WEIGHT", 0.05))),
+                                            min_value=float(getattr(ui_defaults, "OPTIMIZATION_FITNESS_COMMAND_EFFORT_WEIGHT_MIN", 0.0)),
+                                            max_value=float(getattr(ui_defaults, "OPTIMIZATION_FITNESS_COMMAND_EFFORT_WEIGHT_MAX", 5.0)),
+                                            callback=self._set_optimization_param,
+                                            user_data="optimization_fitness_command_effort_weight",
+                                            width=compact_slider_w,
+                                            format="%.3f",
+                                            tag="ui_opt_fit_command_effort_weight",
+                                        )
+                                        dpg.add_text("Penalizes large average grip command magnitude to prefer efficient control.", color=(150, 150, 150, 255), wrap=compact_slider_w)
                                         dpg.add_slider_float(
                                             label="Warmup Ratio",
                                             default_value=float(getattr(self, "optimization_fitness_warmup_ratio", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_WARMUP_RATIO", 0.30))),
@@ -1106,7 +1142,11 @@ class UILayoutMixin:
                                             tag="ui_opt_fit_warmup_cap",
                                         )
                                         dpg.add_text("Absolute upper bound on warmup time. Effective warmup is min(cap, warmup_ratio * eval_duration).", color=(150, 150, 150, 255), wrap=compact_slider_w)
-                                        dpg.add_text("Current fitness: -(error_weight * mean_abs_error) + (peak_weight * mean_peak_force)", color=(170, 170, 170, 255), wrap=compact_slider_w)
+                                        dpg.add_text(
+                                            "Current fitness: -(error_w*mean_abs_error + ideal_input_w*mean_abs(ideal-input) + overshoot_w*mean_overshoot + stability_w*std_abs_error + effort_w*mean_abs_cmd)",
+                                            color=(170, 170, 170, 255),
+                                            wrap=compact_slider_w,
+                                        )
 
                                 with dpg.collapsing_header(label="Run", default_open=True):
                                     dpg.add_input_text(

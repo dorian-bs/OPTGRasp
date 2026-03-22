@@ -29,7 +29,7 @@
   "plot_slot_assignments": {
     "slot_1": "force",
     "slot_2": "adc",
-    "slot_3": "optimization",
+    "slot_3": "optimization_evolution",
     "slot_4": "diag"
   }
 }
