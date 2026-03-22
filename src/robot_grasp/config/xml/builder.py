@@ -4,7 +4,6 @@ from typing import Iterable, Mapping, Any
 import xml.etree.ElementTree as ET
 
 from .tip_injection import inject_modeled_tip_blocks
-import robot_grasp.ui.runtime.shared.defaults as ui_defaults
 
 
 def _filter_sensor_block(sensor_block: ET.Element | None, active_sensors: set[str]) -> None:
@@ -45,12 +44,8 @@ def _iter_target_object_geoms(root: ET.Element):
                 yield geom_el
 
 
-def _inject_object_material_preset(root: ET.Element, object_material_preset: str | None) -> None:
-    preset_name = ui_defaults.canonical_object_material_preset(
-        object_material_preset or getattr(ui_defaults, "DEFAULT_OBJECT_MATERIAL_PRESET", "balanced")
-    )
-    material_params = ui_defaults.object_material_preset_params(preset_name)
-    if not isinstance(material_params, dict):
+def _inject_object_material_params(root: ET.Element, object_material_params: Mapping[str, Any] | None) -> None:
+    if not isinstance(object_material_params, Mapping):
         return
 
     target_geoms = list(_iter_target_object_geoms(root))
@@ -59,7 +54,7 @@ def _inject_object_material_preset(root: ET.Element, object_material_preset: str
 
     for geom_el in target_geoms:
         for attr_name in ("friction", "solref", "solimp"):
-            attr_value = material_params.get(attr_name)
+            attr_value = object_material_params.get(attr_name)
             if attr_value is None:
                 continue
             geom_el.set(attr_name, str(attr_value))
@@ -69,7 +64,7 @@ def build_active_xml(
     base_xml_path: str,
     active_sensors: Iterable[str],
     sensor_config: Mapping[str, Any] | None = None,
-    object_material_preset: str | None = None,
+    object_material_params: Mapping[str, Any] | None = None,
 ) -> str:
     """Build active XML with selected sensors and optional tip-block injection."""
 
@@ -82,6 +77,6 @@ def build_active_xml(
     if isinstance(sensor_config, Mapping):
         inject_modeled_tip_blocks(root, sensor_config=sensor_config)
 
-    _inject_object_material_preset(root, object_material_preset)
+    _inject_object_material_params(root, object_material_params)
 
     return ET.tostring(root, encoding="unicode")

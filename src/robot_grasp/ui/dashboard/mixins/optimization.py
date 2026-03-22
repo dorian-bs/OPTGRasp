@@ -1181,7 +1181,11 @@ class UIOptimizationMixin:
         for spec in list(specs or []):
             key = str(spec.get("key"))
             lo = float(spec.get("lo", 0.0))
-            out.append(float(candidate.get(key, lo)))
+            hi = float(spec.get("hi", lo))
+            span = max(1e-12, hi - lo)
+            raw = float(candidate.get(key, lo))
+            normalized = (raw - lo) / span
+            out.append(float(np.clip(normalized, 0.0, 1.0)))
         return np.asarray(out, dtype=np.float64)
 
     @staticmethod
@@ -1194,7 +1198,9 @@ class UIOptimizationMixin:
             key = str(spec.get("key"))
             lo = float(spec.get("lo", -1e12))
             hi = float(spec.get("hi", 1e12))
-            val = float(np.clip(float(arr[idx]), lo, hi))
+            span = max(1e-12, hi - lo)
+            unit = float(np.clip(float(arr[idx]), 0.0, 1.0))
+            val = float(np.clip(lo + (unit * span), lo, hi))
             if bool(spec.get("integer", False)):
                 out[key] = int(np.clip(int(round(val)), int(round(lo)), int(round(hi))))
             else:
@@ -1294,8 +1300,9 @@ class UIOptimizationMixin:
 
         X = np.asarray([self._candidate_to_vector(c, specs) for c in elite_for_cov], dtype=np.float64)
         d = int(X.shape[1])
-        base_span = np.asarray([max(1e-9, float(spec["hi"]) - float(spec["lo"])) for spec in specs], dtype=np.float64)
-        base_diag = np.maximum((0.1 * base_span) ** 2, 1e-9)
+        # Operate in normalized [0,1] gene space to avoid scale-dominance across
+        # parameters with very different numeric ranges (e.g. young vs damping).
+        base_diag = np.full(d, 0.01, dtype=np.float64)
 
         elite_mean = np.mean(X, axis=0)
         if X.shape[0] >= 2:

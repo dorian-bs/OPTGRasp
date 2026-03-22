@@ -685,6 +685,21 @@ class UILayoutMixin:
                                         tag="ui_opt_fixed_sensor_family",
                                     )
 
+                                    selected_families = set(self._selected_sensor_families(getattr(self, "optimization_sensor_families_text", "")))
+                                    self.optimization_sensor_family_checkbox_tags = {}
+                                    with dpg.tree_node(label="Fingertip Sensor Families", default_open=False):
+                                        for idx, family_name in enumerate(self._sensor_family_items()):
+                                            family_value = "ideal" if str(family_name).strip().lower() == "ideal" else str(family_name).strip().upper()
+                                            tag = f"ui_opt_sensor_family_cb_{idx}"
+                                            self.optimization_sensor_family_checkbox_tags[family_value] = tag
+                                            dpg.add_checkbox(
+                                                label=str(family_value),
+                                                default_value=(family_value in selected_families),
+                                                callback=self._set_optimization_selector_checkbox,
+                                                user_data={"kind": "sensor_family", "value": family_value},
+                                                tag=tag,
+                                            )
+
                                     selected_scenario_ids = set(self._selected_scenario_ids(getattr(self, "optimization_scenarios_text", "")))
                                     self.optimization_scenario_checkbox_tags = {}
                                     with dpg.tree_node(label="Scenarios", default_open=False):

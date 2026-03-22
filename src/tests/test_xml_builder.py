@@ -68,7 +68,11 @@ class TestBuildActiveXmlSensorFiltering(unittest.TestCase):
         xml_str = build_active_xml(
             self.tmpfile.name,
             active_sensors=["tactile_left_tip"],
-            object_material_preset="grippy_soft",
+            object_material_params={
+                "friction": "0.55 0.08 0.003",
+                "solref": "0.040 0.95",
+                "solimp": "0.90 0.96 0.0020 0.5 2",
+            },
         )
         root = ET.fromstring(xml_str)
         cube_geom = root.find(".//geom[@name='cube_geom']")
@@ -83,16 +87,16 @@ class TestBuildActiveXmlSensorFiltering(unittest.TestCase):
         self.assertEqual(cube_geom.get("solref"), expected["solref"])
         self.assertEqual(cube_geom.get("solimp"), expected["solimp"])
 
-    def test_unknown_object_material_preset_falls_back_to_balanced(self):
+    def test_missing_object_material_params_keeps_original_object_contact_fields(self):
         xml_str = build_active_xml(
             self.tmpfile.name,
             active_sensors=["tactile_left_tip"],
-            object_material_preset="not_a_preset",
+            object_material_params=None,
         )
         root = ET.fromstring(xml_str)
         cube_geom = root.find(".//geom[@name='cube_geom']")
         self.assertIsNotNone(cube_geom)
-        self.assertEqual(cube_geom.get("friction"), "0.10 0.05 0.001")
+        self.assertEqual(cube_geom.get("friction"), "0.5")
 
 
 _MODULAR_TIP_XML = """\

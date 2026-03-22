@@ -1,0 +1,51 @@
+import unittest
+
+from robot_grasp.ui.dashboard.mixins.optimization import UIOptimizationMixin
+
+
+class _DummyOptimization(UIOptimizationMixin):
+    def __init__(self):
+        self.optimization_sensor_families_text = ""
+        self.save_calls = 0
+
+    def _save_optimization_preferences(self):
+        self.save_calls += 1
+
+    @staticmethod
+    def _sensor_family_items():
+        return ["ideal", "N1", "A2"]
+
+
+class TestOptimizationFamilySelector(unittest.TestCase):
+    def test_sensor_family_checkbox_updates_subset_text_in_preferred_order(self):
+        ui = _DummyOptimization()
+
+        ui._set_optimization_selector_checkbox(
+            sender=None,
+            app_data=True,
+            user_data={"kind": "sensor_family", "value": "A2"},
+        )
+        ui._set_optimization_selector_checkbox(
+            sender=None,
+            app_data=True,
+            user_data={"kind": "sensor_family", "value": "ideal"},
+        )
+
+        self.assertEqual(ui.optimization_sensor_families_text, "ideal, A2")
+        self.assertEqual(ui.save_calls, 2)
+
+    def test_sensor_family_checkbox_remove_updates_text(self):
+        ui = _DummyOptimization()
+        ui.optimization_sensor_families_text = "ideal, N1, A2"
+
+        ui._set_optimization_selector_checkbox(
+            sender=None,
+            app_data=False,
+            user_data={"kind": "sensor_family", "value": "N1"},
+        )
+
+        self.assertEqual(ui.optimization_sensor_families_text, "ideal, A2")
+
+
+if __name__ == "__main__":
+    unittest.main()

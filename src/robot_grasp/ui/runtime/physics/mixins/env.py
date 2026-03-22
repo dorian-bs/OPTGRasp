@@ -201,11 +201,13 @@ class PhysicsThreadEnvMixin:
                     getattr(ui_defaults, "DEFAULT_OBJECT_MATERIAL_PRESET", "balanced"),
                 )
             )
+        object_material_preset = ui_defaults.canonical_object_material_preset(object_material_preset)
+        object_material_params = ui_defaults.object_material_preset_params(object_material_preset)
         xml_string = build_active_xml(
             xml_path,
             self.active_sensor_names,
             sensor_config=active_config,
-            object_material_preset=object_material_preset,
+            object_material_params=object_material_params,
         )
         if has_include:
             self.env = PinchTaskEnv(
