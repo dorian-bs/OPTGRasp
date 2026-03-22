@@ -2,8 +2,8 @@
   "schema_version": 1,
   "plot_curve_visibility": {
     "s_target": true,
-    "s_force_filt": true,
-    "s_force_raw_agg": true,
+    "s_force_filt": false,
+    "s_force_raw_agg": false,
     "s_force_raw_peak": false,
     "s_force_ideal": true,
     "s_err": true,

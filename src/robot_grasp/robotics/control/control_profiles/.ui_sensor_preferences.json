@@ -24,8 +24,8 @@
       "tip_contact_profile": "force_tracking"
     }
   },
-  "scenario_end_time_s": 20.0,
-  "scenario_max_force_n": 2.499999761581421,
+  "scenario_end_time_s": 12.5,
+  "scenario_max_force_n": 3.5,
   "scenario_runtime_tuning": {
     "lift_cycle": {
       "end_time_s": 8.800000190734863,
@@ -40,8 +40,12 @@
       "max_force_n": 1.0000007152557373
     },
     "interaction_stress_long": {
-      "end_time_s": 20.0,
-      "max_force_n": 2.499999761581421
+      "end_time_s": 12.5,
+      "max_force_n": 3.5
+    },
+    "manual_hold": {
+      "end_time_s": 12.5,
+      "max_force_n": 3.0
     }
   },
   "controller_type": "MPC",
@@ -82,7 +86,7 @@
   "mpc_controller_input_filter_beta": 0.17876526348136113,
   "pid_controller_input_filter_gamma": 0.01,
   "mpc_controller_input_filter_gamma": 0.8907260347290797,
-  "controller_sampling_rate_hz": 146.3691443344666,
+  "controller_sampling_rate_hz": 50.0,
   "pid_controller_sampling_rate_hz": 75.0,
   "mpc_controller_sampling_rate_hz": 50.0
 }

@@ -120,7 +120,7 @@ class TestScenarioForceTargets(unittest.TestCase):
 
     def test_interaction_stress_long_has_long_horizon(self):
         s = get_scenario("interaction_stress_long")
-        self.assertGreaterEqual(float(s.times[-1]), 20.0)
+        self.assertGreaterEqual(float(s.times[-1]), 12.0)
 
     def test_interaction_stress_long_has_stabilization_plateaus(self):
         s = get_scenario("interaction_stress_long")
@@ -132,10 +132,10 @@ class TestScenarioForceTargets(unittest.TestCase):
         peak = float(np.max(v))
 
         max_hold = self._longest_exact_hold_duration(t, v, peak)
-        near_08_hold = self._longest_exact_hold_duration(t, v, 0.8)
+        near_02_hold = self._longest_exact_hold_duration(t, v, 0.2)
 
         self.assertGreaterEqual(max_hold, 2.0)
-        self.assertGreaterEqual(near_08_hold, 2.0)
+        self.assertGreaterEqual(near_02_hold, 2.0)
 
 
 class TestScenarioPlayer(unittest.TestCase):
