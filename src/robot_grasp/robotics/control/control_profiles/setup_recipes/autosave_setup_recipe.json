@@ -4,43 +4,44 @@
         "xml_map": {
             "xml_file": "pincer/two_finger/pincer_lifting_modular_tips.xml",
             "gravity_scale": 1.0,
-            "sensor_noise_master_enabled": false,
+            "sensor_noise_master_enabled": true,
             "sensor_noise_components": {
                 "white": {
-                    "enabled": false,
-                    "scale": 0.27900001406669617
+                    "enabled": true,
+                    "scale": 0.1469999998807907
                 },
                 "pink": {
-                    "enabled": false,
-                    "scale": 0.8679999709129333
+                    "enabled": true,
+                    "scale": 0.38199999928474426
                 },
                 "quantization": {
-                    "enabled": false,
-                    "scale": 1.3380000591278076
+                    "enabled": true,
+                    "scale": 0.25
                 },
                 "impulse": {
-                    "enabled": false,
-                    "scale": 2.7939999103546143
+                    "enabled": true,
+                    "scale": 0.9559999704360962
                 }
             },
-            "object_noise_scale": 0.0,
+            "object_noise_scale": 0.29899999499320984,
             "grasped_object_material_preset": "slippery_hard"
         },
         "scenario": {
-            "scenario_id": "lift_cycle",
-            "scenario_end_time_s": 8.0,
-            "scenario_max_force_n": 3.0,
+            "scenario_id": "manual_hold",
+            "scenario_end_time_s": 8.800000190734863,
+            "scenario_max_force_n": 1.8000009059906006,
             "scenario_runtime_tuning": {
                 "lift_cycle": {
-                    "end_time_s": 5.0,
-                    "max_force_n": 3.0
+                    "end_time_s": 8.800000190734863,
+                    "max_force_n": 1.8000009059906006
                 },
                 "squeeze_hold": {
-                    "end_time_s": 4.0,
-                    "max_force_n": 20.0
+                    "end_time_s": 8.59999942779541,
+                    "max_force_n": 4.999998092651367
                 },
                 "grip_pulses": {
-                    "max_force_n": 3.0
+                    "end_time_s": 7.600000381469727,
+                    "max_force_n": 3.9999990463256836
                 }
             }
         },
@@ -51,7 +52,7 @@
             "control_mode": "Force",
             "force_command_mode": "Closed-loop",
             "sensor_sign_mode": "raw",
-            "controller_sampling_rate_hz": 32.538907109468205
+            "controller_sampling_rate_hz": 123.9000015258789
         },
         "sensor_models": {
             "overrides": {
@@ -81,7 +82,7 @@
             "saturation_limits_enabled": true,
             "sync_all_tips": true,
             "controller_input_filter_enabled": true,
-            "controller_input_filter_alpha": 0.09139089345917027
+            "controller_input_filter_alpha": 0.8
         },
         "camera_defaults": {
             "azimuth": -90.0,
@@ -127,12 +128,27 @@
                 "s_trq_dyn_torque_right_j1": true,
                 "s_trq_dyn_torque_right_j2": true,
                 "s_adc_dyn_noisy_tactile_left_tip": true,
-                "s_adc_dyn_noisy_tactile_right_tip": true
+                "s_adc_dyn_noisy_tactile_right_tip": true,
+                "s_opt_evo_num_controller_input_filter_alpha": false,
+                "s_opt_evo_num_controller_sampling_rate_hz": false,
+                "s_opt_evo_num_damping": true,
+                "s_opt_evo_num_mpc_horizon": true,
+                "s_opt_evo_num_mpc_ld": true,
+                "s_opt_evo_num_mpc_lf": true,
+                "s_opt_evo_num_mpc_q": true,
+                "s_opt_evo_num_mpc_r": true,
+                "s_opt_evo_num_pid_kd": false,
+                "s_opt_evo_num_pid_ki": false,
+                "s_opt_evo_num_pid_kp": false,
+                "s_opt_evo_num_poisson": true,
+                "s_opt_evo_num_young": true,
+                "s_opt_evo_cat_family_N1": false,
+                "s_opt_evo_cat_family_ideal": false
             },
             "plot_slot_assignments": {
                 "slot_1": "force",
                 "slot_2": "adc",
-                "slot_3": "optimization",
+                "slot_3": "optimization_evolution",
                 "slot_4": "diag"
             }
         }

@@ -32,6 +32,7 @@ class UIManager(
         self.dynamic_adc_noisy_tags = {}
         self.dynamic_opt_numeric_tags = {}
         self.dynamic_opt_categorical_tags = {}
+        self.dynamic_opt_evolution_curve_checks = {}
         self.dynamic_adc_curve_checks = {}
         self.dynamic_torque_curve_checks = {}
         self.plot_curve_labels = {}

@@ -48,6 +48,7 @@ class UIPlottingMixin:
 
     _ADC_DYNAMIC_GROUP_TAG = "ui_curve_group_adc_dynamic"
     _TORQUE_DYNAMIC_GROUP_TAG = "ui_curve_group_torque_dynamic"
+    _OPT_EVO_DYNAMIC_GROUP_TAG = "ui_curve_group_opt_evo_dynamic"
 
     @classmethod
     def _plot_selection_items(cls):
@@ -227,6 +228,8 @@ class UIPlottingMixin:
             *list(self.dynamic_adc_tags.values()),
             *list(getattr(self, "dynamic_adc_noisy_tags", {}).values()),
             *list(self.dynamic_torque_tags.values()),
+            *list(getattr(self, "dynamic_opt_numeric_tags", {}).values()),
+            *list(getattr(self, "dynamic_opt_categorical_tags", {}).values()),
         ]
 
         for series_tag in tracked_series_tags:
@@ -276,6 +279,43 @@ class UIPlottingMixin:
 
         for series_tag in list(self.dynamic_torque_tags.values()):
             self._apply_curve_visibility_to_series(series_tag)
+
+        for series_tag in list(getattr(self, "dynamic_opt_numeric_tags", {}).values()):
+            self._apply_curve_visibility_to_series(series_tag)
+
+        for series_tag in list(getattr(self, "dynamic_opt_categorical_tags", {}).values()):
+            self._apply_curve_visibility_to_series(series_tag)
+
+    def _sync_dynamic_optimization_evolution_curve_controls(self, series_tags):
+        parent_tag = self._OPT_EVO_DYNAMIC_GROUP_TAG
+        if not dpg.does_item_exist(parent_tag):
+            return
+
+        active = set(str(tag) for tag in list(series_tags or []) if str(tag))
+        for series_tag in list(getattr(self, "dynamic_opt_evolution_curve_checks", {}).keys()):
+            if series_tag in active:
+                continue
+            chk_tag = self.dynamic_opt_evolution_curve_checks.pop(series_tag)
+            if dpg.does_item_exist(chk_tag):
+                dpg.delete_item(chk_tag)
+
+        for series_tag in sorted(active):
+            label = self._curve_label_for_tag(series_tag)
+            chk_tag = self.dynamic_opt_evolution_curve_checks.get(series_tag)
+            if chk_tag is None or (not dpg.does_item_exist(chk_tag)):
+                chk_tag = self._curve_checkbox_tag(series_tag)
+                self.dynamic_opt_evolution_curve_checks[series_tag] = chk_tag
+                dpg.add_checkbox(
+                    label=label,
+                    default_value=self._curve_default_visible(series_tag, fallback=True),
+                    callback=self._toggle_plot_curve_visibility,
+                    user_data=series_tag,
+                    parent=parent_tag,
+                    tag=chk_tag,
+                )
+            else:
+                dpg.configure_item(chk_tag, label=label)
+                dpg.set_value(chk_tag, self._curve_default_visible(series_tag, fallback=True))
 
     def _toggle_plot_curve_visibility(self, sender, app_data, user_data):
         series_tag = str(user_data or "").strip()
@@ -635,6 +675,12 @@ class UIPlottingMixin:
             y_vals = list(categorical_hist.get(param, {}).get(category, []))
             dpg.set_value(tag, [x_hist, y_vals])
 
+        all_evo_series = [
+            *list(getattr(self, "dynamic_opt_numeric_tags", {}).values()),
+            *list(getattr(self, "dynamic_opt_categorical_tags", {}).values()),
+        ]
+        self._sync_dynamic_optimization_evolution_curve_controls(all_evo_series)
+
         if dpg.does_item_exist("x_axis_opt_evo"):
             max_x = max(1.0, float(len(x_hist)))
             dpg.set_axis_limits("x_axis_opt_evo", 1.0, max_x + 0.25)
@@ -840,6 +886,11 @@ class UIPlottingMixin:
             if dpg.does_item_exist(tag):
                 dpg.delete_item(tag)
         self.dynamic_opt_categorical_tags = {}
+
+        for chk_tag in dict(getattr(self, "dynamic_opt_evolution_curve_checks", {}) or {}).values():
+            if dpg.does_item_exist(chk_tag):
+                dpg.delete_item(chk_tag)
+        self.dynamic_opt_evolution_curve_checks = {}
 
         self._last_plotted_t = None
 

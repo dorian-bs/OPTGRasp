@@ -2,7 +2,7 @@
   "xml": "pincer/two_finger/pincer_hanging.xml",
   "xml_index": 0,
   "xml_total": 4,
-  "generation": 37,
+  "generation": 38,
   "best_fitness": -0.0939762493754514,
   "generation_mean_history": [
     -0.18596780144422792,
@@ -26,6 +26,7 @@
     -0.12914638306816312,
     -0.11708462026406836,
     -400000.0748918067,
+    -1000000.0,
     -1000000.0,
     -1000000.0,
     -1000000.0,
@@ -80,8 +81,9 @@
     -0.0939762493754514,
     -0.0939762493754514,
     -0.0939762493754514,
+    -0.0939762493754514,
     -0.0939762493754514
   ],
-  "status": "running generation 37 | A2 | MPC | grip_pulses",
+  "status": "running generation 38 | A2 | MPC | grip_pulses",
   "done": false
 }

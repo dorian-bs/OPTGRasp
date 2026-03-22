@@ -152,7 +152,15 @@ class UILayoutMixin:
         if dpg.does_item_exist("ui_btn_reset_env"):
             dpg.configure_item("ui_btn_reset_env", width=button_w)
 
-        for plot_tag in ("plot_force_tracking", "plot_adc", "plot_torque", "plot_diag", "plot_force_location", "plot_optimization"):
+        for plot_tag in (
+            "plot_force_tracking",
+            "plot_adc",
+            "plot_torque",
+            "plot_diag",
+            "plot_force_location",
+            "plot_optimization",
+            "plot_optimization_evolution",
+        ):
             if dpg.does_item_exist(plot_tag):
                 dpg.configure_item(plot_tag, width=plot_w, height=plot_h)
 
@@ -517,6 +525,10 @@ class UILayoutMixin:
                                                 dpg.add_separator()
                                                 dpg.add_text("Active Torque Channels", color=(180, 180, 180, 255))
                                                 dpg.add_group(tag=self._TORQUE_DYNAMIC_GROUP_TAG)
+                                            elif plot_key == "optimization_evolution":
+                                                dpg.add_separator()
+                                                dpg.add_text("Evolved Parameters", color=(180, 180, 180, 255))
+                                                dpg.add_group(tag=self._OPT_EVO_DYNAMIC_GROUP_TAG)
                                     dpg.add_separator()
                                     dpg.add_text("Plot Slots", color=(180, 180, 180, 255))
                                     slot_assignments = dict(getattr(self.state, "plot_slot_assignments", ui_defaults.DEFAULT_PLOT_SLOT_ASSIGNMENTS) or {})
@@ -1380,33 +1392,35 @@ class UILayoutMixin:
                                 dpg.add_line_series([], [], label="Prev I / d_est", parent="y_axis_diag", tag="s_prev_i", show=False)
                                 dpg.add_line_series([], [], label="Prev D Component", parent="y_axis_diag", tag="s_prev_d", show=False)
 
-                    with dpg.plot(label="Force Location (Capped Surface Projection)", height=400, width=540, tag="plot_force_location", show=bool(getattr(self.state, "show_force_location_plot", ui_defaults.DEFAULT_SHOW_FORCE_LOCATION_PLOT))):
-                        dpg.add_plot_legend(tag="legend_force_location", show=bool(getattr(self.state, "plot_show_legends", True)))
-                        dpg.add_plot_axis(dpg.mvXAxis, label="Arc Length s (m)", tag="x_axis_force_loc")
-                        dpg.add_plot_axis(dpg.mvYAxis, label="Unwrapped Axial u (m)", tag="y_axis_force_loc")
-                        dpg.set_axis_limits("x_axis_force_loc", -0.02, 0.02)
-                        dpg.set_axis_limits("y_axis_force_loc", -0.02, 0.02)
-                        dpg.add_line_series([], [], label="Unwrapped Capped Surface", parent="y_axis_force_loc", tag="s_force_loc_geom")
-                        dpg.add_line_series([], [], label="Estimator Path", parent="y_axis_force_loc", tag="s_force_loc_est_path")
-                        dpg.add_line_series([], [], label="Ideal Path", parent="y_axis_force_loc", tag="s_force_loc_ideal_path")
-                        dpg.add_scatter_series([], [], label="Estimator (latest)", parent="y_axis_force_loc", tag="s_force_loc_est_latest")
-                        dpg.add_scatter_series([], [], label="Ideal (latest)", parent="y_axis_force_loc", tag="s_force_loc_ideal_latest")
+                    # Keep non-default plots off-layout and move them into slots when selected.
+                    with dpg.group(show=False, tag="ui_plot_staging"):
+                        with dpg.plot(label="Force Location (Capped Surface Projection)", height=400, width=540, tag="plot_force_location", show=bool(getattr(self.state, "show_force_location_plot", ui_defaults.DEFAULT_SHOW_FORCE_LOCATION_PLOT))):
+                            dpg.add_plot_legend(tag="legend_force_location", show=bool(getattr(self.state, "plot_show_legends", True)))
+                            dpg.add_plot_axis(dpg.mvXAxis, label="Arc Length s (m)", tag="x_axis_force_loc")
+                            dpg.add_plot_axis(dpg.mvYAxis, label="Unwrapped Axial u (m)", tag="y_axis_force_loc")
+                            dpg.set_axis_limits("x_axis_force_loc", -0.02, 0.02)
+                            dpg.set_axis_limits("y_axis_force_loc", -0.02, 0.02)
+                            dpg.add_line_series([], [], label="Unwrapped Capped Surface", parent="y_axis_force_loc", tag="s_force_loc_geom")
+                            dpg.add_line_series([], [], label="Estimator Path", parent="y_axis_force_loc", tag="s_force_loc_est_path")
+                            dpg.add_line_series([], [], label="Ideal Path", parent="y_axis_force_loc", tag="s_force_loc_ideal_path")
+                            dpg.add_scatter_series([], [], label="Estimator (latest)", parent="y_axis_force_loc", tag="s_force_loc_est_latest")
+                            dpg.add_scatter_series([], [], label="Ideal (latest)", parent="y_axis_force_loc", tag="s_force_loc_ideal_latest")
 
-                    with dpg.plot(label="Optimization Fitness", height=400, width=540, tag="plot_optimization", show=False):
-                        dpg.add_plot_legend(tag="legend_optimization", show=bool(getattr(self.state, "plot_show_legends", True)))
-                        dpg.add_plot_axis(dpg.mvXAxis, label="Generation", tag="x_axis_opt")
-                        dpg.add_plot_axis(dpg.mvYAxis, label="Fitness", tag="y_axis_opt")
-                        dpg.set_axis_limits("x_axis_opt", 1.0, 2.0)
-                        dpg.set_axis_limits("y_axis_opt", -1.0, 1.0)
-                        dpg.add_line_series([], [], label="Best Fitness", parent="y_axis_opt", tag="s_opt_best")
-                        dpg.add_line_series([], [], label="Mean Fitness", parent="y_axis_opt", tag="s_opt_avg")
+                        with dpg.plot(label="Optimization Fitness", height=400, width=540, tag="plot_optimization", show=False):
+                            dpg.add_plot_legend(tag="legend_optimization", show=bool(getattr(self.state, "plot_show_legends", True)))
+                            dpg.add_plot_axis(dpg.mvXAxis, label="Generation", tag="x_axis_opt")
+                            dpg.add_plot_axis(dpg.mvYAxis, label="Fitness", tag="y_axis_opt")
+                            dpg.set_axis_limits("x_axis_opt", 1.0, 2.0)
+                            dpg.set_axis_limits("y_axis_opt", -1.0, 1.0)
+                            dpg.add_line_series([], [], label="Best Fitness", parent="y_axis_opt", tag="s_opt_best")
+                            dpg.add_line_series([], [], label="Mean Fitness", parent="y_axis_opt", tag="s_opt_avg")
 
-                    with dpg.plot(label="Optimization Evolution (Per Individual)", height=400, width=540, tag="plot_optimization_evolution", show=False):
-                        dpg.add_plot_legend(tag="legend_optimization_evolution", show=bool(getattr(self.state, "plot_show_legends", True)))
-                        dpg.add_plot_axis(dpg.mvXAxis, label="Evaluated Individual Index", tag="x_axis_opt_evo")
-                        dpg.add_plot_axis(dpg.mvYAxis, label="Normalized Value / Category Fraction", tag="y_axis_opt_evo")
-                        dpg.set_axis_limits("x_axis_opt_evo", 1.0, 2.0)
-                        dpg.set_axis_limits("y_axis_opt_evo", 0.0, 1.0)
+                        with dpg.plot(label="Optimization Evolution (Per Individual)", height=400, width=540, tag="plot_optimization_evolution", show=False):
+                            dpg.add_plot_legend(tag="legend_optimization_evolution", show=bool(getattr(self.state, "plot_show_legends", True)))
+                            dpg.add_plot_axis(dpg.mvXAxis, label="Evaluated Individual Index", tag="x_axis_opt_evo")
+                            dpg.add_plot_axis(dpg.mvYAxis, label="Normalized Value / Category Fraction", tag="y_axis_opt_evo")
+                            dpg.set_axis_limits("x_axis_opt_evo", 1.0, 2.0)
+                            dpg.set_axis_limits("y_axis_opt_evo", 0.0, 1.0)
 
     def _finalize_build(self):
         dpg.show_viewport()

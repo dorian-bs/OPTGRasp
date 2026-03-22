@@ -24,12 +24,27 @@
     "s_trq_dyn_torque_right_j1": true,
     "s_trq_dyn_torque_right_j2": true,
     "s_adc_dyn_noisy_tactile_left_tip": true,
-    "s_adc_dyn_noisy_tactile_right_tip": true
+    "s_adc_dyn_noisy_tactile_right_tip": true,
+    "s_opt_evo_num_controller_input_filter_alpha": false,
+    "s_opt_evo_num_controller_sampling_rate_hz": false,
+    "s_opt_evo_num_damping": true,
+    "s_opt_evo_num_mpc_horizon": false,
+    "s_opt_evo_num_mpc_ld": true,
+    "s_opt_evo_num_mpc_lf": true,
+    "s_opt_evo_num_mpc_q": false,
+    "s_opt_evo_num_mpc_r": false,
+    "s_opt_evo_num_pid_kd": false,
+    "s_opt_evo_num_pid_ki": false,
+    "s_opt_evo_num_pid_kp": false,
+    "s_opt_evo_num_poisson": true,
+    "s_opt_evo_num_young": true,
+    "s_opt_evo_cat_family_N1": false,
+    "s_opt_evo_cat_family_ideal": false
   },
   "plot_slot_assignments": {
     "slot_1": "force",
     "slot_2": "adc",
     "slot_3": "optimization_evolution",
-    "slot_4": "diag"
+    "slot_4": "optimization"
   }
 }

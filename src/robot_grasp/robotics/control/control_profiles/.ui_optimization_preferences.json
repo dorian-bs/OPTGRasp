@@ -3,7 +3,7 @@
   "optimization_preferences": {
     "optimization_sensor_groups_text": "",
     "optimization_link_selected_tips": true,
-    "optimization_sensor_families_text": "ideal, N1",
+    "optimization_sensor_families_text": "ideal",
     "optimization_scenarios_text": "Squeeze Hold",
     "optimization_pop_size": 15,
     "optimization_generations": 60,
@@ -58,8 +58,11 @@
     "optimization_cma_elite_frac": 0.20000000298023224,
     "optimization_cma_cov_reg": 9.999999747378752e-06,
     "optimization_cma_category_mutation_prob": 0.38199999928474426,
-    "optimization_fitness_error_weight": 10.0,
-    "optimization_fitness_peak_weight": 0.0,
+    "optimization_fitness_error_weight": 5.685999870300293,
+    "optimization_fitness_ideal_input_similarity_weight": 2.5490000247955322,
+    "optimization_fitness_overshoot_weight": 7.5980000495910645,
+    "optimization_fitness_stability_weight": 0.9309999942779541,
+    "optimization_fitness_command_effort_weight": 0.4410000145435333,
     "optimization_fitness_warmup_ratio": 0.009999999776482582,
     "optimization_fitness_warmup_cap_s": 0.05000000447034836
   }
