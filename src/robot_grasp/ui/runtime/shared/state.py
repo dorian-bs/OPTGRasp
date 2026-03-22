@@ -47,6 +47,7 @@ class SharedState:
         self.preserve_camera_on_reset = False
         self.xml_file = ui_defaults.DEFAULT_XML_FILE
         self.scenario_id = ui_defaults.DEFAULT_SCENARIO_ID
+        self.scenario_runtime_tuning = {}
         self.scenario_end_time_s = float(getattr(ui_defaults, "DEFAULT_SCENARIO_END_TIME_S", 8.0))
         self.scenario_max_force_n = float(getattr(ui_defaults, "DEFAULT_SCENARIO_MAX_FORCE_N", 1.0))
         self.gravity_scale = ui_defaults.DEFAULT_GRAVITY_SCALE
@@ -478,6 +479,38 @@ class SharedState:
 
         with self.lock:
             self.sensor_model_overrides = parsed_overrides
+            raw_tuning_map = data.get("scenario_runtime_tuning", {})
+            parsed_tuning_map = {}
+            if isinstance(raw_tuning_map, dict):
+                for scenario_key, tuning in raw_tuning_map.items():
+                    scenario_id = str(scenario_key or "").strip()
+                    if not scenario_id or not isinstance(tuning, dict):
+                        continue
+                    item = {}
+                    if "max_force_n" in tuning:
+                        try:
+                            parsed_force = float(tuning.get("max_force_n", getattr(ui_defaults, "DEFAULT_SCENARIO_MAX_FORCE_N", 1.0)))
+                        except (TypeError, ValueError):
+                            parsed_force = float(getattr(ui_defaults, "DEFAULT_SCENARIO_MAX_FORCE_N", 1.0))
+                        item["max_force_n"] = float(
+                            max(
+                                float(getattr(ui_defaults, "SCENARIO_MAX_FORCE_MIN_N", 0.05)),
+                                min(float(getattr(ui_defaults, "SCENARIO_MAX_FORCE_MAX_N", 25.0)), parsed_force),
+                            )
+                        )
+                    if "end_time_s" in tuning:
+                        try:
+                            parsed_end = float(tuning.get("end_time_s", getattr(ui_defaults, "DEFAULT_SCENARIO_END_TIME_S", 8.0)))
+                        except (TypeError, ValueError):
+                            parsed_end = float(getattr(ui_defaults, "DEFAULT_SCENARIO_END_TIME_S", 8.0))
+                        item["end_time_s"] = float(
+                            max(
+                                float(getattr(ui_defaults, "SCENARIO_END_TIME_MIN_S", 0.25)),
+                                min(float(getattr(ui_defaults, "SCENARIO_END_TIME_MAX_S", 60.0)), parsed_end),
+                            )
+                        )
+                    parsed_tuning_map[scenario_id] = item
+            self.scenario_runtime_tuning = parsed_tuning_map
             try:
                 raw_end_time = float(data.get("scenario_end_time_s", getattr(ui_defaults, "DEFAULT_SCENARIO_END_TIME_S", 8.0)))
             except (TypeError, ValueError):
@@ -499,6 +532,13 @@ class SharedState:
                     min(float(getattr(ui_defaults, "SCENARIO_MAX_FORCE_MAX_N", 25.0)), raw_max_force),
                 )
             )
+
+            current_scenario = str(getattr(self, "scenario_id", ui_defaults.DEFAULT_SCENARIO_ID) or ui_defaults.DEFAULT_SCENARIO_ID)
+            current_tuning = dict(self.scenario_runtime_tuning.get(current_scenario, {}) or {})
+            if "max_force_n" in current_tuning:
+                self.scenario_max_force_n = float(current_tuning.get("max_force_n", self.scenario_max_force_n))
+            if "end_time_s" in current_tuning:
+                self.scenario_end_time_s = float(current_tuning.get("end_time_s", self.scenario_end_time_s))
 
             if "sensor_sync_all_tips" in data:
                 self.sensor_sync_all_tips = bool(data.get("sensor_sync_all_tips", ui_defaults.DEFAULT_SENSOR_SYNC_ALL_TIPS))
@@ -622,6 +662,14 @@ class SharedState:
                 },
                 "scenario_end_time_s": float(getattr(self, "scenario_end_time_s", getattr(ui_defaults, "DEFAULT_SCENARIO_END_TIME_S", 8.0))),
                 "scenario_max_force_n": float(getattr(self, "scenario_max_force_n", getattr(ui_defaults, "DEFAULT_SCENARIO_MAX_FORCE_N", 1.0))),
+                "scenario_runtime_tuning": {
+                    str(scenario_id): {
+                        **({"end_time_s": float(tuning.get("end_time_s"))} if "end_time_s" in tuning else {}),
+                        **({"max_force_n": float(tuning.get("max_force_n"))} if "max_force_n" in tuning else {}),
+                    }
+                    for scenario_id, tuning in dict(getattr(self, "scenario_runtime_tuning", {}) or {}).items()
+                    if isinstance(scenario_id, str) and isinstance(tuning, dict)
+                },
                 "controller_type": str(getattr(self, "controller_type", ui_defaults.DEFAULT_CONTROLLER_TYPE) or ui_defaults.DEFAULT_CONTROLLER_TYPE),
                 "sensor_sync_all_tips": bool(getattr(self, "sensor_sync_all_tips", ui_defaults.DEFAULT_SENSOR_SYNC_ALL_TIPS)),
                 "sensor_noise_type": str(getattr(self, "sensor_noise_type", ui_defaults.DEFAULT_SENSOR_NOISE_TYPE) or ui_defaults.DEFAULT_SENSOR_NOISE_TYPE),

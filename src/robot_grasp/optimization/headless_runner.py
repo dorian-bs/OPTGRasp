@@ -49,7 +49,6 @@ class HeadlessOptimizationSession(UIOptimizationMixin, UIControlsMixin):
         self.optimization_pop_size = int(config.get("optimization_pop_size", ui_defaults.DEFAULT_OPTIMIZATION_POPULATION_SIZE))
         self.optimization_generations = int(config.get("optimization_generations", ui_defaults.DEFAULT_OPTIMIZATION_GENERATIONS))
         self.optimization_eval_duration_s = float(config.get("optimization_eval_duration_s", ui_defaults.DEFAULT_OPTIMIZATION_EVAL_DURATION_S))
-        self.optimization_target_force = float(config.get("optimization_target_force", ui_defaults.DEFAULT_OPTIMIZATION_TARGET_FORCE))
         self.optimization_mutation_std_ratio = float(config.get("optimization_mutation_std_ratio", ui_defaults.DEFAULT_OPTIMIZATION_MUTATION_STD_RATIO))
         self.optimization_elite_count = int(config.get("optimization_elite_count", ui_defaults.DEFAULT_OPTIMIZATION_ELITE_COUNT))
         self.optimization_young_min = float(config.get("optimization_young_min", ui_defaults.OPT_YOUNG_MIN))

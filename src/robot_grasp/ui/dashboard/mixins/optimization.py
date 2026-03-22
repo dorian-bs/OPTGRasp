@@ -119,7 +119,6 @@ class UIOptimizationMixin:
             "optimization_pop_size": int(getattr(self, "optimization_pop_size", ui_defaults.DEFAULT_OPTIMIZATION_POPULATION_SIZE)),
             "optimization_generations": int(getattr(self, "optimization_generations", ui_defaults.DEFAULT_OPTIMIZATION_GENERATIONS)),
             "optimization_eval_duration_s": float(getattr(self, "optimization_eval_duration_s", ui_defaults.DEFAULT_OPTIMIZATION_EVAL_DURATION_S)),
-            "optimization_target_force": float(getattr(self, "optimization_target_force", ui_defaults.DEFAULT_OPTIMIZATION_TARGET_FORCE)),
             "optimization_mutation_std_ratio": float(getattr(self, "optimization_mutation_std_ratio", ui_defaults.DEFAULT_OPTIMIZATION_MUTATION_STD_RATIO)),
             "optimization_elite_count": int(getattr(self, "optimization_elite_count", ui_defaults.DEFAULT_OPTIMIZATION_ELITE_COUNT)),
             "optimization_young_min": float(getattr(self, "optimization_young_min", ui_defaults.OPT_YOUNG_MIN)),
@@ -198,9 +197,8 @@ class UIOptimizationMixin:
             f"Headless: {bool(params.get('headless', False))}",
             f"Controller: {params.get('controller_type', '')}",
             f"Algorithm: {str(params.get('optimization_algorithm', getattr(ui_defaults, 'DEFAULT_OPTIMIZATION_ALGORITHM', 'ga_elite')))}",
-            f"Target Force (N): {float(params.get('optimization_target_force', ui_defaults.DEFAULT_OPTIMIZATION_TARGET_FORCE)):.3f}",
             f"Population / Generations: {int(params.get('optimization_pop_size', ui_defaults.DEFAULT_OPTIMIZATION_POPULATION_SIZE))} / {int(params.get('optimization_generations', ui_defaults.DEFAULT_OPTIMIZATION_GENERATIONS))}",
-            f"Eval Duration (sim s): {float(params.get('optimization_eval_duration_s', ui_defaults.DEFAULT_OPTIMIZATION_EVAL_DURATION_S)):.2f}",
+            "Eval Duration (sim s): auto (derived from selected scenario end-times)",
             f"Speed Scale: x{float(params.get('optimization_runtime_speed_scale', ui_defaults.DEFAULT_OPTIMIZATION_RUNTIME_SPEED_SCALE)):.2f}",
             f"Fitness Measurement: {'noisy' if bool(params.get('optimization_use_noisy_measurement', getattr(ui_defaults, 'DEFAULT_OPTIMIZATION_USE_NOISY_MEASUREMENT', True))) else 'ideal'}",
             f"Fitness Weights (error, peak): ({float(params.get('optimization_fitness_error_weight', getattr(ui_defaults, 'DEFAULT_OPTIMIZATION_FITNESS_ERROR_WEIGHT', 1.0))):.3f}, {float(params.get('optimization_fitness_peak_weight', getattr(ui_defaults, 'DEFAULT_OPTIMIZATION_FITNESS_PEAK_WEIGHT', 0.05))):.3f})",
@@ -350,7 +348,6 @@ class UIOptimizationMixin:
 
         bounds = {
             "optimization_eval_duration_s": (ui_defaults.OPTIMIZATION_EVAL_DURATION_MIN_S, ui_defaults.OPTIMIZATION_EVAL_DURATION_MAX_S),
-            "optimization_target_force": (-10.0, 10.0),
             "optimization_mutation_std_ratio": (ui_defaults.OPTIMIZATION_MUTATION_STD_RATIO_MIN, ui_defaults.OPTIMIZATION_MUTATION_STD_RATIO_MAX),
             "optimization_young_min": (ui_defaults.OPT_YOUNG_MIN, ui_defaults.OPT_YOUNG_MAX),
             "optimization_young_max": (ui_defaults.OPT_YOUNG_MIN, ui_defaults.OPT_YOUNG_MAX),
@@ -974,7 +971,6 @@ class UIOptimizationMixin:
 
             self.state.sensor_model_overrides = overrides
             self.state.scenario_id = str(config["scenario_id"])
-            self.state.target_force = float(getattr(self, "optimization_target_force", ui_defaults.DEFAULT_OPTIMIZATION_TARGET_FORCE))
             if "controller_type" in config:
                 self.state.controller_type = str(config.get("controller_type", self.state.controller_type))
             for key in (
@@ -1040,6 +1036,35 @@ class UIOptimizationMixin:
             return None
         return float(max(max_candidates))
 
+    def _scenario_eval_budget_s(self, scenario_id):
+        sid = str(scenario_id or ui_defaults.DEFAULT_SCENARIO_ID)
+        scenario_duration = self._scenario_duration_s(sid)
+
+        with self.state.lock:
+            tuning_map = dict(getattr(self.state, "scenario_runtime_tuning", {}) or {})
+            active_sid = str(getattr(self.state, "scenario_id", ui_defaults.DEFAULT_SCENARIO_ID) or ui_defaults.DEFAULT_SCENARIO_ID)
+            active_end = float(getattr(self.state, "scenario_end_time_s", getattr(ui_defaults, "DEFAULT_SCENARIO_END_TIME_S", 8.0)))
+
+        entry = dict(tuning_map.get(sid, {}) or {})
+        if "end_time_s" in entry:
+            try:
+                end_time = float(entry.get("end_time_s", active_end))
+            except (TypeError, ValueError):
+                end_time = float(active_end)
+        elif sid == active_sid:
+            end_time = float(active_end)
+        elif scenario_duration is not None:
+            end_time = float(scenario_duration)
+        else:
+            end_time = float(ui_defaults.DEFAULT_OPTIMIZATION_EVAL_DURATION_S)
+
+        end_time = float(np.clip(
+            end_time,
+            float(getattr(ui_defaults, "SCENARIO_END_TIME_MIN_S", 0.25)),
+            float(getattr(ui_defaults, "SCENARIO_END_TIME_MAX_S", 60.0)),
+        ))
+        return float(max(1e-3, end_time))
+
     def _evaluate_candidate(self, candidate, baseline_overrides, *, scenario_pool=None, rng=None):
         _ = rng
         eval_scenarios = self._evaluation_scenario_sequence(candidate, scenario_pool)
@@ -1057,9 +1082,8 @@ class UIOptimizationMixin:
             ui_defaults.OPTIMIZATION_RUNTIME_SPEED_SCALE_MIN,
             ui_defaults.OPTIMIZATION_RUNTIME_SPEED_SCALE_MAX,
         ))
-        eval_duration = float(getattr(self, "optimization_eval_duration_s", ui_defaults.DEFAULT_OPTIMIZATION_EVAL_DURATION_S))
-        scenario_count = max(1, len(eval_scenarios))
-        per_scenario_budget = max(1e-3, float(eval_duration) / float(scenario_count))
+        scenario_budgets = [self._scenario_eval_budget_s(scenario_id) for scenario_id in eval_scenarios]
+        eval_duration = float(max(1e-3, sum(float(v) for v in scenario_budgets)))
         warmup_ratio = float(np.clip(
             float(getattr(self, "optimization_fitness_warmup_ratio", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_WARMUP_RATIO", 0.30))),
             getattr(ui_defaults, "OPTIMIZATION_FITNESS_WARMUP_RATIO_MIN", 0.0),
@@ -1077,7 +1101,7 @@ class UIOptimizationMixin:
 
         total_sim_elapsed = 0.0
         rolled_segments = 0
-        pending_budgets = [float(per_scenario_budget) for _ in eval_scenarios]
+        pending_budgets = [float(v) for v in scenario_budgets]
         active_idx = 0
         budget_guard = 0
 
@@ -1910,8 +1934,8 @@ class UIOptimizationMixin:
                     "scenarios": scenarios,
                     "population_size": pop_size,
                     "generations": generations,
-                    "eval_duration_s": float(getattr(self, "optimization_eval_duration_s", ui_defaults.DEFAULT_OPTIMIZATION_EVAL_DURATION_S)),
-                    "target_force": float(getattr(self, "optimization_target_force", ui_defaults.DEFAULT_OPTIMIZATION_TARGET_FORCE)),
+                    "eval_duration_s": float(sum(self._scenario_eval_budget_s(s) for s in scenarios)),
+                    "eval_duration_mode": "scenario_end_time",
                     "mutation_std_ratio": float(getattr(self, "optimization_mutation_std_ratio", ui_defaults.DEFAULT_OPTIMIZATION_MUTATION_STD_RATIO)),
                     "elite_count": elite_count,
                     "algorithm": str(optimization_algorithm),
@@ -2086,7 +2110,6 @@ class UIOptimizationMixin:
         self.optimization_pop_size = int(ui_defaults.DEFAULT_OPTIMIZATION_POPULATION_SIZE)
         self.optimization_generations = int(ui_defaults.DEFAULT_OPTIMIZATION_GENERATIONS)
         self.optimization_eval_duration_s = float(ui_defaults.DEFAULT_OPTIMIZATION_EVAL_DURATION_S)
-        self.optimization_target_force = float(ui_defaults.DEFAULT_OPTIMIZATION_TARGET_FORCE)
         self.optimization_mutation_std_ratio = float(ui_defaults.DEFAULT_OPTIMIZATION_MUTATION_STD_RATIO)
         self.optimization_elite_count = int(ui_defaults.DEFAULT_OPTIMIZATION_ELITE_COUNT)
         self.optimization_young_min = float(ui_defaults.OPT_YOUNG_MIN)
@@ -2160,7 +2183,6 @@ class UIOptimizationMixin:
             "optimization_pop_size": int(getattr(self, "optimization_pop_size", ui_defaults.DEFAULT_OPTIMIZATION_POPULATION_SIZE)),
             "optimization_generations": int(getattr(self, "optimization_generations", ui_defaults.DEFAULT_OPTIMIZATION_GENERATIONS)),
             "optimization_eval_duration_s": float(getattr(self, "optimization_eval_duration_s", ui_defaults.DEFAULT_OPTIMIZATION_EVAL_DURATION_S)),
-            "optimization_target_force": float(getattr(self, "optimization_target_force", ui_defaults.DEFAULT_OPTIMIZATION_TARGET_FORCE)),
             "optimization_mutation_std_ratio": float(getattr(self, "optimization_mutation_std_ratio", ui_defaults.DEFAULT_OPTIMIZATION_MUTATION_STD_RATIO)),
             "optimization_elite_count": int(getattr(self, "optimization_elite_count", ui_defaults.DEFAULT_OPTIMIZATION_ELITE_COUNT)),
             "optimization_young_min": float(getattr(self, "optimization_young_min", ui_defaults.OPT_YOUNG_MIN)),

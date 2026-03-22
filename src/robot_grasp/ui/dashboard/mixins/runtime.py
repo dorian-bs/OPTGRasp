@@ -140,6 +140,10 @@ class UIRuntimeMixin:
         with self.state.lock:
             self.state.preserve_camera_on_reset = False
             self.state.scenario_id = default_scenario
+        if hasattr(self, "_set_active_scenario_runtime_tuning"):
+            self._set_active_scenario_runtime_tuning(default_scenario)
+        if hasattr(self, "_sync_scenario_runtime_tuning_ui"):
+            self._sync_scenario_runtime_tuning_ui()
         self._apply_default_camera_config(camera_cfg)
 
         if dpg.does_item_exist("ui_scenario_combo"):

@@ -241,7 +241,7 @@ class UILayoutMixin:
                                         tag="ui_scenario_combo",
                                     )
                                     with dpg.tree_node(label="Scenario Runtime Tuning", default_open=False, tag="ui_scenario_runtime_tuning_tree"):
-                                        dpg.add_text("End Time (s)", color=(180, 180, 180, 255))
+                                        dpg.add_text("End Time (s)", color=(180, 180, 180, 255), tag="ui_scenario_end_time_label")
                                         dpg.add_input_float(
                                             label="",
                                             default_value=float(getattr(self.state, "scenario_end_time_s", getattr(ui_defaults, "DEFAULT_SCENARIO_END_TIME_S", 8.0))),
@@ -251,7 +251,7 @@ class UILayoutMixin:
                                             format="%.3f",
                                             tag="ui_scenario_end_time_s",
                                         )
-                                        dpg.add_text("Max Force (N)", color=(180, 180, 180, 255))
+                                        dpg.add_text("Max Force (N)", color=(180, 180, 180, 255), tag="ui_scenario_max_force_label")
                                         dpg.add_input_float(
                                             label="",
                                             default_value=float(getattr(self.state, "scenario_max_force_n", getattr(ui_defaults, "DEFAULT_SCENARIO_MAX_FORCE_N", 1.0))),
@@ -966,23 +966,10 @@ class UILayoutMixin:
                                         width=compact_slider_w,
                                         tag="ui_opt_generations",
                                     )
-                                    dpg.add_input_float(
-                                        label="Eval Duration (s)",
-                                        default_value=float(getattr(self, "optimization_eval_duration_s", 2.0)),
-                                        callback=self._set_optimization_param,
-                                        user_data="optimization_eval_duration_s",
-                                        width=compact_slider_w,
-                                        format="%.2f",
-                                        tag="ui_opt_eval_duration",
-                                    )
-                                    dpg.add_input_float(
-                                        label="Target Force (N)",
-                                        default_value=float(getattr(self, "optimization_target_force", 1.5)),
-                                        callback=self._set_optimization_param,
-                                        user_data="optimization_target_force",
-                                        width=compact_slider_w,
-                                        format="%.3f",
-                                        tag="ui_opt_target_force",
+                                    dpg.add_text(
+                                        "Eval Duration is auto-derived from selected scenario end-times.",
+                                        color=(160, 160, 160, 255),
+                                        wrap=compact_slider_w,
                                     )
                                     with dpg.tree_node(label="Genetic Algorithm Params", default_open=False, tag="ui_opt_algorithm_ga_tree"):
                                         dpg.add_input_int(

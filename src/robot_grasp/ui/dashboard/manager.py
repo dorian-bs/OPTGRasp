@@ -84,7 +84,6 @@ class UIManager(
         self.optimization_pop_size = int(ui_defaults.DEFAULT_OPTIMIZATION_POPULATION_SIZE)
         self.optimization_generations = int(ui_defaults.DEFAULT_OPTIMIZATION_GENERATIONS)
         self.optimization_eval_duration_s = float(ui_defaults.DEFAULT_OPTIMIZATION_EVAL_DURATION_S)
-        self.optimization_target_force = float(ui_defaults.DEFAULT_OPTIMIZATION_TARGET_FORCE)
         self.optimization_mutation_std_ratio = float(ui_defaults.DEFAULT_OPTIMIZATION_MUTATION_STD_RATIO)
         self.optimization_elite_count = int(ui_defaults.DEFAULT_OPTIMIZATION_ELITE_COUNT)
         self.optimization_young_min = float(ui_defaults.OPT_YOUNG_MIN)
@@ -182,7 +181,6 @@ class UIManager(
         ]
         float_attrs = [
             "optimization_eval_duration_s",
-            "optimization_target_force",
             "optimization_mutation_std_ratio",
             "optimization_young_min",
             "optimization_young_max",

@@ -52,6 +52,53 @@ class UIControlsMixin:
             parsed = float(fallback)
         return float(np.clip(parsed, float(lo), float(hi)))
 
+    def _scenario_runtime_tuning_for(self, scenario_id):
+        scenario_key = str(scenario_id or ui_defaults.DEFAULT_SCENARIO_ID).strip() or ui_defaults.DEFAULT_SCENARIO_ID
+        with self.state.lock:
+            tuning_map = dict(getattr(self.state, "scenario_runtime_tuning", {}) or {})
+            item = dict(tuning_map.get(scenario_key, {}) or {})
+
+        max_force = float(item.get("max_force_n", getattr(ui_defaults, "DEFAULT_SCENARIO_MAX_FORCE_N", 1.0)))
+        max_force = float(np.clip(
+            max_force,
+            float(getattr(ui_defaults, "SCENARIO_MAX_FORCE_MIN_N", 0.05)),
+            float(getattr(ui_defaults, "SCENARIO_MAX_FORCE_MAX_N", 25.0)),
+        ))
+
+        end_time = item.get("end_time_s", getattr(ui_defaults, "DEFAULT_SCENARIO_END_TIME_S", 8.0))
+        end_time = float(np.clip(
+            float(end_time),
+            float(getattr(ui_defaults, "SCENARIO_END_TIME_MIN_S", 0.25)),
+            float(getattr(ui_defaults, "SCENARIO_END_TIME_MAX_S", 60.0)),
+        ))
+
+        return {
+            "scenario_id": scenario_key,
+            "end_time_s": end_time,
+            "max_force_n": max_force,
+        }
+
+    def _set_active_scenario_runtime_tuning(self, scenario_id):
+        tuning = self._scenario_runtime_tuning_for(scenario_id)
+        with self.state.lock:
+            self.state.scenario_end_time_s = float(
+                tuning.get("end_time_s", getattr(ui_defaults, "DEFAULT_SCENARIO_END_TIME_S", 8.0))
+                if tuning.get("end_time_s", None) is not None
+                else float(getattr(ui_defaults, "DEFAULT_SCENARIO_END_TIME_S", 8.0))
+            )
+            self.state.scenario_max_force_n = float(tuning.get("max_force_n", getattr(ui_defaults, "DEFAULT_SCENARIO_MAX_FORCE_N", 1.0)))
+
+    def _sync_scenario_runtime_tuning_ui(self):
+        with self.state.lock:
+            scenario_id = str(getattr(self.state, "scenario_id", ui_defaults.DEFAULT_SCENARIO_ID) or ui_defaults.DEFAULT_SCENARIO_ID)
+            end_time = float(getattr(self.state, "scenario_end_time_s", getattr(ui_defaults, "DEFAULT_SCENARIO_END_TIME_S", 8.0)))
+            max_force = float(getattr(self.state, "scenario_max_force_n", getattr(ui_defaults, "DEFAULT_SCENARIO_MAX_FORCE_N", 1.0)))
+
+        self._set_ui_visibility_if_exists("ui_scenario_end_time_label", True)
+        self._set_ui_visibility_if_exists("ui_scenario_end_time_s", True)
+        self._set_ui_value_if_exists("ui_scenario_end_time_s", end_time)
+        self._set_ui_value_if_exists("ui_scenario_max_force_n", max_force)
+
     def _normalize_callback_value(self, field_name, app_data):
         field = str(field_name or "").strip()
         if not field:
@@ -183,8 +230,23 @@ class UIControlsMixin:
         if field == "xml_file":
             self._handle_xml_file_change(str(app_data))
         elif field == "scenario_id":
+            with self.state.lock:
+                active_scenario_id = str(getattr(self.state, "scenario_id", ui_defaults.DEFAULT_SCENARIO_ID) or ui_defaults.DEFAULT_SCENARIO_ID)
+            self._set_active_scenario_runtime_tuning(active_scenario_id)
+            self._sync_scenario_runtime_tuning_ui()
+            self.state.save_sensor_preferences()
             self._trigger_reset()
         elif field in {"scenario_end_time_s", "scenario_max_force_n"}:
+            with self.state.lock:
+                scenario_id = str(getattr(self.state, "scenario_id", ui_defaults.DEFAULT_SCENARIO_ID) or ui_defaults.DEFAULT_SCENARIO_ID)
+                tuning_map = dict(getattr(self.state, "scenario_runtime_tuning", {}) or {})
+                scenario_tuning = dict(tuning_map.get(scenario_id, {}) or {})
+                if field == "scenario_end_time_s":
+                    scenario_tuning["end_time_s"] = float(getattr(self.state, "scenario_end_time_s", getattr(ui_defaults, "DEFAULT_SCENARIO_END_TIME_S", 8.0)))
+                else:
+                    scenario_tuning["max_force_n"] = float(getattr(self.state, "scenario_max_force_n", getattr(ui_defaults, "DEFAULT_SCENARIO_MAX_FORCE_N", 1.0)))
+                tuning_map[scenario_id] = scenario_tuning
+                self.state.scenario_runtime_tuning = tuning_map
             self.state.save_sensor_preferences()
             with self.state.lock:
                 if field == "scenario_end_time_s":
@@ -1480,7 +1542,6 @@ class UIControlsMixin:
                 "ui_opt_population": int(getattr(self, "optimization_pop_size", ui_defaults.DEFAULT_OPTIMIZATION_POPULATION_SIZE)),
                 "ui_opt_generations": int(getattr(self, "optimization_generations", ui_defaults.DEFAULT_OPTIMIZATION_GENERATIONS)),
                 "ui_opt_eval_duration": float(getattr(self, "optimization_eval_duration_s", ui_defaults.DEFAULT_OPTIMIZATION_EVAL_DURATION_S)),
-                "ui_opt_target_force": float(getattr(self, "optimization_target_force", ui_defaults.DEFAULT_OPTIMIZATION_TARGET_FORCE)),
                 "ui_opt_elites": int(getattr(self, "optimization_elite_count", ui_defaults.DEFAULT_OPTIMIZATION_ELITE_COUNT)),
                 "ui_opt_mutation": float(getattr(self, "optimization_mutation_std_ratio", ui_defaults.DEFAULT_OPTIMIZATION_MUTATION_STD_RATIO)),
                 "ui_opt_link_selected_tips": bool(getattr(self, "optimization_link_selected_tips", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_LINK_SELECTED_TIPS", True))),
@@ -1554,6 +1615,7 @@ class UIControlsMixin:
             self._set_ui_value_if_exists(tag, value)
         self._sync_controller_ui_visibility()
         self._sync_plot_visibility()
+        self._sync_scenario_runtime_tuning_ui()
         self._sync_plot_legend_visibility()
         self._sync_plot_curve_visibility()
         self._sync_plotted_curve_section_visibility()

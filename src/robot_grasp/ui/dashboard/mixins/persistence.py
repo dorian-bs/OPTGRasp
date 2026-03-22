@@ -65,6 +65,14 @@ class UIPersistenceMixin:
                         "scenario_id": str(getattr(self.state, "scenario_id", ui_defaults.DEFAULT_SCENARIO_ID) or ui_defaults.DEFAULT_SCENARIO_ID),
                         "scenario_end_time_s": float(getattr(self.state, "scenario_end_time_s", getattr(ui_defaults, "DEFAULT_SCENARIO_END_TIME_S", 8.0))),
                         "scenario_max_force_n": float(getattr(self.state, "scenario_max_force_n", getattr(ui_defaults, "DEFAULT_SCENARIO_MAX_FORCE_N", 1.0))),
+                        "scenario_runtime_tuning": {
+                            str(scenario_id): {
+                                **({"end_time_s": float(tuning.get("end_time_s"))} if "end_time_s" in tuning else {}),
+                                **({"max_force_n": float(tuning.get("max_force_n"))} if "max_force_n" in tuning else {}),
+                            }
+                            for scenario_id, tuning in dict(getattr(self.state, "scenario_runtime_tuning", {}) or {}).items()
+                            if isinstance(scenario_id, str) and isinstance(tuning, dict)
+                        },
                     },
                     "controller_profile": {
                         "profile_name": str(getattr(self.state, "active_profile", "") or ""),
@@ -210,9 +218,40 @@ class UIPersistenceMixin:
             with self.state.lock:
                 self.state.scenario_id = scenario_id
 
+        raw_scenario_tuning_map = scenario_piece.get("scenario_runtime_tuning", {})
+        parsed_scenario_tuning_map = {}
+        if isinstance(raw_scenario_tuning_map, dict):
+            for raw_key, raw_value in raw_scenario_tuning_map.items():
+                key = str(raw_key or "").strip()
+                if not key or not isinstance(raw_value, dict):
+                    continue
+                item = {}
+                if "end_time_s" in raw_value:
+                    try:
+                        parsed_end = float(raw_value.get("end_time_s", getattr(ui_defaults, "DEFAULT_SCENARIO_END_TIME_S", 8.0)))
+                    except (TypeError, ValueError):
+                        parsed_end = float(getattr(ui_defaults, "DEFAULT_SCENARIO_END_TIME_S", 8.0))
+                    item["end_time_s"] = float(np.clip(
+                        parsed_end,
+                        float(getattr(ui_defaults, "SCENARIO_END_TIME_MIN_S", 0.25)),
+                        float(getattr(ui_defaults, "SCENARIO_END_TIME_MAX_S", 60.0)),
+                    ))
+                if "max_force_n" in raw_value:
+                    try:
+                        parsed_force = float(raw_value.get("max_force_n", getattr(ui_defaults, "DEFAULT_SCENARIO_MAX_FORCE_N", 1.0)))
+                    except (TypeError, ValueError):
+                        parsed_force = float(getattr(ui_defaults, "DEFAULT_SCENARIO_MAX_FORCE_N", 1.0))
+                    item["max_force_n"] = float(np.clip(
+                        parsed_force,
+                        float(getattr(ui_defaults, "SCENARIO_MAX_FORCE_MIN_N", 0.05)),
+                        float(getattr(ui_defaults, "SCENARIO_MAX_FORCE_MAX_N", 25.0)),
+                    ))
+                parsed_scenario_tuning_map[key] = item
+
         raw_scenario_end_time = scenario_piece.get("scenario_end_time_s", None)
         raw_scenario_max_force = scenario_piece.get("scenario_max_force_n", None)
         with self.state.lock:
+            self.state.scenario_runtime_tuning = dict(parsed_scenario_tuning_map)
             if raw_scenario_end_time is not None:
                 try:
                     parsed_end = float(raw_scenario_end_time)
@@ -233,6 +272,13 @@ class UIPersistenceMixin:
                     float(getattr(ui_defaults, "SCENARIO_MAX_FORCE_MIN_N", 0.05)),
                     float(getattr(ui_defaults, "SCENARIO_MAX_FORCE_MAX_N", 25.0)),
                 ))
+
+            active_scenario_id = str(getattr(self.state, "scenario_id", ui_defaults.DEFAULT_SCENARIO_ID) or ui_defaults.DEFAULT_SCENARIO_ID)
+            active_tuning = dict(self.state.scenario_runtime_tuning.get(active_scenario_id, {}) or {})
+            if "end_time_s" in active_tuning:
+                self.state.scenario_end_time_s = float(active_tuning.get("end_time_s", self.state.scenario_end_time_s))
+            if "max_force_n" in active_tuning:
+                self.state.scenario_max_force_n = float(active_tuning.get("max_force_n", self.state.scenario_max_force_n))
 
         control_mode = str(control_piece.get("control_mode", "") or "")
         force_command_mode = str(control_piece.get("force_command_mode", "") or "")

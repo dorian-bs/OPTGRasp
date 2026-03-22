@@ -23,6 +23,7 @@ class _DummyLoop(PhysicsThreadLoopMixin):
             target_force=0.0,
             scenario_end_time_s=float(getattr(ui_defaults, "DEFAULT_SCENARIO_END_TIME_S", 8.0)),
             scenario_max_force_n=float(getattr(ui_defaults, "DEFAULT_SCENARIO_MAX_FORCE_N", 1.0)),
+            scenario_runtime_tuning={},
         )
         self.scenario_player = SimpleNamespace(
             scenario_id="lift_cycle",
@@ -68,7 +69,7 @@ class TestScenarioForceTargetSync(unittest.TestCase):
         # At t=0.5, base target is 0.6 from [0.2, 1.0]; scaled by 2.0/1.0.
         self.assertAlmostEqual(loop.state.target_force, 1.2, places=6)
 
-    def test_manual_force_mode_pauses_using_cutoff_minus_offset(self):
+    def test_manual_controller_mode_uses_configured_end_time_cutoff(self):
         loop = _DummyLoop()
         loop._active_scenario_id = ui_defaults.DEFAULT_SCENARIO_ID
         loop.state.scenario_end_time_s = 8.0
@@ -85,11 +86,50 @@ class TestScenarioForceTargetSync(unittest.TestCase):
 
     def test_scenario_max_time_is_clamped_by_configured_end_time(self):
         loop = _DummyLoop()
-        loop.state.scenario_end_time_s = 0.6
+        loop.state.scenario_runtime_tuning = {
+            "lift_cycle": {
+                "end_time_s": 0.6,
+            }
+        }
 
         t_max = loop._scenario_max_time()
 
         self.assertAlmostEqual(t_max, 0.6, places=6)
+
+    def test_scenario_max_time_uses_independent_per_scenario_values(self):
+        loop = _DummyLoop()
+        loop.state.scenario_runtime_tuning = {
+            "lift_cycle": {"end_time_s": 0.6},
+            "grip_pulses": {"end_time_s": 3.0},
+        }
+
+        t_lift = loop._scenario_max_time()
+        loop.scenario_player.scenario_id = "grip_pulses"
+        loop.scenario_player.scenario = SimpleNamespace(
+            times=np.array([0.0, 7.3], dtype=float),
+            target_force_times=np.array([0.0, 7.3], dtype=float),
+            target_force_values=np.array([0.0, 1.0], dtype=float),
+        )
+        t_pulses = loop._scenario_max_time()
+
+        self.assertAlmostEqual(t_lift, 0.6, places=6)
+        self.assertAlmostEqual(t_pulses, 3.0, places=6)
+
+    def test_manual_hold_uses_configured_end_time(self):
+        loop = _DummyLoop()
+        loop.scenario_player.scenario_id = ui_defaults.DEFAULT_SCENARIO_ID
+        loop.scenario_player.scenario = SimpleNamespace(
+            times=np.array([0.0, 5.0], dtype=float),
+            target_force_times=np.array([0.0, 5.0], dtype=float),
+            target_force_values=np.array([0.0, 0.0], dtype=float),
+        )
+        loop.state.scenario_runtime_tuning = {
+            ui_defaults.DEFAULT_SCENARIO_ID: {"end_time_s": 11.0}
+        }
+
+        t_max = loop._scenario_max_time()
+
+        self.assertAlmostEqual(t_max, 11.0, places=6)
 
 
 if __name__ == "__main__":
