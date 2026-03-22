@@ -1131,11 +1131,9 @@ class UIOptimizationMixin:
                     return float("-inf"), {"stopped": True}
 
             eval_scenario_id = str(eval_scenarios[idx])
-            scenario_duration = self._scenario_duration_s(eval_scenario_id)
-            if scenario_duration is None:
-                sub_segment_duration = float(max(1e-3, budget_s))
-            else:
-                sub_segment_duration = float(max(1e-3, min(budget_s, max(1e-6, float(scenario_duration)))))
+            # Budget already represents the configured per-scenario evaluation window.
+            # Consume it in one pass to avoid rollover-induced duplicate scenario resets.
+            sub_segment_duration = float(max(1e-3, budget_s))
 
             eval_candidate = dict(candidate)
             eval_candidate["scenario_id"] = str(eval_scenario_id)
@@ -1179,17 +1177,8 @@ class UIOptimizationMixin:
 
             consumed = float(min(sub_segment_duration, max(0.0, sim_elapsed)))
             total_sim_elapsed += consumed
-            leftover_budget = max(0.0, float(budget_s - consumed))
-
-            ended_by_duration = (
-                (scenario_duration is not None)
-                and (not hit_wall_deadline)
-                and (consumed + 1e-9 >= sub_segment_duration)
-                and (float(scenario_duration) + 1e-9 <= float(budget_s))
-            )
-            if ended_by_duration and leftover_budget > 1e-6:
-                next_idx = int((idx + 1) % len(eval_scenarios))
-                pending_budgets[next_idx] = float(pending_budgets[next_idx]) + float(leftover_budget)
+            if hit_wall_deadline:
+                # Preserve diagnostics for slow/blocked runtime; no rollover transfer.
                 rolled_segments += 1
 
             active_idx = int((idx + 1) % len(eval_scenarios))
