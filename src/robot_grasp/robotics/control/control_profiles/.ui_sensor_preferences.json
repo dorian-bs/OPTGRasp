@@ -2,26 +2,28 @@
   "schema_version": 1,
   "sensor_model_overrides": {
     "tactile_left_tip": {
-      "model": "A2",
+      "model": "ideal",
       "channel": 0,
-      "tip_material_profile_mode": "custom",
-      "young": 31252.95021069076,
-      "damping": 0.2580235721100147,
-      "poisson": 0.16084666168212722,
+      "tip_material_profile_mode": "preset",
+      "young": 24000.0,
+      "damping": 0.06,
+      "poisson": 0.35,
       "tip_body": "basic_soft",
-      "tip_material_profile": "force_tracking",
-      "tip_contact_profile": "force_tracking"
+      "tip_material_profile": "balanced",
+      "tip_contact_profile": "force_tracking",
+      "material_profile": "balanced"
     },
     "tactile_right_tip": {
-      "model": "A2",
+      "model": "ideal",
       "channel": 0,
-      "tip_material_profile_mode": "custom",
-      "young": 31252.95021069076,
-      "damping": 0.2580235721100147,
-      "poisson": 0.16084666168212722,
+      "tip_material_profile_mode": "preset",
+      "young": 24000.0,
+      "damping": 0.06,
+      "poisson": 0.35,
       "tip_body": "basic_soft",
-      "tip_material_profile": "force_tracking",
-      "tip_contact_profile": "force_tracking"
+      "tip_material_profile": "balanced",
+      "tip_contact_profile": "force_tracking",
+      "material_profile": "balanced"
     }
   },
   "scenario_end_time_s": 8.800000190734863,
@@ -50,26 +52,26 @@
   "sensor_noise_components": {
     "white": {
       "enabled": true,
-      "scale": 0.1469999998807907
+      "scale": 1.2940000295639038
     },
     "pink": {
       "enabled": true,
-      "scale": 0.38199999928474426
+      "scale": 2.809000015258789
     },
     "quantization": {
       "enabled": true,
-      "scale": 0.25
+      "scale": 1.75
     },
     "impulse": {
       "enabled": true,
-      "scale": 0.9559999704360962
+      "scale": 2.234999895095825
     }
   },
   "controller_input_filter_enabled": true,
-  "controller_input_filter_alpha": 0.8,
+  "controller_input_filter_alpha": 0.8481415762336691,
   "pid_controller_input_filter_alpha": 0.2,
   "mpc_controller_input_filter_alpha": 0.8,
-  "controller_sampling_rate_hz": 123.9000015258789,
+  "controller_sampling_rate_hz": 61.757310756863774,
   "pid_controller_sampling_rate_hz": 75.0,
   "mpc_controller_sampling_rate_hz": 123.9000015258789
 }

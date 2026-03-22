@@ -141,6 +141,8 @@ class PhysicsThread(
         self._noise_rng = np.random.default_rng()
         self._sensor_noise_states = {}
         self._sensor_noise_brown = {}
+        self._sensor_noise_nominal_dt_s = float(max(1e-6, self.control_steps * self.sim_dt))
+        self._sensor_noise_sample_dt_s = float(self._sensor_noise_nominal_dt_s)
         self._reset_force_filter_state()
         self._reset_direct_open_loop_state()
 
@@ -384,6 +386,9 @@ class PhysicsThread(
             control_cfg = {}
 
             for _ in range(sim_batches):
+                self._sync_target_force_from_scenario()
+                sim_batch_dt = float(self.control_steps * self.sim_dt)
+                self._sensor_noise_sample_dt_s = sim_batch_dt
                 (
                     obs,
                     smart_force,
@@ -402,7 +407,6 @@ class PhysicsThread(
                     force_location_complex_channels,
                 ) = self._collect_force_observation_bundle()
                 self._publish_controller_measurement(smart_force=smart_force, ideal_force=raw_ideal_force)
-                sim_batch_dt = float(self.control_steps * self.sim_dt)
                 self._advance_controller_with_sim_time(
                     smart_force=float(smart_force),
                     ideal_force=float(raw_ideal_force),
@@ -419,29 +423,29 @@ class PhysicsThread(
                     grip_cmd,
                 )
                 self._step_env_action(action)
+                self._append_plot_and_debug(
+                    obs=obs,
+                    target=target,
+                    smart_force=smart_force,
+                    raw_smart_force=raw_smart_force,
+                    raw_ideal_force=raw_ideal_force,
+                    raw_peak_force=peak_force,
+                    grip_cmd=grip_cmd,
+                    control_cfg=control_cfg,
+                    joint_offset_named=joint_offset_named,
+                    tactile_adc_map=tactile_adc_map,
+                    tactile_force_map=tactile_force_map,
+                    tactile_ideal_force_map=tactile_ideal_force_map,
+                    sensor_signal_summaries=sensor_signal_summaries,
+                    force_location_est_xy=force_location_est_xy,
+                    force_location_ideal_xy=force_location_ideal_xy,
+                    force_location_radius=force_location_radius,
+                    force_location_geom_radius=force_location_geom_radius,
+                    force_location_geom_length=force_location_geom_length,
+                    force_location_complex_channels=force_location_complex_channels,
+                )
                 
             self.capture_frame()
-            self._append_plot_and_debug(
-                obs=obs,
-                target=target,
-                smart_force=smart_force,
-                raw_smart_force=raw_smart_force,
-                raw_ideal_force=raw_ideal_force,
-                raw_peak_force=peak_force,
-                grip_cmd=grip_cmd,
-                control_cfg=control_cfg,
-                joint_offset_named=joint_offset_named,
-                tactile_adc_map=tactile_adc_map,
-                tactile_force_map=tactile_force_map,
-                tactile_ideal_force_map=tactile_ideal_force_map,
-                sensor_signal_summaries=sensor_signal_summaries,
-                force_location_est_xy=force_location_est_xy,
-                force_location_ideal_xy=force_location_ideal_xy,
-                force_location_radius=force_location_radius,
-                force_location_geom_radius=force_location_geom_radius,
-                force_location_geom_length=force_location_geom_length,
-                force_location_complex_channels=force_location_complex_channels,
-            )
 
             if self._maybe_pause_after_scenario(target=target, smart_force=smart_force, peak_force=peak_force):
                 continue

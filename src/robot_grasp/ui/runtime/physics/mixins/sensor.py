@@ -11,6 +11,20 @@ import robot_grasp.ui.runtime.shared.defaults as ui_defaults
 
 
 class PhysicsThreadSensorMixin:
+    def _sensor_noise_timing(self):
+        """Return effective sampling dt and scaling factors for noise processes."""
+
+        nominal_dt = float(max(1e-6, getattr(self, "_sensor_noise_nominal_dt_s", 1.0 / max(1e-3, getattr(self, "control_rate", 50.0)))))
+        sample_dt = float(getattr(self, "_sensor_noise_sample_dt_s", nominal_dt))
+        dt_eff = float(np.clip(sample_dt, 0.25 * nominal_dt, 4.0 * nominal_dt))
+        dt_ratio = float(dt_eff / nominal_dt)
+        return {
+            "dt_eff": dt_eff,
+            "dt_nominal": nominal_dt,
+            "dt_ratio": dt_ratio,
+            "sqrt_dt_ratio": float(np.sqrt(max(1e-9, dt_ratio))),
+        }
+
     def _channel_uses_surrogate_family(self, channel):
         channel_key = str(channel or "")
         if not channel_key:
@@ -63,6 +77,10 @@ class PhysicsThreadSensorMixin:
         if (not isinstance(components, dict)) or (not any(bool(v.get("enabled", False)) for v in components.values())):
             return value
 
+        timing = self._sensor_noise_timing()
+        dt_ratio = float(timing["dt_ratio"])
+        sqrt_dt_ratio = float(timing["sqrt_dt_ratio"])
+
         channel_key = str(channel or "")
         mag = max(1.0, abs(value))
         rng = getattr(self, "_noise_rng", None)
@@ -73,7 +91,7 @@ class PhysicsThreadSensorMixin:
 
         white_cfg = components.get("white", {})
         if bool(white_cfg.get("enabled", False)):
-            sigma = float(white_cfg.get("scale", 0.0) * 0.03 * mag)
+            sigma = float(white_cfg.get("scale", 0.0) * 0.03 * mag * sqrt_dt_ratio)
             if sigma > 0.0:
                 out = float(out + rng.normal(0.0, sigma))
 
@@ -82,7 +100,11 @@ class PhysicsThreadSensorMixin:
             sigma = float(pink_cfg.get("scale", 0.0) * 0.03 * mag)
             if sigma > 0.0:
                 prev = float(getattr(self, "_sensor_noise_states", {}).get(channel_key, 0.0))
-                nxt = (0.98 * prev) + float(rng.normal(0.0, sigma * 0.2))
+                nominal_decay = 0.98
+                decay = float(np.clip(nominal_decay ** dt_ratio, 0.0, 0.999999))
+                denom = max(1e-9, 1.0 - (nominal_decay ** 2))
+                innovation_scale = float(np.sqrt(max(1e-9, (1.0 - (decay ** 2)) / denom)))
+                nxt = (decay * prev) + float(rng.normal(0.0, sigma * 0.2 * innovation_scale))
                 self._sensor_noise_states[channel_key] = float(nxt)
                 out = float(out + nxt)
 
@@ -90,7 +112,7 @@ class PhysicsThreadSensorMixin:
         if bool(quant_cfg.get("enabled", False)):
             q_scale = float(quant_cfg.get("scale", 0.0))
             if q_scale > 0.0:
-                noisy = float(out + rng.normal(0.0, (q_scale * 0.03 * mag * 0.6)))
+                noisy = float(out + rng.normal(0.0, (q_scale * 0.03 * mag * 0.6 * sqrt_dt_ratio)))
                 step = max(1e-6, float(q_scale * 0.01 * mag))
                 out = float(np.round(noisy / step) * step)
 
@@ -98,8 +120,10 @@ class PhysicsThreadSensorMixin:
         if bool(impulse_cfg.get("enabled", False)):
             i_scale = float(impulse_cfg.get("scale", 0.0))
             if i_scale > 0.0:
-                sigma = float(i_scale * 0.03 * mag)
-                p_impulse = min(0.03, 0.002 + (0.02 * i_scale))
+                sigma = float(i_scale * 0.03 * mag * sqrt_dt_ratio)
+                p_nominal = min(0.03, 0.002 + (0.02 * i_scale))
+                p_impulse = float(1.0 - ((1.0 - p_nominal) ** dt_ratio))
+                p_impulse = float(np.clip(p_impulse, 0.0, 1.0))
                 if float(rng.uniform(0.0, 1.0)) < p_impulse:
                     sign = -1.0 if float(rng.uniform(0.0, 1.0)) < 0.5 else 1.0
                     out = float(out + (sign * 3.0 * sigma))
