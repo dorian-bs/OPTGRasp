@@ -245,11 +245,8 @@ class UIOptimizationMixin:
         return "\n".join(lines)
 
     def _sync_optimization_current_run_params_ui(self):
-        basic_text = self._optimization_current_run_params_basic_text()
         advanced_text = self._optimization_current_run_params_text()
 
-        if dpg.does_item_exist("ui_opt_current_run_params_basic"):
-            dpg.set_value("ui_opt_current_run_params_basic", basic_text)
         if dpg.does_item_exist("ui_opt_current_run_params_advanced"):
             dpg.set_value("ui_opt_current_run_params_advanced", advanced_text)
 
@@ -697,12 +694,13 @@ class UIOptimizationMixin:
         return [tok.strip() for tok in text.split(",") if tok.strip()]
 
     def _parse_sensor_groups(self, raw_text):
-        selected_tips = self._parse_selected_tip_sensors(raw_text)
+        _ = raw_text
+        # Tip-level independent coevolution is intentionally disabled in the UI.
+        # Always evolve all available tip sensors as a single linked group.
+        selected_tips = self._parse_selected_tip_sensors("")
         if not selected_tips:
             return []
-        if bool(getattr(self, "optimization_link_selected_tips", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_LINK_SELECTED_TIPS", True))):
-            return [selected_tips]
-        return [[tip] for tip in selected_tips]
+        return [selected_tips]
 
     def _parse_selected_tip_sensors(self, raw_text, available_tip_sensors=None):
         tokens = self._normalize_tip_text_tokens(raw_text)
@@ -739,16 +737,6 @@ class UIOptimizationMixin:
 
     def _sync_optimization_search_space_checkboxes(self):
         self._sync_optimization_material_profile_controls()
-
-        tip_options = self._optimization_tip_sensor_options()
-        selected_tips = set(self._parse_selected_tip_sensors(getattr(self, "optimization_sensor_groups_text", ""), tip_options))
-
-        for spec, tag in dict(getattr(self, "optimization_sensor_group_checkbox_tags", {}) or {}).items():
-            if dpg.does_item_exist(tag):
-                dpg.set_value(tag, str(spec) in selected_tips)
-
-        if dpg.does_item_exist("ui_opt_link_selected_tips"):
-            dpg.set_value("ui_opt_link_selected_tips", bool(getattr(self, "optimization_link_selected_tips", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_LINK_SELECTED_TIPS", True))))
 
         if dpg.does_item_exist("ui_opt_controller_types"):
             selected_types = self._selected_controller_types(getattr(self, "optimization_controller_types_text", ui_defaults.DEFAULT_OPTIMIZATION_CONTROLLER_TYPES))
@@ -2371,12 +2359,9 @@ class UIOptimizationMixin:
         })
 
         tip_sensors = self._tip_sensors_for_current_xml()
-        selected_tips = self._parse_selected_tip_sensors(getattr(self, "optimization_sensor_groups_text", ""), tip_sensors)
-        link_selected_tips = bool(getattr(self, "optimization_link_selected_tips", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_LINK_SELECTED_TIPS", True)))
-        if link_selected_tips:
-            sensor_groups = [selected_tips] if selected_tips else [[]]
-        else:
-            sensor_groups = [[tip] for tip in selected_tips] if selected_tips else [[]]
+        selected_tips = self._parse_selected_tip_sensors("", tip_sensors)
+        self.optimization_link_selected_tips = True
+        sensor_groups = [selected_tips] if selected_tips else [[]]
 
         families = self._selected_sensor_families(getattr(self, "optimization_sensor_families_text", ""))
         scenarios = self._selected_scenario_ids(getattr(self, "optimization_scenarios_text", ""))
