@@ -34,6 +34,17 @@ class TestOptimizationFamilySelector(unittest.TestCase):
         self.assertEqual(ui.optimization_sensor_families_text, "ideal, A2")
         self.assertEqual(ui.save_calls, 2)
 
+    def test_sensor_family_checkbox_does_not_implicitly_add_ideal(self):
+        ui = _DummyOptimization()
+
+        ui._set_optimization_selector_checkbox(
+            sender=None,
+            app_data=True,
+            user_data={"kind": "sensor_family", "value": "A2"},
+        )
+
+        self.assertEqual(ui.optimization_sensor_families_text, "A2")
+
     def test_sensor_family_checkbox_remove_updates_text(self):
         ui = _DummyOptimization()
         ui.optimization_sensor_families_text = "ideal, N1, A2"
@@ -45,6 +56,13 @@ class TestOptimizationFamilySelector(unittest.TestCase):
         )
 
         self.assertEqual(ui.optimization_sensor_families_text, "ideal, A2")
+
+    def test_selected_sensor_families_defaults_to_non_ideal_when_empty(self):
+        ui = _DummyOptimization()
+
+        selected = ui._selected_sensor_families("")
+
+        self.assertEqual(selected, ["A2", "N1"])
 
 
 if __name__ == "__main__":

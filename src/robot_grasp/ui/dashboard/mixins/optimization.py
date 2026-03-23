@@ -750,7 +750,7 @@ class UIOptimizationMixin:
                 ),
             )
 
-        selected_families = set(self._selected_sensor_families(getattr(self, "optimization_sensor_families_text", "")))
+        selected_families = set(self._selected_sensor_families_no_default(getattr(self, "optimization_sensor_families_text", "")))
         for family_name, tag in dict(getattr(self, "optimization_sensor_family_checkbox_tags", {}) or {}).items():
             if dpg.does_item_exist(tag):
                 dpg.set_value(tag, str(family_name) in selected_families)
@@ -893,7 +893,7 @@ class UIOptimizationMixin:
             return
 
         if kind == "sensor_family":
-            selected = set(self._selected_sensor_families(getattr(self, "optimization_sensor_families_text", "")))
+            selected = set(self._selected_sensor_families_no_default(getattr(self, "optimization_sensor_families_text", "")))
             family_name = "ideal" if value.lower() == "ideal" else value.upper()
             if checked:
                 selected.add(family_name)
@@ -1006,11 +1006,8 @@ class UIOptimizationMixin:
             normalized.append(scenario_label_to_id(label))
         return sorted(set(normalized))
 
-    def _selected_sensor_families(self, raw_text):
+    def _selected_sensor_families_no_default(self, raw_text):
         tokens = self._split_csv_tokens(raw_text)
-        if not tokens:
-            return ["ideal"]
-
         families = []
         for token in tokens:
             fam = str(token).strip().upper()
@@ -1019,6 +1016,30 @@ class UIOptimizationMixin:
             elif fam:
                 families.append(fam)
         return sorted(set(families))
+
+    def _selected_sensor_families(self, raw_text):
+        selected = self._selected_sensor_families_no_default(raw_text)
+        if selected:
+            return selected
+
+        # Avoid reintroducing ideal unexpectedly when the UI family text is empty.
+        available = []
+        try:
+            available = [
+                ("ideal" if str(name).strip().lower() == "ideal" else str(name).strip().upper())
+                for name in list(self._sensor_family_items() or [])
+                if str(name).strip()
+            ]
+        except Exception:
+            available = []
+
+        available = [name for name in available if name]
+        non_ideal = [name for name in available if name != "ideal"]
+        if non_ideal:
+            return sorted(set(non_ideal))
+        if available:
+            return sorted(set(available))
+        return ["ideal"]
 
     @staticmethod
     def _selected_material_presets(raw_text):

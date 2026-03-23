@@ -4,7 +4,7 @@
     "s_target": true,
     "s_force_filt": true,
     "s_force_raw_agg": false,
-    "s_force_raw_peak": false,
+    "s_force_raw_peak": true,
     "s_force_ideal": true,
     "s_err": true,
     "s_tot": true,
