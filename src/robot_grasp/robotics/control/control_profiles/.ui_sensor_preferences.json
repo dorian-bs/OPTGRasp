@@ -5,9 +5,9 @@
       "model": "A2",
       "channel": 0,
       "tip_material_profile_mode": "custom",
-      "young": 115948.77000532919,
-      "damping": 0.11981784113615891,
-      "poisson": 0.24646541802644653,
+      "young": 86187.20554990046,
+      "damping": 0.13837479734417701,
+      "poisson": 0.1988041657528614,
       "tip_body": "basic_soft",
       "tip_material_profile": "soft_biomimetic",
       "tip_contact_profile": "soft_biomimetic"
@@ -16,9 +16,9 @@
       "model": "A2",
       "channel": 0,
       "tip_material_profile_mode": "custom",
-      "young": 115948.77000532919,
-      "damping": 0.11981784113615891,
-      "poisson": 0.24646541802644653,
+      "young": 86187.20554990046,
+      "damping": 0.13837479734417701,
+      "poisson": 0.1988041657528614,
       "tip_body": "basic_soft",
       "tip_material_profile": "soft_biomimetic",
       "tip_contact_profile": "soft_biomimetic"
@@ -58,35 +58,35 @@
   "sensor_noise_components": {
     "white": {
       "enabled": true,
-      "scale": 0.47099998593330383
+      "scale": 0.33799999952316284
     },
     "pink": {
       "enabled": true,
-      "scale": 0.6759999990463257
+      "scale": 0.20600000023841858
     },
     "quantization": {
       "enabled": true,
-      "scale": 0.36800000071525574
+      "scale": 0.028999999165534973
     },
     "impulse": {
       "enabled": true,
-      "scale": 2.3239998817443848
+      "scale": 0.2939999997615814
     }
   },
   "controller_input_filter_enabled": true,
-  "controller_input_filter_method": "lpf",
-  "controller_input_filter_alpha": 0.38354761885206007,
-  "controller_input_filter_beta": 0.556188598923436,
-  "controller_input_filter_gamma": 0.6411904341583107,
-  "pid_controller_input_filter_method": "lpf",
+  "controller_input_filter_method": "abg",
+  "controller_input_filter_alpha": 0.42319389765006704,
+  "controller_input_filter_beta": 0.5356497964013631,
+  "controller_input_filter_gamma": 0.8856963700726189,
+  "pid_controller_input_filter_method": "abg",
   "mpc_controller_input_filter_method": "abg",
-  "pid_controller_input_filter_alpha": 0.38354761885206007,
+  "pid_controller_input_filter_alpha": 0.42319389765006704,
   "mpc_controller_input_filter_alpha": 0.9272057447460236,
-  "pid_controller_input_filter_beta": 0.556188598923436,
+  "pid_controller_input_filter_beta": 0.5356497964013631,
   "mpc_controller_input_filter_beta": 0.6529744771557411,
-  "pid_controller_input_filter_gamma": 0.6411904341583107,
+  "pid_controller_input_filter_gamma": 0.8856963700726189,
   "mpc_controller_input_filter_gamma": 0.49285807075509325,
-  "controller_sampling_rate_hz": 86.19999694824219,
+  "controller_sampling_rate_hz": 43.797456448135094,
   "pid_controller_sampling_rate_hz": 86.19999694824219,
   "mpc_controller_sampling_rate_hz": 50.0
 }

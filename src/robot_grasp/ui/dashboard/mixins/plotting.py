@@ -913,10 +913,26 @@ class UIPlottingMixin:
         self._sync_dynamic_optimization_evolution_curve_controls(all_evo_series)
 
         if dpg.does_item_exist("x_axis_opt_evo"):
-            max_x = max(1.0, float(len(x_hist)))
-            dpg.set_axis_limits("x_axis_opt_evo", 1.0, max_x + 0.25)
+            x_min, x_max = self._optimization_evolution_x_axis_limits(x_hist)
+            dpg.set_axis_limits("x_axis_opt_evo", x_min, x_max)
         if dpg.does_item_exist("y_axis_opt_evo"):
             dpg.set_axis_limits("y_axis_opt_evo", 0.0, 1.0)
+
+    @staticmethod
+    def _optimization_evolution_x_axis_limits(x_hist, padding=0.25, min_span=1.0):
+        xs = [float(v) for v in list(x_hist or [])]
+        pad = float(max(0.0, float(padding)))
+        span_min = float(max(1e-6, float(min_span)))
+
+        if not xs:
+            return 1.0, 2.0
+
+        left = float(min(xs))
+        right = float(max(xs))
+        if (right - left) < span_min:
+            right = left + span_min
+
+        return left, right + pad
 
     @staticmethod
     def _rolling_average(values, window):

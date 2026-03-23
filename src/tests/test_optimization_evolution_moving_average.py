@@ -23,6 +23,20 @@ class TestOptimizationEvolutionMovingAverage(unittest.TestCase):
         for actual, expected in zip(out_negative, values):
             self.assertAlmostEqual(actual, expected, places=12)
 
+    def test_evolution_x_axis_limits_slide_with_trimmed_history(self):
+        x_hist = [351.0, 352.0, 353.0, 700.0]
+
+        left, right = UIPlottingMixin._optimization_evolution_x_axis_limits(x_hist)
+
+        self.assertEqual(left, 351.0)
+        self.assertEqual(right, 700.25)
+
+    def test_evolution_x_axis_limits_default_when_empty(self):
+        left, right = UIPlottingMixin._optimization_evolution_x_axis_limits([])
+
+        self.assertEqual(left, 1.0)
+        self.assertEqual(right, 2.0)
+
 
 if __name__ == "__main__":
     unittest.main()
