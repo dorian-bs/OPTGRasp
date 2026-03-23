@@ -68,8 +68,8 @@ MPC_BOUNDS = {
 
 # Runtime/controller limits
 RUNTIME_CONTROLLER_LIMITS = {
-    "out_limit": 0.6,
-    "max_vel": 2.0,
+    "out_limit": 0.9,
+    "max_vel": 2.5,
 }
 
 CONSTRUCTOR_FALLBACK_LIMITS = {

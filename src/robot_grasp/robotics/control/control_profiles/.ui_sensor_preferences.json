@@ -2,32 +2,30 @@
   "schema_version": 1,
   "sensor_model_overrides": {
     "tactile_left_tip": {
-      "model": "N1",
+      "model": "A2",
       "channel": 0,
-      "tip_material_profile_mode": "preset",
-      "young": 24000.0,
-      "damping": 0.06,
-      "poisson": 0.35,
+      "tip_material_profile_mode": "custom",
+      "young": 111697.0790301918,
+      "damping": 0.20609572574986956,
+      "poisson": 0.3118439680056967,
       "tip_body": "basic_soft",
-      "tip_material_profile": "balanced",
-      "tip_contact_profile": "force_tracking",
-      "material_profile": "balanced"
+      "tip_material_profile": "soft_biomimetic",
+      "tip_contact_profile": "soft_biomimetic"
     },
     "tactile_right_tip": {
-      "model": "N1",
+      "model": "A2",
       "channel": 0,
-      "tip_material_profile_mode": "preset",
-      "young": 24000.0,
-      "damping": 0.06,
-      "poisson": 0.35,
+      "tip_material_profile_mode": "custom",
+      "young": 111697.0790301918,
+      "damping": 0.20609572574986956,
+      "poisson": 0.3118439680056967,
       "tip_body": "basic_soft",
-      "tip_material_profile": "balanced",
-      "tip_contact_profile": "force_tracking",
-      "material_profile": "balanced"
+      "tip_material_profile": "soft_biomimetic",
+      "tip_contact_profile": "soft_biomimetic"
     }
   },
-  "scenario_end_time_s": 12.5,
-  "scenario_max_force_n": 3.0,
+  "scenario_end_time_s": 60.0,
+  "scenario_max_force_n": 5.0,
   "scenario_runtime_tuning": {
     "lift_cycle": {
       "end_time_s": 8.800000190734863,
@@ -46,49 +44,49 @@
       "max_force_n": 3.5
     },
     "manual_hold": {
-      "end_time_s": 12.5,
-      "max_force_n": 3.0
+      "end_time_s": 60.0,
+      "max_force_n": 5.0
     }
   },
   "controller_type": "MPC",
   "sensor_sync_all_tips": true,
   "sensor_noise_type": "brown",
   "sensor_noise_scale": 0.9800000190734863,
-  "sensor_noise_master_enabled": false,
-  "object_noise_scale": 1.0,
+  "sensor_noise_master_enabled": true,
+  "object_noise_scale": 0.47999998927116394,
   "grasped_object_material_preset": "slippery_hard",
   "sensor_noise_components": {
     "white": {
       "enabled": true,
-      "scale": 0.3089999854564667
+      "scale": 0.47099998593330383
     },
     "pink": {
       "enabled": true,
-      "scale": 0.75
+      "scale": 0.6759999990463257
     },
     "quantization": {
       "enabled": true,
-      "scale": 0.33799999952316284
+      "scale": 0.36800000071525574
     },
     "impulse": {
       "enabled": true,
-      "scale": 0.3089999854564667
+      "scale": 2.3239998817443848
     }
   },
   "controller_input_filter_enabled": true,
-  "controller_input_filter_method": "abg",
-  "controller_input_filter_alpha": 0.9272057447460236,
-  "controller_input_filter_beta": 0.6529744771557411,
-  "controller_input_filter_gamma": 0.49285807075509325,
-  "pid_controller_input_filter_method": "lpf",
-  "mpc_controller_input_filter_method": "abg",
-  "pid_controller_input_filter_alpha": 0.2,
-  "mpc_controller_input_filter_alpha": 0.9272057447460236,
-  "pid_controller_input_filter_beta": 0.1,
-  "mpc_controller_input_filter_beta": 0.6529744771557411,
-  "pid_controller_input_filter_gamma": 0.01,
-  "mpc_controller_input_filter_gamma": 0.49285807075509325,
-  "controller_sampling_rate_hz": 80.09240453678517,
-  "pid_controller_sampling_rate_hz": 75.0,
+  "controller_input_filter_method": "lpf",
+  "controller_input_filter_alpha": 0.4213784101854288,
+  "controller_input_filter_beta": 0.0056454554231084655,
+  "controller_input_filter_gamma": 1.0,
+  "pid_controller_input_filter_method": "abg",
+  "mpc_controller_input_filter_method": "lpf",
+  "pid_controller_input_filter_alpha": 0.9914307377223601,
+  "mpc_controller_input_filter_alpha": 0.4213784101854288,
+  "pid_controller_input_filter_beta": 0.9457313035326179,
+  "mpc_controller_input_filter_beta": 0.0056454554231084655,
+  "pid_controller_input_filter_gamma": 0.15664747784361369,
+  "mpc_controller_input_filter_gamma": 1.0,
+  "controller_sampling_rate_hz": 132.3515019746171,
+  "pid_controller_sampling_rate_hz": 86.19999694824219,
   "mpc_controller_sampling_rate_hz": 50.0
 }
