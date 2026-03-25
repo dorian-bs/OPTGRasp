@@ -57,7 +57,7 @@
     "optimization_result_name": "",
     "optimization_run_headless": false,
     "optimization_evolution_use_moving_average": true,
-    "optimization_runtime_speed_scale": 6.760000228881836,
+    "optimization_runtime_speed_scale": 5.960000038146973,
     "optimization_sensor_model_strict_mode": false,
     "optimization_use_noisy_measurement": false,
     "optimization_algorithm": "cmaes_cov",

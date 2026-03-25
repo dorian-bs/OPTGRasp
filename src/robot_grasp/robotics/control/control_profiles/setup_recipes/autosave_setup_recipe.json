@@ -8,23 +8,23 @@
             "sensor_noise_components": {
                 "white": {
                     "enabled": true,
-                    "scale": 0.47099998593330383
+                    "scale": 2.0290000438690186
                 },
                 "pink": {
                     "enabled": true,
-                    "scale": 0.6759999990463257
+                    "scale": 2.765000104904175
                 },
                 "quantization": {
                     "enabled": true,
-                    "scale": 0.36800000071525574
+                    "scale": 1.6030000448226929
                 },
                 "impulse": {
                     "enabled": true,
-                    "scale": 2.3239998817443848
+                    "scale": 2.6470000743865967
                 }
             },
             "object_noise_scale": 0.0,
-            "grasped_object_material_preset": "slippery_hard"
+            "grasped_object_material_preset": "balanced"
         },
         "scenario": {
             "scenario_id": "manual_hold",
@@ -37,7 +37,7 @@
                 },
                 "squeeze_hold": {
                     "end_time_s": 8.59999942779541,
-                    "max_force_n": 4.999998092651367
+                    "max_force_n": 0.8999999761581421
                 },
                 "grip_pulses": {
                     "end_time_s": 7.600000381469727,
@@ -60,28 +60,28 @@
             "control_mode": "Force",
             "force_command_mode": "Closed-loop",
             "sensor_sign_mode": "raw",
-            "controller_sampling_rate_hz": 86.19999694824219
+            "controller_sampling_rate_hz": 50.0
         },
         "sensor_models": {
             "overrides": {
                 "tactile_left_tip": {
-                    "model": "A2",
+                    "model": "N1",
                     "channel": 0,
                     "tip_material_profile_mode": "custom",
-                    "young": 115948.77000532919,
-                    "damping": 0.11981784113615891,
-                    "poisson": 0.24646541802644653,
+                    "young": 135342.29242965725,
+                    "damping": 0.2988911192003766,
+                    "poisson": 0.18035682607093909,
                     "tip_body": "basic_soft",
                     "tip_material_profile": "soft_biomimetic",
                     "tip_contact_profile": "soft_biomimetic"
                 },
                 "tactile_right_tip": {
-                    "model": "A2",
+                    "model": "N1",
                     "channel": 0,
                     "tip_material_profile_mode": "custom",
-                    "young": 115948.77000532919,
-                    "damping": 0.11981784113615891,
-                    "poisson": 0.24646541802644653,
+                    "young": 135342.29242965725,
+                    "damping": 0.2988911192003766,
+                    "poisson": 0.18035682607093909,
                     "tip_body": "basic_soft",
                     "tip_material_profile": "soft_biomimetic",
                     "tip_contact_profile": "soft_biomimetic"
@@ -90,10 +90,10 @@
             "saturation_limits_enabled": true,
             "sync_all_tips": true,
             "controller_input_filter_enabled": true,
-            "controller_input_filter_method": "lpf",
-            "controller_input_filter_alpha": 0.38354761885206007,
-            "controller_input_filter_beta": 0.556188598923436,
-            "controller_input_filter_gamma": 0.6411904341583107
+            "controller_input_filter_method": "abg",
+            "controller_input_filter_alpha": 0.6722490449321283,
+            "controller_input_filter_beta": 0.9353565092675875,
+            "controller_input_filter_gamma": 0.5502136371585451
         },
         "camera_defaults": {
             "azimuth": -90.0,
@@ -119,7 +119,7 @@
                 "s_target": true,
                 "s_force_filt": true,
                 "s_force_raw_agg": false,
-                "s_force_raw_peak": false,
+                "s_force_raw_peak": true,
                 "s_force_ideal": true,
                 "s_err": true,
                 "s_tot": true,
