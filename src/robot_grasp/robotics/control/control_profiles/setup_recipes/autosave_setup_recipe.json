@@ -24,7 +24,7 @@
                 }
             },
             "object_noise_scale": 0.0,
-            "grasped_object_material_preset": "slippery_hard"
+            "grasped_object_material_preset": "balanced"
         },
         "scenario": {
             "scenario_id": "manual_hold",

@@ -249,8 +249,8 @@ class UIRuntimeMixin:
         return cfg
 
     def run(self):
-        while dpg.is_dearpygui_running():
-            try:
+        try:
+            while dpg.is_dearpygui_running():
                 t_arr = []
                 mode = ui_defaults.DEFAULT_MODE
                 forces = {"tgt": [], "filt": [], "raw_agg": [], "raw_peak": [], "ideal": []}
@@ -658,16 +658,22 @@ class UIRuntimeMixin:
                 dpg.render_dearpygui_frame()
                 if mode == "pause":
                     time.sleep(0.01)
-            except Exception as e:
-                logger.warning("GUI thread non-fatal exception: %s", e, exc_info=True)
-
-        try:
-            if hasattr(self, "_terminate_headless_optimizations"):
-                self._terminate_headless_optimizations(wait_s=1.0)
-            self.state.save_plot_preferences()
-            self.state.save_sensor_preferences()
-            if hasattr(self, "_save_setup_recipe_on_exit"):
-                self._save_setup_recipe_on_exit()
-        except Exception:
-            pass
-        dpg.destroy_context()
+        except KeyboardInterrupt:
+            # Allow terminal Ctrl+C to stop the UI without a traceback.
+            logger.info("GUI loop interrupted by user (Ctrl+C), shutting down.")
+        except Exception as e:
+            logger.warning("GUI thread non-fatal exception: %s", e, exc_info=True)
+        finally:
+            try:
+                if hasattr(self, "_terminate_headless_optimizations"):
+                    self._terminate_headless_optimizations(wait_s=1.0)
+                self.state.save_plot_preferences()
+                self.state.save_sensor_preferences()
+                if hasattr(self, "_save_setup_recipe_on_exit"):
+                    self._save_setup_recipe_on_exit()
+            except Exception:
+                pass
+            try:
+                dpg.destroy_context()
+            except Exception:
+                pass
