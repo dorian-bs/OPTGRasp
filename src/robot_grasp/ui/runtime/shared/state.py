@@ -21,7 +21,7 @@ from robot_grasp.config.paths import CONTROLLER_CONFIG_DIR
 from robot_grasp.robotics.sensing import defaults as sensor_defaults
 import robot_grasp.ui.runtime.shared.defaults as ui_defaults
 
-MAX_HISTORY = 350
+MAX_HISTORY = 500
 CONTROLLER_CONFIG_SCHEMA_VERSION = 1
 SETUP_RECIPE_SCHEMA_VERSION = 1
 PLOT_PREFERENCES_SCHEMA_VERSION = 1

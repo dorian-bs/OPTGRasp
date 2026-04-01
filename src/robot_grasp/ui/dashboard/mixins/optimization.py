@@ -2718,8 +2718,6 @@ class UIOptimizationMixin:
             payload = {
                 "run_config": {
                     "sensor_groups": sensor_groups,
-                    "selected_tips": list(selected_tips),
-                    "link_selected_tips": bool(link_selected_tips),
                     "families": families,
                     "scenarios": scenarios,
                     "population_size": pop_size,

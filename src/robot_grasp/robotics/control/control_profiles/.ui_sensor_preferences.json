@@ -4,10 +4,10 @@
     "tactile_left_tip": {
       "model": "N1",
       "channel": 0,
-      "tip_material_profile_mode": "custom",
-      "young": 135342.29242965725,
-      "damping": 0.2988911192003766,
-      "poisson": 0.18035682607093909,
+      "tip_material_profile_mode": "preset",
+      "young": 10000.0,
+      "damping": 0.09,
+      "poisson": 0.35,
       "tip_body": "basic_soft",
       "tip_material_profile": "soft_biomimetic",
       "tip_contact_profile": "soft_biomimetic"
@@ -15,17 +15,17 @@
     "tactile_right_tip": {
       "model": "N1",
       "channel": 0,
-      "tip_material_profile_mode": "custom",
-      "young": 135342.29242965725,
-      "damping": 0.2988911192003766,
-      "poisson": 0.18035682607093909,
+      "tip_material_profile_mode": "preset",
+      "young": 10000.0,
+      "damping": 0.09,
+      "poisson": 0.35,
       "tip_body": "basic_soft",
       "tip_material_profile": "soft_biomimetic",
       "tip_contact_profile": "soft_biomimetic"
     }
   },
-  "scenario_end_time_s": 8.59999942779541,
-  "scenario_max_force_n": 0.8999999761581421,
+  "scenario_end_time_s": 60.0,
+  "scenario_max_force_n": 5.0,
   "scenario_runtime_tuning": {
     "lift_cycle": {
       "end_time_s": 8.800000190734863,
@@ -33,7 +33,7 @@
     },
     "squeeze_hold": {
       "end_time_s": 8.59999942779541,
-      "max_force_n": 0.8999999761581421
+      "max_force_n": 1.0
     },
     "grip_pulses": {
       "end_time_s": 7.600000381469727,
@@ -54,39 +54,39 @@
   "sensor_noise_scale": 0.9800000190734863,
   "sensor_noise_master_enabled": true,
   "object_noise_scale": 0.0,
-  "grasped_object_material_preset": "balanced",
+  "grasped_object_material_preset": "slippery_hard",
   "sensor_noise_components": {
     "white": {
       "enabled": true,
-      "scale": 2.0290000438690186
+      "scale": 0.36800000071525574
     },
     "pink": {
       "enabled": true,
-      "scale": 2.765000104904175
+      "scale": 0.8679999709129333
     },
     "quantization": {
       "enabled": true,
-      "scale": 1.6030000448226929
+      "scale": 0.38199999928474426
     },
     "impulse": {
       "enabled": true,
-      "scale": 2.6470000743865967
+      "scale": 1.5880000591278076
     }
   },
   "controller_input_filter_enabled": true,
-  "controller_input_filter_method": "abg",
-  "controller_input_filter_alpha": 0.6722490449321283,
-  "controller_input_filter_beta": 0.9353565092675875,
-  "controller_input_filter_gamma": 0.5502136371585451,
+  "controller_input_filter_method": "lpf",
+  "controller_input_filter_alpha": 0.8020876877907843,
+  "controller_input_filter_beta": 0.369817891498361,
+  "controller_input_filter_gamma": 0.7395850799528599,
   "pid_controller_input_filter_method": "abg",
-  "mpc_controller_input_filter_method": "abg",
+  "mpc_controller_input_filter_method": "lpf",
   "pid_controller_input_filter_alpha": 0.743640965443205,
-  "mpc_controller_input_filter_alpha": 0.6722490449321283,
+  "mpc_controller_input_filter_alpha": 0.8020876877907843,
   "pid_controller_input_filter_beta": 0.03740542922950573,
-  "mpc_controller_input_filter_beta": 0.9353565092675875,
+  "mpc_controller_input_filter_beta": 0.369817891498361,
   "pid_controller_input_filter_gamma": 0.0,
-  "mpc_controller_input_filter_gamma": 0.5502136371585451,
-  "controller_sampling_rate_hz": 28.498224783989354,
+  "mpc_controller_input_filter_gamma": 0.7395850799528599,
+  "controller_sampling_rate_hz": 50.0,
   "pid_controller_sampling_rate_hz": 86.19999694824219,
   "mpc_controller_sampling_rate_hz": 50.0
 }

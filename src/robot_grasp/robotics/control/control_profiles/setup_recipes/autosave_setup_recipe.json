@@ -2,25 +2,25 @@
     "schema_version": 1,
     "pieces": {
         "xml_map": {
-            "xml_file": "pincer/two_finger/pincer_hanging_modular_tips.xml",
+            "xml_file": "pincer/two_finger/pincer_lifting_modular_tips.xml",
             "gravity_scale": 1.0,
             "sensor_noise_master_enabled": true,
             "sensor_noise_components": {
                 "white": {
                     "enabled": true,
-                    "scale": 0.47099998593330383
+                    "scale": 0.36800000071525574
                 },
                 "pink": {
                     "enabled": true,
-                    "scale": 0.6759999990463257
+                    "scale": 0.8679999709129333
                 },
                 "quantization": {
                     "enabled": true,
-                    "scale": 0.36800000071525574
+                    "scale": 0.38199999928474426
                 },
                 "impulse": {
                     "enabled": true,
-                    "scale": 2.3239998817443848
+                    "scale": 1.5880000591278076
                 }
             },
             "object_noise_scale": 0.0,
@@ -37,7 +37,7 @@
                 },
                 "squeeze_hold": {
                     "end_time_s": 8.59999942779541,
-                    "max_force_n": 4.999998092651367
+                    "max_force_n": 1.0
                 },
                 "grip_pulses": {
                     "end_time_s": 7.600000381469727,
@@ -60,28 +60,28 @@
             "control_mode": "Force",
             "force_command_mode": "Closed-loop",
             "sensor_sign_mode": "raw",
-            "controller_sampling_rate_hz": 86.19999694824219
+            "controller_sampling_rate_hz": 50.0
         },
         "sensor_models": {
             "overrides": {
                 "tactile_left_tip": {
-                    "model": "A2",
+                    "model": "N1",
                     "channel": 0,
-                    "tip_material_profile_mode": "custom",
-                    "young": 115948.77000532919,
-                    "damping": 0.11981784113615891,
-                    "poisson": 0.24646541802644653,
+                    "tip_material_profile_mode": "preset",
+                    "young": 10000.0,
+                    "damping": 0.09,
+                    "poisson": 0.35,
                     "tip_body": "basic_soft",
                     "tip_material_profile": "soft_biomimetic",
                     "tip_contact_profile": "soft_biomimetic"
                 },
                 "tactile_right_tip": {
-                    "model": "A2",
+                    "model": "N1",
                     "channel": 0,
-                    "tip_material_profile_mode": "custom",
-                    "young": 115948.77000532919,
-                    "damping": 0.11981784113615891,
-                    "poisson": 0.24646541802644653,
+                    "tip_material_profile_mode": "preset",
+                    "young": 10000.0,
+                    "damping": 0.09,
+                    "poisson": 0.35,
                     "tip_body": "basic_soft",
                     "tip_material_profile": "soft_biomimetic",
                     "tip_contact_profile": "soft_biomimetic"
@@ -91,18 +91,18 @@
             "sync_all_tips": true,
             "controller_input_filter_enabled": true,
             "controller_input_filter_method": "lpf",
-            "controller_input_filter_alpha": 0.38354761885206007,
-            "controller_input_filter_beta": 0.556188598923436,
-            "controller_input_filter_gamma": 0.6411904341583107
+            "controller_input_filter_alpha": 0.8020876877907843,
+            "controller_input_filter_beta": 0.369817891498361,
+            "controller_input_filter_gamma": 0.7395850799528599
         },
         "camera_defaults": {
             "azimuth": -90.0,
-            "elevation": -8.0,
-            "distance": 0.72,
+            "elevation": -18.0,
+            "distance": 0.6,
             "lookat": [
                 0.0,
-                0.0,
-                0.25
+                0.02,
+                0.12
             ]
         },
         "plot_defaults": {
@@ -119,7 +119,7 @@
                 "s_target": true,
                 "s_force_filt": true,
                 "s_force_raw_agg": false,
-                "s_force_raw_peak": false,
+                "s_force_raw_peak": true,
                 "s_force_ideal": true,
                 "s_err": true,
                 "s_tot": true,
