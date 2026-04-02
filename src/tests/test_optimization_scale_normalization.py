@@ -3,6 +3,7 @@ from unittest.mock import patch
 
 import numpy as np
 
+from robot_grasp.robotics.sensing import defaults as sensor_defaults
 from robot_grasp.ui.dashboard.mixins.optimization import UIOptimizationMixin
 import robot_grasp.ui.runtime.shared.defaults as ui_defaults
 
@@ -17,7 +18,27 @@ class _DummyOptimizationBounds(UIOptimizationMixin):
         self.save_calls += 1
 
 
+class _DummyOptimizationPreferences(UIOptimizationMixin):
+    def _normalize_tip_body_type(self, raw_value):
+        return sensor_defaults.canonical_tip_body_type(raw_value)
+
+
 class TestOptimizationScaleNormalization(unittest.TestCase):
+    def test_optimization_preferences_payload_matches_defaults_keys(self):
+        ui = _DummyOptimizationPreferences()
+
+        payload = ui._optimization_preferences_payload()
+        defaults = ui_defaults.optimization_preferences_defaults()
+
+        self.assertSetEqual(set(payload.keys()), set(defaults.keys()))
+
+    def test_optimization_preferences_include_ctrl_rate_bounds(self):
+        ui = _DummyOptimizationPreferences()
+        payload = ui._optimization_preferences_payload()
+
+        self.assertIn("optimization_ctrl_rate_min_hz", payload)
+        self.assertIn("optimization_ctrl_rate_max_hz", payload)
+
     def test_candidate_vector_is_unit_normalized_for_mixed_scales(self):
         specs = [
             {"key": "young", "lo": 1_000.0, "hi": 200_000.0, "integer": False},

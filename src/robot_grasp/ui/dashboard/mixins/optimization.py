@@ -1470,7 +1470,6 @@ class UIOptimizationMixin:
                     profile_defaults = self._tip_material_defaults_for_profile(profile)
                     prev["tip_material_profile_mode"] = "preset"
                     prev["tip_material_profile"] = str(profile)
-                    prev["material_profile"] = str(profile)
                     prev["young"] = float(profile_defaults.get("young", ui_defaults.OPT_YOUNG_MIN))
                     prev["damping"] = float(profile_defaults.get("damping", ui_defaults.OPT_DAMPING_MIN))
                     prev["poisson"] = float(profile_defaults.get("poisson", ui_defaults.OPT_POISSON_MIN))
@@ -3534,7 +3533,7 @@ class UIOptimizationMixin:
             if "tip" not in sensor_name.lower():
                 continue
             model = str(cfg.get("model", "ideal") or "ideal")
-            profile = str(cfg.get("tip_material_profile", cfg.get("material_profile", "-")) or "-")
+            profile = str(cfg.get("tip_material_profile", "-") or "-")
             young = cfg.get("young", None)
             damping = cfg.get("damping", None)
             poisson = cfg.get("poisson", None)

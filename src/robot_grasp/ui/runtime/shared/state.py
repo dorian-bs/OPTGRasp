@@ -13,6 +13,7 @@ Concurrency model:
 """
 
 import json
+import math
 import threading
 import collections
 from datetime import datetime
@@ -343,12 +344,50 @@ class SharedState:
     @staticmethod
     def _write_json(path: Path, payload: dict):
         """Best-effort JSON write helper used for lightweight metadata files."""
+        normalized_payload = SharedState._normalize_persisted_json(payload)
         try:
             with open(path, 'w') as f:
-                json.dump(payload, f, indent=2)
+                json.dump(normalized_payload, f, indent=2)
             return True
         except OSError:
             return False
+
+    @staticmethod
+    def _normalize_float_for_json(value: float) -> float:
+        """Round-trip floats into stable, human-readable persisted values."""
+
+        try:
+            out = float(value)
+        except (TypeError, ValueError):
+            return 0.0
+        if not math.isfinite(out):
+            return 0.0
+        out = float(round(out, 6))
+        if out == 0.0:
+            out = 0.0
+        return out
+
+    @classmethod
+    def _normalize_persisted_json(cls, value):
+        """Recursively normalize persisted JSON values to reduce float noise."""
+
+        if isinstance(value, dict):
+            return {
+                str(k): cls._normalize_persisted_json(v)
+                for k, v in value.items()
+                if isinstance(k, (str, int, float, bool))
+            }
+        if isinstance(value, list):
+            return [cls._normalize_persisted_json(v) for v in value]
+        if isinstance(value, tuple):
+            return [cls._normalize_persisted_json(v) for v in value]
+        if isinstance(value, bool):
+            return bool(value)
+        if isinstance(value, int):
+            return int(value)
+        if isinstance(value, float):
+            return cls._normalize_float_for_json(value)
+        return value
 
     @staticmethod
     def _read_json_field(path: Path, field: str):
@@ -445,8 +484,14 @@ class SharedState:
 
     def save_plot_preferences(self):
         """Persist UI plot preferences so they survive restarts."""
+        payload = self.plot_preferences_payload()
+        return self._write_json(self._plot_preferences_path(), payload)
+
+    def plot_preferences_payload(self):
+        """Build the canonical plot-preferences payload for persistence/recipes."""
+
         with self.lock:
-            payload = {
+            return {
                 "schema_version": PLOT_PREFERENCES_SCHEMA_VERSION,
                 "plot_curve_visibility": {
                     str(key): bool(value)
@@ -459,7 +504,6 @@ class SharedState:
                     if isinstance(slot, str)
                 },
             }
-        return self._write_json(self._plot_preferences_path(), payload)
 
     def load_sensor_preferences(self):
         """Load persistent sensor-selector preferences (best-effort)."""
@@ -725,8 +769,14 @@ class SharedState:
 
     def save_sensor_preferences(self):
         """Persist sensor-selector preferences so they survive restarts."""
+        payload = self.sensor_preferences_payload()
+        return self._write_json(self._sensor_preferences_path(), payload)
+
+    def sensor_preferences_payload(self):
+        """Build the canonical sensor-preferences payload for persistence/recipes."""
+
         with self.lock:
-            payload = {
+            return {
                 "schema_version": SENSOR_PREFERENCES_SCHEMA_VERSION,
                 "sensor_model_overrides": {
                     str(key): dict(value)
@@ -794,7 +844,6 @@ class SharedState:
                 "pid_controller_sampling_rate_hz": float(getattr(self, "pid_controller_sampling_rate_hz", ui_defaults.DEFAULT_PID_CONTROLLER_SAMPLING_RATE_HZ)),
                 "mpc_controller_sampling_rate_hz": float(getattr(self, "mpc_controller_sampling_rate_hz", ui_defaults.DEFAULT_MPC_CONTROLLER_SAMPLING_RATE_HZ)),
             }
-        return self._write_json(self._sensor_preferences_path(), payload)
 
     def load_optimization_preferences(self):
         """Load persistent optimization-panel preferences (best-effort)."""
@@ -815,31 +864,82 @@ class SharedState:
         if not isinstance(raw, dict):
             return
 
+        defaults = dict(ui_defaults.optimization_preferences_defaults())
         prefs = {}
         for key, value in raw.items():
             if isinstance(key, str):
-                prefs[str(key)] = value
+                canonical_key = str(key)
+                if canonical_key not in defaults:
+                    continue
+                prefs[canonical_key] = self._normalize_optimization_preference_value(
+                    value,
+                    defaults.get(canonical_key),
+                )
 
         with self.lock:
             self.optimization_preferences = prefs
 
     def save_optimization_preferences(self, preferences):
         """Persist optimization-panel preferences so they survive restarts."""
+        defaults = dict(ui_defaults.optimization_preferences_defaults())
         raw = dict(preferences or {})
         prefs = {}
         for key, value in raw.items():
             if isinstance(key, str):
-                prefs[str(key)] = value
+                canonical_key = str(key)
+                if canonical_key not in defaults:
+                    continue
+                prefs[canonical_key] = self._normalize_optimization_preference_value(
+                    value,
+                    defaults.get(canonical_key),
+                )
+
+        compact_prefs = {}
+        for key, value in prefs.items():
+            default_value = self._normalize_optimization_preference_value(defaults[key], defaults[key])
+            if value != default_value:
+                compact_prefs[key] = value
 
         payload = {
             "schema_version": OPTIMIZATION_PREFERENCES_SCHEMA_VERSION,
-            "optimization_preferences": prefs,
+            "storage": "delta_from_defaults",
+            "optimization_preferences": compact_prefs,
         }
         ok = self._write_json(self._optimization_preferences_path(), payload)
         if ok:
             with self.lock:
-                self.optimization_preferences = prefs
+                self.optimization_preferences = compact_prefs
         return ok
+
+    @staticmethod
+    def _normalize_optimization_preference_value(value, default_value=None):
+        """Normalize persisted optimization preferences for stable, readable JSON."""
+
+        if isinstance(default_value, bool):
+            return bool(value)
+
+        if isinstance(default_value, int) and not isinstance(default_value, bool):
+            try:
+                return int(value)
+            except (TypeError, ValueError):
+                return int(default_value)
+
+        if isinstance(default_value, float):
+            try:
+                out = float(value)
+            except (TypeError, ValueError):
+                out = float(default_value)
+            if not math.isfinite(out):
+                out = float(default_value)
+            return SharedState._normalize_float_for_json(out)
+
+        if isinstance(default_value, str):
+            return str(value or "")
+
+        if isinstance(value, float):
+            return SharedState._normalize_float_for_json(float(value))
+
+        return value
 
     @classmethod
     def get_saved_optimization_results(cls):
@@ -897,10 +997,7 @@ class SharedState:
         result_payload["saved_name"] = str(Path(file_name).stem)
         result_payload["saved_at_utc"] = datetime.utcnow().isoformat(timespec="seconds") + "Z"
 
-        try:
-            with open(path, "w") as f:
-                json.dump(result_payload, f, indent=2)
-        except OSError:
+        if not self._write_json(path, result_payload):
             return False
 
         with self.lock:
@@ -943,10 +1040,7 @@ class SharedState:
 
         out_dir = self._setup_recipe_dir()
         path = out_dir / file_name
-        try:
-            with open(path, 'w') as f:
-                json.dump(payload, f, indent=4)
-        except OSError:
+        if not self._write_json(path, payload):
             return False
         self._set_last_used_setup_recipe(path.name)
         self.setup_recipe_name = str(Path(path.name).stem)
@@ -1071,8 +1165,8 @@ class SharedState:
         out_dir.mkdir(parents=True, exist_ok=True)
         path = out_dir / file_name
 
-        with open(path, 'w') as f:
-            json.dump(data, f, indent=4)
+        if not self._write_json(path, data):
+            return False
         self._set_last_used_profile(path.name)
         print(f"Saved controller settings to {path}")
         return True

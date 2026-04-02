@@ -65,12 +65,15 @@ Main grouped blocks:
 
 Profile helpers:
 
-- `sensor_defaults.canonical_tip_contact_profile(name)`
 - `sensor_defaults.canonical_tip_material_profile(name)`
-- `sensor_defaults.default_tip_contact_profile_for_family(family)`
 - `sensor_defaults.default_tip_material_profile_for_family(family)`
-- `sensor_defaults.default_tip_profiles_for_family(family)`
+- `sensor_defaults.tip_contact_params_for_material_profile(profile_name)`
 - `sensor_defaults.default_sensor_config_entry(model_name, channel=..., include_processor=...)`
+
+Tip-profile note:
+
+- `TIP_MATERIAL_PROFILE_PARAMS` is now the canonical profile map and includes material (`young`, `damping`, `poisson`) plus contact-facing defaults (`friction`, `conaffinity`).
+- Legacy `tip_contact_profile`, `contact_profile`, and `material_profile` fields are removed; use `tip_material_profile` only.
 
 Export helper:
 
@@ -79,7 +82,7 @@ Export helper:
 Example:
 
 ```python
-profiles = sensor_defaults.default_tip_profiles_for_family("A2")
+profile = sensor_defaults.default_tip_material_profile_for_family("A2")
 cfg = sensor_defaults.export_defaults()
 ```
 

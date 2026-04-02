@@ -5,7 +5,7 @@ Preferred usage:
 2. Use canonicalization helper functions for user-facing inputs.
 
 Compatibility:
-Existing constants and helper names remain available for current call sites.
+Legacy contact-profile aliases were removed; use material-profile keys and helpers.
 """
 
 from copy import deepcopy
@@ -65,55 +65,7 @@ DEFAULT_TIP_BODY_TYPE = TIP_BODY_TYPE_FLEXCOMP
 # Tip contact and material profile defaults
 # ---------------------------------------------------------------------------
 
-# Tip contact-profile defaults (MuJoCo geom/flex contact tuning)
-TIP_CONTACT_PROFILE_BALANCED = "balanced"
-TIP_CONTACT_PROFILE_SOFT_BIOMIMETIC = "soft_biomimetic"
-TIP_CONTACT_PROFILE_FORCE_TRACKING = "force_tracking"
-TIP_CONTACT_PROFILE_HUMAN_TOUCH = "human_touch"
-
-TIP_CONTACT_PROFILE_OPTIONS = (
-    TIP_CONTACT_PROFILE_BALANCED,
-    TIP_CONTACT_PROFILE_SOFT_BIOMIMETIC,
-    TIP_CONTACT_PROFILE_FORCE_TRACKING,
-    TIP_CONTACT_PROFILE_HUMAN_TOUCH,
-)
-DEFAULT_TIP_CONTACT_PROFILE = TIP_CONTACT_PROFILE_BALANCED
-
-TIP_CONTACT_PROFILE_PARAMS = {
-    TIP_CONTACT_PROFILE_BALANCED: {
-        "solref": "0.016 0.9",
-        "solimp": "0.88 0.96 0.002 0.5 2",
-        "friction": "1.35 0.2 0.0003",
-        "conaffinity": "1",
-    },
-    TIP_CONTACT_PROFILE_SOFT_BIOMIMETIC: {
-        "solref": "0.032 0.75",
-        "solimp": "0.78 0.92 0.004 0.65 2",
-        "friction": "1.05 0.08 0.00015",
-        "conaffinity": "1",
-    },
-    TIP_CONTACT_PROFILE_FORCE_TRACKING: {
-        "solref": "0.011 1.05",
-        "solimp": "0.93 0.985 0.001 0.4 2",
-        "friction": "1.6 0.28 0.00045",
-        "conaffinity": "1",
-    },
-    TIP_CONTACT_PROFILE_HUMAN_TOUCH: {
-        "solref": "0.024 0.82",
-        "solimp": "0.84 0.94 0.003 0.58 2",
-        "friction": "1.9 0.35 0.0006",
-        "conaffinity": "1",
-    },
-}
-
-TIP_CONTACT_PROFILE_BY_FAMILY = {
-    "IDEAL": TIP_CONTACT_PROFILE_BALANCED,
-    "P1": TIP_CONTACT_PROFILE_BALANCED,
-    "N1": TIP_CONTACT_PROFILE_FORCE_TRACKING,
-    "A2": TIP_CONTACT_PROFILE_SOFT_BIOMIMETIC,
-}
-
-# Tip material-profile defaults (flex elasticity tuning)
+# Tip material-profile defaults (single source for elasticity and contact tuning).
 TIP_MATERIAL_PROFILE_BALANCED = "balanced"
 TIP_MATERIAL_PROFILE_PASSIVE_STRUCTURAL = "passive_structural"
 TIP_MATERIAL_PROFILE_FORCE_TRACKING = "force_tracking"
@@ -133,22 +85,37 @@ TIP_MATERIAL_PROFILE_PARAMS = {
     TIP_MATERIAL_PROFILE_BALANCED: {
         "young": "2.4e4",
         "damping": "0.06",
+        "poisson": "0.35",
+        "friction": "1.35 0.2 0.0003",
+        "conaffinity": "1",
     },
     TIP_MATERIAL_PROFILE_PASSIVE_STRUCTURAL: {
         "young": "3.2e4",
         "damping": "0.07",
+        "poisson": "0.34",
+        "friction": "1.4 0.22 0.00035",
+        "conaffinity": "1",
     },
     TIP_MATERIAL_PROFILE_FORCE_TRACKING: {
         "young": "5e4",
         "damping": "0.08",
+        "poisson": "0.36",
+        "friction": "1.6 0.28 0.00045",
+        "conaffinity": "1",
     },
     TIP_MATERIAL_PROFILE_SOFT_BIOMIMETIC: {
         "young": "1e4",
         "damping": "0.09",
+        "poisson": "0.42",
+        "friction": "1.05 0.08 0.00015",
+        "conaffinity": "1",
     },
     TIP_MATERIAL_PROFILE_HUMAN_TOUCH: {
         "young": "7.5e3",
         "damping": "0.1",
+        "poisson": "0.45",
+        "friction": "1.9 0.35 0.0006",
+        "conaffinity": "1",
     },
 }
 
@@ -157,35 +124,6 @@ TIP_MATERIAL_PROFILE_BY_FAMILY = {
     "P1": TIP_MATERIAL_PROFILE_PASSIVE_STRUCTURAL,
     "N1": TIP_MATERIAL_PROFILE_FORCE_TRACKING,
     "A2": TIP_MATERIAL_PROFILE_SOFT_BIOMIMETIC,
-}
-
-_MATERIAL_PROFILE_FROM_CONTACT_PROFILE = {
-    TIP_CONTACT_PROFILE_BALANCED: TIP_MATERIAL_PROFILE_BALANCED,
-    TIP_CONTACT_PROFILE_SOFT_BIOMIMETIC: TIP_MATERIAL_PROFILE_SOFT_BIOMIMETIC,
-    TIP_CONTACT_PROFILE_FORCE_TRACKING: TIP_MATERIAL_PROFILE_FORCE_TRACKING,
-    TIP_CONTACT_PROFILE_HUMAN_TOUCH: TIP_MATERIAL_PROFILE_HUMAN_TOUCH,
-}
-
-# Aliases used by canonicalization helpers.
-_TIP_CONTACT_PROFILE_ALIASES = {
-    TIP_CONTACT_PROFILE_BALANCED: {"default", "benchmark", "balanced"},
-    TIP_CONTACT_PROFILE_SOFT_BIOMIMETIC: {
-        "soft",
-        "soft_biomimetic",
-        "soft-biomimetic",
-        "compliant",
-        "gel",
-        "a2",
-    },
-    TIP_CONTACT_PROFILE_FORCE_TRACKING: {
-        "force",
-        "force_tracking",
-        "force-tracking",
-        "precision",
-        "rigid",
-        "n1",
-    },
-    TIP_CONTACT_PROFILE_HUMAN_TOUCH: {"human", "human_touch", "human-touch", "interactive"},
 }
 
 _TIP_MATERIAL_PROFILE_ALIASES = {
@@ -201,12 +139,14 @@ _TIP_MATERIAL_PROFILE_ALIASES = {
         "force_tracking",
         "force-tracking",
         "precision",
+        "rigid",
         "n1",
     },
     TIP_MATERIAL_PROFILE_SOFT_BIOMIMETIC: {
         "soft",
         "soft_biomimetic",
         "soft-biomimetic",
+        "compliant",
         "gel",
         "a2",
     },
@@ -337,8 +277,6 @@ SENSOR_MODEL_DEFAULTS = {
 TIP_BACKEND_DEFAULTS = {
     "default_tip_body_type": DEFAULT_TIP_BODY_TYPE,
     "tip_body_type_options": TIP_BODY_TYPE_OPTIONS,
-    "default_tip_contact_profile": DEFAULT_TIP_CONTACT_PROFILE,
-    "tip_contact_profile_options": TIP_CONTACT_PROFILE_OPTIONS,
     "default_tip_material_profile": DEFAULT_TIP_MATERIAL_PROFILE,
     "tip_material_profile_options": TIP_MATERIAL_PROFILE_OPTIONS,
     "contact_calibration_timestep_s": DEFAULT_CONTACT_CALIBRATION_TIMESTEP_S,
@@ -401,9 +339,7 @@ SENSOR_CONTEXT_DEFAULTS = {
 }
 
 TIP_PROFILE_DEFAULTS = {
-    "contact_profile_by_family": TIP_CONTACT_PROFILE_BY_FAMILY,
     "material_profile_by_family": TIP_MATERIAL_PROFILE_BY_FAMILY,
-    "material_profile_from_contact_profile": _MATERIAL_PROFILE_FROM_CONTACT_PROFILE,
 }
 
 DEFAULTS_SECTIONS = {
@@ -412,9 +348,7 @@ DEFAULTS_SECTIONS = {
     "tip_backend": TIP_BACKEND_DEFAULTS,
     "tip_geometry": TIP_GEOMETRY_DEFAULTS,
     "tip_profile_defaults": TIP_PROFILE_DEFAULTS,
-    "tip_contact_profiles": TIP_CONTACT_PROFILE_PARAMS,
     "tip_material_profiles": TIP_MATERIAL_PROFILE_PARAMS,
-    "tip_contact_profile_by_family": TIP_CONTACT_PROFILE_BY_FAMILY,
     "tip_material_profile_by_family": TIP_MATERIAL_PROFILE_BY_FAMILY,
     "analytical": ANALYTICAL_SENSOR_DEFAULTS,
     "surrogate": SURROGATE_SENSOR_DEFAULTS,
@@ -461,15 +395,6 @@ def export_defaults() -> dict[str, object]:
     return {name: deepcopy(values) for name, values in DEFAULTS_SECTIONS.items()}
 
 
-def default_tip_profiles_for_family(family_name: str) -> dict[str, str]:
-    """Return both default contact and material profiles for a family."""
-
-    return {
-        "contact": default_tip_contact_profile_for_family(family_name),
-        "material": default_tip_material_profile_for_family(family_name),
-    }
-
-
 def sensor_model_stem(model_name: str) -> str:
     """Return normalized model stem without path/extension or sensor_ prefix."""
 
@@ -488,36 +413,6 @@ def infer_sensor_family(model_name: str) -> str:
     if stem.lower() == DEFAULT_SENSOR_MODEL:
         return "IDEAL"
     return stem.split("_", 1)[0].upper()
-
-
-def canonical_tip_contact_profile(profile_name) -> str:
-    """Canonicalize user-facing contact profile aliases."""
-
-    raw = str(profile_name or "").strip().lower()
-    if not raw:
-        return DEFAULT_TIP_CONTACT_PROFILE
-
-    for canonical_name, aliases in _TIP_CONTACT_PROFILE_ALIASES.items():
-        if raw in aliases:
-            return canonical_name
-
-    return DEFAULT_TIP_CONTACT_PROFILE
-
-
-def tip_contact_profile_params(profile_name) -> dict[str, str]:
-    """Return a copy of the contact parameter block for a profile name."""
-
-    canonical = canonical_tip_contact_profile(profile_name)
-    return dict(TIP_CONTACT_PROFILE_PARAMS.get(canonical, TIP_CONTACT_PROFILE_PARAMS[DEFAULT_TIP_CONTACT_PROFILE]))
-
-
-def default_tip_contact_profile_for_family(family_name: str) -> str:
-    """Resolve default contact profile by implemented sensor family."""
-
-    family = infer_sensor_family(str(family_name or ""))
-    if not family:
-        family = "IDEAL"
-    return str(TIP_CONTACT_PROFILE_BY_FAMILY.get(family, DEFAULT_TIP_CONTACT_PROFILE))
 
 
 def canonical_tip_material_profile(profile_name) -> str:
@@ -541,6 +436,26 @@ def tip_material_profile_params(profile_name) -> dict[str, str]:
     return dict(TIP_MATERIAL_PROFILE_PARAMS.get(canonical, TIP_MATERIAL_PROFILE_PARAMS[DEFAULT_TIP_MATERIAL_PROFILE]))
 
 
+def tip_contact_params_for_material_profile(profile_name) -> dict[str, str]:
+    """Return MuJoCo contact parameters derived from a material profile."""
+
+    profile_params = tip_material_profile_params(profile_name)
+    young = float(profile_params.get("young", "2.4e4"))
+    damping = float(profile_params.get("damping", "0.06"))
+    poisson = float(profile_params.get("poisson", "0.35"))
+    solref, solimp = solref_solimp_from_material(
+        young=young,
+        damping=damping,
+        poisson=poisson,
+    )
+    return {
+        "solref": solref,
+        "solimp": solimp,
+        "friction": str(profile_params.get("friction", "1.35 0.2 0.0003")),
+        "conaffinity": str(profile_params.get("conaffinity", "1")),
+    }
+
+
 def default_tip_material_profile_for_family(family_name: str) -> str:
     """Resolve default material profile by implemented sensor family."""
 
@@ -548,13 +463,6 @@ def default_tip_material_profile_for_family(family_name: str) -> str:
     if not family:
         family = "IDEAL"
     return str(TIP_MATERIAL_PROFILE_BY_FAMILY.get(family, DEFAULT_TIP_MATERIAL_PROFILE))
-
-
-def tip_material_profile_from_contact_profile(profile_name) -> str:
-    """Map contact-profile aliases onto the closest material-profile name."""
-
-    canonical_contact = canonical_tip_contact_profile(profile_name)
-    return str(_MATERIAL_PROFILE_FROM_CONTACT_PROFILE.get(canonical_contact, DEFAULT_TIP_MATERIAL_PROFILE))
 
 
 def solref_solimp_from_material(

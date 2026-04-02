@@ -19,6 +19,7 @@ _DEFAULT_TIP_MESH_FILE = str((Path(ASSETS_DIR) / "mesh" / "fingeritp.obj").resol
 _TIP_BODY_FLEXCOMP = sensor_defaults.TIP_BODY_TYPE_FLEXCOMP
 _TIP_BODY_BASIC_SOFT = sensor_defaults.TIP_BODY_TYPE_BASIC_SOFT
 _DEFAULT_FLEX_TOUCH_OFFSET_M = float(getattr(sensor_defaults, "DEFAULT_FLEX_TOUCH_OFFSET_M", 0.0))
+_REMOVED_PROFILE_KEYS = ("tip_contact_profile", "contact_profile", "material_profile")
 
 
 _FLEXCOMP_TEMPLATE = """\
@@ -108,31 +109,18 @@ def _normalize_tip_body_type(raw_value: Any) -> str:
     return sensor_defaults.canonical_tip_body_type(raw_value)
 
 
-def _resolve_contact_profile(family: str, params: Mapping[str, Any]) -> str:
-    raw_profile = params.get("tip_contact_profile", params.get("contact_profile"))
-    if str(raw_profile or "").strip():
-        return sensor_defaults.canonical_tip_contact_profile(raw_profile)
-    return sensor_defaults.default_tip_contact_profile_for_family(family)
-
-
-def _apply_contact_profile_defaults(
-    params: dict[str, Any],
-    *,
+def _resolve_material_profile(
     family: str,
+    params: Mapping[str, Any],
+    *,
     explicit_keys: set[str] | None = None,
-) -> None:
+) -> str:
     explicit = set(explicit_keys or ())
-    profile = _resolve_contact_profile(family, params)
-    params["tip_contact_profile"] = profile
-    profile_params = sensor_defaults.tip_contact_profile_params(profile)
-    for key, value in profile_params.items():
-        if key in explicit:
-            continue
-        params[key] = value
 
-
-def _resolve_material_profile(family: str, params: Mapping[str, Any]) -> str:
-    raw_profile = params.get("tip_material_profile", params.get("material_profile"))
+    if "tip_material_profile" in explicit:
+        raw_profile = params.get("tip_material_profile")
+    else:
+        raw_profile = params.get("tip_material_profile")
     if str(raw_profile or "").strip():
         return sensor_defaults.canonical_tip_material_profile(raw_profile)
     return sensor_defaults.default_tip_material_profile_for_family(family)
@@ -145,7 +133,11 @@ def _apply_material_profile_defaults(
     explicit_keys: set[str] | None = None,
 ) -> None:
     explicit = set(explicit_keys or ())
-    profile = _resolve_material_profile(family, params)
+    profile = _resolve_material_profile(
+        family,
+        params,
+        explicit_keys=explicit,
+    )
     params["tip_material_profile"] = profile
     profile_params = sensor_defaults.tip_material_profile_params(profile)
     for key, value in profile_params.items():
@@ -177,6 +169,7 @@ def _apply_contact_from_material(
     params: dict[str, Any],
     *,
     explicit_keys: set[str] | None = None,
+    force: bool = False,
 ) -> None:
     explicit = set(explicit_keys or ())
     has_explicit_material = any(
@@ -186,10 +179,9 @@ def _apply_contact_from_material(
             "damping",
             "poisson",
             "tip_material_profile",
-            "material_profile",
         )
     )
-    if not has_explicit_material:
+    if not force and not has_explicit_material:
         return
     if "solref" in explicit and "solimp" in explicit:
         return
@@ -241,6 +233,15 @@ def _validate_contact_pair_overrides(explicit_keys: set[str]) -> None:
         "Invalid tip contact override: set both solref and solimp or neither. "
         "Partial overrides produce inconsistent contact dynamics."
     )
+
+
+def _validate_profile_keys(explicit_keys: set[str]) -> None:
+    legacy_keys = sorted(set(explicit_keys) & set(_REMOVED_PROFILE_KEYS))
+    if legacy_keys:
+        raise ValueError(
+            "Legacy tip profile fields are not supported: "
+            f"{', '.join(legacy_keys)}. Use tip_material_profile only."
+        )
 
 
 def _apply_parametric_geometry(
@@ -399,12 +400,6 @@ def _default_params(side: str, family: str, axis_sign: int) -> dict[str, Any]:
         "tip_radius": sensor_defaults.DEFAULT_TIP_FLEX_RADIUS,
     }
 
-    contact_profile = sensor_defaults.default_tip_contact_profile_for_family(family)
-    contact_params: dict[str, Any] = {
-        "tip_contact_profile": contact_profile,
-        **sensor_defaults.tip_contact_profile_params(contact_profile),
-    }
-
     sensing_params: dict[str, Any] = {
         "touch_site_rgba": "1 1 1 0.05",
         "tip_site_size": "0.012",
@@ -422,13 +417,11 @@ def _default_params(side: str, family: str, axis_sign: int) -> dict[str, Any]:
     material_params: dict[str, Any] = {
         "tip_material_profile": material_profile,
         **sensor_defaults.tip_material_profile_params(material_profile),
-        "poisson": "0.35",
     }
 
     params: dict[str, Any] = {
         **axis_params,
         **geom_params,
-        **contact_params,
         **sensing_params,
         **material_params,
     }
@@ -450,6 +443,11 @@ def _default_params(side: str, family: str, axis_sign: int) -> dict[str, Any]:
         axis_sign=axis_sign,
         body_type=sensor_defaults.DEFAULT_TIP_BODY_TYPE,
         explicit_keys=set(),
+    )
+    _apply_contact_from_material(
+        params,
+        explicit_keys=set(),
+        force=True,
     )
 
     if family == "N1":
@@ -489,6 +487,7 @@ def _inject_scalar_model_fields(params: dict[str, Any], sensor_model_cfg: Mappin
             "tip_xml_params",
             "tip_body",
             "tip_body_type",
+            "tip_material_profile",
         }:
             continue
         if isinstance(value, (str, int, float, bool)):
@@ -518,6 +517,12 @@ def _template_and_params_overrides(
         sensor_model_cfg.get("tip_body", sensor_model_cfg.get("tip_body_type"))
     )
 
+    for legacy_key in _REMOVED_PROFILE_KEYS:
+        if legacy_key in sensor_model_cfg:
+            raise ValueError(
+                f"Legacy tip profile field '{legacy_key}' is not supported. Use tip_material_profile only."
+            )
+
     def _merge_params(candidate: Any) -> None:
         if isinstance(candidate, Mapping):
             params.update({str(k): v for k, v in candidate.items()})
@@ -527,16 +532,18 @@ def _template_and_params_overrides(
 
     for container_name in ("xml", "tip_xml"):
         container = _as_mapping(sensor_model_cfg.get(container_name))
+        for legacy_key in _REMOVED_PROFILE_KEYS:
+            if legacy_key in container:
+                raise ValueError(
+                    f"Legacy tip profile field '{legacy_key}' is not supported in {container_name}. "
+                    "Use tip_material_profile only."
+                )
         if "body_type" in container:
             body_type = _normalize_tip_body_type(container.get("body_type"))
         elif "tip_body" in container:
             body_type = _normalize_tip_body_type(container.get("tip_body"))
 
-        raw_contact_profile = container.get("tip_contact_profile", container.get("contact_profile"))
-        if isinstance(raw_contact_profile, (str, int, float, bool)):
-            params["tip_contact_profile"] = raw_contact_profile
-
-        raw_material_profile = container.get("tip_material_profile", container.get("material_profile"))
+        raw_material_profile = container.get("tip_material_profile")
         if isinstance(raw_material_profile, (str, int, float, bool)):
             params["tip_material_profile"] = raw_material_profile
 
@@ -636,13 +643,9 @@ def render_tip_xml_fragment(
     params = _default_params(side=side, family=normalized_family, axis_sign=axis_sign)
     template_xml, template_key, model_params, body_type = _template_and_params_overrides(sensor_model_cfg, normalized_family)
     explicit_keys = set(model_params.keys())
+    _validate_profile_keys(explicit_keys)
     _validate_contact_pair_overrides(explicit_keys)
     params.update(model_params)
-    _apply_contact_profile_defaults(
-        params,
-        family=normalized_family,
-        explicit_keys=explicit_keys,
-    )
     _apply_material_profile_defaults(
         params,
         family=normalized_family,
@@ -651,6 +654,7 @@ def render_tip_xml_fragment(
     _apply_contact_from_material(
         params,
         explicit_keys=explicit_keys,
+        force=True,
     )
     _apply_parametric_geometry(
         params,

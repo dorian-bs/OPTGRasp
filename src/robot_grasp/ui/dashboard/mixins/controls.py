@@ -724,11 +724,7 @@ class UIControlsMixin:
         if str(cfg.get("tip_material_profile_mode", "")).strip().lower() == self._TIP_MATERIAL_PROFILE_CUSTOM:
             return self._TIP_MATERIAL_PROFILE_CUSTOM
 
-        raw_value = cfg.get("tip_material_profile", cfg.get("material_profile", None))
-        if raw_value is None:
-            legacy_contact = cfg.get("tip_contact_profile", cfg.get("contact_profile", None))
-            if legacy_contact is not None:
-                raw_value = sensor_defaults.tip_material_profile_from_contact_profile(legacy_contact)
+        raw_value = cfg.get("tip_material_profile", None)
 
         if raw_value is None:
             return self._default_tip_profile_for_family_and_body(family_name, tip_body_type)
@@ -792,10 +788,7 @@ class UIControlsMixin:
                 )
                 has_tip_body_field = ("tip_body" in prev) or ("tip_body_type" in prev)
                 has_tip_profile_field = any(
-                    key in prev for key in ("tip_material_profile", "material_profile", "tip_contact_profile", "contact_profile")
-                )
-                has_contact_profile_field = any(
-                    key in prev for key in ("tip_contact_profile", "contact_profile")
+                    key in prev for key in ("tip_material_profile",)
                 )
                 prev_profile_mode = str(prev.get("tip_material_profile_mode", "")).strip().lower()
                 was_custom = prev_profile_mode == self._TIP_MATERIAL_PROFILE_CUSTOM
@@ -839,7 +832,6 @@ class UIControlsMixin:
                         "tip_body_type",
                         "tip_body",
                         "tip_material_profile",
-                        "material_profile",
                         "tip_contact_profile",
                         "contact_profile",
                     }
@@ -876,8 +868,6 @@ class UIControlsMixin:
                 if should_set_tip_profile:
                     tip_profile_field = self._tip_profile_field_for_body(next_tip_body)
                     next_cfg[tip_profile_field] = resolved_profile_for_defaults
-                    if has_contact_profile_field or preset_changed or family_changed or tip_body_changed:
-                        next_cfg["tip_contact_profile"] = sensor_defaults.canonical_tip_contact_profile(resolved_profile_for_defaults)
 
                 if preset_changed:
                     next_cfg["young"] = float(profile_defaults["young"])
@@ -953,15 +943,21 @@ class UIControlsMixin:
                 raw_tip_body = extra_cfg.pop("tip_body", extra_cfg.pop("tip_body_type", None))
                 if raw_tip_body is not None:
                     extra_cfg["tip_body"] = self._normalize_tip_body_type(raw_tip_body)
-                raw_tip_material_profile = extra_cfg.pop("tip_material_profile", extra_cfg.pop("material_profile", None))
+                legacy_profile_keys = [
+                    key
+                    for key in ("tip_contact_profile", "contact_profile", "material_profile")
+                    if key in extra_cfg
+                ]
+                if legacy_profile_keys:
+                    raise ValueError(
+                        "Legacy tip profile keys are not supported: "
+                        + ", ".join(sorted(legacy_profile_keys))
+                        + ". Use tip_material_profile only."
+                    )
+
+                raw_tip_material_profile = extra_cfg.pop("tip_material_profile", None)
                 if raw_tip_material_profile is not None:
                     extra_cfg["tip_material_profile"] = sensor_defaults.canonical_tip_material_profile(raw_tip_material_profile)
-                raw_tip_contact_profile = extra_cfg.pop("tip_contact_profile", extra_cfg.pop("contact_profile", None))
-                if raw_tip_contact_profile is not None:
-                    canonical_contact = sensor_defaults.canonical_tip_contact_profile(raw_tip_contact_profile)
-                    extra_cfg["tip_contact_profile"] = canonical_contact
-                    if "tip_material_profile" not in extra_cfg:
-                        extra_cfg["tip_material_profile"] = sensor_defaults.tip_material_profile_from_contact_profile(canonical_contact)
                 normalized[str(sensor_name)] = {
                     "model": self._build_sensor_model_name(family_name),
                     "channel": max(0, channel_idx),

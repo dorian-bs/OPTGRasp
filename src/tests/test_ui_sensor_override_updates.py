@@ -130,8 +130,6 @@ class TestUISensorOverrideUpdates(unittest.TestCase):
         self.assertEqual(ui.reset_calls, 1)
         self.assertEqual(str(ui.state.sensor_model_overrides["tactile_left_tip"].get("tip_body")), "basic_soft")
         self.assertEqual(str(ui.state.sensor_model_overrides["tactile_right_tip"].get("tip_body")), "basic_soft")
-        self.assertEqual(str(ui.state.sensor_model_overrides["tactile_left_tip"].get("tip_contact_profile")), "force_tracking")
-        self.assertEqual(str(ui.state.sensor_model_overrides["tactile_right_tip"].get("tip_contact_profile")), "force_tracking")
 
     def test_sync_updates_only_within_same_sensor_type_group(self):
         ui = _DummyControls(_DummyState())

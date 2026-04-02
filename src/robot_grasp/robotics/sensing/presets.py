@@ -15,7 +15,6 @@ _SUPPORTED_MODELS = {
 
 def _tip_params_for_model(model: str) -> dict[str, object]:
     return {
-        "tip_contact_profile": sensor_defaults.default_tip_contact_profile_for_family(model),
         "tip_material_profile": sensor_defaults.default_tip_material_profile_for_family(model),
     }
 

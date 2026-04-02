@@ -27,12 +27,6 @@ class TestSensorPresets(unittest.TestCase):
         self.assertEqual(sensor_defaults.default_processor_for_model("N1"), "analytical")
         self.assertEqual(sensor_defaults.default_processor_for_model("N1_straight"), "auto")
 
-        self.assertEqual(sensor_defaults.canonical_tip_contact_profile("soft"), "soft_biomimetic")
-        self.assertEqual(sensor_defaults.canonical_tip_contact_profile("human-touch"), "human_touch")
-        self.assertEqual(
-            sensor_defaults.default_tip_contact_profile_for_family("N1"),
-            sensor_defaults.TIP_CONTACT_PROFILE_FORCE_TRACKING,
-        )
         self.assertEqual(sensor_defaults.canonical_tip_material_profile("p1"), "passive_structural")
         self.assertEqual(sensor_defaults.canonical_tip_material_profile("human-touch"), "human_touch")
         self.assertEqual(
@@ -56,10 +50,6 @@ class TestSensorPresets(unittest.TestCase):
         self.assertIn("analytical", cfg)
         tip_params = cfg.get("tip_xml", {}).get("params", {})
         self.assertEqual(
-            str(tip_params.get("tip_contact_profile")),
-            sensor_defaults.default_tip_contact_profile_for_family("N1"),
-        )
-        self.assertEqual(
             str(tip_params.get("tip_material_profile")),
             sensor_defaults.default_tip_material_profile_for_family("N1"),
         )
@@ -72,10 +62,6 @@ class TestSensorPresets(unittest.TestCase):
         self.assertIn("surrogate", cfg)
         tip_params = cfg.get("tip_xml", {}).get("params", {})
         self.assertEqual(
-            str(tip_params.get("tip_contact_profile")),
-            sensor_defaults.default_tip_contact_profile_for_family("A2"),
-        )
-        self.assertEqual(
             str(tip_params.get("tip_material_profile")),
             sensor_defaults.default_tip_material_profile_for_family("A2"),
         )
@@ -86,10 +72,6 @@ class TestSensorPresets(unittest.TestCase):
         self.assertEqual(cfg.get("processor"), "ideal")
         self.assertEqual(str(cfg.get("tip_body")), sensor_defaults.DEFAULT_TIP_BODY_TYPE)
         tip_params = cfg.get("tip_xml", {}).get("params", {})
-        self.assertEqual(
-            str(tip_params.get("tip_contact_profile")),
-            sensor_defaults.default_tip_contact_profile_for_family("ideal"),
-        )
         self.assertEqual(
             str(tip_params.get("tip_material_profile")),
             sensor_defaults.default_tip_material_profile_for_family("ideal"),

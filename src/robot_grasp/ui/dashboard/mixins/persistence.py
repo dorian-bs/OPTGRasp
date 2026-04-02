@@ -7,13 +7,14 @@ import robot_grasp.ui.runtime.shared.defaults as ui_defaults
 class UIPersistenceMixin:
     def _save_setup_recipe_on_exit(self):
         """Persist current setup state on app exit using the latest recipe schema."""
-
-        payload = self._build_setup_recipe_payload()
         with self.state.lock:
             preferred_name = str(getattr(self.state, "setup_recipe_name", "") or "").strip()
 
-        if (not preferred_name) or self.state.is_protected_setup_recipe_name(preferred_name):
+        autosave_target = (not preferred_name) or self.state.is_protected_setup_recipe_name(preferred_name)
+        if autosave_target:
             preferred_name = "autosave_setup_recipe"
+
+        payload = self._build_setup_recipe_payload(compact_autosave=bool(autosave_target))
 
         saved = self.state.save_setup_recipe(preferred_name, payload)
         if saved:
@@ -34,7 +35,28 @@ class UIPersistenceMixin:
             suffix += 1
         return False
 
-    def _build_setup_recipe_payload(self):
+    def _build_setup_recipe_payload(self, *, compact_autosave=False):
+        if compact_autosave:
+            with self.state.lock:
+                return {
+                    "schema_version": 2,
+                    "use_live_preferences": True,
+                    "pieces": {
+                        "xml_map": {
+                            "xml_file": str(getattr(self.state, "xml_file", "") or ""),
+                            "gravity_scale": float(getattr(self.state, "gravity_scale", ui_defaults.DEFAULT_GRAVITY_SCALE)),
+                        },
+                        "scenario": {
+                            "scenario_id": str(getattr(self.state, "scenario_id", ui_defaults.DEFAULT_SCENARIO_ID) or ui_defaults.DEFAULT_SCENARIO_ID),
+                        },
+                        "controller_profile": {
+                            "profile_name": str(getattr(self.state, "active_profile", "") or ""),
+                        },
+                    },
+                }
+
+        sensor_prefs = self.state.sensor_preferences_payload()
+        plot_prefs = self.state.plot_preferences_payload()
         with self.state.lock:
             return {
                 "schema_version": 1,
@@ -42,37 +64,16 @@ class UIPersistenceMixin:
                     "xml_map": {
                         "xml_file": str(getattr(self.state, "xml_file", "") or ""),
                         "gravity_scale": float(getattr(self.state, "gravity_scale", ui_defaults.DEFAULT_GRAVITY_SCALE)),
-                        "sensor_noise_master_enabled": bool(getattr(self.state, "sensor_noise_master_enabled", getattr(ui_defaults, "DEFAULT_SENSOR_NOISE_MASTER_ENABLED", False))),
-                        "sensor_noise_components": {
-                            str(key): {
-                                "enabled": bool(getattr(self.state, f"sensor_noise_{key}_enabled", ui_defaults.SENSOR_NOISE_COMPONENT_DEFAULT_ENABLED.get(key, False))),
-                                "scale": float(getattr(self.state, f"sensor_noise_{key}_scale", ui_defaults.SENSOR_NOISE_COMPONENT_DEFAULT_SCALE.get(key, 0.0))),
-                            }
-                            for key in ui_defaults.SENSOR_NOISE_COMPONENT_KEYS
-                        },
-                        "object_noise_scale": float(getattr(self.state, "object_noise_scale", ui_defaults.DEFAULT_OBJECT_NOISE_SCALE)),
-                        "grasped_object_material_preset": str(
-                            ui_defaults.canonical_object_material_preset(
-                                getattr(
-                                    self.state,
-                                    "grasped_object_material_preset",
-                                    getattr(ui_defaults, "DEFAULT_OBJECT_MATERIAL_PRESET", "balanced"),
-                                )
-                            )
-                        ),
+                        "sensor_noise_master_enabled": bool(sensor_prefs.get("sensor_noise_master_enabled", getattr(ui_defaults, "DEFAULT_SENSOR_NOISE_MASTER_ENABLED", False))),
+                        "sensor_noise_components": dict(sensor_prefs.get("sensor_noise_components", {}) or {}),
+                        "object_noise_scale": float(sensor_prefs.get("object_noise_scale", ui_defaults.DEFAULT_OBJECT_NOISE_SCALE)),
+                        "grasped_object_material_preset": str(sensor_prefs.get("grasped_object_material_preset", getattr(ui_defaults, "DEFAULT_OBJECT_MATERIAL_PRESET", "balanced"))),
                     },
                     "scenario": {
                         "scenario_id": str(getattr(self.state, "scenario_id", ui_defaults.DEFAULT_SCENARIO_ID) or ui_defaults.DEFAULT_SCENARIO_ID),
-                        "scenario_end_time_s": float(getattr(self.state, "scenario_end_time_s", getattr(ui_defaults, "DEFAULT_SCENARIO_END_TIME_S", 8.0))),
-                        "scenario_max_force_n": float(getattr(self.state, "scenario_max_force_n", getattr(ui_defaults, "DEFAULT_SCENARIO_MAX_FORCE_N", 1.0))),
-                        "scenario_runtime_tuning": {
-                            str(scenario_id): {
-                                **({"end_time_s": float(tuning.get("end_time_s"))} if "end_time_s" in tuning else {}),
-                                **({"max_force_n": float(tuning.get("max_force_n"))} if "max_force_n" in tuning else {}),
-                            }
-                            for scenario_id, tuning in dict(getattr(self.state, "scenario_runtime_tuning", {}) or {}).items()
-                            if isinstance(scenario_id, str) and isinstance(tuning, dict)
-                        },
+                        "scenario_end_time_s": float(sensor_prefs.get("scenario_end_time_s", getattr(ui_defaults, "DEFAULT_SCENARIO_END_TIME_S", 8.0))),
+                        "scenario_max_force_n": float(sensor_prefs.get("scenario_max_force_n", getattr(ui_defaults, "DEFAULT_SCENARIO_MAX_FORCE_N", 1.0))),
+                        "scenario_runtime_tuning": dict(sensor_prefs.get("scenario_runtime_tuning", {}) or {}),
                     },
                     "controller_profile": {
                         "profile_name": str(getattr(self.state, "active_profile", "") or ""),
@@ -84,18 +85,14 @@ class UIPersistenceMixin:
                         "controller_sampling_rate_hz": float(getattr(self.state, "controller_sampling_rate_hz", ui_defaults.DEFAULT_CONTROLLER_SAMPLING_RATE_HZ)),
                     },
                     "sensor_models": {
-                        "overrides": dict(getattr(self.state, "sensor_model_overrides", {}) or {}),
+                        "overrides": dict(sensor_prefs.get("sensor_model_overrides", {}) or {}),
                         "saturation_limits_enabled": bool(getattr(self.state, "sensor_saturation_limits_enabled", ui_defaults.DEFAULT_SENSOR_SATURATION_LIMITS_ENABLED)),
-                        "sync_all_tips": bool(getattr(self.state, "sensor_sync_all_tips", ui_defaults.DEFAULT_SENSOR_SYNC_ALL_TIPS)),
-                        "controller_input_filter_enabled": bool(getattr(self.state, "controller_input_filter_enabled", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ENABLED)),
-                        "controller_input_filter_method": str(
-                            ui_defaults.canonical_input_filter_method(
-                                getattr(self.state, "controller_input_filter_method", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_METHOD)
-                            )
-                        ),
-                        "controller_input_filter_alpha": float(getattr(self.state, "controller_input_filter_alpha", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ALPHA)),
-                        "controller_input_filter_beta": float(getattr(self.state, "controller_input_filter_beta", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_BETA)),
-                        "controller_input_filter_gamma": float(getattr(self.state, "controller_input_filter_gamma", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_GAMMA)),
+                        "sync_all_tips": bool(sensor_prefs.get("sensor_sync_all_tips", ui_defaults.DEFAULT_SENSOR_SYNC_ALL_TIPS)),
+                        "controller_input_filter_enabled": bool(sensor_prefs.get("controller_input_filter_enabled", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ENABLED)),
+                        "controller_input_filter_method": str(sensor_prefs.get("controller_input_filter_method", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_METHOD)),
+                        "controller_input_filter_alpha": float(sensor_prefs.get("controller_input_filter_alpha", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ALPHA)),
+                        "controller_input_filter_beta": float(sensor_prefs.get("controller_input_filter_beta", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_BETA)),
+                        "controller_input_filter_gamma": float(sensor_prefs.get("controller_input_filter_gamma", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_GAMMA)),
                     },
                     "camera_defaults": {
                         "azimuth": float(getattr(self.state, "camera_azimuth", ui_defaults.DEFAULT_RECIPE_CAMERA_AZIMUTH)),
@@ -117,16 +114,8 @@ class UIPersistenceMixin:
                         "show_torque_plot": bool(getattr(self.state, "show_torque_plot", ui_defaults.DEFAULT_SHOW_TORQUE_PLOT)),
                         "show_diag_plot": bool(getattr(self.state, "show_diag_plot", ui_defaults.DEFAULT_SHOW_DIAG_PLOT)),
                         "show_force_location_plot": bool(getattr(self.state, "show_force_location_plot", ui_defaults.DEFAULT_SHOW_FORCE_LOCATION_PLOT)),
-                        "plot_curve_visibility": {
-                            str(key): bool(value)
-                            for key, value in dict(getattr(self.state, "plot_curve_visibility", {}) or {}).items()
-                            if isinstance(key, str)
-                        },
-                        "plot_slot_assignments": {
-                            str(slot): str(plot_key)
-                            for slot, plot_key in dict(getattr(self.state, "plot_slot_assignments", {}) or {}).items()
-                            if isinstance(slot, str)
-                        },
+                        "plot_curve_visibility": dict(plot_prefs.get("plot_curve_visibility", {}) or {}),
+                        "plot_slot_assignments": dict(plot_prefs.get("plot_slot_assignments", {}) or {}),
                     },
                 },
             }
@@ -140,6 +129,11 @@ class UIPersistenceMixin:
         pieces = recipe.get("pieces", recipe)
         if not isinstance(pieces, dict):
             pieces = {}
+
+        if bool(recipe.get("use_live_preferences", False)):
+            self.state.load_plot_preferences()
+            self.state.load_sensor_preferences()
+            self.state.load_optimization_preferences()
 
         xml_piece = pieces.get("xml_map", {}) if isinstance(pieces.get("xml_map", {}), dict) else {}
         scenario_piece = pieces.get("scenario", {}) if isinstance(pieces.get("scenario", {}), dict) else {}

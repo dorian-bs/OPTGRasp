@@ -28,16 +28,12 @@ class TestSensingDefaultsModule(unittest.TestCase):
         exported = sensor_defaults.export_defaults()
         self.assertIn("sensor_model", exported)
         self.assertIn("tip_geometry", exported)
-        self.assertIn("tip_contact_profiles", exported)
+        self.assertIn("tip_material_profiles", exported)
 
-    def test_default_tip_profiles_for_family(self):
-        profiles = sensor_defaults.default_tip_profiles_for_family("N1")
+    def test_default_tip_material_profile_for_family(self):
+        profile = sensor_defaults.default_tip_material_profile_for_family("N1")
         self.assertEqual(
-            profiles["contact"],
-            sensor_defaults.TIP_CONTACT_PROFILE_FORCE_TRACKING,
-        )
-        self.assertEqual(
-            profiles["material"],
+            profile,
             sensor_defaults.TIP_MATERIAL_PROFILE_FORCE_TRACKING,
         )
 
