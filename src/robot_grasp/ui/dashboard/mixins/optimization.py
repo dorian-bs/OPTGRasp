@@ -299,6 +299,7 @@ class UIOptimizationMixin:
         field = str(user_data or "").strip()
         if not field:
             return
+        sync_ui = sender is not None
 
         range_pair_specs = {
             "optimization_mpc_q_range": {
@@ -372,11 +373,11 @@ class UIOptimizationMixin:
                 lo_i, hi_i = sorted((lo_i, hi_i))
                 setattr(self, spec["min_field"], lo_i)
                 setattr(self, spec["max_field"], hi_i)
-                if dpg.does_item_exist(spec["min_tag"]):
+                if sync_ui and dpg.does_item_exist(spec["min_tag"]):
                     dpg.set_value(spec["min_tag"], int(lo_i))
-                if dpg.does_item_exist(spec["max_tag"]):
+                if sync_ui and dpg.does_item_exist(spec["max_tag"]):
                     dpg.set_value(spec["max_tag"], int(hi_i))
-                if dpg.does_item_exist(spec["range_tag"]):
+                if sync_ui and dpg.does_item_exist(spec["range_tag"]):
                     dpg.set_value(spec["range_tag"], [int(lo_i), int(hi_i)])
             else:
                 lo_f = float(np.clip(float(lo_v), float(spec["hard_lo"]), float(spec["hard_hi"])))
@@ -384,11 +385,11 @@ class UIOptimizationMixin:
                 lo_f, hi_f = sorted((lo_f, hi_f))
                 setattr(self, spec["min_field"], lo_f)
                 setattr(self, spec["max_field"], hi_f)
-                if dpg.does_item_exist(spec["min_tag"]):
+                if sync_ui and dpg.does_item_exist(spec["min_tag"]):
                     dpg.set_value(spec["min_tag"], float(lo_f))
-                if dpg.does_item_exist(spec["max_tag"]):
+                if sync_ui and dpg.does_item_exist(spec["max_tag"]):
                     dpg.set_value(spec["max_tag"], float(hi_f))
-                if dpg.does_item_exist(spec["range_tag"]):
+                if sync_ui and dpg.does_item_exist(spec["range_tag"]):
                     dpg.set_value(spec["range_tag"], [float(lo_f), float(hi_f)])
 
             self._save_optimization_preferences()
@@ -413,20 +414,24 @@ class UIOptimizationMixin:
             if field == "optimization_input_filter_methods_text":
                 selected_methods = self._selected_input_filter_methods(getattr(self, "optimization_input_filter_methods_text", ""))
                 self.optimization_input_filter_methods_text = ", ".join(selected_methods)
-                if dpg.does_item_exist("ui_opt_input_filter_methods"):
+                if sync_ui and dpg.does_item_exist("ui_opt_input_filter_methods"):
                     dpg.set_value("ui_opt_input_filter_methods", str((selected_methods or [getattr(ui_defaults, "DEFAULT_CONTROLLER_INPUT_FILTER_METHOD", "lpf")])[0]))
             if field == "optimization_material_backend_body_type":
                 self.optimization_material_backend_body_type = self._selected_optimization_material_body_type()
-                self._sync_optimization_material_profile_controls()
+                if sync_ui:
+                    self._sync_optimization_material_profile_controls()
             if field == "optimization_algorithm":
                 self.optimization_algorithm = self._selected_optimization_algorithm(getattr(self, "optimization_algorithm", ""))
-                if dpg.does_item_exist("ui_opt_algorithm"):
+                if sync_ui and dpg.does_item_exist("ui_opt_algorithm"):
                     dpg.set_value("ui_opt_algorithm", self.optimization_algorithm)
-                self._sync_optimization_section_visibility()
+                if sync_ui:
+                    self._sync_optimization_section_visibility()
             if field in {"optimization_material_mode", "optimization_controller_types_text"}:
-                self._sync_optimization_section_visibility()
+                if sync_ui:
+                    self._sync_optimization_section_visibility()
             if field in {"optimization_controller_types_text", "optimization_input_filter_methods_text"}:
-                self._sync_optimization_evolution_plot_series()
+                if sync_ui:
+                    self._sync_optimization_evolution_plot_series()
             self._save_optimization_preferences()
             return
 
@@ -448,9 +453,11 @@ class UIOptimizationMixin:
             elif field == "optimization_use_noisy_measurement":
                 self.optimization_use_noisy_measurement = bool(app_data)
             if field in {"optimization_coevolve_material", "optimization_coevolve_controller"}:
-                self._sync_optimization_section_visibility()
+                if sync_ui:
+                    self._sync_optimization_section_visibility()
             if field == "optimization_evolution_use_moving_average":
-                self._sync_optimization_evolution_plot_series()
+                if sync_ui:
+                    self._sync_optimization_evolution_plot_series()
             self._save_optimization_preferences()
             return
 
@@ -488,8 +495,9 @@ class UIOptimizationMixin:
 
             setattr(self, field, value)
             if field == "optimization_pop_size" and bool(getattr(self, "optimization_evolution_use_moving_average", False)):
-                self._sync_optimization_evolution_plot_series()
-            if field in {"optimization_mpc_horizon_min", "optimization_mpc_horizon_max"} and dpg.does_item_exist("ui_opt_mpc_horizon_range"):
+                if sync_ui:
+                    self._sync_optimization_evolution_plot_series()
+            if field in {"optimization_mpc_horizon_min", "optimization_mpc_horizon_max"} and sync_ui and dpg.does_item_exist("ui_opt_mpc_horizon_range"):
                 lo_i = int(getattr(self, "optimization_mpc_horizon_min", value))
                 hi_i = int(getattr(self, "optimization_mpc_horizon_max", value))
                 dpg.set_value("ui_opt_mpc_horizon_range", [int(min(lo_i, hi_i)), int(max(lo_i, hi_i))])
@@ -677,7 +685,7 @@ class UIOptimizationMixin:
         }
         if field in mpc_range_pairs:
             lo_field, hi_field, range_tag = mpc_range_pairs[field]
-            if dpg.does_item_exist(range_tag):
+            if sync_ui and dpg.does_item_exist(range_tag):
                 lo_v = float(getattr(self, lo_field, 0.0))
                 hi_v = float(getattr(self, hi_field, 0.0))
                 dpg.set_value(range_tag, [float(min(lo_v, hi_v)), float(max(lo_v, hi_v))])

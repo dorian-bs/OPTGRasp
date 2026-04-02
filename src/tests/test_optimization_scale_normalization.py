@@ -1,4 +1,5 @@
 import unittest
+from unittest.mock import patch
 
 import numpy as np
 
@@ -135,6 +136,32 @@ class TestOptimizationScaleNormalization(unittest.TestCase):
             float(ui.optimization_cma_cov_reg),
             float(getattr(ui_defaults, "OPTIMIZATION_CMA_COV_REG_MAX", 1e-2)),
         )
+
+    def test_set_param_headless_path_skips_dearpygui_calls(self):
+        ui = _DummyOptimizationBounds()
+
+        with patch(
+            "robot_grasp.ui.dashboard.mixins.optimization.dpg.does_item_exist",
+            side_effect=AssertionError("headless path should not call DearPyGui"),
+        ):
+            ui._set_optimization_param(
+                sender=None,
+                app_data="abg",
+                user_data="optimization_input_filter_methods_text",
+            )
+            ui._set_optimization_param(
+                sender=None,
+                app_data=[0.25, 2.5],
+                user_data="optimization_mpc_q_range",
+            )
+            ui._set_optimization_param(
+                sender=None,
+                app_data=7.5,
+                user_data="optimization_mpc_q_min",
+            )
+
+        self.assertEqual(ui.optimization_input_filter_methods_text, "abg")
+        self.assertEqual(ui.optimization_mpc_q_min, 7.5)
 
 
 if __name__ == "__main__":

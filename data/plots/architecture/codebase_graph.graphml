@@ -668,9 +668,9 @@
     </edge>
     <edge source="robot_grasp.ui.dashboard.manager" target="robot_grasp.ui.runtime.shared.defaults">
       <data key="d1">1</data>
-      <data key="d2">0</data>
-      <data key="d3">1</data>
-      <data key="d4" />
+      <data key="d2">1</data>
+      <data key="d3">2</data>
+      <data key="d4">canonical_input_filter_method</data>
     </edge>
     <edge source="robot_grasp.ui.dashboard.mixins" target="robot_grasp.ui.dashboard.mixins.camera">
       <data key="d1">1</data>
@@ -752,8 +752,8 @@
     </edge>
     <edge source="robot_grasp.ui.dashboard.mixins.controls" target="robot_grasp.ui.runtime.shared.defaults">
       <data key="d1">1</data>
-      <data key="d2">14</data>
-      <data key="d3">15</data>
+      <data key="d2">17</data>
+      <data key="d3">18</data>
       <data key="d4">canonical_input_filter_method;canonical_object_material_preset;mpc_q_to_log10;mpc_r_to_log10;mpc_q_from_log10;mpc_r_from_log10;get</data>
     </edge>
     <edge source="robot_grasp.ui.dashboard.mixins.controls" target="robot_grasp.robotics.sensing.defaults">
@@ -800,9 +800,9 @@
     </edge>
     <edge source="robot_grasp.ui.dashboard.mixins.optimization" target="robot_grasp.ui.runtime.shared.defaults">
       <data key="d1">1</data>
-      <data key="d2">0</data>
-      <data key="d3">1</data>
-      <data key="d4" />
+      <data key="d2">28</data>
+      <data key="d3">29</data>
+      <data key="d4">canonical_input_filter_method;canonical_object_material_preset;object_material_continuous_from_preset;object_material_params_from_continuous</data>
     </edge>
     <edge source="robot_grasp.ui.dashboard.mixins.optimization" target="robot_grasp.robotics.sensing.defaults">
       <data key="d1">0</data>
@@ -818,9 +818,9 @@
     </edge>
     <edge source="robot_grasp.ui.dashboard.mixins.persistence" target="robot_grasp.ui.runtime.shared.defaults">
       <data key="d1">1</data>
-      <data key="d2">9</data>
-      <data key="d3">10</data>
-      <data key="d4">get;canonical_object_material_preset</data>
+      <data key="d2">13</data>
+      <data key="d3">14</data>
+      <data key="d4">get;canonical_input_filter_method;canonical_object_material_preset</data>
     </edge>
     <edge source="robot_grasp.ui.dashboard.mixins.persistence" target="robot_grasp.robotics.sensing.defaults">
       <data key="d1">0</data>
@@ -830,9 +830,9 @@
     </edge>
     <edge source="robot_grasp.ui.dashboard.mixins.plotting" target="robot_grasp.ui.runtime.shared.defaults">
       <data key="d1">1</data>
-      <data key="d2">1</data>
-      <data key="d3">2</data>
-      <data key="d4">get</data>
+      <data key="d2">3</data>
+      <data key="d3">4</data>
+      <data key="d4">canonical_input_filter_method;get</data>
     </edge>
     <edge source="robot_grasp.ui.dashboard.mixins.runtime" target="robot_grasp.config.paths">
       <data key="d1">1</data>
@@ -980,9 +980,9 @@
     </edge>
     <edge source="robot_grasp.ui.runtime.physics.mixins.control_lifecycle" target="robot_grasp.ui.runtime.shared.defaults">
       <data key="d1">1</data>
-      <data key="d2">0</data>
-      <data key="d3">1</data>
-      <data key="d4" />
+      <data key="d2">1</data>
+      <data key="d3">2</data>
+      <data key="d4">canonical_input_filter_method</data>
     </edge>
     <edge source="robot_grasp.ui.runtime.physics.mixins.env" target="robot_grasp.config.paths">
       <data key="d1">1</data>
@@ -1154,9 +1154,9 @@
     </edge>
     <edge source="robot_grasp.ui.runtime.physics.thread" target="robot_grasp.ui.runtime.shared.defaults">
       <data key="d1">1</data>
-      <data key="d2">0</data>
-      <data key="d3">1</data>
-      <data key="d4" />
+      <data key="d2">1</data>
+      <data key="d3">2</data>
+      <data key="d4">canonical_input_filter_method</data>
     </edge>
     <edge source="robot_grasp.ui.runtime.shared" target="robot_grasp.ui.runtime.shared.camera">
       <data key="d1">1</data>
