@@ -120,7 +120,7 @@ class PinchTaskEnv:
         xml_string,
         sensor_config,
         xml_path=None,
-        sensor_saturation_limits_enabled=True,
+        sensor_saturation_limits_enabled=sensor_defaults.DEFAULT_SENSOR_SATURATION_LIMITS_ENABLED,
         load_from_path=False,
         ideal_force_clip_n=200.0,
         sensor_strict_mode=False,
@@ -176,7 +176,11 @@ class PinchTaskEnv:
 
     def _sensor_family(self, sensor_name: str) -> str:
         cfg = self.sensor_configs.get(str(sensor_name), {})
-        model_name = cfg.get("model", "ideal") if isinstance(cfg, dict) else "ideal"
+        model_name = (
+            cfg.get("model", sensor_defaults.DEFAULT_SENSOR_MODEL)
+            if isinstance(cfg, dict)
+            else sensor_defaults.DEFAULT_SENSOR_MODEL
+        )
         return sensor_defaults.infer_sensor_family(model_name)
 
     def _is_n1_soft_touch_sensor(self, sensor_name: str) -> bool:
@@ -195,14 +199,22 @@ class PinchTaskEnv:
     def _n1_stiffness_n_per_m(self, sensor_name: str) -> float:
         cfg = self.sensor_configs.get(str(sensor_name), {})
         if not isinstance(cfg, dict):
-            return 3000.0
+            return float(sensor_defaults.DEFAULT_ANALYTICAL_STIFFNESS_N_PER_M)
         analytical = cfg.get("analytical", {})
         if not isinstance(analytical, dict):
-            return 3000.0
+            return float(sensor_defaults.DEFAULT_ANALYTICAL_STIFFNESS_N_PER_M)
         try:
-            return max(1e-6, float(analytical.get("stiffness_n_per_m", 3000.0)))
+            return max(
+                1e-6,
+                float(
+                    analytical.get(
+                        "stiffness_n_per_m",
+                        sensor_defaults.DEFAULT_ANALYTICAL_STIFFNESS_N_PER_M,
+                    )
+                ),
+            )
         except (TypeError, ValueError):
-            return 3000.0
+            return float(sensor_defaults.DEFAULT_ANALYTICAL_STIFFNESS_N_PER_M)
 
     def _sensor_tip_radius_m(self, sensor_name: str) -> float:
         cfg = self.sensor_configs.get(str(sensor_name), {})

@@ -1,7 +1,12 @@
 """Controller defaults organized by intent.
 
-Use the grouped dictionaries and helper functions when wiring new features.
-Legacy constants remain available as aliases for existing call sites.
+Preferred usage:
+1. Consume grouped section dictionaries for new code.
+2. Use helper accessors for controller-specific defaults.
+
+Compatibility:
+Legacy ``DEFAULT_*`` names are still exported for existing call sites and are
+derived from the canonical grouped sections declared below.
 """
 
 from __future__ import annotations
@@ -109,22 +114,26 @@ MPC_OBSERVER_DEFAULTS = {
 }
 
 
+# Canonical grouped sections for discoverable access and export.
+DEFAULTS_SECTIONS = {
+    "catalog": CONTROLLER_CATALOG,
+    "commands": COMMAND_DEFAULTS,
+    "command_bounds": COMMAND_BOUNDS,
+    "pid": PID_DEFAULTS,
+    "pid_bounds": PID_BOUNDS,
+    "mpc": MPC_DEFAULTS,
+    "mpc_bounds": MPC_BOUNDS,
+    "runtime_limits": RUNTIME_CONTROLLER_LIMITS,
+    "constructor_fallback_limits": CONSTRUCTOR_FALLBACK_LIMITS,
+    "force_intent": FORCE_INTENT_DEFAULTS,
+    "mpc_observer": MPC_OBSERVER_DEFAULTS,
+}
+
+
 def export_defaults() -> dict[str, object]:
     """Return a deep-copied snapshot of all controller defaults."""
 
-    return {
-        "catalog": deepcopy(CONTROLLER_CATALOG),
-        "commands": deepcopy(COMMAND_DEFAULTS),
-        "command_bounds": deepcopy(COMMAND_BOUNDS),
-        "pid": deepcopy(PID_DEFAULTS),
-        "pid_bounds": deepcopy(PID_BOUNDS),
-        "mpc": deepcopy(MPC_DEFAULTS),
-        "mpc_bounds": deepcopy(MPC_BOUNDS),
-        "runtime_limits": deepcopy(RUNTIME_CONTROLLER_LIMITS),
-        "constructor_fallback_limits": deepcopy(CONSTRUCTOR_FALLBACK_LIMITS),
-        "force_intent": deepcopy(FORCE_INTENT_DEFAULTS),
-        "mpc_observer": deepcopy(MPC_OBSERVER_DEFAULTS),
-    }
+    return {name: deepcopy(values) for name, values in DEFAULTS_SECTIONS.items()}
 
 
 def default_tuning_for_controller(controller_type: str) -> dict[str, float]:
@@ -146,7 +155,25 @@ def default_tuning_for_controller(controller_type: str) -> dict[str, float]:
     }
 
 
-# Legacy aliases
+# ---------------------------------------------------------------------------
+# Compatibility aliases
+# ---------------------------------------------------------------------------
+
+def _float_bounds(pair: tuple[float, float]) -> tuple[float, float]:
+    """Cast a 2-tuple bounds pair to floats."""
+
+    lo, hi = pair
+    return float(lo), float(hi)
+
+
+def _int_bounds(pair: tuple[int, int]) -> tuple[int, int]:
+    """Cast a 2-tuple bounds pair to ints."""
+
+    lo, hi = pair
+    return int(lo), int(hi)
+
+
+# Catalog aliases
 DEFAULT_CONTROLLER_TYPE = str(CONTROLLER_CATALOG["default_controller_type"])
 CONTROLLER_TYPE_ITEMS = tuple(CONTROLLER_CATALOG["controller_type_items"])
 CONTROLLER_TYPES = set(CONTROLLER_CATALOG["controller_types"])
@@ -158,22 +185,24 @@ FORCE_COMMAND_MODE_ITEMS = tuple(CONTROLLER_CATALOG["force_command_mode_items"])
 CONTROL_MODES = set(CONTROLLER_CATALOG["control_modes"])
 FORCE_COMMAND_MODES = set(CONTROLLER_CATALOG["force_command_modes"])
 
+
+# Command aliases
 DEFAULT_TARGET_FORCE = float(COMMAND_DEFAULTS["target_force"])
 DEFAULT_POSITION_TARGET = float(COMMAND_DEFAULTS["position_target"])
 DEFAULT_LIFT_TARGET = float(COMMAND_DEFAULTS["lift_target"])
-DEFAULT_LIFT_TARGET_MIN = float(COMMAND_BOUNDS["lift_target"][0])
-DEFAULT_LIFT_TARGET_MAX = float(COMMAND_BOUNDS["lift_target"][1])
+DEFAULT_LIFT_TARGET_MIN, DEFAULT_LIFT_TARGET_MAX = _float_bounds(tuple(COMMAND_BOUNDS["lift_target"]))
 
+
+# PID aliases
 DEFAULT_PID_KP = float(PID_DEFAULTS["kp"])
 DEFAULT_PID_KI = float(PID_DEFAULTS["ki"])
 DEFAULT_PID_KD = float(PID_DEFAULTS["kd"])
-DEFAULT_PID_KP_MIN = float(PID_BOUNDS["kp"][0])
-DEFAULT_PID_KP_MAX = float(PID_BOUNDS["kp"][1])
-DEFAULT_PID_KI_MIN = float(PID_BOUNDS["ki"][0])
-DEFAULT_PID_KI_MAX = float(PID_BOUNDS["ki"][1])
-DEFAULT_PID_KD_MIN = float(PID_BOUNDS["kd"][0])
-DEFAULT_PID_KD_MAX = float(PID_BOUNDS["kd"][1])
+DEFAULT_PID_KP_MIN, DEFAULT_PID_KP_MAX = _float_bounds(tuple(PID_BOUNDS["kp"]))
+DEFAULT_PID_KI_MIN, DEFAULT_PID_KI_MAX = _float_bounds(tuple(PID_BOUNDS["ki"]))
+DEFAULT_PID_KD_MIN, DEFAULT_PID_KD_MAX = _float_bounds(tuple(PID_BOUNDS["kd"]))
 
+
+# MPC aliases
 DEFAULT_MPC_DT = float(MPC_DEFAULTS["dt"])
 DEFAULT_MPC_BLOCK_MASS = float(MPC_DEFAULTS["block_mass"])
 DEFAULT_MPC_FRICTION_COEFF = float(MPC_DEFAULTS["friction_coeff"])
@@ -181,25 +210,26 @@ DEFAULT_MPC_HORIZON = int(MPC_DEFAULTS["horizon"])
 DEFAULT_MPC_SAFETY_MARGIN = float(MPC_DEFAULTS["safety_margin"])
 DEFAULT_MPC_Q = float(MPC_DEFAULTS["q"])
 DEFAULT_MPC_R = float(MPC_DEFAULTS["r"])
-MPC_Q_MIN = float(MPC_BOUNDS["q"][0])
-MPC_Q_MAX = float(MPC_BOUNDS["q"][1])
-MPC_R_MIN = float(MPC_BOUNDS["r"][0])
-MPC_R_MAX = float(MPC_BOUNDS["r"][1])
+MPC_Q_MIN, MPC_Q_MAX = _float_bounds(tuple(MPC_BOUNDS["q"]))
+MPC_R_MIN, MPC_R_MAX = _float_bounds(tuple(MPC_BOUNDS["r"]))
 DEFAULT_MPC_LF = float(MPC_DEFAULTS["lf"])
 DEFAULT_MPC_LD = float(MPC_DEFAULTS["ld"])
-MPC_LF_MIN = float(MPC_BOUNDS["lf"][0])
-MPC_LF_MAX = float(MPC_BOUNDS["lf"][1])
-MPC_LD_MIN = float(MPC_BOUNDS["ld"][0])
-MPC_LD_MAX = float(MPC_BOUNDS["ld"][1])
-MPC_HORIZON_MIN = int(MPC_BOUNDS["horizon"][0])
-MPC_HORIZON_MAX = int(MPC_BOUNDS["horizon"][1])
+MPC_LF_MIN, MPC_LF_MAX = _float_bounds(tuple(MPC_BOUNDS["lf"]))
+MPC_LD_MIN, MPC_LD_MAX = _float_bounds(tuple(MPC_BOUNDS["ld"]))
+MPC_HORIZON_MIN, MPC_HORIZON_MAX = _int_bounds(tuple(MPC_BOUNDS["horizon"]))
 
+
+# Runtime limit aliases
 DEFAULT_OUT_LIMIT = float(RUNTIME_CONTROLLER_LIMITS["out_limit"])
 DEFAULT_MAX_VEL = float(RUNTIME_CONTROLLER_LIMITS["max_vel"])
 
+
+# Constructor fallback aliases
 DEFAULT_CONTROLLER_OUTPUT_LIMIT = float(CONSTRUCTOR_FALLBACK_LIMITS["controller_output_limit"])
 DEFAULT_MPC_RELEASE_FULL_SCALE_FORCE = float(CONSTRUCTOR_FALLBACK_LIMITS["mpc_release_full_scale_force"])
 
+
+# Force-intent aliases
 FORCE_INTENT_PRE_CONTACT_FORCE_THRESHOLD = float(FORCE_INTENT_DEFAULTS["pre_contact_force_threshold"])
 FORCE_INTENT_PRE_CONTACT_FORCE_SCALE = float(FORCE_INTENT_DEFAULTS["pre_contact_force_scale"])
 FORCE_INTENT_PRE_CONTACT_VELOCITY_SCALE = float(FORCE_INTENT_DEFAULTS["pre_contact_velocity_scale"])
@@ -217,6 +247,8 @@ FORCE_INTENT_OBSERVER_WINDUP_TARGET_THRESHOLD = float(FORCE_INTENT_DEFAULTS["obs
 FORCE_INTENT_OBSERVER_WINDUP_FORCE_THRESHOLD = float(FORCE_INTENT_DEFAULTS["observer_windup_force_threshold"])
 FORCE_INTENT_OPEN_LOOP_FORCE_TOLERANCE = float(FORCE_INTENT_DEFAULTS["open_loop_force_tolerance"])
 
+
+# MPC observer aliases
 DEFAULT_MPC_K0 = float(MPC_OBSERVER_DEFAULTS["k0"])
 DEFAULT_MPC_K1 = float(MPC_OBSERVER_DEFAULTS["k1"])
 DEFAULT_MPC_OBSERVER_DISTURBANCE_LIMIT = float(MPC_OBSERVER_DEFAULTS["disturbance_limit"])
@@ -225,6 +257,8 @@ DEFAULT_MPC_SOFT_CONTACT_LF = float(MPC_OBSERVER_DEFAULTS["soft_contact_lf"])
 DEFAULT_MPC_SOFT_CONTACT_LD = float(MPC_OBSERVER_DEFAULTS["soft_contact_ld"])
 DEFAULT_MPC_SOFT_CONTACT_PRECONTACT_VEL_SCALE = float(MPC_OBSERVER_DEFAULTS["soft_contact_precontact_vel_scale"])
 
+
+# Common aggregate aliases
 DEFAULT_LIFT_BOUNDS = tuple(COMMAND_BOUNDS["lift_target"])
 DEFAULT_PID_GAIN_BOUNDS = {
     "kp": tuple(PID_BOUNDS["kp"]),

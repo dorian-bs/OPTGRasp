@@ -21,9 +21,9 @@ def normalize_sensor_config(raw_cfg: Any, default_model: str = sensor_defaults.D
     if isinstance(raw_cfg, dict):
         model_name = str(raw_cfg.get("model", default_model) or default_model).strip() or default_model
         try:
-            channel_idx = int(raw_cfg.get("channel", 0))
+            channel_idx = int(raw_cfg.get("channel", sensor_defaults.DEFAULT_SENSOR_CHANNEL))
         except (TypeError, ValueError):
-            channel_idx = 0
+            channel_idx = int(sensor_defaults.DEFAULT_SENSOR_CHANNEL)
         extra = {k: v for k, v in raw_cfg.items() if k not in {"model", "channel"}}
         raw_tip_body = extra.pop("tip_body", extra.pop("tip_body_type", None))
         if raw_tip_body is not None:
@@ -37,7 +37,7 @@ def normalize_sensor_config(raw_cfg: Any, default_model: str = sensor_defaults.D
     model_name = str(raw_cfg or default_model).strip() or default_model
     return {
         "model": model_name,
-        "channel": 0,
+        "channel": int(sensor_defaults.DEFAULT_SENSOR_CHANNEL),
     }
 
 
@@ -92,10 +92,9 @@ def build_active_sensor_config(
 
     for sensor_name in sensor_layout.torque_channels:
         if sensor_name not in active_config:
-            active_config[sensor_name] = {
-                "model": sensor_defaults.DEFAULT_SENSOR_MODEL,
-                "channel": sensor_defaults.DEFAULT_SENSOR_CHANNEL,
-            }
+            active_config[sensor_name] = sensor_defaults.default_sensor_config_entry(
+                sensor_defaults.DEFAULT_SENSOR_MODEL,
+            )
 
     tactile_token_set = tuple(str(tok).lower() for tok in tactile_tokens if str(tok))
     tactile_candidates = [
@@ -105,21 +104,18 @@ def build_active_sensor_config(
     ]
     for tactile_name in tactile_candidates:
         if tactile_name not in active_config:
-            active_config[tactile_name] = {
-                "model": sensor_defaults.DEFAULT_TACTILE_SENSOR_MODEL,
-                "channel": sensor_defaults.DEFAULT_SENSOR_CHANNEL,
-            }
+            active_config[tactile_name] = sensor_defaults.default_sensor_config_entry(
+                sensor_defaults.DEFAULT_TACTILE_SENSOR_MODEL,
+            )
 
     if not active_config:
         active_config = {
-            "tactile_left_tip": {
-                "model": sensor_defaults.DEFAULT_TACTILE_SENSOR_MODEL,
-                "channel": sensor_defaults.DEFAULT_SENSOR_CHANNEL,
-            },
-            "tactile_right_tip": {
-                "model": sensor_defaults.DEFAULT_TACTILE_SENSOR_MODEL,
-                "channel": sensor_defaults.DEFAULT_SENSOR_CHANNEL,
-            },
+            "tactile_left_tip": sensor_defaults.default_sensor_config_entry(
+                sensor_defaults.DEFAULT_TACTILE_SENSOR_MODEL,
+            ),
+            "tactile_right_tip": sensor_defaults.default_sensor_config_entry(
+                sensor_defaults.DEFAULT_TACTILE_SENSOR_MODEL,
+            ),
         }
 
     for sensor_name, cfg in list(active_config.items()):

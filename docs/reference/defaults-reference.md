@@ -29,6 +29,7 @@ Main grouped blocks:
 - `control_defaults.CONSTRUCTOR_FALLBACK_LIMITS`
 - `control_defaults.FORCE_INTENT_DEFAULTS`
 - `control_defaults.MPC_OBSERVER_DEFAULTS`
+- `control_defaults.DEFAULTS_SECTIONS` (canonical section registry used by export)
 
 Helpers:
 
@@ -53,11 +54,14 @@ from robot_grasp.robotics.sensing import defaults as sensor_defaults
 Main grouped blocks:
 
 - `sensor_defaults.SENSOR_MODEL_DEFAULTS`
+- `sensor_defaults.SENSOR_FAMILY_DEFAULTS`
 - `sensor_defaults.TIP_BACKEND_DEFAULTS`
 - `sensor_defaults.TIP_GEOMETRY_DEFAULTS`
+- `sensor_defaults.TIP_PROFILE_DEFAULTS`
 - `sensor_defaults.ANALYTICAL_SENSOR_DEFAULTS`
 - `sensor_defaults.SURROGATE_SENSOR_DEFAULTS`
 - `sensor_defaults.SENSOR_CONTEXT_DEFAULTS`
+- `sensor_defaults.DEFAULTS_SECTIONS` (canonical section registry used by export)
 
 Profile helpers:
 
@@ -66,6 +70,7 @@ Profile helpers:
 - `sensor_defaults.default_tip_contact_profile_for_family(family)`
 - `sensor_defaults.default_tip_material_profile_for_family(family)`
 - `sensor_defaults.default_tip_profiles_for_family(family)`
+- `sensor_defaults.default_sensor_config_entry(model_name, channel=..., include_processor=...)`
 
 Export helper:
 
@@ -91,16 +96,21 @@ Main grouped blocks:
 - `ui_defaults.RUNTIME_DEFAULTS`
 - `ui_defaults.CONTROL_RUNTIME_DEFAULTS`
 - `ui_defaults.CONTROLLER_TYPE_DEFAULTS`
-- `ui_defaults.SENSOR_NOISE_DEFAULTS`
-- `ui_defaults.OBJECT_MATERIAL_DEFAULTS`
+- `ui_defaults.CONTROL_PASSTHROUGH_DEFAULTS`
+- `ui_defaults.SENSING_PASSTHROUGH_DEFAULTS`
+- `ui_defaults.PID_RUNTIME_DEFAULTS`
+- `ui_defaults.MPC_RUNTIME_DEFAULTS`
+- `ui_defaults.CAMERA_DEFAULTS`
 - `ui_defaults.PLOT_DEFAULTS`
 - `ui_defaults.PLOT_AXIS_DEFAULTS`
 - `ui_defaults.OPTIMIZATION_DEFAULTS`
+- `ui_defaults.DEFAULTS_SECTIONS` (canonical section registry used by export)
 
 Helpers:
 
 - `ui_defaults.default_input_filter_alpha_for_controller(controller_type)`
 - `ui_defaults.default_sampling_rate_for_controller(controller_type)`
+- `ui_defaults.optimization_preferences_defaults()`
 - `ui_defaults.export_defaults()`
 
 MPC slider conversion helpers remain available:

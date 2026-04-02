@@ -21,11 +21,12 @@ def _tip_params_for_model(model: str) -> dict[str, object]:
 
 
 def _base_preset(model: str) -> Dict[str, object]:
-    cfg: Dict[str, object] = {
-        "model": model,
-        "channel": sensor_defaults.DEFAULT_SENSOR_CHANNEL,
-        "processor": sensor_defaults.default_processor_for_model(model),
-    }
+    cfg: Dict[str, object] = dict(
+        sensor_defaults.default_sensor_config_entry(
+            model,
+            include_processor=True,
+        )
+    )
 
     if model in _SUPPORTED_MODELS:
         cfg["tip_xml"] = {
@@ -67,11 +68,12 @@ def _surrogate_defaults() -> dict[str, object]:
 def sensor_preset_for_model(model_name: str, sensor_name: str = "") -> Dict[str, object]:
     model = sensor_defaults.canonical_sensor_model_name(model_name)
     if model not in _SUPPORTED_MODELS:
-        cfg = {
-            "model": sensor_defaults.DEFAULT_SENSOR_MODEL,
-            "channel": sensor_defaults.DEFAULT_SENSOR_CHANNEL,
-            "processor": sensor_defaults.DEFAULT_SENSOR_MODEL,
-        }
+        cfg = dict(
+            sensor_defaults.default_sensor_config_entry(
+                sensor_defaults.DEFAULT_SENSOR_MODEL,
+                include_processor=True,
+            )
+        )
     else:
         cfg = _base_preset(model)
         if model == "N1":

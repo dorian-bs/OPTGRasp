@@ -41,65 +41,30 @@ class HeadlessOptimizationSession(UIOptimizationMixin, UIControlsMixin):
         self.optimization_sensor_family_checkbox_tags = {}
         self.optimization_scenario_checkbox_tags = {}
 
-        # Optimization fields expected by UIOptimizationMixin.
-        self.optimization_sensor_groups_text = str(config.get("optimization_sensor_groups_text", "") or "")
-        self.optimization_link_selected_tips = bool(config.get("optimization_link_selected_tips", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_LINK_SELECTED_TIPS", True)))
-        self.optimization_sensor_families_text = str(config.get("optimization_sensor_families_text", "ideal, N1") or "ideal, N1")
-        self.optimization_scenarios_text = str(config.get("optimization_scenarios_text", "") or "")
-        self.optimization_pop_size = int(config.get("optimization_pop_size", ui_defaults.DEFAULT_OPTIMIZATION_POPULATION_SIZE))
-        self.optimization_generations = int(config.get("optimization_generations", ui_defaults.DEFAULT_OPTIMIZATION_GENERATIONS))
-        self.optimization_eval_duration_s = float(config.get("optimization_eval_duration_s", ui_defaults.DEFAULT_OPTIMIZATION_EVAL_DURATION_S))
-        self.optimization_mutation_std_ratio = float(config.get("optimization_mutation_std_ratio", ui_defaults.DEFAULT_OPTIMIZATION_MUTATION_STD_RATIO))
-        self.optimization_elite_count = int(config.get("optimization_elite_count", ui_defaults.DEFAULT_OPTIMIZATION_ELITE_COUNT))
-        self.optimization_young_min = float(config.get("optimization_young_min", ui_defaults.OPT_YOUNG_MIN))
-        self.optimization_young_max = float(config.get("optimization_young_max", ui_defaults.OPT_YOUNG_MAX))
-        self.optimization_damping_min = float(config.get("optimization_damping_min", ui_defaults.OPT_DAMPING_MIN))
-        self.optimization_damping_max = float(config.get("optimization_damping_max", ui_defaults.OPT_DAMPING_MAX))
-        self.optimization_poisson_min = float(config.get("optimization_poisson_min", ui_defaults.OPT_POISSON_MIN))
-        self.optimization_poisson_max = float(config.get("optimization_poisson_max", ui_defaults.OPT_POISSON_MAX))
-        self.optimization_coevolve_material = bool(config.get("optimization_coevolve_material", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_COEVOLVE_MATERIAL", True)))
-        self.optimization_material_mode = str(config.get("optimization_material_mode", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_MATERIAL_MODE", "continuous")) or "continuous")
-        self.optimization_material_presets_text = str(config.get("optimization_material_presets_text", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_MATERIAL_PRESETS", "balanced, force_tracking, human_touch")) or "")
-        self.optimization_object_material_presets_text = str(
-            config.get(
-                "optimization_object_material_presets_text",
-                ", ".join([str(v) for v in list(getattr(ui_defaults, "OBJECT_MATERIAL_PRESET_OPTIONS", ("balanced",)))]),
-            )
-            or ""
-        )
-        self.optimization_material_fixed_family = str(config.get("optimization_material_fixed_family", "balanced") or "balanced")
-        self.optimization_material_fixed_young = float(config.get("optimization_material_fixed_young", ui_defaults.OPT_YOUNG_MIN))
-        self.optimization_material_fixed_damping = float(config.get("optimization_material_fixed_damping", ui_defaults.OPT_DAMPING_MIN))
-        self.optimization_material_fixed_poisson = float(config.get("optimization_material_fixed_poisson", ui_defaults.OPT_POISSON_MIN))
+        opt_defaults = dict(ui_defaults.optimization_preferences_defaults())
+        # Preserve previous headless defaults where they intentionally differed
+        # from UI defaults.
+        opt_defaults["optimization_controller_genes_text"] = ""
 
-        self.optimization_coevolve_controller = bool(config.get("optimization_coevolve_controller", ui_defaults.DEFAULT_OPTIMIZATION_COEVOLVE_CONTROLLER))
-        self.optimization_controller_genes_text = str(config.get("optimization_controller_genes_text", "") or "")
-        self.optimization_use_current_values_for_fixed = bool(config.get("optimization_use_current_values_for_fixed", True))
-        self.optimization_controller_types_text = str(config.get("optimization_controller_types_text", ui_defaults.DEFAULT_OPTIMIZATION_CONTROLLER_TYPES))
+        def _cast_like(default_value, raw_value):
+            if isinstance(default_value, bool):
+                return bool(raw_value)
+            if isinstance(default_value, int) and not isinstance(default_value, bool):
+                try:
+                    return int(raw_value)
+                except (TypeError, ValueError):
+                    return int(default_value)
+            if isinstance(default_value, float):
+                try:
+                    return float(raw_value)
+                except (TypeError, ValueError):
+                    return float(default_value)
+            return str(raw_value or "")
 
-        self.optimization_pid_kp_min = float(config.get("optimization_pid_kp_min", ui_defaults.DEFAULT_OPTIMIZATION_PID_KP_MIN))
-        self.optimization_pid_kp_max = float(config.get("optimization_pid_kp_max", ui_defaults.DEFAULT_OPTIMIZATION_PID_KP_MAX))
-        self.optimization_pid_ki_min = float(config.get("optimization_pid_ki_min", ui_defaults.DEFAULT_OPTIMIZATION_PID_KI_MIN))
-        self.optimization_pid_ki_max = float(config.get("optimization_pid_ki_max", ui_defaults.DEFAULT_OPTIMIZATION_PID_KI_MAX))
-        self.optimization_pid_kd_min = float(config.get("optimization_pid_kd_min", ui_defaults.DEFAULT_OPTIMIZATION_PID_KD_MIN))
-        self.optimization_pid_kd_max = float(config.get("optimization_pid_kd_max", ui_defaults.DEFAULT_OPTIMIZATION_PID_KD_MAX))
-        self.optimization_mpc_q_min = float(config.get("optimization_mpc_q_min", ui_defaults.DEFAULT_OPTIMIZATION_MPC_Q_MIN))
-        self.optimization_mpc_q_max = float(config.get("optimization_mpc_q_max", ui_defaults.DEFAULT_OPTIMIZATION_MPC_Q_MAX))
-        self.optimization_mpc_r_min = float(config.get("optimization_mpc_r_min", ui_defaults.DEFAULT_OPTIMIZATION_MPC_R_MIN))
-        self.optimization_mpc_r_max = float(config.get("optimization_mpc_r_max", ui_defaults.DEFAULT_OPTIMIZATION_MPC_R_MAX))
-        self.optimization_mpc_lf_min = float(config.get("optimization_mpc_lf_min", ui_defaults.DEFAULT_OPTIMIZATION_MPC_LF_MIN))
-        self.optimization_mpc_lf_max = float(config.get("optimization_mpc_lf_max", ui_defaults.DEFAULT_OPTIMIZATION_MPC_LF_MAX))
-        self.optimization_mpc_ld_min = float(config.get("optimization_mpc_ld_min", ui_defaults.DEFAULT_OPTIMIZATION_MPC_LD_MIN))
-        self.optimization_mpc_ld_max = float(config.get("optimization_mpc_ld_max", ui_defaults.DEFAULT_OPTIMIZATION_MPC_LD_MAX))
-        self.optimization_mpc_horizon_min = int(config.get("optimization_mpc_horizon_min", ui_defaults.DEFAULT_OPTIMIZATION_MPC_HORIZON_MIN))
-        self.optimization_mpc_horizon_max = int(config.get("optimization_mpc_horizon_max", ui_defaults.DEFAULT_OPTIMIZATION_MPC_HORIZON_MAX))
-        self.optimization_ctrl_rate_min_hz = float(config.get("optimization_ctrl_rate_min_hz", ui_defaults.DEFAULT_OPTIMIZATION_CTRL_RATE_MIN_HZ))
-        self.optimization_ctrl_rate_max_hz = float(config.get("optimization_ctrl_rate_max_hz", ui_defaults.DEFAULT_OPTIMIZATION_CTRL_RATE_MAX_HZ))
-        self.optimization_input_alpha_min = float(config.get("optimization_input_alpha_min", ui_defaults.DEFAULT_OPTIMIZATION_INPUT_ALPHA_MIN))
-        self.optimization_input_alpha_max = float(config.get("optimization_input_alpha_max", ui_defaults.DEFAULT_OPTIMIZATION_INPUT_ALPHA_MAX))
+        for field_name, default_value in opt_defaults.items():
+            raw_value = config.get(field_name, default_value)
+            setattr(self, field_name, _cast_like(default_value, raw_value))
 
-        self.optimization_result_name = str(config.get("optimization_result_name", "") or "")
-        self.optimization_sensor_model_strict_mode = bool(config.get("optimization_sensor_model_strict_mode", True))
         self.optimization_selected_saved_result = ""
         self.optimization_selected_best_candidate = ""
         self.optimization_best_candidate_map = {}

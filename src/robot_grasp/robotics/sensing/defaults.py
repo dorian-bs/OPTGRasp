@@ -1,9 +1,21 @@
-"""Centralized sensing defaults and model-family constants."""
+"""Centralized sensing defaults and model-family constants.
 
-from pathlib import Path
+Preferred usage:
+1. Consume grouped section dictionaries for new code.
+2. Use canonicalization helper functions for user-facing inputs.
+
+Compatibility:
+Existing constants and helper names remain available for current call sites.
+"""
+
 from copy import deepcopy
 import math
+from pathlib import Path
 from typing import Mapping, Sequence
+
+# ---------------------------------------------------------------------------
+# Sensor models and family taxonomy
+# ---------------------------------------------------------------------------
 
 # Canonical model names and available options
 DEFAULT_SENSOR_MODEL = "ideal"
@@ -26,6 +38,15 @@ _PROCESSOR_BY_IMPLEMENTED_MODEL = {
     "A2": "surrogate",
 }
 
+SENSOR_FAMILY_DEFAULTS = {
+    "passive_families": PASSIVE_SENSOR_FAMILIES,
+    "analytical_families": ANALYTICAL_SENSOR_FAMILIES,
+    "surrogate_families": SURROGATE_SENSOR_FAMILIES,
+    "modeled_families": MODELED_SENSOR_FAMILIES,
+    "injectable_tip_families": INJECTABLE_TIP_SENSOR_FAMILIES,
+    "processor_by_implemented_model": _PROCESSOR_BY_IMPLEMENTED_MODEL,
+}
+
 # Generic sensor runtime defaults
 DEFAULT_SENSOR_CHANNEL = 0
 DEFAULT_SENSOR_SATURATION_LIMITS_ENABLED = True
@@ -39,6 +60,10 @@ TIP_BODY_TYPE_OPTIONS = (
     TIP_BODY_TYPE_BASIC_SOFT,
 )
 DEFAULT_TIP_BODY_TYPE = TIP_BODY_TYPE_FLEXCOMP
+
+# ---------------------------------------------------------------------------
+# Tip contact and material profile defaults
+# ---------------------------------------------------------------------------
 
 # Tip contact-profile defaults (MuJoCo geom/flex contact tuning)
 TIP_CONTACT_PROFILE_BALANCED = "balanced"
@@ -141,6 +166,66 @@ _MATERIAL_PROFILE_FROM_CONTACT_PROFILE = {
     TIP_CONTACT_PROFILE_HUMAN_TOUCH: TIP_MATERIAL_PROFILE_HUMAN_TOUCH,
 }
 
+# Aliases used by canonicalization helpers.
+_TIP_CONTACT_PROFILE_ALIASES = {
+    TIP_CONTACT_PROFILE_BALANCED: {"default", "benchmark", "balanced"},
+    TIP_CONTACT_PROFILE_SOFT_BIOMIMETIC: {
+        "soft",
+        "soft_biomimetic",
+        "soft-biomimetic",
+        "compliant",
+        "gel",
+        "a2",
+    },
+    TIP_CONTACT_PROFILE_FORCE_TRACKING: {
+        "force",
+        "force_tracking",
+        "force-tracking",
+        "precision",
+        "rigid",
+        "n1",
+    },
+    TIP_CONTACT_PROFILE_HUMAN_TOUCH: {"human", "human_touch", "human-touch", "interactive"},
+}
+
+_TIP_MATERIAL_PROFILE_ALIASES = {
+    TIP_MATERIAL_PROFILE_BALANCED: {"default", "benchmark", "balanced", "ideal"},
+    TIP_MATERIAL_PROFILE_PASSIVE_STRUCTURAL: {
+        "passive",
+        "passive_structural",
+        "passive-structural",
+        "p1",
+    },
+    TIP_MATERIAL_PROFILE_FORCE_TRACKING: {
+        "force",
+        "force_tracking",
+        "force-tracking",
+        "precision",
+        "n1",
+    },
+    TIP_MATERIAL_PROFILE_SOFT_BIOMIMETIC: {
+        "soft",
+        "soft_biomimetic",
+        "soft-biomimetic",
+        "gel",
+        "a2",
+    },
+    TIP_MATERIAL_PROFILE_HUMAN_TOUCH: {"human", "human_touch", "human-touch", "interactive"},
+}
+
+_TIP_BODY_ALIASES = {
+    TIP_BODY_TYPE_FLEXCOMP: {"flex", "flexcomp", "flex_comp", "deformable", "true_soft"},
+    TIP_BODY_TYPE_BASIC_SOFT: {
+        "basic",
+        "basic_soft",
+        "basic-soft",
+        "soft_basic",
+        "primitive",
+        "geom",
+        "geoms",
+    },
+}
+
 DEFAULT_SENSOR_SIGN_MODE = "normalized"
 DEFAULT_SENSOR_SIGN_MODE_FALLBACK = "raw"
 SENSOR_SIGN_MODE_ITEMS = ("raw", "normalized")
@@ -233,7 +318,10 @@ DEFAULT_N1_TIP_DAMPING = TIP_MATERIAL_PROFILE_PARAMS[TIP_MATERIAL_PROFILE_FORCE_
 DEFAULT_A2_TIP_YOUNG = TIP_MATERIAL_PROFILE_PARAMS[TIP_MATERIAL_PROFILE_SOFT_BIOMIMETIC]["young"]
 DEFAULT_A2_TIP_DAMPING = TIP_MATERIAL_PROFILE_PARAMS[TIP_MATERIAL_PROFILE_SOFT_BIOMIMETIC]["damping"]
 
-# Grouped sections for discoverable defaults access.
+# ---------------------------------------------------------------------------
+# Grouped defaults sections (canonical read API)
+# ---------------------------------------------------------------------------
+
 SENSOR_MODEL_DEFAULTS = {
     "default_sensor_model": DEFAULT_SENSOR_MODEL,
     "default_tactile_sensor_model": DEFAULT_TACTILE_SENSOR_MODEL,
@@ -312,6 +400,27 @@ SENSOR_CONTEXT_DEFAULTS = {
     "compression_depth_m": DEFAULT_SENSOR_CONTEXT_COMPRESSION_DEPTH_M,
 }
 
+TIP_PROFILE_DEFAULTS = {
+    "contact_profile_by_family": TIP_CONTACT_PROFILE_BY_FAMILY,
+    "material_profile_by_family": TIP_MATERIAL_PROFILE_BY_FAMILY,
+    "material_profile_from_contact_profile": _MATERIAL_PROFILE_FROM_CONTACT_PROFILE,
+}
+
+DEFAULTS_SECTIONS = {
+    "sensor_model": SENSOR_MODEL_DEFAULTS,
+    "sensor_family": SENSOR_FAMILY_DEFAULTS,
+    "tip_backend": TIP_BACKEND_DEFAULTS,
+    "tip_geometry": TIP_GEOMETRY_DEFAULTS,
+    "tip_profile_defaults": TIP_PROFILE_DEFAULTS,
+    "tip_contact_profiles": TIP_CONTACT_PROFILE_PARAMS,
+    "tip_material_profiles": TIP_MATERIAL_PROFILE_PARAMS,
+    "tip_contact_profile_by_family": TIP_CONTACT_PROFILE_BY_FAMILY,
+    "tip_material_profile_by_family": TIP_MATERIAL_PROFILE_BY_FAMILY,
+    "analytical": ANALYTICAL_SENSOR_DEFAULTS,
+    "surrogate": SURROGATE_SENSOR_DEFAULTS,
+    "context": SENSOR_CONTEXT_DEFAULTS,
+}
+
 
 def _piecewise_linear(points: Sequence[tuple[float, float]], x: float) -> float:
     if not points:
@@ -349,18 +458,7 @@ def _calibration_curve_points(
 def export_defaults() -> dict[str, object]:
     """Return a deep-copied snapshot of grouped sensing defaults."""
 
-    return {
-        "sensor_model": deepcopy(SENSOR_MODEL_DEFAULTS),
-        "tip_backend": deepcopy(TIP_BACKEND_DEFAULTS),
-        "tip_geometry": deepcopy(TIP_GEOMETRY_DEFAULTS),
-        "tip_contact_profiles": deepcopy(TIP_CONTACT_PROFILE_PARAMS),
-        "tip_material_profiles": deepcopy(TIP_MATERIAL_PROFILE_PARAMS),
-        "tip_contact_profile_by_family": deepcopy(TIP_CONTACT_PROFILE_BY_FAMILY),
-        "tip_material_profile_by_family": deepcopy(TIP_MATERIAL_PROFILE_BY_FAMILY),
-        "analytical": deepcopy(ANALYTICAL_SENSOR_DEFAULTS),
-        "surrogate": deepcopy(SURROGATE_SENSOR_DEFAULTS),
-        "context": deepcopy(SENSOR_CONTEXT_DEFAULTS),
-    }
+    return {name: deepcopy(values) for name, values in DEFAULTS_SECTIONS.items()}
 
 
 def default_tip_profiles_for_family(family_name: str) -> dict[str, str]:
@@ -399,31 +497,9 @@ def canonical_tip_contact_profile(profile_name) -> str:
     if not raw:
         return DEFAULT_TIP_CONTACT_PROFILE
 
-    if raw in {"default", "benchmark", "balanced"}:
-        return TIP_CONTACT_PROFILE_BALANCED
-
-    if raw in {
-        "soft",
-        "soft_biomimetic",
-        "soft-biomimetic",
-        "compliant",
-        "gel",
-        "a2",
-    }:
-        return TIP_CONTACT_PROFILE_SOFT_BIOMIMETIC
-
-    if raw in {
-        "force",
-        "force_tracking",
-        "force-tracking",
-        "precision",
-        "rigid",
-        "n1",
-    }:
-        return TIP_CONTACT_PROFILE_FORCE_TRACKING
-
-    if raw in {"human", "human_touch", "human-touch", "interactive"}:
-        return TIP_CONTACT_PROFILE_HUMAN_TOUCH
+    for canonical_name, aliases in _TIP_CONTACT_PROFILE_ALIASES.items():
+        if raw in aliases:
+            return canonical_name
 
     return DEFAULT_TIP_CONTACT_PROFILE
 
@@ -451,37 +527,9 @@ def canonical_tip_material_profile(profile_name) -> str:
     if not raw:
         return DEFAULT_TIP_MATERIAL_PROFILE
 
-    if raw in {"default", "benchmark", "balanced", "ideal"}:
-        return TIP_MATERIAL_PROFILE_BALANCED
-
-    if raw in {
-        "passive",
-        "passive_structural",
-        "passive-structural",
-        "p1",
-    }:
-        return TIP_MATERIAL_PROFILE_PASSIVE_STRUCTURAL
-
-    if raw in {
-        "force",
-        "force_tracking",
-        "force-tracking",
-        "precision",
-        "n1",
-    }:
-        return TIP_MATERIAL_PROFILE_FORCE_TRACKING
-
-    if raw in {
-        "soft",
-        "soft_biomimetic",
-        "soft-biomimetic",
-        "gel",
-        "a2",
-    }:
-        return TIP_MATERIAL_PROFILE_SOFT_BIOMIMETIC
-
-    if raw in {"human", "human_touch", "human-touch", "interactive"}:
-        return TIP_MATERIAL_PROFILE_HUMAN_TOUCH
+    for canonical_name, aliases in _TIP_MATERIAL_PROFILE_ALIASES.items():
+        if raw in aliases:
+            return canonical_name
 
     return DEFAULT_TIP_MATERIAL_PROFILE
 
@@ -651,6 +699,32 @@ def canonical_sensor_model_name(model_name: str) -> str:
     return str(stem)
 
 
+def default_sensor_config_entry(
+    model_name: str | None = None,
+    *,
+    channel: int | None = None,
+    include_processor: bool = False,
+) -> dict[str, object]:
+    """Return a normalized base sensor config entry using canonical defaults."""
+
+    model_token = canonical_sensor_model_name(str(model_name or DEFAULT_SENSOR_MODEL))
+    if not model_token:
+        model_token = DEFAULT_SENSOR_MODEL
+
+    try:
+        channel_idx = int(DEFAULT_SENSOR_CHANNEL if channel is None else channel)
+    except (TypeError, ValueError):
+        channel_idx = int(DEFAULT_SENSOR_CHANNEL)
+
+    entry: dict[str, object] = {
+        "model": str(model_token),
+        "channel": max(0, channel_idx),
+    }
+    if include_processor:
+        entry["processor"] = default_processor_for_model(str(model_token))
+    return entry
+
+
 def default_processor_for_model(model_name: str) -> str:
     """Resolve the default processor name for a sensor model string."""
 
@@ -669,18 +743,8 @@ def canonical_tip_body_type(body_type) -> str:
     if not raw:
         return DEFAULT_TIP_BODY_TYPE
 
-    if raw in {"flex", "flexcomp", "flex_comp", "deformable", "true_soft"}:
-        return TIP_BODY_TYPE_FLEXCOMP
-
-    if raw in {
-        "basic",
-        "basic_soft",
-        "basic-soft",
-        "soft_basic",
-        "primitive",
-        "geom",
-        "geoms",
-    }:
-        return TIP_BODY_TYPE_BASIC_SOFT
+    for canonical_name, aliases in _TIP_BODY_ALIASES.items():
+        if raw in aliases:
+            return canonical_name
 
     return DEFAULT_TIP_BODY_TYPE
