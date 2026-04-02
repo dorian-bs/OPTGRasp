@@ -1,6 +1,5 @@
 import logging
 from pathlib import Path
-import re
 
 import dearpygui.dearpygui as dpg
 import numpy as np
@@ -18,6 +17,20 @@ from robot_grasp.robotics.sensing.utils import (
 from robot_grasp.robotics.sensing.presets import auto_sensor_overrides_for_xml
 from robot_grasp.robotics.sensing import defaults as sensor_defaults
 import robot_grasp.ui.runtime.shared.defaults as ui_defaults
+from robot_grasp.ui.dashboard.helpers.bounds import (
+    compute_position_target_bounds_from_specs,
+)
+from robot_grasp.ui.dashboard.helpers.mapping import (
+    sensor_row_label as build_sensor_row_label,
+    sensor_sync_group_map as build_sensor_sync_group_map,
+    sensor_sync_group_signature as build_sensor_sync_group_signature,
+    sensor_sync_representatives as build_sensor_sync_representatives,
+    synced_sensor_peers_for_source as build_synced_sensor_peers_for_source,
+)
+from robot_grasp.ui.dashboard.helpers.normalization import (
+    canonical_choice,
+    clamp_float as clamp_float_value,
+)
 
 
 class UIControlsMixin:
@@ -46,11 +59,7 @@ class UIControlsMixin:
 
     @staticmethod
     def _clamp_float(value, lo, hi, fallback):
-        try:
-            parsed = float(value)
-        except (TypeError, ValueError):
-            parsed = float(fallback)
-        return float(np.clip(parsed, float(lo), float(hi)))
+        return clamp_float_value(value, float(lo), float(hi), float(fallback))
 
     def _scenario_runtime_tuning_for(self, scenario_id):
         scenario_key = str(scenario_id or ui_defaults.DEFAULT_SCENARIO_ID).strip() or ui_defaults.DEFAULT_SCENARIO_ID
@@ -124,12 +133,15 @@ class UIControlsMixin:
             )
 
         if field == "force_command_mode":
-            selected = str(app_data)
-            return selected if selected in ui_defaults.FORCE_COMMAND_MODES else ui_defaults.DEFAULT_FORCE_COMMAND_MODE
+            return canonical_choice(app_data, ui_defaults.FORCE_COMMAND_MODES, ui_defaults.DEFAULT_FORCE_COMMAND_MODE)
 
         if field == "sensor_sign_mode":
-            selected = str(app_data).strip().lower()
-            return selected if selected in ui_defaults.SENSOR_SIGN_MODES else ui_defaults.DEFAULT_SENSOR_SIGN_MODE_FALLBACK
+            return canonical_choice(
+                app_data,
+                ui_defaults.SENSOR_SIGN_MODES,
+                ui_defaults.DEFAULT_SENSOR_SIGN_MODE_FALLBACK,
+                lowercase=True,
+            )
 
         if field == "position_target":
             lo, hi = self._position_target_bounds
@@ -144,8 +156,12 @@ class UIControlsMixin:
             )
 
         if field == "sensor_noise_type":
-            selected = str(app_data or "").strip().lower()
-            return selected if selected in ui_defaults.SENSOR_NOISE_TYPES else ui_defaults.DEFAULT_SENSOR_NOISE_TYPE
+            return canonical_choice(
+                app_data,
+                ui_defaults.SENSOR_NOISE_TYPES,
+                ui_defaults.DEFAULT_SENSOR_NOISE_TYPE,
+                lowercase=True,
+            )
 
         if field == "sensor_noise_scale":
             return self._clamp_float(
@@ -285,7 +301,7 @@ class UIControlsMixin:
         elif field in {"sensor_noise_type", "sensor_noise_scale", "object_noise_scale", "grasped_object_material_preset"} or field.startswith("sensor_noise_"):
             if field.startswith("sensor_noise_") and field not in {"sensor_noise_type", "sensor_noise_scale"}:
                 with self.state.lock:
-                    noise_type, noise_scale = self.state._primary_sensor_noise_component()
+                    noise_type, noise_scale = self._primary_sensor_noise_component()
                     self.state.sensor_noise_type = str(noise_type)
                     self.state.sensor_noise_scale = float(noise_scale)
             self.state.save_sensor_preferences()
@@ -359,11 +375,42 @@ class UIControlsMixin:
             master_enabled = bool(getattr(self.state, "sensor_noise_master_enabled", getattr(ui_defaults, "DEFAULT_SENSOR_NOISE_MASTER_ENABLED", False)))
         self._set_ui_value_if_exists("ui_noise_all_enabled", master_enabled)
 
+    def _primary_sensor_noise_component(self):
+        """Resolve the legacy single-noise summary from component state.
+
+        SharedState provides `_primary_sensor_noise_component`, but unit tests
+        may use lightweight state doubles without that helper.
+        """
+        resolver = getattr(self.state, "_primary_sensor_noise_component", None)
+        if callable(resolver):
+            try:
+                noise_type, noise_scale = resolver()
+                return str(noise_type), float(noise_scale)
+            except Exception:
+                logger.debug("primary_sensor_noise_component_failed")
+
+        selected_type = str(getattr(ui_defaults, "DEFAULT_SENSOR_NOISE_TYPE", "white"))
+        selected_scale = float(getattr(ui_defaults, "DEFAULT_SENSOR_NOISE_SCALE", 0.0))
+        best_scale = -1.0
+        for key in ui_defaults.SENSOR_NOISE_COMPONENT_KEYS:
+            enabled = bool(getattr(self.state, f"sensor_noise_{key}_enabled", False))
+            try:
+                scale = float(getattr(self.state, f"sensor_noise_{key}_scale", 0.0))
+            except (TypeError, ValueError):
+                scale = 0.0
+            if enabled and scale >= best_scale:
+                best_scale = scale
+                selected_type = str(key)
+                selected_scale = float(scale)
+        if best_scale < 0.0:
+            selected_scale = 0.0
+        return selected_type, selected_scale
+
     def _set_all_sensor_noise_components_enabled(self, sender=None, app_data=None, user_data=None):
         enabled = bool(app_data)
         with self.state.lock:
             self.state.sensor_noise_master_enabled = bool(enabled)
-            noise_type, noise_scale = self.state._primary_sensor_noise_component()
+            noise_type, noise_scale = self._primary_sensor_noise_component()
             self.state.sensor_noise_type = str(noise_type)
             self.state.sensor_noise_scale = float(noise_scale)
         self._set_ui_value_if_exists("ui_noise_all_enabled", enabled)
@@ -409,19 +456,12 @@ class UIControlsMixin:
 
     def _sync_position_target_bounds(self):
         specs = self._xml_control_specs()
-        finger_specs = [s for s in specs if self._is_finger_spec(s)]
-        if not finger_specs:
-            self._position_target_bounds = (-1.0, 1.0)
-            return
-
-        max_abs = 0.0
-        for spec in finger_specs:
-            lo = float(spec.get("min_value", -1.0))
-            hi = float(spec.get("max_value", 1.0))
-            max_abs = max(max_abs, abs(lo), abs(hi))
-
-        max_abs = float(max(0.2, max_abs))
-        self._position_target_bounds = (-max_abs, max_abs)
+        self._position_target_bounds = compute_position_target_bounds_from_specs(
+            specs,
+            is_finger_spec=self._is_finger_spec,
+            min_abs_bound=0.2,
+            fallback_bounds=(-1.0, 1.0),
+        )
 
     def _sync_position_target_slider_bounds(self):
         lo, hi = self._position_target_bounds
@@ -581,70 +621,51 @@ class UIControlsMixin:
 
     @classmethod
     def _sensor_sync_group_signature(cls, sensor_name):
-        tokens = [
-            tok
-            for tok in re.split(r"[^a-z0-9]+", str(sensor_name or "").lower())
-            if tok
-        ]
-        if not tokens:
-            return "generic:default"
-
-        modality = "generic"
-        token_set = set(tokens)
-        for candidate_modality, candidate_tokens in cls._SENSOR_MODALITY_TOKEN_MAP:
-            if any(tok in token_set for tok in candidate_tokens):
-                modality = candidate_modality
-                break
-
-        descriptors = [tok for tok in cls._SENSOR_GROUP_DESCRIPTOR_TOKENS if tok in token_set]
-        if not descriptors:
-            filtered = []
-            for tok in tokens:
-                if tok in cls._SENSOR_SIDE_TOKENS:
-                    continue
-                if tok.isdigit():
-                    continue
-                filtered.append(tok)
-            descriptors = filtered[:2] if filtered else ["default"]
-
-        return f"{modality}:{'_'.join(descriptors)}"
+        return build_sensor_sync_group_signature(
+            str(sensor_name),
+            modality_token_map=cls._SENSOR_MODALITY_TOKEN_MAP,
+            descriptor_tokens=cls._SENSOR_GROUP_DESCRIPTOR_TOKENS,
+            side_tokens=cls._SENSOR_SIDE_TOKENS,
+        )
 
     @classmethod
     def _sensor_sync_group_map(cls, sensor_names):
-        groups = {}
-        for sensor_name in list(sensor_names or []):
-            key = cls._sensor_sync_group_signature(sensor_name)
-            groups.setdefault(key, []).append(str(sensor_name))
-        return groups
+        return build_sensor_sync_group_map(
+            list(sensor_names or []),
+            modality_token_map=cls._SENSOR_MODALITY_TOKEN_MAP,
+            descriptor_tokens=cls._SENSOR_GROUP_DESCRIPTOR_TOKENS,
+            side_tokens=cls._SENSOR_SIDE_TOKENS,
+        )
 
     @classmethod
     def _sensor_sync_representatives(cls, sensor_names):
-        groups = cls._sensor_sync_group_map(sensor_names)
-        return [members[0] for members in groups.values() if members]
+        return build_sensor_sync_representatives(
+            list(sensor_names or []),
+            modality_token_map=cls._SENSOR_MODALITY_TOKEN_MAP,
+            descriptor_tokens=cls._SENSOR_GROUP_DESCRIPTOR_TOKENS,
+            side_tokens=cls._SENSOR_SIDE_TOKENS,
+        )
 
     @classmethod
     def _synced_sensor_peers_for_source(cls, src_sensor, candidate_names):
-        src = str(src_sensor or "").strip()
-        if not src:
-            return []
-        groups = cls._sensor_sync_group_map(candidate_names)
-        src_key = cls._sensor_sync_group_signature(src)
-        peers = list(groups.get(src_key, []))
-        if src not in peers:
-            peers.append(src)
-        # Keep deterministic ordering for stable persistence and tests.
-        return sorted(set(peers))
+        return build_synced_sensor_peers_for_source(
+            str(src_sensor),
+            list(candidate_names or []),
+            modality_token_map=cls._SENSOR_MODALITY_TOKEN_MAP,
+            descriptor_tokens=cls._SENSOR_GROUP_DESCRIPTOR_TOKENS,
+            side_tokens=cls._SENSOR_SIDE_TOKENS,
+        )
 
     @classmethod
     def _sensor_row_label(cls, sensor_name, *, sync_all, group_map):
-        label = str(sensor_name or "")
-        if not sync_all:
-            return label
-        key = cls._sensor_sync_group_signature(sensor_name)
-        members = list(group_map.get(key, []))
-        if len(members) <= 1:
-            return label
-        return f"{label} ({len(members)} synced)"
+        return build_sensor_row_label(
+            str(sensor_name),
+            sync_all=bool(sync_all),
+            group_map=group_map,
+            modality_token_map=cls._SENSOR_MODALITY_TOKEN_MAP,
+            descriptor_tokens=cls._SENSOR_GROUP_DESCRIPTOR_TOKENS,
+            side_tokens=cls._SENSOR_SIDE_TOKENS,
+        )
 
     @staticmethod
     def _sensor_model_family(model_name):

@@ -22,6 +22,11 @@ from robot_grasp.config.scenarios import (
 from robot_grasp.config.paths import CONTROLLER_CONFIG_DIR
 from robot_grasp.robotics.sensing import defaults as sensor_defaults
 import robot_grasp.ui.runtime.shared.defaults as ui_defaults
+from robot_grasp.ui.dashboard.helpers.normalization import (
+    clamp_float,
+    clamp_int,
+    normalize_range_pair,
+)
 
 
 class UIOptimizationMixin:
@@ -356,21 +361,15 @@ class UIOptimizationMixin:
 
         if field in range_pair_specs:
             spec = dict(range_pair_specs[field])
-            try:
-                vals = list(app_data or [])
-            except Exception:
-                vals = []
-            if len(vals) < 2:
-                lo_v = getattr(self, spec["min_field"], spec["hard_lo"])
-                hi_v = getattr(self, spec["max_field"], spec["hard_hi"])
-            else:
-                lo_v = vals[0]
-                hi_v = vals[1]
-
             if bool(spec.get("as_int", False)):
-                lo_i = int(np.clip(int(lo_v), int(spec["hard_lo"]), int(spec["hard_hi"])))
-                hi_i = int(np.clip(int(hi_v), int(spec["hard_lo"]), int(spec["hard_hi"])))
-                lo_i, hi_i = sorted((lo_i, hi_i))
+                lo_i, hi_i = normalize_range_pair(
+                    app_data,
+                    hard_lo=float(spec["hard_lo"]),
+                    hard_hi=float(spec["hard_hi"]),
+                    fallback_lo=float(getattr(self, spec["min_field"], spec["hard_lo"])),
+                    fallback_hi=float(getattr(self, spec["max_field"], spec["hard_hi"])),
+                    as_int=True,
+                )
                 setattr(self, spec["min_field"], lo_i)
                 setattr(self, spec["max_field"], hi_i)
                 if sync_ui and dpg.does_item_exist(spec["min_tag"]):
@@ -380,9 +379,14 @@ class UIOptimizationMixin:
                 if sync_ui and dpg.does_item_exist(spec["range_tag"]):
                     dpg.set_value(spec["range_tag"], [int(lo_i), int(hi_i)])
             else:
-                lo_f = float(np.clip(float(lo_v), float(spec["hard_lo"]), float(spec["hard_hi"])))
-                hi_f = float(np.clip(float(hi_v), float(spec["hard_lo"]), float(spec["hard_hi"])))
-                lo_f, hi_f = sorted((lo_f, hi_f))
+                lo_f, hi_f = normalize_range_pair(
+                    app_data,
+                    hard_lo=float(spec["hard_lo"]),
+                    hard_hi=float(spec["hard_hi"]),
+                    fallback_lo=float(getattr(self, spec["min_field"], spec["hard_lo"])),
+                    fallback_hi=float(getattr(self, spec["max_field"], spec["hard_hi"])),
+                    as_int=False,
+                )
                 setattr(self, spec["min_field"], lo_f)
                 setattr(self, spec["max_field"], hi_f)
                 if sync_ui and dpg.does_item_exist(spec["min_tag"]):
@@ -468,30 +472,34 @@ class UIOptimizationMixin:
             "optimization_mpc_horizon_min",
             "optimization_mpc_horizon_max",
         }:
-            try:
-                value = int(app_data)
-            except (TypeError, ValueError):
-                value = int(getattr(self, field, 0))
+            value = int(getattr(self, field, 0))
 
             if field == "optimization_pop_size":
-                value = int(np.clip(value, ui_defaults.OPTIMIZATION_POPULATION_SIZE_MIN, ui_defaults.OPTIMIZATION_POPULATION_SIZE_MAX))
+                value = clamp_int(app_data, ui_defaults.OPTIMIZATION_POPULATION_SIZE_MIN, ui_defaults.OPTIMIZATION_POPULATION_SIZE_MAX, value)
             elif field == "optimization_generations":
-                value = int(np.clip(value, ui_defaults.OPTIMIZATION_GENERATIONS_MIN, ui_defaults.OPTIMIZATION_GENERATIONS_MAX))
+                value = clamp_int(app_data, ui_defaults.OPTIMIZATION_GENERATIONS_MIN, ui_defaults.OPTIMIZATION_GENERATIONS_MAX, value)
             elif field == "optimization_mpc_horizon_min":
-                value = int(np.clip(
-                    value,
+                value = clamp_int(
+                    app_data,
                     int(getattr(ui_defaults, "OPTIMIZATION_MPC_HORIZON_SEARCH_MIN", 1)),
                     int(getattr(ui_defaults, "OPTIMIZATION_MPC_HORIZON_SEARCH_MAX", 2000)),
-                ))
+                    value,
+                )
             elif field == "optimization_mpc_horizon_max":
-                value = int(np.clip(
-                    value,
+                value = clamp_int(
+                    app_data,
                     int(getattr(ui_defaults, "OPTIMIZATION_MPC_HORIZON_SEARCH_MIN", 1)),
                     int(getattr(ui_defaults, "OPTIMIZATION_MPC_HORIZON_SEARCH_MAX", 2000)),
-                ))
+                    value,
+                )
             else:
                 pop_size = int(getattr(self, "optimization_pop_size", ui_defaults.DEFAULT_OPTIMIZATION_POPULATION_SIZE))
-                value = int(np.clip(value, ui_defaults.OPTIMIZATION_ELITE_COUNT_MIN, max(ui_defaults.OPTIMIZATION_ELITE_COUNT_MIN, pop_size)))
+                value = clamp_int(
+                    app_data,
+                    ui_defaults.OPTIMIZATION_ELITE_COUNT_MIN,
+                    max(ui_defaults.OPTIMIZATION_ELITE_COUNT_MIN, pop_size),
+                    value,
+                )
 
             setattr(self, field, value)
             if field == "optimization_pop_size" and bool(getattr(self, "optimization_evolution_use_moving_average", False)):
@@ -504,10 +512,7 @@ class UIOptimizationMixin:
             self._save_optimization_preferences()
             return
 
-        try:
-            value = float(app_data)
-        except (TypeError, ValueError):
-            value = float(getattr(self, field, 0.0))
+        value = float(getattr(self, field, 0.0))
 
         bounds = {
             "optimization_eval_duration_s": (ui_defaults.OPTIMIZATION_EVAL_DURATION_MIN_S, ui_defaults.OPTIMIZATION_EVAL_DURATION_MAX_S),
@@ -667,7 +672,7 @@ class UIOptimizationMixin:
             ),
         }
         lo, hi = bounds.get(field, (-1e12, 1e12))
-        value = float(np.clip(value, lo, hi))
+        value = clamp_float(app_data, float(lo), float(hi), float(value))
         setattr(self, field, value)
         if field == "optimization_runtime_speed_scale":
             with self.state.lock:

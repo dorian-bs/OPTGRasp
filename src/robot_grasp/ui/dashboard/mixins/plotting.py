@@ -1,6 +1,16 @@
+import logging
+
 import numpy as np
 import dearpygui.dearpygui as dpg
 import robot_grasp.ui.runtime.shared.defaults as ui_defaults
+from robot_grasp.ui.dashboard.helpers.mapping import (
+    categorical_label,
+    numeric_label,
+)
+from robot_grasp.ui.dashboard.helpers.normalization import normalize_plot_slot_assignments
+
+
+logger = logging.getLogger(__name__)
 
 
 class UIPlottingMixin:
@@ -58,26 +68,12 @@ class UIPlottingMixin:
         with self.state.lock:
             raw = dict(getattr(self.state, "plot_slot_assignments", {}) or {})
 
-        merged = dict(ui_defaults.DEFAULT_PLOT_SLOT_ASSIGNMENTS)
-        for slot_key in ui_defaults.PLOT_SLOT_KEYS:
-            value = raw.get(slot_key, merged.get(slot_key))
-            if isinstance(value, str) and value in self._plot_selection_items():
-                merged[slot_key] = str(value)
-
-        # Keep slot assignment unique so one plot cannot be moved into two slots.
-        used = set()
-        for slot_key in ui_defaults.PLOT_SLOT_KEYS:
-            picked = merged.get(slot_key)
-            if picked not in used:
-                used.add(picked)
-                continue
-            for candidate in self._plot_selection_items():
-                if candidate not in used:
-                    merged[slot_key] = candidate
-                    used.add(candidate)
-                    break
-
-        return merged
+        return normalize_plot_slot_assignments(
+            raw,
+            default_assignments=ui_defaults.DEFAULT_PLOT_SLOT_ASSIGNMENTS,
+            slot_keys=ui_defaults.PLOT_SLOT_KEYS,
+            valid_plot_keys=self._plot_selection_items(),
+        )
 
     def _sync_plot_slot_selectors(self):
         assignments = self._normalized_plot_slot_assignments()
@@ -139,6 +135,7 @@ class UIPlottingMixin:
             try:
                 current_parent = dpg.get_item_parent(plot_tag)
             except Exception:
+                logger.debug("plot_get_item_parent_failed", extra={"plot_tag": str(plot_tag), "slot": str(slot_key)})
                 current_parent = None
             if current_parent != parent_tag:
                 dpg.move_item(plot_tag, parent=parent_tag)
@@ -720,76 +717,6 @@ class UIPlottingMixin:
             else:
                 categorical_hist["controller_input_filter_method"] = filtered
 
-        def _short_token(token):
-            raw = str(token or "").strip()
-            if not raw:
-                return "?"
-            aliases = {
-                "young": "E",
-                "damping": "dmp",
-                "poisson": "nu",
-                "family": "fam",
-                "sensor_group": "sg",
-                "scenario_id": "sc",
-                "controller_type": "ct",
-                "controller_sampling_rate_hz": "fs",
-                "controller_input_filter_method": "filt",
-                "controller_input_filter_alpha": "alpha",
-                "controller_input_filter_beta": "beta",
-                "controller_input_filter_gamma": "gamma",
-                "pid_kp": "kp",
-                "pid_ki": "ki",
-                "pid_kd": "kd",
-                "mpc_q": "Q",
-                "mpc_r": "R",
-                "mpc_lf": "Lf",
-                "mpc_ld": "Ld",
-                "mpc_horizon": "N",
-                "tip_material_profile": "mat",
-                "object_material_preset": "omat",
-                "object_material_prese": "omat",
-                "object_young": "oE",
-                "object_damping": "odmp",
-                "object_poisson": "onu",
-            }
-            if raw in aliases:
-                return aliases[raw]
-
-            out = raw
-            for src, dst in (
-                ("optimization_", ""),
-                ("controller_", "c_"),
-                ("material_", "m_"),
-                ("sensor_", "s_"),
-                ("scenario_", "sc_"),
-            ):
-                out = out.replace(src, dst)
-
-            if len(out) > 14:
-                out = out[:14]
-            return out
-
-        def _short_category(token):
-            raw = str(token or "").strip()
-            if not raw:
-                return "?"
-            aliases = {
-                "manual_hold": "hold",
-                "grip_pulses": "pulse",
-                "ideal": "id",
-            }
-            if raw in aliases:
-                return aliases[raw]
-            if len(raw) <= 10:
-                return raw
-            return raw[:10]
-
-        def _numeric_label(key):
-            return f"{_short_token(key)}~"
-
-        def _categorical_label(param, category):
-            return f"{_short_token(param)}={_short_category(category)}"
-
         numeric_order = [
             "young",
             "damping",
@@ -867,7 +794,7 @@ class UIPlottingMixin:
 
         for key in sorted(expected_numeric_keys, key=_numeric_sort_key):
             tag = self.dynamic_opt_numeric_tags.get(key)
-            label = _numeric_label(key)
+            label = numeric_label(str(key))
             if (tag is None) or (not dpg.does_item_exist(tag)):
                 tag = f"s_opt_evo_num_{self._safe_tag(key)}"
                 if not dpg.does_item_exist(tag):
@@ -894,7 +821,7 @@ class UIPlottingMixin:
         for param, category in sorted(expected_cat_pairs, key=lambda item: _category_sort_key(item[0], item[1])):
             pair = (str(param), str(category))
             tag = self.dynamic_opt_categorical_tags.get(pair)
-            label = _categorical_label(param, category)
+            label = categorical_label(str(param), str(category))
             if (tag is None) or (not dpg.does_item_exist(tag)):
                 tag = f"s_opt_evo_cat_{self._safe_tag(param)}_{self._safe_tag(category)}"
                 if not dpg.does_item_exist(tag):

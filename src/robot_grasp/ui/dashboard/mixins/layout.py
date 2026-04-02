@@ -1,9 +1,15 @@
+import logging
+
 import dearpygui.dearpygui as dpg
 import numpy as np
 
 from robot_grasp.config.scenarios import list_scenario_labels, scenario_id_to_label, scenario_label_to_id
 from robot_grasp.robotics.sensing import defaults as sensor_defaults
 import robot_grasp.ui.runtime.shared.defaults as ui_defaults
+from robot_grasp.ui.dashboard.helpers.layout_geometry import compute_responsive_layout_metrics
+
+
+logger = logging.getLogger(__name__)
 
 
 class UILayoutMixin:
@@ -64,6 +70,7 @@ class UILayoutMixin:
                     if val > 0:
                         return val
                 except Exception:
+                    logger.debug("viewport_height_query_failed", extra={"fn_name": str(fn_name)})
                     continue
         return 900
 
@@ -79,6 +86,7 @@ class UILayoutMixin:
                     if val > 0:
                         return val
                 except Exception:
+                    logger.debug("viewport_width_query_failed", extra={"fn_name": str(fn_name)})
                     continue
         return 1600
 
@@ -98,7 +106,7 @@ class UILayoutMixin:
                 if rect_w > 64:
                     left_inner_w = int(rect_w)
             except Exception:
-                pass
+                logger.debug("left_panel_rect_size_failed", extra={"tag": str(self.left_panel_tag)})
 
         camera_panel_w = left_inner_w
         if dpg.does_item_exist(self.camera_panel_tag):
@@ -107,15 +115,7 @@ class UILayoutMixin:
                 if rect_w > 64:
                     camera_panel_w = int(rect_w)
             except Exception:
-                pass
-
-        image_cap = self.camera_image_size_regular
-        image_available_w = max(240, camera_panel_w - (2 * camera_pad))
-        image_s = int(np.clip(image_available_w, 240, max(image_cap, image_available_w)))
-        panel_target_h = image_s + 88
-        panel_h = int(np.clip(panel_target_h, 320, max(340, int(vh * 0.62))))
-        helper_wrap = max(220, image_s)
-        button_w = max(120, int((camera_panel_w - (2 * camera_pad) - button_gap) / 2))
+                logger.debug("camera_panel_rect_size_failed", extra={"tag": str(self.camera_panel_tag)})
 
         # Size plots from the actual graph panel when available so titles/axes fit
         # without manual padding hacks or persistent edge gaps.
@@ -129,29 +129,38 @@ class UILayoutMixin:
                 if rect_h > 64:
                     right_h = int(rect_h)
             except Exception:
-                pass
+                logger.debug("right_panel_rect_size_failed", extra={"tag": str(self.right_panel_tag)})
 
-        plot_w = max(280, int(right_w / 2))
-        plot_h = max(220, int(right_h / 2))
+        metrics = compute_responsive_layout_metrics(
+            viewport_width=vw,
+            viewport_height=vh,
+            left_inner_width=left_inner_w,
+            camera_panel_width=camera_panel_w,
+            right_panel_width=right_w,
+            right_panel_height=right_h,
+            image_cap=int(self.camera_image_size_regular),
+            camera_pad=int(camera_pad),
+            button_gap=int(button_gap),
+        )
 
-        sig = (vw, vh, left_w, left_inner_w, camera_panel_w, right_w, right_h, plot_w, plot_h, panel_h, image_s, button_w, camera_pad)
+        sig = (*metrics.signature, int(left_inner_w), int(camera_panel_w), int(right_w), int(right_h), int(camera_pad))
         if (not force) and (sig == self._responsive_layout_sig):
             return
 
         if dpg.does_item_exist(self.dashboard_window_tag):
-            dpg.configure_item(self.dashboard_window_tag, width=vw, height=vh)
+            dpg.configure_item(self.dashboard_window_tag, width=metrics.viewport_width, height=metrics.viewport_height)
         if dpg.does_item_exist(self.left_panel_tag):
-            dpg.configure_item(self.left_panel_tag, width=left_w)
+            dpg.configure_item(self.left_panel_tag, width=metrics.left_width)
         if dpg.does_item_exist(self.camera_panel_tag):
-            dpg.configure_item(self.camera_panel_tag, height=panel_h)
+            dpg.configure_item(self.camera_panel_tag, height=metrics.panel_height)
         if dpg.does_item_exist(self.camera_image_tag):
-            dpg.configure_item(self.camera_image_tag, width=image_s, height=image_s)
+            dpg.configure_item(self.camera_image_tag, width=metrics.image_size, height=metrics.image_size)
         if dpg.does_item_exist("ui_camera_help"):
-            dpg.configure_item("ui_camera_help", wrap=helper_wrap)
+            dpg.configure_item("ui_camera_help", wrap=metrics.helper_wrap)
         if dpg.does_item_exist("ui_btn_pause"):
-            dpg.configure_item("ui_btn_pause", width=button_w)
+            dpg.configure_item("ui_btn_pause", width=metrics.button_width)
         if dpg.does_item_exist("ui_btn_reset_env"):
-            dpg.configure_item("ui_btn_reset_env", width=button_w)
+            dpg.configure_item("ui_btn_reset_env", width=metrics.button_width)
 
         for plot_tag in (
             "plot_force_tracking",
@@ -163,7 +172,7 @@ class UILayoutMixin:
             "plot_optimization_evolution",
         ):
             if dpg.does_item_exist(plot_tag):
-                dpg.configure_item(plot_tag, width=plot_w, height=plot_h)
+                dpg.configure_item(plot_tag, width=metrics.plot_width, height=metrics.plot_height)
 
         self._responsive_layout_sig = sig
 

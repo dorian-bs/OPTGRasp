@@ -1,7 +1,22 @@
+import logging
+
 import dearpygui.dearpygui as dpg
 import numpy as np
 from robot_grasp.robotics.sensing import defaults as sensor_defaults
 import robot_grasp.ui.runtime.shared.defaults as ui_defaults
+from robot_grasp.ui.dashboard.helpers.normalization import clamp_float
+from robot_grasp.ui.dashboard.helpers.persistence_payloads import (
+    build_compact_setup_recipe_payload,
+    build_full_setup_recipe_payload,
+    normalize_noise_components_from_xml_piece,
+    normalize_plot_slot_assignments_from_piece,
+    normalize_scenario_tuning_from_piece,
+    normalize_sensor_overrides_for_recipe,
+    parse_setup_recipe_pieces,
+)
+
+
+logger = logging.getLogger(__name__)
 
 
 class UIPersistenceMixin:
@@ -37,115 +52,44 @@ class UIPersistenceMixin:
 
     def _build_setup_recipe_payload(self, *, compact_autosave=False):
         if compact_autosave:
-            with self.state.lock:
-                return {
-                    "schema_version": 2,
-                    "use_live_preferences": True,
-                    "pieces": {
-                        "xml_map": {
-                            "xml_file": str(getattr(self.state, "xml_file", "") or ""),
-                            "gravity_scale": float(getattr(self.state, "gravity_scale", ui_defaults.DEFAULT_GRAVITY_SCALE)),
-                        },
-                        "scenario": {
-                            "scenario_id": str(getattr(self.state, "scenario_id", ui_defaults.DEFAULT_SCENARIO_ID) or ui_defaults.DEFAULT_SCENARIO_ID),
-                        },
-                        "controller_profile": {
-                            "profile_name": str(getattr(self.state, "active_profile", "") or ""),
-                        },
-                    },
-                }
+            return build_compact_setup_recipe_payload(self.state, ui_defaults)
 
         sensor_prefs = self.state.sensor_preferences_payload()
         plot_prefs = self.state.plot_preferences_payload()
-        with self.state.lock:
-            return {
-                "schema_version": 1,
-                "pieces": {
-                    "xml_map": {
-                        "xml_file": str(getattr(self.state, "xml_file", "") or ""),
-                        "gravity_scale": float(getattr(self.state, "gravity_scale", ui_defaults.DEFAULT_GRAVITY_SCALE)),
-                        "sensor_noise_master_enabled": bool(sensor_prefs.get("sensor_noise_master_enabled", getattr(ui_defaults, "DEFAULT_SENSOR_NOISE_MASTER_ENABLED", False))),
-                        "sensor_noise_components": dict(sensor_prefs.get("sensor_noise_components", {}) or {}),
-                        "object_noise_scale": float(sensor_prefs.get("object_noise_scale", ui_defaults.DEFAULT_OBJECT_NOISE_SCALE)),
-                        "grasped_object_material_preset": str(sensor_prefs.get("grasped_object_material_preset", getattr(ui_defaults, "DEFAULT_OBJECT_MATERIAL_PRESET", "balanced"))),
-                    },
-                    "scenario": {
-                        "scenario_id": str(getattr(self.state, "scenario_id", ui_defaults.DEFAULT_SCENARIO_ID) or ui_defaults.DEFAULT_SCENARIO_ID),
-                        "scenario_end_time_s": float(sensor_prefs.get("scenario_end_time_s", getattr(ui_defaults, "DEFAULT_SCENARIO_END_TIME_S", 8.0))),
-                        "scenario_max_force_n": float(sensor_prefs.get("scenario_max_force_n", getattr(ui_defaults, "DEFAULT_SCENARIO_MAX_FORCE_N", 1.0))),
-                        "scenario_runtime_tuning": dict(sensor_prefs.get("scenario_runtime_tuning", {}) or {}),
-                    },
-                    "controller_profile": {
-                        "profile_name": str(getattr(self.state, "active_profile", "") or ""),
-                    },
-                    "control": {
-                        "control_mode": str(getattr(self.state, "control_mode", ui_defaults.DEFAULT_CONTROL_MODE) or ui_defaults.DEFAULT_CONTROL_MODE),
-                        "force_command_mode": str(getattr(self.state, "force_command_mode", ui_defaults.DEFAULT_FORCE_COMMAND_MODE) or ui_defaults.DEFAULT_FORCE_COMMAND_MODE),
-                        "sensor_sign_mode": str(getattr(self.state, "sensor_sign_mode", ui_defaults.DEFAULT_SENSOR_SIGN_MODE_FALLBACK) or ui_defaults.DEFAULT_SENSOR_SIGN_MODE_FALLBACK),
-                        "controller_sampling_rate_hz": float(getattr(self.state, "controller_sampling_rate_hz", ui_defaults.DEFAULT_CONTROLLER_SAMPLING_RATE_HZ)),
-                    },
-                    "sensor_models": {
-                        "overrides": dict(sensor_prefs.get("sensor_model_overrides", {}) or {}),
-                        "saturation_limits_enabled": bool(getattr(self.state, "sensor_saturation_limits_enabled", ui_defaults.DEFAULT_SENSOR_SATURATION_LIMITS_ENABLED)),
-                        "sync_all_tips": bool(sensor_prefs.get("sensor_sync_all_tips", ui_defaults.DEFAULT_SENSOR_SYNC_ALL_TIPS)),
-                        "controller_input_filter_enabled": bool(getattr(self.state, "controller_input_filter_enabled", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ENABLED)),
-                        "controller_input_filter_method": str(
-                            ui_defaults.canonical_input_filter_method(
-                                getattr(self.state, "controller_input_filter_method", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_METHOD)
-                            )
-                        ),
-                        "controller_input_filter_alpha": float(getattr(self.state, "controller_input_filter_alpha", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ALPHA)),
-                        "controller_input_filter_beta": float(getattr(self.state, "controller_input_filter_beta", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_BETA)),
-                        "controller_input_filter_gamma": float(getattr(self.state, "controller_input_filter_gamma", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_GAMMA)),
-                    },
-                    "camera_defaults": {
-                        "azimuth": float(getattr(self.state, "camera_azimuth", ui_defaults.DEFAULT_RECIPE_CAMERA_AZIMUTH)),
-                        "elevation": float(getattr(self.state, "camera_elevation", ui_defaults.DEFAULT_RECIPE_CAMERA_ELEVATION)),
-                        "distance": float(getattr(self.state, "camera_distance", ui_defaults.DEFAULT_RECIPE_CAMERA_DISTANCE)),
-                        "lookat": [
-                            float(getattr(self.state, "camera_lookat_x", ui_defaults.DEFAULT_RECIPE_CAMERA_LOOKAT_X)),
-                            float(getattr(self.state, "camera_lookat_y", ui_defaults.DEFAULT_RECIPE_CAMERA_LOOKAT_Y)),
-                            float(getattr(self.state, "camera_lookat_z", ui_defaults.DEFAULT_RECIPE_CAMERA_LOOKAT_Z)),
-                        ],
-                    },
-                    "plot_defaults": {
-                        "plot_time_window": float(getattr(self.state, "plot_time_window", ui_defaults.DEFAULT_PLOT_TIME_WINDOW)),
-                        "plot_full_history": bool(getattr(self.state, "plot_full_history", ui_defaults.DEFAULT_PLOT_FULL_HISTORY)),
-                        "plot_show_legends": bool(getattr(self.state, "plot_show_legends", ui_defaults.DEFAULT_PLOT_SHOW_LEGENDS)),
-                        "plot_auto_pad_ratio": float(getattr(self.state, "plot_auto_pad_ratio", ui_defaults.DEFAULT_PLOT_AUTO_PAD_RATIO)),
-                        "show_force_plot": bool(getattr(self.state, "show_force_plot", ui_defaults.DEFAULT_SHOW_FORCE_PLOT)),
-                        "show_adc_plot": bool(getattr(self.state, "show_adc_plot", ui_defaults.DEFAULT_SHOW_ADC_PLOT)),
-                        "show_torque_plot": bool(getattr(self.state, "show_torque_plot", ui_defaults.DEFAULT_SHOW_TORQUE_PLOT)),
-                        "show_diag_plot": bool(getattr(self.state, "show_diag_plot", ui_defaults.DEFAULT_SHOW_DIAG_PLOT)),
-                        "show_force_location_plot": bool(getattr(self.state, "show_force_location_plot", ui_defaults.DEFAULT_SHOW_FORCE_LOCATION_PLOT)),
-                        "plot_curve_visibility": dict(plot_prefs.get("plot_curve_visibility", {}) or {}),
-                        "plot_slot_assignments": dict(plot_prefs.get("plot_slot_assignments", {}) or {}),
-                    },
-                },
-            }
+        return build_full_setup_recipe_payload(
+            self.state,
+            sensor_prefs=sensor_prefs,
+            plot_prefs=plot_prefs,
+            ui_defaults_module=ui_defaults,
+        )
 
     def _apply_setup_recipe(self, recipe_name):
         recipe = self.state.load_setup_recipe(recipe_name)
         if not isinstance(recipe, dict):
+            logger.warning(
+                "setup_recipe_invalid_payload",
+                extra={
+                    "recipe_name": str(recipe_name),
+                    "payload_type": type(recipe).__name__,
+                },
+            )
             return
 
         manual_snapshot = self._capture_manual_control_snapshot()
-        pieces = recipe.get("pieces", recipe)
-        if not isinstance(pieces, dict):
-            pieces = {}
+        pieces = parse_setup_recipe_pieces(recipe)
 
         if bool(recipe.get("use_live_preferences", False)):
             self.state.load_plot_preferences()
             self.state.load_sensor_preferences()
             self.state.load_optimization_preferences()
 
-        xml_piece = pieces.get("xml_map", {}) if isinstance(pieces.get("xml_map", {}), dict) else {}
-        scenario_piece = pieces.get("scenario", {}) if isinstance(pieces.get("scenario", {}), dict) else {}
-        profile_piece = pieces.get("controller_profile", {}) if isinstance(pieces.get("controller_profile", {}), dict) else {}
-        control_piece = pieces.get("control", {}) if isinstance(pieces.get("control", {}), dict) else {}
-        sensor_piece = pieces.get("sensor_models", {}) if isinstance(pieces.get("sensor_models", {}), dict) else {}
-        camera_piece = pieces.get("camera_defaults", {}) if isinstance(pieces.get("camera_defaults", {}), dict) else {}
-        plot_piece = pieces.get("plot_defaults", {}) if isinstance(pieces.get("plot_defaults", {}), dict) else {}
+        xml_piece = pieces.xml_map
+        scenario_piece = pieces.scenario
+        profile_piece = pieces.controller_profile
+        control_piece = pieces.control
+        sensor_piece = pieces.sensor_models
+        camera_piece = pieces.camera_defaults
+        plot_piece = pieces.plot_defaults
 
         selected_xml = str(xml_piece.get("xml_file", "") or "")
         if selected_xml in self.available_xmls:
@@ -154,49 +98,23 @@ class UIPersistenceMixin:
 
         gravity_scale = xml_piece.get("gravity_scale", None)
         if gravity_scale is not None:
-            try:
-                gravity_scale = float(gravity_scale)
-            except (TypeError, ValueError):
-                gravity_scale = ui_defaults.DEFAULT_GRAVITY_SCALE
-            gravity_scale = float(np.clip(gravity_scale, ui_defaults.GRAVITY_SCALE_MIN, ui_defaults.GRAVITY_SCALE_MAX))
+            gravity_scale = clamp_float(
+                gravity_scale,
+                ui_defaults.GRAVITY_SCALE_MIN,
+                ui_defaults.GRAVITY_SCALE_MAX,
+                ui_defaults.DEFAULT_GRAVITY_SCALE,
+            )
             with self.state.lock:
                 self.state.gravity_scale = gravity_scale
 
-        component_payload = xml_piece.get("sensor_noise_components", None)
-        component_state = {}
-        if isinstance(component_payload, dict):
-            for key in ui_defaults.SENSOR_NOISE_COMPONENT_KEYS:
-                piece = component_payload.get(key, {})
-                if not isinstance(piece, dict):
-                    piece = {}
-                enabled = bool(piece.get("enabled", ui_defaults.SENSOR_NOISE_COMPONENT_DEFAULT_ENABLED.get(key, False)))
-                try:
-                    scale = float(piece.get("scale", ui_defaults.SENSOR_NOISE_COMPONENT_DEFAULT_SCALE.get(key, 0.0)))
-                except (TypeError, ValueError):
-                    scale = float(ui_defaults.SENSOR_NOISE_COMPONENT_DEFAULT_SCALE.get(key, 0.0))
-                scale = float(np.clip(scale, ui_defaults.SENSOR_NOISE_SCALE_MIN, ui_defaults.SENSOR_NOISE_SCALE_MAX))
-                component_state[key] = {"enabled": enabled, "scale": scale}
-        else:
-            # Backward compatibility with single-noise recipes.
-            raw_sensor_noise_type = str(xml_piece.get("sensor_noise_type", ui_defaults.DEFAULT_SENSOR_NOISE_TYPE) or ui_defaults.DEFAULT_SENSOR_NOISE_TYPE).strip().lower()
-            raw_sensor_noise_scale = xml_piece.get("sensor_noise_scale", ui_defaults.DEFAULT_SENSOR_NOISE_SCALE)
-            try:
-                sensor_noise_scale = float(raw_sensor_noise_scale)
-            except (TypeError, ValueError):
-                sensor_noise_scale = float(ui_defaults.DEFAULT_SENSOR_NOISE_SCALE)
-            sensor_noise_scale = float(np.clip(sensor_noise_scale, ui_defaults.SENSOR_NOISE_SCALE_MIN, ui_defaults.SENSOR_NOISE_SCALE_MAX))
-            for key in ui_defaults.SENSOR_NOISE_COMPONENT_KEYS:
-                component_state[key] = {
-                    "enabled": bool(raw_sensor_noise_type == key and sensor_noise_scale > 0.0),
-                    "scale": float(sensor_noise_scale if raw_sensor_noise_type == key else ui_defaults.SENSOR_NOISE_COMPONENT_DEFAULT_SCALE.get(key, 0.0)),
-                }
+        component_state = normalize_noise_components_from_xml_piece(xml_piece, ui_defaults)
 
-        raw_object_noise_scale = xml_piece.get("object_noise_scale", ui_defaults.DEFAULT_OBJECT_NOISE_SCALE)
-        try:
-            object_noise_scale = float(raw_object_noise_scale)
-        except (TypeError, ValueError):
-            object_noise_scale = float(ui_defaults.DEFAULT_OBJECT_NOISE_SCALE)
-        object_noise_scale = float(np.clip(object_noise_scale, ui_defaults.OBJECT_NOISE_SCALE_MIN, ui_defaults.OBJECT_NOISE_SCALE_MAX))
+        object_noise_scale = clamp_float(
+            xml_piece.get("object_noise_scale", ui_defaults.DEFAULT_OBJECT_NOISE_SCALE),
+            ui_defaults.OBJECT_NOISE_SCALE_MIN,
+            ui_defaults.OBJECT_NOISE_SCALE_MAX,
+            ui_defaults.DEFAULT_OBJECT_NOISE_SCALE,
+        )
 
         with self.state.lock:
             raw_noise_master = xml_piece.get("sensor_noise_master_enabled", None)
@@ -226,60 +144,26 @@ class UIPersistenceMixin:
             with self.state.lock:
                 self.state.scenario_id = scenario_id
 
-        raw_scenario_tuning_map = scenario_piece.get("scenario_runtime_tuning", {})
-        parsed_scenario_tuning_map = {}
-        if isinstance(raw_scenario_tuning_map, dict):
-            for raw_key, raw_value in raw_scenario_tuning_map.items():
-                key = str(raw_key or "").strip()
-                if not key or not isinstance(raw_value, dict):
-                    continue
-                item = {}
-                if "end_time_s" in raw_value:
-                    try:
-                        parsed_end = float(raw_value.get("end_time_s", getattr(ui_defaults, "DEFAULT_SCENARIO_END_TIME_S", 8.0)))
-                    except (TypeError, ValueError):
-                        parsed_end = float(getattr(ui_defaults, "DEFAULT_SCENARIO_END_TIME_S", 8.0))
-                    item["end_time_s"] = float(np.clip(
-                        parsed_end,
-                        float(getattr(ui_defaults, "SCENARIO_END_TIME_MIN_S", 0.25)),
-                        float(getattr(ui_defaults, "SCENARIO_END_TIME_MAX_S", 60.0)),
-                    ))
-                if "max_force_n" in raw_value:
-                    try:
-                        parsed_force = float(raw_value.get("max_force_n", getattr(ui_defaults, "DEFAULT_SCENARIO_MAX_FORCE_N", 1.0)))
-                    except (TypeError, ValueError):
-                        parsed_force = float(getattr(ui_defaults, "DEFAULT_SCENARIO_MAX_FORCE_N", 1.0))
-                    item["max_force_n"] = float(np.clip(
-                        parsed_force,
-                        float(getattr(ui_defaults, "SCENARIO_MAX_FORCE_MIN_N", 0.05)),
-                        float(getattr(ui_defaults, "SCENARIO_MAX_FORCE_MAX_N", 25.0)),
-                    ))
-                parsed_scenario_tuning_map[key] = item
+        parsed_scenario_tuning_map = normalize_scenario_tuning_from_piece(scenario_piece, ui_defaults)
 
         raw_scenario_end_time = scenario_piece.get("scenario_end_time_s", None)
         raw_scenario_max_force = scenario_piece.get("scenario_max_force_n", None)
         with self.state.lock:
             self.state.scenario_runtime_tuning = dict(parsed_scenario_tuning_map)
             if raw_scenario_end_time is not None:
-                try:
-                    parsed_end = float(raw_scenario_end_time)
-                except (TypeError, ValueError):
-                    parsed_end = float(getattr(ui_defaults, "DEFAULT_SCENARIO_END_TIME_S", 8.0))
-                self.state.scenario_end_time_s = float(np.clip(
-                    parsed_end,
+                self.state.scenario_end_time_s = clamp_float(
+                    raw_scenario_end_time,
                     float(getattr(ui_defaults, "SCENARIO_END_TIME_MIN_S", 0.25)),
                     float(getattr(ui_defaults, "SCENARIO_END_TIME_MAX_S", 60.0)),
-                ))
+                    float(getattr(ui_defaults, "DEFAULT_SCENARIO_END_TIME_S", 8.0)),
+                )
             if raw_scenario_max_force is not None:
-                try:
-                    parsed_force = float(raw_scenario_max_force)
-                except (TypeError, ValueError):
-                    parsed_force = float(getattr(ui_defaults, "DEFAULT_SCENARIO_MAX_FORCE_N", 1.0))
-                self.state.scenario_max_force_n = float(np.clip(
-                    parsed_force,
+                self.state.scenario_max_force_n = clamp_float(
+                    raw_scenario_max_force,
                     float(getattr(ui_defaults, "SCENARIO_MAX_FORCE_MIN_N", 0.05)),
                     float(getattr(ui_defaults, "SCENARIO_MAX_FORCE_MAX_N", 25.0)),
-                ))
+                    float(getattr(ui_defaults, "DEFAULT_SCENARIO_MAX_FORCE_N", 1.0)),
+                )
 
             active_scenario_id = str(getattr(self.state, "scenario_id", ui_defaults.DEFAULT_SCENARIO_ID) or ui_defaults.DEFAULT_SCENARIO_ID)
             active_tuning = dict(self.state.scenario_runtime_tuning.get(active_scenario_id, {}) or {})
@@ -306,28 +190,8 @@ class UIPersistenceMixin:
                 self.state.sensor_sign_mode = sensor_sign_mode
             self.state.controller_sampling_rate_hz = sampling_rate
 
-        raw_sensor_overrides = sensor_piece.get("overrides", {}) if isinstance(sensor_piece, dict) else {}
-        parsed_sensor_overrides = {}
-        if isinstance(raw_sensor_overrides, dict):
-            for sensor_name, cfg in raw_sensor_overrides.items():
-                if not isinstance(sensor_name, str) or not isinstance(cfg, dict):
-                    continue
-                model_name = str(cfg.get("model", "") or "").strip()
-                if not model_name:
-                    continue
-                try:
-                    channel_idx = int(cfg.get("channel", 0))
-                except (TypeError, ValueError):
-                    channel_idx = 0
-                extra_cfg = {k: v for k, v in cfg.items() if k not in {"model", "channel"}}
-                raw_tip_body = extra_cfg.pop("tip_body", extra_cfg.pop("tip_body_type", None))
-                if raw_tip_body is not None:
-                    extra_cfg["tip_body"] = sensor_defaults.canonical_tip_body_type(raw_tip_body)
-                parsed_sensor_overrides[str(sensor_name)] = {
-                    "model": model_name,
-                    "channel": max(0, channel_idx),
-                    **extra_cfg,
-                }
+        raw_sensor_overrides = sensor_piece.get("overrides", {})
+        parsed_sensor_overrides = normalize_sensor_overrides_for_recipe(raw_sensor_overrides, sensor_defaults)
         with self.state.lock:
             self.state.sensor_model_overrides = parsed_sensor_overrides
             self.state.sensor_saturation_limits_enabled = bool(sensor_piece.get("saturation_limits_enabled", ui_defaults.DEFAULT_SENSOR_SATURATION_LIMITS_ENABLED))
@@ -385,14 +249,14 @@ class UIPersistenceMixin:
                         for key, value in loaded_curve_visibility.items()
                         if isinstance(key, str)
                     }
-                loaded_slot_assignments = plot_piece.get("plot_slot_assignments", None)
-                if isinstance(loaded_slot_assignments, dict):
-                    merged = dict(ui_defaults.DEFAULT_PLOT_SLOT_ASSIGNMENTS)
-                    for slot_key in ui_defaults.PLOT_SLOT_KEYS:
-                        value = loaded_slot_assignments.get(slot_key, merged.get(slot_key))
-                        if isinstance(value, str) and value:
-                            merged[slot_key] = str(value)
-                    self.state.plot_slot_assignments = merged
+                valid_plot_keys = list(getattr(self, "_plot_selection_items", lambda: [])())
+                normalized_slot_assignments = normalize_plot_slot_assignments_from_piece(
+                    plot_piece,
+                    ui_defaults,
+                    valid_plot_keys,
+                )
+                if isinstance(normalized_slot_assignments, dict):
+                    self.state.plot_slot_assignments = normalized_slot_assignments
 
         profile_name = str(profile_piece.get("profile_name", "") or "")
         if profile_name and profile_name in self.state.get_saved_configs():
