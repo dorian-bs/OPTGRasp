@@ -1,77 +1,76 @@
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
-from typing import Any
-
-import numpy as np
-
-from .normalization import clamp_float
+from typing import Any, Callable
 
 
-def compute_position_target_bounds_from_specs(
+def infer_position_target_bounds(
     specs: Iterable[Mapping[str, Any]],
     *,
-    is_finger_spec: callable,
-    min_abs_bound: float = 0.2,
-    fallback_bounds: tuple[float, float] = (-1.0, 1.0),
+    is_finger_spec: Callable[[Mapping[str, Any]], bool],
+    min_abs: float = 0.2,
 ) -> tuple[float, float]:
-    """Infer symmetric position target bounds from active finger actuator specs."""
-    finger_specs = [spec for spec in list(specs or []) if is_finger_spec(spec)]
-    if not finger_specs:
-        return (float(fallback_bounds[0]), float(fallback_bounds[1]))
+    """Infer symmetric position-target limits from finger actuator specs.
 
+    This function is intentionally strict and compact:
+    - no caller-provided fallback bounds
+    - malformed numeric values are ignored
+    - empty or invalid specs fall back to +/- min_abs
+    """
     max_abs = 0.0
-    for spec in finger_specs:
-        lo = float(spec.get("min_value", -1.0))
-        hi = float(spec.get("max_value", 1.0))
+    for spec in specs:
+        if not is_finger_spec(spec):
+            continue
+        try:
+            lo = float(spec.get("min_value", 0.0))
+            hi = float(spec.get("max_value", 0.0))
+        except (TypeError, ValueError):
+            continue
         max_abs = max(max_abs, abs(lo), abs(hi))
 
-    max_abs = float(max(float(min_abs_bound), max_abs))
-    return (-max_abs, max_abs)
+    span = max(float(min_abs), float(max_abs))
+    return (-span, span)
 
 
-def normalize_scenario_runtime_tuning_map(
+def sanitize_scenario_runtime_tuning(
     raw_tuning_map: Any,
     *,
-    end_time_default: float,
-    end_time_min: float,
-    end_time_max: float,
-    max_force_default: float,
-    max_force_min: float,
-    max_force_max: float,
+    end_time_bounds: tuple[float, float],
+    max_force_bounds: tuple[float, float],
 ) -> dict[str, dict[str, float]]:
-    """Normalize persisted per-scenario tuning values to bounded numeric payloads."""
-    parsed: dict[str, dict[str, float]] = {}
-    if not isinstance(raw_tuning_map, dict):
-        return parsed
+    """Sanitize per-scenario runtime tuning to a strict two-field payload.
 
-    for raw_key, raw_value in raw_tuning_map.items():
-        key = str(raw_key or "").strip()
-        if not key or not isinstance(raw_value, dict):
+    Only dict entries are accepted, and only keys `end_time_s` / `max_force_n`
+    are retained.
+    """
+    if not isinstance(raw_tuning_map, dict):
+        return {}
+
+    t_lo, t_hi = float(end_time_bounds[0]), float(end_time_bounds[1])
+    f_lo, f_hi = float(max_force_bounds[0]), float(max_force_bounds[1])
+
+    parsed: dict[str, dict[str, float]] = {}
+    for scenario_id, values in raw_tuning_map.items():
+        key = str(scenario_id).strip()
+        if not key or not isinstance(values, dict):
             continue
 
         item: dict[str, float] = {}
-        if "end_time_s" in raw_value:
-            item["end_time_s"] = clamp_float(
-                raw_value.get("end_time_s"),
-                float(end_time_min),
-                float(end_time_max),
-                float(end_time_default),
-            )
-        if "max_force_n" in raw_value:
-            item["max_force_n"] = clamp_float(
-                raw_value.get("max_force_n"),
-                float(max_force_min),
-                float(max_force_max),
-                float(max_force_default),
-            )
+        if "end_time_s" in values:
+            try:
+                raw_t = float(values["end_time_s"])
+            except (TypeError, ValueError):
+                raw_t = t_lo
+            item["end_time_s"] = max(t_lo, min(t_hi, raw_t))
 
-        parsed[key] = item
+        if "max_force_n" in values:
+            try:
+                raw_f = float(values["max_force_n"])
+            except (TypeError, ValueError):
+                raw_f = f_lo
+            item["max_force_n"] = max(f_lo, min(f_hi, raw_f))
+
+        if item:
+            parsed[key] = item
 
     return parsed
-
-
-def clamp_to_bounds(value: Any, bounds: tuple[float, float], fallback: float) -> float:
-    """Clamp an arbitrary value against a provided low/high bound pair."""
-    lo, hi = float(bounds[0]), float(bounds[1])
-    return float(np.clip(clamp_float(value, lo, hi, fallback), lo, hi))

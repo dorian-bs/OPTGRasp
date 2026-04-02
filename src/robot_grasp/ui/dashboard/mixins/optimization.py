@@ -300,13 +300,8 @@ class UIOptimizationMixin:
         if isinstance(debug_event, threading.Event):
             debug_event.clear()
 
-    def _set_optimization_param(self, sender, app_data, user_data):
-        field = str(user_data or "").strip()
-        if not field:
-            return
-        sync_ui = sender is not None
-
-        range_pair_specs = {
+    def _optimization_range_pair_specs(self):
+        return {
             "optimization_mpc_q_range": {
                 "min_field": "optimization_mpc_q_min",
                 "max_field": "optimization_mpc_q_max",
@@ -359,47 +354,52 @@ class UIOptimizationMixin:
             },
         }
 
-        if field in range_pair_specs:
-            spec = dict(range_pair_specs[field])
-            if bool(spec.get("as_int", False)):
-                lo_i, hi_i = normalize_range_pair(
-                    app_data,
-                    hard_lo=float(spec["hard_lo"]),
-                    hard_hi=float(spec["hard_hi"]),
-                    fallback_lo=float(getattr(self, spec["min_field"], spec["hard_lo"])),
-                    fallback_hi=float(getattr(self, spec["max_field"], spec["hard_hi"])),
-                    as_int=True,
-                )
-                setattr(self, spec["min_field"], lo_i)
-                setattr(self, spec["max_field"], hi_i)
-                if sync_ui and dpg.does_item_exist(spec["min_tag"]):
-                    dpg.set_value(spec["min_tag"], int(lo_i))
-                if sync_ui and dpg.does_item_exist(spec["max_tag"]):
-                    dpg.set_value(spec["max_tag"], int(hi_i))
-                if sync_ui and dpg.does_item_exist(spec["range_tag"]):
-                    dpg.set_value(spec["range_tag"], [int(lo_i), int(hi_i)])
-            else:
-                lo_f, hi_f = normalize_range_pair(
-                    app_data,
-                    hard_lo=float(spec["hard_lo"]),
-                    hard_hi=float(spec["hard_hi"]),
-                    fallback_lo=float(getattr(self, spec["min_field"], spec["hard_lo"])),
-                    fallback_hi=float(getattr(self, spec["max_field"], spec["hard_hi"])),
-                    as_int=False,
-                )
-                setattr(self, spec["min_field"], lo_f)
-                setattr(self, spec["max_field"], hi_f)
-                if sync_ui and dpg.does_item_exist(spec["min_tag"]):
-                    dpg.set_value(spec["min_tag"], float(lo_f))
-                if sync_ui and dpg.does_item_exist(spec["max_tag"]):
-                    dpg.set_value(spec["max_tag"], float(hi_f))
-                if sync_ui and dpg.does_item_exist(spec["range_tag"]):
-                    dpg.set_value(spec["range_tag"], [float(lo_f), float(hi_f)])
+    def _set_optimization_range_pair_param(self, field, app_data, sync_ui):
+        specs = self._optimization_range_pair_specs()
+        if field not in specs:
+            return False
 
-            self._save_optimization_preferences()
-            return
+        spec = dict(specs[field])
+        if bool(spec.get("as_int", False)):
+            lo_i, hi_i = normalize_range_pair(
+                app_data,
+                hard_lo=float(spec["hard_lo"]),
+                hard_hi=float(spec["hard_hi"]),
+                fallback_lo=float(getattr(self, spec["min_field"], spec["hard_lo"])),
+                fallback_hi=float(getattr(self, spec["max_field"], spec["hard_hi"])),
+                as_int=True,
+            )
+            setattr(self, spec["min_field"], lo_i)
+            setattr(self, spec["max_field"], hi_i)
+            if sync_ui and dpg.does_item_exist(spec["min_tag"]):
+                dpg.set_value(spec["min_tag"], int(lo_i))
+            if sync_ui and dpg.does_item_exist(spec["max_tag"]):
+                dpg.set_value(spec["max_tag"], int(hi_i))
+            if sync_ui and dpg.does_item_exist(spec["range_tag"]):
+                dpg.set_value(spec["range_tag"], [int(lo_i), int(hi_i)])
+        else:
+            lo_f, hi_f = normalize_range_pair(
+                app_data,
+                hard_lo=float(spec["hard_lo"]),
+                hard_hi=float(spec["hard_hi"]),
+                fallback_lo=float(getattr(self, spec["min_field"], spec["hard_lo"])),
+                fallback_hi=float(getattr(self, spec["max_field"], spec["hard_hi"])),
+                as_int=False,
+            )
+            setattr(self, spec["min_field"], lo_f)
+            setattr(self, spec["max_field"], hi_f)
+            if sync_ui and dpg.does_item_exist(spec["min_tag"]):
+                dpg.set_value(spec["min_tag"], float(lo_f))
+            if sync_ui and dpg.does_item_exist(spec["max_tag"]):
+                dpg.set_value(spec["max_tag"], float(hi_f))
+            if sync_ui and dpg.does_item_exist(spec["range_tag"]):
+                dpg.set_value(spec["range_tag"], [float(lo_f), float(hi_f)])
 
-        if field in {
+        self._save_optimization_preferences()
+        return True
+
+    def _set_optimization_text_param(self, field, app_data, sync_ui):
+        text_fields = {
             "optimization_sensor_groups_text",
             "optimization_sensor_families_text",
             "optimization_scenarios_text",
@@ -413,108 +413,116 @@ class UIOptimizationMixin:
             "optimization_input_filter_methods_text",
             "optimization_controller_genes_text",
             "optimization_algorithm",
-        }:
-            setattr(self, field, str(app_data or "").strip())
-            if field == "optimization_input_filter_methods_text":
-                selected_methods = self._selected_input_filter_methods(getattr(self, "optimization_input_filter_methods_text", ""))
-                self.optimization_input_filter_methods_text = ", ".join(selected_methods)
-                if sync_ui and dpg.does_item_exist("ui_opt_input_filter_methods"):
-                    dpg.set_value("ui_opt_input_filter_methods", str((selected_methods or [getattr(ui_defaults, "DEFAULT_CONTROLLER_INPUT_FILTER_METHOD", "lpf")])[0]))
-            if field == "optimization_material_backend_body_type":
-                self.optimization_material_backend_body_type = self._selected_optimization_material_body_type()
-                if sync_ui:
-                    self._sync_optimization_material_profile_controls()
-            if field == "optimization_algorithm":
-                self.optimization_algorithm = self._selected_optimization_algorithm(getattr(self, "optimization_algorithm", ""))
-                if sync_ui and dpg.does_item_exist("ui_opt_algorithm"):
-                    dpg.set_value("ui_opt_algorithm", self.optimization_algorithm)
-                if sync_ui:
-                    self._sync_optimization_section_visibility()
-            if field in {"optimization_material_mode", "optimization_controller_types_text"}:
-                if sync_ui:
-                    self._sync_optimization_section_visibility()
-            if field in {"optimization_controller_types_text", "optimization_input_filter_methods_text"}:
-                if sync_ui:
-                    self._sync_optimization_evolution_plot_series()
-            self._save_optimization_preferences()
-            return
+        }
+        if field not in text_fields:
+            return False
 
-        if field in {"optimization_link_selected_tips", "optimization_coevolve_material", "optimization_coevolve_controller", "optimization_use_current_values_for_fixed", "optimization_run_headless", "optimization_evolution_use_moving_average", "optimization_sensor_model_strict_mode", "optimization_use_noisy_measurement"}:
-            if field == "optimization_coevolve_material":
-                self.optimization_coevolve_material = bool(app_data)
-            elif field == "optimization_link_selected_tips":
-                self.optimization_link_selected_tips = bool(app_data)
-            elif field == "optimization_coevolve_controller":
-                self.optimization_coevolve_controller = bool(app_data)
-            elif field == "optimization_use_current_values_for_fixed":
-                self.optimization_use_current_values_for_fixed = bool(app_data)
-            elif field == "optimization_run_headless":
-                self.optimization_run_headless = bool(app_data)
-            elif field == "optimization_evolution_use_moving_average":
-                self.optimization_evolution_use_moving_average = bool(app_data)
-            elif field == "optimization_sensor_model_strict_mode":
-                self.optimization_sensor_model_strict_mode = bool(app_data)
-            elif field == "optimization_use_noisy_measurement":
-                self.optimization_use_noisy_measurement = bool(app_data)
-            if field in {"optimization_coevolve_material", "optimization_coevolve_controller"}:
-                if sync_ui:
-                    self._sync_optimization_section_visibility()
-            if field == "optimization_evolution_use_moving_average":
-                if sync_ui:
-                    self._sync_optimization_evolution_plot_series()
-            self._save_optimization_preferences()
-            return
+        setattr(self, field, str(app_data or "").strip())
 
-        if field in {
+        if field == "optimization_input_filter_methods_text":
+            selected_methods = self._selected_input_filter_methods(getattr(self, "optimization_input_filter_methods_text", ""))
+            self.optimization_input_filter_methods_text = ", ".join(selected_methods)
+            if sync_ui and dpg.does_item_exist("ui_opt_input_filter_methods"):
+                dpg.set_value("ui_opt_input_filter_methods", str((selected_methods or [getattr(ui_defaults, "DEFAULT_CONTROLLER_INPUT_FILTER_METHOD", "lpf")])[0]))
+
+        if field == "optimization_material_backend_body_type":
+            self.optimization_material_backend_body_type = self._selected_optimization_material_body_type()
+            if sync_ui:
+                self._sync_optimization_material_profile_controls()
+
+        if field == "optimization_algorithm":
+            self.optimization_algorithm = self._selected_optimization_algorithm(getattr(self, "optimization_algorithm", ""))
+            if sync_ui and dpg.does_item_exist("ui_opt_algorithm"):
+                dpg.set_value("ui_opt_algorithm", self.optimization_algorithm)
+            if sync_ui:
+                self._sync_optimization_section_visibility()
+
+        if field in {"optimization_material_mode", "optimization_controller_types_text"} and sync_ui:
+            self._sync_optimization_section_visibility()
+
+        if field in {"optimization_controller_types_text", "optimization_input_filter_methods_text"} and sync_ui:
+            self._sync_optimization_evolution_plot_series()
+
+        self._save_optimization_preferences()
+        return True
+
+    def _set_optimization_bool_param(self, field, app_data, sync_ui):
+        bool_fields = {
+            "optimization_link_selected_tips",
+            "optimization_coevolve_material",
+            "optimization_coevolve_controller",
+            "optimization_use_current_values_for_fixed",
+            "optimization_run_headless",
+            "optimization_evolution_use_moving_average",
+            "optimization_sensor_model_strict_mode",
+            "optimization_use_noisy_measurement",
+        }
+        if field not in bool_fields:
+            return False
+
+        setattr(self, field, bool(app_data))
+
+        if field in {"optimization_coevolve_material", "optimization_coevolve_controller"} and sync_ui:
+            self._sync_optimization_section_visibility()
+        if field == "optimization_evolution_use_moving_average" and sync_ui:
+            self._sync_optimization_evolution_plot_series()
+
+        self._save_optimization_preferences()
+        return True
+
+    def _set_optimization_int_param(self, field, app_data, sync_ui):
+        int_fields = {
             "optimization_pop_size",
             "optimization_generations",
             "optimization_elite_count",
             "optimization_mpc_horizon_min",
             "optimization_mpc_horizon_max",
-        }:
-            value = int(getattr(self, field, 0))
+        }
+        if field not in int_fields:
+            return False
 
-            if field == "optimization_pop_size":
-                value = clamp_int(app_data, ui_defaults.OPTIMIZATION_POPULATION_SIZE_MIN, ui_defaults.OPTIMIZATION_POPULATION_SIZE_MAX, value)
-            elif field == "optimization_generations":
-                value = clamp_int(app_data, ui_defaults.OPTIMIZATION_GENERATIONS_MIN, ui_defaults.OPTIMIZATION_GENERATIONS_MAX, value)
-            elif field == "optimization_mpc_horizon_min":
-                value = clamp_int(
-                    app_data,
-                    int(getattr(ui_defaults, "OPTIMIZATION_MPC_HORIZON_SEARCH_MIN", 1)),
-                    int(getattr(ui_defaults, "OPTIMIZATION_MPC_HORIZON_SEARCH_MAX", 2000)),
-                    value,
-                )
-            elif field == "optimization_mpc_horizon_max":
-                value = clamp_int(
-                    app_data,
-                    int(getattr(ui_defaults, "OPTIMIZATION_MPC_HORIZON_SEARCH_MIN", 1)),
-                    int(getattr(ui_defaults, "OPTIMIZATION_MPC_HORIZON_SEARCH_MAX", 2000)),
-                    value,
-                )
-            else:
-                pop_size = int(getattr(self, "optimization_pop_size", ui_defaults.DEFAULT_OPTIMIZATION_POPULATION_SIZE))
-                value = clamp_int(
-                    app_data,
-                    ui_defaults.OPTIMIZATION_ELITE_COUNT_MIN,
-                    max(ui_defaults.OPTIMIZATION_ELITE_COUNT_MIN, pop_size),
-                    value,
-                )
+        value = int(getattr(self, field, 0))
+        if field == "optimization_pop_size":
+            value = clamp_int(app_data, ui_defaults.OPTIMIZATION_POPULATION_SIZE_MIN, ui_defaults.OPTIMIZATION_POPULATION_SIZE_MAX, value)
+        elif field == "optimization_generations":
+            value = clamp_int(app_data, ui_defaults.OPTIMIZATION_GENERATIONS_MIN, ui_defaults.OPTIMIZATION_GENERATIONS_MAX, value)
+        elif field == "optimization_mpc_horizon_min":
+            value = clamp_int(
+                app_data,
+                int(getattr(ui_defaults, "OPTIMIZATION_MPC_HORIZON_SEARCH_MIN", 1)),
+                int(getattr(ui_defaults, "OPTIMIZATION_MPC_HORIZON_SEARCH_MAX", 2000)),
+                value,
+            )
+        elif field == "optimization_mpc_horizon_max":
+            value = clamp_int(
+                app_data,
+                int(getattr(ui_defaults, "OPTIMIZATION_MPC_HORIZON_SEARCH_MIN", 1)),
+                int(getattr(ui_defaults, "OPTIMIZATION_MPC_HORIZON_SEARCH_MAX", 2000)),
+                value,
+            )
+        else:
+            pop_size = int(getattr(self, "optimization_pop_size", ui_defaults.DEFAULT_OPTIMIZATION_POPULATION_SIZE))
+            value = clamp_int(
+                app_data,
+                ui_defaults.OPTIMIZATION_ELITE_COUNT_MIN,
+                max(ui_defaults.OPTIMIZATION_ELITE_COUNT_MIN, pop_size),
+                value,
+            )
 
-            setattr(self, field, value)
-            if field == "optimization_pop_size" and bool(getattr(self, "optimization_evolution_use_moving_average", False)):
-                if sync_ui:
-                    self._sync_optimization_evolution_plot_series()
-            if field in {"optimization_mpc_horizon_min", "optimization_mpc_horizon_max"} and sync_ui and dpg.does_item_exist("ui_opt_mpc_horizon_range"):
-                lo_i = int(getattr(self, "optimization_mpc_horizon_min", value))
-                hi_i = int(getattr(self, "optimization_mpc_horizon_max", value))
-                dpg.set_value("ui_opt_mpc_horizon_range", [int(min(lo_i, hi_i)), int(max(lo_i, hi_i))])
-            self._save_optimization_preferences()
-            return
+        setattr(self, field, value)
 
-        value = float(getattr(self, field, 0.0))
+        if field == "optimization_pop_size" and bool(getattr(self, "optimization_evolution_use_moving_average", False)) and sync_ui:
+            self._sync_optimization_evolution_plot_series()
+        if field in {"optimization_mpc_horizon_min", "optimization_mpc_horizon_max"} and sync_ui and dpg.does_item_exist("ui_opt_mpc_horizon_range"):
+            lo_i = int(getattr(self, "optimization_mpc_horizon_min", value))
+            hi_i = int(getattr(self, "optimization_mpc_horizon_max", value))
+            dpg.set_value("ui_opt_mpc_horizon_range", [int(min(lo_i, hi_i)), int(max(lo_i, hi_i))])
 
-        bounds = {
+        self._save_optimization_preferences()
+        return True
+
+    def _optimization_float_bounds(self):
+        return {
             "optimization_eval_duration_s": (ui_defaults.OPTIMIZATION_EVAL_DURATION_MIN_S, ui_defaults.OPTIMIZATION_EVAL_DURATION_MAX_S),
             "optimization_mutation_std_ratio": (ui_defaults.OPTIMIZATION_MUTATION_STD_RATIO_MIN, ui_defaults.OPTIMIZATION_MUTATION_STD_RATIO_MAX),
             "optimization_young_min": (ui_defaults.OPT_YOUNG_MIN, ui_defaults.OPT_YOUNG_MAX),
@@ -526,154 +534,54 @@ class UIOptimizationMixin:
             "optimization_material_fixed_young": (ui_defaults.OPT_YOUNG_MIN, ui_defaults.OPT_YOUNG_MAX),
             "optimization_material_fixed_damping": (ui_defaults.OPT_DAMPING_MIN, ui_defaults.OPT_DAMPING_MAX),
             "optimization_material_fixed_poisson": (ui_defaults.OPT_POISSON_MIN, ui_defaults.OPT_POISSON_MAX),
-            "optimization_pid_kp_min": (
-                getattr(ui_defaults, "OPTIMIZATION_PID_KP_SEARCH_MIN", 0.0),
-                getattr(ui_defaults, "OPTIMIZATION_PID_KP_SEARCH_MAX", 1e6),
-            ),
-            "optimization_pid_kp_max": (
-                getattr(ui_defaults, "OPTIMIZATION_PID_KP_SEARCH_MIN", 0.0),
-                getattr(ui_defaults, "OPTIMIZATION_PID_KP_SEARCH_MAX", 1e6),
-            ),
-            "optimization_pid_ki_min": (
-                getattr(ui_defaults, "OPTIMIZATION_PID_KI_SEARCH_MIN", 0.0),
-                getattr(ui_defaults, "OPTIMIZATION_PID_KI_SEARCH_MAX", 1e6),
-            ),
-            "optimization_pid_ki_max": (
-                getattr(ui_defaults, "OPTIMIZATION_PID_KI_SEARCH_MIN", 0.0),
-                getattr(ui_defaults, "OPTIMIZATION_PID_KI_SEARCH_MAX", 1e6),
-            ),
-            "optimization_pid_kd_min": (
-                getattr(ui_defaults, "OPTIMIZATION_PID_KD_SEARCH_MIN", 0.0),
-                getattr(ui_defaults, "OPTIMIZATION_PID_KD_SEARCH_MAX", 1e6),
-            ),
-            "optimization_pid_kd_max": (
-                getattr(ui_defaults, "OPTIMIZATION_PID_KD_SEARCH_MIN", 0.0),
-                getattr(ui_defaults, "OPTIMIZATION_PID_KD_SEARCH_MAX", 1e6),
-            ),
-            "optimization_mpc_q_min": (
-                getattr(ui_defaults, "OPTIMIZATION_MPC_Q_SEARCH_MIN", 1e-8),
-                getattr(ui_defaults, "OPTIMIZATION_MPC_Q_SEARCH_MAX", 1e9),
-            ),
-            "optimization_mpc_q_max": (
-                getattr(ui_defaults, "OPTIMIZATION_MPC_Q_SEARCH_MIN", 1e-8),
-                getattr(ui_defaults, "OPTIMIZATION_MPC_Q_SEARCH_MAX", 1e9),
-            ),
-            "optimization_mpc_r_min": (
-                getattr(ui_defaults, "OPTIMIZATION_MPC_R_SEARCH_MIN", 1e-8),
-                getattr(ui_defaults, "OPTIMIZATION_MPC_R_SEARCH_MAX", 1e9),
-            ),
-            "optimization_mpc_r_max": (
-                getattr(ui_defaults, "OPTIMIZATION_MPC_R_SEARCH_MIN", 1e-8),
-                getattr(ui_defaults, "OPTIMIZATION_MPC_R_SEARCH_MAX", 1e9),
-            ),
-            "optimization_mpc_lf_min": (
-                getattr(ui_defaults, "OPTIMIZATION_MPC_LF_SEARCH_MIN", 0.0),
-                getattr(ui_defaults, "OPTIMIZATION_MPC_LF_SEARCH_MAX", 1e4),
-            ),
-            "optimization_mpc_lf_max": (
-                getattr(ui_defaults, "OPTIMIZATION_MPC_LF_SEARCH_MIN", 0.0),
-                getattr(ui_defaults, "OPTIMIZATION_MPC_LF_SEARCH_MAX", 1e4),
-            ),
-            "optimization_mpc_ld_min": (
-                getattr(ui_defaults, "OPTIMIZATION_MPC_LD_SEARCH_MIN", 0.0),
-                getattr(ui_defaults, "OPTIMIZATION_MPC_LD_SEARCH_MAX", 1e3),
-            ),
-            "optimization_mpc_ld_max": (
-                getattr(ui_defaults, "OPTIMIZATION_MPC_LD_SEARCH_MIN", 0.0),
-                getattr(ui_defaults, "OPTIMIZATION_MPC_LD_SEARCH_MAX", 1e3),
-            ),
-            "optimization_ctrl_rate_min_hz": (
-                getattr(ui_defaults, "OPTIMIZATION_CTRL_RATE_SEARCH_MIN_HZ", 0.1),
-                getattr(ui_defaults, "OPTIMIZATION_CTRL_RATE_SEARCH_MAX_HZ", 5000.0),
-            ),
-            "optimization_ctrl_rate_max_hz": (
-                getattr(ui_defaults, "OPTIMIZATION_CTRL_RATE_SEARCH_MIN_HZ", 0.1),
-                getattr(ui_defaults, "OPTIMIZATION_CTRL_RATE_SEARCH_MAX_HZ", 5000.0),
-            ),
-            "optimization_input_alpha_min": (
-                getattr(ui_defaults, "OPTIMIZATION_INPUT_ALPHA_SEARCH_MIN", 0.0),
-                getattr(ui_defaults, "OPTIMIZATION_INPUT_ALPHA_SEARCH_MAX", 1.0),
-            ),
-            "optimization_input_alpha_max": (
-                getattr(ui_defaults, "OPTIMIZATION_INPUT_ALPHA_SEARCH_MIN", 0.0),
-                getattr(ui_defaults, "OPTIMIZATION_INPUT_ALPHA_SEARCH_MAX", 1.0),
-            ),
-            "optimization_input_beta_min": (
-                getattr(ui_defaults, "OPTIMIZATION_INPUT_BETA_SEARCH_MIN", 0.0),
-                getattr(ui_defaults, "OPTIMIZATION_INPUT_BETA_SEARCH_MAX", 1.0),
-            ),
-            "optimization_input_beta_max": (
-                getattr(ui_defaults, "OPTIMIZATION_INPUT_BETA_SEARCH_MIN", 0.0),
-                getattr(ui_defaults, "OPTIMIZATION_INPUT_BETA_SEARCH_MAX", 1.0),
-            ),
-            "optimization_input_gamma_min": (
-                getattr(ui_defaults, "OPTIMIZATION_INPUT_GAMMA_SEARCH_MIN", 0.0),
-                getattr(ui_defaults, "OPTIMIZATION_INPUT_GAMMA_SEARCH_MAX", 1.0),
-            ),
-            "optimization_input_gamma_max": (
-                getattr(ui_defaults, "OPTIMIZATION_INPUT_GAMMA_SEARCH_MIN", 0.0),
-                getattr(ui_defaults, "OPTIMIZATION_INPUT_GAMMA_SEARCH_MAX", 1.0),
-            ),
-            "optimization_runtime_speed_scale": (
-                ui_defaults.OPTIMIZATION_RUNTIME_SPEED_SCALE_MIN,
-                ui_defaults.OPTIMIZATION_RUNTIME_SPEED_SCALE_MAX,
-            ),
-            "optimization_cma_step_scale": (
-                getattr(ui_defaults, "OPTIMIZATION_CMA_STEP_SCALE_MIN", 0.05),
-                getattr(ui_defaults, "OPTIMIZATION_CMA_STEP_SCALE_MAX", 3.0),
-            ),
-            "optimization_cma_mean_lr": (
-                getattr(ui_defaults, "OPTIMIZATION_CMA_MEAN_LR_MIN", 0.05),
-                getattr(ui_defaults, "OPTIMIZATION_CMA_MEAN_LR_MAX", 1.0),
-            ),
-            "optimization_cma_cov_lr": (
-                getattr(ui_defaults, "OPTIMIZATION_CMA_COV_LR_MIN", 0.01),
-                getattr(ui_defaults, "OPTIMIZATION_CMA_COV_LR_MAX", 1.0),
-            ),
-            "optimization_cma_elite_frac": (
-                getattr(ui_defaults, "OPTIMIZATION_CMA_ELITE_FRAC_MIN", 0.05),
-                getattr(ui_defaults, "OPTIMIZATION_CMA_ELITE_FRAC_MAX", 0.9),
-            ),
-            "optimization_cma_cov_reg": (
-                getattr(ui_defaults, "OPTIMIZATION_CMA_COV_REG_MIN", 1e-8),
-                getattr(ui_defaults, "OPTIMIZATION_CMA_COV_REG_MAX", 1e-2),
-            ),
-            "optimization_cma_category_mutation_prob": (
-                getattr(ui_defaults, "OPTIMIZATION_CMA_CATEGORY_MUTATION_PROB_MIN", 0.0),
-                getattr(ui_defaults, "OPTIMIZATION_CMA_CATEGORY_MUTATION_PROB_MAX", 1.0),
-            ),
-            "optimization_fitness_error_weight": (
-                getattr(ui_defaults, "OPTIMIZATION_FITNESS_ERROR_WEIGHT_MIN", 0.0),
-                getattr(ui_defaults, "OPTIMIZATION_FITNESS_ERROR_WEIGHT_MAX", 10.0),
-            ),
-            "optimization_fitness_ideal_input_similarity_weight": (
-                getattr(ui_defaults, "OPTIMIZATION_FITNESS_IDEAL_INPUT_SIMILARITY_WEIGHT_MIN", 0.0),
-                getattr(ui_defaults, "OPTIMIZATION_FITNESS_IDEAL_INPUT_SIMILARITY_WEIGHT_MAX", 10.0),
-            ),
-            "optimization_fitness_overshoot_weight": (
-                getattr(ui_defaults, "OPTIMIZATION_FITNESS_OVERSHOOT_WEIGHT_MIN", 0.0),
-                getattr(ui_defaults, "OPTIMIZATION_FITNESS_OVERSHOOT_WEIGHT_MAX", 10.0),
-            ),
-            "optimization_fitness_stability_weight": (
-                getattr(ui_defaults, "OPTIMIZATION_FITNESS_STABILITY_WEIGHT_MIN", 0.0),
-                getattr(ui_defaults, "OPTIMIZATION_FITNESS_STABILITY_WEIGHT_MAX", 10.0),
-            ),
-            "optimization_fitness_command_effort_weight": (
-                getattr(ui_defaults, "OPTIMIZATION_FITNESS_COMMAND_EFFORT_WEIGHT_MIN", 0.0),
-                getattr(ui_defaults, "OPTIMIZATION_FITNESS_COMMAND_EFFORT_WEIGHT_MAX", 5.0),
-            ),
-            "optimization_fitness_warmup_ratio": (
-                getattr(ui_defaults, "OPTIMIZATION_FITNESS_WARMUP_RATIO_MIN", 0.0),
-                getattr(ui_defaults, "OPTIMIZATION_FITNESS_WARMUP_RATIO_MAX", 1.0),
-            ),
-            "optimization_fitness_warmup_cap_s": (
-                getattr(ui_defaults, "OPTIMIZATION_FITNESS_WARMUP_CAP_S_MIN", 0.0),
-                getattr(ui_defaults, "OPTIMIZATION_FITNESS_WARMUP_CAP_S_MAX", 5.0),
-            ),
+            "optimization_pid_kp_min": (getattr(ui_defaults, "OPTIMIZATION_PID_KP_SEARCH_MIN", 0.0), getattr(ui_defaults, "OPTIMIZATION_PID_KP_SEARCH_MAX", 1e6)),
+            "optimization_pid_kp_max": (getattr(ui_defaults, "OPTIMIZATION_PID_KP_SEARCH_MIN", 0.0), getattr(ui_defaults, "OPTIMIZATION_PID_KP_SEARCH_MAX", 1e6)),
+            "optimization_pid_ki_min": (getattr(ui_defaults, "OPTIMIZATION_PID_KI_SEARCH_MIN", 0.0), getattr(ui_defaults, "OPTIMIZATION_PID_KI_SEARCH_MAX", 1e6)),
+            "optimization_pid_ki_max": (getattr(ui_defaults, "OPTIMIZATION_PID_KI_SEARCH_MIN", 0.0), getattr(ui_defaults, "OPTIMIZATION_PID_KI_SEARCH_MAX", 1e6)),
+            "optimization_pid_kd_min": (getattr(ui_defaults, "OPTIMIZATION_PID_KD_SEARCH_MIN", 0.0), getattr(ui_defaults, "OPTIMIZATION_PID_KD_SEARCH_MAX", 1e6)),
+            "optimization_pid_kd_max": (getattr(ui_defaults, "OPTIMIZATION_PID_KD_SEARCH_MIN", 0.0), getattr(ui_defaults, "OPTIMIZATION_PID_KD_SEARCH_MAX", 1e6)),
+            "optimization_mpc_q_min": (getattr(ui_defaults, "OPTIMIZATION_MPC_Q_SEARCH_MIN", 1e-8), getattr(ui_defaults, "OPTIMIZATION_MPC_Q_SEARCH_MAX", 1e9)),
+            "optimization_mpc_q_max": (getattr(ui_defaults, "OPTIMIZATION_MPC_Q_SEARCH_MIN", 1e-8), getattr(ui_defaults, "OPTIMIZATION_MPC_Q_SEARCH_MAX", 1e9)),
+            "optimization_mpc_r_min": (getattr(ui_defaults, "OPTIMIZATION_MPC_R_SEARCH_MIN", 1e-8), getattr(ui_defaults, "OPTIMIZATION_MPC_R_SEARCH_MAX", 1e9)),
+            "optimization_mpc_r_max": (getattr(ui_defaults, "OPTIMIZATION_MPC_R_SEARCH_MIN", 1e-8), getattr(ui_defaults, "OPTIMIZATION_MPC_R_SEARCH_MAX", 1e9)),
+            "optimization_mpc_lf_min": (getattr(ui_defaults, "OPTIMIZATION_MPC_LF_SEARCH_MIN", 0.0), getattr(ui_defaults, "OPTIMIZATION_MPC_LF_SEARCH_MAX", 1e4)),
+            "optimization_mpc_lf_max": (getattr(ui_defaults, "OPTIMIZATION_MPC_LF_SEARCH_MIN", 0.0), getattr(ui_defaults, "OPTIMIZATION_MPC_LF_SEARCH_MAX", 1e4)),
+            "optimization_mpc_ld_min": (getattr(ui_defaults, "OPTIMIZATION_MPC_LD_SEARCH_MIN", 0.0), getattr(ui_defaults, "OPTIMIZATION_MPC_LD_SEARCH_MAX", 1e3)),
+            "optimization_mpc_ld_max": (getattr(ui_defaults, "OPTIMIZATION_MPC_LD_SEARCH_MIN", 0.0), getattr(ui_defaults, "OPTIMIZATION_MPC_LD_SEARCH_MAX", 1e3)),
+            "optimization_ctrl_rate_min_hz": (getattr(ui_defaults, "OPTIMIZATION_CTRL_RATE_SEARCH_MIN_HZ", 0.1), getattr(ui_defaults, "OPTIMIZATION_CTRL_RATE_SEARCH_MAX_HZ", 5000.0)),
+            "optimization_ctrl_rate_max_hz": (getattr(ui_defaults, "OPTIMIZATION_CTRL_RATE_SEARCH_MIN_HZ", 0.1), getattr(ui_defaults, "OPTIMIZATION_CTRL_RATE_SEARCH_MAX_HZ", 5000.0)),
+            "optimization_input_alpha_min": (getattr(ui_defaults, "OPTIMIZATION_INPUT_ALPHA_SEARCH_MIN", 0.0), getattr(ui_defaults, "OPTIMIZATION_INPUT_ALPHA_SEARCH_MAX", 1.0)),
+            "optimization_input_alpha_max": (getattr(ui_defaults, "OPTIMIZATION_INPUT_ALPHA_SEARCH_MIN", 0.0), getattr(ui_defaults, "OPTIMIZATION_INPUT_ALPHA_SEARCH_MAX", 1.0)),
+            "optimization_input_beta_min": (getattr(ui_defaults, "OPTIMIZATION_INPUT_BETA_SEARCH_MIN", 0.0), getattr(ui_defaults, "OPTIMIZATION_INPUT_BETA_SEARCH_MAX", 1.0)),
+            "optimization_input_beta_max": (getattr(ui_defaults, "OPTIMIZATION_INPUT_BETA_SEARCH_MIN", 0.0), getattr(ui_defaults, "OPTIMIZATION_INPUT_BETA_SEARCH_MAX", 1.0)),
+            "optimization_input_gamma_min": (getattr(ui_defaults, "OPTIMIZATION_INPUT_GAMMA_SEARCH_MIN", 0.0), getattr(ui_defaults, "OPTIMIZATION_INPUT_GAMMA_SEARCH_MAX", 1.0)),
+            "optimization_input_gamma_max": (getattr(ui_defaults, "OPTIMIZATION_INPUT_GAMMA_SEARCH_MIN", 0.0), getattr(ui_defaults, "OPTIMIZATION_INPUT_GAMMA_SEARCH_MAX", 1.0)),
+            "optimization_runtime_speed_scale": (ui_defaults.OPTIMIZATION_RUNTIME_SPEED_SCALE_MIN, ui_defaults.OPTIMIZATION_RUNTIME_SPEED_SCALE_MAX),
+            "optimization_cma_step_scale": (getattr(ui_defaults, "OPTIMIZATION_CMA_STEP_SCALE_MIN", 0.05), getattr(ui_defaults, "OPTIMIZATION_CMA_STEP_SCALE_MAX", 3.0)),
+            "optimization_cma_mean_lr": (getattr(ui_defaults, "OPTIMIZATION_CMA_MEAN_LR_MIN", 0.05), getattr(ui_defaults, "OPTIMIZATION_CMA_MEAN_LR_MAX", 1.0)),
+            "optimization_cma_cov_lr": (getattr(ui_defaults, "OPTIMIZATION_CMA_COV_LR_MIN", 0.01), getattr(ui_defaults, "OPTIMIZATION_CMA_COV_LR_MAX", 1.0)),
+            "optimization_cma_elite_frac": (getattr(ui_defaults, "OPTIMIZATION_CMA_ELITE_FRAC_MIN", 0.05), getattr(ui_defaults, "OPTIMIZATION_CMA_ELITE_FRAC_MAX", 0.9)),
+            "optimization_cma_cov_reg": (getattr(ui_defaults, "OPTIMIZATION_CMA_COV_REG_MIN", 1e-8), getattr(ui_defaults, "OPTIMIZATION_CMA_COV_REG_MAX", 1e-2)),
+            "optimization_cma_category_mutation_prob": (getattr(ui_defaults, "OPTIMIZATION_CMA_CATEGORY_MUTATION_PROB_MIN", 0.0), getattr(ui_defaults, "OPTIMIZATION_CMA_CATEGORY_MUTATION_PROB_MAX", 1.0)),
+            "optimization_fitness_error_weight": (getattr(ui_defaults, "OPTIMIZATION_FITNESS_ERROR_WEIGHT_MIN", 0.0), getattr(ui_defaults, "OPTIMIZATION_FITNESS_ERROR_WEIGHT_MAX", 10.0)),
+            "optimization_fitness_ideal_input_similarity_weight": (getattr(ui_defaults, "OPTIMIZATION_FITNESS_IDEAL_INPUT_SIMILARITY_WEIGHT_MIN", 0.0), getattr(ui_defaults, "OPTIMIZATION_FITNESS_IDEAL_INPUT_SIMILARITY_WEIGHT_MAX", 10.0)),
+            "optimization_fitness_overshoot_weight": (getattr(ui_defaults, "OPTIMIZATION_FITNESS_OVERSHOOT_WEIGHT_MIN", 0.0), getattr(ui_defaults, "OPTIMIZATION_FITNESS_OVERSHOOT_WEIGHT_MAX", 10.0)),
+            "optimization_fitness_stability_weight": (getattr(ui_defaults, "OPTIMIZATION_FITNESS_STABILITY_WEIGHT_MIN", 0.0), getattr(ui_defaults, "OPTIMIZATION_FITNESS_STABILITY_WEIGHT_MAX", 10.0)),
+            "optimization_fitness_command_effort_weight": (getattr(ui_defaults, "OPTIMIZATION_FITNESS_COMMAND_EFFORT_WEIGHT_MIN", 0.0), getattr(ui_defaults, "OPTIMIZATION_FITNESS_COMMAND_EFFORT_WEIGHT_MAX", 5.0)),
+            "optimization_fitness_warmup_ratio": (getattr(ui_defaults, "OPTIMIZATION_FITNESS_WARMUP_RATIO_MIN", 0.0), getattr(ui_defaults, "OPTIMIZATION_FITNESS_WARMUP_RATIO_MAX", 1.0)),
+            "optimization_fitness_warmup_cap_s": (getattr(ui_defaults, "OPTIMIZATION_FITNESS_WARMUP_CAP_S_MIN", 0.0), getattr(ui_defaults, "OPTIMIZATION_FITNESS_WARMUP_CAP_S_MAX", 5.0)),
         }
-        lo, hi = bounds.get(field, (-1e12, 1e12))
+
+    def _set_optimization_float_param(self, field, app_data, sync_ui):
+        bounds = self._optimization_float_bounds()
+        if field not in bounds:
+            return False
+
+        value = float(getattr(self, field, 0.0))
+        lo, hi = bounds[field]
         value = clamp_float(app_data, float(lo), float(hi), float(value))
         setattr(self, field, value)
+
         if field == "optimization_runtime_speed_scale":
             with self.state.lock:
                 self.state.optimization_speed_scale = float(value)
@@ -688,13 +596,30 @@ class UIOptimizationMixin:
             "optimization_mpc_ld_min": ("optimization_mpc_ld_min", "optimization_mpc_ld_max", "ui_opt_mpc_ld_range"),
             "optimization_mpc_ld_max": ("optimization_mpc_ld_min", "optimization_mpc_ld_max", "ui_opt_mpc_ld_range"),
         }
-        if field in mpc_range_pairs:
+        if field in mpc_range_pairs and sync_ui:
             lo_field, hi_field, range_tag = mpc_range_pairs[field]
-            if sync_ui and dpg.does_item_exist(range_tag):
+            if dpg.does_item_exist(range_tag):
                 lo_v = float(getattr(self, lo_field, 0.0))
                 hi_v = float(getattr(self, hi_field, 0.0))
                 dpg.set_value(range_tag, [float(min(lo_v, hi_v)), float(max(lo_v, hi_v))])
+
         self._save_optimization_preferences()
+        return True
+
+    def _set_optimization_param(self, sender, app_data, user_data):
+        field = str(user_data or "").strip()
+        if not field:
+            return
+        sync_ui = sender is not None
+        if self._set_optimization_range_pair_param(field, app_data, sync_ui):
+            return
+        if self._set_optimization_text_param(field, app_data, sync_ui):
+            return
+        if self._set_optimization_bool_param(field, app_data, sync_ui):
+            return
+        if self._set_optimization_int_param(field, app_data, sync_ui):
+            return
+        self._set_optimization_float_param(field, app_data, sync_ui)
 
     @staticmethod
     def _split_csv_tokens(raw_text):

@@ -57,18 +57,6 @@ def normalize_range_pair(
     return tuple(sorted((lo_f, hi_f)))
 
 
-def canonical_choice(value: Any, allowed: Sequence[str], fallback: str, *, lowercase: bool = False) -> str:
-    """Canonicalize text values to a constrained set, preserving backward compatibility."""
-    text = str(value or "").strip()
-    if lowercase:
-        text = text.lower()
-        allowed_set = {str(v).strip().lower() for v in allowed}
-        return text if text in allowed_set else str(fallback).strip().lower()
-
-    allowed_set = {str(v) for v in allowed}
-    return text if text in allowed_set else str(fallback)
-
-
 def normalize_plot_slot_assignments(
     raw_assignments: Mapping[str, Any] | None,
     *,

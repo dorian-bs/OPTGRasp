@@ -18,7 +18,7 @@ from robot_grasp.robotics.sensing.presets import auto_sensor_overrides_for_xml
 from robot_grasp.robotics.sensing import defaults as sensor_defaults
 import robot_grasp.ui.runtime.shared.defaults as ui_defaults
 from robot_grasp.ui.dashboard.helpers.bounds import (
-    compute_position_target_bounds_from_specs,
+    infer_position_target_bounds,
 )
 from robot_grasp.ui.dashboard.helpers.mapping import (
     sensor_row_label as build_sensor_row_label,
@@ -28,7 +28,6 @@ from robot_grasp.ui.dashboard.helpers.mapping import (
     synced_sensor_peers_for_source as build_synced_sensor_peers_for_source,
 )
 from robot_grasp.ui.dashboard.helpers.normalization import (
-    canonical_choice,
     clamp_float as clamp_float_value,
 )
 
@@ -116,60 +115,111 @@ class UIControlsMixin:
         if field == "scenario_id":
             return scenario_label_to_id(str(app_data))
 
-        if field == "scenario_end_time_s":
-            return self._clamp_float(
-                app_data,
+        strict_choice_fields = {
+            "force_command_mode": (
+                {str(v) for v in ui_defaults.FORCE_COMMAND_MODES},
+                str(ui_defaults.DEFAULT_FORCE_COMMAND_MODE),
+                False,
+            ),
+            "sensor_sign_mode": (
+                {str(v).strip().lower() for v in ui_defaults.SENSOR_SIGN_MODES},
+                str(ui_defaults.DEFAULT_SENSOR_SIGN_MODE_FALLBACK).strip().lower(),
+                True,
+            ),
+            "sensor_noise_type": (
+                {str(v).strip().lower() for v in ui_defaults.SENSOR_NOISE_TYPES},
+                str(ui_defaults.DEFAULT_SENSOR_NOISE_TYPE).strip().lower(),
+                True,
+            ),
+            "controller_input_filter_method": (
+                {
+                    str(v).strip().lower()
+                    for v in list(getattr(ui_defaults, "CONTROLLER_INPUT_FILTER_METHOD_ITEMS", ("lpf", "abg")))
+                },
+                str(getattr(self.state, "controller_input_filter_method", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_METHOD)).strip().lower(),
+                True,
+            ),
+            "grasped_object_material_preset": (
+                {
+                    str(v).strip()
+                    for v in list(getattr(ui_defaults, "OBJECT_MATERIAL_PRESET_ITEMS", (getattr(ui_defaults, "DEFAULT_OBJECT_MATERIAL_PRESET", "balanced"),)))
+                },
+                str(getattr(ui_defaults, "DEFAULT_OBJECT_MATERIAL_PRESET", "balanced")).strip(),
+                False,
+            ),
+        }
+
+        if field in strict_choice_fields:
+            allowed_values, fallback, lower_case = strict_choice_fields[field]
+            value = str(app_data or "").strip()
+            if lower_case:
+                value = value.lower()
+            return value if value in allowed_values else fallback
+
+        float_clamp_fields = {
+            "scenario_end_time_s": (
                 float(getattr(ui_defaults, "SCENARIO_END_TIME_MIN_S", 0.25)),
                 float(getattr(ui_defaults, "SCENARIO_END_TIME_MAX_S", 60.0)),
                 float(getattr(ui_defaults, "DEFAULT_SCENARIO_END_TIME_S", 8.0)),
-            )
-
-        if field == "scenario_max_force_n":
-            return self._clamp_float(
-                app_data,
+            ),
+            "scenario_max_force_n": (
                 float(getattr(ui_defaults, "SCENARIO_MAX_FORCE_MIN_N", 0.05)),
                 float(getattr(ui_defaults, "SCENARIO_MAX_FORCE_MAX_N", 25.0)),
                 float(getattr(ui_defaults, "DEFAULT_SCENARIO_MAX_FORCE_N", 1.0)),
-            )
+            ),
+            "gravity_scale": (
+                ui_defaults.GRAVITY_SCALE_MIN,
+                ui_defaults.GRAVITY_SCALE_MAX,
+                ui_defaults.DEFAULT_GRAVITY_SCALE,
+            ),
+            "sensor_noise_scale": (
+                ui_defaults.SENSOR_NOISE_SCALE_MIN,
+                ui_defaults.SENSOR_NOISE_SCALE_MAX,
+                ui_defaults.DEFAULT_SENSOR_NOISE_SCALE,
+            ),
+            "object_noise_scale": (
+                ui_defaults.OBJECT_NOISE_SCALE_MIN,
+                ui_defaults.OBJECT_NOISE_SCALE_MAX,
+                ui_defaults.DEFAULT_OBJECT_NOISE_SCALE,
+            ),
+            "mpc_lf": (ui_defaults.MPC_LF_MIN, ui_defaults.MPC_LF_MAX, ui_defaults.DEFAULT_MPC_LF),
+            "mpc_ld": (ui_defaults.MPC_LD_MIN, ui_defaults.MPC_LD_MAX, ui_defaults.DEFAULT_MPC_LD),
+            "mpc_q": (ui_defaults.MPC_Q_MIN, ui_defaults.MPC_Q_MAX, ui_defaults.DEFAULT_MPC_Q),
+            "mpc_r": (ui_defaults.MPC_R_MIN, ui_defaults.MPC_R_MAX, ui_defaults.DEFAULT_MPC_R),
+            "plot_auto_pad_ratio": (
+                ui_defaults.PLOT_AUTO_PAD_RATIO_MIN,
+                ui_defaults.PLOT_AUTO_PAD_RATIO_MAX,
+                ui_defaults.DEFAULT_PLOT_AUTO_PAD_RATIO,
+            ),
+            "controller_input_filter_alpha": (
+                ui_defaults.CONTROLLER_INPUT_FILTER_ALPHA_MIN,
+                ui_defaults.CONTROLLER_INPUT_FILTER_ALPHA_MAX,
+                getattr(self.state, "controller_input_filter_alpha", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ALPHA),
+            ),
+            "controller_input_filter_beta": (
+                ui_defaults.CONTROLLER_INPUT_FILTER_BETA_MIN,
+                ui_defaults.CONTROLLER_INPUT_FILTER_BETA_MAX,
+                getattr(self.state, "controller_input_filter_beta", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_BETA),
+            ),
+            "controller_input_filter_gamma": (
+                ui_defaults.CONTROLLER_INPUT_FILTER_GAMMA_MIN,
+                ui_defaults.CONTROLLER_INPUT_FILTER_GAMMA_MAX,
+                getattr(self.state, "controller_input_filter_gamma", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_GAMMA),
+            ),
+            "controller_sampling_rate_hz": (
+                ui_defaults.CONTROLLER_SAMPLING_RATE_MIN_HZ,
+                ui_defaults.CONTROLLER_SAMPLING_RATE_MAX_HZ,
+                getattr(self.state, "controller_sampling_rate_hz", ui_defaults.DEFAULT_CONTROLLER_SAMPLING_RATE_HZ),
+            ),
+        }
 
-        if field == "force_command_mode":
-            return canonical_choice(app_data, ui_defaults.FORCE_COMMAND_MODES, ui_defaults.DEFAULT_FORCE_COMMAND_MODE)
-
-        if field == "sensor_sign_mode":
-            return canonical_choice(
-                app_data,
-                ui_defaults.SENSOR_SIGN_MODES,
-                ui_defaults.DEFAULT_SENSOR_SIGN_MODE_FALLBACK,
-                lowercase=True,
-            )
+        if field in float_clamp_fields:
+            lo, hi, fallback = float_clamp_fields[field]
+            return self._clamp_float(app_data, lo, hi, fallback)
 
         if field == "position_target":
             lo, hi = self._position_target_bounds
             return self._clamp_float(app_data, lo, hi, ui_defaults.DEFAULT_POSITION_TARGET)
-
-        if field == "gravity_scale":
-            return self._clamp_float(
-                app_data,
-                ui_defaults.GRAVITY_SCALE_MIN,
-                ui_defaults.GRAVITY_SCALE_MAX,
-                ui_defaults.DEFAULT_GRAVITY_SCALE,
-            )
-
-        if field == "sensor_noise_type":
-            return canonical_choice(
-                app_data,
-                ui_defaults.SENSOR_NOISE_TYPES,
-                ui_defaults.DEFAULT_SENSOR_NOISE_TYPE,
-                lowercase=True,
-            )
-
-        if field == "sensor_noise_scale":
-            return self._clamp_float(
-                app_data,
-                ui_defaults.SENSOR_NOISE_SCALE_MIN,
-                ui_defaults.SENSOR_NOISE_SCALE_MAX,
-                ui_defaults.DEFAULT_SENSOR_NOISE_SCALE,
-            )
 
         if field.startswith("sensor_noise_") and field.endswith("_enabled"):
             return bool(app_data)
@@ -182,78 +232,12 @@ class UIControlsMixin:
                 0.0,
             )
 
-        if field == "object_noise_scale":
-            return self._clamp_float(
-                app_data,
-                ui_defaults.OBJECT_NOISE_SCALE_MIN,
-                ui_defaults.OBJECT_NOISE_SCALE_MAX,
-                ui_defaults.DEFAULT_OBJECT_NOISE_SCALE,
-            )
-
-        if field == "grasped_object_material_preset":
-            return ui_defaults.canonical_object_material_preset(app_data)
-
-        if field == "mpc_lf":
-            return self._clamp_float(app_data, ui_defaults.MPC_LF_MIN, ui_defaults.MPC_LF_MAX, ui_defaults.DEFAULT_MPC_LF)
-
-        if field == "mpc_ld":
-            return self._clamp_float(app_data, ui_defaults.MPC_LD_MIN, ui_defaults.MPC_LD_MAX, ui_defaults.DEFAULT_MPC_LD)
-
-        if field == "mpc_q":
-            return self._clamp_float(app_data, ui_defaults.MPC_Q_MIN, ui_defaults.MPC_Q_MAX, ui_defaults.DEFAULT_MPC_Q)
-
-        if field == "mpc_r":
-            return self._clamp_float(app_data, ui_defaults.MPC_R_MIN, ui_defaults.MPC_R_MAX, ui_defaults.DEFAULT_MPC_R)
-
         if field == "mpc_horizon":
             try:
                 parsed = int(app_data)
             except (TypeError, ValueError):
                 parsed = int(ui_defaults.DEFAULT_MPC_HORIZON)
             return int(np.clip(parsed, ui_defaults.MPC_HORIZON_MIN, ui_defaults.MPC_HORIZON_MAX))
-
-        if field == "plot_auto_pad_ratio":
-            return self._clamp_float(
-                app_data,
-                ui_defaults.PLOT_AUTO_PAD_RATIO_MIN,
-                ui_defaults.PLOT_AUTO_PAD_RATIO_MAX,
-                ui_defaults.DEFAULT_PLOT_AUTO_PAD_RATIO,
-            )
-
-        if field == "controller_input_filter_alpha":
-            return self._clamp_float(
-                app_data,
-                ui_defaults.CONTROLLER_INPUT_FILTER_ALPHA_MIN,
-                ui_defaults.CONTROLLER_INPUT_FILTER_ALPHA_MAX,
-                getattr(self.state, "controller_input_filter_alpha", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ALPHA),
-            )
-
-        if field == "controller_input_filter_method":
-            return ui_defaults.canonical_input_filter_method(app_data)
-
-        if field == "controller_input_filter_beta":
-            return self._clamp_float(
-                app_data,
-                ui_defaults.CONTROLLER_INPUT_FILTER_BETA_MIN,
-                ui_defaults.CONTROLLER_INPUT_FILTER_BETA_MAX,
-                getattr(self.state, "controller_input_filter_beta", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_BETA),
-            )
-
-        if field == "controller_input_filter_gamma":
-            return self._clamp_float(
-                app_data,
-                ui_defaults.CONTROLLER_INPUT_FILTER_GAMMA_MIN,
-                ui_defaults.CONTROLLER_INPUT_FILTER_GAMMA_MAX,
-                getattr(self.state, "controller_input_filter_gamma", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_GAMMA),
-            )
-
-        if field == "controller_sampling_rate_hz":
-            return self._clamp_float(
-                app_data,
-                ui_defaults.CONTROLLER_SAMPLING_RATE_MIN_HZ,
-                ui_defaults.CONTROLLER_SAMPLING_RATE_MAX_HZ,
-                getattr(self.state, "controller_sampling_rate_hz", ui_defaults.DEFAULT_CONTROLLER_SAMPLING_RATE_HZ),
-            )
 
         return app_data
 
@@ -456,11 +440,10 @@ class UIControlsMixin:
 
     def _sync_position_target_bounds(self):
         specs = self._xml_control_specs()
-        self._position_target_bounds = compute_position_target_bounds_from_specs(
+        self._position_target_bounds = infer_position_target_bounds(
             specs,
             is_finger_spec=self._is_finger_spec,
-            min_abs_bound=0.2,
-            fallback_bounds=(-1.0, 1.0),
+            min_abs=0.2,
         )
 
     def _sync_position_target_slider_bounds(self):

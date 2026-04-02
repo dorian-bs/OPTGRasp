@@ -4,7 +4,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
-from .bounds import normalize_scenario_runtime_tuning_map
+from .bounds import sanitize_scenario_runtime_tuning
 from .normalization import clamp_float, normalize_plot_slot_assignments
 
 
@@ -82,11 +82,7 @@ def build_full_setup_recipe_payload(
                     "saturation_limits_enabled": bool(getattr(state, "sensor_saturation_limits_enabled", ui_defaults_module.DEFAULT_SENSOR_SATURATION_LIMITS_ENABLED)),
                     "sync_all_tips": bool(sensor_prefs.get("sensor_sync_all_tips", ui_defaults_module.DEFAULT_SENSOR_SYNC_ALL_TIPS)),
                     "controller_input_filter_enabled": bool(getattr(state, "controller_input_filter_enabled", ui_defaults_module.DEFAULT_CONTROLLER_INPUT_FILTER_ENABLED)),
-                    "controller_input_filter_method": str(
-                        ui_defaults_module.canonical_input_filter_method(
-                            getattr(state, "controller_input_filter_method", ui_defaults_module.DEFAULT_CONTROLLER_INPUT_FILTER_METHOD)
-                        )
-                    ),
+                    "controller_input_filter_method": str(getattr(state, "controller_input_filter_method", ui_defaults_module.DEFAULT_CONTROLLER_INPUT_FILTER_METHOD)),
                     "controller_input_filter_alpha": float(getattr(state, "controller_input_filter_alpha", ui_defaults_module.DEFAULT_CONTROLLER_INPUT_FILTER_ALPHA)),
                     "controller_input_filter_beta": float(getattr(state, "controller_input_filter_beta", ui_defaults_module.DEFAULT_CONTROLLER_INPUT_FILTER_BETA)),
                     "controller_input_filter_gamma": float(getattr(state, "controller_input_filter_gamma", ui_defaults_module.DEFAULT_CONTROLLER_INPUT_FILTER_GAMMA)),
@@ -119,9 +115,12 @@ def build_full_setup_recipe_payload(
 
 
 def parse_setup_recipe_pieces(recipe: Any) -> SetupRecipePieces:
-    """Extract recipe pieces while preserving backward compatibility."""
+    """Extract recipe pieces from strict schema payloads.
+
+    Legacy top-level payloads without `pieces` are not supported.
+    """
     recipe_map = dict(recipe or {}) if isinstance(recipe, Mapping) else {}
-    pieces = recipe_map.get("pieces", recipe_map)
+    pieces = recipe_map.get("pieces", {})
     if not isinstance(pieces, Mapping):
         pieces = {}
 
@@ -141,41 +140,30 @@ def parse_setup_recipe_pieces(recipe: Any) -> SetupRecipePieces:
 
 
 def normalize_noise_components_from_xml_piece(xml_piece: Mapping[str, Any], ui_defaults_module: Any) -> dict[str, dict[str, Any]]:
-    """Parse component-noise state, with support for legacy single-noise payloads."""
-    component_payload = xml_piece.get("sensor_noise_components", None)
+    """Parse component-noise state from strict component payload only."""
+    component_payload = xml_piece.get("sensor_noise_components", {})
     component_state: dict[str, dict[str, Any]] = {}
 
-    if isinstance(component_payload, Mapping):
-        for key in ui_defaults_module.SENSOR_NOISE_COMPONENT_KEYS:
-            piece = dict(component_payload.get(key, {}) or {})
-            enabled = bool(piece.get("enabled", ui_defaults_module.SENSOR_NOISE_COMPONENT_DEFAULT_ENABLED.get(key, False)))
-            scale = clamp_float(
-                piece.get("scale", ui_defaults_module.SENSOR_NOISE_COMPONENT_DEFAULT_SCALE.get(key, 0.0)),
-                ui_defaults_module.SENSOR_NOISE_SCALE_MIN,
-                ui_defaults_module.SENSOR_NOISE_SCALE_MAX,
-                float(ui_defaults_module.SENSOR_NOISE_COMPONENT_DEFAULT_SCALE.get(key, 0.0)),
-            )
-            component_state[key] = {"enabled": enabled, "scale": scale}
-        return component_state
-
-    raw_sensor_noise_type = str(xml_piece.get("sensor_noise_type", ui_defaults_module.DEFAULT_SENSOR_NOISE_TYPE) or ui_defaults_module.DEFAULT_SENSOR_NOISE_TYPE).strip().lower()
-    sensor_noise_scale = clamp_float(
-        xml_piece.get("sensor_noise_scale", ui_defaults_module.DEFAULT_SENSOR_NOISE_SCALE),
-        ui_defaults_module.SENSOR_NOISE_SCALE_MIN,
-        ui_defaults_module.SENSOR_NOISE_SCALE_MAX,
-        ui_defaults_module.DEFAULT_SENSOR_NOISE_SCALE,
-    )
-
     for key in ui_defaults_module.SENSOR_NOISE_COMPONENT_KEYS:
-        component_state[key] = {
-            "enabled": bool(raw_sensor_noise_type == key and sensor_noise_scale > 0.0),
-            "scale": float(sensor_noise_scale if raw_sensor_noise_type == key else ui_defaults_module.SENSOR_NOISE_COMPONENT_DEFAULT_SCALE.get(key, 0.0)),
-        }
+        piece = dict(component_payload.get(key, {}) or {}) if isinstance(component_payload, Mapping) else {}
+        enabled = bool(piece.get("enabled", ui_defaults_module.SENSOR_NOISE_COMPONENT_DEFAULT_ENABLED.get(key, False)))
+        scale = clamp_float(
+            piece.get("scale", ui_defaults_module.SENSOR_NOISE_COMPONENT_DEFAULT_SCALE.get(key, 0.0)),
+            ui_defaults_module.SENSOR_NOISE_SCALE_MIN,
+            ui_defaults_module.SENSOR_NOISE_SCALE_MAX,
+            float(ui_defaults_module.SENSOR_NOISE_COMPONENT_DEFAULT_SCALE.get(key, 0.0)),
+        )
+        component_state[key] = {"enabled": enabled, "scale": scale}
+
     return component_state
 
 
 def normalize_sensor_overrides_for_recipe(raw_overrides: Any, sensor_defaults_module: Any) -> dict[str, dict[str, Any]]:
-    """Normalize persisted sensor override payloads for state injection."""
+    """Normalize persisted sensor override payloads for state injection.
+
+    Strict mode: no alias conversion (e.g. `tip_body_type` -> `tip_body`).
+    """
+    _ = sensor_defaults_module
     parsed: dict[str, dict[str, Any]] = {}
     if not isinstance(raw_overrides, Mapping):
         return parsed
@@ -194,9 +182,6 @@ def normalize_sensor_overrides_for_recipe(raw_overrides: Any, sensor_defaults_mo
             channel_idx = 0
 
         extra_cfg = {k: v for k, v in dict(cfg).items() if k not in {"model", "channel"}}
-        raw_tip_body = extra_cfg.pop("tip_body", extra_cfg.pop("tip_body_type", None))
-        if raw_tip_body is not None:
-            extra_cfg["tip_body"] = sensor_defaults_module.canonical_tip_body_type(raw_tip_body)
 
         parsed[str(sensor_name)] = {
             "model": model_name,
@@ -223,12 +208,14 @@ def normalize_plot_slot_assignments_from_piece(plot_piece: Mapping[str, Any], ui
 
 def normalize_scenario_tuning_from_piece(scenario_piece: Mapping[str, Any], ui_defaults_module: Any) -> dict[str, dict[str, float]]:
     """Normalize scenario-runtime tuning payload from recipe scenario section."""
-    return normalize_scenario_runtime_tuning_map(
+    return sanitize_scenario_runtime_tuning(
         scenario_piece.get("scenario_runtime_tuning", {}),
-        end_time_default=float(getattr(ui_defaults_module, "DEFAULT_SCENARIO_END_TIME_S", 8.0)),
-        end_time_min=float(getattr(ui_defaults_module, "SCENARIO_END_TIME_MIN_S", 0.25)),
-        end_time_max=float(getattr(ui_defaults_module, "SCENARIO_END_TIME_MAX_S", 60.0)),
-        max_force_default=float(getattr(ui_defaults_module, "DEFAULT_SCENARIO_MAX_FORCE_N", 1.0)),
-        max_force_min=float(getattr(ui_defaults_module, "SCENARIO_MAX_FORCE_MIN_N", 0.05)),
-        max_force_max=float(getattr(ui_defaults_module, "SCENARIO_MAX_FORCE_MAX_N", 25.0)),
+        end_time_bounds=(
+            float(getattr(ui_defaults_module, "SCENARIO_END_TIME_MIN_S", 0.25)),
+            float(getattr(ui_defaults_module, "SCENARIO_END_TIME_MAX_S", 60.0)),
+        ),
+        max_force_bounds=(
+            float(getattr(ui_defaults_module, "SCENARIO_MAX_FORCE_MIN_N", 0.05)),
+            float(getattr(ui_defaults_module, "SCENARIO_MAX_FORCE_MAX_N", 25.0)),
+        ),
     )

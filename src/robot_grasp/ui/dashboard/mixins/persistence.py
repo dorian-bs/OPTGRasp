@@ -75,7 +75,6 @@ class UIPersistenceMixin:
             )
             return
 
-        manual_snapshot = self._capture_manual_control_snapshot()
         pieces = parse_setup_recipe_pieces(recipe)
 
         if bool(recipe.get("use_live_preferences", False)):
@@ -132,12 +131,12 @@ class UIPersistenceMixin:
             self.state.sensor_noise_type = str(legacy_noise_type)
             self.state.sensor_noise_scale = float(legacy_noise_scale)
             self.state.object_noise_scale = object_noise_scale
-            self.state.grasped_object_material_preset = ui_defaults.canonical_object_material_preset(
+            self.state.grasped_object_material_preset = str(
                 xml_piece.get(
                     "grasped_object_material_preset",
                     getattr(ui_defaults, "DEFAULT_OBJECT_MATERIAL_PRESET", "balanced"),
                 )
-            )
+            ).strip() or str(getattr(ui_defaults, "DEFAULT_OBJECT_MATERIAL_PRESET", "balanced"))
 
         scenario_id = str(scenario_piece.get("scenario_id", "") or "")
         if scenario_id:
@@ -198,10 +197,8 @@ class UIPersistenceMixin:
             self.state.sensor_sync_all_tips = bool(sensor_piece.get("sync_all_tips", ui_defaults.DEFAULT_SENSOR_SYNC_ALL_TIPS))
             self.state.controller_input_filter_enabled = bool(sensor_piece.get("controller_input_filter_enabled", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ENABLED))
             self.state.controller_input_filter_method = str(
-                ui_defaults.canonical_input_filter_method(
-                    sensor_piece.get("controller_input_filter_method", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_METHOD)
-                )
-            )
+                sensor_piece.get("controller_input_filter_method", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_METHOD)
+            ).strip().lower() or str(ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_METHOD)
             raw_alpha = sensor_piece.get("controller_input_filter_alpha", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ALPHA)
             try:
                 alpha = float(raw_alpha)
@@ -262,7 +259,6 @@ class UIPersistenceMixin:
         if profile_name and profile_name in self.state.get_saved_configs():
             self._load_controller(None, profile_name)
 
-        self._restore_manual_control_snapshot(manual_snapshot)
         self.state._set_last_used_setup_recipe(recipe_name)
         with self.state.lock:
             self.state.setup_recipe_name = str(recipe_name).replace(".json", "")
