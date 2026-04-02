@@ -1,0 +1,69 @@
+---
+type: log
+scope: reference-vault
+status: active
+updated: 2026-04-02
+tags: [obsidian, changelog, llm, maintenance]
+---
+
+# Reference Vault Change Log
+
+Use this log for structural or contract-level documentation changes.
+Keep entries short, factual, and decision-focused.
+
+## Entry Format
+
+```
+## YYYY-MM-DD
+- Change:
+- Why:
+- Impact:
+- Follow-up:
+```
+
+## 2026-04-02
+
+- Change: Added canonical vault contract in `00_home/VAULT-STRUCTURE.md` with per-file current/intended function and keep rules.
+- Why: Needed a single source of truth for LLM-safe future updates with minimal redundancy.
+- Impact: File ownership, deletion rules, and update triggers are now explicit.
+- Follow-up: Keep registry synced on every future file add/remove/rename.
+
+- Change: Consolidated compact-profile wave prompts into one canonical file `40_llm-workflow/compact-profile/wave-prompts.md`.
+- Why: Five near-duplicate prompt files increased drift risk and maintenance overhead.
+- Impact: Prompt maintenance is now single-point; links migrated from index/workflow/campaign notes.
+- Follow-up: Add new waves as sections in the same file unless a genuinely independent campaign starts.
+
+- Change: Removed obsolete wave prompt files A-E after consolidation.
+- Why: They became redundant once canonical merged prompts existed.
+- Impact: Smaller vault surface and lower context noise for LLMs.
+- Follow-up: Ensure no residual links to deleted files.
+
+- Change: Tightened policy language to allow strong simplification decisions and user escalation only for large behavior-contract changes.
+- Why: Prevent over-conservative LLM behavior and avoid complexity-preserving bias.
+- Impact: Future agents are encouraged to delete/extract/simplify decisively.
+- Follow-up: Revisit policy if simplification starts removing required capabilities.
+
+- Change: Split simulator usage docs into `docs/simulator-usage` and kept app-development vault in `docs/reference`.
+- Why: Needed cleaner Obsidian graph grouping between usage documentation and development knowledge.
+- Impact: Usage docs and development vault now map as separate groups.
+- Follow-up: Keep cross-links explicit when moving notes between these groups.
+
+- Change: Added auto-generated Obsidian code relationship map pipeline (`run/architecture/export_obsidian_module_map.py` + `src/scripts/generate_obsidian_map.sh`).
+- Why: Obsidian cannot infer Python import/call relationships natively; generated markdown links bridge that gap.
+- Impact: One command now regenerates module relationship notes under `docs/reference/60_code-map`.
+- Follow-up: Run map regeneration after architecture-impacting refactors.
+
+- Change: Added canonical workflow note `40_llm-workflow/obsidian-code-map-automation.md`.
+- Why: Needed a stable user-facing runbook for map regeneration and vault grouping usage.
+- Impact: Map generation and Obsidian usage guidance are now centralized.
+- Follow-up: Keep command and output paths synced with script updates.
+
+- Change: Added compact Dataview dashboard note `00_home/dataview-dashboard.md`.
+- Why: Needed a fast metadata-driven index for LLM navigation across reference notes.
+- Impact: Active/status/missing-metadata and generated-module views are now one click away.
+- Follow-up: Keep Dataview queries aligned with frontmatter conventions.
+
+- Change: Updated code-map exporter to exclude package `__init__.py` modules by default.
+- Why: Package-level nodes create visual clutter in Obsidian Graph for low signal value.
+- Impact: Generated map notes now emphasize implementation modules; package notes can still be included via `--include-package-inits`.
+- Follow-up: Keep this default unless package-level summaries become required again.

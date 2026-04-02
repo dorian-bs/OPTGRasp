@@ -2,9 +2,9 @@
   "schema_version": 1,
   "plot_curve_visibility": {
     "s_target": true,
-    "s_force_filt": true,
+    "s_force_filt": false,
     "s_force_raw_agg": false,
-    "s_force_raw_peak": true,
+    "s_force_raw_peak": false,
     "s_force_ideal": true,
     "s_err": true,
     "s_tot": true,
@@ -54,7 +54,10 @@
     "s_opt_evo_num_object_damping": true,
     "s_opt_evo_num_object_poisson": true,
     "s_opt_evo_cat_tip_material_profile_human_touch": true,
-    "s_opt_evo_cat_tip_material_profile_passive_structural": true
+    "s_opt_evo_cat_tip_material_profile_passive_structural": true,
+    "s_opt_evo_cat_scenario_id_interaction_stress_long": true,
+    "s_opt_evo_cat_scenario_id_manual_hold": true,
+    "s_opt_evo_cat_scenario_id_squeeze_hold": true
   },
   "plot_slot_assignments": {
     "slot_1": "force",

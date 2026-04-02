@@ -1,0 +1,27 @@
+---
+type: code-map-module
+module: robot_grasp.ui.dashboard.mixins.plotting
+source_path: src/robot_grasp/ui/dashboard/mixins/plotting.py
+generated_at: 2026-04-02T16:04:07.378771+00:00
+hotspot_score: 0.174340
+instability: 0.600000
+in_cycle: 0
+---
+
+# robot_grasp.ui.dashboard.mixins.plotting
+
+- Source file: `src/robot_grasp/ui/dashboard/mixins/plotting.py`
+- In degree: 2
+- Out degree: 3
+- Hotspot score: 0.174340
+- Instability: 0.600000
+
+## Imports
+
+- [robot_grasp.ui.runtime.shared.defaults](robot_grasp__ui__runtime__shared__defaults.md) (weight 4; imports 1; calls 3; symbols: canonical_input_filter_method;get)
+- [robot_grasp.ui.dashboard.helpers.mapping](robot_grasp__ui__dashboard__helpers__mapping.md) (weight 4; imports 2; calls 2; symbols: numeric_label;categorical_label)
+- [robot_grasp.ui.dashboard.helpers.normalization](robot_grasp__ui__dashboard__helpers__normalization.md) (weight 2; imports 1; calls 1; symbols: normalize_plot_slot_assignments)
+
+## Imported By
+
+- [robot_grasp.ui.dashboard.manager](robot_grasp__ui__dashboard__manager.md) (weight 1; imports 1; calls 0)

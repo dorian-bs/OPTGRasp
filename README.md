@@ -8,7 +8,7 @@ This repository now supports three production workflows:
 2. Headless optimization batches for morphology/controller search.
 3. Sensor surrogate training and model-validation reporting.
 
-**Navigation:** [Getting Started](docs/getting-started.md) · [Architecture](docs/simulator-architecture.md) · [Control + Onboarding](docs/control-and-robot-onboarding.md) · [Sensor Modeling](docs/sensor-modeling.md) · [Control Modeling](docs/control-modeling.md) · [Optimization + Validation](docs/optimization-and-validation.md) · [Test Coverage Map](docs/test-coverage-map.md) · [Collaboration](docs/collaboration-playbook.md) · [Paper Summary](docs/paper-summary-hardman-2025.md)
+**Navigation:** [Simulator Usage Docs](docs/simulator-usage/INDEX.md) · [Getting Started](docs/simulator-usage/getting-started.md) · [Architecture](docs/simulator-usage/simulator-architecture.md) · [Control + Onboarding](docs/simulator-usage/control-and-robot-onboarding.md) · [Sensor Modeling](docs/simulator-usage/sensor-modeling.md) · [Control Modeling](docs/simulator-usage/control-modeling.md) · [Optimization + Validation](docs/simulator-usage/optimization-and-validation.md) · [Test Coverage Map](docs/simulator-usage/test-coverage-map.md) · [Collaboration](docs/simulator-usage/collaboration-playbook.md) · [Paper Summary](docs/simulator-usage/paper-summary-hardman-2025.md)
 
 ## Quick Start
 
@@ -91,6 +91,9 @@ python run/architecture/analyze_codebase_graph.py \
 	--repo-root . \
 	--roots src/robot_grasp run \
 	--output-dir .artifacts/architecture
+
+# Regenerate Obsidian module relationship map (imports + calls)
+bash src/scripts/generate_obsidian_map.sh
 ```
 
 ## Repository Layout
@@ -105,20 +108,24 @@ data/                XML assets, sensor data, plots, and artifacts
 
 ## Documentation Map
 
-- Setup and troubleshooting: [docs/getting-started.md](docs/getting-started.md)
-- Runtime architecture and thread contract: [docs/simulator-architecture.md](docs/simulator-architecture.md)
-- Controller tuning and robot/XML onboarding: [docs/control-and-robot-onboarding.md](docs/control-and-robot-onboarding.md)
-- Sensor families and calibration roadmap: [docs/sensor-modeling.md](docs/sensor-modeling.md)
-- MPC/PID behavior guardrails and acceptance metrics: [docs/control-modeling.md](docs/control-modeling.md)
-- Optimization and model-validation workflows: [docs/optimization-and-validation.md](docs/optimization-and-validation.md)
-- Test suites and behavior contracts: [docs/test-coverage-map.md](docs/test-coverage-map.md)
-- Collaboration and merge quality gates: [docs/collaboration-playbook.md](docs/collaboration-playbook.md)
+- Simulator usage docs root: [docs/simulator-usage/INDEX.md](docs/simulator-usage/INDEX.md)
+- Setup and troubleshooting: [docs/simulator-usage/getting-started.md](docs/simulator-usage/getting-started.md)
+- Runtime architecture and thread contract: [docs/simulator-usage/simulator-architecture.md](docs/simulator-usage/simulator-architecture.md)
+- Controller tuning and robot/XML onboarding: [docs/simulator-usage/control-and-robot-onboarding.md](docs/simulator-usage/control-and-robot-onboarding.md)
+- Sensor families and calibration roadmap: [docs/simulator-usage/sensor-modeling.md](docs/simulator-usage/sensor-modeling.md)
+- MPC/PID behavior guardrails and acceptance metrics: [docs/simulator-usage/control-modeling.md](docs/simulator-usage/control-modeling.md)
+- Optimization and model-validation workflows: [docs/simulator-usage/optimization-and-validation.md](docs/simulator-usage/optimization-and-validation.md)
+- Test suites and behavior contracts: [docs/simulator-usage/test-coverage-map.md](docs/simulator-usage/test-coverage-map.md)
+- Collaboration and merge quality gates: [docs/simulator-usage/collaboration-playbook.md](docs/simulator-usage/collaboration-playbook.md)
 
 Reference material:
 
-- Architecture graph generation: [docs/reference/codebase-graph-analysis.md](docs/reference/codebase-graph-analysis.md)
-- Defaults surface by subsystem: [docs/reference/defaults-reference.md](docs/reference/defaults-reference.md)
-- N1 equation sheet: [docs/reference/n1-equation-sheet.md](docs/reference/n1-equation-sheet.md)
+- Reference brain home: [docs/reference/00_home/INDEX.md](docs/reference/00_home/INDEX.md)
+- Auto-generated code relationship map: [docs/reference/60_code-map/INDEX.md](docs/reference/60_code-map/INDEX.md)
+- Architecture graph generation: [docs/reference/10_domains/architecture/codebase-graph-analysis.md](docs/reference/10_domains/architecture/codebase-graph-analysis.md)
+- Defaults surface by subsystem: [docs/reference/10_domains/platform/defaults-surface.md](docs/reference/10_domains/platform/defaults-surface.md)
+- N1 equation sheet: [docs/reference/10_domains/sensing/n1-equation-sheet.md](docs/reference/10_domains/sensing/n1-equation-sheet.md)
+- Modularization program: [docs/reference/20_programs/modularization/program.md](docs/reference/20_programs/modularization/program.md)
 
 ## Scope
 

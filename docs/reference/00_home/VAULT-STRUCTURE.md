@@ -1,0 +1,64 @@
+---
+type: contract
+scope: reference-vault
+status: active
+updated: 2026-04-02
+tags: [obsidian, structure, llm, governance]
+---
+
+# Reference Vault Structure Contract
+
+This file is the canonical map of what each vault file does and what it is intended to do long term.
+If a file does not satisfy its intended function, update or delete it.
+
+## Operating Principles
+
+1. Minimize file count, maximize signal density.
+2. Keep one canonical note per durable concept.
+3. Prefer deletion over compatibility scaffolding in docs.
+4. Allow strong refactor decisions in code and docs.
+5. Ask user approval only for major behavior-contract changes.
+6. Keep simulator usage docs in `docs/simulator-usage` and app-development vault in `docs/reference`.
+
+## File Registry
+
+| File | Current Function | Intended Function | Keep Rule | Update Trigger |
+|---|---|---|---|---|
+| `.obsidian/app.json` | Vault-level Obsidian behavior defaults. | Stable editing/linking defaults that reduce friction for note creation and backlink safety. | Keep minimal keys only. | Vault UX policy changes (new note folder, link behavior, attachment path). |
+| `.obsidian/core-plugins.json` | Core plugin enablement list. | Minimal core plugin contract for navigation/search/backlinks. | Keep only actively used plugins. | Team changes core plugin expectations. |
+| `.obsidian/community-plugins.json` | Community plugin allowlist. | Reproducible plugin baseline for LLM-friendly workflows. | Keep only high-signal plugins used in workflow docs. | Tooling stack recommendation changes. |
+| `00_home/INDEX.md` | Main entry MOC for the vault. | Stable top-level navigation with no duplicated content. | Keep. | Any add/remove/rename in reference tree. |
+| `00_home/dataview-dashboard.md` | Compact Dataview query dashboard for fast vault navigation. | Single dashboard surface for listing notes by type/status and finding metadata gaps. | Keep concise and query-only. | Metadata conventions, folder layout, or Dataview usage changes. |
+| `00_home/llm-development-system.md` | Defines how LLM sessions should run in this repo. | Execution policy note: strong decisions allowed, large behavior changes require user sign-off. | Keep. | Workflow policy or prompting loop changes. |
+| `00_home/VAULT-STRUCTURE.md` | File-function registry. | Single source of truth for vault architecture and per-file purpose. | Keep. | Any structural change in `docs/reference`. |
+| `00_home/VAULT-CHANGELOG.md` | Audit log of documentation structure updates. | Dense chronological ledger for LLM handoffs and rollback reasoning. | Keep. | Any meaningful doc contract/structure change. |
+| `10_domains/architecture/codebase-graph-analysis.md` | How to run architecture graph analysis and interpret outputs. | Durable runbook for coupling/risk measurement. | Keep. | CLI, output schema, or metric semantics change. |
+| `10_domains/platform/defaults-surface.md` | Catalog of defaults modules and helper APIs. | Contract-level reference for default config surfaces. | Keep. | Defaults API names, grouped sections, or helper behavior changes. |
+| `10_domains/sensing/n1-equation-sheet.md` | N1 sensing equations and channel aggregation logic. | Canonical mathematical contract for N1 force/ADC behavior. | Keep. | Model equations, thresholds, or aggregation policy change. |
+| `20_programs/modularization/program.md` | Ongoing modularization strategy and workstreams. | Living strategic plan for architecture cleanup. | Keep. | Priority/workstream/risk model changes. |
+| `20_programs/modularization/execution-plan-2026-03-15.md` | Time-stamped execution baseline and phase plan. | Historical baseline used for comparison and audit. | Keep until superseded by a newer dated plan. | New dated execution baseline is published. |
+| `30_reviews/quality/codebase-quality-review-2026-03-22.md` | System-level quality snapshot and risk ranking. | Historical quality checkpoint for longitudinal comparison. | Keep. | Never edit conclusions silently; append or create new dated review. |
+| `30_reviews/quality/dashboard-mixin-refactor-report-2026-04-02.md` | Detailed report of dashboard refactor outcomes. | Historical evidence note for maintainability interventions. | Keep. | Follow-up audit on same scope or correction with explicit note. |
+| `40_llm-workflow/superpowers-codex-setup.md` | Setup guide for Codex Superpowers stack. | Minimal reproducible setup for agent capability parity. | Keep. | Tooling paths, install method, or config keys change. |
+| `40_llm-workflow/copilot-acceleration-stack.md` | VS Code + Copilot productivity stack. | Curated high-impact extension and settings reference. | Keep. | Toolchain recommendations or required settings change. |
+| `40_llm-workflow/obsidian-code-map-automation.md` | Regeneration workflow for code relationship notes. | Canonical automation guide for Obsidian dependency mapping. | Keep. | Generation command/output conventions change. |
+| `40_llm-workflow/compact-profile/campaign-compact-refactor.md` | Contract and safety invariants for compact-profile campaign. | Strategic campaign charter with ledger and go/no-go rules. | Keep. | Campaign goals, invariants, or acceptance rules change. |
+| `40_llm-workflow/compact-profile/wave-prompts.md` | Canonical prompts for waves A-E in one file. | Single compact prompt source to avoid cross-file drift. | Keep. | Wave scope/rules/verification changes. |
+| `60_code-map/INDEX.md` | Generated hotspot/index entry for module relationship notes. | Main navigation page for Obsidian architecture graph exploration. | Keep generated. | Run `src/scripts/generate_obsidian_map.sh`. |
+| `60_code-map/modules/*` | Generated one-note-per-module relationship pages. | Dense module map with imports and dependents for LLM exploration. | Keep generated. | Run `src/scripts/generate_obsidian_map.sh`. |
+| `90_templates/template-development-note.md` | Reusable note template for change logging. | Lightweight template for consistent review/program updates. | Keep. | Team logging fields evolve. |
+
+## Explicit Non-Goals
+
+- Do not preserve obsolete prompt files once a canonical merged file exists.
+- Do not duplicate the same policy text across multiple notes.
+- Do not keep compatibility-only docs if they increase maintenance cost.
+
+## Deletion Policy
+
+Delete a reference note when all are true:
+
+1. Its function is fully covered by another canonical file.
+2. It carries no unique historical evidence worth retaining.
+3. Inbound links are migrated.
+4. `00_home/INDEX.md` and this registry are updated in the same change.

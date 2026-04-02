@@ -1,0 +1,134 @@
+# Optimization and Validation
+
+This page documents the production optimization and model-validation workflows currently available in OPT.
+
+**Navigation:** [Home](../../README.md) · [Usage Index](./INDEX.md) · [Getting Started](./getting-started.md) · [Architecture](./simulator-architecture.md) · [Control Modeling](./control-modeling.md) · [Sensor Modeling](./sensor-modeling.md) · [Test Coverage Map](./test-coverage-map.md)
+
+## Workflow Overview
+
+There are two main non-interactive workflows:
+
+1. Headless optimization batch runs.
+2. A2 surrogate training and validation export.
+
+## Headless Optimization
+
+Entrypoint: `run/optimization/run_headless_optimization.py`
+
+Purpose:
+
+- run optimization without UI renderer
+- optimize one or more XML assets
+- save per-XML results and optional progress snapshots
+
+### CLI options
+
+- `--config`: required JSON configuration (typically exported from UI optimization tab)
+- `--xml`: repeatable XML relative path under `data/assets`
+- `--all-xml`: optimize all supported XMLs discovered by the runner
+- `--result-prefix`: optional prefix applied to result names
+- `--progress-file`: optional JSON progress snapshot written during run
+
+### Examples
+
+```bash
+# Single XML
+python run/optimization/run_headless_optimization.py \
+  --config data/plots/optimization/example_config.json \
+  --xml pincer/two_finger/scene.xml
+
+# Multiple explicit XMLs
+python run/optimization/run_headless_optimization.py \
+  --config data/plots/optimization/example_config.json \
+  --xml pincer/two_finger/scene.xml \
+  --xml pincer/two_finger/other_scene.xml \
+  --result-prefix nightly
+
+# All supported XMLs with live progress file
+python run/optimization/run_headless_optimization.py \
+  --config data/plots/optimization/example_config.json \
+  --all-xml \
+  --progress-file data/plots/optimization/progress.json
+```
+
+### Runtime behavior
+
+- one physics worker is reused across XML runs
+- each XML triggers scenario + environment reset
+- optimization history and best fitness are updated in shared state
+- progress file writes are best-effort and atomic via temporary file replace
+
+### What is optimized
+
+Current optimization surfaces can include:
+
+- material/morphology parameters (young, damping, poisson)
+- sensor-family and tip profile settings
+- controller parameters (PID or MPC gene subsets)
+- objective weights and warmup logic
+
+Exact active genes depend on the exported config.
+
+## A2 Surrogate Training and Validation
+
+Entrypoint: `run/model_validation/train_a2_surrogate.py`
+
+Purpose:
+
+- train A2 forward surrogate from localization data
+- export runtime artifact consumed by `SurrogateSensor`
+- export machine-readable validation report
+
+### Default paths
+
+- input localization dataset: `data/surrogate/data/A2.mat`
+- output artifact: `data/sensor_models/surrogate/A2_surrogate.npz`
+- output report: `data/plots/model_validation_reports/a2_surrogate_model_validation_report.json`
+
+### Example
+
+```bash
+python run/model_validation/train_a2_surrogate.py \
+  --localize-mat data/surrogate/data/A2.mat \
+  --artifact-out data/sensor_models/surrogate/A2_surrogate.npz \
+  --report-out data/plots/model_validation_reports/a2_surrogate_model_validation_report.json
+```
+
+### Artifact contract highlights
+
+The exported NPZ is expected to include:
+
+- selected output channel indices
+- layer weights and biases
+- output dimension metadata
+- input scaling assumptions used in training
+
+Keep training and runtime scales synchronized through sensing defaults.
+
+## Validation Recommendations
+
+After workflow changes, run:
+
+```bash
+# Full baseline
+bash src/scripts/check_sanity.sh
+
+# Optimization-specific regressions
+python -m pytest \
+  src/tests/test_optimization_family_selector.py \
+  src/tests/test_optimization_scale_normalization.py \
+  src/tests/test_optimization_scenario_sampling.py -q
+
+# Sensor/model integration regressions
+python -m pytest \
+  src/tests/test_sensor_presets.py \
+  src/tests/test_sensor_physics_models.py -q
+```
+
+## Reproducibility Checklist
+
+1. Record config JSON and seed-related fields.
+2. Record XML list and scenario selection.
+3. Persist result names and progress snapshots.
+4. Store validation reports and key plots with timestamps.
+5. Keep docs updated when config schema changes.

@@ -1,0 +1,32 @@
+---
+type: code-map-module
+module: robot_grasp.ui.runtime.physics.mixins.env
+source_path: src/robot_grasp/ui/runtime/physics/mixins/env.py
+generated_at: 2026-04-02T16:04:07.378771+00:00
+hotspot_score: 0.552633
+instability: 0.818182
+in_cycle: 0
+---
+
+# robot_grasp.ui.runtime.physics.mixins.env
+
+- Source file: `src/robot_grasp/ui/runtime/physics/mixins/env.py`
+- In degree: 2
+- Out degree: 9
+- Hotspot score: 0.552633
+- Instability: 0.818182
+
+## Imports
+
+- [robot_grasp.robotics.sensing.utils](robot_grasp__robotics__sensing__utils.md) (weight 6; imports 3; calls 3; symbols: available_sensor_names_from_xml;sensor_measurement_bounds;sensor_force_bounds)
+- [robot_grasp.simulator.pinch_task](robot_grasp__simulator__pinch_task.md) (weight 3; imports 1; calls 2; symbols: PinchTaskEnv)
+- [robot_grasp.ui.runtime.shared.defaults](robot_grasp__ui__runtime__shared__defaults.md) (weight 3; imports 1; calls 2; symbols: canonical_object_material_preset;object_material_preset_params)
+- [robot_grasp.config.xml.builder](robot_grasp__config__xml__builder.md) (weight 2; imports 1; calls 1; symbols: build_active_xml)
+- [robot_grasp.robotics.control.inference.topology](robot_grasp__robotics__control__inference__topology.md) (weight 2; imports 1; calls 1; symbols: infer_gripper_topology)
+- [robot_grasp.ui.runtime.physics.sensor_config](robot_grasp__ui__runtime__physics__sensor_config.md) (weight 2; imports 1; calls 1; symbols: build_active_sensor_config)
+- [robot_grasp.ui.runtime.shared.camera](robot_grasp__ui__runtime__shared__camera.md) (weight 2; imports 1; calls 1; symbols: apply_camera_config_to_state)
+- [robot_grasp.config.paths](robot_grasp__config__paths.md) (weight 1; imports 1; calls 0)
+
+## Imported By
+
+- [robot_grasp.ui.runtime.physics.thread](robot_grasp__ui__runtime__physics__thread.md) (weight 1; imports 1; calls 0)

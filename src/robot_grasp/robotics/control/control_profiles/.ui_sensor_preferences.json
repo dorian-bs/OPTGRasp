@@ -22,8 +22,8 @@
       "tip_material_profile": "soft_biomimetic"
     }
   },
-  "scenario_end_time_s": 60.0,
-  "scenario_max_force_n": 5.0,
+  "scenario_end_time_s": 8.0,
+  "scenario_max_force_n": 4.0,
   "scenario_runtime_tuning": {
     "lift_cycle": {
       "end_time_s": 8.8,
@@ -42,8 +42,8 @@
       "max_force_n": 3.5
     },
     "manual_hold": {
-      "end_time_s": 60.0,
-      "max_force_n": 5.0
+      "end_time_s": 8.0,
+      "max_force_n": 4.0
     }
   },
   "controller_type": "MPC",
@@ -58,7 +58,7 @@
     },
     "pink": {
       "enabled": true,
-      "scale": 0.868
+      "scale": 0.603
     },
     "quantization": {
       "enabled": true,
@@ -66,7 +66,7 @@
     },
     "impulse": {
       "enabled": true,
-      "scale": 1.588
+      "scale": 0.926
     }
   },
   "controller_input_filter_enabled": true,
