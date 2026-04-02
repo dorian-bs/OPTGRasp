@@ -34,6 +34,13 @@ workspace/**/mpc_nn_weights.pth
 # Local analysis artifacts
 .artifacts/
 
+# Obsidian local UI state (keep portable vault settings in git)
+**/.obsidian/app.json
+**/.obsidian/graph.json
+**/.obsidian/workspace.json
+**/.obsidian/workspace-mobile.json
+**/.obsidian/cache/
+
 # Optimization saved artifacts
 src/robot_grasp/robotics/control/control_profiles/optimization_results/
 src/robot_grasp/robotics/control/control_profiles/.ui_optimization_preferences.json

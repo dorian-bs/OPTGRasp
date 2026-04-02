@@ -3,6 +3,10 @@ from unittest.mock import patch
 
 import numpy as np
 
+from robot_grasp.optimization.variables.registry import (
+    CONTROLLER_GENE_LABELS,
+    CONTROLLER_GENE_ORDER,
+)
 from robot_grasp.robotics.sensing import defaults as sensor_defaults
 from robot_grasp.ui.dashboard.mixins.optimization import UIOptimizationMixin
 import robot_grasp.ui.runtime.shared.defaults as ui_defaults
@@ -24,6 +28,13 @@ class _DummyOptimizationPreferences(UIOptimizationMixin):
 
 
 class TestOptimizationScaleNormalization(unittest.TestCase):
+    def test_controller_gene_registry_is_single_source_for_ui_mixin(self):
+        ui = _DummyOptimizationPreferences()
+
+        self.assertEqual(UIOptimizationMixin._CONTROLLER_GENE_ORDER, CONTROLLER_GENE_ORDER)
+        self.assertDictEqual(UIOptimizationMixin._CONTROLLER_GENE_LABELS, CONTROLLER_GENE_LABELS)
+        self.assertEqual(ui._controller_gene_items(), [(key, CONTROLLER_GENE_LABELS[key]) for key in CONTROLLER_GENE_ORDER])
+
     def test_optimization_preferences_payload_matches_defaults_keys(self):
         ui = _DummyOptimizationPreferences()
 

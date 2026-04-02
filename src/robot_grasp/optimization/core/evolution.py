@@ -1,0 +1,288 @@
+import collections
+
+import numpy as np
+
+from robot_grasp.optimization.variables.registry import (
+    CONTROLLER_INTEGER_GENES,
+    CONTROLLER_NUMERIC_GENES,
+    controller_gene_search_bounds,
+)
+from robot_grasp.robotics.sensing import defaults as sensor_defaults
+
+
+def _ui_defaults():
+    import robot_grasp.ui.runtime.shared.defaults as ui_defaults
+
+    return ui_defaults
+
+
+def clip_range(lo, hi, hard_lo, hard_hi):
+    clipped_lo = float(np.clip(float(lo), hard_lo, hard_hi))
+    clipped_hi = float(np.clip(float(hi), hard_lo, hard_hi))
+    if clipped_hi < clipped_lo:
+        clipped_lo, clipped_hi = clipped_hi, clipped_lo
+    return clipped_lo, clipped_hi
+
+
+def sample_uniform(rng, lo, hi):
+    return float(rng.uniform(float(lo), float(hi)))
+
+
+def normalize_to_unit(value, lo, hi):
+    lo_v = float(lo)
+    hi_v = float(hi)
+    if hi_v <= lo_v:
+        return 0.0
+    try:
+        raw = float(value)
+    except (TypeError, ValueError):
+        return 0.0
+    return float(np.clip((raw - lo_v) / (hi_v - lo_v), 0.0, 1.0))
+
+
+def candidate_category_value(key, candidate):
+    if str(key) == "sensor_group":
+        return "+".join(sorted([str(v) for v in list(candidate.get("sensor_group", []) or [])]))
+    return str(candidate.get(key, ""))
+
+
+def build_optimization_evolution_spec(
+    *,
+    sensor_groups,
+    families,
+    scenarios,
+    young_range,
+    damping_range,
+    poisson_range,
+    material_cfg,
+    controller_cfg,
+):
+    ui_defaults = _ui_defaults()
+    numeric_bounds = {}
+    categorical_values = {}
+
+    if str(material_cfg.get("mode", "continuous")) == "continuous" and bool(material_cfg.get("enabled", True)):
+        numeric_bounds["young"] = (float(young_range[0]), float(young_range[1]))
+        numeric_bounds["damping"] = (float(damping_range[0]), float(damping_range[1]))
+        numeric_bounds["poisson"] = (float(poisson_range[0]), float(poisson_range[1]))
+
+    if bool(material_cfg.get("enabled", True)) and (len(list(families or [])) > 1):
+        categorical_values["family"] = [str(v) for v in list(families or [])]
+
+    if len(list(scenarios or [])) > 1:
+        categorical_values["scenario_id"] = [str(v) for v in list(scenarios or [])]
+
+    sensor_group_tokens = ["+".join(sorted([str(v) for v in list(group or [])])) for group in list(sensor_groups or [])]
+    sensor_group_tokens = [tok for tok in sensor_group_tokens if tok]
+    if len(sensor_group_tokens) > 1:
+        categorical_values["sensor_group"] = sorted(set(sensor_group_tokens))
+
+    if str(material_cfg.get("mode", "continuous")) == "preset_subset" and bool(material_cfg.get("enabled", True)):
+        presets = [str(v) for v in list(material_cfg.get("presets", []) or []) if str(v)]
+        if len(presets) > 1:
+            categorical_values["tip_material_profile"] = sorted(set(presets))
+
+    if bool(material_cfg.get("enabled", True)):
+        numeric_bounds["object_young"] = (float(young_range[0]), float(young_range[1]))
+        numeric_bounds["object_damping"] = (float(damping_range[0]), float(damping_range[1]))
+        numeric_bounds["object_poisson"] = (float(poisson_range[0]), float(poisson_range[1]))
+
+    opt_genes = set(controller_cfg.get("opt_genes", set())) if bool(controller_cfg.get("enabled", False)) else set()
+    if bool(controller_cfg.get("enabled", False)):
+        for gene in CONTROLLER_NUMERIC_GENES:
+            if gene not in opt_genes:
+                continue
+            bounds = controller_cfg.get(gene)
+            if not isinstance(bounds, (tuple, list)) or len(bounds) < 2:
+                continue
+            lo_v = float(bounds[0])
+            hi_v = float(bounds[1])
+            if hi_v <= lo_v:
+                continue
+            numeric_bounds[gene] = (lo_v, hi_v)
+
+        if ("controller_type" in opt_genes) and (len(list(controller_cfg.get("types", []) or [])) > 1):
+            categorical_values["controller_type"] = [str(v) for v in list(controller_cfg.get("types", []) or [])]
+        if "controller_input_filter_method" in opt_genes:
+            method_items = sorted(
+                set(
+                    [
+                        str(ui_defaults.canonical_input_filter_method(v))
+                        for v in list(controller_cfg.get("controller_input_filter_method", []) or [])
+                    ]
+                )
+            )
+            if len(method_items) > 1:
+                categorical_values["controller_input_filter_method"] = method_items
+
+    return {
+        "numeric_bounds": numeric_bounds,
+        "categorical_values": categorical_values,
+    }
+
+
+def record_optimization_individual_evolution(state, candidate, spec, category_counts, evaluated_count):
+    total = int(evaluated_count) + 1
+    numeric_bounds = dict(spec.get("numeric_bounds", {}) or {})
+    categorical_values = dict(spec.get("categorical_values", {}) or {})
+
+    with state.lock:
+        x_hist = getattr(state, "optimization_individual_index_history", None)
+        if x_hist is None:
+            return total
+        maxlen = int(getattr(x_hist, "maxlen", 500) or 500)
+        x_hist.append(float(total))
+
+        numeric_hist = dict(getattr(state, "optimization_evolved_numeric_history", {}) or {})
+        categorical_hist = dict(getattr(state, "optimization_evolved_categorical_fraction_history", {}) or {})
+
+        for key, (lo_v, hi_v) in numeric_bounds.items():
+            series = numeric_hist.get(key)
+            if series is None:
+                series = collections.deque(maxlen=maxlen)
+                numeric_hist[key] = series
+            series.append(float(normalize_to_unit(candidate.get(key, lo_v), lo_v, hi_v)))
+
+        for key, categories in categorical_values.items():
+            counts_for_key = category_counts.setdefault(key, {})
+            for category in list(categories or []):
+                counts_for_key.setdefault(str(category), 0)
+
+            chosen = candidate_category_value(key, candidate)
+            counts_for_key.setdefault(str(chosen), 0)
+            counts_for_key[str(chosen)] += 1
+
+            key_hist = dict(categorical_hist.get(key, {}) or {})
+            for category, count in counts_for_key.items():
+                series = key_hist.get(category)
+                if series is None:
+                    series = collections.deque(maxlen=maxlen)
+                    key_hist[category] = series
+                series.append(float(count) / float(total))
+            categorical_hist[key] = key_hist
+
+        state.optimization_evolved_numeric_history = numeric_hist
+        state.optimization_evolved_categorical_fraction_history = categorical_hist
+
+    return total
+
+
+def clip_candidate(candidate):
+    ui_defaults = _ui_defaults()
+    out = dict(candidate)
+    out["young"] = float(np.clip(float(out.get("young", ui_defaults.OPT_YOUNG_MIN)), ui_defaults.OPT_YOUNG_MIN, ui_defaults.OPT_YOUNG_MAX))
+    out["damping"] = float(np.clip(float(out.get("damping", ui_defaults.OPT_DAMPING_MIN)), ui_defaults.OPT_DAMPING_MIN, ui_defaults.OPT_DAMPING_MAX))
+    out["poisson"] = float(np.clip(float(out.get("poisson", ui_defaults.OPT_POISSON_MIN)), ui_defaults.OPT_POISSON_MIN, ui_defaults.OPT_POISSON_MAX))
+    out["scenario_id"] = str(out.get("scenario_id", ui_defaults.DEFAULT_SCENARIO_ID))
+    out["family"] = str(out.get("family", "ideal") or "ideal")
+    if "tip_body" in out:
+        out["tip_body"] = sensor_defaults.canonical_tip_body_type(out.get("tip_body", sensor_defaults.DEFAULT_TIP_BODY_TYPE))
+
+    bounds_by_key = controller_gene_search_bounds()
+    for key in CONTROLLER_NUMERIC_GENES:
+        if key not in out or key not in bounds_by_key:
+            continue
+        lo_v, hi_v = bounds_by_key[key]
+        fallback = out.get(key)
+        if fallback is None:
+            fallback = ui_defaults.optimization_preferences_defaults().get(key, lo_v)
+        clipped = float(np.clip(float(fallback), float(lo_v), float(hi_v)))
+        if key in CONTROLLER_INTEGER_GENES:
+            out[key] = int(np.clip(int(round(clipped)), int(round(lo_v)), int(round(hi_v))))
+        else:
+            out[key] = float(clipped)
+
+    if "controller_input_filter_method" in out:
+        out["controller_input_filter_method"] = str(
+            ui_defaults.canonical_input_filter_method(
+                out.get("controller_input_filter_method", getattr(ui_defaults, "DEFAULT_CONTROLLER_INPUT_FILTER_METHOD", "lpf"))
+            )
+        )
+    if "controller_type" in out:
+        out["controller_type"] = str(out.get("controller_type", ui_defaults.DEFAULT_CONTROLLER_TYPE) or ui_defaults.DEFAULT_CONTROLLER_TYPE)
+
+    if "tip_material_profile" in out:
+        out["tip_material_profile"] = sensor_defaults.canonical_tip_material_profile(out.get("tip_material_profile", sensor_defaults.DEFAULT_TIP_MATERIAL_PROFILE))
+
+    for object_key, fallback, lo, hi in (
+        ("object_young", ui_defaults.OPT_YOUNG_MIN, ui_defaults.OPT_YOUNG_MIN, ui_defaults.OPT_YOUNG_MAX),
+        ("object_damping", ui_defaults.OPT_DAMPING_MIN, ui_defaults.OPT_DAMPING_MIN, ui_defaults.OPT_DAMPING_MAX),
+        ("object_poisson", ui_defaults.OPT_POISSON_MIN, ui_defaults.OPT_POISSON_MIN, ui_defaults.OPT_POISSON_MAX),
+    ):
+        if object_key in out:
+            out[object_key] = float(np.clip(float(out.get(object_key, fallback)), lo, hi))
+
+    sensor_group = out.get("sensor_group", [])
+    out["sensor_group"] = [str(name) for name in list(sensor_group or []) if str(name)]
+    return out
+
+
+def continuous_gene_specs(young_range, damping_range, poisson_range, material_cfg, controller_cfg):
+    specs = []
+    if str(material_cfg.get("mode", "continuous")) == "continuous" and bool(material_cfg.get("enabled", True)):
+        specs.extend(
+            [
+                {"key": "young", "lo": float(young_range[0]), "hi": float(young_range[1]), "integer": False},
+                {"key": "damping", "lo": float(damping_range[0]), "hi": float(damping_range[1]), "integer": False},
+                {"key": "poisson", "lo": float(poisson_range[0]), "hi": float(poisson_range[1]), "integer": False},
+            ]
+        )
+    if bool(material_cfg.get("enabled", True)):
+        specs.extend(
+            [
+                {"key": "object_young", "lo": float(young_range[0]), "hi": float(young_range[1]), "integer": False},
+                {"key": "object_damping", "lo": float(damping_range[0]), "hi": float(damping_range[1]), "integer": False},
+                {"key": "object_poisson", "lo": float(poisson_range[0]), "hi": float(poisson_range[1]), "integer": False},
+            ]
+        )
+
+    if bool(controller_cfg.get("enabled", False)):
+        opt_genes = set(controller_cfg.get("opt_genes", set()))
+        for key in CONTROLLER_NUMERIC_GENES:
+            if key in opt_genes and (key in controller_cfg):
+                lo, hi = controller_cfg[key]
+                specs.append({"key": key, "lo": float(lo), "hi": float(hi), "integer": key in CONTROLLER_INTEGER_GENES})
+    return specs
+
+
+def candidate_to_vector(candidate, specs):
+    out = []
+    for spec in list(specs or []):
+        key = str(spec.get("key"))
+        lo = float(spec.get("lo", 0.0))
+        hi = float(spec.get("hi", lo))
+        span = max(1e-12, hi - lo)
+        raw = float(candidate.get(key, lo))
+        normalized = (raw - lo) / span
+        out.append(float(np.clip(normalized, 0.0, 1.0)))
+    return np.asarray(out, dtype=np.float64)
+
+
+def vector_to_candidate(base_candidate, specs, vec):
+    out = dict(base_candidate)
+    arr = np.asarray(vec, dtype=np.float64).reshape(-1)
+    for idx, spec in enumerate(list(specs or [])):
+        if idx >= arr.size:
+            break
+        key = str(spec.get("key"))
+        lo = float(spec.get("lo", -1e12))
+        hi = float(spec.get("hi", 1e12))
+        span = max(1e-12, hi - lo)
+        unit = float(np.clip(float(arr[idx]), 0.0, 1.0))
+        val = float(np.clip(lo + (unit * span), lo, hi))
+        if bool(spec.get("integer", False)):
+            out[key] = int(np.clip(int(round(val)), int(round(lo)), int(round(hi))))
+        else:
+            out[key] = float(val)
+    return out
+
+
+def psd_covariance(cov, diag_floor):
+    cov_arr = np.asarray(cov, dtype=np.float64)
+    if cov_arr.ndim != 2 or cov_arr.shape[0] != cov_arr.shape[1]:
+        return None
+    cov_sym = 0.5 * (cov_arr + cov_arr.T)
+    eigvals, eigvecs = np.linalg.eigh(cov_sym)
+    floor = float(max(1e-12, diag_floor))
+    eigvals = np.maximum(eigvals, floor)
+    return (eigvecs @ np.diag(eigvals) @ eigvecs.T).astype(np.float64)

@@ -13,6 +13,28 @@ from pathlib import Path
 import dearpygui.dearpygui as dpg
 import numpy as np
 
+from robot_grasp.optimization.core.evolution import (
+    build_optimization_evolution_spec,
+    candidate_category_value,
+    candidate_to_vector,
+    clip_candidate,
+    clip_range,
+    continuous_gene_specs,
+    normalize_to_unit,
+    psd_covariance,
+    record_optimization_individual_evolution,
+    sample_uniform,
+    vector_to_candidate,
+)
+from robot_grasp.optimization.variables.registry import (
+    CONTROLLER_GENE_LABELS,
+    CONTROLLER_GENE_ORDER,
+    CONTROLLER_INTEGER_GENES,
+    CONTROLLER_NUMERIC_GENES,
+    controller_default_fixed_values,
+    controller_gene_items,
+    normalize_controller_fixed_defaults,
+)
 from robot_grasp.config.scenarios import (
     get_scenario,
     list_scenario_labels,
@@ -30,67 +52,18 @@ from robot_grasp.ui.dashboard.helpers.normalization import (
 
 
 class UIOptimizationMixin:
-    _CONTROLLER_GENE_ORDER = (
-        "controller_type",
-        "pid_kp",
-        "pid_ki",
-        "pid_kd",
-        "mpc_q",
-        "mpc_r",
-        "mpc_lf",
-        "mpc_ld",
-        "mpc_horizon",
-        "controller_sampling_rate_hz",
-        "controller_input_filter_method",
-        "controller_input_filter_alpha",
-        "controller_input_filter_beta",
-        "controller_input_filter_gamma",
-    )
-
-    _CONTROLLER_GENE_LABELS = {
-        "controller_type": "Controller Type",
-        "pid_kp": "PID Kp",
-        "pid_ki": "PID Ki",
-        "pid_kd": "PID Kd",
-        "mpc_q": "MPC Q",
-        "mpc_r": "MPC R",
-        "mpc_lf": "MPC L_f",
-        "mpc_ld": "MPC L_d",
-        "mpc_horizon": "MPC Horizon",
-        "controller_sampling_rate_hz": "Sampling Freq (Hz)",
-        "controller_input_filter_method": "Input Filter Method",
-        "controller_input_filter_alpha": "Input Alpha",
-        "controller_input_filter_beta": "Input Beta",
-        "controller_input_filter_gamma": "Input Gamma",
-    }
+    _CONTROLLER_GENE_ORDER = CONTROLLER_GENE_ORDER
+    _CONTROLLER_GENE_LABELS = CONTROLLER_GENE_LABELS
 
     @staticmethod
     def _optimization_fixed_defaults_path():
         return CONTROLLER_CONFIG_DIR / "optimization_fixed_defaults.json"
 
     def _controller_gene_items(self):
-        return [
-            (gene, self._CONTROLLER_GENE_LABELS.get(gene, gene))
-            for gene in self._CONTROLLER_GENE_ORDER
-        ]
+        return controller_gene_items()
 
     def _load_optimization_fixed_defaults(self):
-        defaults = {
-            "controller_type": str(ui_defaults.DEFAULT_CONTROLLER_TYPE),
-            "pid_kp": float(ui_defaults.DEFAULT_PID_KP),
-            "pid_ki": float(ui_defaults.DEFAULT_PID_KI),
-            "pid_kd": float(ui_defaults.DEFAULT_PID_KD),
-            "mpc_q": float(ui_defaults.DEFAULT_MPC_Q),
-            "mpc_r": float(ui_defaults.DEFAULT_MPC_R),
-            "mpc_lf": float(ui_defaults.DEFAULT_MPC_LF),
-            "mpc_ld": float(ui_defaults.DEFAULT_MPC_LD),
-            "mpc_horizon": int(ui_defaults.DEFAULT_MPC_HORIZON),
-            "controller_sampling_rate_hz": float(ui_defaults.DEFAULT_CONTROLLER_SAMPLING_RATE_HZ),
-            "controller_input_filter_method": str(getattr(ui_defaults, "DEFAULT_CONTROLLER_INPUT_FILTER_METHOD", "lpf")),
-            "controller_input_filter_alpha": float(ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ALPHA),
-            "controller_input_filter_beta": float(getattr(ui_defaults, "DEFAULT_CONTROLLER_INPUT_FILTER_BETA", 0.10)),
-            "controller_input_filter_gamma": float(getattr(ui_defaults, "DEFAULT_CONTROLLER_INPUT_FILTER_GAMMA", 0.01)),
-        }
+        defaults = controller_default_fixed_values()
 
         path = self._optimization_fixed_defaults_path()
         if not path.exists():
@@ -102,31 +75,22 @@ class UIOptimizationMixin:
         except (OSError, json.JSONDecodeError, TypeError, ValueError):
             return defaults
 
-        if not isinstance(data, dict):
-            return defaults
+        return normalize_controller_fixed_defaults(data)
 
-        merged = dict(defaults)
-        for key in merged.keys():
-            if key not in data:
-                continue
-            value = data.get(key)
-            if key in {"controller_type"}:
-                merged[key] = str(value)
-            elif key in {"controller_input_filter_method"}:
-                merged[key] = str(ui_defaults.canonical_input_filter_method(value))
-            elif key in {"mpc_horizon"}:
-                try:
-                    merged[key] = int(value)
-                except (TypeError, ValueError):
-                    pass
-            elif key in {"controller_input_filter_enabled"}:
-                merged[key] = bool(value)
+    def _controller_fixed_manual_from_baseline(self, baseline):
+        fixed_defaults = controller_default_fixed_values()
+        values = {}
+        for gene in CONTROLLER_GENE_ORDER:
+            raw_value = baseline.get(gene, fixed_defaults[gene])
+            if gene == "controller_input_filter_method":
+                values[gene] = str(ui_defaults.canonical_input_filter_method(raw_value))
+            elif gene in CONTROLLER_INTEGER_GENES:
+                values[gene] = int(raw_value)
+            elif gene in CONTROLLER_NUMERIC_GENES:
+                values[gene] = float(raw_value)
             else:
-                try:
-                    merged[key] = float(value)
-                except (TypeError, ValueError):
-                    pass
-        return merged
+                values[gene] = str(raw_value)
+        return values
     def _optimization_preferences_payload(self):
         return {
             "optimization_sensor_groups_text": str(getattr(self, "optimization_sensor_groups_text", "") or ""),
@@ -1065,33 +1029,19 @@ class UIOptimizationMixin:
 
     @staticmethod
     def _clip_range(lo, hi, hard_lo, hard_hi):
-        clipped_lo = float(np.clip(float(lo), hard_lo, hard_hi))
-        clipped_hi = float(np.clip(float(hi), hard_lo, hard_hi))
-        if clipped_hi < clipped_lo:
-            clipped_lo, clipped_hi = clipped_hi, clipped_lo
-        return clipped_lo, clipped_hi
+        return clip_range(lo, hi, hard_lo, hard_hi)
 
     @staticmethod
     def _sample_uniform(rng, lo, hi):
-        return float(rng.uniform(float(lo), float(hi)))
+        return sample_uniform(rng, lo, hi)
 
     @staticmethod
     def _normalize_to_unit(value, lo, hi):
-        lo_v = float(lo)
-        hi_v = float(hi)
-        if hi_v <= lo_v:
-            return 0.0
-        try:
-            raw = float(value)
-        except (TypeError, ValueError):
-            return 0.0
-        return float(np.clip((raw - lo_v) / (hi_v - lo_v), 0.0, 1.0))
+        return normalize_to_unit(value, lo, hi)
 
     @staticmethod
     def _candidate_category_value(key, candidate):
-        if str(key) == "sensor_group":
-            return "+".join(sorted([str(v) for v in list(candidate.get("sensor_group", []) or [])]))
-        return str(candidate.get(key, ""))
+        return candidate_category_value(key, candidate)
 
     def _optimization_evolution_spec(
         self,
@@ -1105,228 +1055,29 @@ class UIOptimizationMixin:
         material_cfg,
         controller_cfg,
     ):
-        numeric_bounds = {}
-        categorical_values = {}
-
-        if str(material_cfg.get("mode", "continuous")) == "continuous" and bool(material_cfg.get("enabled", True)):
-            numeric_bounds["young"] = (float(young_range[0]), float(young_range[1]))
-            numeric_bounds["damping"] = (float(damping_range[0]), float(damping_range[1]))
-            numeric_bounds["poisson"] = (float(poisson_range[0]), float(poisson_range[1]))
-
-        if bool(material_cfg.get("enabled", True)) and (len(list(families or [])) > 1):
-            categorical_values["family"] = [str(v) for v in list(families or [])]
-
-        if len(list(scenarios or [])) > 1:
-            categorical_values["scenario_id"] = [str(v) for v in list(scenarios or [])]
-
-        sensor_group_tokens = ["+".join(sorted([str(v) for v in list(group or [])])) for group in list(sensor_groups or [])]
-        sensor_group_tokens = [tok for tok in sensor_group_tokens if tok]
-        if len(sensor_group_tokens) > 1:
-            categorical_values["sensor_group"] = sorted(set(sensor_group_tokens))
-
-        if str(material_cfg.get("mode", "continuous")) == "preset_subset" and bool(material_cfg.get("enabled", True)):
-            presets = [str(v) for v in list(material_cfg.get("presets", []) or []) if str(v)]
-            if len(presets) > 1:
-                categorical_values["tip_material_profile"] = sorted(set(presets))
-
-        if bool(material_cfg.get("enabled", True)):
-            numeric_bounds["object_young"] = (float(young_range[0]), float(young_range[1]))
-            numeric_bounds["object_damping"] = (float(damping_range[0]), float(damping_range[1]))
-            numeric_bounds["object_poisson"] = (float(poisson_range[0]), float(poisson_range[1]))
-
-        opt_genes = set(controller_cfg.get("opt_genes", set())) if bool(controller_cfg.get("enabled", False)) else set()
-        if bool(controller_cfg.get("enabled", False)):
-            numeric_gene_ranges = {
-                "pid_kp": controller_cfg.get("pid_kp"),
-                "pid_ki": controller_cfg.get("pid_ki"),
-                "pid_kd": controller_cfg.get("pid_kd"),
-                "mpc_q": controller_cfg.get("mpc_q"),
-                "mpc_r": controller_cfg.get("mpc_r"),
-                "mpc_lf": controller_cfg.get("mpc_lf"),
-                "mpc_ld": controller_cfg.get("mpc_ld"),
-                "mpc_horizon": controller_cfg.get("mpc_horizon"),
-                "controller_sampling_rate_hz": controller_cfg.get("controller_sampling_rate_hz"),
-                "controller_input_filter_alpha": controller_cfg.get("controller_input_filter_alpha"),
-                "controller_input_filter_beta": controller_cfg.get("controller_input_filter_beta"),
-                "controller_input_filter_gamma": controller_cfg.get("controller_input_filter_gamma"),
-            }
-            for gene, bounds in numeric_gene_ranges.items():
-                if gene not in opt_genes:
-                    continue
-                if not isinstance(bounds, (tuple, list)) or len(bounds) < 2:
-                    continue
-                lo_v = float(bounds[0])
-                hi_v = float(bounds[1])
-                if hi_v <= lo_v:
-                    continue
-                numeric_bounds[gene] = (lo_v, hi_v)
-
-            if ("controller_type" in opt_genes) and (len(list(controller_cfg.get("types", []) or [])) > 1):
-                categorical_values["controller_type"] = [str(v) for v in list(controller_cfg.get("types", []) or [])]
-            if "controller_input_filter_method" in opt_genes:
-                method_items = sorted(set([
-                    str(ui_defaults.canonical_input_filter_method(v))
-                    for v in list(controller_cfg.get("controller_input_filter_method", []) or [])
-                ]))
-                if len(method_items) > 1:
-                    categorical_values["controller_input_filter_method"] = method_items
-
-        return {
-            "numeric_bounds": numeric_bounds,
-            "categorical_values": categorical_values,
-        }
+        return build_optimization_evolution_spec(
+            sensor_groups=sensor_groups,
+            families=families,
+            scenarios=scenarios,
+            young_range=young_range,
+            damping_range=damping_range,
+            poisson_range=poisson_range,
+            material_cfg=material_cfg,
+            controller_cfg=controller_cfg,
+        )
 
     def _record_optimization_individual_evolution(self, candidate, spec, category_counts, evaluated_count):
-        total = int(evaluated_count) + 1
-        numeric_bounds = dict(spec.get("numeric_bounds", {}) or {})
-        categorical_values = dict(spec.get("categorical_values", {}) or {})
-
-        with self.state.lock:
-            x_hist = getattr(self.state, "optimization_individual_index_history", None)
-            if x_hist is None:
-                return total
-            maxlen = int(getattr(x_hist, "maxlen", 500) or 500)
-            x_hist.append(float(total))
-
-            numeric_hist = dict(getattr(self.state, "optimization_evolved_numeric_history", {}) or {})
-            categorical_hist = dict(getattr(self.state, "optimization_evolved_categorical_fraction_history", {}) or {})
-
-            for key, (lo_v, hi_v) in numeric_bounds.items():
-                series = numeric_hist.get(key)
-                if series is None:
-                    series = collections.deque(maxlen=maxlen)
-                    numeric_hist[key] = series
-                series.append(float(self._normalize_to_unit(candidate.get(key, lo_v), lo_v, hi_v)))
-
-            for key, categories in categorical_values.items():
-                counts_for_key = category_counts.setdefault(key, {})
-                for category in list(categories or []):
-                    counts_for_key.setdefault(str(category), 0)
-
-                chosen = self._candidate_category_value(key, candidate)
-                counts_for_key.setdefault(str(chosen), 0)
-                counts_for_key[str(chosen)] += 1
-
-                key_hist = dict(categorical_hist.get(key, {}) or {})
-                for category, count in counts_for_key.items():
-                    series = key_hist.get(category)
-                    if series is None:
-                        series = collections.deque(maxlen=maxlen)
-                        key_hist[category] = series
-                    series.append(float(count) / float(total))
-                categorical_hist[key] = key_hist
-
-            self.state.optimization_evolved_numeric_history = numeric_hist
-            self.state.optimization_evolved_categorical_fraction_history = categorical_hist
-
-        return total
+        return record_optimization_individual_evolution(
+            self.state,
+            candidate,
+            spec,
+            category_counts,
+            evaluated_count,
+        )
 
     @staticmethod
     def _clip_candidate(candidate):
-        out = dict(candidate)
-        out["young"] = float(np.clip(float(out.get("young", ui_defaults.OPT_YOUNG_MIN)), ui_defaults.OPT_YOUNG_MIN, ui_defaults.OPT_YOUNG_MAX))
-        out["damping"] = float(np.clip(float(out.get("damping", ui_defaults.OPT_DAMPING_MIN)), ui_defaults.OPT_DAMPING_MIN, ui_defaults.OPT_DAMPING_MAX))
-        out["poisson"] = float(np.clip(float(out.get("poisson", ui_defaults.OPT_POISSON_MIN)), ui_defaults.OPT_POISSON_MIN, ui_defaults.OPT_POISSON_MAX))
-        out["scenario_id"] = str(out.get("scenario_id", ui_defaults.DEFAULT_SCENARIO_ID))
-        out["family"] = str(out.get("family", "ideal") or "ideal")
-        if "tip_body" in out:
-            out["tip_body"] = sensor_defaults.canonical_tip_body_type(
-                out.get("tip_body", sensor_defaults.DEFAULT_TIP_BODY_TYPE)
-            )
-        if "controller_type" in out:
-            out["controller_type"] = str(out.get("controller_type", ui_defaults.DEFAULT_CONTROLLER_TYPE) or ui_defaults.DEFAULT_CONTROLLER_TYPE)
-        if "pid_kp" in out:
-            out["pid_kp"] = float(np.clip(
-                float(out.get("pid_kp", ui_defaults.DEFAULT_PID_KP)),
-                getattr(ui_defaults, "OPTIMIZATION_PID_KP_SEARCH_MIN", 0.0),
-                getattr(ui_defaults, "OPTIMIZATION_PID_KP_SEARCH_MAX", 1e6),
-            ))
-        if "pid_ki" in out:
-            out["pid_ki"] = float(np.clip(
-                float(out.get("pid_ki", ui_defaults.DEFAULT_PID_KI)),
-                getattr(ui_defaults, "OPTIMIZATION_PID_KI_SEARCH_MIN", 0.0),
-                getattr(ui_defaults, "OPTIMIZATION_PID_KI_SEARCH_MAX", 1e6),
-            ))
-        if "pid_kd" in out:
-            out["pid_kd"] = float(np.clip(
-                float(out.get("pid_kd", ui_defaults.DEFAULT_PID_KD)),
-                getattr(ui_defaults, "OPTIMIZATION_PID_KD_SEARCH_MIN", 0.0),
-                getattr(ui_defaults, "OPTIMIZATION_PID_KD_SEARCH_MAX", 1e6),
-            ))
-        if "mpc_q" in out:
-            out["mpc_q"] = float(np.clip(
-                float(out.get("mpc_q", ui_defaults.DEFAULT_MPC_Q)),
-                getattr(ui_defaults, "OPTIMIZATION_MPC_Q_SEARCH_MIN", 1e-8),
-                getattr(ui_defaults, "OPTIMIZATION_MPC_Q_SEARCH_MAX", 1e9),
-            ))
-        if "mpc_r" in out:
-            out["mpc_r"] = float(np.clip(
-                float(out.get("mpc_r", ui_defaults.DEFAULT_MPC_R)),
-                getattr(ui_defaults, "OPTIMIZATION_MPC_R_SEARCH_MIN", 1e-8),
-                getattr(ui_defaults, "OPTIMIZATION_MPC_R_SEARCH_MAX", 1e9),
-            ))
-        if "mpc_lf" in out:
-            out["mpc_lf"] = float(np.clip(
-                float(out.get("mpc_lf", ui_defaults.DEFAULT_MPC_LF)),
-                getattr(ui_defaults, "OPTIMIZATION_MPC_LF_SEARCH_MIN", 0.0),
-                getattr(ui_defaults, "OPTIMIZATION_MPC_LF_SEARCH_MAX", 1e4),
-            ))
-        if "mpc_ld" in out:
-            out["mpc_ld"] = float(np.clip(
-                float(out.get("mpc_ld", ui_defaults.DEFAULT_MPC_LD)),
-                getattr(ui_defaults, "OPTIMIZATION_MPC_LD_SEARCH_MIN", 0.0),
-                getattr(ui_defaults, "OPTIMIZATION_MPC_LD_SEARCH_MAX", 1e3),
-            ))
-        if "mpc_horizon" in out:
-            out["mpc_horizon"] = int(np.clip(
-                int(out.get("mpc_horizon", ui_defaults.DEFAULT_MPC_HORIZON)),
-                int(getattr(ui_defaults, "OPTIMIZATION_MPC_HORIZON_SEARCH_MIN", 1)),
-                int(getattr(ui_defaults, "OPTIMIZATION_MPC_HORIZON_SEARCH_MAX", 2000)),
-            ))
-        if "controller_sampling_rate_hz" in out:
-            out["controller_sampling_rate_hz"] = float(np.clip(
-                float(out.get("controller_sampling_rate_hz", ui_defaults.DEFAULT_CONTROLLER_SAMPLING_RATE_HZ)),
-                getattr(ui_defaults, "OPTIMIZATION_CTRL_RATE_SEARCH_MIN_HZ", 0.1),
-                getattr(ui_defaults, "OPTIMIZATION_CTRL_RATE_SEARCH_MAX_HZ", 5000.0),
-            ))
-        if "controller_input_filter_method" in out:
-            out["controller_input_filter_method"] = str(
-                ui_defaults.canonical_input_filter_method(
-                    out.get("controller_input_filter_method", getattr(ui_defaults, "DEFAULT_CONTROLLER_INPUT_FILTER_METHOD", "lpf"))
-                )
-            )
-        if "controller_input_filter_alpha" in out:
-            out["controller_input_filter_alpha"] = float(np.clip(
-                float(out.get("controller_input_filter_alpha", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ALPHA)),
-                getattr(ui_defaults, "OPTIMIZATION_INPUT_ALPHA_SEARCH_MIN", 0.0),
-                getattr(ui_defaults, "OPTIMIZATION_INPUT_ALPHA_SEARCH_MAX", 1.0),
-            ))
-        if "controller_input_filter_beta" in out:
-            out["controller_input_filter_beta"] = float(np.clip(
-                float(out.get("controller_input_filter_beta", getattr(ui_defaults, "DEFAULT_CONTROLLER_INPUT_FILTER_BETA", 0.10))),
-                getattr(ui_defaults, "OPTIMIZATION_INPUT_BETA_SEARCH_MIN", 0.0),
-                getattr(ui_defaults, "OPTIMIZATION_INPUT_BETA_SEARCH_MAX", 1.0),
-            ))
-        if "controller_input_filter_gamma" in out:
-            out["controller_input_filter_gamma"] = float(np.clip(
-                float(out.get("controller_input_filter_gamma", getattr(ui_defaults, "DEFAULT_CONTROLLER_INPUT_FILTER_GAMMA", 0.01))),
-                getattr(ui_defaults, "OPTIMIZATION_INPUT_GAMMA_SEARCH_MIN", 0.0),
-                getattr(ui_defaults, "OPTIMIZATION_INPUT_GAMMA_SEARCH_MAX", 1.0),
-            ))
-        if "tip_material_profile" in out:
-            out["tip_material_profile"] = sensor_defaults.canonical_tip_material_profile(
-                out.get("tip_material_profile", sensor_defaults.DEFAULT_TIP_MATERIAL_PROFILE)
-            )
-        for object_key, fallback, lo, hi in (
-            ("object_young", ui_defaults.OPT_YOUNG_MIN, ui_defaults.OPT_YOUNG_MIN, ui_defaults.OPT_YOUNG_MAX),
-            ("object_damping", ui_defaults.OPT_DAMPING_MIN, ui_defaults.OPT_DAMPING_MIN, ui_defaults.OPT_DAMPING_MAX),
-            ("object_poisson", ui_defaults.OPT_POISSON_MIN, ui_defaults.OPT_POISSON_MIN, ui_defaults.OPT_POISSON_MAX),
-        ):
-            if object_key in out:
-                out[object_key] = float(np.clip(float(out.get(object_key, fallback)), lo, hi))
-        sensor_group = out.get("sensor_group", [])
-        out["sensor_group"] = [str(name) for name in list(sensor_group or []) if str(name)]
-        return out
+        return clip_candidate(candidate)
 
     def _build_candidate_label(self, rank, scored_item):
         candidate = dict(scored_item.get("candidate", {}) or {})
@@ -1820,24 +1571,37 @@ class UIOptimizationMixin:
         if bool(controller_cfg.get("enabled", False)):
             opt_genes = set(controller_cfg.get("opt_genes", set()))
             fixed = dict(controller_cfg.get("fixed", {}))
-            candidate.update(
-                {
-                    "controller_type": str(rng.choice(controller_cfg["types"])) if "controller_type" in opt_genes else str(fixed.get("controller_type", ui_defaults.DEFAULT_CONTROLLER_TYPE)),
-                    "pid_kp": self._sample_uniform(rng, *controller_cfg["pid_kp"]) if "pid_kp" in opt_genes else float(fixed.get("pid_kp", ui_defaults.DEFAULT_PID_KP)),
-                    "pid_ki": self._sample_uniform(rng, *controller_cfg["pid_ki"]) if "pid_ki" in opt_genes else float(fixed.get("pid_ki", ui_defaults.DEFAULT_PID_KI)),
-                    "pid_kd": self._sample_uniform(rng, *controller_cfg["pid_kd"]) if "pid_kd" in opt_genes else float(fixed.get("pid_kd", ui_defaults.DEFAULT_PID_KD)),
-                    "mpc_q": self._sample_uniform(rng, *controller_cfg["mpc_q"]) if "mpc_q" in opt_genes else float(fixed.get("mpc_q", ui_defaults.DEFAULT_MPC_Q)),
-                    "mpc_r": self._sample_uniform(rng, *controller_cfg["mpc_r"]) if "mpc_r" in opt_genes else float(fixed.get("mpc_r", ui_defaults.DEFAULT_MPC_R)),
-                    "mpc_lf": self._sample_uniform(rng, *controller_cfg["mpc_lf"]) if "mpc_lf" in opt_genes else float(fixed.get("mpc_lf", ui_defaults.DEFAULT_MPC_LF)),
-                    "mpc_ld": self._sample_uniform(rng, *controller_cfg["mpc_ld"]) if "mpc_ld" in opt_genes else float(fixed.get("mpc_ld", ui_defaults.DEFAULT_MPC_LD)),
-                    "mpc_horizon": int(round(self._sample_uniform(rng, *controller_cfg["mpc_horizon"]))) if "mpc_horizon" in opt_genes else int(fixed.get("mpc_horizon", ui_defaults.DEFAULT_MPC_HORIZON)),
-                    "controller_sampling_rate_hz": self._sample_uniform(rng, *controller_cfg["controller_sampling_rate_hz"]) if "controller_sampling_rate_hz" in opt_genes else float(fixed.get("controller_sampling_rate_hz", ui_defaults.DEFAULT_CONTROLLER_SAMPLING_RATE_HZ)),
-                    "controller_input_filter_method": str(rng.choice(controller_cfg["controller_input_filter_method"])) if "controller_input_filter_method" in opt_genes else str(fixed.get("controller_input_filter_method", getattr(ui_defaults, "DEFAULT_CONTROLLER_INPUT_FILTER_METHOD", "lpf"))),
-                    "controller_input_filter_alpha": self._sample_uniform(rng, *controller_cfg["controller_input_filter_alpha"]) if "controller_input_filter_alpha" in opt_genes else float(fixed.get("controller_input_filter_alpha", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ALPHA)),
-                    "controller_input_filter_beta": self._sample_uniform(rng, *controller_cfg["controller_input_filter_beta"]) if "controller_input_filter_beta" in opt_genes else float(fixed.get("controller_input_filter_beta", getattr(ui_defaults, "DEFAULT_CONTROLLER_INPUT_FILTER_BETA", 0.10))),
-                    "controller_input_filter_gamma": self._sample_uniform(rng, *controller_cfg["controller_input_filter_gamma"]) if "controller_input_filter_gamma" in opt_genes else float(fixed.get("controller_input_filter_gamma", getattr(ui_defaults, "DEFAULT_CONTROLLER_INPUT_FILTER_GAMMA", 0.01))),
-                }
-            )
+            fixed_defaults = controller_default_fixed_values()
+            for gene in CONTROLLER_GENE_ORDER:
+                if gene == "controller_type":
+                    if gene in opt_genes:
+                        candidate[gene] = str(rng.choice(controller_cfg.get("types", [ui_defaults.DEFAULT_CONTROLLER_TYPE])))
+                    else:
+                        candidate[gene] = str(fixed.get(gene, fixed_defaults[gene]))
+                    continue
+                if gene == "controller_input_filter_method":
+                    if gene in opt_genes:
+                        candidate[gene] = str(rng.choice(controller_cfg.get(gene, [getattr(ui_defaults, "DEFAULT_CONTROLLER_INPUT_FILTER_METHOD", "lpf")])))
+                    else:
+                        candidate[gene] = str(fixed.get(gene, fixed_defaults[gene]))
+                    continue
+                if gene not in CONTROLLER_NUMERIC_GENES:
+                    continue
+
+                bounds = controller_cfg.get(gene)
+                if gene in opt_genes and isinstance(bounds, (tuple, list)) and len(bounds) >= 2:
+                    sampled = self._sample_uniform(rng, bounds[0], bounds[1])
+                    if gene in CONTROLLER_INTEGER_GENES:
+                        candidate[gene] = int(round(sampled))
+                    else:
+                        candidate[gene] = float(sampled)
+                    continue
+
+                fallback = fixed.get(gene, fixed_defaults[gene])
+                if gene in CONTROLLER_INTEGER_GENES:
+                    candidate[gene] = int(fallback)
+                else:
+                    candidate[gene] = float(fallback)
         else:
             candidate.update(dict(controller_cfg.get("fixed_manual", {}) or {}))
         return self._clip_candidate(candidate)
@@ -1905,28 +1669,18 @@ class UIOptimizationMixin:
             if ("controller_input_filter_method" in opt_genes) and rng.random() < 0.2:
                 out["controller_input_filter_method"] = str(rng.choice(controller_cfg["controller_input_filter_method"]))
 
-            for key, span_key in (
-                ("pid_kp", "pid_kp"),
-                ("pid_ki", "pid_ki"),
-                ("pid_kd", "pid_kd"),
-                ("mpc_q", "mpc_q"),
-                ("mpc_r", "mpc_r"),
-                ("mpc_lf", "mpc_lf"),
-                ("mpc_ld", "mpc_ld"),
-                ("controller_sampling_rate_hz", "controller_sampling_rate_hz"),
-                ("controller_input_filter_alpha", "controller_input_filter_alpha"),
-                ("controller_input_filter_beta", "controller_input_filter_beta"),
-                ("controller_input_filter_gamma", "controller_input_filter_gamma"),
-            ):
-                lo, hi = controller_cfg[span_key]
+            for key in CONTROLLER_NUMERIC_GENES:
+                bounds = controller_cfg.get(key)
+                if key not in opt_genes or not isinstance(bounds, (tuple, list)) or len(bounds) < 2:
+                    continue
+                lo, hi = float(bounds[0]), float(bounds[1])
                 span = max(1e-9, float(hi - lo))
                 curr = float(out.get(key, lo))
-                if key in opt_genes:
-                    out[key] = curr + rng.normalvariate(0.0, mutation_ratio * span)
-
-            lo_h, hi_h = controller_cfg["mpc_horizon"]
-            if "mpc_horizon" in opt_genes:
-                out["mpc_horizon"] = int(round(float(out.get("mpc_horizon", lo_h)) + rng.normalvariate(0.0, max(1.0, mutation_ratio * max(1.0, hi_h - lo_h)))))
+                mutated = curr + rng.normalvariate(0.0, mutation_ratio * span)
+                if key in CONTROLLER_INTEGER_GENES:
+                    out[key] = int(round(mutated))
+                else:
+                    out[key] = float(mutated)
 
         out = self._clip_candidate(out)
         if str(material_cfg.get("mode", "continuous")) == "continuous":
@@ -1940,23 +1694,15 @@ class UIOptimizationMixin:
             out["object_poisson"] = float(np.clip(float(out.get("object_poisson", poisson_range[0])), poisson_range[0], poisson_range[1]))
 
         if bool(controller_cfg.get("enabled", False)):
-            for key in (
-                "pid_kp",
-                "pid_ki",
-                "pid_kd",
-                "mpc_q",
-                "mpc_r",
-                "mpc_lf",
-                "mpc_ld",
-                "controller_sampling_rate_hz",
-                "controller_input_filter_alpha",
-                "controller_input_filter_beta",
-                "controller_input_filter_gamma",
-            ):
-                lo, hi = controller_cfg[key]
-                out[key] = float(np.clip(float(out.get(key, lo)), lo, hi))
-            lo_h, hi_h = controller_cfg["mpc_horizon"]
-            out["mpc_horizon"] = int(np.clip(int(out.get("mpc_horizon", lo_h)), int(lo_h), int(hi_h)))
+            for key in CONTROLLER_NUMERIC_GENES:
+                bounds = controller_cfg.get(key)
+                if not isinstance(bounds, (tuple, list)) or len(bounds) < 2:
+                    continue
+                lo, hi = float(bounds[0]), float(bounds[1])
+                if key in CONTROLLER_INTEGER_GENES:
+                    out[key] = int(np.clip(int(out.get(key, lo)), int(lo), int(hi)))
+                else:
+                    out[key] = float(np.clip(float(out.get(key, lo)), lo, hi))
         else:
             out.update(dict(controller_cfg.get("fixed_manual", {}) or {}))
 
@@ -1964,85 +1710,19 @@ class UIOptimizationMixin:
 
     @staticmethod
     def _continuous_gene_specs(young_range, damping_range, poisson_range, material_cfg, controller_cfg):
-        specs = []
-        if str(material_cfg.get("mode", "continuous")) == "continuous" and bool(material_cfg.get("enabled", True)):
-            specs.extend([
-                {"key": "young", "lo": float(young_range[0]), "hi": float(young_range[1]), "integer": False},
-                {"key": "damping", "lo": float(damping_range[0]), "hi": float(damping_range[1]), "integer": False},
-                {"key": "poisson", "lo": float(poisson_range[0]), "hi": float(poisson_range[1]), "integer": False},
-            ])
-        if bool(material_cfg.get("enabled", True)):
-            specs.extend([
-                {"key": "object_young", "lo": float(young_range[0]), "hi": float(young_range[1]), "integer": False},
-                {"key": "object_damping", "lo": float(damping_range[0]), "hi": float(damping_range[1]), "integer": False},
-                {"key": "object_poisson", "lo": float(poisson_range[0]), "hi": float(poisson_range[1]), "integer": False},
-            ])
-
-        if bool(controller_cfg.get("enabled", False)):
-            opt_genes = set(controller_cfg.get("opt_genes", set()))
-            for key in (
-                "pid_kp",
-                "pid_ki",
-                "pid_kd",
-                "mpc_q",
-                "mpc_r",
-                "mpc_lf",
-                "mpc_ld",
-                "controller_sampling_rate_hz",
-                "controller_input_filter_alpha",
-                "controller_input_filter_beta",
-                "controller_input_filter_gamma",
-            ):
-                if key in opt_genes and (key in controller_cfg):
-                    lo, hi = controller_cfg[key]
-                    specs.append({"key": key, "lo": float(lo), "hi": float(hi), "integer": False})
-            if "mpc_horizon" in opt_genes and ("mpc_horizon" in controller_cfg):
-                lo, hi = controller_cfg["mpc_horizon"]
-                specs.append({"key": "mpc_horizon", "lo": float(lo), "hi": float(hi), "integer": True})
-        return specs
+        return continuous_gene_specs(young_range, damping_range, poisson_range, material_cfg, controller_cfg)
 
     @staticmethod
     def _candidate_to_vector(candidate, specs):
-        out = []
-        for spec in list(specs or []):
-            key = str(spec.get("key"))
-            lo = float(spec.get("lo", 0.0))
-            hi = float(spec.get("hi", lo))
-            span = max(1e-12, hi - lo)
-            raw = float(candidate.get(key, lo))
-            normalized = (raw - lo) / span
-            out.append(float(np.clip(normalized, 0.0, 1.0)))
-        return np.asarray(out, dtype=np.float64)
+        return candidate_to_vector(candidate, specs)
 
     @staticmethod
     def _vector_to_candidate(base_candidate, specs, vec):
-        out = dict(base_candidate)
-        arr = np.asarray(vec, dtype=np.float64).reshape(-1)
-        for idx, spec in enumerate(list(specs or [])):
-            if idx >= arr.size:
-                break
-            key = str(spec.get("key"))
-            lo = float(spec.get("lo", -1e12))
-            hi = float(spec.get("hi", 1e12))
-            span = max(1e-12, hi - lo)
-            unit = float(np.clip(float(arr[idx]), 0.0, 1.0))
-            val = float(np.clip(lo + (unit * span), lo, hi))
-            if bool(spec.get("integer", False)):
-                out[key] = int(np.clip(int(round(val)), int(round(lo)), int(round(hi))))
-            else:
-                out[key] = float(val)
-        return out
+        return vector_to_candidate(base_candidate, specs, vec)
 
     @staticmethod
     def _psd_covariance(cov, diag_floor):
-        cov_arr = np.asarray(cov, dtype=np.float64)
-        if cov_arr.ndim != 2 or cov_arr.shape[0] != cov_arr.shape[1]:
-            return None
-        cov_sym = 0.5 * (cov_arr + cov_arr.T)
-        eigvals, eigvecs = np.linalg.eigh(cov_sym)
-        floor = float(max(1e-12, diag_floor))
-        eigvals = np.maximum(eigvals, floor)
-        return (eigvecs @ np.diag(eigvals) @ eigvecs.T).astype(np.float64)
+        return psd_covariance(cov, diag_floor)
 
     def _cmaes_next_population(
         self,
@@ -2434,26 +2114,7 @@ class UIOptimizationMixin:
                 getattr(ui_defaults, "OPTIMIZATION_INPUT_GAMMA_SEARCH_MAX", 1.0),
             ),
             "fixed": self._load_optimization_fixed_defaults(),
-            "fixed_manual": {
-                "controller_type": str(baseline.get("controller_type", ui_defaults.DEFAULT_CONTROLLER_TYPE)),
-                "pid_kp": float(baseline.get("pid_kp", ui_defaults.DEFAULT_PID_KP)),
-                "pid_ki": float(baseline.get("pid_ki", ui_defaults.DEFAULT_PID_KI)),
-                "pid_kd": float(baseline.get("pid_kd", ui_defaults.DEFAULT_PID_KD)),
-                "mpc_q": float(baseline.get("mpc_q", ui_defaults.DEFAULT_MPC_Q)),
-                "mpc_r": float(baseline.get("mpc_r", ui_defaults.DEFAULT_MPC_R)),
-                "mpc_lf": float(baseline.get("mpc_lf", ui_defaults.DEFAULT_MPC_LF)),
-                "mpc_ld": float(baseline.get("mpc_ld", ui_defaults.DEFAULT_MPC_LD)),
-                "mpc_horizon": int(baseline.get("mpc_horizon", ui_defaults.DEFAULT_MPC_HORIZON)),
-                "controller_sampling_rate_hz": float(baseline.get("controller_sampling_rate_hz", ui_defaults.DEFAULT_CONTROLLER_SAMPLING_RATE_HZ)),
-                "controller_input_filter_method": str(
-                    ui_defaults.canonical_input_filter_method(
-                        baseline.get("controller_input_filter_method", getattr(ui_defaults, "DEFAULT_CONTROLLER_INPUT_FILTER_METHOD", "lpf"))
-                    )
-                ),
-                "controller_input_filter_alpha": float(baseline.get("controller_input_filter_alpha", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ALPHA)),
-                "controller_input_filter_beta": float(baseline.get("controller_input_filter_beta", getattr(ui_defaults, "DEFAULT_CONTROLLER_INPUT_FILTER_BETA", 0.10))),
-                "controller_input_filter_gamma": float(baseline.get("controller_input_filter_gamma", getattr(ui_defaults, "DEFAULT_CONTROLLER_INPUT_FILTER_GAMMA", 0.01))),
-            },
+            "fixed_manual": self._controller_fixed_manual_from_baseline(baseline),
         }
         material_mode = self._selected_material_mode(getattr(self, "optimization_material_mode", "continuous"))
         material_tip_body = self._selected_optimization_material_body_type()
@@ -2703,22 +2364,23 @@ class UIOptimizationMixin:
                         "optimized_genes": sorted(list(controller_cfg.get("opt_genes", set()))),
                         "types": list(controller_cfg.get("types", [])),
                         "ranges": {
-                            "pid_kp": [float(controller_cfg["pid_kp"][0]), float(controller_cfg["pid_kp"][1])],
-                            "pid_ki": [float(controller_cfg["pid_ki"][0]), float(controller_cfg["pid_ki"][1])],
-                            "pid_kd": [float(controller_cfg["pid_kd"][0]), float(controller_cfg["pid_kd"][1])],
-                            "mpc_q": [float(controller_cfg["mpc_q"][0]), float(controller_cfg["mpc_q"][1])],
-                            "mpc_r": [float(controller_cfg["mpc_r"][0]), float(controller_cfg["mpc_r"][1])],
-                            "mpc_lf": [float(controller_cfg["mpc_lf"][0]), float(controller_cfg["mpc_lf"][1])],
-                            "mpc_ld": [float(controller_cfg["mpc_ld"][0]), float(controller_cfg["mpc_ld"][1])],
-                            "mpc_horizon": [int(controller_cfg["mpc_horizon"][0]), int(controller_cfg["mpc_horizon"][1])],
-                            "controller_sampling_rate_hz": [float(controller_cfg["controller_sampling_rate_hz"][0]), float(controller_cfg["controller_sampling_rate_hz"][1])],
+                            **{
+                                key: [
+                                    int(controller_cfg[key][0]),
+                                    int(controller_cfg[key][1]),
+                                ]
+                                if key in CONTROLLER_INTEGER_GENES
+                                else [
+                                    float(controller_cfg[key][0]),
+                                    float(controller_cfg[key][1]),
+                                ]
+                                for key in CONTROLLER_NUMERIC_GENES
+                                if key in controller_cfg
+                            },
                             "controller_input_filter_method": [
                                 str(ui_defaults.canonical_input_filter_method(v))
                                 for v in list(controller_cfg.get("controller_input_filter_method", []))
                             ],
-                            "controller_input_filter_alpha": [float(controller_cfg["controller_input_filter_alpha"][0]), float(controller_cfg["controller_input_filter_alpha"][1])],
-                            "controller_input_filter_beta": [float(controller_cfg["controller_input_filter_beta"][0]), float(controller_cfg["controller_input_filter_beta"][1])],
-                            "controller_input_filter_gamma": [float(controller_cfg["controller_input_filter_gamma"][0]), float(controller_cfg["controller_input_filter_gamma"][1])],
                         },
                         "fixed_values": dict(controller_cfg.get("fixed", {})),
                     },
