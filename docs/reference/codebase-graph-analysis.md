@@ -33,7 +33,7 @@ From repository root:
 python run/architecture/analyze_codebase_graph.py \
   --repo-root . \
   --roots src/robot_grasp run \
-  --output-dir data/plots/architecture
+  --output-dir .artifacts/architecture
 ```
 
 Optional:
@@ -42,7 +42,7 @@ Optional:
 
 ## Outputs
 
-All outputs are written to `data/plots/architecture`:
+All outputs are written to `.artifacts/architecture` by default:
 
 - `nodes.csv`: per-module metrics (in/out degree, weighted degree, betweenness, pagerank, instability, cycle membership, hotspot)
 - `edges.csv`: directed edges with import count, call count, weight, and top symbol hints

@@ -90,7 +90,7 @@ python -m pytest src/tests -q
 python run/architecture/analyze_codebase_graph.py \
 	--repo-root . \
 	--roots src/robot_grasp run \
-	--output-dir data/plots/architecture
+	--output-dir .artifacts/architecture
 ```
 
 ## Repository Layout

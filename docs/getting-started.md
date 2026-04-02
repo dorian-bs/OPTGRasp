@@ -61,7 +61,7 @@ python run/model_validation/train_a2_surrogate.py
 python run/architecture/analyze_codebase_graph.py \
 	--repo-root . \
 	--roots src/robot_grasp run \
-	--output-dir data/plots/architecture
+	--output-dir .artifacts/architecture
 
 # Headless optimization on specific XML(s)
 python run/optimization/run_headless_optimization.py \

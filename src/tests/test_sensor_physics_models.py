@@ -103,16 +103,22 @@ class TestSensorPhysicsModels(unittest.TestCase):
         self.assertGreater(unsat_reading, 1.0)
 
     def test_factory_saturation_toggle_controls_surrogate_negative_force_clamp(self):
-        with tempfile.TemporaryDirectory() as tmp_dir:
+        with tempfile.TemporaryDirectory() as tmp_dir, warnings.catch_warnings(record=True) as captured:
+            warnings.simplefilter("always")
+            surrogate_cfg = {
+                "model": "A2",
+                "channel": 0,
+                "surrogate": {"artifact_path": "does/not/exist/A2_surrogate.npz"},
+            }
             sat_sensor, _, _ = build_sensor_processor(
                 sensor_name="tactile_right_tip",
-                config_value={"model": "A2", "channel": 0},
+                config_value=surrogate_cfg,
                 data_dir=tmp_dir,
                 saturate_limits=True,
             )
             unsat_sensor, _, _ = build_sensor_processor(
                 sensor_name="tactile_right_tip",
-                config_value={"model": "A2", "channel": 0},
+                config_value=surrogate_cfg,
                 data_dir=tmp_dir,
                 saturate_limits=False,
             )
@@ -122,6 +128,7 @@ class TestSensorPhysicsModels(unittest.TestCase):
 
         self.assertEqual(float(sat_sensor.infer_force(0.0)), 0.0)
         self.assertLess(float(unsat_sensor.infer_force(0.0)), 0.0)
+        self.assertTrue(any("deterministic fallback signal generator" in str(w.message) for w in captured))
 
     def test_analytical_n1_caps_depth_when_context_implies_force_far_above_input(self):
         sensor = AnalyticalPneumaticSensor(
@@ -192,10 +199,15 @@ class TestSensorPhysicsModels(unittest.TestCase):
         self.assertTrue(any("not implemented in phase-1 routing" in str(w.message) for w in captured))
 
     def test_factory_routes_surrogate_a2(self):
-        with tempfile.TemporaryDirectory() as tmp_dir:
+        with tempfile.TemporaryDirectory() as tmp_dir, warnings.catch_warnings(record=True) as captured:
+            warnings.simplefilter("always")
             sensor, cfg, ctx = build_sensor_processor(
                 sensor_name="tactile_right_tip",
-                config_value={"model": "A2", "channel": 0},
+                config_value={
+                    "model": "A2",
+                    "channel": 0,
+                    "surrogate": {"artifact_path": "does/not/exist/A2_surrogate.npz"},
+                },
                 data_dir=tmp_dir,
                 saturate_limits=False,
             )
@@ -203,6 +215,7 @@ class TestSensorPhysicsModels(unittest.TestCase):
         self.assertIsInstance(sensor, SurrogateSensor)
         self.assertEqual(str(cfg.get("processor")), "surrogate")
         self.assertTrue(bool(ctx.get("is_ac", False)))
+        self.assertTrue(any("deterministic fallback signal generator" in str(w.message) for w in captured))
 
         _ = sensor.read(
             0.9,

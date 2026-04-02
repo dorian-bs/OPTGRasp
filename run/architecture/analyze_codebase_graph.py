@@ -31,7 +31,7 @@ import networkx as nx
 
 
 DEFAULT_INPUT_ROOTS = ["src/robot_grasp", "run"]
-DEFAULT_OUTPUT_DIR = "data/plots/architecture"
+DEFAULT_OUTPUT_DIR = ".artifacts/architecture"
 DEFAULT_TOP_EDGE_COUNT = 140
 
 

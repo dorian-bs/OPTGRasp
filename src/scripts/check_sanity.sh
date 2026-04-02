@@ -14,6 +14,8 @@ echo "[sanity] py_compile key entrypoints"
   run/testing_ui/run_ui.py \
   run/model_validation/train_a2_surrogate.py
 
+export PYTHONPATH="src${PYTHONPATH:+:$PYTHONPATH}"
+
 echo "[sanity] running test suite"
 "$PYTHON_BIN" -m pytest src/tests -q --tb=short
 

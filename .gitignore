@@ -31,5 +31,8 @@ run/**/__pycache__/
 workspace/**/mpc_nn_cache.json
 workspace/**/mpc_nn_weights.pth
 
+# Local analysis artifacts
+.artifacts/
+
 # Optimization saved artifacts
 src/robot_grasp/robotics/control/control_profiles/optimization_results/
