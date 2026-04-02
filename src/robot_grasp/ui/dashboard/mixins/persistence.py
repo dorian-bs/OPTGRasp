@@ -88,11 +88,15 @@ class UIPersistenceMixin:
                         "overrides": dict(sensor_prefs.get("sensor_model_overrides", {}) or {}),
                         "saturation_limits_enabled": bool(getattr(self.state, "sensor_saturation_limits_enabled", ui_defaults.DEFAULT_SENSOR_SATURATION_LIMITS_ENABLED)),
                         "sync_all_tips": bool(sensor_prefs.get("sensor_sync_all_tips", ui_defaults.DEFAULT_SENSOR_SYNC_ALL_TIPS)),
-                        "controller_input_filter_enabled": bool(sensor_prefs.get("controller_input_filter_enabled", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ENABLED)),
-                        "controller_input_filter_method": str(sensor_prefs.get("controller_input_filter_method", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_METHOD)),
-                        "controller_input_filter_alpha": float(sensor_prefs.get("controller_input_filter_alpha", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ALPHA)),
-                        "controller_input_filter_beta": float(sensor_prefs.get("controller_input_filter_beta", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_BETA)),
-                        "controller_input_filter_gamma": float(sensor_prefs.get("controller_input_filter_gamma", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_GAMMA)),
+                        "controller_input_filter_enabled": bool(getattr(self.state, "controller_input_filter_enabled", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ENABLED)),
+                        "controller_input_filter_method": str(
+                            ui_defaults.canonical_input_filter_method(
+                                getattr(self.state, "controller_input_filter_method", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_METHOD)
+                            )
+                        ),
+                        "controller_input_filter_alpha": float(getattr(self.state, "controller_input_filter_alpha", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ALPHA)),
+                        "controller_input_filter_beta": float(getattr(self.state, "controller_input_filter_beta", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_BETA)),
+                        "controller_input_filter_gamma": float(getattr(self.state, "controller_input_filter_gamma", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_GAMMA)),
                     },
                     "camera_defaults": {
                         "azimuth": float(getattr(self.state, "camera_azimuth", ui_defaults.DEFAULT_RECIPE_CAMERA_AZIMUTH)),
@@ -206,6 +210,9 @@ class UIPersistenceMixin:
             for key in ui_defaults.SENSOR_NOISE_COMPONENT_KEYS:
                 setattr(self.state, f"sensor_noise_{key}_enabled", bool(component_state.get(key, {}).get("enabled", False)))
                 setattr(self.state, f"sensor_noise_{key}_scale", float(component_state.get(key, {}).get("scale", 0.0)))
+            legacy_noise_type, legacy_noise_scale = self.state._primary_sensor_noise_component()
+            self.state.sensor_noise_type = str(legacy_noise_type)
+            self.state.sensor_noise_scale = float(legacy_noise_scale)
             self.state.object_noise_scale = object_noise_scale
             self.state.grasped_object_material_preset = ui_defaults.canonical_object_material_preset(
                 xml_piece.get(

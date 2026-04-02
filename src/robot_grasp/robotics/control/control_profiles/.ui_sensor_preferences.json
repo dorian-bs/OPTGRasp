@@ -48,8 +48,6 @@
   },
   "controller_type": "MPC",
   "sensor_sync_all_tips": true,
-  "sensor_noise_type": "brown",
-  "sensor_noise_scale": 0.98,
   "sensor_noise_master_enabled": true,
   "object_noise_scale": 0.0,
   "grasped_object_material_preset": "slippery_hard",
@@ -72,10 +70,6 @@
     }
   },
   "controller_input_filter_enabled": true,
-  "controller_input_filter_method": "lpf",
-  "controller_input_filter_alpha": 0.802088,
-  "controller_input_filter_beta": 0.369818,
-  "controller_input_filter_gamma": 0.739585,
   "pid_controller_input_filter_method": "abg",
   "mpc_controller_input_filter_method": "lpf",
   "pid_controller_input_filter_alpha": 0.7,
@@ -84,7 +78,6 @@
   "mpc_controller_input_filter_beta": 0.4,
   "pid_controller_input_filter_gamma": 0.0,
   "mpc_controller_input_filter_gamma": 0.75,
-  "controller_sampling_rate_hz": 50.0,
   "pid_controller_sampling_rate_hz": 90.0,
   "mpc_controller_sampling_rate_hz": 50.0
 }

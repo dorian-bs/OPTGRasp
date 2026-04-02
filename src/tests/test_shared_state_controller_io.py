@@ -133,6 +133,125 @@ class TestSharedStateControllerIO(unittest.TestCase):
                 state = SharedState()
                 self.assertEqual(state.controller_type, shared_state_module.ui_defaults.DEFAULT_CONTROLLER_TYPE)
 
+    def test_sensor_preferences_store_only_pid_mpc_filter_params(self):
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            cfg_dir = Path(tmp_dir)
+            prefs_path = cfg_dir / ".ui_sensor_preferences.json"
+            with mock.patch.object(shared_state_module, "CONTROLLER_CONFIG_DIR", cfg_dir):
+                state = SharedState()
+                state.controller_type = "MPC"
+                state.controller_input_filter_enabled = True
+                state.controller_input_filter_method = "lpf"
+                state.controller_input_filter_alpha = 0.91
+                state.controller_input_filter_beta = 0.19
+                state.controller_input_filter_gamma = 0.08
+                state.pid_controller_input_filter_method = "abg"
+                state.mpc_controller_input_filter_method = "lpf"
+                state.pid_controller_input_filter_alpha = 0.21
+                state.mpc_controller_input_filter_alpha = 0.83
+                state.pid_controller_input_filter_beta = 0.06
+                state.mpc_controller_input_filter_beta = 0.31
+                state.pid_controller_input_filter_gamma = 0.01
+                state.mpc_controller_input_filter_gamma = 0.72
+
+                state.save_sensor_preferences()
+
+            with open(prefs_path, "r", encoding="utf-8") as handle:
+                payload = json.load(handle)
+
+            self.assertNotIn("controller_input_filter_method", payload)
+            self.assertNotIn("controller_input_filter_alpha", payload)
+            self.assertNotIn("controller_input_filter_beta", payload)
+            self.assertNotIn("controller_input_filter_gamma", payload)
+            self.assertEqual(payload.get("pid_controller_input_filter_method"), "abg")
+            self.assertEqual(payload.get("mpc_controller_input_filter_method"), "lpf")
+            self.assertAlmostEqual(payload.get("pid_controller_input_filter_alpha"), 0.21)
+            self.assertAlmostEqual(payload.get("mpc_controller_input_filter_alpha"), 0.83)
+            self.assertAlmostEqual(payload.get("pid_controller_input_filter_beta"), 0.06)
+            self.assertAlmostEqual(payload.get("mpc_controller_input_filter_beta"), 0.31)
+            self.assertAlmostEqual(payload.get("pid_controller_input_filter_gamma"), 0.01)
+            self.assertAlmostEqual(payload.get("mpc_controller_input_filter_gamma"), 0.72)
+            self.assertNotIn("controller_sampling_rate_hz", payload)
+
+    def test_sensor_preferences_store_component_noise_without_legacy_single_noise_fields(self):
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            cfg_dir = Path(tmp_dir)
+            prefs_path = cfg_dir / ".ui_sensor_preferences.json"
+            with mock.patch.object(shared_state_module, "CONTROLLER_CONFIG_DIR", cfg_dir):
+                state = SharedState()
+                state.sensor_noise_master_enabled = True
+                state.sensor_noise_white_enabled = True
+                state.sensor_noise_white_scale = 0.25
+                state.sensor_noise_pink_enabled = True
+                state.sensor_noise_pink_scale = 0.75
+                state.sensor_noise_quantization_enabled = False
+                state.sensor_noise_quantization_scale = 0.1
+                state.sensor_noise_impulse_enabled = True
+                state.sensor_noise_impulse_scale = 0.4
+
+                state.save_sensor_preferences()
+
+            with open(prefs_path, "r", encoding="utf-8") as handle:
+                payload = json.load(handle)
+
+            self.assertNotIn("sensor_noise_type", payload)
+            self.assertNotIn("sensor_noise_scale", payload)
+            components = dict(payload.get("sensor_noise_components", {}) or {})
+            self.assertEqual(set(components.keys()), {"white", "pink", "quantization", "impulse"})
+            self.assertTrue(bool(components["white"].get("enabled")))
+            self.assertAlmostEqual(float(components["white"].get("scale")), 0.25)
+            self.assertTrue(bool(components["pink"].get("enabled")))
+            self.assertAlmostEqual(float(components["pink"].get("scale")), 0.75)
+            self.assertFalse(bool(components["quantization"].get("enabled")))
+            self.assertAlmostEqual(float(components["quantization"].get("scale")), 0.1)
+            self.assertTrue(bool(components["impulse"].get("enabled")))
+            self.assertAlmostEqual(float(components["impulse"].get("scale")), 0.4)
+
+    def test_sensor_preferences_load_legacy_single_noise_to_components(self):
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            cfg_dir = Path(tmp_dir)
+            prefs_path = cfg_dir / ".ui_sensor_preferences.json"
+            cfg_dir.mkdir(parents=True, exist_ok=True)
+            payload = {
+                "schema_version": 1,
+                "sensor_noise_type": "pink",
+                "sensor_noise_scale": 0.66,
+            }
+            with open(prefs_path, "w", encoding="utf-8") as handle:
+                json.dump(payload, handle)
+
+            with mock.patch.object(shared_state_module, "CONTROLLER_CONFIG_DIR", cfg_dir):
+                state = SharedState()
+                self.assertEqual(state.sensor_noise_type, "pink")
+                self.assertAlmostEqual(state.sensor_noise_scale, 0.66)
+                self.assertFalse(bool(getattr(state, "sensor_noise_white_enabled", False)))
+                self.assertTrue(bool(getattr(state, "sensor_noise_pink_enabled", False)))
+                self.assertAlmostEqual(float(getattr(state, "sensor_noise_pink_scale", 0.0)), 0.66)
+                self.assertFalse(bool(getattr(state, "sensor_noise_quantization_enabled", False)))
+                self.assertFalse(bool(getattr(state, "sensor_noise_impulse_enabled", False)))
+
+    def test_sensor_preferences_component_only_payload_derives_legacy_noise_summary(self):
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            cfg_dir = Path(tmp_dir)
+            prefs_path = cfg_dir / ".ui_sensor_preferences.json"
+            cfg_dir.mkdir(parents=True, exist_ok=True)
+            payload = {
+                "schema_version": 1,
+                "sensor_noise_components": {
+                    "white": {"enabled": True, "scale": 0.2},
+                    "pink": {"enabled": True, "scale": 0.9},
+                    "quantization": {"enabled": False, "scale": 0.4},
+                    "impulse": {"enabled": True, "scale": 0.5},
+                },
+            }
+            with open(prefs_path, "w", encoding="utf-8") as handle:
+                json.dump(payload, handle)
+
+            with mock.patch.object(shared_state_module, "CONTROLLER_CONFIG_DIR", cfg_dir):
+                state = SharedState()
+                self.assertEqual(state.sensor_noise_type, "pink")
+                self.assertAlmostEqual(state.sensor_noise_scale, 0.9)
+
     def test_legacy_profile_missing_mpc_ld_uses_stable_default(self):
         with tempfile.TemporaryDirectory() as tmp_dir:
             cfg_dir = Path(tmp_dir)

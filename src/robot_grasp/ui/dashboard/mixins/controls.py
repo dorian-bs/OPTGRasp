@@ -283,6 +283,11 @@ class UIControlsMixin:
                 xml_rel = str(getattr(self.state, "xml_file", "") or "")
             self._sync_sensor_config_controls(xml_rel_path=xml_rel, reset_values=False)
         elif field in {"sensor_noise_type", "sensor_noise_scale", "object_noise_scale", "grasped_object_material_preset"} or field.startswith("sensor_noise_"):
+            if field.startswith("sensor_noise_") and field not in {"sensor_noise_type", "sensor_noise_scale"}:
+                with self.state.lock:
+                    noise_type, noise_scale = self.state._primary_sensor_noise_component()
+                    self.state.sensor_noise_type = str(noise_type)
+                    self.state.sensor_noise_scale = float(noise_scale)
             self.state.save_sensor_preferences()
             if field.endswith("_enabled"):
                 self._sync_sensor_noise_master_toggle()
@@ -358,6 +363,9 @@ class UIControlsMixin:
         enabled = bool(app_data)
         with self.state.lock:
             self.state.sensor_noise_master_enabled = bool(enabled)
+            noise_type, noise_scale = self.state._primary_sensor_noise_component()
+            self.state.sensor_noise_type = str(noise_type)
+            self.state.sensor_noise_scale = float(noise_scale)
         self._set_ui_value_if_exists("ui_noise_all_enabled", enabled)
 
         self.state.save_sensor_preferences()

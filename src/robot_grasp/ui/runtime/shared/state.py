@@ -649,6 +649,7 @@ class SharedState:
                     scale = float(max(ui_defaults.SENSOR_NOISE_SCALE_MIN, min(ui_defaults.SENSOR_NOISE_SCALE_MAX, scale)))
                     setattr(self, f"sensor_noise_{key}_enabled", enabled)
                     setattr(self, f"sensor_noise_{key}_scale", scale)
+                self.sensor_noise_type, self.sensor_noise_scale = self._primary_sensor_noise_component()
             else:
                 # Backward compatibility: map legacy single-noise selector/scale.
                 for key in ui_defaults.SENSOR_NOISE_COMPONENT_KEYS:
@@ -772,6 +773,23 @@ class SharedState:
         payload = self.sensor_preferences_payload()
         return self._write_json(self._sensor_preferences_path(), payload)
 
+    def _primary_sensor_noise_component(self):
+        """Return a legacy single-noise summary derived from component settings."""
+
+        selected_type = str(ui_defaults.DEFAULT_SENSOR_NOISE_TYPE)
+        selected_scale = float(ui_defaults.DEFAULT_SENSOR_NOISE_SCALE)
+        for key in ui_defaults.SENSOR_NOISE_COMPONENT_KEYS:
+            enabled = bool(getattr(self, f"sensor_noise_{key}_enabled", False))
+            try:
+                scale = float(getattr(self, f"sensor_noise_{key}_scale", 0.0))
+            except (TypeError, ValueError):
+                scale = 0.0
+            scale = float(max(ui_defaults.SENSOR_NOISE_SCALE_MIN, min(ui_defaults.SENSOR_NOISE_SCALE_MAX, scale)))
+            if enabled and scale > selected_scale:
+                selected_type = str(key)
+                selected_scale = float(scale)
+        return selected_type, float(selected_scale)
+
     def sensor_preferences_payload(self):
         """Build the canonical sensor-preferences payload for persistence/recipes."""
 
@@ -795,8 +813,6 @@ class SharedState:
                 },
                 "controller_type": str(getattr(self, "controller_type", ui_defaults.DEFAULT_CONTROLLER_TYPE) or ui_defaults.DEFAULT_CONTROLLER_TYPE),
                 "sensor_sync_all_tips": bool(getattr(self, "sensor_sync_all_tips", ui_defaults.DEFAULT_SENSOR_SYNC_ALL_TIPS)),
-                "sensor_noise_type": str(getattr(self, "sensor_noise_type", ui_defaults.DEFAULT_SENSOR_NOISE_TYPE) or ui_defaults.DEFAULT_SENSOR_NOISE_TYPE),
-                "sensor_noise_scale": float(getattr(self, "sensor_noise_scale", ui_defaults.DEFAULT_SENSOR_NOISE_SCALE)),
                 "sensor_noise_master_enabled": bool(getattr(self, "sensor_noise_master_enabled", getattr(ui_defaults, "DEFAULT_SENSOR_NOISE_MASTER_ENABLED", False))),
                 "object_noise_scale": float(getattr(self, "object_noise_scale", ui_defaults.DEFAULT_OBJECT_NOISE_SCALE)),
                 "grasped_object_material_preset": str(
@@ -816,14 +832,6 @@ class SharedState:
                     for key in ui_defaults.SENSOR_NOISE_COMPONENT_KEYS
                 },
                 "controller_input_filter_enabled": bool(getattr(self, "controller_input_filter_enabled", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ENABLED)),
-                "controller_input_filter_method": str(
-                    ui_defaults.canonical_input_filter_method(
-                        getattr(self, "controller_input_filter_method", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_METHOD)
-                    )
-                ),
-                "controller_input_filter_alpha": float(getattr(self, "controller_input_filter_alpha", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ALPHA)),
-                "controller_input_filter_beta": float(getattr(self, "controller_input_filter_beta", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_BETA)),
-                "controller_input_filter_gamma": float(getattr(self, "controller_input_filter_gamma", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_GAMMA)),
                 "pid_controller_input_filter_method": str(
                     ui_defaults.canonical_input_filter_method(
                         getattr(self, "pid_controller_input_filter_method", ui_defaults.DEFAULT_PID_CONTROLLER_INPUT_FILTER_METHOD)
@@ -840,7 +848,6 @@ class SharedState:
                 "mpc_controller_input_filter_beta": float(getattr(self, "mpc_controller_input_filter_beta", ui_defaults.DEFAULT_MPC_CONTROLLER_INPUT_FILTER_BETA)),
                 "pid_controller_input_filter_gamma": float(getattr(self, "pid_controller_input_filter_gamma", ui_defaults.DEFAULT_PID_CONTROLLER_INPUT_FILTER_GAMMA)),
                 "mpc_controller_input_filter_gamma": float(getattr(self, "mpc_controller_input_filter_gamma", ui_defaults.DEFAULT_MPC_CONTROLLER_INPUT_FILTER_GAMMA)),
-                "controller_sampling_rate_hz": float(getattr(self, "controller_sampling_rate_hz", ui_defaults.DEFAULT_CONTROLLER_SAMPLING_RATE_HZ)),
                 "pid_controller_sampling_rate_hz": float(getattr(self, "pid_controller_sampling_rate_hz", ui_defaults.DEFAULT_PID_CONTROLLER_SAMPLING_RATE_HZ)),
                 "mpc_controller_sampling_rate_hz": float(getattr(self, "mpc_controller_sampling_rate_hz", ui_defaults.DEFAULT_MPC_CONTROLLER_SAMPLING_RATE_HZ)),
             }
