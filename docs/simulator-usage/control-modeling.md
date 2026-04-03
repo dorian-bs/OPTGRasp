@@ -20,6 +20,43 @@ MPC contact-mode adaptation currently uses:
 
 Mode switching is driven by measured force-rise behavior (hysteresis-aware), not by command-only proxies.
 
+## Controller Input Filtering (Smart Force)
+
+The controller does not consume raw tactile aggregate directly. Runtime computes:
+
+1. per-channel tactile force estimate (after noise model)
+2. aggregate smart-force signal (mean over active tactile channels)
+3. filtered smart-force fed to PID/MPC closed-loop updates
+
+This filter sits exactly on the controller feedback path, so unstable settings can
+create artificial overshoot/chatter even when core PID/MPC math is correct.
+
+### Filter methods
+
+- `lpf`: single-state exponential smoothing using `alpha`.
+- `abg`: alpha-beta-gamma state estimator (force + slope + curvature).
+- `robust_lpf`: bounded-innovation and slew-limited low-pass variant designed for robust optimization search.
+
+### ABG guardrails
+
+ABG now includes runtime safety constraints to avoid controller-input spikes:
+
+- physically anchored force envelope (from target/scenario/current state)
+- bounded innovation with smooth saturation (`tanh`) instead of unbounded residual injection
+- adaptive beta/gamma damping when innovation is large
+- per-step filtered-force movement cap
+- aggressive momentum drain around near-zero contact to avoid rebound bursts
+
+These safeguards preserve ABG tracking behavior while preventing pathological
+state growth from adversarial alpha/beta/gamma combinations.
+
+### CMA-ES recommendation
+
+For broad parameter search (especially `cmaes_cov`), include `robust_lpf` in the
+input-filter method set. It is intentionally shaped to remain stable under noisy
+outliers and extreme candidates while still exposing useful alpha/beta/gamma
+trade-offs for evolution.
+
 ## Control Scope
 
 In scope now:
@@ -57,6 +94,7 @@ Minimum validation set:
 python -m pytest \
   src/tests/test_mpc_controller.py \
   src/tests/test_pid_controller.py \
+  src/tests/test_physics_thread_gripper_mapping.py \
   src/tests/test_controller_lifecycle_mpc_horizon_refresh.py \
   src/tests/test_shared_state_controller_io.py -q
 ```

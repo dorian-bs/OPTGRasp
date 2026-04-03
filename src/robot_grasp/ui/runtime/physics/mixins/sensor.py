@@ -407,7 +407,7 @@ class PhysicsThreadSensorMixin:
 
         anchor_force = float(max(0.25, x_prev, command_force))
         observed_force = float(max(0.0, raw, peak))
-        observed_limited = float(min(observed_force, 3.0 * anchor_force))
+        observed_limited = float(min(observed_force, 2.0 * anchor_force))
 
         force_ref = float(max(anchor_force, observed_limited))
         force_cap = float(max(2.0, 1.8 * force_ref))
@@ -683,8 +683,7 @@ class PhysicsThreadSensorMixin:
             return float(self._apply_robust_lpf_force_filter(raw, peak))
 
         alpha = float(np.clip(getattr(self, "_smart_force_alpha", 0.2), 0.0, 1.0))
-        initialized = bool(getattr(self, "_smart_force_filter_initialized", False))
-        prev = float(getattr(self, "_smart_force_filtered", raw)) if initialized else float(raw)
+        prev = float(getattr(self, "_smart_force_filtered", raw))
         if not np.isfinite(prev):
             prev = float(raw)
         self._smart_force_filtered = float((alpha * raw) + ((1.0 - alpha) * prev))

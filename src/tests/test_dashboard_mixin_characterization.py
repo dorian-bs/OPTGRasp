@@ -115,6 +115,13 @@ class TestDashboardMixinCharacterization(unittest.TestCase):
 
         self.assertEqual(str(method), "abg")
 
+    def test_controls_normalize_callback_value_canonicalizes_robust_filter_alias(self):
+        ui = _DummyControls()
+
+        method = ui._normalize_callback_value("controller_input_filter_method", "cma_safe")
+
+        self.assertEqual(str(method), "robust_lpf")
+
     def test_plotting_normalized_plot_slots_stay_unique_and_valid(self):
         ui = _DummyPlotting(
             {

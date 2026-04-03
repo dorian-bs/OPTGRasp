@@ -58,6 +58,9 @@ class UIManager(
         }
         self._responsive_layout_sig = None
         self._last_plotted_t = None
+        self._debug_panel_text_cache = {}
+        self._debug_panel_last_refresh_wall_s = 0.0
+        self._debug_panel_last_refresh_hz = float(getattr(ui_defaults, "DEBUG_PANEL_REFRESH_VISIBLE_HZ", 4.0))
         self.xml_control_group_tag = "ui_xml_control_group"
         self.xml_secondary_control_tags = {}
         self._position_target_bounds = (-1.0, 1.0)

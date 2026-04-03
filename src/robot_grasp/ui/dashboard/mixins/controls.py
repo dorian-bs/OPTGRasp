@@ -115,6 +115,20 @@ class UIControlsMixin:
         if field == "scenario_id":
             return scenario_label_to_id(str(app_data))
 
+        if field == "controller_input_filter_method":
+            allowed_methods = {
+                str(ui_defaults.canonical_input_filter_method(v)).strip().lower()
+                for v in list(getattr(ui_defaults, "CONTROLLER_INPUT_FILTER_METHOD_ITEMS", ("lpf", "abg", "robust_lpf")))
+            }
+            value = str(ui_defaults.canonical_input_filter_method(app_data)).strip().lower()
+            if value in allowed_methods:
+                return value
+            return str(
+                ui_defaults.canonical_input_filter_method(
+                    getattr(self.state, "controller_input_filter_method", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_METHOD)
+                )
+            ).strip().lower()
+
         strict_choice_fields = {
             "force_command_mode": (
                 {str(v) for v in ui_defaults.FORCE_COMMAND_MODES},
@@ -129,14 +143,6 @@ class UIControlsMixin:
             "sensor_noise_type": (
                 {str(v).strip().lower() for v in ui_defaults.SENSOR_NOISE_TYPES},
                 str(ui_defaults.DEFAULT_SENSOR_NOISE_TYPE).strip().lower(),
-                True,
-            ),
-            "controller_input_filter_method": (
-                {
-                    str(v).strip().lower()
-                    for v in list(getattr(ui_defaults, "CONTROLLER_INPUT_FILTER_METHOD_ITEMS", ("lpf", "abg", "robust_lpf")))
-                },
-                str(getattr(self.state, "controller_input_filter_method", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_METHOD)).strip().lower(),
                 True,
             ),
             "grasped_object_material_preset": (

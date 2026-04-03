@@ -1,4 +1,5 @@
 import logging
+import time
 
 import numpy as np
 import dearpygui.dearpygui as dpg
@@ -59,6 +60,22 @@ class UIPlottingMixin:
     _ADC_DYNAMIC_GROUP_TAG = "ui_curve_group_adc_dynamic"
     _TORQUE_DYNAMIC_GROUP_TAG = "ui_curve_group_torque_dynamic"
     _OPT_EVO_DYNAMIC_GROUP_TAG = "ui_curve_group_opt_evo_dynamic"
+    _DEBUG_PANEL_GROUP_ORDER = (
+        "overview",
+        "runtime",
+        "force_sensors",
+        "control",
+        "compatibility",
+        "offsets",
+    )
+    _DEBUG_PANEL_GROUP_ROW_TAGS = {
+        "overview": tuple(f"ui_dbg_overview_row_{idx:02d}" for idx in range(10)),
+        "runtime": tuple(f"ui_dbg_runtime_row_{idx:02d}" for idx in range(24)),
+        "force_sensors": tuple(f"ui_dbg_force_sensors_row_{idx:02d}" for idx in range(24)),
+        "control": tuple(f"ui_dbg_control_row_{idx:02d}" for idx in range(20)),
+        "compatibility": tuple(f"ui_dbg_compatibility_row_{idx:02d}" for idx in range(14)),
+        "offsets": tuple(f"ui_dbg_offsets_row_{idx:02d}" for idx in range(24)),
+    }
 
     @classmethod
     def _plot_selection_items(cls):
@@ -664,7 +681,7 @@ class UIPlottingMixin:
         if not selected_filter_methods:
             selected_filter_methods = {
                 str(ui_defaults.canonical_input_filter_method(v)).strip().lower()
-                for v in list(getattr(ui_defaults, "CONTROLLER_INPUT_FILTER_METHOD_ITEMS", ("lpf", "abg", "robust_lpf")))
+                for v in list(getattr(ui_defaults, "CONTROLLER_INPUT_FILTER_METHOD_ITEMS", ("lpf", "abg")))
             }
 
         if "PID" not in selected_controller_types:
@@ -896,87 +913,273 @@ class UIPlottingMixin:
             dpg.set_item_label("s_d", "Tracking Error vs Estimator")
 
     @staticmethod
-    def _update_debug_panel(debug_info):
-        def _fmt_or_dash(value, fmt):
-            if value is None:
-                return "-"
-            try:
-                return format(float(value), fmt)
-            except (TypeError, ValueError):
-                return "-"
+    def _debug_fmt_or_dash(value, fmt):
+        if value is None:
+            return "-"
+        try:
+            return format(float(value), fmt)
+        except (TypeError, ValueError):
+            return "-"
 
-        mode_val = debug_info.get("mode", "-")
-        ctrl_val = debug_info.get("controller", "-")
-        scen_val = debug_info.get("scenario_id", "-")
-        tgt = debug_info.get("target_force", 0.0)
-        smart = debug_info.get("smart_force", 0.0)
-        raw_agg = debug_info.get("raw_force_aggregate", 0.0)
-        raw_peak = debug_info.get("raw_force_peak", 0.0)
-        ideal = debug_info.get("ideal_force", 0.0)
-        tactile_force_map = debug_info.get("tactile_force_map", {})
-        signal_summaries = debug_info.get("sensor_signal_summaries", {})
-        force_loc_has_est = bool(debug_info.get("force_location_has_estimate", False))
-        force_loc_complex_channels = int(debug_info.get("force_location_complex_channels", 0) or 0)
-        grip_cmd = debug_info.get("grip_cmd", 0.0)
-        ptarget = debug_info.get("position_target", 0.0)
-        tactile_channels = debug_info.get("active_tactile_channels", [])
-        channels = debug_info.get("active_torque_channels", [])
-        offsets = debug_info.get("joint_offsets", {})
-        compat_profile = debug_info.get("compat_profile", "none")
-        compat_resolved = bool(debug_info.get("compat_profile_resolved", False))
-        compat_camera = debug_info.get("compat_camera_profile", "workspace_default")
-        compat_fallback = bool(debug_info.get("compat_fallback_defaults", True))
-        plugin_id = str(debug_info.get("control_plugin_id", "generic"))
-        plugin_generic = bool(debug_info.get("control_plugin_generic", True))
-        plugin_profile_match = bool(debug_info.get("control_plugin_profile_match", False))
-        mpc_h_state = debug_info.get("mpc_horizon_state", None)
-        mpc_h_active = debug_info.get("mpc_horizon_active", None)
-        mpc_q_state = debug_info.get("mpc_q_state", None)
-        mpc_q_active = debug_info.get("mpc_q_active", None)
-        mpc_q_solver = debug_info.get("mpc_q_solver", None)
-        mpc_r_state = debug_info.get("mpc_r_state", None)
-        mpc_r_active = debug_info.get("mpc_r_active", None)
-        mpc_r_solver = debug_info.get("mpc_r_solver", None)
-        mpc_lf_state = debug_info.get("mpc_lf_state", None)
-        mpc_lf_active = debug_info.get("mpc_lf_active", None)
-        mpc_ld_state = debug_info.get("mpc_ld_state", None)
-        mpc_ld_active = debug_info.get("mpc_ld_active", None)
-        opt_running = bool(debug_info.get("optimization_running", False))
-        opt_scale = debug_info.get("optimization_speed_scale", None)
-        opt_sim_rate = debug_info.get("optimization_effective_sim_rate", None)
+    @staticmethod
+    def _debug_panel_is_visible():
+        probe_tag = "ui_debug_tree"
+        if not dpg.does_item_exist(probe_tag):
+            return False
+        try:
+            shown = bool(dpg.is_item_shown(probe_tag))
+        except Exception:
+            shown = True
+        if not shown:
+            return False
+        try:
+            expanded = dpg.get_value(probe_tag)
+            if isinstance(expanded, bool):
+                return bool(expanded)
+        except Exception:
+            pass
+        return bool(shown)
+
+    def _debug_panel_refresh_hz(self):
+        if self._debug_panel_is_visible():
+            hz = float(getattr(ui_defaults, "DEBUG_PANEL_REFRESH_VISIBLE_HZ", 4.0))
+        else:
+            hz = float(getattr(ui_defaults, "DEBUG_PANEL_REFRESH_HIDDEN_HZ", 0.5))
+        return max(0.1, hz)
+
+    def _should_refresh_debug_panel(self):
+        refresh_hz = self._debug_panel_refresh_hz()
+        now = time.perf_counter()
+        last_refresh = float(getattr(self, "_debug_panel_last_refresh_wall_s", 0.0) or 0.0)
+        min_period_s = 1.0 / refresh_hz
+        if (now - last_refresh) < min_period_s:
+            return False
+
+        self._debug_panel_last_refresh_wall_s = now
+        self._debug_panel_last_refresh_hz = refresh_hz
+        return True
+
+    def _set_debug_panel_text(self, tag, text):
+        if not dpg.does_item_exist(tag):
+            return
+
+        cache = getattr(self, "_debug_panel_text_cache", None)
+        if not isinstance(cache, dict):
+            cache = {}
+            self._debug_panel_text_cache = cache
+
+        value = str(text or "-")
+        if cache.get(tag) == value:
+            return
+
+        dpg.set_value(tag, value)
+        cache[tag] = value
+
+    @classmethod
+    def _debug_group_row_tags(cls, group_key):
+        return tuple(cls._DEBUG_PANEL_GROUP_ROW_TAGS.get(str(group_key), ()))
+
+    def _set_debug_group_rows(self, group_key, rows):
+        tags = list(self._debug_group_row_tags(group_key))
+        if not tags:
+            return
+
+        row_values = [str(v or "-") for v in list(rows or [])]
+        if len(row_values) > len(tags):
+            overflow = len(row_values) - len(tags) + 1
+            row_values = row_values[: max(0, len(tags) - 1)] + [f"... +{overflow} more"]
+
+        for idx, tag in enumerate(tags):
+            show = idx < len(row_values)
+            if dpg.does_item_exist(tag):
+                dpg.configure_item(tag, show=bool(show))
+            if show:
+                self._set_debug_panel_text(tag, row_values[idx])
+
+    @staticmethod
+    def _build_debug_panel_group_rows(debug_info, refresh_hz=0.0):
+        info = dict(debug_info or {})
+        fmt = UIPlottingMixin._debug_fmt_or_dash
+        rows_by_group = {
+            str(group): []
+            for group in list(getattr(UIPlottingMixin, "_DEBUG_PANEL_GROUP_ORDER", ()) or ())
+        }
+
+        def _append(group_key, value):
+            rows_by_group.setdefault(str(group_key), []).append(str(value or "-"))
+
+        def _to_float(value, default=0.0):
+            try:
+                return float(value)
+            except (TypeError, ValueError):
+                return float(default)
+
+        mode_val = str(info.get("mode", "-") or "-")
+        ctrl_val = str(info.get("controller", "-") or "-")
+        scen_val = str(info.get("scenario_id", "-") or "-")
+        sim_time_val = info.get("sim_time_s", None)
+
+        opt_running = bool(info.get("optimization_running", False))
+        opt_scale = info.get("optimization_speed_scale", None)
+        opt_sim_rate = info.get("optimization_effective_sim_rate", None)
+        runtime_req_sim_rate = info.get("runtime_requested_sim_seconds_per_wall_second", opt_scale)
+        runtime_eff_sim_rate = info.get("runtime_effective_sim_seconds_per_wall_second", opt_sim_rate)
+        runtime_efficiency_pct = info.get("runtime_speed_efficiency_pct", None)
+        runtime_wall_per_sim = info.get("runtime_effective_wall_seconds_per_sim_second", None)
+        runtime_loop_hz = info.get("runtime_perf_loop_rate_hz", None)
+        runtime_loop_ms = info.get("runtime_perf_avg_loop_ms", None)
+        runtime_compute_util = info.get("runtime_perf_compute_utilization_pct", None)
+        runtime_sleep_share = info.get("runtime_perf_sleep_share_pct", None)
+        runtime_top_stage = str(info.get("runtime_perf_top_stage", "-") or "-")
+        runtime_top_stage_share = info.get("runtime_perf_top_stage_share_pct", None)
         opt_fidelity_profile = str(
-            debug_info.get(
+            info.get(
                 "optimization_fidelity_profile",
                 getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FIDELITY_PROFILE", "faithful"),
             )
             or getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FIDELITY_PROFILE", "faithful")
         )
-        controller_stride = debug_info.get("controller_update_stride", None)
-        controller_sampling_rate_hz = debug_info.get("controller_sampling_rate_hz", None)
-        controller_effective_rate_hz = debug_info.get("controller_effective_rate_hz", None)
-        controller_update_lag_ratio = debug_info.get("controller_update_lag_ratio", None)
-        controller_period_error_pct = debug_info.get(
-            "controller_period_error_pct",
-            debug_info.get("controller_dt_error_pct", None),
-        )
-        controller_period_quality_pct = debug_info.get("controller_period_quality_pct", None)
-        mujoco_batches_per_wall_s = debug_info.get("mujoco_batches_per_wall_second_est", None)
-        mujoco_substeps_per_wall_s = debug_info.get("mujoco_substeps_per_wall_second_est", None)
-        runtime_req_sim_rate = debug_info.get("runtime_requested_sim_seconds_per_wall_second", opt_scale)
-        runtime_eff_sim_rate = debug_info.get("runtime_effective_sim_seconds_per_wall_second", opt_sim_rate)
-        runtime_efficiency_pct = debug_info.get("runtime_speed_efficiency_pct", None)
-        runtime_wall_per_sim = debug_info.get("runtime_effective_wall_seconds_per_sim_second", None)
-        runtime_loop_hz = debug_info.get("runtime_perf_loop_rate_hz", None)
-        runtime_loop_ms = debug_info.get("runtime_perf_avg_loop_ms", None)
-        runtime_compute_util = debug_info.get("runtime_perf_compute_utilization_pct", None)
-        runtime_sleep_share = debug_info.get("runtime_perf_sleep_share_pct", None)
-        runtime_top_stage = str(debug_info.get("runtime_perf_top_stage", "-") or "-")
-        runtime_top_stage_share = debug_info.get("runtime_perf_top_stage_share_pct", None)
+        controller_stride = info.get("controller_update_stride", None)
+        controller_sampling_rate_hz = info.get("controller_sampling_rate_hz", None)
+        controller_effective_rate_hz = info.get("controller_effective_rate_hz", None)
+        controller_update_lag_ratio = info.get("controller_update_lag_ratio", None)
+        controller_period_error_pct = info.get("controller_period_error_pct", info.get("controller_dt_error_pct", None))
+        controller_period_quality_pct = info.get("controller_period_quality_pct", None)
+        mujoco_batches_per_wall_s = info.get("mujoco_batches_per_wall_second_est", None)
+        mujoco_substeps_per_wall_s = info.get("mujoco_substeps_per_wall_second_est", None)
 
-        sim_time_val = debug_info.get("sim_time_s", None)
-        dpg.set_value("ui_dbg_mode", f"mode: {mode_val} | t={_fmt_or_dash(sim_time_val, '.2f')}s")
-        dpg.set_value("ui_dbg_ctrl", f"controller: {ctrl_val}")
-        if str(ctrl_val) == "MPC":
+        tgt = _to_float(info.get("target_force", 0.0), 0.0)
+        smart = _to_float(info.get("smart_force", 0.0), 0.0)
+        raw_agg = _to_float(info.get("raw_force_aggregate", 0.0), 0.0)
+        raw_peak = _to_float(info.get("raw_force_peak", 0.0), 0.0)
+        ideal = _to_float(info.get("ideal_force", 0.0), 0.0)
+        grip_cmd = _to_float(info.get("grip_cmd", 0.0), 0.0)
+        ptarget = _to_float(info.get("position_target", 0.0), 0.0)
+        force_loc_has_est = bool(info.get("force_location_has_estimate", False))
+        force_loc_complex_channels = int(info.get("force_location_complex_channels", 0) or 0)
+
+        tactile_force_map = dict(info.get("tactile_force_map", {}) or {})
+        tactile_channels = list(info.get("active_tactile_channels", []) or [])
+        torque_channels = list(info.get("active_torque_channels", []) or [])
+        signal_summaries = dict(info.get("sensor_signal_summaries", {}) or {})
+
+        compat_profile = str(info.get("compat_profile", "none") or "none")
+        compat_resolved = bool(info.get("compat_profile_resolved", False))
+        compat_camera = str(info.get("compat_camera_profile", "workspace_default") or "workspace_default")
+        compat_fallback = bool(info.get("compat_fallback_defaults", True))
+        plugin_id = str(info.get("control_plugin_id", "generic") or "generic")
+        plugin_generic = bool(info.get("control_plugin_generic", True))
+        plugin_profile_match = bool(info.get("control_plugin_profile_match", False))
+        offsets = dict(info.get("joint_offsets", {}) or {})
+
+        _append("overview", f"mode: {mode_val}")
+        _append("overview", f"controller: {ctrl_val}")
+        _append("overview", f"scenario: {scen_val}")
+        _append("overview", f"sim_time_s: {fmt(sim_time_val, '.2f')}")
+        _append("overview", f"debug_refresh_hz: {fmt(refresh_hz, '.1f')}")
+        _append("overview", f"optimization_running: {opt_running}")
+
+        if opt_running:
+            stride_txt = "-"
+            try:
+                stride_txt = str(int(controller_stride))
+            except (TypeError, ValueError):
+                pass
+            _append("runtime", f"fidelity_profile: {opt_fidelity_profile}")
+            _append("runtime", f"speed_scale_x: {fmt(opt_scale, '.2f')}")
+            _append("runtime", f"throughput_target_sim_s_per_wall_s: {fmt(runtime_req_sim_rate, '.2f')}")
+            _append("runtime", f"throughput_effective_sim_s_per_wall_s: {fmt(runtime_eff_sim_rate, '.2f')}")
+            _append("runtime", f"runtime_efficiency_pct: {fmt(runtime_efficiency_pct, '.1f')}")
+            _append("runtime", f"runtime_wall_seconds_per_sim_second: {fmt(runtime_wall_per_sim, '.3f')}")
+            _append("runtime", f"mujoco_batches_per_wall_second: {fmt(mujoco_batches_per_wall_s, '.1f')}")
+            _append("runtime", f"mujoco_substeps_per_wall_second: {fmt(mujoco_substeps_per_wall_s, '.0f')}")
+            _append("runtime", f"controller_stride: {stride_txt}")
+            _append("runtime", f"controller_effective_rate_hz: {fmt(controller_effective_rate_hz, '.2f')}")
+            _append("runtime", f"controller_target_rate_hz: {fmt(controller_sampling_rate_hz, '.2f')}")
+            _append("runtime", f"controller_update_lag_ratio: {fmt(controller_update_lag_ratio, '.2f')}")
+            _append("runtime", f"controller_period_error_pct: {fmt(controller_period_error_pct, '.2f')}")
+            _append("runtime", f"controller_period_quality_pct: {fmt(controller_period_quality_pct, '.1f')}")
+        else:
+            _append("runtime", "optimization_runtime: idle")
+
+        _append("runtime", f"runtime_loop_rate_hz: {fmt(runtime_loop_hz, '.1f')}")
+        _append("runtime", f"runtime_loop_ms: {fmt(runtime_loop_ms, '.2f')}")
+        _append("runtime", f"runtime_compute_util_pct: {fmt(runtime_compute_util, '.1f')}")
+        _append("runtime", f"runtime_sleep_share_pct: {fmt(runtime_sleep_share, '.1f')}")
+        if runtime_top_stage != "-":
+            _append("runtime", f"runtime_top_stage: {runtime_top_stage} ({fmt(runtime_top_stage_share, '.1f')}% loop share)")
+
+        _append("force_sensors", f"target_force_n: {tgt:.3f}")
+        _append("force_sensors", f"filtered_force_n: {smart:.3f}")
+        _append("force_sensors", f"raw_aggregate_force_n: {raw_agg:.3f}")
+        _append("force_sensors", f"raw_peak_force_n: {raw_peak:.3f}")
+        _append("force_sensors", f"ideal_force_n: {ideal:.3f}")
+        _append("force_sensors", f"grip_command: {grip_cmd:.4f}")
+        _append("force_sensors", f"position_target: {ptarget:.4f}")
+        _append("force_sensors", f"force_location_active: {force_loc_has_est}")
+        _append("force_sensors", f"force_location_complex_channels: {force_loc_complex_channels}")
+
+        if tactile_force_map:
+            pairs = []
+            for key, value in sorted(tactile_force_map.items()):
+                try:
+                    pairs.append((str(key), float(value)))
+                except (TypeError, ValueError):
+                    continue
+
+            def _is_left_tip(name):
+                lower = str(name).lower()
+                return ("tactile_left_tip" in lower) or ("left" in lower and "tip" in lower)
+
+            def _is_right_tip(name):
+                lower = str(name).lower()
+                return ("tactile_right_tip" in lower) or ("right" in lower and "tip" in lower)
+
+            left_pair = next((item for item in pairs if _is_left_tip(item[0])), None)
+            right_pair = next((item for item in pairs if _is_right_tip(item[0])), None)
+            _append("force_sensors", f"tactile_channel_count: {len(pairs)}")
+            if left_pair is not None:
+                _append("force_sensors", f"tactile_left_tip_force_n: {left_pair[1]:.3f}")
+            if right_pair is not None:
+                _append("force_sensors", f"tactile_right_tip_force_n: {right_pair[1]:.3f}")
+
+            shown_keys = set()
+            if left_pair is not None:
+                shown_keys.add(left_pair[0])
+            if right_pair is not None:
+                shown_keys.add(right_pair[0])
+            extras = [f"{k}={v:.3f}" for k, v in pairs if k not in shown_keys]
+            for idx, item in enumerate(extras[:4], start=1):
+                _append("force_sensors", f"tactile_extra_{idx}: {item}")
+        else:
+            _append("force_sensors", f"tactile_channel_count: {len(tactile_channels)}")
+
+        signal_count = len(signal_summaries)
+        _append("force_sensors", f"torque_channel_count: {len(torque_channels)}")
+        _append("force_sensors", f"signal_vector_count: {signal_count}")
+        if signal_count:
+            for idx, (key, value) in enumerate(list(sorted(signal_summaries.items()))[:4], start=1):
+                if not isinstance(value, dict):
+                    continue
+                _append(
+                    "force_sensors",
+                    f"signal_preview_{idx}: {key} dim={int(value.get('dim', 0))} l2={float(value.get('l2', 0.0)):.3f}",
+                )
+
+        if ctrl_val == "MPC":
+            mpc_h_state = info.get("mpc_horizon_state", None)
+            mpc_h_active = info.get("mpc_horizon_active", None)
+            mpc_q_state = info.get("mpc_q_state", None)
+            mpc_q_active = info.get("mpc_q_active", None)
+            mpc_q_solver = info.get("mpc_q_solver", None)
+            mpc_r_state = info.get("mpc_r_state", None)
+            mpc_r_active = info.get("mpc_r_active", None)
+            mpc_r_solver = info.get("mpc_r_solver", None)
+            mpc_lf_state = info.get("mpc_lf_state", None)
+            mpc_lf_active = info.get("mpc_lf_active", None)
+            mpc_ld_state = info.get("mpc_ld_state", None)
+            mpc_ld_active = info.get("mpc_ld_active", None)
+
             h_state_txt = "-"
             h_active_txt = "-"
             try:
@@ -987,153 +1190,51 @@ class UIPlottingMixin:
                 h_active_txt = str(int(mpc_h_active))
             except (TypeError, ValueError):
                 pass
-            dpg.set_value(
-                "ui_dbg_mpc",
-                (
-                    "MPC N/Q/R\n"
-                    f"N state/active: {h_state_txt}/{h_active_txt}\n"
-                    f"Q s/a/sol: {_fmt_or_dash(mpc_q_state, '.4g')} / {_fmt_or_dash(mpc_q_active, '.4g')} / {_fmt_or_dash(mpc_q_solver, '.4g')}\n"
-                    f"R s/a/sol: {_fmt_or_dash(mpc_r_state, '.6g')} / {_fmt_or_dash(mpc_r_active, '.6g')} / {_fmt_or_dash(mpc_r_solver, '.6g')}"
-                ),
-            )
-            dpg.set_value(
-                "ui_dbg_mpc_observer",
-                (
-                    "MPC observer\n"
-                    f"Lf state/active: {_fmt_or_dash(mpc_lf_state, '.3f')} / {_fmt_or_dash(mpc_lf_active, '.3f')}\n"
-                    f"Ld state/active: {_fmt_or_dash(mpc_ld_state, '.4f')} / {_fmt_or_dash(mpc_ld_active, '.4f')}"
-                ),
-            )
+
+            _append("control", f"mpc_horizon_state: {h_state_txt}")
+            _append("control", f"mpc_horizon_active: {h_active_txt}")
+            _append("control", f"mpc_q_state: {fmt(mpc_q_state, '.4g')}")
+            _append("control", f"mpc_q_active: {fmt(mpc_q_active, '.4g')}")
+            _append("control", f"mpc_q_solver: {fmt(mpc_q_solver, '.4g')}")
+            _append("control", f"mpc_r_state: {fmt(mpc_r_state, '.6g')}")
+            _append("control", f"mpc_r_active: {fmt(mpc_r_active, '.6g')}")
+            _append("control", f"mpc_r_solver: {fmt(mpc_r_solver, '.6g')}")
+            _append("control", f"mpc_lf_state: {fmt(mpc_lf_state, '.3f')}")
+            _append("control", f"mpc_lf_active: {fmt(mpc_lf_active, '.3f')}")
+            _append("control", f"mpc_ld_state: {fmt(mpc_ld_state, '.4f')}")
+            _append("control", f"mpc_ld_active: {fmt(mpc_ld_active, '.4f')}")
         else:
-            dpg.set_value("ui_dbg_mpc", "mpc N/Q/R state-active-solver: -")
-            dpg.set_value("ui_dbg_mpc_observer", "mpc Lf/Ld state-active: -")
-        dpg.set_value("ui_dbg_scenario", f"scenario: {scen_val}")
-        if opt_running:
-            stride_txt = "-"
-            try:
-                stride_txt = str(int(controller_stride))
-            except (TypeError, ValueError):
-                pass
+            _append("control", f"controller_mode_detail: {ctrl_val} controller active")
 
-            lines = [
-                "optimization runtime",
-                f"target throughput: {_fmt_or_dash(runtime_req_sim_rate, '.2f')} sim_s/s (x{_fmt_or_dash(opt_scale, '.2f')})",
-                f"effective throughput: {_fmt_or_dash(runtime_eff_sim_rate, '.2f')} sim_s/s",
-                f"fidelity profile: {opt_fidelity_profile}",
-                f"efficiency: {_fmt_or_dash(runtime_efficiency_pct, '.1f')}% | wall cost: {_fmt_or_dash(runtime_wall_per_sim, '.3f')} wall_s/sim_s",
-                f"muJoCo throughput: {_fmt_or_dash(mujoco_batches_per_wall_s, '.1f')} batches/s | {_fmt_or_dash(mujoco_substeps_per_wall_s, '.0f')} substeps/s",
-                (
-                    "controller cadence: "
-                    f"{_fmt_or_dash(controller_effective_rate_hz, '.2f')} Hz effective "
-                    f"(target {_fmt_or_dash(controller_sampling_rate_hz, '.2f')} Hz, stride {stride_txt})"
-                ),
-                f"controller lag ratio: {_fmt_or_dash(controller_update_lag_ratio, '.2f')} (1.00 ideal)",
-                f"controller period error: {_fmt_or_dash(controller_period_error_pct, '.2f')}% | sync quality: {_fmt_or_dash(controller_period_quality_pct, '.1f')}%",
-                (
-                    "runtime loop: "
-                    f"{_fmt_or_dash(runtime_loop_hz, '.1f')} Hz | "
-                    f"{_fmt_or_dash(runtime_loop_ms, '.2f')} ms"
-                ),
-                (
-                    "compute util / sleep share: "
-                    f"{_fmt_or_dash(runtime_compute_util, '.1f')}% / {_fmt_or_dash(runtime_sleep_share, '.1f')}%"
-                ),
-            ]
-            if runtime_top_stage != "-":
-                lines.append(
-                    f"top stage: {runtime_top_stage} ({_fmt_or_dash(runtime_top_stage_share, '.1f')}% loop share)"
-                )
-            dpg.set_value(
-                "ui_dbg_opt_speed",
-                "\n".join(lines),
-            )
-        else:
-            dpg.set_value("ui_dbg_opt_speed", "optimization speed: idle")
-        dpg.set_value(
-            "ui_dbg_force",
-            (
-                "force values\n"
-                f"target: {tgt:.3f} | filt: {smart:.3f}\n"
-                f"raw agg: {raw_agg:.3f} | raw peak: {raw_peak:.3f}\n"
-                f"ideal: {ideal:.3f}"
-            ),
-        )
-        if isinstance(tactile_force_map, dict) and tactile_force_map:
-            pairs = [(str(k), float(v)) for k, v in sorted(tactile_force_map.items())]
-
-            def _is_left_tip(name: str) -> bool:
-                lower = name.lower()
-                return "tactile_left_tip" in lower or ("left" in lower and "tip" in lower)
-
-            def _is_right_tip(name: str) -> bool:
-                lower = name.lower()
-                return "tactile_right_tip" in lower or ("right" in lower and "tip" in lower)
-
-            left_pair = next((item for item in pairs if _is_left_tip(item[0])), None)
-            right_pair = next((item for item in pairs if _is_right_tip(item[0])), None)
-
-            lines = [f"tactile channels: {len(tactile_force_map)}"]
-            if left_pair is not None:
-                lines.append(f"tactile_left_tip: {left_pair[1]:.3f}")
-            if right_pair is not None:
-                lines.append(f"tactile_right_tip: {right_pair[1]:.3f}")
-
-            shown_keys = set()
-            if left_pair is not None:
-                shown_keys.add(left_pair[0])
-            if right_pair is not None:
-                shown_keys.add(right_pair[0])
-
-            extras = [f"{k}={v:.3f}" for k, v in pairs if k not in shown_keys]
-            if extras:
-                lines.append(f"other: {', '.join(extras[:2])}{', ...' if len(extras) > 2 else ''}")
-
-            dpg.set_value("ui_dbg_force_lr", "\n".join(lines))
-        else:
-            lines = [f"tactile channels: {len(tactile_channels)}"]
-            channel_names = [str(name).lower() for name in tactile_channels]
-            if any("tactile_left_tip" in name for name in channel_names):
-                lines.append("tactile_left_tip: -")
-            if any("tactile_right_tip" in name for name in channel_names):
-                lines.append("tactile_right_tip: -")
-            dpg.set_value("ui_dbg_force_lr", "\n".join(lines))
-        dpg.set_value(
-            "ui_dbg_force_loc",
-            f"force location: {'active' if force_loc_has_est else 'no-data'}\ncomplex channels: {force_loc_complex_channels}",
-        )
-        dpg.set_value("ui_dbg_cmd", f"grip cmd: {float(grip_cmd):.4f}")
-        dpg.set_value("ui_dbg_pos", f"position target: {ptarget:.4f}")
-        if isinstance(signal_summaries, dict) and signal_summaries:
-            preview_items = []
-            for key, val in list(sorted(signal_summaries.items()))[:2]:
-                if not isinstance(val, dict):
-                    continue
-                preview_items.append(f"{key}[dim={int(val.get('dim', 0))}, l2={float(val.get('l2', 0.0)):.3f}]")
-            preview_text = ", ".join(preview_items) if preview_items else "-"
-            dpg.set_value(
-                "ui_dbg_channels",
-                f"active torque channels: {len(channels)}\nsignal vectors: {len(signal_summaries)}\n{preview_text}",
-            )
-        else:
-            dpg.set_value("ui_dbg_channels", f"active torque channels: {len(channels)} | signal vectors: 0")
-        dpg.set_value(
-            "ui_dbg_profile",
-            f"detected profile: {compat_profile}\nresolved: {compat_resolved}",
-        )
-        dpg.set_value(
-            "ui_dbg_camera",
-            f"camera profile: {compat_camera}\nfallback defaults: {compat_fallback}",
-        )
-        dpg.set_value(
-            "ui_dbg_plugin",
-            f"control plugin: {plugin_id}\ngeneric: {plugin_generic} | profile match: {plugin_profile_match}",
-        )
+        _append("compatibility", f"compat_profile: {compat_profile}")
+        _append("compatibility", f"compat_resolved: {compat_resolved}")
+        _append("compatibility", f"compat_camera_profile: {compat_camera}")
+        _append("compatibility", f"compat_fallback_defaults: {compat_fallback}")
+        _append("compatibility", f"control_plugin_id: {plugin_id}")
+        _append("compatibility", f"control_plugin_generic: {plugin_generic}")
+        _append("compatibility", f"control_plugin_profile_match: {plugin_profile_match}")
 
         if offsets:
-            lines = [f"{k}: {v:+.5f}" for k, v in offsets.items()]
-            dpg.set_value("ui_dbg_offsets", "\n".join(lines))
+            for key, value in sorted(offsets.items()):
+                _append("offsets", f"offset_{key}: {_to_float(value, 0.0):+.5f}")
         else:
-            dpg.set_value("ui_dbg_offsets", "-")
+            _append("offsets", "offsets: -")
+
+        return rows_by_group
+
+    @staticmethod
+    def _build_debug_panel_rows(debug_info, refresh_hz=0.0):
+        grouped = UIPlottingMixin._build_debug_panel_group_rows(debug_info, refresh_hz=refresh_hz)
+        flattened = []
+        for group_key in list(getattr(UIPlottingMixin, "_DEBUG_PANEL_GROUP_ORDER", ()) or ()):
+            flattened.extend(list(grouped.get(group_key, []) or []))
+        return flattened
+
+    def _update_debug_panel(self, debug_info):
+        refresh_hz = float(getattr(self, "_debug_panel_last_refresh_hz", self._debug_panel_refresh_hz()))
+        rows_by_group = self._build_debug_panel_group_rows(debug_info, refresh_hz=refresh_hz)
+        for group_key in list(getattr(self, "_DEBUG_PANEL_GROUP_ORDER", ()) or ()):
+            self._set_debug_group_rows(group_key, rows_by_group.get(group_key, []))
 
     def _clear_plot_series(self):
         empty_xy = [[], []]

@@ -621,7 +621,7 @@ class UIRuntimeMixin:
                         if dpg.does_item_exist(prev_tag):
                             dpg.set_value(prev_tag, [prev_t_plot, vals] if show_prev_series else [[], []])
 
-                    if debug_info:
+                    if debug_info and self._should_refresh_debug_panel():
                         self._update_debug_panel(debug_info)
 
                     est_x = list(force_location.get("est_x", []))

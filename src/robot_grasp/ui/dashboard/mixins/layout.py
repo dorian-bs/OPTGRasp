@@ -1457,31 +1457,30 @@ class UILayoutMixin:
                                         with dpg.tree_node(label=axis_label, default_open=False):
                                             self._build_plot_axis_controls(axis_key)
 
-                            with dpg.tree_node(label="Debug", default_open=False):
-                                dpg.add_text("Runtime", color=(220, 220, 220, 255))
-                                dpg.add_text("mode: -", tag="ui_dbg_mode")
-                                dpg.add_text("controller: -", tag="ui_dbg_ctrl")
-                                dpg.add_text("scenario: -", tag="ui_dbg_scenario")
-                                dpg.add_text("optimization speed: -", tag="ui_dbg_opt_speed")
+                            with dpg.tree_node(label="Debug", default_open=False, tag="ui_debug_tree"):
+                                dpg.add_text(
+                                    "Live diagnostics are throttled to reduce runtime overhead.",
+                                    color=(170, 170, 170, 255),
+                                )
                                 dpg.add_spacer(height=2)
-                                dpg.add_text("Force", color=(220, 220, 220, 255))
-                                dpg.add_text("target/filtered/rawAgg/rawPeak: -", tag="ui_dbg_force")
-                                dpg.add_text("tactile channels/force: -", tag="ui_dbg_force_lr")
-                                dpg.add_text("force location: -", tag="ui_dbg_force_loc")
-                                dpg.add_text("grip cmd: -", tag="ui_dbg_cmd")
-                                dpg.add_text("position target: -", tag="ui_dbg_pos")
-                                dpg.add_spacer(height=2)
-                                dpg.add_text("Control", color=(220, 220, 220, 255))
-                                dpg.add_text("mpc N/Q/R state-active-solver: -", tag="ui_dbg_mpc")
-                                dpg.add_text("mpc Lf/Ld state-active: -", tag="ui_dbg_mpc_observer")
-                                dpg.add_text("active torque channels: -", tag="ui_dbg_channels")
-                                dpg.add_spacer(height=2)
-                                dpg.add_text("Compatibility", color=(220, 220, 220, 255))
-                                dpg.add_text("detected profile: -", tag="ui_dbg_profile")
-                                dpg.add_text("camera profile: -", tag="ui_dbg_camera")
-                                dpg.add_text("control plugin: -", tag="ui_dbg_plugin")
-                                dpg.add_text("Joint Offsets", color=(220, 220, 220, 255))
-                                dpg.add_text("-", tag="ui_dbg_offsets")
+                                with dpg.tree_node(label="Overview", default_open=True, tag="ui_dbg_group_overview"):
+                                    for idx in range(10):
+                                        dpg.add_text("-", tag=f"ui_dbg_overview_row_{idx:02d}")
+                                with dpg.tree_node(label="Runtime", default_open=False, tag="ui_dbg_group_runtime"):
+                                    for idx in range(24):
+                                        dpg.add_text("-", tag=f"ui_dbg_runtime_row_{idx:02d}")
+                                with dpg.tree_node(label="Force + Sensors", default_open=False, tag="ui_dbg_group_force_sensors"):
+                                    for idx in range(24):
+                                        dpg.add_text("-", tag=f"ui_dbg_force_sensors_row_{idx:02d}")
+                                with dpg.tree_node(label="Control", default_open=False, tag="ui_dbg_group_control"):
+                                    for idx in range(20):
+                                        dpg.add_text("-", tag=f"ui_dbg_control_row_{idx:02d}")
+                                with dpg.tree_node(label="Compatibility + Plugin", default_open=False, tag="ui_dbg_group_compatibility"):
+                                    for idx in range(14):
+                                        dpg.add_text("-", tag=f"ui_dbg_compatibility_row_{idx:02d}")
+                                with dpg.tree_node(label="Joint Offsets", default_open=False, tag="ui_dbg_group_offsets"):
+                                    for idx in range(24):
+                                        dpg.add_text("-", tag=f"ui_dbg_offsets_row_{idx:02d}")
 
                 with dpg.child_window(border=False, width=-1, height=-1, no_scrollbar=True, no_scroll_with_mouse=True, horizontal_scrollbar=False, tag=self.right_panel_tag):
                     dpg.bind_item_theme(self.right_panel_tag, self._right_panel_theme)

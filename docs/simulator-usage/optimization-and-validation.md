@@ -195,6 +195,32 @@ Current optimization surfaces can include:
 
 Exact active genes depend on the exported config.
 
+### Controller Input Filter Genes in Evolution
+
+When `controller_input_filter_method` and filter coefficients are part of the
+gene set, candidate stability is sensitive to measurement-filter behavior.
+
+Available methods:
+
+- `lpf`
+- `abg`
+- `robust_lpf`
+
+Practical guidance for `cmaes_cov` runs:
+
+1. keep `controller_input_filter_method` evolvable across at least `abg,robust_lpf`
+2. keep alpha/beta/gamma ranges bounded to [0, 1] (default search bounds)
+3. prefer `robust_lpf` when heavy sensor noise/outliers are present or when early CMA generations show controller-input spikes
+
+`robust_lpf` is intended for broad-search robustness:
+
+- alpha: smoothing weight
+- beta: innovation saturation strength
+- gamma: per-step slew cap
+
+This reduces reward hacking via transient filter explosions and improves fitness
+signal quality under mixed/noisy scenario batches.
+
 ## A2 Surrogate Training and Validation
 
 Entrypoint: `run/model_validation/train_a2_surrogate.py`

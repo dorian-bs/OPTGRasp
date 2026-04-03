@@ -139,6 +139,56 @@ class TestPhysicsThreadGripperMapping(unittest.TestCase):
         self.assertAlmostEqual(float(unfiltered_value), 2.5, places=6)
         self.assertAlmostEqual(float(worker._smart_force_filtered), 2.5, places=6)
 
+    def test_abg_filter_bounds_extreme_parameter_spikes(self):
+        worker = self._build_thread(out_limit=1.0)
+        worker._smart_force_filter_enabled = True
+        worker._smart_force_filter_method = "abg"
+        worker._smart_force_alpha = 0.95
+        worker._smart_force_beta = 1.0
+        worker._smart_force_gamma = 1.0
+        worker._smart_force_filtered = 0.0
+        worker._smart_force_velocity = 0.0
+        worker._smart_force_acceleration = 0.0
+        worker._smart_force_filter_initialized = False
+        worker.controller_rate_hz = 50.0
+        worker._controller_last_dt_s = 1.0 / 50.0
+
+        with worker.state.lock:
+            worker.state.target_force = 25.0
+            worker.state.scenario_max_force_n = 25.0
+
+        sequence = [0.0, 25.0, 0.0, 18.0, 0.0] * 20
+        outputs = [float(worker._stabilize_smart_force(raw, peak_force=raw)) for raw in sequence]
+        outputs.extend(float(worker._stabilize_smart_force(0.0, peak_force=0.0)) for _ in range(20))
+
+        self.assertTrue(all(np.isfinite(v) for v in outputs))
+        self.assertLessEqual(max(outputs), 55.0)
+        self.assertLessEqual(outputs[-1], 2.0)
+
+    def test_robust_lpf_filter_suppresses_single_outlier(self):
+        worker = self._build_thread(out_limit=1.0)
+        worker._smart_force_filter_enabled = True
+        worker._smart_force_filter_method = "robust_lpf"
+        worker._smart_force_alpha = 1.0
+        worker._smart_force_beta = 1.0
+        worker._smart_force_gamma = 1.0
+        worker._smart_force_filtered = 0.0
+        worker._smart_force_velocity = 0.0
+        worker._smart_force_acceleration = 0.0
+        worker._smart_force_filter_initialized = False
+
+        with worker.state.lock:
+            worker.state.target_force = 2.0
+            worker.state.scenario_max_force_n = 2.0
+
+        sequence = [0.5, 0.5, 20.0, 0.5, 0.5, 0.5]
+        outputs = [float(worker._stabilize_smart_force(raw, peak_force=raw)) for raw in sequence]
+
+        self.assertTrue(all(np.isfinite(v) for v in outputs))
+        self.assertLess(outputs[2], 6.0)
+        self.assertLess(outputs[3], outputs[2])
+        self.assertLess(outputs[-1], 2.0)
+
     def test_open_loop_policy_converges_without_steady_state_offset(self):
         policy = ForceIntentPolicy(ForceIntentPolicyConfig())
         target = 2.0

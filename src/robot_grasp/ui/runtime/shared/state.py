@@ -22,8 +22,11 @@ from robot_grasp.config.paths import CONTROLLER_CONFIG_DIR
 from robot_grasp.robotics.sensing import defaults as sensor_defaults
 import robot_grasp.ui.runtime.shared.defaults as ui_defaults
 
-MAX_HISTORY = 500
-RUNTIME_SAMPLE_QUEUE_MAXLEN = max(1024, 4 * MAX_HISTORY)
+PLOT_HISTORY_MAX_POINTS = max(512, int(getattr(ui_defaults, "PLOT_HISTORY_MAX_POINTS", 10000)))
+OPTIMIZATION_HISTORY_MAX_POINTS = max(128, int(getattr(ui_defaults, "OPTIMIZATION_HISTORY_MAX_POINTS", 500)))
+# Backward compatibility alias for legacy references.
+MAX_HISTORY = OPTIMIZATION_HISTORY_MAX_POINTS
+RUNTIME_SAMPLE_QUEUE_MAXLEN = max(256, int(getattr(ui_defaults, "RUNTIME_SAMPLE_QUEUE_MAXLEN", 2048)))
 CONTROLLER_CONFIG_SCHEMA_VERSION = 1
 SETUP_RECIPE_SCHEMA_VERSION = 1
 PLOT_PREFERENCES_SCHEMA_VERSION = 1
@@ -184,7 +187,7 @@ class SharedState:
 
         # Live Plot Buffers
         self.plot_data = {
-            k: collections.deque(maxlen=MAX_HISTORY)
+            k: collections.deque(maxlen=PLOT_HISTORY_MAX_POINTS)
             for k in [
                 "time", "target_force", "meas_force",
                 "force_filtered", "force_raw_aggregate", "force_raw_peak", "force_ideal",
@@ -216,10 +219,10 @@ class SharedState:
         self.optimization_status = "idle"
         self.optimization_generation = 0
         self.optimization_best_fitness = float("-inf")
-        self.optimization_generation_history = collections.deque(maxlen=MAX_HISTORY)
-        self.optimization_best_history = collections.deque(maxlen=MAX_HISTORY)
+        self.optimization_generation_history = collections.deque(maxlen=OPTIMIZATION_HISTORY_MAX_POINTS)
+        self.optimization_best_history = collections.deque(maxlen=OPTIMIZATION_HISTORY_MAX_POINTS)
         self.optimization_best_candidates = []
-        self.optimization_individual_index_history = collections.deque(maxlen=MAX_HISTORY)
+        self.optimization_individual_index_history = collections.deque(maxlen=OPTIMIZATION_HISTORY_MAX_POINTS)
         self.optimization_evolved_numeric_history = {}
         self.optimization_evolved_categorical_fraction_history = {}
         self.optimization_saved_result_name = ""
