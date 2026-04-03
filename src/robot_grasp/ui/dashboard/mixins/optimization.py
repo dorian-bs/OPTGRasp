@@ -253,6 +253,15 @@ class UIOptimizationMixin:
                 deque_buf.clear()
             for deque_buf in getattr(self.state, "tactile_data", {}).values():
                 deque_buf.clear()
+            for deque_buf in getattr(self.state, "tactile_data_noisy", {}).values():
+                deque_buf.clear()
+            for deque_buf in getattr(self.state, "tactile_force_data", {}).values():
+                deque_buf.clear()
+            runtime_queue = getattr(self.state, "runtime_sample_queue", None)
+            if runtime_queue is not None:
+                runtime_queue.clear()
+                self.state.runtime_sample_seq = 0
+                self.state.runtime_sample_drop_count = 0
             self.state.debug_info = {}
             self.state.mode = "run"
             self.state.preserve_camera_on_reset = True

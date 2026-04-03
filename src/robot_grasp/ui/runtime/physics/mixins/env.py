@@ -158,34 +158,31 @@ class PhysicsThreadEnvMixin:
         with self.state.lock:
             for deque_buf in self.state.plot_data.values():
                 deque_buf.clear()
+            runtime_queue = getattr(self.state, "runtime_sample_queue", None)
+            if runtime_queue is not None:
+                runtime_queue.clear()
+                self.state.runtime_sample_seq = 0
+                self.state.runtime_sample_drop_count = 0
 
             self.state.tactile_channels = tactile_channels
-            if history_maxlen is None:
-                self.state.tactile_data = {k: collections.deque(maxlen=None) for k in tactile_channels}
-                self.state.tactile_data_noisy = {k: collections.deque(maxlen=None) for k in tactile_channels}
-                self.state.tactile_force_data = {k: collections.deque(maxlen=None) for k in tactile_channels}
-            else:
-                self.state.tactile_data = {
-                    k: collections.deque([0.0] * history_maxlen, maxlen=history_maxlen)
-                    for k in tactile_channels
-                }
-                self.state.tactile_data_noisy = {
-                    k: collections.deque([0.0] * history_maxlen, maxlen=history_maxlen)
-                    for k in tactile_channels
-                }
-                self.state.tactile_force_data = {
-                    k: collections.deque([0.0] * history_maxlen, maxlen=history_maxlen)
-                    for k in tactile_channels
-                }
+            self.state.tactile_data = {
+                k: collections.deque(maxlen=history_maxlen)
+                for k in tactile_channels
+            }
+            self.state.tactile_data_noisy = {
+                k: collections.deque(maxlen=history_maxlen)
+                for k in tactile_channels
+            }
+            self.state.tactile_force_data = {
+                k: collections.deque(maxlen=history_maxlen)
+                for k in tactile_channels
+            }
 
             self.state.torque_channels = torque_channels
-            if history_maxlen is None:
-                self.state.torque_data = {k: collections.deque(maxlen=None) for k in torque_channels}
-            else:
-                self.state.torque_data = {
-                    k: collections.deque([0.0] * history_maxlen, maxlen=history_maxlen)
-                    for k in torque_channels
-                }
+            self.state.torque_data = {
+                k: collections.deque(maxlen=history_maxlen)
+                for k in torque_channels
+            }
             if adc_bounds is not None:
                 self.state.adc_y_min, self.state.adc_y_max = adc_bounds
             if force_bounds is not None:

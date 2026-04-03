@@ -290,36 +290,38 @@ class PhysicsThreadLoopMixin:
             mpc_ctrl_ref = ctrl_ref
 
         with self.state.lock:
-            self.state.plot_data["time"].append(self.sys_time)
-            self.state.plot_data["target_force"].append(target)
-            self.state.plot_data["meas_force"].append(smart_force)
-            self.state.plot_data["force_filtered"].append(float(smart_force))
-            self.state.plot_data["force_raw_aggregate"].append(float(raw_smart_force))
-            self.state.plot_data["force_raw_peak"].append(float(raw_peak_force))
-            self.state.plot_data["force_ideal"].append(float(raw_ideal_force))
+            tactile_channels = list(getattr(self.state, "tactile_channels", []))
+            torque_channels = list(getattr(self.state, "torque_channels", []))
+            mpc_h_state = int(getattr(self.state, "mpc_horizon", ui_defaults.DEFAULT_MPC_HORIZON))
+            mpc_q_state = float(getattr(self.state, "mpc_q", ui_defaults.DEFAULT_MPC_Q))
+            mpc_r_state = float(getattr(self.state, "mpc_r", ui_defaults.DEFAULT_MPC_R))
+            mpc_lf_state = float(getattr(self.state, "mpc_lf", ui_defaults.DEFAULT_MPC_LF))
+            mpc_ld_state = float(getattr(self.state, "mpc_ld", ui_defaults.DEFAULT_MPC_LD))
+            optimization_running = bool(getattr(self.state, "optimization_running", False))
+            headless_no_render = bool(getattr(self.state, "headless_no_render", False))
+            optimization_speed_scale = float(
+                getattr(self.state, "optimization_speed_scale", ui_defaults.DEFAULT_OPTIMIZATION_RUNTIME_SPEED_SCALE)
+            )
+            optimization_publish_stride = int(max(1, int(getattr(self, "_optimization_publish_stride_current", 1))))
+            sensor_sign_mode = str(
+                getattr(self.state, "sensor_sign_mode", ui_defaults.DEFAULT_SENSOR_SIGN_MODE_FALLBACK)
+            )
 
-            est_x = float(force_location_est_xy[0]) if isinstance(force_location_est_xy, (tuple, list)) and len(force_location_est_xy) >= 2 else float("nan")
-            est_y = float(force_location_est_xy[1]) if isinstance(force_location_est_xy, (tuple, list)) and len(force_location_est_xy) >= 2 else float("nan")
-            ideal_x = float(force_location_ideal_xy[0]) if isinstance(force_location_ideal_xy, (tuple, list)) and len(force_location_ideal_xy) >= 2 else float("nan")
-            ideal_y = float(force_location_ideal_xy[1]) if isinstance(force_location_ideal_xy, (tuple, list)) and len(force_location_ideal_xy) >= 2 else float("nan")
-            self.state.plot_data["force_loc_est_x"].append(est_x)
-            self.state.plot_data["force_loc_est_y"].append(est_y)
-            self.state.plot_data["force_loc_ideal_x"].append(ideal_x)
-            self.state.plot_data["force_loc_ideal_y"].append(ideal_y)
+        queue_enabled = not (headless_no_render and optimization_running)
 
-            for channel in self.state.tactile_channels:
+        est_x = float(force_location_est_xy[0]) if isinstance(force_location_est_xy, (tuple, list)) and len(force_location_est_xy) >= 2 else float("nan")
+        est_y = float(force_location_est_xy[1]) if isinstance(force_location_est_xy, (tuple, list)) and len(force_location_est_xy) >= 2 else float("nan")
+        ideal_x = float(force_location_ideal_xy[0]) if isinstance(force_location_ideal_xy, (tuple, list)) and len(force_location_ideal_xy) >= 2 else float("nan")
+        ideal_y = float(force_location_ideal_xy[1]) if isinstance(force_location_ideal_xy, (tuple, list)) and len(force_location_ideal_xy) >= 2 else float("nan")
+
+        tactile_raw_map = {}
+        torque_map = {}
+        if queue_enabled:
+            for channel in tactile_channels:
                 val = obs_scalar(obs, channel)
-                self.state.tactile_data[channel].append(float(0.0 if val is None else val))
-                noisy_val = None
-                if isinstance(tactile_adc_map, dict):
-                    noisy_val = tactile_adc_map.get(channel)
-                self.state.tactile_data_noisy[channel].append(float(0.0 if noisy_val is None else noisy_val))
-                force_val = None
-                if isinstance(tactile_force_map, dict):
-                    force_val = tactile_force_map.get(channel)
-                self.state.tactile_force_data[channel].append(float(0.0 if force_val is None else force_val))
+                tactile_raw_map[str(channel)] = float(0.0 if val is None else val)
 
-            for channel in self.state.torque_channels:
+            for channel in torque_channels:
                 val = torque_scalar(obs, channel)
                 if val is None:
                     val = obs_scalar(obs, channel)
@@ -327,172 +329,193 @@ class PhysicsThreadLoopMixin:
                     torque_val = 0.0
                 else:
                     torque_val = float(val) * float(self.sensor_force_signs.get(channel, 1.0))
-                self.state.torque_data[channel].append(float(torque_val))
+                torque_map[str(channel)] = float(torque_val)
 
-            mpc_h_state = int(getattr(self.state, "mpc_horizon", ui_defaults.DEFAULT_MPC_HORIZON))
-            mpc_q_state = float(getattr(self.state, "mpc_q", ui_defaults.DEFAULT_MPC_Q))
-            mpc_r_state = float(getattr(self.state, "mpc_r", ui_defaults.DEFAULT_MPC_R))
-            mpc_lf_state = float(getattr(self.state, "mpc_lf", ui_defaults.DEFAULT_MPC_LF))
-            mpc_ld_state = float(getattr(self.state, "mpc_ld", ui_defaults.DEFAULT_MPC_LD))
+        mpc_h_active = None
+        mpc_q_active = None
+        mpc_r_active = None
+        mpc_lf_active = None
+        mpc_ld_active = None
+        mpc_q_solver = None
+        mpc_r_solver = None
+        if str(ctrl_type) == "MPC":
+            try:
+                mpc_h_active = int(getattr(mpc_ctrl_ref, "N", mpc_h_state))
+            except (TypeError, ValueError):
+                mpc_h_active = None
+            try:
+                mpc_q_active = float(getattr(mpc_ctrl_ref, "Q", mpc_q_state))
+            except (TypeError, ValueError):
+                mpc_q_active = None
+            try:
+                mpc_r_active = float(getattr(mpc_ctrl_ref, "R", mpc_r_state))
+            except (TypeError, ValueError):
+                mpc_r_active = None
+            try:
+                mpc_lf_active = float(getattr(mpc_ctrl_ref, "L_f", mpc_lf_state))
+            except (TypeError, ValueError):
+                mpc_lf_active = None
+            try:
+                mpc_ld_active = float(getattr(mpc_ctrl_ref, "L_d", mpc_ld_state))
+            except (TypeError, ValueError):
+                mpc_ld_active = None
+            try:
+                mpc_q_solver = float(mpc_ctrl_ref.opti.value(mpc_ctrl_ref.q_p))
+            except (AttributeError, RuntimeError, TypeError, ValueError):
+                mpc_q_solver = None
+            try:
+                mpc_r_solver = float(mpc_ctrl_ref.opti.value(mpc_ctrl_ref.r_p))
+            except (AttributeError, RuntimeError, TypeError, ValueError):
+                mpc_r_solver = None
 
-            mpc_h_active = None
-            mpc_q_active = None
-            mpc_r_active = None
-            mpc_lf_active = None
-            mpc_ld_active = None
-            mpc_q_solver = None
-            mpc_r_solver = None
-            if str(ctrl_type) == "MPC":
-                try:
-                    mpc_h_active = int(getattr(mpc_ctrl_ref, "N", mpc_h_state))
-                except (TypeError, ValueError):
-                    mpc_h_active = None
-                try:
-                    mpc_q_active = float(getattr(mpc_ctrl_ref, "Q", mpc_q_state))
-                except (TypeError, ValueError):
-                    mpc_q_active = None
-                try:
-                    mpc_r_active = float(getattr(mpc_ctrl_ref, "R", mpc_r_state))
-                except (TypeError, ValueError):
-                    mpc_r_active = None
-                try:
-                    mpc_lf_active = float(getattr(mpc_ctrl_ref, "L_f", mpc_lf_state))
-                except (TypeError, ValueError):
-                    mpc_lf_active = None
-                try:
-                    mpc_ld_active = float(getattr(mpc_ctrl_ref, "L_d", mpc_ld_state))
-                except (TypeError, ValueError):
-                    mpc_ld_active = None
-                try:
-                    mpc_q_solver = float(mpc_ctrl_ref.opti.value(mpc_ctrl_ref.q_p))
-                except (AttributeError, RuntimeError, TypeError, ValueError):
-                    mpc_q_solver = None
-                try:
-                    mpc_r_solver = float(mpc_ctrl_ref.opti.value(mpc_ctrl_ref.r_p))
-                except (AttributeError, RuntimeError, TypeError, ValueError):
-                    mpc_r_solver = None
+        if optimization_running:
+            now_wall = float(time.perf_counter())
+            prev_wall = getattr(self, "_opt_tp_prev_wall_s", None)
+            prev_sim = getattr(self, "_opt_tp_prev_sim_s", None)
+            ema_tp = getattr(self, "_opt_tp_ema_sim_per_wall", None)
+            if prev_wall is not None and prev_sim is not None:
+                d_wall = max(1e-9, float(now_wall - prev_wall))
+                d_sim = max(0.0, float(self.sys_time - float(prev_sim)))
+                instant_tp = float(d_sim / d_wall)
+                if ema_tp is None:
+                    ema_tp = instant_tp
+                else:
+                    ema_tp = float((0.8 * float(ema_tp)) + (0.2 * instant_tp))
+            self._opt_tp_prev_wall_s = float(now_wall)
+            self._opt_tp_prev_sim_s = float(self.sys_time)
+            self._opt_tp_ema_sim_per_wall = ema_tp
+            effective_sim_rate = float(ema_tp if ema_tp is not None else 0.0)
+        else:
+            self._opt_tp_prev_wall_s = None
+            self._opt_tp_prev_sim_s = None
+            self._opt_tp_ema_sim_per_wall = None
+            effective_sim_rate = 0.0
 
-            optimization_running = bool(getattr(self.state, "optimization_running", False))
-            optimization_speed_scale = float(
-                getattr(self.state, "optimization_speed_scale", ui_defaults.DEFAULT_OPTIMIZATION_RUNTIME_SPEED_SCALE)
-            )
-            optimization_publish_stride = int(max(1, int(getattr(self, "_optimization_publish_stride_current", 1))))
-            if optimization_running:
-                now_wall = float(time.perf_counter())
-                prev_wall = getattr(self, "_opt_tp_prev_wall_s", None)
-                prev_sim = getattr(self, "_opt_tp_prev_sim_s", None)
-                ema_tp = getattr(self, "_opt_tp_ema_sim_per_wall", None)
-                if prev_wall is not None and prev_sim is not None:
-                    d_wall = max(1e-9, float(now_wall - prev_wall))
-                    d_sim = max(0.0, float(self.sys_time - float(prev_sim)))
-                    instant_tp = float(d_sim / d_wall)
-                    if ema_tp is None:
-                        ema_tp = instant_tp
-                    else:
-                        ema_tp = float((0.8 * float(ema_tp)) + (0.2 * instant_tp))
-                self._opt_tp_prev_wall_s = float(now_wall)
-                self._opt_tp_prev_sim_s = float(self.sys_time)
-                self._opt_tp_ema_sim_per_wall = ema_tp
-                effective_sim_rate = float(ema_tp if ema_tp is not None else 0.0)
-            else:
-                self._opt_tp_prev_wall_s = None
-                self._opt_tp_prev_sim_s = None
-                self._opt_tp_ema_sim_per_wall = None
-                effective_sim_rate = 0.0
-
-            self.state.debug_info = {
-                "mode": str(control_mode),
-                "sim_time_s": float(self.sys_time),
-                "force_command_mode": str(force_command_mode),
-                "controller": str(ctrl_type),
+        runtime_perf_snapshot = dict(getattr(self, "_runtime_perf_snapshot", {}) or {})
+        sample_payload = None
+        if queue_enabled:
+            sample_payload = {
+                "time": float(self.sys_time),
                 "target_force": float(target),
                 "smart_force": float(smart_force),
-                "raw_force_aggregate": float(raw_smart_force),
-                "raw_force_peak": float(raw_peak_force),
-                "ideal_force": float(raw_ideal_force),
-                "controller_input_filter_enabled": bool(getattr(self, "_smart_force_filter_enabled", True)),
-                "controller_input_filter_method": str(getattr(self, "_smart_force_filter_method", "lpf")),
-                "controller_input_filter_alpha": float(getattr(self, "_smart_force_alpha", 0.2)),
-                "controller_input_filter_beta": float(getattr(self, "_smart_force_beta", 0.10)),
-                "controller_input_filter_gamma": float(getattr(self, "_smart_force_gamma", 0.01)),
-                "controller_sampling_rate_hz": float(getattr(self, "controller_rate_hz", 50.0)),
-                "physics_loop_rate_hz": float(getattr(self, "control_rate", 50.0)),
-                "open_loop_feedback_force": float(self._direct_open_loop_feedback_force),
-                "open_loop_target_met": bool(self._direct_open_loop_target_met),
-                "effective_force_output_limit": float(self._effective_force_output_limit_value),
-                "grip_cmd": float(grip_cmd),
-                "position_target": float(position_target),
-                "lift_target": float(control_cfg.get("lift_target", 0.0)),
-                "lift_cmd": float(self.lift_cmd_state if self.lift_cmd_state is not None else 0.0),
-                "lift_cmd_vel": float(self.lift_cmd_vel),
-                "lift_zero_offset": float(self.lift_zero_offset),
-                "gripper_force_sign": float(self.gripper_force_sign),
-                "tactile_force_sign": float(self.tactile_force_sign),
-                "sensor_sign_mode": str(getattr(self.state, "sensor_sign_mode", ui_defaults.DEFAULT_SENSOR_SIGN_MODE_FALLBACK)),
-                "gripper_topology": str(type(self.gripper_topology).__name__),
-                "scenario_id": str(self._active_scenario_id),
-                "active_tactile_channels": list(getattr(self.state, "tactile_channels", [])),
-                "tactile_adc_map": {k: float(v) for k, v in sorted((tactile_adc_map or {}).items())},
-                "tactile_force_map": {k: float(v) for k, v in sorted((tactile_force_map or {}).items())},
-                "tactile_ideal_force_map": {k: float(v) for k, v in sorted((tactile_ideal_force_map or {}).items())},
-                "force_location_est_xy": [est_x, est_y],
-                "force_location_ideal_xy": [ideal_x, ideal_y],
-                "force_location_radius": float(max(0.0, force_location_radius)),
-                "force_location_geom_radius": float(max(0.0, force_location_geom_radius)),
-                "force_location_geom_length": float(max(0.0, force_location_geom_length)),
-                "force_location_complex_channels": int(max(0, force_location_complex_channels)),
-                "force_location_has_estimate": bool(np.isfinite(est_x) and np.isfinite(est_y)),
-                "sensor_signal_summaries": {
-                    str(k): {
-                        "dim": int(v.get("dim", 0)),
-                        "l2": float(v.get("l2", 0.0)),
-                        "mean": float(v.get("mean", 0.0)),
-                        "max_abs": float(v.get("max_abs", 0.0)),
-                    }
-                    for k, v in sorted((sensor_signal_summaries or {}).items())
-                    if isinstance(v, dict)
-                },
-                "active_torque_channels": list(self.state.torque_channels),
-                "joint_offsets": joint_offset_named,
-                # Compatibility summary (from `profile_detection_report` in init_env).
-                "compat_profile": str(self.compatibility_info.get("detected_profile_id") or "none"),
-                "compat_profile_resolved": bool(self.compatibility_info.get("profile_resolved", False)),
-                "compat_camera_profile": str(self.compatibility_info.get("camera_profile") or "workspace_default"),
-                "compat_fallback_defaults": bool(self.compatibility_info.get("using_fallback_defaults", True)),
-                "control_plugin_id": str(self.plugin_info.get("plugin_id") or "generic"),
-                "control_plugin_generic": bool(self.plugin_info.get("plugin_is_generic", True)),
-                "control_plugin_profile_match": bool(self.plugin_info.get("plugin_profile_match", False)),
-                "mpc_horizon_state": int(mpc_h_state),
-                "mpc_horizon_active": mpc_h_active,
-                "mpc_q_state": float(mpc_q_state),
-                "mpc_r_state": float(mpc_r_state),
-                "mpc_q_active": mpc_q_active,
-                "mpc_r_active": mpc_r_active,
-                "mpc_q_solver": mpc_q_solver,
-                "mpc_r_solver": mpc_r_solver,
-                "mpc_lf_state": float(mpc_lf_state),
-                "mpc_ld_state": float(mpc_ld_state),
-                "mpc_lf_active": mpc_lf_active,
-                "mpc_ld_active": mpc_ld_active,
-                "optimization_running": bool(optimization_running),
-                "optimization_speed_scale": float(optimization_speed_scale),
-                "optimization_publish_stride": int(optimization_publish_stride),
-                "optimization_effective_sim_rate": float(effective_sim_rate),
-                "optimization_speed_efficiency": float(
-                    effective_sim_rate / max(1e-9, float(optimization_speed_scale))
-                ),
+                "raw_smart_force": float(raw_smart_force),
+                "raw_peak_force": float(raw_peak_force),
+                "raw_ideal_force": float(raw_ideal_force),
+                "force_loc_est_xy": [float(est_x), float(est_y)],
+                "force_loc_ideal_xy": [float(ideal_x), float(ideal_y)],
+                "tactile_raw_map": {str(k): float(v) for k, v in tactile_raw_map.items()},
+                "tactile_noisy_map": {str(k): float(v) for k, v in dict(tactile_adc_map or {}).items()},
+                "tactile_force_map": {str(k): float(v) for k, v in dict(tactile_force_map or {}).items()},
+                "torque_map": {str(k): float(v) for k, v in torque_map.items()},
+                "ctrl_error": float(ctrl_last_error),
+                "ctrl_total": float(ctrl_last_output),
+                "ctrl_p": float(ctrl_last_p),
+                "ctrl_i": float(ctrl_last_i),
+                "ctrl_d": float(ctrl_last_d),
             }
+
+        debug_payload = {
+            "mode": str(control_mode),
+            "sim_time_s": float(self.sys_time),
+            "force_command_mode": str(force_command_mode),
+            "controller": str(ctrl_type),
+            "target_force": float(target),
+            "smart_force": float(smart_force),
+            "raw_force_aggregate": float(raw_smart_force),
+            "raw_force_peak": float(raw_peak_force),
+            "ideal_force": float(raw_ideal_force),
+            "controller_input_filter_enabled": bool(getattr(self, "_smart_force_filter_enabled", True)),
+            "controller_input_filter_method": str(getattr(self, "_smart_force_filter_method", "lpf")),
+            "controller_input_filter_alpha": float(getattr(self, "_smart_force_alpha", 0.2)),
+            "controller_input_filter_beta": float(getattr(self, "_smart_force_beta", 0.10)),
+            "controller_input_filter_gamma": float(getattr(self, "_smart_force_gamma", 0.01)),
+            "controller_sampling_rate_hz": float(getattr(self, "controller_rate_hz", 50.0)),
+            "physics_loop_rate_hz": float(getattr(self, "control_rate", 50.0)),
+            "open_loop_feedback_force": float(self._direct_open_loop_feedback_force),
+            "open_loop_target_met": bool(self._direct_open_loop_target_met),
+            "effective_force_output_limit": float(self._effective_force_output_limit_value),
+            "grip_cmd": float(grip_cmd),
+            "position_target": float(position_target),
+            "lift_target": float(control_cfg.get("lift_target", 0.0)),
+            "lift_cmd": float(self.lift_cmd_state if self.lift_cmd_state is not None else 0.0),
+            "lift_cmd_vel": float(self.lift_cmd_vel),
+            "lift_zero_offset": float(self.lift_zero_offset),
+            "gripper_force_sign": float(self.gripper_force_sign),
+            "tactile_force_sign": float(self.tactile_force_sign),
+            "sensor_sign_mode": str(sensor_sign_mode),
+            "gripper_topology": str(type(self.gripper_topology).__name__),
+            "scenario_id": str(self._active_scenario_id),
+            "active_tactile_channels": list(tactile_channels),
+            "tactile_adc_map": {k: float(v) for k, v in sorted((tactile_adc_map or {}).items())},
+            "tactile_force_map": {k: float(v) for k, v in sorted((tactile_force_map or {}).items())},
+            "tactile_ideal_force_map": {k: float(v) for k, v in sorted((tactile_ideal_force_map or {}).items())},
+            "force_location_est_xy": [est_x, est_y],
+            "force_location_ideal_xy": [ideal_x, ideal_y],
+            "force_location_radius": float(max(0.0, force_location_radius)),
+            "force_location_geom_radius": float(max(0.0, force_location_geom_radius)),
+            "force_location_geom_length": float(max(0.0, force_location_geom_length)),
+            "force_location_complex_channels": int(max(0, force_location_complex_channels)),
+            "force_location_has_estimate": bool(np.isfinite(est_x) and np.isfinite(est_y)),
+            "sensor_signal_summaries": {
+                str(k): {
+                    "dim": int(v.get("dim", 0)),
+                    "l2": float(v.get("l2", 0.0)),
+                    "mean": float(v.get("mean", 0.0)),
+                    "max_abs": float(v.get("max_abs", 0.0)),
+                }
+                for k, v in sorted((sensor_signal_summaries or {}).items())
+                if isinstance(v, dict)
+            },
+            "active_torque_channels": list(torque_channels),
+            "joint_offsets": dict(joint_offset_named),
+            # Compatibility summary (from `profile_detection_report` in init_env).
+            "compat_profile": str(self.compatibility_info.get("detected_profile_id") or "none"),
+            "compat_profile_resolved": bool(self.compatibility_info.get("profile_resolved", False)),
+            "compat_camera_profile": str(self.compatibility_info.get("camera_profile") or "workspace_default"),
+            "compat_fallback_defaults": bool(self.compatibility_info.get("using_fallback_defaults", True)),
+            "control_plugin_id": str(self.plugin_info.get("plugin_id") or "generic"),
+            "control_plugin_generic": bool(self.plugin_info.get("plugin_is_generic", True)),
+            "control_plugin_profile_match": bool(self.plugin_info.get("plugin_profile_match", False)),
+            "mpc_horizon_state": int(mpc_h_state),
+            "mpc_horizon_active": mpc_h_active,
+            "mpc_q_state": float(mpc_q_state),
+            "mpc_r_state": float(mpc_r_state),
+            "mpc_q_active": mpc_q_active,
+            "mpc_r_active": mpc_r_active,
+            "mpc_q_solver": mpc_q_solver,
+            "mpc_r_solver": mpc_r_solver,
+            "mpc_lf_state": float(mpc_lf_state),
+            "mpc_ld_state": float(mpc_ld_state),
+            "mpc_lf_active": mpc_lf_active,
+            "mpc_ld_active": mpc_ld_active,
+            "optimization_running": bool(optimization_running),
+            "optimization_speed_scale": float(optimization_speed_scale),
+            "optimization_publish_stride": int(optimization_publish_stride),
+            "optimization_effective_sim_rate": float(effective_sim_rate),
+            "optimization_speed_efficiency": float(
+                effective_sim_rate / max(1e-9, float(optimization_speed_scale))
+            ),
+        }
+        if runtime_perf_snapshot:
+            debug_payload["runtime_perf"] = dict(runtime_perf_snapshot)
+
+        debug_event = None
+        with self.state.lock:
+            runtime_queue = getattr(self.state, "runtime_sample_queue", None)
+            if (sample_payload is not None) and (runtime_queue is not None):
+                queue_maxlen = getattr(runtime_queue, "maxlen", None)
+                if (queue_maxlen is not None) and (len(runtime_queue) >= int(queue_maxlen)):
+                    self.state.runtime_sample_drop_count = int(getattr(self.state, "runtime_sample_drop_count", 0)) + 1
+                runtime_queue.append(sample_payload)
+                self.state.runtime_sample_seq = int(getattr(self.state, "runtime_sample_seq", 0)) + 1
+
+            self.state.runtime_perf_snapshot = dict(runtime_perf_snapshot)
+            self.state.debug_info = debug_payload
             self.state.optimization_debug_update_seq = int(getattr(self.state, "optimization_debug_update_seq", 0)) + 1
-
             debug_event = getattr(self.state, "optimization_debug_update_event", None)
-            if debug_event is not None:
-                try:
-                    debug_event.set()
-                except Exception:
-                    pass
 
-            self.state.plot_data["ctrl_error"].append(float(ctrl_last_error))
-            self.state.plot_data["ctrl_total"].append(float(ctrl_last_output))
-            self.state.plot_data["ctrl_p"].append(float(ctrl_last_p))
-            self.state.plot_data["ctrl_i"].append(float(ctrl_last_i))
-            self.state.plot_data["ctrl_d"].append(float(ctrl_last_d))
+        if debug_event is not None:
+            try:
+                debug_event.set()
+            except Exception:
+                pass

@@ -178,10 +178,97 @@ class UIRuntimeMixin:
                 deque_buf.clear()
             for deque_buf in getattr(self.state, "torque_data", {}).values():
                 deque_buf.clear()
+            for deque_buf in getattr(self.state, "tactile_data", {}).values():
+                deque_buf.clear()
+            for deque_buf in getattr(self.state, "tactile_data_noisy", {}).values():
+                deque_buf.clear()
+            for deque_buf in getattr(self.state, "tactile_force_data", {}).values():
+                deque_buf.clear()
+            runtime_queue = getattr(self.state, "runtime_sample_queue", None)
+            if runtime_queue is not None:
+                runtime_queue.clear()
+                self.state.runtime_sample_seq = 0
+                self.state.runtime_sample_drop_count = 0
             self.state.debug_info = {}
             self.state.mode = "run"
 
         self._clear_plot_series()
+
+    def _drain_runtime_sample_queue_locked(self):
+        queue = getattr(self.state, "runtime_sample_queue", None)
+        if queue is None:
+            return 0
+
+        def _to_float(value, default=0.0):
+            try:
+                return float(value)
+            except (TypeError, ValueError):
+                return float(default)
+
+        drained = 0
+        tactile_channels = list(getattr(self.state, "tactile_channels", []))
+        torque_channels = list(getattr(self.state, "torque_channels", []))
+
+        while queue:
+            sample = queue.popleft()
+            if not isinstance(sample, dict):
+                continue
+
+            t_now = _to_float(sample.get("time", 0.0), 0.0)
+            target_force = _to_float(sample.get("target_force", 0.0), 0.0)
+            smart_force = _to_float(sample.get("smart_force", 0.0), 0.0)
+            raw_smart_force = _to_float(sample.get("raw_smart_force", 0.0), 0.0)
+            raw_peak_force = _to_float(sample.get("raw_peak_force", 0.0), 0.0)
+            raw_ideal_force = _to_float(sample.get("raw_ideal_force", 0.0), 0.0)
+
+            est_xy = sample.get("force_loc_est_xy", (float("nan"), float("nan")))
+            ideal_xy = sample.get("force_loc_ideal_xy", (float("nan"), float("nan")))
+            est_x = _to_float(est_xy[0] if isinstance(est_xy, (list, tuple)) and len(est_xy) >= 2 else float("nan"), float("nan"))
+            est_y = _to_float(est_xy[1] if isinstance(est_xy, (list, tuple)) and len(est_xy) >= 2 else float("nan"), float("nan"))
+            ideal_x = _to_float(ideal_xy[0] if isinstance(ideal_xy, (list, tuple)) and len(ideal_xy) >= 2 else float("nan"), float("nan"))
+            ideal_y = _to_float(ideal_xy[1] if isinstance(ideal_xy, (list, tuple)) and len(ideal_xy) >= 2 else float("nan"), float("nan"))
+
+            tactile_raw_map = dict(sample.get("tactile_raw_map", {}) or {})
+            tactile_noisy_map = dict(sample.get("tactile_noisy_map", {}) or {})
+            tactile_force_map = dict(sample.get("tactile_force_map", {}) or {})
+            torque_map = dict(sample.get("torque_map", {}) or {})
+
+            self.state.plot_data["time"].append(t_now)
+            self.state.plot_data["target_force"].append(target_force)
+            self.state.plot_data["meas_force"].append(smart_force)
+            self.state.plot_data["force_filtered"].append(smart_force)
+            self.state.plot_data["force_raw_aggregate"].append(raw_smart_force)
+            self.state.plot_data["force_raw_peak"].append(raw_peak_force)
+            self.state.plot_data["force_ideal"].append(raw_ideal_force)
+            self.state.plot_data["force_loc_est_x"].append(est_x)
+            self.state.plot_data["force_loc_est_y"].append(est_y)
+            self.state.plot_data["force_loc_ideal_x"].append(ideal_x)
+            self.state.plot_data["force_loc_ideal_y"].append(ideal_y)
+            self.state.plot_data["ctrl_error"].append(_to_float(sample.get("ctrl_error", 0.0), 0.0))
+            self.state.plot_data["ctrl_total"].append(_to_float(sample.get("ctrl_total", 0.0), 0.0))
+            self.state.plot_data["ctrl_p"].append(_to_float(sample.get("ctrl_p", 0.0), 0.0))
+            self.state.plot_data["ctrl_i"].append(_to_float(sample.get("ctrl_i", 0.0), 0.0))
+            self.state.plot_data["ctrl_d"].append(_to_float(sample.get("ctrl_d", 0.0), 0.0))
+
+            for channel in tactile_channels:
+                raw_buf = self.state.tactile_data.get(channel)
+                if raw_buf is not None:
+                    raw_buf.append(_to_float(tactile_raw_map.get(channel, 0.0), 0.0))
+                noisy_buf = self.state.tactile_data_noisy.get(channel)
+                if noisy_buf is not None:
+                    noisy_buf.append(_to_float(tactile_noisy_map.get(channel, 0.0), 0.0))
+                force_buf = self.state.tactile_force_data.get(channel)
+                if force_buf is not None:
+                    force_buf.append(_to_float(tactile_force_map.get(channel, 0.0), 0.0))
+
+            for channel in torque_channels:
+                torque_buf = self.state.torque_data.get(channel)
+                if torque_buf is not None:
+                    torque_buf.append(_to_float(torque_map.get(channel, 0.0), 0.0))
+
+            drained += 1
+
+        return drained
 
     def _request_full_env_reset(self, preserve_camera=True):
         self._clear_runtime_traces(capture_previous_run=True)
@@ -265,6 +352,7 @@ class UIRuntimeMixin:
                 diag = {"err": [], "tot": [], "p": [], "i": [], "d": []}
 
                 with self.state.lock:
+                    self._drain_runtime_sample_queue_locked()
                     t_arr = list(self.state.plot_data["time"])
                     mode = str(getattr(self.state, "mode", ui_defaults.DEFAULT_MODE))
 

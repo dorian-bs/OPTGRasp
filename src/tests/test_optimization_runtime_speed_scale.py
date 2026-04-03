@@ -91,6 +91,9 @@ class TestOptimizationRuntimeSpeedScale(unittest.TestCase):
                 self.plot_data = {"time": collections.deque([1.0], maxlen=10)}
                 self.torque_data = {"torque": collections.deque([2.0], maxlen=10)}
                 self.tactile_data = {"tip": collections.deque([3.0], maxlen=10)}
+                self.runtime_sample_queue = collections.deque([{"time": 0.1}], maxlen=10)
+                self.runtime_sample_seq = 7
+                self.runtime_sample_drop_count = 3
                 self.debug_info = {"sim_time_s": 1.23}
                 self.mode = "pause"
                 self.preserve_camera_on_reset = False
@@ -114,6 +117,9 @@ class TestOptimizationRuntimeSpeedScale(unittest.TestCase):
         self.assertEqual(len(dummy.state.plot_data["time"]), 0)
         self.assertEqual(len(dummy.state.torque_data["torque"]), 0)
         self.assertEqual(len(dummy.state.tactile_data["tip"]), 0)
+        self.assertEqual(len(dummy.state.runtime_sample_queue), 0)
+        self.assertEqual(dummy.state.runtime_sample_seq, 0)
+        self.assertEqual(dummy.state.runtime_sample_drop_count, 0)
 
 
 if __name__ == "__main__":

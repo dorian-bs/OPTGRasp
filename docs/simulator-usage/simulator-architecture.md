@@ -20,6 +20,48 @@ UI widgets -> UIManager -> SharedState -> PhysicsThread -> MuJoCo env
 
 Direct UI->physics bypasses are intentionally avoided.
 
+## Step Execution Pipeline
+
+Per active runtime tick, the physics worker executes:
+
+1. Snapshot mode/reset/controller state.
+2. Sync scenario target and runtime configuration.
+3. Collect observations and infer force bundle.
+4. Advance controller (PID/MPC) on simulation-time budget.
+5. Build action (scenario + control overrides + topology mapping).
+6. Step MuJoCo for `control_steps` substeps.
+7. Publish telemetry sample + debug snapshot.
+8. Capture frame (if renderer enabled) and sleep by speed-scale policy.
+
+## Telemetry Data Path (Post Refactor)
+
+Physics and UI now exchange plot telemetry through a bounded queue in shared
+state instead of both threads mutating the same plot deques on each physics
+publish tick.
+
+- Producer: physics thread appends compact samples to `runtime_sample_queue`.
+- Consumer: UI thread drains queue and materializes plot buffers.
+- Queue safeguards: bounded maxlen, drop counter, reset-time clearing.
+
+This reduces lock contention and creates a cleaner seam for future process-level
+parallel evaluation workers.
+
+## Runtime Performance Instrumentation
+
+Physics thread publishes rolling stage-level timing summary in debug payload
+(`runtime_perf`).
+
+Tracked stages include:
+
+- observation and force bundle assembly
+- controller advance
+- MuJoCo stepping
+- telemetry publish
+- render and sleep windows
+
+Use `run/architecture/profile_runtime_pipeline.py` to generate reproducible
+profiling snapshots across optimization speed scales.
+
 ## Boot Sequence
 
 Entry: `run/testing_ui/run_ui.py` -> `run_interactive_ui()`

@@ -58,6 +58,41 @@ python run/optimization/run_headless_optimization.py \
 - optimization history and best fitness are updated in shared state
 - progress file writes are best-effort and atomic via temporary file replace
 
+## Runtime Profiling for Speed-Scale Tuning
+
+Entrypoint: `run/architecture/profile_runtime_pipeline.py`
+
+Purpose:
+
+- quantify where runtime time is spent per loop stage
+- estimate practical speed-scale efficiency limits
+- support refactors of step execution and data movement
+
+### Example
+
+```bash
+python run/architecture/profile_runtime_pipeline.py \
+  --scales 1,2,4,8,12,15 \
+  --warmup-wall-s 0.8 \
+  --sample-wall-s 2.2 \
+  --poll-s 0.05
+```
+
+Default output:
+
+- `data/plots/model_validation_reports/runtime_pipeline_profile_2026_04_03.json`
+
+The JSON contains per-scale:
+
+- loop rate and loop latency
+- simulated-seconds per wall-second
+- stage-level time shares (`controller_advance`, `env_step`, `observe`, etc.)
+- queue/drop diagnostics for telemetry transport
+
+For interpretation and recommendations, see:
+
+- `docs/reference/30_reviews/quality/runtime-execution-performance-review-2026-04-03.md`
+
 ### What is optimized
 
 Current optimization surfaces can include:

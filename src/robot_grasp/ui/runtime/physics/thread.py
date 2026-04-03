@@ -154,6 +154,13 @@ class PhysicsThread(
         self._opt_tp_prev_wall_s = None
         self._opt_tp_prev_sim_s = None
         self._opt_tp_ema_sim_per_wall = None
+        self._runtime_perf_window_loops = 120
+        self._runtime_perf_loop_count = 0
+        self._runtime_perf_loop_time_s = 0.0
+        self._runtime_perf_stage_time_s = {}
+        self._runtime_perf_window_wall_s = float(time.perf_counter())
+        self._runtime_perf_window_sim_s = 0.0
+        self._runtime_perf_snapshot = {}
         self._reset_force_filter_state()
         self._reset_direct_open_loop_state()
 
@@ -168,6 +175,61 @@ class PhysicsThread(
         self._direct_open_loop_target_met = False
         self._direct_open_loop_feedback_force = 0.0
         self._effective_force_output_limit_value = 0.0
+
+    def _record_runtime_perf(self, stage_times, loop_dt_s):
+        """Aggregate per-loop timing and periodically publish a compact snapshot."""
+
+        loop_dt = float(max(0.0, loop_dt_s))
+        self._runtime_perf_loop_count += 1
+        self._runtime_perf_loop_time_s += loop_dt
+
+        for stage_name, stage_dt in dict(stage_times or {}).items():
+            key = str(stage_name)
+            if not key:
+                continue
+            acc = float(self._runtime_perf_stage_time_s.get(key, 0.0))
+            self._runtime_perf_stage_time_s[key] = acc + float(max(0.0, stage_dt))
+
+        now_wall = float(time.perf_counter())
+        wall_elapsed_s = float(max(1e-9, now_wall - float(self._runtime_perf_window_wall_s)))
+        if self._runtime_perf_loop_count < int(self._runtime_perf_window_loops) and wall_elapsed_s < 1.0:
+            return
+
+        loop_count_f = float(max(1, self._runtime_perf_loop_count))
+        total_loop_s = float(max(1e-9, self._runtime_perf_loop_time_s))
+        sim_elapsed_s = float(max(0.0, float(self.sys_time) - float(self._runtime_perf_window_sim_s)))
+
+        with self.state.lock:
+            runtime_queue = getattr(self.state, "runtime_sample_queue", None)
+            queue_backlog = int(len(runtime_queue)) if runtime_queue is not None else 0
+            sample_drop_count = int(getattr(self.state, "runtime_sample_drop_count", 0))
+
+        stage_avg_ms = {
+            key: float((1000.0 * float(val)) / loop_count_f)
+            for key, val in sorted(self._runtime_perf_stage_time_s.items())
+        }
+        stage_share_pct = {
+            key: float((100.0 * float(val)) / total_loop_s)
+            for key, val in sorted(self._runtime_perf_stage_time_s.items())
+        }
+
+        self._runtime_perf_snapshot = {
+            "window_wall_s": float(wall_elapsed_s),
+            "window_loops": int(self._runtime_perf_loop_count),
+            "loop_rate_hz": float(loop_count_f / wall_elapsed_s),
+            "avg_loop_ms": float((1000.0 * total_loop_s) / loop_count_f),
+            "sim_seconds_per_wall_second": float(sim_elapsed_s / wall_elapsed_s),
+            "stage_avg_ms": stage_avg_ms,
+            "stage_share_pct": stage_share_pct,
+            "sample_queue_backlog": int(queue_backlog),
+            "sample_queue_drop_count": int(sample_drop_count),
+        }
+
+        self._runtime_perf_loop_count = 0
+        self._runtime_perf_loop_time_s = 0.0
+        self._runtime_perf_stage_time_s = {}
+        self._runtime_perf_window_wall_s = now_wall
+        self._runtime_perf_window_sim_s = float(self.sys_time)
 
     def _sync_scenario_runtime_state(self, loop_state):
         self._sync_scenario_if_needed(loop_state["scenario_id"], loop_state["xml_rel_path"])
@@ -383,28 +445,48 @@ class PhysicsThread(
         self.init_env()
         self.init_controllers()
         self._controller_sim_accum_s = self._controller_period_s()
+        self._runtime_perf_window_wall_s = float(time.perf_counter())
+        self._runtime_perf_window_sim_s = float(self.sys_time)
         
         with self.state.lock:
             last_ctrl_type = self.state.controller_type
             
         while True:
+            loop_t0 = time.perf_counter()
+            stage_times = {}
+
+            t_stage = time.perf_counter()
             loop_state = self._loop_state_snapshot()
+            stage_times["state_snapshot"] = stage_times.get("state_snapshot", 0.0) + (time.perf_counter() - t_stage)
             mode = loop_state["mode"]
             reset_flag = loop_state["reset_flag"]
             curr_ctrl = loop_state["controller_type"]
 
+            t_stage = time.perf_counter()
             mode = self._apply_pending_reset(mode, reset_flag)
+            stage_times["reset_apply"] = stage_times.get("reset_apply", 0.0) + (time.perf_counter() - t_stage)
+
+            t_stage = time.perf_counter()
             last_ctrl_type = self._maybe_refresh_controller(curr_ctrl, last_ctrl_type)
+            stage_times["controller_refresh"] = stage_times.get("controller_refresh", 0.0) + (time.perf_counter() - t_stage)
 
             if mode == "pause":
+                t_stage = time.perf_counter()
                 self._refresh_paused_frame_if_needed()
+                stage_times["pause_refresh"] = stage_times.get("pause_refresh", 0.0) + (time.perf_counter() - t_stage)
+                self._record_runtime_perf(stage_times, time.perf_counter() - loop_t0)
                 continue
 
+            t_stage = time.perf_counter()
             self._sync_scenario_runtime_state(loop_state)
+            stage_times["scenario_sync"] = stage_times.get("scenario_sync", 0.0) + (time.perf_counter() - t_stage)
+
+            t_stage = time.perf_counter()
             speed_scale = float(self._optimization_speed_scale())
             sim_batches = self._optimization_sim_batches()
             publish_stride = self._optimization_publish_stride(speed_scale)
             self._optimization_publish_stride_current = int(max(1, publish_stride))
+            stage_times["speed_scale"] = stage_times.get("speed_scale", 0.0) + (time.perf_counter() - t_stage)
 
             obs = {}
             smart_force = 0.0
@@ -427,9 +509,13 @@ class PhysicsThread(
             control_cfg = {}
 
             for batch_idx in range(sim_batches):
+                t_stage = time.perf_counter()
                 self._sync_target_force_from_scenario()
+                stage_times["scenario_target_sync"] = stage_times.get("scenario_target_sync", 0.0) + (time.perf_counter() - t_stage)
                 sim_batch_dt = float(self.control_steps * self.sim_dt)
                 self._sensor_noise_sample_dt_s = sim_batch_dt
+
+                t_stage = time.perf_counter()
                 (
                     obs,
                     smart_force,
@@ -447,15 +533,26 @@ class PhysicsThread(
                     force_location_geom_length,
                     force_location_complex_channels,
                 ) = self._collect_force_observation_bundle()
+                stage_times["observe"] = stage_times.get("observe", 0.0) + (time.perf_counter() - t_stage)
+
+                t_stage = time.perf_counter()
                 self._publish_controller_measurement(smart_force=smart_force, ideal_force=raw_ideal_force)
+                stage_times["controller_measurement_publish"] = stage_times.get("controller_measurement_publish", 0.0) + (time.perf_counter() - t_stage)
+
+                t_stage = time.perf_counter()
                 self._advance_controller_with_sim_time(
                     smart_force=float(smart_force),
                     ideal_force=float(raw_ideal_force),
                     sim_dt=sim_batch_dt,
                 )
+                stage_times["controller_advance"] = stage_times.get("controller_advance", 0.0) + (time.perf_counter() - t_stage)
+
+                t_stage = time.perf_counter()
                 grip_cmd, control_cfg = self._controller_snapshot()
                 target, control_mode, xml_control_values, controller_override_active = self._control_snapshot(control_cfg)
+                stage_times["controller_snapshot"] = stage_times.get("controller_snapshot", 0.0) + (time.perf_counter() - t_stage)
 
+                t_stage = time.perf_counter()
                 _, action, joint_offset_named = self._build_action_and_offsets(
                     control_cfg,
                     control_mode,
@@ -463,9 +560,15 @@ class PhysicsThread(
                     controller_override_active,
                     grip_cmd,
                 )
+                stage_times["action_build"] = stage_times.get("action_build", 0.0) + (time.perf_counter() - t_stage)
+
+                t_stage = time.perf_counter()
                 self._step_env_action(action)
+                stage_times["env_step"] = stage_times.get("env_step", 0.0) + (time.perf_counter() - t_stage)
+
                 should_publish = (batch_idx % publish_stride) == 0 or batch_idx == (sim_batches - 1)
                 if should_publish:
+                    t_stage = time.perf_counter()
                     self._append_plot_and_debug(
                         obs=obs,
                         target=target,
@@ -487,10 +590,21 @@ class PhysicsThread(
                         force_location_geom_length=force_location_geom_length,
                         force_location_complex_channels=force_location_complex_channels,
                     )
+                    stage_times["telemetry_publish"] = stage_times.get("telemetry_publish", 0.0) + (time.perf_counter() - t_stage)
                 
+            t_stage = time.perf_counter()
             self.capture_frame()
+            stage_times["render"] = stage_times.get("render", 0.0) + (time.perf_counter() - t_stage)
 
+            t_stage = time.perf_counter()
             if self._maybe_pause_after_scenario(target=target, smart_force=smart_force, peak_force=peak_force):
+                stage_times["scenario_pause_check"] = stage_times.get("scenario_pause_check", 0.0) + (time.perf_counter() - t_stage)
+                self._record_runtime_perf(stage_times, time.perf_counter() - loop_t0)
                 continue
+            stage_times["scenario_pause_check"] = stage_times.get("scenario_pause_check", 0.0) + (time.perf_counter() - t_stage)
 
+            t_stage = time.perf_counter()
             time.sleep(self._runtime_loop_sleep_s(speed_scale))
+            stage_times["sleep"] = stage_times.get("sleep", 0.0) + (time.perf_counter() - t_stage)
+
+            self._record_runtime_perf(stage_times, time.perf_counter() - loop_t0)

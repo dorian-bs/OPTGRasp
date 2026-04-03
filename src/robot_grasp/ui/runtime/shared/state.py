@@ -23,6 +23,7 @@ from robot_grasp.robotics.sensing import defaults as sensor_defaults
 import robot_grasp.ui.runtime.shared.defaults as ui_defaults
 
 MAX_HISTORY = 500
+RUNTIME_SAMPLE_QUEUE_MAXLEN = max(1024, 4 * MAX_HISTORY)
 CONTROLLER_CONFIG_SCHEMA_VERSION = 1
 SETUP_RECIPE_SCHEMA_VERSION = 1
 PLOT_PREFERENCES_SCHEMA_VERSION = 1
@@ -191,6 +192,12 @@ class SharedState:
                 "ctrl_error", "ctrl_total", "ctrl_p", "ctrl_i", "ctrl_d"
             ]
         }
+        # Physics thread publishes compact samples here; UI thread drains and
+        # materializes plot buffers to reduce lock contention between threads.
+        self.runtime_sample_queue = collections.deque(maxlen=RUNTIME_SAMPLE_QUEUE_MAXLEN)
+        self.runtime_sample_seq = 0
+        self.runtime_sample_drop_count = 0
+        self.runtime_perf_snapshot = {}
         self.tactile_channels = []
         self.tactile_data = {}
         self.tactile_data_noisy = {}
