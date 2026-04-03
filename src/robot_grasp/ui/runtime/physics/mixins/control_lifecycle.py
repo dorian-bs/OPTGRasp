@@ -35,6 +35,8 @@ class PhysicsThreadControlLifecycleMixin:
 
         with lock_ctx:
             self.controller_rate_hz = float(sampling_rate_hz)
+            if hasattr(self, "_refresh_control_batch_steps"):
+                self._refresh_control_batch_steps()
 
             if t_type == "PID":
                 self.ctrl = PIDController(kp, ki, kd, target, limit, m_vel)
@@ -49,7 +51,10 @@ class PhysicsThreadControlLifecycleMixin:
         self._effective_force_output_limit_value = float(max(1e-6, abs(float(getattr(self.ctrl, "output_limit", ui_defaults.DEFAULT_OUT_LIMIT)))))
         if hasattr(self, "_controller_period_s") and hasattr(self, "_controller_sim_accum_s"):
             try:
-                self._controller_sim_accum_s = float(self._controller_period_s())
+                controller_period = float(self._controller_period_s())
+                self._controller_sim_accum_s = 0.0
+                self._controller_last_dt_s = float(controller_period)
+                self._controller_update_stride_current = 1
             except (TypeError, ValueError):
                 self._controller_sim_accum_s = 0.0
 
@@ -116,6 +121,8 @@ class PhysicsThreadControlLifecycleMixin:
 
         with lock_ctx:
             self.controller_rate_hz = float(sampling_rate_hz)
+            if hasattr(self, "_refresh_control_batch_steps"):
+                self._refresh_control_batch_steps()
             if self.ctrl is not None:
                 self.ctrl.output_limit = out_limit
                 self.ctrl.max_velocity = max_vel
@@ -156,6 +163,8 @@ class PhysicsThreadControlLifecycleMixin:
 
         self.init_env()
         self.init_controllers()
+        if hasattr(self, "_reset_runtime_perf_window"):
+            self._reset_runtime_perf_window()
         self.capture_frame()
         with self.state.lock:
             self.state.reset_flag = False

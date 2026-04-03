@@ -86,10 +86,92 @@ The JSON contains per-scale:
 
 - loop rate and loop latency
 - simulated-seconds per wall-second
+- wall-seconds per simulated-second
+- compute utilization and sleep-share percentages
 - stage-level time shares (`controller_advance`, `env_step`, `observe`, etc.)
 - controller cadence metadata (`controller_update_stride`, `controller_effective_rate_hz`, `controller_last_dt_s`)
 - MuJoCo stepping metadata (`mujoco_sim_dt_s`, `mujoco_control_steps_per_batch`, `mujoco_batch_dt_s`)
+- estimated MuJoCo throughput (`mujoco_batches_per_wall_second_est`, `mujoco_substeps_per_wall_second_est`)
+- runtime bottleneck summary (`runtime_perf_top_stage`, `runtime_perf_top_stage_share_pct`)
 - queue/drop diagnostics for telemetry transport
+
+### Runtime Metric Glossary
+
+Core throughput:
+
+- `runtime_requested_sim_seconds_per_wall_second`:
+  requested speed-scale target (xN => N sim_s/s wall).
+- `runtime_effective_sim_seconds_per_wall_second`:
+  measured throughput from runtime timing windows.
+- `runtime_effective_wall_seconds_per_sim_second`:
+  inverse throughput (lower is better).
+
+Efficiency:
+
+- `runtime_speed_efficiency_ratio`:
+  `effective / requested`.
+- `runtime_speed_efficiency_pct`:
+  `100 * runtime_speed_efficiency_ratio`.
+
+Controller cadence:
+
+- `controller_sampling_rate_hz`:
+  configured controller update target.
+- `controller_update_stride`:
+  optimization-time decimation stride (`1` means every cadence slot).
+- `controller_effective_rate_hz`:
+  effective controller cadence after stride.
+- `controller_last_dt_s`:
+  last applied controller delta time.
+- `controller_update_lag_ratio`:
+  `controller_last_dt_s / controller_effective_period_s`.
+  value near `1.00` is healthy.
+
+MuJoCo stepping:
+
+- `mujoco_sim_dt_s`:
+  MuJoCo model step dt.
+- `mujoco_control_steps_per_batch`:
+  number of substeps in one runtime batch.
+- `mujoco_batch_dt_s`:
+  simulated time advanced per batch.
+- `mujoco_batches_per_wall_second_est`:
+  estimated batch throughput.
+- `mujoco_substeps_per_wall_second_est`:
+  estimated raw substep throughput.
+
+Runtime health:
+
+- `runtime_perf_loop_rate_hz`, `runtime_perf_avg_loop_ms`:
+  loop frequency and latency.
+- `runtime_perf_compute_utilization_pct`:
+  non-idle share against wall time.
+- `runtime_perf_sleep_share_pct`:
+  idle share (base sleep + optimization pacing sleep).
+- `runtime_perf_top_stage`, `runtime_perf_top_stage_share_pct`:
+  current dominant stage and its loop-share percentage.
+
+### Interpreting Values
+
+- Efficiency around 100% means speed target is matched.
+- Efficiency below 100% means the runtime is compute-bound at that scale.
+- Efficiency above 100% usually means speed overshoot or stale throughput sampling.
+- Controller lag ratio near 1.00 means controller cadence tracks schedule.
+- Controller lag ratio above 1.15 indicates timing quantization or compute delay.
+
+### Runtime Fixes Applied (2026-04-03)
+
+The following runtime corrections were introduced to stabilize efficiency and lag behavior:
+
+1. MuJoCo batch quantization now follows controller period (`control_steps` derived from controller sampling period and model dt), reducing systematic low-scale lag drift.
+2. Optimization speed pacing was added so runtime throughput tracks requested speed scale instead of free-running above target at low scales.
+3. Throughput metrics now prefer stage-window runtime telemetry for `effective sim_s/s`, with EMA only as fallback before first perf window.
+4. Runtime idle accounting now includes optimization pacing waits to keep compute-utilization percentages meaningful.
+
+Expected impact:
+
+- low-scale efficiency should stay near 100% (not persistently 150-180%) unless transient overshoot occurs right after reset.
+- controller lag ratio should stay close to 1.00 across low and high scales.
 
 Recommended comparison flow for refactors:
 

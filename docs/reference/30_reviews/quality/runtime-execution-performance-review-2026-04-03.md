@@ -165,6 +165,30 @@ This refactor improves future worker-pool scalability:
 - Existing queue-based telemetry separation still supports single-UI-run
   visualization while background workers stream scalar metrics only.
 
+## Runtime Metric Integrity Update (2026-04-03)
+
+Observed issue in field usage:
+
+- low speed scales could report efficiency significantly above 100%.
+- controller lag could stay around ~1.5 at low scales, then drop near 1.0 only at high scales.
+
+Root causes:
+
+1. Runtime could free-run above requested speed scale at low scales (no strict pacing).
+2. Controller cadence was compared against configured sampling period while MuJoCo batch dt remained quantized around a fixed legacy batch size.
+
+Fixes applied:
+
+1. Added optimization pacing sleep to track requested speed scale more faithfully.
+2. Aligned `control_steps` to controller period (`round(controller_period / sim_dt)`) so low-scale controller dt quantization is reduced.
+3. Updated throughput diagnostics to prefer runtime window throughput (`runtime_perf`) and keep EMA only as fallback.
+4. Counted optimization pacing in idle share so compute-utilization remains interpretable.
+
+Expected behavior after fix:
+
+- efficiency should remain close to 100% at non-saturated scales.
+- controller lag ratio should remain near 1.00 across low and high scales.
+
 ## Validation
 
 Focused regression suite executed:

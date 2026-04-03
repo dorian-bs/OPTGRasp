@@ -31,7 +31,12 @@ Per active runtime tick, the physics worker executes:
 5. Build action (scenario + control overrides + topology mapping).
 6. Step MuJoCo via no-observation fast path (`step_physics(..., nstep=control_steps)`).
 7. Publish telemetry sample + debug snapshot.
-8. Capture frame (if renderer enabled) and sleep by speed-scale policy.
+8. Capture frame (if renderer enabled), apply base loop sleep, then apply optimization speed pacing sleep when optimization is active.
+
+Runtime timing quantization policy:
+
+- `control_steps` is aligned to controller period (`round(controller_period / sim_dt)`), not fixed to a legacy 50 Hz batch.
+- This keeps `mujoco_batch_dt_s` close to controller period and reduces low-scale controller lag inflation.
 
 Optimization-mode controller policy:
 
@@ -68,7 +73,11 @@ Tracked stages include:
 Control/stepping diagnostics in `debug_info` include:
 
 - `controller_update_stride`, `controller_effective_rate_hz`, `controller_last_dt_s`
+- `controller_requested_period_s`, `controller_effective_period_s`, `controller_update_lag_ratio`
 - `mujoco_sim_dt_s`, `mujoco_control_steps_per_batch`, `mujoco_batch_dt_s`
+- `mujoco_batches_per_wall_second_est`, `mujoco_substeps_per_wall_second_est`
+- `runtime_perf_compute_utilization_pct`, `runtime_perf_sleep_share_pct`
+- `runtime_perf_top_stage`, `runtime_perf_top_stage_share_pct`
 
 Use `run/architecture/profile_runtime_pipeline.py` to generate reproducible
 profiling snapshots across optimization speed scales.

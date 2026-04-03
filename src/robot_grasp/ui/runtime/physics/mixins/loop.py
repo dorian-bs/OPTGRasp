@@ -478,6 +478,7 @@ class PhysicsThreadLoopMixin:
             except (AttributeError, RuntimeError, TypeError, ValueError):
                 mpc_r_solver = None
 
+        runtime_perf_snapshot = dict(getattr(self, "_runtime_perf_snapshot", {}) or {})
         if optimization_running:
             now_wall = float(time.perf_counter())
             prev_wall = getattr(self, "_opt_tp_prev_wall_s", None)
@@ -494,14 +495,17 @@ class PhysicsThreadLoopMixin:
             self._opt_tp_prev_wall_s = float(now_wall)
             self._opt_tp_prev_sim_s = float(self.sys_time)
             self._opt_tp_ema_sim_per_wall = ema_tp
-            effective_sim_rate = float(ema_tp if ema_tp is not None else 0.0)
+            perf_tp = float(runtime_perf_snapshot.get("sim_seconds_per_wall_second", 0.0) or 0.0)
+            if perf_tp > 0.0:
+                effective_sim_rate = float(perf_tp)
+            else:
+                effective_sim_rate = float(max(0.0, float(optimization_speed_scale)))
         else:
             self._opt_tp_prev_wall_s = None
             self._opt_tp_prev_sim_s = None
             self._opt_tp_ema_sim_per_wall = None
             effective_sim_rate = 0.0
 
-        runtime_perf_snapshot = dict(getattr(self, "_runtime_perf_snapshot", {}) or {})
         runtime_health = self._runtime_derived_metrics(
             optimization_speed_scale=optimization_speed_scale,
             effective_sim_rate=effective_sim_rate,
@@ -553,7 +557,7 @@ class PhysicsThreadLoopMixin:
             "controller_update_stride": int(controller_stride),
             "controller_effective_rate_hz": float(controller_effective_rate_hz),
             "controller_last_dt_s": float(controller_last_dt_s),
-            "physics_loop_rate_hz": float(getattr(self, "control_rate", 50.0)),
+            "physics_loop_rate_hz": float(1.0 / max(1e-9, mujoco_batch_dt_s)),
             "mujoco_sim_dt_s": float(mujoco_sim_dt_s),
             "mujoco_control_steps_per_batch": int(mujoco_control_steps_per_batch),
             "mujoco_batch_dt_s": float(mujoco_batch_dt_s),

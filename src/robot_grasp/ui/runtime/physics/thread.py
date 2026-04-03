@@ -55,8 +55,11 @@ class PhysicsThread(
         self.control_rate = 50.0
         self.controller_rate_hz = float(getattr(self.state, "controller_sampling_rate_hz", ui_defaults.DEFAULT_CONTROLLER_SAMPLING_RATE_HZ))
         self.sim_dt = 0.002
-        self.control_steps = int(max(1, (1.0 / self.control_rate) / self.sim_dt))
+        self.control_steps = int(max(1, round((1.0 / max(1e-3, self.controller_rate_hz)) / self.sim_dt)))
         self._optimization_step_credit = 0.0
+        self._optimization_pace_anchor_wall_s = None
+        self._optimization_pace_anchor_sim_s = None
+        self._optimization_pace_scale = None
         self._controller_lock = threading.Lock()
         self._controller_data_lock = threading.Lock()
         self._controller_thread = None
@@ -165,6 +168,24 @@ class PhysicsThread(
         self._reset_force_filter_state()
         self._reset_direct_open_loop_state()
 
+    def _reset_runtime_perf_window(self):
+        """Reset rolling runtime performance accumulators and throughput anchors."""
+
+        self._runtime_perf_loop_count = 0
+        self._runtime_perf_loop_time_s = 0.0
+        self._runtime_perf_stage_time_s = {}
+        self._runtime_perf_window_wall_s = float(time.perf_counter())
+        self._runtime_perf_window_sim_s = float(self.sys_time)
+        self._runtime_perf_snapshot = {}
+
+        self._opt_tp_prev_wall_s = None
+        self._opt_tp_prev_sim_s = None
+        self._opt_tp_ema_sim_per_wall = None
+
+        self._optimization_pace_anchor_wall_s = None
+        self._optimization_pace_anchor_sim_s = None
+        self._optimization_pace_scale = None
+
     def _reset_force_filter_state(self):
         self._smart_force_filtered = 0.0
         self._smart_force_velocity = 0.0
@@ -217,9 +238,11 @@ class PhysicsThread(
         wall_per_sim = float((wall_elapsed_s / sim_elapsed_s) if sim_elapsed_s > 1e-9 else 0.0)
 
         sleep_stage_s = float(max(0.0, self._runtime_perf_stage_time_s.get("sleep", 0.0)))
-        non_sleep_stage_s = float(max(0.0, total_loop_s - sleep_stage_s))
+        pace_stage_s = float(max(0.0, self._runtime_perf_stage_time_s.get("optimization_pace", 0.0)))
+        idle_stage_s = float(sleep_stage_s + pace_stage_s)
+        non_sleep_stage_s = float(max(0.0, total_loop_s - idle_stage_s))
         compute_utilization_pct = float((100.0 * non_sleep_stage_s) / wall_elapsed_s)
-        sleep_share_pct = float((100.0 * sleep_stage_s) / total_loop_s)
+        sleep_share_pct = float((100.0 * idle_stage_s) / total_loop_s)
         stage_accounted_pct = float(sum(float(v) for v in stage_share_pct.values()))
 
         top_stage_name = "-"
@@ -399,6 +422,67 @@ class PhysicsThread(
         rate_hz = float(max(1e-3, float(getattr(self, "controller_rate_hz", ui_defaults.DEFAULT_CONTROLLER_SAMPLING_RATE_HZ))))
         return float(1.0 / rate_hz)
 
+    def _refresh_control_batch_steps(self):
+        """Align MuJoCo batch size with controller nominal period.
+
+        Keeping batch dt near controller period avoids systematic timing lag
+        when controller sampling is not an integer multiple of fixed batch dt.
+        """
+
+        period_s = float(self._controller_period_s())
+        steps = int(max(1, round(period_s / max(1e-9, float(self.sim_dt)))))
+        self.control_steps = int(steps)
+        self.control_rate = float(1.0 / max(1e-9, float(self.control_steps) * float(self.sim_dt)))
+        self._sensor_noise_nominal_dt_s = float(max(1e-6, float(self.control_steps) * float(self.sim_dt)))
+        return int(self.control_steps)
+
+    @staticmethod
+    def _optimization_pacing_sleep_s(speed_scale, sim_elapsed_s, wall_elapsed_s):
+        """Return extra wall sleep needed to track a requested sim/wall ratio."""
+
+        scale = float(max(1e-6, float(speed_scale)))
+        sim_elapsed = float(max(0.0, float(sim_elapsed_s)))
+        wall_elapsed = float(max(0.0, float(wall_elapsed_s)))
+        desired_wall = float(sim_elapsed / scale)
+        return float(max(0.0, desired_wall - wall_elapsed))
+
+    def _optimization_runtime_pacing_sleep_s(self, speed_scale):
+        with self.state.lock:
+            optimization_running = bool(getattr(self.state, "optimization_running", False))
+
+        if not optimization_running:
+            self._optimization_pace_anchor_wall_s = None
+            self._optimization_pace_anchor_sim_s = None
+            self._optimization_pace_scale = None
+            return 0.0
+
+        scale = float(max(1e-6, float(speed_scale)))
+        now_wall = float(time.perf_counter())
+        now_sim = float(self.sys_time)
+
+        anchor_wall = self._optimization_pace_anchor_wall_s
+        anchor_sim = self._optimization_pace_anchor_sim_s
+        pace_scale = self._optimization_pace_scale
+        scale_changed = pace_scale is None or abs(float(scale) - float(pace_scale)) > 1e-9
+        if anchor_wall is None or anchor_sim is None or now_sim < float(anchor_sim) - 1e-9 or scale_changed:
+            self._optimization_pace_anchor_wall_s = now_wall
+            self._optimization_pace_anchor_sim_s = now_sim
+            self._optimization_pace_scale = scale
+            return 0.0
+
+        sim_elapsed = float(max(0.0, now_sim - float(anchor_sim)))
+        wall_elapsed = float(max(0.0, now_wall - float(anchor_wall)))
+        return float(self._optimization_pacing_sleep_s(scale, sim_elapsed, wall_elapsed))
+
+    def _apply_optimization_runtime_pacing(self, speed_scale):
+        """Sleep just enough to keep optimization runtime close to requested scale."""
+
+        sleep_s = float(self._optimization_runtime_pacing_sleep_s(speed_scale))
+        sleep_s = float(min(0.05, max(0.0, sleep_s)))
+        if sleep_s > 1e-6:
+            time.sleep(sleep_s)
+        return float(sleep_s)
+
     def _advance_controller_with_sim_time(self, smart_force: float, ideal_force: float, sim_dt: float) -> None:
         """Advance control using simulation-time accumulation instead of wall-clock sleeps."""
 
@@ -417,7 +501,8 @@ class PhysicsThread(
         if self._controller_sim_accum_s + 1e-12 < effective_period_s:
             return
 
-        controller_dt = float(np.clip(self._controller_sim_accum_s, effective_period_s, 4.0 * effective_period_s))
+        raw_accum_s = float(self._controller_sim_accum_s)
+        controller_dt = float(np.clip(raw_accum_s, effective_period_s, 4.0 * effective_period_s))
         self._controller_sim_accum_s = 0.0
         self._controller_last_dt_s = controller_dt
 
@@ -507,9 +592,8 @@ class PhysicsThread(
             
         self.init_env()
         self.init_controllers()
-        self._controller_sim_accum_s = self._controller_period_s()
-        self._runtime_perf_window_wall_s = float(time.perf_counter())
-        self._runtime_perf_window_sim_s = float(self.sys_time)
+        self._controller_sim_accum_s = 0.0
+        self._reset_runtime_perf_window()
         
         with self.state.lock:
             last_ctrl_type = self.state.controller_type
@@ -546,6 +630,7 @@ class PhysicsThread(
 
             t_stage = time.perf_counter()
             speed_scale = float(self._optimization_speed_scale())
+            self._refresh_control_batch_steps()
             sim_batches = self._optimization_sim_batches()
             publish_stride = self._optimization_publish_stride(speed_scale)
             self._optimization_publish_stride_current = int(max(1, publish_stride))
@@ -669,5 +754,9 @@ class PhysicsThread(
             t_stage = time.perf_counter()
             time.sleep(self._runtime_loop_sleep_s(speed_scale))
             stage_times["sleep"] = stage_times.get("sleep", 0.0) + (time.perf_counter() - t_stage)
+
+            t_stage = time.perf_counter()
+            self._apply_optimization_runtime_pacing(speed_scale)
+            stage_times["optimization_pace"] = stage_times.get("optimization_pace", 0.0) + (time.perf_counter() - t_stage)
 
             self._record_runtime_perf(stage_times, time.perf_counter() - loop_t0)

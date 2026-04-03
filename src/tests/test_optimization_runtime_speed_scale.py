@@ -25,6 +25,30 @@ class TestOptimizationRuntimeSpeedScale(unittest.TestCase):
         self.assertLess(fast, 0.001)
         self.assertGreaterEqual(fast, 0.0002)
 
+    def test_refresh_control_batch_steps_tracks_controller_period(self):
+        state = SharedState()
+        worker = PhysicsThread(state)
+        worker.sim_dt = 0.002
+
+        worker.controller_rate_hz = 75.0
+        steps_pid = worker._refresh_control_batch_steps()
+        self.assertEqual(int(steps_pid), 7)
+        self.assertAlmostEqual(float(worker.control_rate), 1.0 / (7.0 * 0.002), places=6)
+
+        worker.controller_rate_hz = 50.0
+        steps_mpc = worker._refresh_control_batch_steps()
+        self.assertEqual(int(steps_mpc), 10)
+        self.assertAlmostEqual(float(worker.control_rate), 50.0, places=6)
+
+    def test_optimization_pacing_sleep_matches_target_scale(self):
+        sleep_s = PhysicsThread._optimization_pacing_sleep_s(
+            speed_scale=2.0,
+            sim_elapsed_s=1.0,
+            wall_elapsed_s=0.30,
+        )
+        # At x2 target, 1.0 sim second should consume 0.5 wall second.
+        self.assertAlmostEqual(float(sleep_s), 0.20, places=6)
+
     def test_segment_wall_timeout_continues_to_scale_above_ten(self):
         t_10 = UIOptimizationMixin._optimization_segment_wall_timeout_s(1.0, 10.0)
         t_30 = UIOptimizationMixin._optimization_segment_wall_timeout_s(1.0, 30.0)
