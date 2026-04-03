@@ -53,6 +53,11 @@ class PhysicsThreadLoopMixin:
         controller_update_lag_ratio = float(
             cls._safe_ratio(controller_last_dt_s, controller_effective_period_s, default=0.0)
         )
+        controller_dt_abs_error_s = float(abs(float(controller_last_dt_s) - float(controller_effective_period_s)))
+        controller_period_error_pct = float(
+            100.0 * cls._safe_ratio(controller_dt_abs_error_s, controller_effective_period_s, default=0.0)
+        )
+        controller_period_quality_pct = float(max(0.0, 100.0 - min(100.0, controller_period_error_pct)))
         controller_updates_per_wall_second_est = float(controller_effective_rate_hz * effective_sim_rate)
 
         mujoco_sim_dt_s = float(max(1e-9, float(mujoco_sim_dt_s)))
@@ -97,8 +102,12 @@ class PhysicsThreadLoopMixin:
             "runtime_speed_efficiency_pct": float(speed_efficiency_pct),
             "controller_requested_period_s": float(controller_requested_period_s),
             "controller_effective_period_s": float(controller_effective_period_s),
+            "controller_effective_rate_hz": float(controller_effective_rate_hz),
             "controller_effective_rate_ratio": float(controller_effective_rate_ratio),
             "controller_update_lag_ratio": float(controller_update_lag_ratio),
+            "controller_dt_abs_error_s": float(controller_dt_abs_error_s),
+            "controller_period_error_pct": float(controller_period_error_pct),
+            "controller_period_quality_pct": float(controller_period_quality_pct),
             "controller_updates_per_wall_second_est": float(controller_updates_per_wall_second_est),
             "mujoco_batches_per_wall_second_est": float(mujoco_batches_per_wall_second_est),
             "mujoco_substeps_per_wall_second_est": float(mujoco_substeps_per_wall_second_est),
@@ -412,8 +421,27 @@ class PhysicsThreadLoopMixin:
         controller_stride = int(max(1, int(getattr(self, "_controller_update_stride_current", 1))))
         controller_sampling_rate_hz = float(getattr(self, "controller_rate_hz", 50.0))
         controller_effective_rate_hz = float(controller_sampling_rate_hz / float(controller_stride))
+        controller_effective_period_s = float(1.0 / max(1e-9, controller_effective_rate_hz))
         controller_last_dt_s = float(
             getattr(self, "_controller_last_dt_s", 1.0 / max(1e-9, controller_effective_rate_hz))
+        )
+        controller_dt_abs_error_s = float(
+            abs(float(controller_last_dt_s) - float(controller_effective_period_s))
+        )
+        controller_dt_error_pct = float(
+            (100.0 * float(controller_dt_abs_error_s)) / max(1e-9, float(controller_effective_period_s))
+        )
+        controller_dt_error_ema_abs_s = float(getattr(self, "_controller_dt_error_ema_abs_s", controller_dt_abs_error_s))
+        controller_dt_error_max_s = float(getattr(self, "_controller_dt_error_max_s", controller_dt_abs_error_s))
+        optimization_fidelity_profile = str(
+            control_cfg.get(
+                "optimization_fidelity_profile",
+                getattr(
+                    self,
+                    "_controller_fidelity_profile_current",
+                    getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FIDELITY_PROFILE", "faithful"),
+                ),
+            )
         )
         mujoco_sim_dt_s = float(getattr(self, "sim_dt", 0.002))
         mujoco_control_steps_per_batch = int(max(1, int(getattr(self, "control_steps", 1))))
@@ -557,6 +585,11 @@ class PhysicsThreadLoopMixin:
             "controller_update_stride": int(controller_stride),
             "controller_effective_rate_hz": float(controller_effective_rate_hz),
             "controller_last_dt_s": float(controller_last_dt_s),
+            "controller_dt_abs_error_s": float(controller_dt_abs_error_s),
+            "controller_dt_error_pct": float(controller_dt_error_pct),
+            "controller_dt_error_ema_abs_s": float(controller_dt_error_ema_abs_s),
+            "controller_dt_error_max_s": float(controller_dt_error_max_s),
+            "optimization_fidelity_profile": str(optimization_fidelity_profile),
             "physics_loop_rate_hz": float(1.0 / max(1e-9, mujoco_batch_dt_s)),
             "mujoco_sim_dt_s": float(mujoco_sim_dt_s),
             "mujoco_control_steps_per_batch": int(mujoco_control_steps_per_batch),

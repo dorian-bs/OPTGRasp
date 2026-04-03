@@ -247,7 +247,10 @@ DEFAULT_SENSOR_SATURATION_LIMITS_ENABLED = sensor_defaults.DEFAULT_SENSOR_SATURA
 DEFAULT_SENSOR_SYNC_ALL_TIPS = sensor_defaults.DEFAULT_SENSOR_SYNC_ALL_TIPS
 DEFAULT_SENSOR_MODEL_STRICT_MODE = False
 DEFAULT_CONTROLLER_INPUT_FILTER_ENABLED = True
-CONTROLLER_INPUT_FILTER_METHOD_ITEMS = ("lpf", "abg")
+# lpf: simple first-order smoothing.
+# abg: bounded alpha-beta-gamma estimator (position/velocity/acceleration state).
+# robust_lpf: CMA-safe bounded innovation + slew-limited low-pass update.
+CONTROLLER_INPUT_FILTER_METHOD_ITEMS = ("lpf", "abg", "robust_lpf")
 CONTROLLER_INPUT_FILTER_METHODS = set(CONTROLLER_INPUT_FILTER_METHOD_ITEMS)
 DEFAULT_CONTROLLER_INPUT_FILTER_METHOD = "lpf"
 DEFAULT_PID_CONTROLLER_INPUT_FILTER_METHOD = "lpf"
@@ -444,6 +447,9 @@ OPTIMIZATION_RESULT_TOP_K = 10
 DEFAULT_OPTIMIZATION_RUNTIME_SPEED_SCALE = 1.0
 OPTIMIZATION_RUNTIME_SPEED_SCALE_MIN = 0.25
 OPTIMIZATION_RUNTIME_SPEED_SCALE_MAX = 15.0
+OPTIMIZATION_FIDELITY_PROFILE_ITEMS = ("faithful", "balanced", "throughput")
+OPTIMIZATION_FIDELITY_PROFILES = set(OPTIMIZATION_FIDELITY_PROFILE_ITEMS)
+DEFAULT_OPTIMIZATION_FIDELITY_PROFILE = "faithful"
 DEFAULT_OPTIMIZATION_USE_NOISY_MEASUREMENT = True
 DEFAULT_OPTIMIZATION_ALGORITHM = "ga_elite"
 OPTIMIZATION_ALGORITHM_ITEMS = ("ga_elite", "cmaes_cov")
@@ -705,6 +711,7 @@ OPTIMIZATION_DEFAULTS = {
     "elite_count": DEFAULT_OPTIMIZATION_ELITE_COUNT,
     "algorithm": DEFAULT_OPTIMIZATION_ALGORITHM,
     "runtime_speed_scale": DEFAULT_OPTIMIZATION_RUNTIME_SPEED_SCALE,
+    "fidelity_profile": DEFAULT_OPTIMIZATION_FIDELITY_PROFILE,
     "use_noisy_measurement": DEFAULT_OPTIMIZATION_USE_NOISY_MEASUREMENT,
     "fitness": {
         "error_weight": DEFAULT_OPTIMIZATION_FITNESS_ERROR_WEIGHT,
@@ -838,9 +845,26 @@ def canonical_input_filter_method(method_name: str) -> str:
         return "lpf"
     if token in {"ab", "abf", "abg", "alpha_beta", "alpha-beta", "alpha_beta_gamma", "alpha-beta-gamma"}:
         return "abg"
+    if token in {"robust", "robust_lpf", "robust-lpf", "robust_ema", "robust-ema", "huber_ema", "huber-ema", "cma", "cmaes", "cma_safe", "cma-safe"}:
+        return "robust_lpf"
     if token in CONTROLLER_INPUT_FILTER_METHODS:
         return token
     return DEFAULT_CONTROLLER_INPUT_FILTER_METHOD
+
+
+def canonical_optimization_fidelity_profile(profile_name: str) -> str:
+    """Return canonical optimization runtime fidelity profile token."""
+
+    token = str(profile_name or DEFAULT_OPTIMIZATION_FIDELITY_PROFILE).strip().lower()
+    if token in {"faithful", "realistic", "accuracy", "accurate", "best"}:
+        return "faithful"
+    if token in {"balanced", "balance", "default", "medium"}:
+        return "balanced"
+    if token in {"throughput", "fast", "speed", "cheap", "performance"}:
+        return "throughput"
+    if token in OPTIMIZATION_FIDELITY_PROFILES:
+        return token
+    return DEFAULT_OPTIMIZATION_FIDELITY_PROFILE
 
 
 def default_input_filter_method_for_controller(controller_type: str) -> str:
@@ -946,6 +970,7 @@ def optimization_preferences_defaults() -> dict[str, object]:
         "optimization_evolution_use_moving_average": False,
         "optimization_sensor_model_strict_mode": True,
         "optimization_runtime_speed_scale": float(DEFAULT_OPTIMIZATION_RUNTIME_SPEED_SCALE),
+        "optimization_fidelity_profile": str(DEFAULT_OPTIMIZATION_FIDELITY_PROFILE),
         "optimization_use_noisy_measurement": bool(DEFAULT_OPTIMIZATION_USE_NOISY_MEASUREMENT),
         "optimization_algorithm": str(DEFAULT_OPTIMIZATION_ALGORITHM),
         "optimization_cma_step_scale": float(DEFAULT_OPTIMIZATION_CMA_STEP_SCALE),

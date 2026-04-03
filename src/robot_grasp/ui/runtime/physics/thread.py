@@ -52,10 +52,10 @@ class PhysicsThread(
         super().__init__(daemon=True)
         self.state = state
         
-        self.control_rate = 50.0
         self.controller_rate_hz = float(getattr(self.state, "controller_sampling_rate_hz", ui_defaults.DEFAULT_CONTROLLER_SAMPLING_RATE_HZ))
         self.sim_dt = 0.002
         self.control_steps = int(max(1, round((1.0 / max(1e-3, self.controller_rate_hz)) / self.sim_dt)))
+        self.control_rate = float(1.0 / max(1e-9, float(self.control_steps) * float(self.sim_dt)))
         self._optimization_step_credit = 0.0
         self._optimization_pace_anchor_wall_s = None
         self._optimization_pace_anchor_sim_s = None
@@ -82,9 +82,20 @@ class PhysicsThread(
             "smart_force": 0.0,
             "ideal_force": 0.0,
         }
-        self._controller_sim_accum_s = 0.0
         self._controller_last_dt_s = float(max(1e-3, 1.0 / max(1e-3, self.controller_rate_hz)))
+        self._controller_last_effective_period_s = float(self._controller_last_dt_s)
+        self._controller_dt_abs_error_s = 0.0
+        self._controller_dt_error_pct = 0.0
+        self._controller_dt_error_ema_abs_s = 0.0
+        self._controller_dt_error_max_s = 0.0
         self._controller_update_stride_current = 1
+        self._controller_batch_step_accum = 0.0
+        self._controller_schedule_signature = None
+        self._controller_fidelity_profile_current = str(
+            ui_defaults.canonical_optimization_fidelity_profile(
+                getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FIDELITY_PROFILE", "faithful")
+            )
+        )
         
         self.env = None
         self.renderer = None
@@ -186,11 +197,21 @@ class PhysicsThread(
         self._optimization_pace_anchor_sim_s = None
         self._optimization_pace_scale = None
 
+        self._controller_dt_error_ema_abs_s = 0.0
+        self._controller_dt_error_max_s = 0.0
+
+    def _reset_controller_step_scheduler(self):
+        """Reset fractional controller-step scheduler state."""
+
+        self._controller_batch_step_accum = 0.0
+        self._controller_schedule_signature = None
+
     def _reset_force_filter_state(self):
         self._smart_force_filtered = 0.0
         self._smart_force_velocity = 0.0
         self._smart_force_acceleration = 0.0
         self._smart_force_filter_initialized = False
+        self._smart_force_filter_method_active = ""
 
     def _reset_direct_open_loop_state(self):
         self._direct_open_loop_output = 0.0
@@ -390,6 +411,20 @@ class PhysicsThread(
             return 1.0
         return float(np.clip(raw_scale, ui_defaults.OPTIMIZATION_RUNTIME_SPEED_SCALE_MIN, ui_defaults.OPTIMIZATION_RUNTIME_SPEED_SCALE_MAX))
 
+    def _optimization_fidelity_profile(self):
+        """Return active optimization runtime fidelity profile token."""
+
+        with self.state.lock:
+            raw_profile = str(
+                getattr(
+                    self.state,
+                    "optimization_fidelity_profile",
+                    getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FIDELITY_PROFILE", "faithful"),
+                )
+                or getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FIDELITY_PROFILE", "faithful")
+            )
+        return str(ui_defaults.canonical_optimization_fidelity_profile(raw_profile))
+
     @staticmethod
     def _runtime_loop_sleep_s(speed_scale):
         """Compute runtime loop sleep while preserving high speed-scale response."""
@@ -405,36 +440,110 @@ class PhysicsThread(
         return int(max(1, round(scale / 6.0)))
 
     @staticmethod
-    def _optimization_controller_stride(speed_scale, control_type):
-        """Return optimization-time controller decimation stride.
+    def _optimization_controller_stride(speed_scale, control_type, fidelity_profile=None):
+        """Return controller update stride for optimization runtime.
 
-        Keep PID at full-rate to preserve responsive low-cost feedback.
-        For MPC, decimate solve cadence at high speed scales where throughput,
-        not UI responsiveness, is the dominant objective.
+        - faithful: no decimation, preserve controller cadence at any speed.
+        - balanced: moderate decimation for MPC at high speed scales.
+        - throughput: aggressive decimation for maximum optimization throughput.
         """
 
         if str(control_type or "").strip().upper() != "MPC":
             return 1
+
+        profile = str(
+            ui_defaults.canonical_optimization_fidelity_profile(
+                fidelity_profile
+                if fidelity_profile is not None
+                else getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FIDELITY_PROFILE", "faithful")
+            )
+        )
+        if profile == "faithful":
+            return 1
+
         scale = float(max(1.0, float(speed_scale)))
+        if profile == "balanced":
+            return int(max(1, round(scale / 8.0)))
         return int(max(1, round(scale / 4.0)))
 
     def _controller_period_s(self):
         rate_hz = float(max(1e-3, float(getattr(self, "controller_rate_hz", ui_defaults.DEFAULT_CONTROLLER_SAMPLING_RATE_HZ))))
         return float(1.0 / rate_hz)
 
-    def _refresh_control_batch_steps(self):
-        """Align MuJoCo batch size with controller nominal period.
-
-        Keeping batch dt near controller period avoids systematic timing lag
-        when controller sampling is not an integer multiple of fixed batch dt.
-        """
+    def _refresh_control_batch_steps(self, speed_scale=1.0, control_type=None, fidelity_profile=None):
+        """Refresh nominal MuJoCo control batch from controller period and stride."""
 
         period_s = float(self._controller_period_s())
-        steps = int(max(1, round(period_s / max(1e-9, float(self.sim_dt)))))
+        if control_type is None:
+            with self.state.lock:
+                control_type = str(getattr(self.state, "controller_type", ui_defaults.DEFAULT_CONTROLLER_TYPE))
+
+        profile = str(
+            ui_defaults.canonical_optimization_fidelity_profile(
+                fidelity_profile if fidelity_profile is not None else self._optimization_fidelity_profile()
+            )
+        )
+        stride = int(
+            self._optimization_controller_stride(
+                speed_scale,
+                control_type,
+                fidelity_profile=profile,
+            )
+        )
+
+        effective_period_s = float(max(1e-6, period_s * float(stride)))
+        target_steps = float(max(1.0, effective_period_s / max(1e-9, float(self.sim_dt))))
+        steps = int(max(1, round(target_steps)))
+        batch_dt = float(steps) * float(self.sim_dt)
+
         self.control_steps = int(steps)
-        self.control_rate = float(1.0 / max(1e-9, float(self.control_steps) * float(self.sim_dt)))
-        self._sensor_noise_nominal_dt_s = float(max(1e-6, float(self.control_steps) * float(self.sim_dt)))
+        self.control_rate = float(1.0 / max(1e-9, batch_dt))
+        self._sensor_noise_nominal_dt_s = float(max(1e-6, batch_dt))
+        self._controller_update_stride_current = int(stride)
+        self._controller_last_effective_period_s = float(effective_period_s)
+        self._controller_fidelity_profile_current = str(profile)
         return int(self.control_steps)
+
+    def _next_control_batch_timing(self, speed_scale, control_type):
+        """Return deterministic next MuJoCo batch timing aligned to control period."""
+
+        period_s = float(self._controller_period_s())
+        profile = str(self._optimization_fidelity_profile())
+        stride = int(
+            self._optimization_controller_stride(
+                speed_scale,
+                control_type,
+                fidelity_profile=profile,
+            )
+        )
+        effective_period_s = float(max(1e-6, period_s * float(stride)))
+        target_steps = float(max(1.0, effective_period_s / max(1e-9, float(self.sim_dt))))
+
+        schedule_signature = (
+            str(control_type or "").strip().upper(),
+            int(stride),
+            round(target_steps, 12),
+            str(profile),
+        )
+        if schedule_signature != self._controller_schedule_signature:
+            self._controller_batch_step_accum = 0.0
+            self._controller_schedule_signature = schedule_signature
+
+        self._controller_batch_step_accum += float(target_steps)
+        nstep = int(np.floor(self._controller_batch_step_accum + 1e-12))
+        if nstep < 1:
+            nstep = 1
+        self._controller_batch_step_accum -= float(nstep)
+
+        sim_batch_dt = float(nstep) * float(self.sim_dt)
+        self.control_steps = int(nstep)
+        self.control_rate = float(1.0 / max(1e-9, sim_batch_dt))
+        self._sensor_noise_nominal_dt_s = float(max(1e-6, sim_batch_dt))
+        self._controller_update_stride_current = int(stride)
+        self._controller_last_effective_period_s = float(effective_period_s)
+        self._controller_fidelity_profile_current = str(profile)
+
+        return int(nstep), float(sim_batch_dt), float(effective_period_s), int(stride), str(profile)
 
     @staticmethod
     def _optimization_pacing_sleep_s(speed_scale, sim_elapsed_s, wall_elapsed_s):
@@ -483,36 +592,46 @@ class PhysicsThread(
             time.sleep(sleep_s)
         return float(sleep_s)
 
-    def _advance_controller_with_sim_time(self, smart_force: float, ideal_force: float, sim_dt: float) -> None:
-        """Advance control using simulation-time accumulation instead of wall-clock sleeps."""
+    def _advance_controller_with_sim_time(
+        self,
+        smart_force: float,
+        ideal_force: float,
+        sim_dt: float,
+        speed_scale=None,
+        control_type_hint=None,
+    ) -> None:
+        """Advance control exactly once using the current simulation-time batch dt."""
 
-        period_s = self._controller_period_s()
-        self._controller_sim_accum_s += float(max(0.0, sim_dt))
-
-        with self._controller_data_lock:
-            cached_cfg = dict(self._controller_latest_cfg)
-
-        speed_scale = float(self._optimization_speed_scale())
-        cached_ctrl_type = str(cached_cfg.get("control_type", "") or "")
-        stride = int(self._optimization_controller_stride(speed_scale, cached_ctrl_type))
-        effective_period_s = float(max(1e-6, period_s * float(stride)))
-        self._controller_update_stride_current = int(stride)
-
-        if self._controller_sim_accum_s + 1e-12 < effective_period_s:
-            return
-
-        raw_accum_s = float(self._controller_sim_accum_s)
-        controller_dt = float(np.clip(raw_accum_s, effective_period_s, 4.0 * effective_period_s))
-        self._controller_sim_accum_s = 0.0
-        self._controller_last_dt_s = controller_dt
+        controller_dt = float(max(1e-6, float(sim_dt)))
+        period_s = float(self._controller_period_s())
 
         control_cfg = self.sync_controller_params()
-        ctrl_type = str(control_cfg.get("control_type", "") or "")
-        stride = int(self._optimization_controller_stride(speed_scale, ctrl_type))
+        ctrl_type = str(control_cfg.get("control_type", control_type_hint or "") or "")
+        if speed_scale is None:
+            speed_scale = float(self._optimization_speed_scale())
+        fidelity_profile = str(self._optimization_fidelity_profile())
+        stride = int(
+            self._optimization_controller_stride(
+                speed_scale,
+                ctrl_type,
+                fidelity_profile=fidelity_profile,
+            )
+        )
         effective_period_s = float(max(1e-6, period_s * float(stride)))
+
         self._controller_update_stride_current = int(stride)
-        controller_dt = float(np.clip(controller_dt, effective_period_s, 4.0 * effective_period_s))
-        self._controller_last_dt_s = controller_dt
+        self._controller_last_dt_s = float(controller_dt)
+        self._controller_last_effective_period_s = float(effective_period_s)
+        self._controller_fidelity_profile_current = str(fidelity_profile)
+
+        dt_abs_error_s = float(abs(controller_dt - effective_period_s))
+        dt_error_pct = float((100.0 * dt_abs_error_s) / max(1e-9, effective_period_s))
+        self._controller_dt_abs_error_s = dt_abs_error_s
+        self._controller_dt_error_pct = dt_error_pct
+        self._controller_dt_error_ema_abs_s = float(
+            (0.90 * float(self._controller_dt_error_ema_abs_s)) + (0.10 * dt_abs_error_s)
+        )
+        self._controller_dt_error_max_s = float(max(float(self._controller_dt_error_max_s), dt_abs_error_s))
 
         with self._controller_lock:
             if self.ctrl is None:
@@ -531,15 +650,21 @@ class PhysicsThread(
         control_cfg_with_timing["controller_update_stride"] = int(stride)
         control_cfg_with_timing["controller_effective_period_s"] = float(effective_period_s)
         control_cfg_with_timing["controller_effective_rate_hz"] = float(1.0 / max(1e-9, effective_period_s))
+        control_cfg_with_timing["controller_dt_abs_error_s"] = float(dt_abs_error_s)
+        control_cfg_with_timing["controller_dt_error_pct"] = float(dt_error_pct)
+        control_cfg_with_timing["optimization_fidelity_profile"] = str(fidelity_profile)
+
         with self._controller_data_lock:
             self._controller_latest_cmd = float(grip_cmd)
             self._controller_latest_cfg = control_cfg_with_timing
 
-    def _step_env_action(self, action):
+    def _step_env_action(self, action, nstep=None):
         if self.env is None:
             return
 
-        nstep = int(max(1, int(self.control_steps)))
+        if nstep is None:
+            nstep = int(self.control_steps)
+        nstep = int(max(1, int(nstep)))
         step_physics = getattr(self.env, "step_physics", None)
         if callable(step_physics):
             step_physics(action=action, nstep=nstep)
@@ -592,7 +717,7 @@ class PhysicsThread(
             
         self.init_env()
         self.init_controllers()
-        self._controller_sim_accum_s = 0.0
+        self._reset_controller_step_scheduler()
         self._reset_runtime_perf_window()
         
         with self.state.lock:
@@ -630,7 +755,12 @@ class PhysicsThread(
 
             t_stage = time.perf_counter()
             speed_scale = float(self._optimization_speed_scale())
-            self._refresh_control_batch_steps()
+            fidelity_profile = str(self._optimization_fidelity_profile())
+            self._refresh_control_batch_steps(
+                speed_scale=speed_scale,
+                control_type=curr_ctrl,
+                fidelity_profile=fidelity_profile,
+            )
             sim_batches = self._optimization_sim_batches()
             publish_stride = self._optimization_publish_stride(speed_scale)
             self._optimization_publish_stride_current = int(max(1, publish_stride))
@@ -660,7 +790,10 @@ class PhysicsThread(
                 t_stage = time.perf_counter()
                 self._sync_target_force_from_scenario()
                 stage_times["scenario_target_sync"] = stage_times.get("scenario_target_sync", 0.0) + (time.perf_counter() - t_stage)
-                sim_batch_dt = float(self.control_steps * self.sim_dt)
+                nstep, sim_batch_dt, _effective_period_s, _stride, _profile = self._next_control_batch_timing(
+                    speed_scale=speed_scale,
+                    control_type=curr_ctrl,
+                )
                 self._sensor_noise_sample_dt_s = sim_batch_dt
 
                 t_stage = time.perf_counter()
@@ -692,6 +825,8 @@ class PhysicsThread(
                     smart_force=float(smart_force),
                     ideal_force=float(raw_ideal_force),
                     sim_dt=sim_batch_dt,
+                    speed_scale=float(speed_scale),
+                    control_type_hint=str(curr_ctrl),
                 )
                 stage_times["controller_advance"] = stage_times.get("controller_advance", 0.0) + (time.perf_counter() - t_stage)
 
@@ -711,7 +846,7 @@ class PhysicsThread(
                 stage_times["action_build"] = stage_times.get("action_build", 0.0) + (time.perf_counter() - t_stage)
 
                 t_stage = time.perf_counter()
-                self._step_env_action(action)
+                self._step_env_action(action, nstep=nstep)
                 stage_times["env_step"] = stage_times.get("env_step", 0.0) + (time.perf_counter() - t_stage)
 
                 should_publish = (batch_idx % publish_stride) == 0 or batch_idx == (sim_batches - 1)

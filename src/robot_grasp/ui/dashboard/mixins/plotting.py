@@ -664,7 +664,7 @@ class UIPlottingMixin:
         if not selected_filter_methods:
             selected_filter_methods = {
                 str(ui_defaults.canonical_input_filter_method(v)).strip().lower()
-                for v in list(getattr(ui_defaults, "CONTROLLER_INPUT_FILTER_METHOD_ITEMS", ("lpf", "abg")))
+                for v in list(getattr(ui_defaults, "CONTROLLER_INPUT_FILTER_METHOD_ITEMS", ("lpf", "abg", "robust_lpf")))
             }
 
         if "PID" not in selected_controller_types:
@@ -944,10 +944,22 @@ class UIPlottingMixin:
         opt_running = bool(debug_info.get("optimization_running", False))
         opt_scale = debug_info.get("optimization_speed_scale", None)
         opt_sim_rate = debug_info.get("optimization_effective_sim_rate", None)
+        opt_fidelity_profile = str(
+            debug_info.get(
+                "optimization_fidelity_profile",
+                getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FIDELITY_PROFILE", "faithful"),
+            )
+            or getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FIDELITY_PROFILE", "faithful")
+        )
         controller_stride = debug_info.get("controller_update_stride", None)
         controller_sampling_rate_hz = debug_info.get("controller_sampling_rate_hz", None)
         controller_effective_rate_hz = debug_info.get("controller_effective_rate_hz", None)
         controller_update_lag_ratio = debug_info.get("controller_update_lag_ratio", None)
+        controller_period_error_pct = debug_info.get(
+            "controller_period_error_pct",
+            debug_info.get("controller_dt_error_pct", None),
+        )
+        controller_period_quality_pct = debug_info.get("controller_period_quality_pct", None)
         mujoco_batches_per_wall_s = debug_info.get("mujoco_batches_per_wall_second_est", None)
         mujoco_substeps_per_wall_s = debug_info.get("mujoco_substeps_per_wall_second_est", None)
         runtime_req_sim_rate = debug_info.get("runtime_requested_sim_seconds_per_wall_second", opt_scale)
@@ -1007,6 +1019,7 @@ class UIPlottingMixin:
                 "optimization runtime",
                 f"target throughput: {_fmt_or_dash(runtime_req_sim_rate, '.2f')} sim_s/s (x{_fmt_or_dash(opt_scale, '.2f')})",
                 f"effective throughput: {_fmt_or_dash(runtime_eff_sim_rate, '.2f')} sim_s/s",
+                f"fidelity profile: {opt_fidelity_profile}",
                 f"efficiency: {_fmt_or_dash(runtime_efficiency_pct, '.1f')}% | wall cost: {_fmt_or_dash(runtime_wall_per_sim, '.3f')} wall_s/sim_s",
                 f"muJoCo throughput: {_fmt_or_dash(mujoco_batches_per_wall_s, '.1f')} batches/s | {_fmt_or_dash(mujoco_substeps_per_wall_s, '.0f')} substeps/s",
                 (
@@ -1015,6 +1028,7 @@ class UIPlottingMixin:
                     f"(target {_fmt_or_dash(controller_sampling_rate_hz, '.2f')} Hz, stride {stride_txt})"
                 ),
                 f"controller lag ratio: {_fmt_or_dash(controller_update_lag_ratio, '.2f')} (1.00 ideal)",
+                f"controller period error: {_fmt_or_dash(controller_period_error_pct, '.2f')}% | sync quality: {_fmt_or_dash(controller_period_quality_pct, '.1f')}%",
                 (
                     "runtime loop: "
                     f"{_fmt_or_dash(runtime_loop_hz, '.1f')} Hz | "

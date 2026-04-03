@@ -586,7 +586,7 @@ class UILayoutMixin:
                                             tag="ui_controller_input_filter_enabled",
                                         )
                                         dpg.add_combo(
-                                            list(getattr(ui_defaults, "CONTROLLER_INPUT_FILTER_METHOD_ITEMS", ("lpf", "abg"))),
+                                            list(getattr(ui_defaults, "CONTROLLER_INPUT_FILTER_METHOD_ITEMS", ("lpf", "abg", "robust_lpf"))),
                                             label="Method",
                                             default_value=str(
                                                 getattr(self.state, "controller_input_filter_method", getattr(ui_defaults, "DEFAULT_CONTROLLER_INPUT_FILTER_METHOD", "lpf"))
@@ -597,7 +597,7 @@ class UILayoutMixin:
                                             tag="ui_controller_input_filter_method",
                                         )
                                         dpg.add_slider_float(
-                                            label="LPF (1.0 = no filter)",
+                                            label="Alpha (LPF weight)",
                                             default_value=float(getattr(self.state, "controller_input_filter_alpha", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ALPHA)),
                                             min_value=float(ui_defaults.CONTROLLER_INPUT_FILTER_ALPHA_MIN),
                                             max_value=float(ui_defaults.CONTROLLER_INPUT_FILTER_ALPHA_MAX),
@@ -608,7 +608,7 @@ class UILayoutMixin:
                                             tag="ui_controller_input_filter_alpha",
                                         )
                                         dpg.add_slider_float(
-                                            label="ABG Beta",
+                                            label="Beta (ABG/Robust)",
                                             default_value=float(getattr(self.state, "controller_input_filter_beta", getattr(ui_defaults, "DEFAULT_CONTROLLER_INPUT_FILTER_BETA", 0.10))),
                                             min_value=float(getattr(ui_defaults, "CONTROLLER_INPUT_FILTER_BETA_MIN", 0.0)),
                                             max_value=float(getattr(ui_defaults, "CONTROLLER_INPUT_FILTER_BETA_MAX", 1.0)),
@@ -619,7 +619,7 @@ class UILayoutMixin:
                                             tag="ui_controller_input_filter_beta",
                                         )
                                         dpg.add_slider_float(
-                                            label="ABG Gamma",
+                                            label="Gamma (ABG/Robust)",
                                             default_value=float(getattr(self.state, "controller_input_filter_gamma", getattr(ui_defaults, "DEFAULT_CONTROLLER_INPUT_FILTER_GAMMA", 0.01))),
                                             min_value=float(getattr(ui_defaults, "CONTROLLER_INPUT_FILTER_GAMMA_MIN", 0.0)),
                                             max_value=float(getattr(ui_defaults, "CONTROLLER_INPUT_FILTER_GAMMA_MAX", 1.0)),
@@ -630,7 +630,7 @@ class UILayoutMixin:
                                             tag="ui_controller_input_filter_gamma",
                                         )
                                         dpg.add_text(
-                                            "ABG is a real-world tracking filter (state: force, slope, curvature).",
+                                            "lpf: alpha-only smoothing. abg: bounded force+slope+curvature tracking. robust_lpf: bounded innovation + slew limit for stable CMA-ES search.",
                                             color=(160, 160, 160, 255),
                                             wrap=compact_slider_w,
                                         )
@@ -980,6 +980,41 @@ class UILayoutMixin:
                                             width=compact_action_btn_w,
                                             tag="ui_btn_opt_reset_speed",
                                         )
+                                        dpg.add_combo(
+                                            [
+                                                str(v)
+                                                for v in list(
+                                                    getattr(
+                                                        ui_defaults,
+                                                        "OPTIMIZATION_FIDELITY_PROFILE_ITEMS",
+                                                        ("faithful", "balanced", "throughput"),
+                                                    )
+                                                )
+                                            ],
+                                            label="Fidelity",
+                                            default_value=str(
+                                                ui_defaults.canonical_optimization_fidelity_profile(
+                                                    getattr(
+                                                        self,
+                                                        "optimization_fidelity_profile",
+                                                        getattr(
+                                                            ui_defaults,
+                                                            "DEFAULT_OPTIMIZATION_FIDELITY_PROFILE",
+                                                            "faithful",
+                                                        ),
+                                                    )
+                                                )
+                                            ),
+                                            callback=self._set_optimization_param,
+                                            user_data="optimization_fidelity_profile",
+                                            width=compact_combo_w,
+                                            tag="ui_opt_fidelity_profile",
+                                        )
+                                        dpg.add_text(
+                                            "faithful: best sim/controller realism; balanced/throughput trade fidelity for speed.",
+                                            color=(150, 150, 150, 255),
+                                            wrap=compact_slider_w,
+                                        )
                                         with dpg.tree_node(label="Settings", default_open=False):
                                             dpg.add_input_text(
                                                 label="Result Name",
@@ -1107,7 +1142,7 @@ class UILayoutMixin:
                                             tag="ui_opt_controller_types",
                                         )
                                         dpg.add_combo(
-                                            list(getattr(ui_defaults, "CONTROLLER_INPUT_FILTER_METHOD_ITEMS", ("lpf", "abg"))),
+                                            list(getattr(ui_defaults, "CONTROLLER_INPUT_FILTER_METHOD_ITEMS", ("lpf", "abg", "robust_lpf"))),
                                             default_value=str(
                                                 (selected_filter_methods or [getattr(ui_defaults, "DEFAULT_CONTROLLER_INPUT_FILTER_METHOD", "lpf")])[0]
                                             ),

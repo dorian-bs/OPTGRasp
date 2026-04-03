@@ -121,7 +121,7 @@ class UIOptimizationMixin:
             "optimization_controller_genes_text": str(getattr(self, "optimization_controller_genes_text", "") or ""),
             "optimization_use_current_values_for_fixed": bool(getattr(self, "optimization_use_current_values_for_fixed", True)),
             "optimization_controller_types_text": str(getattr(self, "optimization_controller_types_text", ui_defaults.DEFAULT_OPTIMIZATION_CONTROLLER_TYPES)),
-            "optimization_input_filter_methods_text": str(getattr(self, "optimization_input_filter_methods_text", ", ".join([str(ui_defaults.canonical_input_filter_method(v)) for v in list(getattr(ui_defaults, "CONTROLLER_INPUT_FILTER_METHOD_ITEMS", ("lpf", "abg")))])) or ""),
+            "optimization_input_filter_methods_text": str(getattr(self, "optimization_input_filter_methods_text", ", ".join([str(ui_defaults.canonical_input_filter_method(v)) for v in list(getattr(ui_defaults, "CONTROLLER_INPUT_FILTER_METHOD_ITEMS", ("lpf", "abg", "robust_lpf")))])) or ""),
             "optimization_pid_kp_min": float(getattr(self, "optimization_pid_kp_min", ui_defaults.DEFAULT_OPTIMIZATION_PID_KP_MIN)),
             "optimization_pid_kp_max": float(getattr(self, "optimization_pid_kp_max", ui_defaults.DEFAULT_OPTIMIZATION_PID_KP_MAX)),
             "optimization_pid_ki_min": float(getattr(self, "optimization_pid_ki_min", ui_defaults.DEFAULT_OPTIMIZATION_PID_KI_MIN)),
@@ -150,6 +150,11 @@ class UIOptimizationMixin:
             "optimization_run_headless": bool(getattr(self, "optimization_run_headless", False)),
             "optimization_evolution_use_moving_average": bool(getattr(self, "optimization_evolution_use_moving_average", False)),
             "optimization_runtime_speed_scale": float(getattr(self, "optimization_runtime_speed_scale", ui_defaults.DEFAULT_OPTIMIZATION_RUNTIME_SPEED_SCALE)),
+            "optimization_fidelity_profile": str(
+                ui_defaults.canonical_optimization_fidelity_profile(
+                    getattr(self, "optimization_fidelity_profile", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FIDELITY_PROFILE", "faithful"))
+                )
+            ),
             "optimization_sensor_model_strict_mode": bool(getattr(self, "optimization_sensor_model_strict_mode", True)),
             "optimization_use_noisy_measurement": bool(getattr(self, "optimization_use_noisy_measurement", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_USE_NOISY_MEASUREMENT", True))),
             "optimization_algorithm": str(getattr(self, "optimization_algorithm", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_ALGORITHM", "ga_elite")) or getattr(ui_defaults, "DEFAULT_OPTIMIZATION_ALGORITHM", "ga_elite")),
@@ -194,6 +199,7 @@ class UIOptimizationMixin:
             f"Population / Generations: {int(params.get('optimization_pop_size', ui_defaults.DEFAULT_OPTIMIZATION_POPULATION_SIZE))} / {int(params.get('optimization_generations', ui_defaults.DEFAULT_OPTIMIZATION_GENERATIONS))}",
             "Eval Duration (sim s): auto (derived from selected scenario end-times)",
             f"Speed Scale: x{float(params.get('optimization_runtime_speed_scale', ui_defaults.DEFAULT_OPTIMIZATION_RUNTIME_SPEED_SCALE)):.2f}",
+            f"Fidelity Profile: {str(params.get('optimization_fidelity_profile', getattr(ui_defaults, 'DEFAULT_OPTIMIZATION_FIDELITY_PROFILE', 'faithful')))}",
             f"Fitness Measurement: {'noisy' if bool(params.get('optimization_use_noisy_measurement', getattr(ui_defaults, 'DEFAULT_OPTIMIZATION_USE_NOISY_MEASUREMENT', True))) else 'ideal'}",
             (
                 "Fitness Weights (error, ideal-input, overshoot, stability, effort): "
@@ -386,6 +392,7 @@ class UIOptimizationMixin:
             "optimization_input_filter_methods_text",
             "optimization_controller_genes_text",
             "optimization_algorithm",
+            "optimization_fidelity_profile",
         }
         if field not in text_fields:
             return False
@@ -409,6 +416,17 @@ class UIOptimizationMixin:
                 dpg.set_value("ui_opt_algorithm", self.optimization_algorithm)
             if sync_ui:
                 self._sync_optimization_section_visibility()
+
+        if field == "optimization_fidelity_profile":
+            self.optimization_fidelity_profile = str(
+                ui_defaults.canonical_optimization_fidelity_profile(
+                    getattr(self, "optimization_fidelity_profile", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FIDELITY_PROFILE", "faithful"))
+                )
+            )
+            if sync_ui and dpg.does_item_exist("ui_opt_fidelity_profile"):
+                dpg.set_value("ui_opt_fidelity_profile", self.optimization_fidelity_profile)
+            with self.state.lock:
+                self.state.optimization_fidelity_profile = str(self.optimization_fidelity_profile)
 
         if field in {"optimization_material_mode", "optimization_controller_types_text"} and sync_ui:
             self._sync_optimization_section_visibility()
@@ -999,7 +1017,7 @@ class UIOptimizationMixin:
         ]
         preferred_order = [
             str(ui_defaults.canonical_input_filter_method(v))
-            for v in list(getattr(ui_defaults, "CONTROLLER_INPUT_FILTER_METHOD_ITEMS", ("lpf", "abg")))
+            for v in list(getattr(ui_defaults, "CONTROLLER_INPUT_FILTER_METHOD_ITEMS", ("lpf", "abg", "robust_lpf")))
         ]
         allowed = set(preferred_order)
         chosen = [tok for tok in tokens if tok in allowed]
@@ -1985,6 +2003,16 @@ class UIOptimizationMixin:
                 "topology_cross_coupling": float(getattr(self.state, "topology_cross_coupling", ui_defaults.DEFAULT_TOPOLOGY_CROSS_COUPLING)),
                 "sensor_model_strict_mode": bool(getattr(self.state, "sensor_model_strict_mode", getattr(ui_defaults, "DEFAULT_SENSOR_MODEL_STRICT_MODE", False))),
             }
+            self.state.optimization_speed_scale = float(np.clip(
+                float(getattr(self, "optimization_runtime_speed_scale", ui_defaults.DEFAULT_OPTIMIZATION_RUNTIME_SPEED_SCALE)),
+                ui_defaults.OPTIMIZATION_RUNTIME_SPEED_SCALE_MIN,
+                ui_defaults.OPTIMIZATION_RUNTIME_SPEED_SCALE_MAX,
+            ))
+            self.state.optimization_fidelity_profile = str(
+                ui_defaults.canonical_optimization_fidelity_profile(
+                    getattr(self, "optimization_fidelity_profile", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FIDELITY_PROFILE", "faithful"))
+                )
+            )
             self.state.optimization_running = True
             self.state.optimization_stop_requested = False
             self.state.optimization_status = "running generation 0"
@@ -2529,6 +2557,11 @@ class UIOptimizationMixin:
                 ui_defaults.OPTIMIZATION_RUNTIME_SPEED_SCALE_MIN,
                 ui_defaults.OPTIMIZATION_RUNTIME_SPEED_SCALE_MAX,
             ))
+            self.state.optimization_fidelity_profile = str(
+                ui_defaults.canonical_optimization_fidelity_profile(
+                    getattr(self, "optimization_fidelity_profile", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FIDELITY_PROFILE", "faithful"))
+                )
+            )
 
         self._capture_optimization_current_run_params(headless=False)
 
@@ -2600,7 +2633,7 @@ class UIOptimizationMixin:
         self.optimization_input_filter_methods_text = ", ".join(
             [
                 str(ui_defaults.canonical_input_filter_method(v))
-                for v in list(getattr(ui_defaults, "CONTROLLER_INPUT_FILTER_METHOD_ITEMS", ("lpf", "abg")))
+                for v in list(getattr(ui_defaults, "CONTROLLER_INPUT_FILTER_METHOD_ITEMS", ("lpf", "abg", "robust_lpf")))
             ]
         )
         self.optimization_pid_kp_min = float(ui_defaults.DEFAULT_OPTIMIZATION_PID_KP_MIN)
@@ -2631,6 +2664,11 @@ class UIOptimizationMixin:
         self.optimization_run_headless = False
         self.optimization_sensor_model_strict_mode = True
         self.optimization_runtime_speed_scale = float(ui_defaults.DEFAULT_OPTIMIZATION_RUNTIME_SPEED_SCALE)
+        self.optimization_fidelity_profile = str(
+            ui_defaults.canonical_optimization_fidelity_profile(
+                getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FIDELITY_PROFILE", "faithful")
+            )
+        )
         self.optimization_use_noisy_measurement = bool(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_USE_NOISY_MEASUREMENT", True))
         self.optimization_algorithm = str(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_ALGORITHM", "ga_elite"))
         self.optimization_cma_step_scale = float(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_CMA_STEP_SCALE", 0.35))
@@ -2717,6 +2755,11 @@ class UIOptimizationMixin:
             "optimization_run_headless": bool(getattr(self, "optimization_run_headless", False)),
             "optimization_sensor_model_strict_mode": bool(getattr(self, "optimization_sensor_model_strict_mode", True)),
             "optimization_runtime_speed_scale": float(getattr(self, "optimization_runtime_speed_scale", ui_defaults.DEFAULT_OPTIMIZATION_RUNTIME_SPEED_SCALE)),
+            "optimization_fidelity_profile": str(
+                ui_defaults.canonical_optimization_fidelity_profile(
+                    getattr(self, "optimization_fidelity_profile", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FIDELITY_PROFILE", "faithful"))
+                )
+            ),
             "optimization_use_noisy_measurement": bool(getattr(self, "optimization_use_noisy_measurement", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_USE_NOISY_MEASUREMENT", True))),
             "optimization_algorithm": str(getattr(self, "optimization_algorithm", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_ALGORITHM", "ga_elite")) or getattr(ui_defaults, "DEFAULT_OPTIMIZATION_ALGORITHM", "ga_elite")),
             "optimization_cma_step_scale": float(getattr(self, "optimization_cma_step_scale", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_CMA_STEP_SCALE", 0.35))),

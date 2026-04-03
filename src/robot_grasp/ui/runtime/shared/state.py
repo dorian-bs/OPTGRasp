@@ -225,6 +225,11 @@ class SharedState:
         self.optimization_saved_result_name = ""
         self.optimization_preferences = {}
         self.optimization_speed_scale = float(ui_defaults.DEFAULT_OPTIMIZATION_RUNTIME_SPEED_SCALE)
+        self.optimization_fidelity_profile = str(
+            ui_defaults.canonical_optimization_fidelity_profile(
+                getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FIDELITY_PROFILE", "faithful")
+            )
+        )
 
         self.load_plot_preferences()
         self.load_sensor_preferences()

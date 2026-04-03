@@ -3,6 +3,8 @@ import collections
 import threading
 import time
 
+import numpy as np
+
 from robot_grasp.ui.dashboard.mixins.optimization import UIOptimizationMixin
 from robot_grasp.ui.runtime.physics.thread import PhysicsThread
 from robot_grasp.ui.runtime.shared import SharedState
@@ -65,17 +67,35 @@ class TestOptimizationRuntimeSpeedScale(unittest.TestCase):
         self.assertGreaterEqual(s_10, 2)
         self.assertGreater(s_30, s_10)
 
-    def test_mpc_controller_stride_increases_for_high_speed(self):
-        s_1 = PhysicsThread._optimization_controller_stride(1.0, "MPC")
-        s_4 = PhysicsThread._optimization_controller_stride(4.0, "MPC")
-        s_8 = PhysicsThread._optimization_controller_stride(8.0, "MPC")
-        s_15 = PhysicsThread._optimization_controller_stride(15.0, "MPC")
+    def test_mpc_controller_stride_respects_fidelity_profile(self):
+        faithful_15 = PhysicsThread._optimization_controller_stride(15.0, "MPC", fidelity_profile="faithful")
+        balanced_15 = PhysicsThread._optimization_controller_stride(15.0, "MPC", fidelity_profile="balanced")
+        throughput_15 = PhysicsThread._optimization_controller_stride(15.0, "MPC", fidelity_profile="throughput")
 
-        self.assertEqual(s_1, 1)
-        self.assertEqual(s_4, 1)
-        self.assertGreaterEqual(s_8, 2)
-        self.assertGreater(s_15, s_8)
-        self.assertEqual(PhysicsThread._optimization_controller_stride(15.0, "PID"), 1)
+        self.assertEqual(faithful_15, 1)
+        self.assertGreaterEqual(balanced_15, 1)
+        self.assertGreaterEqual(throughput_15, balanced_15)
+        self.assertEqual(PhysicsThread._optimization_controller_stride(15.0, "PID", fidelity_profile="throughput"), 1)
+
+    def test_fractional_control_scheduler_tracks_requested_period(self):
+        state = SharedState()
+        worker = PhysicsThread(state)
+        worker.sim_dt = 0.002
+        worker.controller_rate_hz = 75.0
+        worker._reset_controller_step_scheduler()
+
+        steps = []
+        dts = []
+        for _ in range(240):
+            nstep, sim_batch_dt, _effective_period_s, _stride, _profile = worker._next_control_batch_timing(
+                speed_scale=1.0,
+                control_type="PID",
+            )
+            steps.append(int(nstep))
+            dts.append(float(sim_batch_dt))
+
+        self.assertTrue(all(step in {6, 7} for step in steps))
+        self.assertAlmostEqual(float(np.mean(dts)), 1.0 / 75.0, places=4)
 
     def test_diagnostics_gating_for_high_speed(self):
         self.assertTrue(PhysicsThread._optimization_diagnostics_enabled(1.0))
@@ -112,8 +132,12 @@ class TestOptimizationRuntimeSpeedScale(unittest.TestCase):
 
         self.assertAlmostEqual(metrics["controller_requested_period_s"], 0.02, places=6)
         self.assertAlmostEqual(metrics["controller_effective_period_s"], 0.04, places=6)
+        self.assertAlmostEqual(metrics["controller_effective_rate_hz"], 25.0, places=6)
         self.assertAlmostEqual(metrics["controller_effective_rate_ratio"], 0.5, places=6)
         self.assertAlmostEqual(metrics["controller_update_lag_ratio"], 1.0, places=6)
+        self.assertAlmostEqual(metrics["controller_dt_abs_error_s"], 0.0, places=6)
+        self.assertAlmostEqual(metrics["controller_period_error_pct"], 0.0, places=6)
+        self.assertAlmostEqual(metrics["controller_period_quality_pct"], 100.0, places=6)
         self.assertAlmostEqual(metrics["controller_updates_per_wall_second_est"], 160.0, places=6)
 
         self.assertAlmostEqual(metrics["mujoco_batches_per_wall_second_est"], 320.0, places=6)

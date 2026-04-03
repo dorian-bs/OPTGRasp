@@ -16,6 +16,7 @@ from robot_grasp.config.paths import ASSETS_DIR
 from robot_grasp.robotics.control.inference.actuator_limits import infer_lift_target_bounds
 from robot_grasp.ui.runtime.physics import PhysicsThread
 from robot_grasp.ui.runtime.shared import SharedState
+import robot_grasp.ui.runtime.shared.defaults as ui_defaults
 
 
 def discover_xmls() -> list[str]:
@@ -91,6 +92,11 @@ def profile_scale(
         state.mode = "run"
         state.optimization_running = True
         state.optimization_speed_scale = float(scale)
+        state.optimization_fidelity_profile = str(
+            ui_defaults.canonical_optimization_fidelity_profile(
+                getattr(state, "optimization_fidelity_profile", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FIDELITY_PROFILE", "faithful"))
+            )
+        )
         state.runtime_sample_drop_count = 0
         runtime_queue = getattr(state, "runtime_sample_queue", None)
         if runtime_queue is not None:
@@ -112,6 +118,8 @@ def profile_scale(
     controller_effective_rates_hz: list[float] = []
     controller_last_dts_s: list[float] = []
     controller_lag_ratios: list[float] = []
+    controller_period_error_pcts: list[float] = []
+    controller_period_quality_pcts: list[float] = []
     controller_updates_per_wall_second: list[float] = []
     mujoco_sim_dts_s: list[float] = []
     mujoco_control_steps: list[float] = []
@@ -158,6 +166,14 @@ def profile_scale(
                 pass
             try:
                 controller_lag_ratios.append(float(dbg.get("controller_update_lag_ratio", 0.0) or 0.0))
+            except (TypeError, ValueError):
+                pass
+            try:
+                controller_period_error_pcts.append(float(dbg.get("controller_period_error_pct", 0.0) or 0.0))
+            except (TypeError, ValueError):
+                pass
+            try:
+                controller_period_quality_pcts.append(float(dbg.get("controller_period_quality_pct", 0.0) or 0.0))
             except (TypeError, ValueError):
                 pass
             try:
@@ -242,6 +258,8 @@ def profile_scale(
         "avg_controller_effective_rate_hz": float(_safe_mean(controller_effective_rates_hz)),
         "avg_controller_last_dt_s": float(_safe_mean(controller_last_dts_s)),
         "avg_controller_update_lag_ratio": float(_safe_mean(controller_lag_ratios)),
+        "avg_controller_period_error_pct": float(_safe_mean(controller_period_error_pcts)),
+        "avg_controller_period_quality_pct": float(_safe_mean(controller_period_quality_pcts)),
         "avg_controller_updates_per_wall_second_est": float(_safe_mean(controller_updates_per_wall_second)),
         "avg_mujoco_sim_dt_s": float(_safe_mean(mujoco_sim_dts_s)),
         "avg_mujoco_control_steps_per_batch": float(_safe_mean(mujoco_control_steps)),
@@ -280,6 +298,12 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--sample-wall-s", type=float, default=3.5)
     parser.add_argument("--poll-s", type=float, default=0.05)
     parser.add_argument(
+        "--fidelity-profile",
+        type=str,
+        default=str(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FIDELITY_PROFILE", "faithful")),
+        help="Optimization runtime fidelity profile: faithful, balanced, throughput.",
+    )
+    parser.add_argument(
         "--output",
         type=str,
         default="data/plots/model_validation_reports/runtime_pipeline_profile_2026_04_03.json",
@@ -316,6 +340,9 @@ def main() -> int:
     state.target_force = 1.0
     state.position_target = 0.0
     state.lift_target = 0.0
+    state.optimization_fidelity_profile = str(
+        ui_defaults.canonical_optimization_fidelity_profile(str(args.fidelity_profile or ""))
+    )
     state.lift_target_min, state.lift_target_max = infer_lift_target_bounds(xml_rel)
 
     worker = PhysicsThread(state)
@@ -336,7 +363,8 @@ def main() -> int:
             f"[runtime-profile] scale={result['speed_scale']:.2f} "
             f"loop_hz={result['avg_loop_hz']:.2f} "
             f"sim/wall={result['avg_sim_seconds_per_wall_second']:.2f} "
-            f"eff={result['avg_speed_efficiency']:.3f}"
+            f"eff={result['avg_speed_efficiency']:.3f} "
+            f"ctrl_err={result['avg_controller_period_error_pct']:.2f}%"
         )
 
     payload = build_report(results)

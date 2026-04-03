@@ -49,14 +49,17 @@ class PhysicsThreadControlLifecycleMixin:
 
         self._reset_direct_open_loop_state()
         self._effective_force_output_limit_value = float(max(1e-6, abs(float(getattr(self.ctrl, "output_limit", ui_defaults.DEFAULT_OUT_LIMIT)))))
-        if hasattr(self, "_controller_period_s") and hasattr(self, "_controller_sim_accum_s"):
+        if hasattr(self, "_controller_period_s"):
             try:
                 controller_period = float(self._controller_period_s())
-                self._controller_sim_accum_s = 0.0
                 self._controller_last_dt_s = float(controller_period)
+                self._controller_last_effective_period_s = float(controller_period)
                 self._controller_update_stride_current = 1
+                if hasattr(self, "_reset_controller_step_scheduler"):
+                    self._reset_controller_step_scheduler()
             except (TypeError, ValueError):
-                self._controller_sim_accum_s = 0.0
+                if hasattr(self, "_reset_controller_step_scheduler"):
+                    self._reset_controller_step_scheduler()
 
     def sync_controller_params(self):
         """Push live UI parameters into controllers and return a control config.

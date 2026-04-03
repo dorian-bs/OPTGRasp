@@ -394,6 +394,166 @@ class PhysicsThreadSensorMixin:
         values = np.array([max(0.0, float(v)) for v in force_values], dtype=np.float64)
         return float(np.mean(values))
 
+    def _controller_filter_force_context(self, raw, peak, x_prev=0.0):
+        """Build a physically anchored force envelope for input filtering."""
+
+        with self.state.lock:
+            target_force = float(getattr(self.state, "target_force", ui_defaults.DEFAULT_TARGET_FORCE))
+            scenario_force = float(getattr(self.state, "scenario_max_force_n", ui_defaults.DEFAULT_SCENARIO_MAX_FORCE_N))
+
+        target_force = float(max(0.0, target_force))
+        scenario_force = float(max(0.0, scenario_force))
+        command_force = float(max(target_force, scenario_force))
+
+        anchor_force = float(max(0.25, x_prev, command_force))
+        observed_force = float(max(0.0, raw, peak))
+        observed_limited = float(min(observed_force, 3.0 * anchor_force))
+
+        force_ref = float(max(anchor_force, observed_limited))
+        force_cap = float(max(2.0, 1.8 * force_ref))
+        innovation_scale = float(max(0.03, 0.35 * force_ref))
+        zero_force_eps = float(max(1e-9, 1e-4 * force_ref))
+
+        return {
+            "force_ref": force_ref,
+            "force_cap": force_cap,
+            "innovation_scale": innovation_scale,
+            "zero_force_eps": zero_force_eps,
+        }
+
+    def _apply_abg_force_filter(self, raw, peak):
+        rate_hz = float(max(1e-3, float(getattr(self, "controller_rate_hz", 50.0))))
+        nominal_dt = float(1.0 / rate_hz)
+        dt_raw = float(getattr(self, "_controller_last_dt_s", nominal_dt))
+        dt = float(np.clip(dt_raw, 0.25 * nominal_dt, 4.0 * nominal_dt))
+        gain_dt = float(max(nominal_dt, dt))
+
+        alpha = float(np.clip(getattr(self, "_smart_force_alpha", 0.2), 0.0, 1.0))
+        beta = float(np.clip(getattr(self, "_smart_force_beta", 0.10), 0.0, 1.0))
+        gamma = float(np.clip(getattr(self, "_smart_force_gamma", 0.01), 0.0, 1.0))
+
+        initialized = bool(getattr(self, "_smart_force_filter_initialized", False))
+        if not initialized:
+            self._smart_force_filtered = float(raw)
+            self._smart_force_velocity = 0.0
+            self._smart_force_acceleration = 0.0
+            self._smart_force_filter_initialized = True
+            return float(raw)
+
+        x_prev = float(getattr(self, "_smart_force_filtered", raw))
+        v_prev = float(getattr(self, "_smart_force_velocity", 0.0))
+        a_prev = float(getattr(self, "_smart_force_acceleration", 0.0))
+
+        if not np.isfinite(x_prev):
+            x_prev = float(raw)
+        if not np.isfinite(v_prev):
+            v_prev = 0.0
+        if not np.isfinite(a_prev):
+            a_prev = 0.0
+
+        ctx = self._controller_filter_force_context(raw=raw, peak=peak, x_prev=x_prev)
+        force_ref = float(ctx["force_ref"])
+        force_cap = float(ctx["force_cap"])
+        innovation_scale = float(ctx["innovation_scale"])
+        zero_force_eps = float(ctx["zero_force_eps"])
+
+        vel_cap = float(force_cap / max(1e-6, nominal_dt))
+        acc_cap = float(vel_cap / max(1e-6, nominal_dt))
+
+        x_prev = float(np.clip(x_prev, 0.0, force_cap))
+        v_prev = float(np.clip(v_prev, -vel_cap, vel_cap))
+        a_prev = float(np.clip(a_prev, -acc_cap, acc_cap))
+
+        # Damp momentum near zero-contact phases to avoid rebound spikes.
+        if raw <= zero_force_eps:
+            if x_prev <= zero_force_eps:
+                self._smart_force_filtered = 0.0
+                self._smart_force_velocity = 0.0
+                self._smart_force_acceleration = 0.0
+                self._smart_force_filter_initialized = True
+                return 0.0
+            v_prev *= 0.35
+            a_prev *= 0.20
+
+        x_pred = x_prev + (v_prev * dt) + (0.5 * a_prev * dt * dt)
+        v_pred = v_prev + (a_prev * dt)
+        x_pred = float(np.clip(x_pred, 0.0, force_cap))
+        v_pred = float(np.clip(v_pred, -vel_cap, vel_cap))
+
+        residual = float(raw - x_pred)
+        residual_soft = float(innovation_scale * np.tanh(residual / max(1e-9, innovation_scale)))
+        innovation_ratio = float(abs(residual_soft) / max(1e-9, innovation_scale))
+        innovation_gate = float(1.0 / (1.0 + innovation_ratio))
+
+        beta_eff = float(beta * (0.30 + (0.70 * innovation_gate)))
+        gamma_eff = float(gamma * (0.15 + (0.85 * innovation_gate * innovation_gate)))
+
+        x_new = x_pred + (alpha * residual_soft)
+        v_new = v_pred + ((beta_eff / max(1e-9, gain_dt)) * residual_soft)
+        a_new = a_prev + ((2.0 * gamma_eff / max(1e-12, gain_dt * gain_dt)) * residual_soft)
+
+        # Bound per-step movement in filtered force so outliers cannot inject
+        # unrealistic force jumps into closed-loop control.
+        step_cap = float(max(0.02, (0.08 + 0.42 * alpha) * force_ref))
+        x_new = float(np.clip(x_new, x_prev - step_cap, x_prev + step_cap))
+
+        if not np.isfinite(x_new):
+            x_new = raw
+        if not np.isfinite(v_new):
+            v_new = 0.0
+        if not np.isfinite(a_new):
+            a_new = 0.0
+
+        self._smart_force_filtered = float(np.clip(x_new, 0.0, force_cap))
+        self._smart_force_velocity = float(np.clip(v_new, -vel_cap, vel_cap))
+        self._smart_force_acceleration = float(np.clip(a_new, -acc_cap, acc_cap))
+        self._smart_force_filter_initialized = True
+        return float(self._smart_force_filtered)
+
+    def _apply_robust_lpf_force_filter(self, raw, peak):
+        """Robust single-state filter with bounded innovation and slew."""
+
+        alpha = float(np.clip(getattr(self, "_smart_force_alpha", 0.2), 0.0, 1.0))
+        beta = float(np.clip(getattr(self, "_smart_force_beta", 0.10), 0.0, 1.0))
+        gamma = float(np.clip(getattr(self, "_smart_force_gamma", 0.01), 0.0, 1.0))
+
+        initialized = bool(getattr(self, "_smart_force_filter_initialized", False))
+        if not initialized:
+            self._smart_force_filtered = float(raw)
+            self._smart_force_velocity = 0.0
+            self._smart_force_acceleration = 0.0
+            self._smart_force_filter_initialized = True
+            return float(raw)
+
+        prev = float(getattr(self, "_smart_force_filtered", raw))
+        if not np.isfinite(prev):
+            prev = float(raw)
+
+        ctx = self._controller_filter_force_context(raw=raw, peak=peak, x_prev=prev)
+        force_ref = float(ctx["force_ref"])
+        force_cap = float(ctx["force_cap"])
+        innovation_scale = float(max(0.02, (0.10 + 0.90 * beta) * force_ref))
+        zero_force_eps = float(ctx["zero_force_eps"])
+
+        innovation = float(raw - prev)
+        robust_innovation = float(innovation_scale * np.tanh(innovation / max(1e-9, innovation_scale)))
+        candidate = float(prev + (alpha * robust_innovation))
+
+        # Gamma controls a hard per-step slew cap to keep optimization search
+        # stable even under adversarial/noisy candidates.
+        slew_cap = float(max(0.02, (0.04 + 0.96 * gamma) * force_ref))
+        candidate = float(np.clip(candidate, prev - slew_cap, prev + slew_cap))
+        candidate = float(np.clip(candidate, 0.0, force_cap))
+
+        if raw <= zero_force_eps and candidate <= zero_force_eps:
+            candidate = 0.0
+
+        self._smart_force_filtered = float(candidate)
+        self._smart_force_velocity = 0.0
+        self._smart_force_acceleration = 0.0
+        self._smart_force_filter_initialized = True
+        return float(self._smart_force_filtered)
+
     def _compute_force_observation(self, obs, include_diagnostics=True):
         tactile_adc = {}
         tactile_force = {}
@@ -502,91 +662,32 @@ class PhysicsThreadSensorMixin:
             self._smart_force_velocity = 0.0
             self._smart_force_acceleration = 0.0
             self._smart_force_filter_initialized = False
+            self._smart_force_filter_method_active = ""
             return float(raw)
 
-        method = str(getattr(self, "_smart_force_filter_method", "lpf") or "lpf").strip().lower()
+        method = str(
+            ui_defaults.canonical_input_filter_method(
+                getattr(self, "_smart_force_filter_method", "lpf")
+            )
+        )
+        active_method = str(getattr(self, "_smart_force_filter_method_active", "") or "")
+        if active_method != method:
+            self._smart_force_filter_initialized = False
+            self._smart_force_velocity = 0.0
+            self._smart_force_acceleration = 0.0
+            self._smart_force_filter_method_active = str(method)
+
         if method == "abg":
-            rate_hz = float(max(1e-3, float(getattr(self, "controller_rate_hz", 50.0))))
-            nominal_dt = float(1.0 / rate_hz)
-            dt_raw = float(getattr(self, "_controller_last_dt_s", nominal_dt))
-            dt = float(np.clip(dt_raw, 0.25 * nominal_dt, 4.0 * nominal_dt))
-            alpha = float(np.clip(getattr(self, "_smart_force_alpha", 0.2), 0.0, 1.0))
-            beta = float(np.clip(getattr(self, "_smart_force_beta", 0.10), 0.0, 1.0))
-            gamma = float(np.clip(getattr(self, "_smart_force_gamma", 0.01), 0.0, 1.0))
-
-            # Keep ABG states within physically plausible force scales. This avoids
-            # rare divergence where velocity/acceleration terms explode and feed back.
-            with self.state.lock:
-                target_force = float(getattr(self.state, "target_force", ui_defaults.DEFAULT_TARGET_FORCE))
-                scenario_force = float(getattr(self.state, "scenario_max_force_n", ui_defaults.DEFAULT_SCENARIO_MAX_FORCE_N))
-            force_scale = float(max(1.0, 2.0 * peak, 2.0 * raw, 4.0 * target_force, 2.0 * scenario_force))
-            force_cap = float(max(25.0, 10.0 * force_scale))
-            residual_cap = float(force_cap)
-            vel_cap = float(force_cap / max(1e-6, nominal_dt))
-            acc_cap = float(vel_cap / max(1e-6, nominal_dt))
-            zero_force_eps = float(max(1e-9, 1e-4 * force_scale))
-
-            initialized = bool(getattr(self, "_smart_force_filter_initialized", False))
-            if not initialized:
-                self._smart_force_filtered = float(raw)
-                self._smart_force_velocity = 0.0
-                self._smart_force_acceleration = 0.0
-                self._smart_force_filter_initialized = True
-                return float(raw)
-
-            x_prev = float(getattr(self, "_smart_force_filtered", raw))
-            v_prev = float(getattr(self, "_smart_force_velocity", 0.0))
-            a_prev = float(getattr(self, "_smart_force_acceleration", 0.0))
-
-            if not np.isfinite(x_prev):
-                x_prev = float(raw)
-            if not np.isfinite(v_prev):
-                v_prev = 0.0
-            if not np.isfinite(a_prev):
-                a_prev = 0.0
-
-            x_prev = float(np.clip(x_prev, 0.0, force_cap))
-            v_prev = float(np.clip(v_prev, -vel_cap, vel_cap))
-            a_prev = float(np.clip(a_prev, -acc_cap, acc_cap))
-
-            # When forces are effectively zero, drain estimator momentum quickly
-            # to avoid rebound-like exponential growth around contact release.
-            if raw <= zero_force_eps:
-                if x_prev <= zero_force_eps:
-                    self._smart_force_filtered = 0.0
-                    self._smart_force_velocity = 0.0
-                    self._smart_force_acceleration = 0.0
-                    self._smart_force_filter_initialized = True
-                    return 0.0
-                v_prev *= 0.5
-                a_prev *= 0.5
-
-            x_pred = x_prev + (v_prev * dt) + (0.5 * a_prev * dt * dt)
-            v_pred = v_prev + (a_prev * dt)
-            x_pred = float(np.clip(x_pred, 0.0, force_cap))
-            v_pred = float(np.clip(v_pred, -vel_cap, vel_cap))
-
-            residual = float(np.clip(raw - x_pred, -residual_cap, residual_cap))
-
-            x_new = x_pred + (alpha * residual)
-            v_new = v_pred + ((beta / dt) * residual)
-            a_new = a_prev + ((2.0 * gamma / max(1e-12, dt * dt)) * residual)
-
-            if not np.isfinite(x_new):
-                x_new = raw
-            if not np.isfinite(v_new):
-                v_new = 0.0
-            if not np.isfinite(a_new):
-                a_new = 0.0
-
-            self._smart_force_filtered = float(np.clip(x_new, 0.0, force_cap))
-            self._smart_force_velocity = float(np.clip(v_new, -vel_cap, vel_cap))
-            self._smart_force_acceleration = float(np.clip(a_new, -acc_cap, acc_cap))
-            self._smart_force_filter_initialized = True
-            return float(self._smart_force_filtered)
+            return float(self._apply_abg_force_filter(raw, peak))
+        if method == "robust_lpf":
+            return float(self._apply_robust_lpf_force_filter(raw, peak))
 
         alpha = float(np.clip(getattr(self, "_smart_force_alpha", 0.2), 0.0, 1.0))
-        self._smart_force_filtered = (alpha * raw) + ((1.0 - alpha) * float(self._smart_force_filtered))
+        initialized = bool(getattr(self, "_smart_force_filter_initialized", False))
+        prev = float(getattr(self, "_smart_force_filtered", raw)) if initialized else float(raw)
+        if not np.isfinite(prev):
+            prev = float(raw)
+        self._smart_force_filtered = float((alpha * raw) + ((1.0 - alpha) * prev))
         self._smart_force_velocity = 0.0
         self._smart_force_acceleration = 0.0
         self._smart_force_filter_initialized = True
