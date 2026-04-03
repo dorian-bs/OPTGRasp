@@ -96,6 +96,7 @@ class PhysicsThread(
                 getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FIDELITY_PROFILE", "faithful")
             )
         )
+        self._optimization_control_cfg_cache = None
         
         self.env = None
         self.renderer = None
@@ -568,6 +569,19 @@ class PhysicsThread(
         scale = float(max(1e-6, float(speed_scale)))
         now_wall = float(time.perf_counter())
         now_sim = float(self.sys_time)
+
+        # If measured throughput is already below requested speed, skip pacing
+        # and re-anchor to prevent stale early-window overshoot from throttling.
+        runtime_perf = dict(getattr(self, "_runtime_perf_snapshot", {}) or {})
+        try:
+            measured_sim_rate = float(runtime_perf.get("sim_seconds_per_wall_second", 0.0) or 0.0)
+        except (TypeError, ValueError):
+            measured_sim_rate = 0.0
+        if measured_sim_rate > 0.0 and measured_sim_rate < (0.98 * scale):
+            self._optimization_pace_anchor_wall_s = now_wall
+            self._optimization_pace_anchor_sim_s = now_sim
+            self._optimization_pace_scale = scale
+            return 0.0
 
         anchor_wall = self._optimization_pace_anchor_wall_s
         anchor_sim = self._optimization_pace_anchor_sim_s

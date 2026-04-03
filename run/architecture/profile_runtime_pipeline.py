@@ -289,6 +289,18 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Profile runtime loop performance across speed scales.")
     parser.add_argument("--xml", type=str, default="", help="XML relative path under data/assets.")
     parser.add_argument(
+        "--controller-type",
+        type=str,
+        default="",
+        help="Optional controller type override (PID or MPC).",
+    )
+    parser.add_argument(
+        "--controller-rate-hz",
+        type=float,
+        default=0.0,
+        help="Optional controller sampling-rate override in Hz.",
+    )
+    parser.add_argument(
         "--scales",
         type=str,
         default="1,2,4,8,12,15",
@@ -343,6 +355,24 @@ def main() -> int:
     state.optimization_fidelity_profile = str(
         ui_defaults.canonical_optimization_fidelity_profile(str(args.fidelity_profile or ""))
     )
+    ctrl_type_override = str(args.controller_type or "").strip().upper()
+    if ctrl_type_override in {"PID", "MPC"}:
+        state.controller_type = ctrl_type_override
+
+    ctrl_rate_override = float(args.controller_rate_hz or 0.0)
+    if ctrl_rate_override > 0.0:
+        clipped_rate = float(
+            max(
+                ui_defaults.CONTROLLER_SAMPLING_RATE_MIN_HZ,
+                min(ui_defaults.CONTROLLER_SAMPLING_RATE_MAX_HZ, ctrl_rate_override),
+            )
+        )
+        state.controller_sampling_rate_hz = float(clipped_rate)
+        if str(state.controller_type).upper() == "MPC":
+            state.mpc_controller_sampling_rate_hz = float(clipped_rate)
+        else:
+            state.pid_controller_sampling_rate_hz = float(clipped_rate)
+
     state.lift_target_min, state.lift_target_max = infer_lift_target_bounds(xml_rel)
 
     worker = PhysicsThread(state)

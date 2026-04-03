@@ -72,11 +72,19 @@ Purpose:
 
 ```bash
 python run/architecture/profile_runtime_pipeline.py \
+  --controller-type MPC \
+  --controller-rate-hz 50 \
+  --fidelity-profile faithful \
   --scales 1,2,4,8,12,15 \
   --warmup-wall-s 0.8 \
   --sample-wall-s 2.2 \
   --poll-s 0.05
 ```
+
+Recommended for refactor comparisons:
+
+- pin `--controller-type` and `--controller-rate-hz` so pre/post runs stay apples-to-apples
+- keep the same XML and speed-scale list across artifacts
 
 Default output:
 
@@ -180,9 +188,37 @@ Recommended comparison flow for refactors:
 3. write a post artifact, for example `runtime_pipeline_profile_post_refactor_YYYY_MM_DD.json`
 4. compare throughput (`avg_sim_seconds_per_wall_second`) and stage costs (`stage_avg_ms`)
 
+## Runtime UI Coupling Profiling
+
+Entrypoint: `run/architecture/profile_runtime_ui_coupling.py`
+
+Purpose:
+
+- isolate render and UI dataflow impact on optimization throughput
+- compare no-render, render-only, queue-drain, and queue materialization variants
+
+Example:
+
+```bash
+python run/architecture/profile_runtime_ui_coupling.py \
+  --controller-type MPC \
+  --controller-rate-hz 50 \
+  --fidelity-profile faithful \
+  --scale 15 \
+  --ui-update-hz 60
+```
+
+Key outputs per variant:
+
+- `avg_sim_seconds_per_wall_second`
+- queue backlog and drop count
+- UI workload cost (`ui_avg_work_ms`, `ui_max_work_ms`)
+- stage-share map from runtime perf windows
+
 For interpretation and recommendations, see:
 
 - `docs/reference/30_reviews/quality/runtime-execution-performance-review-2026-04-03.md`
+- `docs/reference/30_reviews/quality/runtime-execution-performance-deep-dive-2026-04-03.md`
 
 ### What is optimized
 

@@ -71,13 +71,15 @@ class PhysicsThreadSensorMixin:
                 out[key] = {"enabled": bool(master_enabled and enabled), "scale": scale}
         return out
 
-    def _apply_sensor_measurement_noise(self, channel, scalar_value):
-        components = self._sensor_noise_component_config()
+    def _apply_sensor_measurement_noise(self, channel, scalar_value, components=None, timing=None):
+        if components is None:
+            components = self._sensor_noise_component_config()
         value = float(scalar_value)
         if (not isinstance(components, dict)) or (not any(bool(v.get("enabled", False)) for v in components.values())):
             return value
 
-        timing = self._sensor_noise_timing()
+        if timing is None:
+            timing = self._sensor_noise_timing()
         dt_ratio = float(timing["dt_ratio"])
         sqrt_dt_ratio = float(timing["sqrt_dt_ratio"])
 
@@ -560,15 +562,25 @@ class PhysicsThreadSensorMixin:
         tactile_ideal_force = {}
         signal_summaries = {}
         contact_xy_by_channel = {}
+        noise_components = self._sensor_noise_component_config()
+        noise_timing = self._sensor_noise_timing()
         raw_signal_map = obs.get("__sensor_signals__", {}) if (include_diagnostics and isinstance(obs, dict)) else {}
         raw_contact_ctx = obs.get("__contact_context__", {}) if (include_diagnostics and isinstance(obs, dict)) else {}
         complex_channel_count = 0
 
-        for channel in self._active_tactile_channels(obs):
+        active_channels = self._active_tactile_channels(obs)
+        for channel in active_channels:
             scalar = obs_scalar(obs, channel)
             if scalar is None:
                 continue
-            noisy_scalar = float(self._apply_sensor_measurement_noise(channel, scalar))
+            noisy_scalar = float(
+                self._apply_sensor_measurement_noise(
+                    channel,
+                    scalar,
+                    components=noise_components,
+                    timing=noise_timing,
+                )
+            )
             tactile_adc[channel] = noisy_scalar
             ideal_force = self._ideal_tactile_force(channel, obs=obs)
             inferred_force = self._tactile_force_from_adc(channel, noisy_scalar)

@@ -122,11 +122,15 @@ class PhysicsThreadLoopMixin:
     def _scenario_runtime_tuning(self, scenario_id):
         sid = str(scenario_id or ui_defaults.DEFAULT_SCENARIO_ID)
         with self.state.lock:
-            tuning_map = dict(getattr(self.state, "scenario_runtime_tuning", {}) or {})
+            tuning_map = getattr(self.state, "scenario_runtime_tuning", {}) or {}
+            if isinstance(tuning_map, dict):
+                item = tuning_map.get(sid, {})
+            else:
+                item = {}
             active_end = float(getattr(self.state, "scenario_end_time_s", getattr(ui_defaults, "DEFAULT_SCENARIO_END_TIME_S", 8.0)))
             active_max_force = float(getattr(self.state, "scenario_max_force_n", getattr(ui_defaults, "DEFAULT_SCENARIO_MAX_FORCE_N", 1.0)))
-
-        item = dict(tuning_map.get(sid, {}) or {})
+        if not isinstance(item, dict):
+            item = {}
         max_force = float(item.get("max_force_n", active_max_force))
         max_force = float(np.clip(
             max_force,

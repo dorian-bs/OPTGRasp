@@ -10,6 +10,9 @@ import robot_grasp.ui.runtime.shared.defaults as ui_defaults
 
 
 class PhysicsThreadControlLifecycleMixin:
+    def _invalidate_optimization_control_cfg_cache(self):
+        self._optimization_control_cfg_cache = None
+
     def init_controllers(self):
         """Instantiate the active controller from current UI configuration."""
         ctrl_lock = getattr(self, "_controller_lock", None)
@@ -31,6 +34,27 @@ class PhysicsThreadControlLifecycleMixin:
                 ui_defaults.CONTROLLER_SAMPLING_RATE_MIN_HZ,
                 ui_defaults.CONTROLLER_SAMPLING_RATE_MAX_HZ,
             ))
+            input_filter_enabled = bool(getattr(self.state, "controller_input_filter_enabled", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ENABLED))
+            input_filter_method = str(
+                ui_defaults.canonical_input_filter_method(
+                    getattr(self.state, "controller_input_filter_method", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_METHOD)
+                )
+            )
+            input_filter_alpha = float(np.clip(
+                float(getattr(self.state, "controller_input_filter_alpha", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ALPHA)),
+                ui_defaults.CONTROLLER_INPUT_FILTER_ALPHA_MIN,
+                ui_defaults.CONTROLLER_INPUT_FILTER_ALPHA_MAX,
+            ))
+            input_filter_beta = float(np.clip(
+                float(getattr(self.state, "controller_input_filter_beta", getattr(ui_defaults, "DEFAULT_CONTROLLER_INPUT_FILTER_BETA", 0.10))),
+                getattr(ui_defaults, "CONTROLLER_INPUT_FILTER_BETA_MIN", 0.0),
+                getattr(ui_defaults, "CONTROLLER_INPUT_FILTER_BETA_MAX", 1.0),
+            ))
+            input_filter_gamma = float(np.clip(
+                float(getattr(self.state, "controller_input_filter_gamma", getattr(ui_defaults, "DEFAULT_CONTROLLER_INPUT_FILTER_GAMMA", 0.01))),
+                getattr(ui_defaults, "CONTROLLER_INPUT_FILTER_GAMMA_MIN", 0.0),
+                getattr(ui_defaults, "CONTROLLER_INPUT_FILTER_GAMMA_MAX", 1.0),
+            ))
             self.state.controller_sampling_rate_hz = sampling_rate_hz
 
         with lock_ctx:
@@ -49,6 +73,12 @@ class PhysicsThreadControlLifecycleMixin:
 
         self._reset_direct_open_loop_state()
         self._effective_force_output_limit_value = float(max(1e-6, abs(float(getattr(self.ctrl, "output_limit", ui_defaults.DEFAULT_OUT_LIMIT)))))
+        self._smart_force_filter_enabled = bool(input_filter_enabled)
+        self._smart_force_filter_method = str(input_filter_method)
+        self._smart_force_alpha = float(input_filter_alpha)
+        self._smart_force_beta = float(input_filter_beta)
+        self._smart_force_gamma = float(input_filter_gamma)
+        self._invalidate_optimization_control_cfg_cache()
         if hasattr(self, "_controller_period_s"):
             try:
                 controller_period = float(self._controller_period_s())
@@ -70,6 +100,7 @@ class PhysicsThreadControlLifecycleMixin:
         ctrl_lock = getattr(self, "_controller_lock", None)
         lock_ctx = ctrl_lock if ctrl_lock is not None else nullcontext()
         with self.state.lock:
+            optimization_running = bool(getattr(self.state, "optimization_running", False))
             ctrl_type = self.state.controller_type
             control_mode = getattr(self.state, "control_mode", ui_defaults.DEFAULT_CONTROL_MODE)
             force_command_mode = str(getattr(self.state, "force_command_mode", ui_defaults.DEFAULT_FORCE_COMMAND_MODE) or ui_defaults.DEFAULT_FORCE_COMMAND_MODE)
@@ -83,6 +114,24 @@ class PhysicsThreadControlLifecycleMixin:
             dist_w = float(getattr(self.state, "topology_dist_weight", ui_defaults.DEFAULT_TOPOLOGY_DIST_WEIGHT))
             bal_gain = float(getattr(self.state, "topology_balance_gain", ui_defaults.DEFAULT_TOPOLOGY_BALANCE_GAIN))
             cross_gain = float(getattr(self.state, "topology_cross_coupling", ui_defaults.DEFAULT_TOPOLOGY_CROSS_COUPLING))
+
+            cached_cfg = dict(getattr(self, "_optimization_control_cfg_cache", {}) or {})
+            if optimization_running and cached_cfg and str(cached_cfg.get("control_type", "")) == str(ctrl_type):
+                cached_cfg["target_force"] = float(target)
+                cached_cfg["control_mode"] = control_mode
+                cached_cfg["force_command_mode"] = force_command_mode
+                cached_cfg["position_target"] = pos_target
+                cached_cfg["lift_target"] = lift_target
+                cached_cfg["xml_control_values"] = xml_control_values
+                cached_cfg["prox_weight"] = float(prox_w)
+                cached_cfg["dist_weight"] = float(dist_w)
+                cached_cfg["balance_gain"] = float(bal_gain)
+                cached_cfg["cross_gain"] = float(cross_gain)
+                cached_cfg["controller_sampling_rate_hz"] = float(
+                    cached_cfg.get("controller_sampling_rate_hz", getattr(self, "controller_rate_hz", ui_defaults.DEFAULT_CONTROLLER_SAMPLING_RATE_HZ))
+                )
+                return cached_cfg
+
             input_filter_enabled = bool(getattr(self.state, "controller_input_filter_enabled", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ENABLED))
             input_filter_method = str(
                 ui_defaults.canonical_input_filter_method(
@@ -126,14 +175,14 @@ class PhysicsThreadControlLifecycleMixin:
             self.controller_rate_hz = float(sampling_rate_hz)
             if hasattr(self, "_refresh_control_batch_steps"):
                 self._refresh_control_batch_steps()
+            self._smart_force_filter_enabled = bool(input_filter_enabled)
+            self._smart_force_filter_method = str(input_filter_method)
+            self._smart_force_alpha = float(input_filter_alpha)
+            self._smart_force_beta = float(input_filter_beta)
+            self._smart_force_gamma = float(input_filter_gamma)
             if self.ctrl is not None:
                 self.ctrl.output_limit = out_limit
                 self.ctrl.max_velocity = max_vel
-                self._smart_force_filter_enabled = bool(input_filter_enabled)
-                self._smart_force_filter_method = str(input_filter_method)
-                self._smart_force_alpha = float(input_filter_alpha)
-                self._smart_force_beta = float(input_filter_beta)
-                self._smart_force_gamma = float(input_filter_gamma)
                 if ctrl_type == "PID":
                     self.ctrl.kp = pid_kp
                     self.ctrl.ki = pid_ki
@@ -145,7 +194,7 @@ class PhysicsThreadControlLifecycleMixin:
                     self.ctrl.L_d = mpc_ld
                     self.ctrl.nominal_observer_lf = float(mpc_lf)
                     self.ctrl.nominal_observer_ld = float(mpc_ld)
-            return {
+            control_cfg = {
                 "target_force": target,
                 "control_type": ctrl_type,
                 "control_mode": control_mode,
@@ -159,6 +208,8 @@ class PhysicsThreadControlLifecycleMixin:
                 "cross_gain": cross_gain,
                 "controller_sampling_rate_hz": sampling_rate_hz,
             }
+            self._optimization_control_cfg_cache = dict(control_cfg)
+            return control_cfg
 
     def _apply_pending_reset(self, mode, reset_flag):
         if not reset_flag:

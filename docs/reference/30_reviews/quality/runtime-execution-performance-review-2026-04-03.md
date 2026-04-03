@@ -1,5 +1,9 @@
 # Runtime Execution Performance Review (2026-04-03)
 
+Follow-up deep-dive (extended diagnostics + UI coupling analysis):
+
+- `docs/reference/30_reviews/quality/runtime-execution-performance-deep-dive-2026-04-03.md`
+
 ## Scope
 
 Objective: maximize optimization speed-scaling throughput with explicit focus on
