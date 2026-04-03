@@ -27,6 +27,41 @@ class TestOptimizationRuntimeSpeedScale(unittest.TestCase):
         self.assertLess(fast, 0.001)
         self.assertGreaterEqual(fast, 0.0002)
 
+    def test_render_gate_skips_capture_in_headless_mode(self):
+        state = SharedState()
+        worker = PhysicsThread(state)
+        with state.lock:
+            state.headless_no_render = True
+            state.optimization_running = True
+        self.assertFalse(worker._should_capture_frame())
+
+    def test_render_gate_respects_optimization_max_fps(self):
+        state = SharedState()
+        worker = PhysicsThread(state)
+        with state.lock:
+            state.headless_no_render = False
+            state.optimization_running = True
+            state.optimization_render_decouple = True
+            state.optimization_render_max_fps = 5.0
+
+        worker._optimization_last_render_wall_s = time.perf_counter()
+        self.assertFalse(worker._should_capture_frame())
+
+        worker._optimization_last_render_wall_s = time.perf_counter() - 0.25
+        self.assertTrue(worker._should_capture_frame())
+
+    def test_render_gate_allows_full_cadence_when_decouple_disabled(self):
+        state = SharedState()
+        worker = PhysicsThread(state)
+        with state.lock:
+            state.headless_no_render = False
+            state.optimization_running = True
+            state.optimization_render_decouple = False
+            state.optimization_render_max_fps = 1.0
+
+        worker._optimization_last_render_wall_s = time.perf_counter()
+        self.assertTrue(worker._should_capture_frame())
+
     def test_refresh_control_batch_steps_tracks_controller_period(self):
         state = SharedState()
         worker = PhysicsThread(state)

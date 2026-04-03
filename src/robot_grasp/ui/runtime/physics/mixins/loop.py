@@ -416,6 +416,20 @@ class PhysicsThreadLoopMixin:
             optimization_speed_scale = float(
                 getattr(self.state, "optimization_speed_scale", ui_defaults.DEFAULT_OPTIMIZATION_RUNTIME_SPEED_SCALE)
             )
+            optimization_render_decouple = bool(
+                getattr(
+                    self.state,
+                    "optimization_render_decouple",
+                    getattr(ui_defaults, "DEFAULT_OPTIMIZATION_RENDER_DECOUPLE", True),
+                )
+            )
+            optimization_render_max_fps = float(
+                getattr(
+                    self.state,
+                    "optimization_render_max_fps",
+                    getattr(ui_defaults, "DEFAULT_OPTIMIZATION_RENDER_MAX_FPS", 20.0),
+                )
+            )
             optimization_publish_stride = int(max(1, int(getattr(self, "_optimization_publish_stride_current", 1))))
             sensor_sign_mode = str(
                 getattr(self.state, "sensor_sign_mode", ui_defaults.DEFAULT_SENSOR_SIGN_MODE_FALLBACK)
@@ -657,6 +671,8 @@ class PhysicsThreadLoopMixin:
             "mpc_ld_active": mpc_ld_active,
             "optimization_running": bool(optimization_running),
             "optimization_speed_scale": float(optimization_speed_scale),
+            "optimization_render_decouple": bool(optimization_render_decouple),
+            "optimization_render_max_fps": float(optimization_render_max_fps),
             "optimization_publish_stride": int(optimization_publish_stride),
             "optimization_effective_sim_rate": float(effective_sim_rate),
             "optimization_speed_efficiency": float(

@@ -220,6 +220,58 @@ For interpretation and recommendations, see:
 - `docs/reference/30_reviews/quality/runtime-execution-performance-review-2026-04-03.md`
 - `docs/reference/30_reviews/quality/runtime-execution-performance-deep-dive-2026-04-03.md`
 
+## MPC Rate/Horizon/Speed Interaction Profiling (Phase 2)
+
+Entrypoint: `run/architecture/profile_mpc_rate_horizon_speed.py`
+
+Purpose:
+
+- sweep MPC sampling frequency, horizon length, and speed scale together
+- quantify where speed-up begins to collapse for heavier MPC settings
+- produce machine-readable interaction summaries for tuning decisions
+
+Example:
+
+```bash
+python run/architecture/profile_mpc_rate_horizon_speed.py \
+  --controller-rates-hz 25,50,75,100 \
+  --mpc-horizons 6,12,24,40 \
+  --scales 4,8,12,15,20 \
+  --fidelity-profile faithful \
+  --headless-no-render \
+  --warmup-wall-s 0.8 \
+  --sample-wall-s 2.2 \
+  --poll-s 0.05
+```
+
+Output:
+
+- one JSON artifact in `data/plots/model_validation_reports/`
+- includes raw per-combination metrics and summarized interaction statistics
+
+Important output fields:
+
+- `results[]`: one entry per `(rate_hz, horizon, speed_scale)`
+- `interaction_summary.by_speed_scale`: per-scale aggregate and best tuple
+- `interaction_summary.by_speed_scale.<scale>.best_controller_rate_hz`
+- `interaction_summary.by_speed_scale.<scale>.best_mpc_horizon`
+- `interaction_summary.by_speed_scale.<scale>.best_sim_seconds_per_wall_second`
+- `interaction_summary.by_speed_scale.<scale>.corr_horizon_rate_vs_controller_advance_ms`
+- `interaction_summary.global_corr_horizon_rate_vs_controller_advance_ms`
+
+Tuning guidance from phase-2 findings:
+
+- if targeting high speed scales (`>= 12`), start with lower rates and shorter horizons
+- increase horizon first only if control quality requires it, then re-check throughput loss
+- avoid simultaneous high rate + high horizon at high scales unless throughput loss is acceptable
+
+Related phase-2 render update:
+
+- optimization render cadence can be decoupled from physics cadence via
+  `optimization_render_decouple` and `optimization_render_max_fps`
+- this reduces UI/render coupling cost during optimization, but does not remove
+  controller compute limits captured by the interaction sweep
+
 ### What is optimized
 
 Current optimization surfaces can include:

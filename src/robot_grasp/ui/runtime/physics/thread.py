@@ -142,6 +142,7 @@ class PhysicsThread(
         self._last_xml_rel_path = None
         self._paused_last_render_ts = 0.0
         self._paused_last_camera_sig = None
+        self._optimization_last_render_wall_s = 0.0
         self.actuator_name_to_idx = {}
         self.actuator_ctrl_bounds = {}
         self.scenario_stop_tail_s = 1.0
@@ -432,6 +433,48 @@ class PhysicsThread(
 
         scale = float(max(1e-6, float(speed_scale)))
         return float(max(2e-4, 0.005 / scale))
+
+    def _should_capture_frame(self):
+        """Gate render cadence during optimization so simulation can run faster."""
+
+        with self.state.lock:
+            headless_no_render = bool(getattr(self.state, "headless_no_render", False))
+            optimization_running = bool(getattr(self.state, "optimization_running", False))
+            render_decouple = bool(
+                getattr(
+                    self.state,
+                    "optimization_render_decouple",
+                    getattr(ui_defaults, "DEFAULT_OPTIMIZATION_RENDER_DECOUPLE", True),
+                )
+            )
+            render_max_fps = float(
+                getattr(
+                    self.state,
+                    "optimization_render_max_fps",
+                    getattr(ui_defaults, "DEFAULT_OPTIMIZATION_RENDER_MAX_FPS", 20.0),
+                )
+            )
+
+        if headless_no_render:
+            return False
+        if (not optimization_running) or (not render_decouple):
+            self._optimization_last_render_wall_s = float(time.perf_counter())
+            return True
+
+        max_fps = float(
+            np.clip(
+                render_max_fps,
+                float(getattr(ui_defaults, "OPTIMIZATION_RENDER_MAX_FPS_MIN", 1.0)),
+                float(getattr(ui_defaults, "OPTIMIZATION_RENDER_MAX_FPS_MAX", 120.0)),
+            )
+        )
+        now = float(time.perf_counter())
+        min_render_period_s = float(1.0 / max(1e-9, max_fps))
+        if (now - float(self._optimization_last_render_wall_s)) < min_render_period_s:
+            return False
+
+        self._optimization_last_render_wall_s = now
+        return True
 
     @staticmethod
     def _optimization_publish_stride(speed_scale):
@@ -889,9 +932,10 @@ class PhysicsThread(
                     )
                     stage_times["telemetry_publish"] = stage_times.get("telemetry_publish", 0.0) + (time.perf_counter() - t_stage)
                 
-            t_stage = time.perf_counter()
-            self.capture_frame()
-            stage_times["render"] = stage_times.get("render", 0.0) + (time.perf_counter() - t_stage)
+            if self._should_capture_frame():
+                t_stage = time.perf_counter()
+                self.capture_frame()
+                stage_times["render"] = stage_times.get("render", 0.0) + (time.perf_counter() - t_stage)
 
             t_stage = time.perf_counter()
             if self._maybe_pause_after_scenario(target=target, smart_force=smart_force, peak_force=peak_force):

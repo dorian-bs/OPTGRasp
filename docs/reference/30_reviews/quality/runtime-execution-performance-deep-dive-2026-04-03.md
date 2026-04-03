@@ -270,10 +270,123 @@ Status:
 2. In non-headless optimization, render cost is the largest UI-coupled penalty for faithful profile.
 3. Speed scales beyond about 15 remain efficiency-dropping in this hardware/profile setup.
 
+## Phase 2 Execution Update (2026-04-04)
+
+This update implements and validates the next rework step, then quantifies
+MPC sampling-rate/horizon interaction under speed-up.
+
+### A) Runtime change implemented in Phase 2
+
+Implemented:
+
+- decoupled render cadence from simulation cadence in optimization mode
+- added explicit optimization render policy fields:
+  - `optimization_render_decouple`
+  - `optimization_render_max_fps`
+- rendering is now gated by wall-time cadence when optimization is active,
+  while physics/control/observation stepping continues at full runtime cadence
+
+Files:
+
+- src/robot_grasp/ui/runtime/shared/defaults.py
+- src/robot_grasp/ui/runtime/shared/state.py
+- src/robot_grasp/ui/runtime/physics/thread.py
+- src/robot_grasp/ui/runtime/physics/mixins/loop.py
+
+Validation:
+
+- `src/tests/test_optimization_runtime_speed_scale.py` updated with render-gate tests
+- targeted runtime/controller tests: 20 passed
+
+### B) UI-coupling impact after render decoupling
+
+Faithful profile, scale 15, MPC @ 50 Hz:
+
+- headless no render: 12.575 -> 13.691 sim/wall (+8.9%)
+- render, no UI consumer: 10.708 -> 12.714 sim/wall (+18.7%)
+- render, drain only: 10.635 -> 12.834 sim/wall (+20.7%)
+- render, drain + materialize: 10.713 -> 12.802 sim/wall (+19.5%)
+
+Render penalty relative to headless:
+
+- before: 14.85%
+- after: 7.14%
+
+Interpretation:
+
+- render coupling is still a cost center, but phase-2 cadence gating roughly halves
+  the throughput penalty in faithful optimization runs.
+
+### C) MPC sampling-rate x horizon x speed-scale investigation
+
+New sweep artifact (faithful profile, headless):
+
+- rates: 25, 50, 75, 100 Hz
+- horizons: 6, 12, 24, 40
+- speed scales: 4, 8, 12, 15, 20
+
+Key slices:
+
+- scale 15, horizon 12:
+  - 25 Hz: 15.12 sim/wall
+  - 50 Hz: 10.16 sim/wall
+  - 75 Hz: 7.00 sim/wall
+  - 100 Hz: 5.25 sim/wall
+
+- scale 15, rate 50 Hz:
+  - N=6: 12.94 sim/wall
+  - N=12: 10.16 sim/wall
+  - N=24: 6.47 sim/wall
+  - N=40: 4.10 sim/wall
+
+Best/worst observed at each scale in this grid:
+
+- scale 4: best 4.12 (25 Hz, N=6), worst 1.25 (100 Hz, N=40)
+- scale 8: best 8.13 (25 Hz, N=6), worst 2.00 (100 Hz, N=40)
+- scale 12: best 12.10 (25 Hz, N=12), worst 2.23 (100 Hz, N=40)
+- scale 15: best 15.15 (25 Hz, N=6), worst 2.26 (100 Hz, N=40)
+- scale 20: best 15.14 (25 Hz, N=6), worst 2.28 (100 Hz, N=40)
+
+Relationship strength:
+
+- corr(horizon, sim/wall) by rate:
+  - 25 Hz: -0.504
+  - 50 Hz: -0.751
+  - 75 Hz: -0.853
+  - 100 Hz: -0.905
+
+- corr(rate, sim/wall) by horizon:
+  - N=6: -0.550
+  - N=12: -0.664
+  - N=24: -0.780
+  - N=40: -0.828
+
+Interpretation:
+
+- horizon and controller-rate penalties are multiplicative in practice.
+- high speed-ups are only sustainable with modest horizon and modest controller rate.
+- beyond scale ~15, best-case throughput saturates while heavier MPC settings
+  collapse efficiency.
+
+### D) New artifacts and tooling
+
+Artifacts:
+
+- data/plots/model_validation_reports/runtime_mpc_rate_horizon_speed_profile_2026_04_04_headless_faithful.json
+- data/plots/model_validation_reports/runtime_ui_coupling_profile_2026_04_04_scale15_mpc50_faithful_phase2.json
+
+New profiler:
+
+- run/architecture/profile_mpc_rate_horizon_speed.py
+
 ## Recommended Next Rework (for complex step/dataflow redesign)
 
+Progress note:
+
+- item 2 below is now implemented in phase 2 (render cadence decoupling)
+
 1. Split control sync into explicit static/dynamic channels with versioned state snapshots (single lock acquisition per batch).
-2. Decouple render cadence from simulation cadence with explicit max render FPS policy in optimization mode.
+2. Decouple render cadence from simulation cadence with explicit max render FPS policy in optimization mode. (completed 2026-04-04)
 3. Promote observation and force-model assembly to a staged pipeline with optional downsampled diagnostics branch.
 4. Introduce a lock-minimized runtime data bus (immutable sample structs + ring buffer with sequence IDs).
 5. Add optional parallel candidate-evaluation workers with per-worker fidelity profiles and scalar-only telemetry.
