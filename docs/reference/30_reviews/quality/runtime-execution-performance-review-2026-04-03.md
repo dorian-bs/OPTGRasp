@@ -2,176 +2,182 @@
 
 ## Scope
 
-Objective: maximize practical optimization speed scaling and prepare the runtime for future parallel batch evaluation (single UI visualization, multiple background evaluators).
+Objective: maximize optimization speed-scaling throughput with explicit focus on
+MuJoCo stepping and controller compute, while preserving robust runtime behavior
+and preparing for process-parallel candidate evaluation later.
 
-Reviewed areas:
+Primary review targets:
 
-- physics step loop (`PhysicsThread`)
-- optimization candidate evaluation loop
-- physics -> UI telemetry data flow
-- plot/update interaction with shared state locking
+- physics stepping path inside `PhysicsThread`
+- controller update path (`PID`/`MPC`) and compute cadence
+- stage-level execution limits at high optimization speed scales
 
-## Implemented Refactor
+## Profiling Artifacts
 
-### 1. Decoupled telemetry publish path
-
-Physics no longer appends every plot deque directly under shared lock on each publish tick.
-
-New flow:
-
-- physics thread publishes compact samples into `SharedState.runtime_sample_queue`
-- UI thread drains queue and materializes plot buffers in one place
-- queue is bounded and tracked (`runtime_sample_drop_count`)
-
-Benefits:
-
-- lower lock contention between physics and UI threads
-- cleaner separation between simulation and visualization transport
-- explicit bridge that can later be replaced by inter-process transport for parallel workers
-
-### 2. Runtime instrumentation in physics loop
-
-Added rolling stage-level performance instrumentation in the physics thread, exposed in debug payload as `runtime_perf`.
-
-Tracked stages include:
-
-- `observe`
-- `controller_advance`
-- `env_step`
-- `telemetry_publish`
-- `render`
-- `sleep`
-- scenario/control housekeeping stages
-
-Reported metrics:
-
-- loop rate
-- average loop ms
-- simulated-seconds per wall-second
-- per-stage average ms
-- per-stage share %
-
-### 3. Headless optimization telemetry gating
-
-When optimization is running in headless mode, queue sample payload construction is skipped because UI does not consume plot samples.
-
-Result:
-
-- no queue backlog growth in headless profiling runs
-- reduced non-essential telemetry overhead during pure optimization evaluation
-
-### 4. Buffer reset and initialization cleanup
-
-- runtime queue is cleared on reset paths
-- channel buffers are no longer zero-prefilled on env rebuild (empty bounded deques)
-
-## Measurement Method
-
-Profiler script:
+Profiler entrypoint:
 
 - `run/architecture/profile_runtime_pipeline.py`
 
-Output artifact:
+Baseline artifact (before refactor):
 
-- `data/plots/model_validation_reports/runtime_pipeline_profile_2026_04_03.json`
+- `data/plots/model_validation_reports/runtime_pipeline_profile_pre_refactor_2026_04_03.json`
 
-Execution profile:
+Post-refactor artifact (control + stepping focused):
 
-- XML: `pincer/two_finger/pincer_hanging.xml`
-- headless runtime
-- speed scales: `1,2,4,8,12,15`
-- warmup: 0.8s
-- sample window: 2.2s
+- `data/plots/model_validation_reports/runtime_pipeline_profile_post_refactor_control_step_2026_04_03.json`
 
-## Key Results
+Runtime profile command used:
 
-| Speed Scale | Avg Loop Hz | Sim s / Wall s | Speed Efficiency |
+```bash
+python run/architecture/profile_runtime_pipeline.py \
+  --xml pincer/two_finger/pincer_hanging.xml \
+  --scales 1,2,4,8,12,15 \
+  --warmup-wall-s 0.8 \
+  --sample-wall-s 2.2 \
+  --poll-s 0.05
+```
+
+## Implemented Refactor
+
+### 1) MuJoCo stepping fast path
+
+Changes:
+
+- Added `PinchTaskEnv.step_physics(action=None, nstep=1)`.
+- Updated `PhysicsThread._step_env_action(...)` to prefer `step_physics(..., nstep=control_steps)`.
+- Kept fallback to legacy `env.step(...)` for compatibility in non-updated environments.
+
+Why this matters:
+
+- Before refactor, each internal substep called `env.step(action)`, which performed
+  `_get_observations()` and fitness computation that were discarded in the runtime
+  stepping loop.
+- New path advances MuJoCo directly without redundant observation extraction per
+  substep.
+
+### 2) Optimization-time MPC compute decimation
+
+Changes:
+
+- Added `PhysicsThread._optimization_controller_stride(speed_scale, control_type)`.
+- Policy:
+  - PID: always stride `1`.
+  - MPC: stride `max(1, round(speed_scale / 4.0))`.
+- Controller is still simulation-time-coupled; only solve cadence is decimated at
+  high speed scale.
+
+Why this matters:
+
+- High-scale optimization is throughput-bound; solving full MPC every simulated
+  controller tick was a dominant limiter.
+- Decimation preserves deterministic simulation-time scheduling while reducing
+  solver pressure.
+
+### 3) Expanded control/stepping diagnostics
+
+Added debug telemetry fields used by profiling and runtime inspection:
+
+- `controller_update_stride`
+- `controller_effective_rate_hz`
+- `controller_last_dt_s`
+- `mujoco_sim_dt_s`
+- `mujoco_control_steps_per_batch`
+- `mujoco_batch_dt_s`
+
+### 4) Hot-path allocation reduction
+
+- In `_compute_gripper_commands`, MPC now receives scalar target directly rather
+  than rebuilding a Python list horizon each update.
+
+## Throughput Results (Simulated Seconds / Wall Second)
+
+| Speed Scale | Pre | Post | Gain |
 | --- | ---: | ---: | ---: |
-| 1.0 | 101.96 | 1.99 | 2.00 |
-| 2.0 | 113.37 | 2.40 | 2.93 |
-| 4.0 | 89.92 | 3.79 | 1.94 |
-| 8.0 | 53.04 | 4.23 | 1.08 |
-| 12.0 | 34.91 | 4.40 | 0.68 |
-| 15.0 | 28.09 | 4.88 | 0.56 |
+| 1 | 1.99 | 2.19 | 1.10x |
+| 2 | 2.45 | 3.50 | 1.43x |
+| 4 | 3.74 | 8.50 | 2.27x |
+| 8 | 4.45 | 10.25 | 2.30x |
+| 12 | 4.66 | 15.22 | 3.26x |
+| 15 | 4.58 | 18.04 | 3.94x |
+
+High-scale aggregate (`8,12,15`) improved from `4.56` to `14.50` sim/wall (`3.18x`).
+
+## Control and MuJoCo Stepping Cost Deltas
+
+Per-loop stage cost comparison:
+
+| Scale | Env Step ms (Pre) | Env Step ms (Post) | Env Ratio | Controller ms (Pre) | Controller ms (Post) | Controller Ratio |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 1.356 | 0.098 | 0.07x | 1.745 | 1.984 | 1.14x |
+| 2 | 2.146 | 0.141 | 0.07x | 2.447 | 2.985 | 1.22x |
+| 4 | 3.856 | 0.207 | 0.05x | 4.391 | 4.400 | 1.00x |
+| 8 | 7.427 | 0.402 | 0.05x | 8.591 | 4.926 | 0.57x |
+| 12 | 11.605 | 0.589 | 0.05x | 13.347 | 4.943 | 0.37x |
+| 15 | 14.742 | 0.746 | 0.05x | 16.994 | 4.693 | 0.28x |
 
 Interpretation:
 
-- Practical acceleration saturates around ~4-5 simulated seconds per wall second on this runtime path.
-- Above about scale x8, additional slider increase mostly reduces efficiency rather than improving throughput proportionally.
+- MuJoCo stepping overhead per loop dropped to roughly `5-7%` of prior cost
+  across measured scales due to direct stepping path.
+- Controller cost is intentionally unchanged at low scale, then reduced strongly
+  at high scale via MPC stride decimation.
 
-## What Limits Execution Rate
+## Controller Stride/Eff. Rate (Post)
 
-At high scale (`x15`) stage share is dominated by:
+| Scale | Avg Controller Stride | Effective Controller Rate (Hz) |
+| --- | ---: | ---: |
+| 1 | 1.00 | 50.00 |
+| 2 | 1.00 | 50.00 |
+| 4 | 1.00 | 50.00 |
+| 8 | 2.00 | 25.00 |
+| 12 | 3.00 | 16.67 |
+| 15 | 4.00 | 12.50 |
 
-1. `controller_advance`: 47.58%
-2. `env_step`: 41.66%
-3. `observe`: 6.93%
-4. `telemetry_publish`: 0.92%
-5. `sleep`: 1.28%
+## Execution-Rate Limits (Current)
 
-Conclusions:
+At `x15`:
 
-- Primary bottlenecks are controller compute (notably MPC solve/update path) and MuJoCo stepping.
-- UI/telemetry publish overhead is now small in headless optimization.
-- Therefore, further speed-scale gains require reducing controller-step cost or reducing how often full controller solve is executed per simulated second during optimization.
+Pre-refactor top stages:
 
-## Data Movement Findings
+1. `controller_advance`: `47.48%`
+2. `env_step`: `41.19%`
+3. `observe`: `7.52%`
 
-Current state after refactor:
+Post-refactor top stages:
 
-- physics writes compact sample payloads to queue
-- UI materializes history buffers after draining queue
-- queue is bounded, reset-safe, and measurable
+1. `controller_advance`: `50.42%`
+2. `observe`: `29.10%`
+3. `env_step`: `8.01%`
 
-Remaining interactive-mode cost:
+Key point:
 
-- UI loop still performs list materialization/copies for plotting each frame from deques
-- this is acceptable for current bounds, but will matter if history depth or channel count grows
+- The stepping bottleneck has been substantially reduced.
+- The remaining dominant constraint is controller compute (especially MPC solve)
+  plus force-observation assembly.
 
-## Parallelization-Ready Rework Plan
+## Parallelization Readiness Impact
 
-### Phase A: Runtime contract hardening (next)
+This refactor improves future worker-pool scalability:
 
-1. Formalize sample schema object for queue transport.
-2. Add explicit feature flags for optimization-time fidelity/performance tradeoffs.
-3. Add deterministic timestamp + candidate-id fields on every sample/debug event.
+- Faster per-worker MuJoCo stepping reduces per-candidate wall cost.
+- Explicit controller stride diagnostics make fidelity/performance policies
+  measurable and tunable per worker tier.
+- Existing queue-based telemetry separation still supports single-UI-run
+  visualization while background workers stream scalar metrics only.
 
-### Phase B: Controller cost control (high impact)
+## Validation
 
-1. Introduce optimization-only controller solve decimation policy (especially MPC).
-2. Optionally use lower-fidelity controller mode for early generations, full fidelity for elites.
-3. Add per-controller-type profiling split (PID vs MPC) in runtime instrumentation.
-
-### Phase C: Parallel evaluator architecture
-
-1. Move candidate evaluation to a worker pool (process-level isolation preferred).
-2. Keep one visualization runtime in UI; workers stream scalar metrics only.
-3. Use immutable candidate payloads and explicit baseline snapshots.
-4. Aggregate best candidates centrally; UI subscribes to aggregate stream.
-
-### Phase D: Plot/UI pipeline scaling
-
-1. Keep UI as consumer-only for visualization queue.
-2. Introduce decimated UI plotting cadence independent from physics publish cadence.
-3. Add backpressure policy and drop telemetry by policy, never block physics.
-
-## Regression Validation
-
-Executed tests:
+Focused regression suite executed:
 
 - `src/tests/test_optimization_runtime_speed_scale.py`
-- `src/tests/test_runtime_sample_queue.py` (new)
 - `src/tests/test_physics_thread_gripper_mapping.py`
-- `src/tests/test_scenario_force_target_sync.py`
+- `src/tests/test_pinch_task_xml_paths.py`
 
-Status: all passing.
+Status: `40 passed`.
 
-## Summary
+## Next Iteration (Control + Stepping Focus)
 
-The refactor delivered:
-
-- cleaner and safer simulation-to-UI data movement
-- reproducible stage-level performance observability
-- reduced non-essential headless telemetry overhead
-
-The runtime is now better instrumented and structurally prepared for the next major step: process-parallel candidate evaluation with a single UI visualization channel.
+1. Introduce MPC warm-start/state reuse enhancements to cut solve time further.
+2. Add optimization-mode observation decimation for non-control diagnostics.
+3. Add optional multi-rate controller policy profile (elite vs broad-search) for
+   parallel evaluators.

@@ -29,9 +29,15 @@ Per active runtime tick, the physics worker executes:
 3. Collect observations and infer force bundle.
 4. Advance controller (PID/MPC) on simulation-time budget.
 5. Build action (scenario + control overrides + topology mapping).
-6. Step MuJoCo for `control_steps` substeps.
+6. Step MuJoCo via no-observation fast path (`step_physics(..., nstep=control_steps)`).
 7. Publish telemetry sample + debug snapshot.
 8. Capture frame (if renderer enabled) and sleep by speed-scale policy.
+
+Optimization-mode controller policy:
+
+- PID remains full-rate.
+- MPC uses speed-scale-aware update stride (`round(scale / 4)` minimum 1), still
+    scheduled in simulation time.
 
 ## Telemetry Data Path (Post Refactor)
 
@@ -58,6 +64,11 @@ Tracked stages include:
 - MuJoCo stepping
 - telemetry publish
 - render and sleep windows
+
+Control/stepping diagnostics in `debug_info` include:
+
+- `controller_update_stride`, `controller_effective_rate_hz`, `controller_last_dt_s`
+- `mujoco_sim_dt_s`, `mujoco_control_steps_per_batch`, `mujoco_batch_dt_s`
 
 Use `run/architecture/profile_runtime_pipeline.py` to generate reproducible
 profiling snapshots across optimization speed scales.

@@ -943,9 +943,23 @@ class UIPlottingMixin:
         mpc_ld_active = debug_info.get("mpc_ld_active", None)
         opt_running = bool(debug_info.get("optimization_running", False))
         opt_scale = debug_info.get("optimization_speed_scale", None)
-        opt_stride = debug_info.get("optimization_publish_stride", None)
         opt_sim_rate = debug_info.get("optimization_effective_sim_rate", None)
-        opt_eff = debug_info.get("optimization_speed_efficiency", None)
+        controller_stride = debug_info.get("controller_update_stride", None)
+        controller_sampling_rate_hz = debug_info.get("controller_sampling_rate_hz", None)
+        controller_effective_rate_hz = debug_info.get("controller_effective_rate_hz", None)
+        controller_update_lag_ratio = debug_info.get("controller_update_lag_ratio", None)
+        mujoco_batches_per_wall_s = debug_info.get("mujoco_batches_per_wall_second_est", None)
+        mujoco_substeps_per_wall_s = debug_info.get("mujoco_substeps_per_wall_second_est", None)
+        runtime_req_sim_rate = debug_info.get("runtime_requested_sim_seconds_per_wall_second", opt_scale)
+        runtime_eff_sim_rate = debug_info.get("runtime_effective_sim_seconds_per_wall_second", opt_sim_rate)
+        runtime_efficiency_pct = debug_info.get("runtime_speed_efficiency_pct", None)
+        runtime_wall_per_sim = debug_info.get("runtime_effective_wall_seconds_per_sim_second", None)
+        runtime_loop_hz = debug_info.get("runtime_perf_loop_rate_hz", None)
+        runtime_loop_ms = debug_info.get("runtime_perf_avg_loop_ms", None)
+        runtime_compute_util = debug_info.get("runtime_perf_compute_utilization_pct", None)
+        runtime_sleep_share = debug_info.get("runtime_perf_sleep_share_pct", None)
+        runtime_top_stage = str(debug_info.get("runtime_perf_top_stage", "-") or "-")
+        runtime_top_stage_share = debug_info.get("runtime_perf_top_stage_share_pct", None)
 
         sim_time_val = debug_info.get("sim_time_s", None)
         dpg.set_value("ui_dbg_mode", f"mode: {mode_val} | t={_fmt_or_dash(sim_time_val, '.2f')}s")
@@ -983,14 +997,41 @@ class UIPlottingMixin:
             dpg.set_value("ui_dbg_mpc_observer", "mpc Lf/Ld state-active: -")
         dpg.set_value("ui_dbg_scenario", f"scenario: {scen_val}")
         if opt_running:
+            stride_txt = "-"
+            try:
+                stride_txt = str(int(controller_stride))
+            except (TypeError, ValueError):
+                pass
+
+            lines = [
+                "optimization runtime",
+                f"target throughput: {_fmt_or_dash(runtime_req_sim_rate, '.2f')} sim_s/s (x{_fmt_or_dash(opt_scale, '.2f')})",
+                f"effective throughput: {_fmt_or_dash(runtime_eff_sim_rate, '.2f')} sim_s/s",
+                f"efficiency: {_fmt_or_dash(runtime_efficiency_pct, '.1f')}% | wall cost: {_fmt_or_dash(runtime_wall_per_sim, '.3f')} wall_s/sim_s",
+                f"muJoCo throughput: {_fmt_or_dash(mujoco_batches_per_wall_s, '.1f')} batches/s | {_fmt_or_dash(mujoco_substeps_per_wall_s, '.0f')} substeps/s",
+                (
+                    "controller cadence: "
+                    f"{_fmt_or_dash(controller_effective_rate_hz, '.2f')} Hz effective "
+                    f"(target {_fmt_or_dash(controller_sampling_rate_hz, '.2f')} Hz, stride {stride_txt})"
+                ),
+                f"controller lag ratio: {_fmt_or_dash(controller_update_lag_ratio, '.2f')} (1.00 ideal)",
+                (
+                    "runtime loop: "
+                    f"{_fmt_or_dash(runtime_loop_hz, '.1f')} Hz | "
+                    f"{_fmt_or_dash(runtime_loop_ms, '.2f')} ms"
+                ),
+                (
+                    "compute util / sleep share: "
+                    f"{_fmt_or_dash(runtime_compute_util, '.1f')}% / {_fmt_or_dash(runtime_sleep_share, '.1f')}%"
+                ),
+            ]
+            if runtime_top_stage != "-":
+                lines.append(
+                    f"top stage: {runtime_top_stage} ({_fmt_or_dash(runtime_top_stage_share, '.1f')}% loop share)"
+                )
             dpg.set_value(
                 "ui_dbg_opt_speed",
-                (
-                    "optimization speed\n"
-                    f"requested: x{_fmt_or_dash(opt_scale, '.2f')}\n"
-                    f"effective: {_fmt_or_dash(opt_sim_rate, '.2f')} sim_s/s\n"
-                    f"efficiency: {_fmt_or_dash(opt_eff, '.2f')} | stride: {int(opt_stride) if opt_stride is not None else '-'}"
-                ),
+                "\n".join(lines),
             )
         else:
             dpg.set_value("ui_dbg_opt_speed", "optimization speed: idle")

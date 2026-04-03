@@ -127,6 +127,7 @@ class TestPhysicsThreadGripperMapping(unittest.TestCase):
     def test_controller_input_filter_can_be_disabled(self):
         worker = self._build_thread(out_limit=1.0)
         worker._smart_force_filter_enabled = True
+        worker._smart_force_filter_method = "lpf"
         worker._smart_force_alpha = 0.2
         worker._smart_force_filtered = 0.0
 
@@ -289,6 +290,27 @@ class TestPhysicsThreadGripperMapping(unittest.TestCase):
 
         self.assertIsNotNone(worker.ctrl.seen_dt)
         self.assertAlmostEqual(worker.ctrl.seen_dt, 1.0 / 125.0, places=9)
+
+    def test_step_env_action_prefers_step_physics_fast_path(self):
+        worker = self._build_thread(out_limit=0.8)
+        calls = []
+
+        class _FastEnv:
+            def step_physics(self, action=None, nstep=1):
+                calls.append((float(action[0]), int(nstep)))
+
+            def step(self, action=None):
+                raise AssertionError("legacy env.step should not be called when step_physics exists")
+
+        worker.env = _FastEnv()
+        worker.control_steps = 7
+        worker.sim_dt = 0.002
+        worker.sys_time = 1.0
+
+        worker._step_env_action(np.array([0.3], dtype=np.float64))
+
+        self.assertEqual(calls, [(0.3, 7)])
+        self.assertAlmostEqual(worker.sys_time, 1.014, places=9)
 
     def test_multi_topology_weights_are_applied_per_finger(self):
         worker = self._build_thread(out_limit=1.0)

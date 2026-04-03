@@ -81,6 +81,7 @@ class PhysicsThread(
         }
         self._controller_sim_accum_s = 0.0
         self._controller_last_dt_s = float(max(1e-3, 1.0 / max(1e-3, self.controller_rate_hz)))
+        self._controller_update_stride_current = 1
         
         self.env = None
         self.renderer = None
@@ -212,13 +213,35 @@ class PhysicsThread(
             key: float((100.0 * float(val)) / total_loop_s)
             for key, val in sorted(self._runtime_perf_stage_time_s.items())
         }
+        sim_per_wall = float(sim_elapsed_s / wall_elapsed_s)
+        wall_per_sim = float((wall_elapsed_s / sim_elapsed_s) if sim_elapsed_s > 1e-9 else 0.0)
+
+        sleep_stage_s = float(max(0.0, self._runtime_perf_stage_time_s.get("sleep", 0.0)))
+        non_sleep_stage_s = float(max(0.0, total_loop_s - sleep_stage_s))
+        compute_utilization_pct = float((100.0 * non_sleep_stage_s) / wall_elapsed_s)
+        sleep_share_pct = float((100.0 * sleep_stage_s) / total_loop_s)
+        stage_accounted_pct = float(sum(float(v) for v in stage_share_pct.values()))
+
+        top_stage_name = "-"
+        top_stage_share_pct = 0.0
+        if stage_share_pct:
+            top_stage_name, top_stage_share_pct = max(stage_share_pct.items(), key=lambda item: float(item[1]))
+            top_stage_name = str(top_stage_name)
+            top_stage_share_pct = float(max(0.0, float(top_stage_share_pct)))
 
         self._runtime_perf_snapshot = {
             "window_wall_s": float(wall_elapsed_s),
             "window_loops": int(self._runtime_perf_loop_count),
             "loop_rate_hz": float(loop_count_f / wall_elapsed_s),
             "avg_loop_ms": float((1000.0 * total_loop_s) / loop_count_f),
-            "sim_seconds_per_wall_second": float(sim_elapsed_s / wall_elapsed_s),
+            "sim_seconds_per_wall_second": float(sim_per_wall),
+            "wall_seconds_per_sim_second": float(wall_per_sim),
+            "realtime_factor": float(sim_per_wall),
+            "compute_utilization_pct": float(compute_utilization_pct),
+            "sleep_share_pct": float(sleep_share_pct),
+            "stage_accounted_pct": float(stage_accounted_pct),
+            "top_stage": str(top_stage_name),
+            "top_stage_share_pct": float(top_stage_share_pct),
             "stage_avg_ms": stage_avg_ms,
             "stage_share_pct": stage_share_pct,
             "sample_queue_backlog": int(queue_backlog),
@@ -358,6 +381,20 @@ class PhysicsThread(
         scale = float(max(1.0, float(speed_scale)))
         return int(max(1, round(scale / 6.0)))
 
+    @staticmethod
+    def _optimization_controller_stride(speed_scale, control_type):
+        """Return optimization-time controller decimation stride.
+
+        Keep PID at full-rate to preserve responsive low-cost feedback.
+        For MPC, decimate solve cadence at high speed scales where throughput,
+        not UI responsiveness, is the dominant objective.
+        """
+
+        if str(control_type or "").strip().upper() != "MPC":
+            return 1
+        scale = float(max(1.0, float(speed_scale)))
+        return int(max(1, round(scale / 4.0)))
+
     def _controller_period_s(self):
         rate_hz = float(max(1e-3, float(getattr(self, "controller_rate_hz", ui_defaults.DEFAULT_CONTROLLER_SAMPLING_RATE_HZ))))
         return float(1.0 / rate_hz)
@@ -368,15 +405,28 @@ class PhysicsThread(
         period_s = self._controller_period_s()
         self._controller_sim_accum_s += float(max(0.0, sim_dt))
 
-        control_cfg = self.sync_controller_params()
+        with self._controller_data_lock:
+            cached_cfg = dict(self._controller_latest_cfg)
 
-        if self._controller_sim_accum_s + 1e-12 < period_s:
-            with self._controller_data_lock:
-                self._controller_latest_cfg = dict(control_cfg)
+        speed_scale = float(self._optimization_speed_scale())
+        cached_ctrl_type = str(cached_cfg.get("control_type", "") or "")
+        stride = int(self._optimization_controller_stride(speed_scale, cached_ctrl_type))
+        effective_period_s = float(max(1e-6, period_s * float(stride)))
+        self._controller_update_stride_current = int(stride)
+
+        if self._controller_sim_accum_s + 1e-12 < effective_period_s:
             return
 
-        controller_dt = float(np.clip(self._controller_sim_accum_s, period_s, 4.0 * period_s))
+        controller_dt = float(np.clip(self._controller_sim_accum_s, effective_period_s, 4.0 * effective_period_s))
         self._controller_sim_accum_s = 0.0
+        self._controller_last_dt_s = controller_dt
+
+        control_cfg = self.sync_controller_params()
+        ctrl_type = str(control_cfg.get("control_type", "") or "")
+        stride = int(self._optimization_controller_stride(speed_scale, ctrl_type))
+        effective_period_s = float(max(1e-6, period_s * float(stride)))
+        self._controller_update_stride_current = int(stride)
+        controller_dt = float(np.clip(controller_dt, effective_period_s, 4.0 * effective_period_s))
         self._controller_last_dt_s = controller_dt
 
         with self._controller_lock:
@@ -393,12 +443,25 @@ class PhysicsThread(
         control_cfg_with_timing = dict(control_cfg)
         control_cfg_with_timing["controller_dt_s"] = float(controller_dt)
         control_cfg_with_timing["controller_period_s"] = float(period_s)
+        control_cfg_with_timing["controller_update_stride"] = int(stride)
+        control_cfg_with_timing["controller_effective_period_s"] = float(effective_period_s)
+        control_cfg_with_timing["controller_effective_rate_hz"] = float(1.0 / max(1e-9, effective_period_s))
         with self._controller_data_lock:
             self._controller_latest_cmd = float(grip_cmd)
             self._controller_latest_cfg = control_cfg_with_timing
 
     def _step_env_action(self, action):
-        for _ in range(self.control_steps):
+        if self.env is None:
+            return
+
+        nstep = int(max(1, int(self.control_steps)))
+        step_physics = getattr(self.env, "step_physics", None)
+        if callable(step_physics):
+            step_physics(action=action, nstep=nstep)
+            self.sys_time += float(nstep) * float(self.sim_dt)
+            return
+
+        for _ in range(nstep):
             self.env.step(action)
             self.sys_time += self.sim_dt
 

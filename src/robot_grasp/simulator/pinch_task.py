@@ -721,14 +721,33 @@ class PinchTaskEnv:
         Applies control, steps physics, and calculates the Information Gain (Fitness).
         action: array-like of actuator commands (length should match model control dimension).
         """
-        if action is not None:
-            self.data.ctrl[:] = action
-        mujoco.mj_step(self.model, self.data)
+        self.step_physics(action=action, nstep=1)
         
         obs = self._get_observations()
         fitness = self._compute_fitness(obs)
         
         return obs, fitness
+
+    def step_physics(self, action=None, nstep=1):
+        """Apply control and advance MuJoCo without observation extraction."""
+
+        if action is not None:
+            self.data.ctrl[:] = action
+
+        steps = int(max(1, nstep))
+        if steps == 1:
+            mujoco.mj_step(self.model, self.data)
+            return
+
+        # Prefer MuJoCo's native C-side stepping loop when available.
+        try:
+            mujoco.mj_step(self.model, self.data, nstep=steps)
+            return
+        except TypeError:
+            pass
+
+        for _ in range(steps):
+            mujoco.mj_step(self.model, self.data)
 
     def _get_observations(self):
         """Extracts data from MuJoCo and applies the Sim2Real MATLAB filters."""

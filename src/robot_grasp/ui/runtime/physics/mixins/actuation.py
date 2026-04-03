@@ -619,8 +619,7 @@ class PhysicsThreadActuationMixin:
                 if ctrl_type == "PID":
                     grip_cmd = self.ctrl.update(measured_force, controller_dt, target)
                 else:
-                    horizon_targets = [target] * getattr(self.ctrl, "N", ui_defaults.DEFAULT_MPC_HORIZON)
-                    grip_cmd = self.ctrl.update(measured_force, controller_dt, target_force=horizon_targets)
+                    grip_cmd = self.ctrl.update(measured_force, controller_dt, target_force=float(target))
                 grip_cmd = float(self.gripper_force_sign * float(grip_cmd))
                 self._direct_open_loop_output = float(grip_cmd) * float(self.gripper_force_sign)
                 self._direct_open_loop_target_met = False

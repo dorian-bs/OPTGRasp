@@ -5,6 +5,7 @@ import time
 
 from robot_grasp.ui.dashboard.mixins.optimization import UIOptimizationMixin
 from robot_grasp.ui.runtime.physics.thread import PhysicsThread
+from robot_grasp.ui.runtime.shared import SharedState
 
 
 class TestOptimizationRuntimeSpeedScale(unittest.TestCase):
@@ -40,10 +41,91 @@ class TestOptimizationRuntimeSpeedScale(unittest.TestCase):
         self.assertGreaterEqual(s_10, 2)
         self.assertGreater(s_30, s_10)
 
+    def test_mpc_controller_stride_increases_for_high_speed(self):
+        s_1 = PhysicsThread._optimization_controller_stride(1.0, "MPC")
+        s_4 = PhysicsThread._optimization_controller_stride(4.0, "MPC")
+        s_8 = PhysicsThread._optimization_controller_stride(8.0, "MPC")
+        s_15 = PhysicsThread._optimization_controller_stride(15.0, "MPC")
+
+        self.assertEqual(s_1, 1)
+        self.assertEqual(s_4, 1)
+        self.assertGreaterEqual(s_8, 2)
+        self.assertGreater(s_15, s_8)
+        self.assertEqual(PhysicsThread._optimization_controller_stride(15.0, "PID"), 1)
+
     def test_diagnostics_gating_for_high_speed(self):
         self.assertTrue(PhysicsThread._optimization_diagnostics_enabled(1.0))
         self.assertTrue(PhysicsThread._optimization_diagnostics_enabled(4.0))
         self.assertFalse(PhysicsThread._optimization_diagnostics_enabled(8.0))
+
+    def test_runtime_derived_metrics_report_throughput_and_stride_quality(self):
+        metrics = PhysicsThread._runtime_derived_metrics(
+            optimization_speed_scale=8.0,
+            effective_sim_rate=6.4,
+            controller_sampling_rate_hz=50.0,
+            controller_stride=2,
+            controller_last_dt_s=0.04,
+            mujoco_sim_dt_s=0.002,
+            mujoco_control_steps_per_batch=10,
+            runtime_perf_snapshot={
+                "loop_rate_hz": 120.0,
+                "avg_loop_ms": 8.0,
+                "compute_utilization_pct": 72.0,
+                "sleep_share_pct": 16.0,
+                "stage_share_pct": {
+                    "controller_advance": 45.0,
+                    "observe": 30.0,
+                    "sleep": 16.0,
+                },
+            },
+        )
+
+        self.assertAlmostEqual(metrics["runtime_requested_sim_seconds_per_wall_second"], 8.0, places=6)
+        self.assertAlmostEqual(metrics["runtime_effective_sim_seconds_per_wall_second"], 6.4, places=6)
+        self.assertAlmostEqual(metrics["runtime_speed_efficiency_ratio"], 0.8, places=6)
+        self.assertAlmostEqual(metrics["runtime_speed_efficiency_pct"], 80.0, places=6)
+        self.assertAlmostEqual(metrics["runtime_effective_wall_seconds_per_sim_second"], 1.0 / 6.4, places=6)
+
+        self.assertAlmostEqual(metrics["controller_requested_period_s"], 0.02, places=6)
+        self.assertAlmostEqual(metrics["controller_effective_period_s"], 0.04, places=6)
+        self.assertAlmostEqual(metrics["controller_effective_rate_ratio"], 0.5, places=6)
+        self.assertAlmostEqual(metrics["controller_update_lag_ratio"], 1.0, places=6)
+        self.assertAlmostEqual(metrics["controller_updates_per_wall_second_est"], 160.0, places=6)
+
+        self.assertAlmostEqual(metrics["mujoco_batches_per_wall_second_est"], 320.0, places=6)
+        self.assertAlmostEqual(metrics["mujoco_substeps_per_wall_second_est"], 3200.0, places=6)
+        self.assertEqual(metrics["runtime_perf_top_stage"], "controller_advance")
+        self.assertAlmostEqual(metrics["runtime_perf_top_stage_share_pct"], 45.0, places=6)
+
+    def test_runtime_perf_snapshot_exposes_utilization_and_top_stage(self):
+        state = SharedState()
+        worker = PhysicsThread(state)
+        worker._runtime_perf_window_loops = 1
+        worker._runtime_perf_window_wall_s = time.perf_counter() - 1.2
+        worker._runtime_perf_window_sim_s = 0.0
+        worker.sys_time = 0.8
+
+        worker._record_runtime_perf(
+            stage_times={
+                "controller_advance": 0.04,
+                "observe": 0.03,
+                "sleep": 0.09,
+            },
+            loop_dt_s=0.16,
+        )
+
+        snap = dict(worker._runtime_perf_snapshot or {})
+        self.assertIn("compute_utilization_pct", snap)
+        self.assertIn("sleep_share_pct", snap)
+        self.assertIn("top_stage", snap)
+        self.assertIn("top_stage_share_pct", snap)
+        self.assertIn("wall_seconds_per_sim_second", snap)
+        self.assertIn("realtime_factor", snap)
+
+        self.assertEqual(str(snap.get("top_stage", "")), "sleep")
+        self.assertGreater(float(snap.get("top_stage_share_pct", 0.0)), 50.0)
+        self.assertGreater(float(snap.get("compute_utilization_pct", 0.0)), 0.0)
+        self.assertGreater(float(snap.get("sleep_share_pct", 0.0)), 0.0)
 
     def test_wait_for_runtime_reset_uses_event_signal(self):
         class _DummyState:

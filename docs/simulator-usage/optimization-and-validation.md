@@ -87,7 +87,16 @@ The JSON contains per-scale:
 - loop rate and loop latency
 - simulated-seconds per wall-second
 - stage-level time shares (`controller_advance`, `env_step`, `observe`, etc.)
+- controller cadence metadata (`controller_update_stride`, `controller_effective_rate_hz`, `controller_last_dt_s`)
+- MuJoCo stepping metadata (`mujoco_sim_dt_s`, `mujoco_control_steps_per_batch`, `mujoco_batch_dt_s`)
 - queue/drop diagnostics for telemetry transport
+
+Recommended comparison flow for refactors:
+
+1. write a baseline artifact, for example `runtime_pipeline_profile_pre_refactor_YYYY_MM_DD.json`
+2. apply runtime changes
+3. write a post artifact, for example `runtime_pipeline_profile_post_refactor_YYYY_MM_DD.json`
+4. compare throughput (`avg_sim_seconds_per_wall_second`) and stage costs (`stage_avg_ms`)
 
 For interpretation and recommendations, see:
 

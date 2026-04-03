@@ -106,6 +106,18 @@ def profile_scale(
     perf_windows: list[dict] = []
     effective_rates: list[float] = []
     efficiencies: list[float] = []
+    runtime_efficiency_pcts: list[float] = []
+    runtime_wall_per_sim_seconds: list[float] = []
+    controller_strides: list[float] = []
+    controller_effective_rates_hz: list[float] = []
+    controller_last_dts_s: list[float] = []
+    controller_lag_ratios: list[float] = []
+    controller_updates_per_wall_second: list[float] = []
+    mujoco_sim_dts_s: list[float] = []
+    mujoco_control_steps: list[float] = []
+    mujoco_batch_dts_s: list[float] = []
+    mujoco_batches_per_wall_second: list[float] = []
+    mujoco_substeps_per_wall_second: list[float] = []
 
     while time.perf_counter() < sample_deadline:
         with state.lock:
@@ -122,6 +134,62 @@ def profile_scale(
                 efficiencies.append(float(dbg.get("optimization_speed_efficiency", 0.0) or 0.0))
             except (TypeError, ValueError):
                 pass
+            try:
+                runtime_efficiency_pcts.append(float(dbg.get("runtime_speed_efficiency_pct", 0.0) or 0.0))
+            except (TypeError, ValueError):
+                pass
+            try:
+                runtime_wall_per_sim_seconds.append(
+                    float(dbg.get("runtime_effective_wall_seconds_per_sim_second", 0.0) or 0.0)
+                )
+            except (TypeError, ValueError):
+                pass
+            try:
+                controller_strides.append(float(dbg.get("controller_update_stride", 1.0) or 1.0))
+            except (TypeError, ValueError):
+                pass
+            try:
+                controller_effective_rates_hz.append(float(dbg.get("controller_effective_rate_hz", 0.0) or 0.0))
+            except (TypeError, ValueError):
+                pass
+            try:
+                controller_last_dts_s.append(float(dbg.get("controller_last_dt_s", 0.0) or 0.0))
+            except (TypeError, ValueError):
+                pass
+            try:
+                controller_lag_ratios.append(float(dbg.get("controller_update_lag_ratio", 0.0) or 0.0))
+            except (TypeError, ValueError):
+                pass
+            try:
+                controller_updates_per_wall_second.append(
+                    float(dbg.get("controller_updates_per_wall_second_est", 0.0) or 0.0)
+                )
+            except (TypeError, ValueError):
+                pass
+            try:
+                mujoco_sim_dts_s.append(float(dbg.get("mujoco_sim_dt_s", 0.0) or 0.0))
+            except (TypeError, ValueError):
+                pass
+            try:
+                mujoco_control_steps.append(float(dbg.get("mujoco_control_steps_per_batch", 0.0) or 0.0))
+            except (TypeError, ValueError):
+                pass
+            try:
+                mujoco_batch_dts_s.append(float(dbg.get("mujoco_batch_dt_s", 0.0) or 0.0))
+            except (TypeError, ValueError):
+                pass
+            try:
+                mujoco_batches_per_wall_second.append(
+                    float(dbg.get("mujoco_batches_per_wall_second_est", 0.0) or 0.0)
+                )
+            except (TypeError, ValueError):
+                pass
+            try:
+                mujoco_substeps_per_wall_second.append(
+                    float(dbg.get("mujoco_substeps_per_wall_second_est", 0.0) or 0.0)
+                )
+            except (TypeError, ValueError):
+                pass
         time.sleep(float(max(0.001, poll_s)))
 
     stage_avg_ms = _aggregate_dict_means([dict(w.get("stage_avg_ms", {}) or {}) for w in perf_windows])
@@ -131,6 +199,15 @@ def profile_scale(
     avg_loop_ms = _safe_mean([float(w.get("avg_loop_ms", 0.0) or 0.0) for w in perf_windows])
     avg_sim_per_wall = _safe_mean(
         [float(w.get("sim_seconds_per_wall_second", 0.0) or 0.0) for w in perf_windows]
+    )
+    avg_wall_per_sim = _safe_mean(
+        [float(w.get("wall_seconds_per_sim_second", 0.0) or 0.0) for w in perf_windows]
+    )
+    avg_compute_util_pct = _safe_mean(
+        [float(w.get("compute_utilization_pct", 0.0) or 0.0) for w in perf_windows]
+    )
+    avg_sleep_share_pct = _safe_mean(
+        [float(w.get("sleep_share_pct", 0.0) or 0.0) for w in perf_windows]
     )
     avg_backlog = _safe_mean([float(w.get("sample_queue_backlog", 0.0) or 0.0) for w in perf_windows])
     max_backlog = 0.0
@@ -153,8 +230,24 @@ def profile_scale(
         "avg_loop_hz": float(avg_loop_hz),
         "avg_loop_ms": float(avg_loop_ms),
         "avg_sim_seconds_per_wall_second": float(avg_sim_per_wall),
+        "avg_wall_seconds_per_sim_second": float(avg_wall_per_sim),
+        "avg_compute_utilization_pct": float(avg_compute_util_pct),
+        "avg_sleep_share_pct": float(avg_sleep_share_pct),
         "avg_optimization_effective_sim_rate": float(_safe_mean(effective_rates)),
         "avg_speed_efficiency": float(_safe_mean(efficiencies)),
+        "avg_runtime_speed_efficiency_pct": float(_safe_mean(runtime_efficiency_pcts)),
+        "avg_runtime_wall_seconds_per_sim_second": float(_safe_mean(runtime_wall_per_sim_seconds)),
+        "avg_controller_update_stride": float(_safe_mean(controller_strides)),
+        "max_controller_update_stride": float(max(controller_strides)) if controller_strides else 0.0,
+        "avg_controller_effective_rate_hz": float(_safe_mean(controller_effective_rates_hz)),
+        "avg_controller_last_dt_s": float(_safe_mean(controller_last_dts_s)),
+        "avg_controller_update_lag_ratio": float(_safe_mean(controller_lag_ratios)),
+        "avg_controller_updates_per_wall_second_est": float(_safe_mean(controller_updates_per_wall_second)),
+        "avg_mujoco_sim_dt_s": float(_safe_mean(mujoco_sim_dts_s)),
+        "avg_mujoco_control_steps_per_batch": float(_safe_mean(mujoco_control_steps)),
+        "avg_mujoco_batch_dt_s": float(_safe_mean(mujoco_batch_dts_s)),
+        "avg_mujoco_batches_per_wall_second_est": float(_safe_mean(mujoco_batches_per_wall_second)),
+        "avg_mujoco_substeps_per_wall_second_est": float(_safe_mean(mujoco_substeps_per_wall_second)),
         "avg_sample_queue_backlog": float(avg_backlog),
         "max_sample_queue_backlog": float(max_backlog),
         "sample_queue_drop_count": int(drop_count),

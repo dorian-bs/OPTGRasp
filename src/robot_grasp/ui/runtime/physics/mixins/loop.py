@@ -9,6 +9,107 @@ import robot_grasp.ui.runtime.shared.defaults as ui_defaults
 
 
 class PhysicsThreadLoopMixin:
+    @staticmethod
+    def _safe_ratio(numer, denom, default=0.0):
+        try:
+            denom_f = float(denom)
+        except (TypeError, ValueError):
+            return float(default)
+        if abs(denom_f) <= 1e-9:
+            return float(default)
+        try:
+            numer_f = float(numer)
+        except (TypeError, ValueError):
+            return float(default)
+        return float(numer_f / denom_f)
+
+    @classmethod
+    def _runtime_derived_metrics(
+        cls,
+        optimization_speed_scale,
+        effective_sim_rate,
+        controller_sampling_rate_hz,
+        controller_stride,
+        controller_last_dt_s,
+        mujoco_sim_dt_s,
+        mujoco_control_steps_per_batch,
+        runtime_perf_snapshot,
+    ):
+        requested_sim_rate = float(max(0.0, float(optimization_speed_scale)))
+        effective_sim_rate = float(max(0.0, float(effective_sim_rate)))
+
+        speed_efficiency_ratio = float(cls._safe_ratio(effective_sim_rate, requested_sim_rate, default=0.0))
+        speed_efficiency_pct = float(100.0 * speed_efficiency_ratio)
+        wall_seconds_per_sim_second = float(cls._safe_ratio(1.0, effective_sim_rate, default=0.0))
+
+        controller_sampling_rate_hz = float(max(1e-6, float(controller_sampling_rate_hz)))
+        controller_stride = int(max(1, int(controller_stride)))
+        controller_requested_period_s = float(1.0 / controller_sampling_rate_hz)
+        controller_effective_period_s = float(controller_requested_period_s * float(controller_stride))
+        controller_effective_rate_hz = float(1.0 / max(1e-9, controller_effective_period_s))
+        controller_effective_rate_ratio = float(
+            cls._safe_ratio(controller_effective_rate_hz, controller_sampling_rate_hz, default=0.0)
+        )
+        controller_update_lag_ratio = float(
+            cls._safe_ratio(controller_last_dt_s, controller_effective_period_s, default=0.0)
+        )
+        controller_updates_per_wall_second_est = float(controller_effective_rate_hz * effective_sim_rate)
+
+        mujoco_sim_dt_s = float(max(1e-9, float(mujoco_sim_dt_s)))
+        mujoco_control_steps_per_batch = int(max(1, int(mujoco_control_steps_per_batch)))
+        mujoco_batch_dt_s = float(mujoco_sim_dt_s * float(mujoco_control_steps_per_batch))
+        mujoco_batches_per_wall_second_est = float(
+            cls._safe_ratio(effective_sim_rate, mujoco_batch_dt_s, default=0.0)
+        )
+        mujoco_substeps_per_wall_second_est = float(
+            mujoco_batches_per_wall_second_est * float(mujoco_control_steps_per_batch)
+        )
+
+        runtime_perf_snapshot = dict(runtime_perf_snapshot or {})
+        loop_rate_hz = float(runtime_perf_snapshot.get("loop_rate_hz", 0.0) or 0.0)
+        avg_loop_ms = float(runtime_perf_snapshot.get("avg_loop_ms", 0.0) or 0.0)
+        compute_utilization_pct = float(runtime_perf_snapshot.get("compute_utilization_pct", 0.0) or 0.0)
+        sleep_share_pct = float(runtime_perf_snapshot.get("sleep_share_pct", 0.0) or 0.0)
+
+        top_stage = "-"
+        top_stage_share_pct = 0.0
+        stage_share_map = dict(runtime_perf_snapshot.get("stage_share_pct", {}) or {})
+        if stage_share_map:
+            best_name = None
+            best_share = float("-inf")
+            for name, share in stage_share_map.items():
+                try:
+                    share_f = float(share)
+                except (TypeError, ValueError):
+                    continue
+                if share_f > best_share:
+                    best_share = share_f
+                    best_name = str(name)
+            if best_name is not None:
+                top_stage = best_name
+                top_stage_share_pct = float(max(0.0, best_share))
+
+        return {
+            "runtime_requested_sim_seconds_per_wall_second": float(requested_sim_rate),
+            "runtime_effective_sim_seconds_per_wall_second": float(effective_sim_rate),
+            "runtime_effective_wall_seconds_per_sim_second": float(wall_seconds_per_sim_second),
+            "runtime_speed_efficiency_ratio": float(speed_efficiency_ratio),
+            "runtime_speed_efficiency_pct": float(speed_efficiency_pct),
+            "controller_requested_period_s": float(controller_requested_period_s),
+            "controller_effective_period_s": float(controller_effective_period_s),
+            "controller_effective_rate_ratio": float(controller_effective_rate_ratio),
+            "controller_update_lag_ratio": float(controller_update_lag_ratio),
+            "controller_updates_per_wall_second_est": float(controller_updates_per_wall_second_est),
+            "mujoco_batches_per_wall_second_est": float(mujoco_batches_per_wall_second_est),
+            "mujoco_substeps_per_wall_second_est": float(mujoco_substeps_per_wall_second_est),
+            "runtime_perf_loop_rate_hz": float(loop_rate_hz),
+            "runtime_perf_avg_loop_ms": float(avg_loop_ms),
+            "runtime_perf_compute_utilization_pct": float(compute_utilization_pct),
+            "runtime_perf_sleep_share_pct": float(sleep_share_pct),
+            "runtime_perf_top_stage": str(top_stage),
+            "runtime_perf_top_stage_share_pct": float(top_stage_share_pct),
+        }
+
     def _scenario_runtime_tuning(self, scenario_id):
         sid = str(scenario_id or ui_defaults.DEFAULT_SCENARIO_ID)
         with self.state.lock:
@@ -308,6 +409,15 @@ class PhysicsThreadLoopMixin:
             )
 
         queue_enabled = not (headless_no_render and optimization_running)
+        controller_stride = int(max(1, int(getattr(self, "_controller_update_stride_current", 1))))
+        controller_sampling_rate_hz = float(getattr(self, "controller_rate_hz", 50.0))
+        controller_effective_rate_hz = float(controller_sampling_rate_hz / float(controller_stride))
+        controller_last_dt_s = float(
+            getattr(self, "_controller_last_dt_s", 1.0 / max(1e-9, controller_effective_rate_hz))
+        )
+        mujoco_sim_dt_s = float(getattr(self, "sim_dt", 0.002))
+        mujoco_control_steps_per_batch = int(max(1, int(getattr(self, "control_steps", 1))))
+        mujoco_batch_dt_s = float(float(mujoco_control_steps_per_batch) * mujoco_sim_dt_s)
 
         est_x = float(force_location_est_xy[0]) if isinstance(force_location_est_xy, (tuple, list)) and len(force_location_est_xy) >= 2 else float("nan")
         est_y = float(force_location_est_xy[1]) if isinstance(force_location_est_xy, (tuple, list)) and len(force_location_est_xy) >= 2 else float("nan")
@@ -392,6 +502,16 @@ class PhysicsThreadLoopMixin:
             effective_sim_rate = 0.0
 
         runtime_perf_snapshot = dict(getattr(self, "_runtime_perf_snapshot", {}) or {})
+        runtime_health = self._runtime_derived_metrics(
+            optimization_speed_scale=optimization_speed_scale,
+            effective_sim_rate=effective_sim_rate,
+            controller_sampling_rate_hz=controller_sampling_rate_hz,
+            controller_stride=controller_stride,
+            controller_last_dt_s=controller_last_dt_s,
+            mujoco_sim_dt_s=mujoco_sim_dt_s,
+            mujoco_control_steps_per_batch=mujoco_control_steps_per_batch,
+            runtime_perf_snapshot=runtime_perf_snapshot,
+        )
         sample_payload = None
         if queue_enabled:
             sample_payload = {
@@ -429,8 +549,14 @@ class PhysicsThreadLoopMixin:
             "controller_input_filter_alpha": float(getattr(self, "_smart_force_alpha", 0.2)),
             "controller_input_filter_beta": float(getattr(self, "_smart_force_beta", 0.10)),
             "controller_input_filter_gamma": float(getattr(self, "_smart_force_gamma", 0.01)),
-            "controller_sampling_rate_hz": float(getattr(self, "controller_rate_hz", 50.0)),
+            "controller_sampling_rate_hz": float(controller_sampling_rate_hz),
+            "controller_update_stride": int(controller_stride),
+            "controller_effective_rate_hz": float(controller_effective_rate_hz),
+            "controller_last_dt_s": float(controller_last_dt_s),
             "physics_loop_rate_hz": float(getattr(self, "control_rate", 50.0)),
+            "mujoco_sim_dt_s": float(mujoco_sim_dt_s),
+            "mujoco_control_steps_per_batch": int(mujoco_control_steps_per_batch),
+            "mujoco_batch_dt_s": float(mujoco_batch_dt_s),
             "open_loop_feedback_force": float(self._direct_open_loop_feedback_force),
             "open_loop_target_met": bool(self._direct_open_loop_target_met),
             "effective_force_output_limit": float(self._effective_force_output_limit_value),
@@ -496,6 +622,7 @@ class PhysicsThreadLoopMixin:
                 effective_sim_rate / max(1e-9, float(optimization_speed_scale))
             ),
         }
+        debug_payload.update(runtime_health)
         if runtime_perf_snapshot:
             debug_payload["runtime_perf"] = dict(runtime_perf_snapshot)
 
