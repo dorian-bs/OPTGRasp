@@ -43,6 +43,32 @@ class TestOptimizationRuntimeSpeedScale(unittest.TestCase):
         self.assertLess(fast, 0.001)
         self.assertGreaterEqual(fast, 0.0002)
 
+    def test_runtime_idle_sleep_disabled_in_manual_mode(self):
+        """Validate manual mode skips fixed runtime loop sleep."""
+        self.assertEqual(PhysicsThread._runtime_loop_idle_sleep_s(1.0, optimization_running=False), 0.0)
+
+    def test_runtime_idle_sleep_preserved_in_optimization_mode(self):
+        """Validate optimization mode keeps runtime loop sleep scaling."""
+        expected = PhysicsThread._runtime_loop_sleep_s(4.0)
+        observed = PhysicsThread._runtime_loop_idle_sleep_s(4.0, optimization_running=True)
+        self.assertAlmostEqual(float(observed), float(expected), places=9)
+
+    def test_manual_telemetry_publish_cadence_gate(self):
+        """Validate manual telemetry publish gate emits on cadence boundaries."""
+        state = SharedState()
+        worker = PhysicsThread(state)
+        period = 1.0 / max(1e-9, float(worker._manual_telemetry_publish_hz()))
+
+        self.assertTrue(worker._manual_telemetry_publish_due(10.0))
+        self.assertFalse(worker._manual_telemetry_publish_due(10.0 + (0.5 * period)))
+        self.assertTrue(worker._manual_telemetry_publish_due(10.0 + (1.1 * period)))
+
+    def test_manual_telemetry_publish_hz_is_bounded(self):
+        """Validate manual telemetry publish Hz remains within safety bounds."""
+        hz = float(PhysicsThread._manual_telemetry_publish_hz())
+        self.assertGreaterEqual(hz, 5.0)
+        self.assertLessEqual(hz, 240.0)
+
     def test_render_gate_skips_capture_in_headless_mode(self):
         """Validate render gate skips capture in headless mode."""
         state = SharedState()

@@ -180,6 +180,7 @@ class PhysicsThread(
         self._runtime_perf_window_wall_s = float(time.perf_counter())
         self._runtime_perf_window_sim_s = 0.0
         self._runtime_perf_snapshot = {}
+        self._manual_telemetry_last_wall_s = 0.0
         self._reset_force_filter_state()
         self._reset_direct_open_loop_state()
 
@@ -200,6 +201,7 @@ class PhysicsThread(
         self._optimization_pace_anchor_wall_s = None
         self._optimization_pace_anchor_sim_s = None
         self._optimization_pace_scale = None
+        self._manual_telemetry_last_wall_s = 0.0
 
         self._controller_dt_error_ema_abs_s = 0.0
         self._controller_dt_error_max_s = 0.0
@@ -436,6 +438,20 @@ class PhysicsThread(
         scale = float(max(1e-6, float(speed_scale)))
         return float(max(2e-4, 0.005 / scale))
 
+    @classmethod
+    def _runtime_loop_idle_sleep_s(cls, speed_scale, optimization_running):
+        """Return optional idle sleep for the runtime loop.
+
+        Manual configuration testing should not incur fixed loop sleeps because
+        they can force sim-time below wall-time on heavier robot/XML settings.
+        Optimization mode keeps the historical sleep behavior and additional
+        pacing so throughput control remains bounded and deterministic.
+        """
+
+        if not bool(optimization_running):
+            return 0.0
+        return float(cls._runtime_loop_sleep_s(speed_scale))
+
     def _should_capture_frame(self):
         """Gate render cadence during optimization so simulation can run faster."""
 
@@ -484,6 +500,35 @@ class PhysicsThread(
 
         scale = float(max(1.0, float(speed_scale)))
         return int(max(1, round(scale / 6.0)))
+
+    @staticmethod
+    def _manual_telemetry_publish_hz():
+        """Return manual-mode telemetry publish cadence in wall-clock Hz."""
+
+        hz = float(getattr(ui_defaults, "MANUAL_TELEMETRY_PUBLISH_HZ", 60.0))
+        return float(np.clip(hz, 5.0, 240.0))
+
+    def _manual_telemetry_publish_due(self, now_wall_s):
+        """Gate manual-mode telemetry publishes to a stable wall-clock cadence."""
+
+        now = float(now_wall_s)
+        period_s = float(1.0 / max(1e-9, self._manual_telemetry_publish_hz()))
+        last = float(getattr(self, "_manual_telemetry_last_wall_s", 0.0) or 0.0)
+
+        if last <= 0.0:
+            self._manual_telemetry_last_wall_s = now
+            return True
+
+        elapsed_s = float(max(0.0, now - last))
+        if elapsed_s < period_s:
+            return False
+
+        periods = int(max(1, np.floor(elapsed_s / period_s)))
+        anchor = float(last + (float(periods) * period_s))
+        if (now - anchor) > (4.0 * period_s):
+            anchor = now
+        self._manual_telemetry_last_wall_s = anchor
+        return True
 
     @staticmethod
     def _optimization_controller_stride(speed_scale, control_type, fidelity_profile=None):
@@ -908,7 +953,13 @@ class PhysicsThread(
                 self._step_env_action(action, nstep=nstep)
                 stage_times["env_step"] = stage_times.get("env_step", 0.0) + (time.perf_counter() - t_stage)
 
-                should_publish = (batch_idx % publish_stride) == 0 or batch_idx == (sim_batches - 1)
+                with self.state.lock:
+                    optimization_running = bool(getattr(self.state, "optimization_running", False))
+
+                if optimization_running:
+                    should_publish = (batch_idx % publish_stride) == 0 or batch_idx == (sim_batches - 1)
+                else:
+                    should_publish = self._manual_telemetry_publish_due(time.perf_counter())
                 if should_publish:
                     t_stage = time.perf_counter()
                     self._append_plot_and_debug(
@@ -947,7 +998,11 @@ class PhysicsThread(
             stage_times["scenario_pause_check"] = stage_times.get("scenario_pause_check", 0.0) + (time.perf_counter() - t_stage)
 
             t_stage = time.perf_counter()
-            time.sleep(self._runtime_loop_sleep_s(speed_scale))
+            with self.state.lock:
+                optimization_running = bool(getattr(self.state, "optimization_running", False))
+            idle_sleep_s = float(self._runtime_loop_idle_sleep_s(speed_scale, optimization_running))
+            if idle_sleep_s > 1e-6:
+                time.sleep(idle_sleep_s)
             stage_times["sleep"] = stage_times.get("sleep", 0.0) + (time.perf_counter() - t_stage)
 
             t_stage = time.perf_counter()
