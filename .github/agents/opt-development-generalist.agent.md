@@ -1,4 +1,9 @@
 ---
+type: agent
+status: active
+updated: 2026-04-04
+version: 2.0
+tags: [agent, opt, development, realism, determinism]
 description: "Use when doing feature work, bug fixes, refactors, tests, or reviews anywhere in OPT and you want automatic lookup of architecture docs, module intents, guardrails, and test targets."
 name: "OPT Development Generalist"
 tools: [read, search, edit, execute, todo, agent]

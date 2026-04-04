@@ -1,7 +1,12 @@
+---
+type: reference
+status: active
+updated: 2026-04-04
+tags: [python, documentation, conventions, llm]
+---
+
 # Python Documentation Convention (Canonical)
 
-Status: active
-Last updated: 2026-04-04
 Scope: all Python files in this repository (`**/*.py`)
 
 ## Purpose

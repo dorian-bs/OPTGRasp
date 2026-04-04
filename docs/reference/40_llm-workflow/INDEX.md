@@ -1,0 +1,40 @@
+---
+type: moc
+status: active
+updated: 2026-04-04
+tags: [llm, workflow, index, navigation]
+---
+
+# LLM Workflow Index
+
+## Operating Contracts
+
+- [Agentic Development Operating System](./agentic-development-operating-system.md)
+- [LLM Development System](../00_home/llm-development-system.md)
+- [Agentic Assets Registry Mirror](./agentic-assets-registry.md)
+
+## Tooling
+
+- [Copilot Acceleration Stack](./copilot-acceleration-stack.md)
+- [Copilot Acceleration Stack Agent Guide](./copilot-acceleration-stack-agent-guide.md)
+- [Superpowers Codex Setup](./superpowers-codex-setup.md)
+
+## Automation
+
+- [Obsidian Code Map Automation](./obsidian-code-map-automation.md)
+- [Python Documentation Convention](./python-documentation-convention.md)
+- [Python Documentation Overhaul Queue](./python-documentation-overhaul-queue.md)
+
+## Campaigns
+
+- [Compact Profile Campaign](./compact-profile/campaign-compact-refactor.md)
+- [Compact Profile Wave Prompts](./compact-profile/wave-prompts.md)
+
+## External Agentic Surfaces
+
+- `.github/INDEX.md`
+- `.github/agents/INDEX.md`
+- `.github/prompts/INDEX.md`
+- `.github/instructions/INDEX.md`
+- `.github/hooks/README.md`
+- `.github/workflows/README.md`

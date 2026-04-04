@@ -1,8 +1,15 @@
 ---
+type: prompt
+status: active
+updated: 2026-04-04
+version: 2.0
+tags: [prompt, python, documentation, overhaul]
 name: "Start Python Documentation Overhaul"
 description: "Start a repository-wide Python documentation refactor with global convention setup, dependency-aware file ordering, and checkpointed execution."
 argument-hint: "Scope and strictness, for example: all Python files, maximum rigor, continue until done."
 agent: "Python Documentation Overhaul"
+campaign: "python-documentation-overhaul"
+phase: "start"
 ---
 
 Start the repository-wide Python documentation overhaul from scratch.

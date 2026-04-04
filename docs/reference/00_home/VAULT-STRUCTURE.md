@@ -2,7 +2,7 @@
 type: contract
 scope: reference-vault
 status: active
-updated: 2026-04-02
+updated: 2026-04-04
 tags: [obsidian, structure, llm, governance]
 ---
 
@@ -19,6 +19,7 @@ If a file does not satisfy its intended function, update or delete it.
 4. Allow strong refactor decisions in code and docs.
 5. Ask user approval only for major behavior-contract changes.
 6. Keep simulator usage docs in `docs/simulator-usage` and app-development vault in `docs/reference`.
+7. Mirror `.github` agentic assets in `40_llm-workflow` so Obsidian navigation stays complete.
 
 ## File Registry
 
@@ -41,9 +42,14 @@ If a file does not satisfy its intended function, update or delete it.
 | `30_reviews/quality/codebase-quality-review-2026-03-22.md` | System-level quality snapshot and risk ranking. | Historical quality checkpoint for longitudinal comparison. | Keep. | Never edit conclusions silently; append or create new dated review. |
 | `30_reviews/quality/dashboard-mixin-refactor-report-2026-04-02.md` | Detailed report of dashboard refactor outcomes. | Historical evidence note for maintainability interventions. | Keep. | Follow-up audit on same scope or correction with explicit note. |
 | `40_llm-workflow/superpowers-codex-setup.md` | Setup guide for Codex Superpowers stack. | Minimal reproducible setup for agent capability parity. | Keep. | Tooling paths, install method, or config keys change. |
+| `40_llm-workflow/INDEX.md` | LLM workflow navigation index. | Single entry point for workflow notes, automation, and campaign links. | Keep. | Add/remove/rename in `40_llm-workflow`. |
+| `40_llm-workflow/agentic-assets-registry.md` | In-vault mirror of `.github` agentic assets. | Bridge note so Obsidian users can inspect external governance surfaces. | Keep. | `.github` agent/prompt/instruction/hook structure changes. |
 | `40_llm-workflow/copilot-acceleration-stack.md` | VS Code + Copilot productivity stack. | Curated high-impact extension and settings reference. | Keep. | Toolchain recommendations or required settings change. |
+| `40_llm-workflow/copilot-acceleration-stack-agent-guide.md` | Agent execution patterns for the acceleration stack. | Canonical agent-facing usage layer for tooling guidance. | Keep. | Tool usage patterns or quality loop changes. |
 | `40_llm-workflow/agentic-development-operating-system.md` | Repository-level high-reliability agent loop and guardrails. | Canonical operating system for autonomous LLM execution in this repo. | Keep. | Workflow loop, realism guardrails, or quality gates change. |
 | `40_llm-workflow/obsidian-code-map-automation.md` | Regeneration workflow for code relationship notes. | Canonical automation guide for Obsidian dependency mapping. | Keep. | Generation command/output conventions change. |
+| `40_llm-workflow/python-documentation-convention.md` | Canonical Python documentation convention for repository edits. | Source-of-truth policy note backing instruction and hook enforcement. | Keep. | Documentation convention or enforcement policy changes. |
+| `40_llm-workflow/python-documentation-overhaul-queue.md` | Dependency-aware file queue for Python documentation overhaul. | Historical and operational queue artifact for overhaul batches. | Keep while convention campaign remains relevant. | Queue generation logic or campaign lifecycle changes. |
 | `40_llm-workflow/compact-profile/campaign-compact-refactor.md` | Contract and safety invariants for compact-profile campaign. | Strategic campaign charter with ledger and go/no-go rules. | Keep. | Campaign goals, invariants, or acceptance rules change. |
 | `40_llm-workflow/compact-profile/wave-prompts.md` | Canonical prompts for waves A-E in one file. | Single compact prompt source to avoid cross-file drift. | Keep. | Wave scope/rules/verification changes. |
 | `60_code-map/INDEX.md` | Generated hotspot/index entry for module relationship notes. | Main navigation page for Obsidian architecture graph exploration. | Keep generated. | Run `src/scripts/generate_obsidian_map.sh`. |

@@ -2,7 +2,7 @@
 type: log
 scope: reference-vault
 status: active
-updated: 2026-04-02
+updated: 2026-04-04
 tags: [obsidian, changelog, llm, maintenance]
 ---
 
@@ -37,6 +37,21 @@ Keep entries short, factual, and decision-focused.
 - Why: LLMs needed machine-readable "why this module exists" metadata for every module, not only graph edges.
 - Impact: Generated module notes now include intent, guardrails, and primary tests with index-level intent coverage.
 - Follow-up: Add module overrides for any new high-risk module introduced in future refactors.
+
+- Change: Added `40_llm-workflow/INDEX.md` and `40_llm-workflow/agentic-assets-registry.md`.
+- Why: LLM workflow notes lacked a canonical index and did not mirror `.github` governance assets inside the Obsidian vault.
+- Impact: Workflow discovery is now centralized and `.github` assets are visible from in-vault navigation.
+- Follow-up: Keep the mirror registry synchronized with `.github/INDEX.md` on every agentic-asset structure change.
+
+- Change: Standardized `.github` agent and instruction frontmatter with lifecycle metadata (`type`, `status`, `updated`, `tags`, `version`) and reorganized prompts into campaign folders.
+- Why: Prompt and agent metadata contracts were inconsistent and one planning prompt used non-canonical naming.
+- Impact: Prompt paths are now campaign-oriented (`python-documentation`, `sensor-controller-overhaul`) with explicit phases and stronger governance readability.
+- Follow-up: Archive retired prompts using `status: archived` under campaign folders rather than restoring flat prompt layouts.
+
+- Change: Added markdown governance gate coverage to `.github/hooks` and documented hook/workflow surfaces.
+- Why: Markdown pipeline quality had no automated guardrails comparable to the Python documentation gate.
+- Impact: Metadata, registry, naming, and link-consistency checks can now be enforced on markdown edits.
+- Follow-up: Keep gate rules aligned with `.github/GOVERNANCE-POLICY.md` and vault structure contracts.
 
 ## 2026-04-02
 

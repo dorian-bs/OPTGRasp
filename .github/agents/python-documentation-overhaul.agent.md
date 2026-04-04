@@ -1,4 +1,9 @@
 ---
+type: agent
+status: active
+updated: 2026-04-04
+version: 1.1
+tags: [agent, python, documentation, quality]
 description: "Use when overhauling Python documentation across the OPT simulator codebase, enforcing global docstring/comment conventions, and processing files in dependency-aware order."
 name: "Python Documentation Overhaul"
 tools: [read, search, edit, execute, todo]

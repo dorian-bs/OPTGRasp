@@ -1,0 +1,27 @@
+---
+type: reference
+status: active
+updated: 2026-04-04
+tags: [hooks, quality-gates, governance]
+---
+
+# Hook Surface
+
+`.github/hooks/python-documentation-quality.json` runs post-tool quality gates.
+
+## Active Post-Tool Gates
+
+- `.github/hooks/scripts/post_tool_markdown_governance_gate.py`
+- `.github/hooks/scripts/post_tool_python_doc_gate.py`
+
+## Coverage
+
+- Markdown governance: frontmatter, naming, registry indexing, relative-link validity.
+- Python documentation: docstring contracts and targeted runtime/UI tests for touched paths.
+
+## Manual Validation
+
+```bash
+python .github/hooks/scripts/post_tool_markdown_governance_gate.py < payload.json
+python .github/hooks/scripts/post_tool_python_doc_gate.py < payload.json
+```

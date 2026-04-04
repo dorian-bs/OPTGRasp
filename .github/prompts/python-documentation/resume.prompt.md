@@ -1,8 +1,15 @@
 ---
+type: prompt
+status: active
+updated: 2026-04-04
+version: 2.0
+tags: [prompt, python, documentation, overhaul]
 name: "Resume Python Documentation Overhaul"
 description: "Resume a long-running Python documentation overhaul from a compact checkpoint with ordered file queue and validation continuity."
 argument-hint: "Paste latest checkpoint summary and any scope updates."
 agent: "Python Documentation Overhaul"
+campaign: "python-documentation-overhaul"
+phase: "resume"
 ---
 
 Resume the repository-wide Python documentation overhaul using the checkpoint below.

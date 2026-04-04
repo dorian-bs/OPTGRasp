@@ -102,6 +102,7 @@ If you are using an autonomous coding agent in this repository, start here:
 
 - Repository agent contract: [AGENTS.md](AGENTS.md)
 - Copilot repo instructions: [.github/copilot-instructions.md](.github/copilot-instructions.md)
+- Agentic assets registry: [.github/INDEX.md](.github/INDEX.md)
 - Agentic operating system: [docs/reference/40_llm-workflow/agentic-development-operating-system.md](docs/reference/40_llm-workflow/agentic-development-operating-system.md)
 - Copilot acceleration stack: [docs/reference/40_llm-workflow/copilot-acceleration-stack.md](docs/reference/40_llm-workflow/copilot-acceleration-stack.md)
 - Copilot acceleration stack for agents: [docs/reference/40_llm-workflow/copilot-acceleration-stack-agent-guide.md](docs/reference/40_llm-workflow/copilot-acceleration-stack-agent-guide.md)

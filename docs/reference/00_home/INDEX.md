@@ -1,7 +1,7 @@
 ---
 type: moc
 status: active
-updated: 2026-04-02
+updated: 2026-04-04
 tags: [moc, knowledge-system, llm]
 ---
 
@@ -16,7 +16,9 @@ This vault is structured for high-signal LLM execution: minimal files, explicit 
 - [Reference Dataview Dashboard](./dataview-dashboard.md)
 - [Simulator Usage Docs](../../simulator-usage/INDEX.md)
 - [LLM Development Workflow](./llm-development-system.md)
+- [LLM Workflow Index](../40_llm-workflow/INDEX.md)
 - [Agentic Development Operating System](../40_llm-workflow/agentic-development-operating-system.md)
+- [Agentic Assets Registry Mirror](../40_llm-workflow/agentic-assets-registry.md)
 - [Superpowers Setup for Codex](../40_llm-workflow/superpowers-codex-setup.md)
 - [Copilot Acceleration Stack](../40_llm-workflow/copilot-acceleration-stack.md)
 - [Obsidian Code Map Automation](../40_llm-workflow/obsidian-code-map-automation.md)

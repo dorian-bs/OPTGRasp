@@ -1,4 +1,9 @@
 ---
+type: instruction
+status: active
+updated: 2026-04-04
+version: 1.1
+tags: [instruction, python, documentation, conventions]
 description: "Use when editing Python in OPT to enforce concise, connected, low-redundancy documentation for humans and LLMs."
 name: "Python Documentation Convention"
 applyTo: "**/*.py"

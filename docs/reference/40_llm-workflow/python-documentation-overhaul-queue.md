@@ -1,3 +1,10 @@
+---
+type: log
+status: active
+updated: 2026-04-04
+tags: [python, documentation, queue, workflow]
+---
+
 # Python Documentation Overhaul Queue
 
 Status: completed (non-archived scope)
@@ -5,7 +12,7 @@ Generated: 2026-04-04
 Source: import-graph topological order with deterministic cycle fallback
 Completion: 2026-04-04
 Scope note: Archived code under data/zarchival is excluded per user request.
-Progress: 114/114 non-archived Python files updated to the canonical convention.
+Progress: 116/116 non-archived Python files updated to the canonical convention.
 
 ## Ordering Method
 
@@ -14,7 +21,7 @@ Progress: 114/114 non-archived Python files updated to the canonical convention.
 3. Append cycle members in deterministic lexical order when SCCs prevent full topological ordering.
 4. Annotate each file with overhaul phase labels for batching and review windows.
 
-- Total files: 124
+- Total files: 126
 - Cycle fallback members: 32
 
 ## Phase Counts
@@ -24,8 +31,8 @@ Progress: 114/114 non-archived Python files updated to the canonical convention.
 - 3-runtime-control-and-simulator: 27 files
 - 4-optimization-pipeline: 4 files
 - 5-ui-runtime-and-dashboard: 13 files
-- 6-scripts-and-entrypoints: 20 files
-- 7-tests: 32 files
+- 6-scripts-and-entrypoints: 21 files
+- 7-tests: 33 files
 
 ## Canonical One-by-One Processing Queue
 
@@ -153,3 +160,5 @@ Progress: 114/114 non-archived Python files updated to the canonical convention.
 122. [7-tests] src/tests/test_pid_controller.py
 123. [7-tests] src/tests/test_ui_previous_run_pin.py
 124. [7-tests] src/tests/test_ui_sensor_override_updates.py
+125. [6-scripts-and-entrypoints] .github/hooks/scripts/post_tool_markdown_governance_gate.py
+126. [7-tests] src/tests/test_agentic_markdown_governance_contract.py

@@ -28,6 +28,7 @@ Primary objective order:
 3. docs/simulator-usage/control-modeling.md
 4. docs/reference/60_code-map/INDEX.md
 5. docs/reference/60_code-map/module-intent-registry.json
+6. .github/INDEX.md
 
 ## Recommended Execution Loop
 
