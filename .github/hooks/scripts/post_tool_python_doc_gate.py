@@ -111,6 +111,15 @@ REQUIRED_MODULE_DOC_SECTIONS = (
 )
 
 
+def _requires_sectioned_module_docstring(rel_path: str) -> bool:
+    """Return whether module docstring section headers are mandatory.
+
+    Package ``__init__.py`` files often serve as lightweight export surfaces,
+    so they only require a non-empty module docstring.
+    """
+    return not rel_path.endswith("/__init__.py")
+
+
 def _read_hook_payload() -> dict:
     raw = sys.stdin.read().strip()
     if not raw:
@@ -201,6 +210,73 @@ def _normalize_path_to_repo(repo_root: Path, candidate: str) -> str | None:
     return rel_text
 
 
+def _extract_repo_files_from_payload(payload: dict, repo_root: Path) -> list[str]:
+    """Extract repository-relative file paths from hook payload values.
+
+    This includes patch payload paths so non-Python edits can be distinguished
+    from missing-path events before any git-diff fallback logic runs.
+    """
+    candidates: set[str] = set()
+    path_like_keys = {
+        "file",
+        "filepath",
+        "file_path",
+        "path",
+        "target",
+        "targetfile",
+        "target_file",
+        "uri",
+    }
+
+    def normalize_any_path(candidate: str) -> str | None:
+        text = candidate.strip().replace("\\", "/")
+        as_path = Path(text)
+        if not as_path.is_absolute():
+            rel = text[2:] if text.startswith("./") else text
+            if not rel or rel.startswith("zarchival/"):
+                return None
+            return rel
+
+        try:
+            rel = as_path.resolve().relative_to(repo_root.resolve())
+        except (ValueError, OSError):
+            return None
+
+        rel_text = str(rel).replace("\\", "/")
+        if rel_text.startswith("zarchival/"):
+            return None
+        return rel_text
+
+    def walk(obj: object) -> None:
+        if isinstance(obj, dict):
+            for key, value in obj.items():
+                key_lower = key.lower()
+                if isinstance(value, str):
+                    if key_lower in path_like_keys or "file" in key_lower or "path" in key_lower:
+                        normalized = normalize_any_path(value)
+                        if normalized:
+                            candidates.add(normalized)
+
+                    # Parse patch-style payload text to recover edited file paths.
+                    if "***" in value and "File:" in value:
+                        matches = re.findall(
+                            r"\*\*\*\s+(?:Add|Update|Delete)\s+File:\s+(.+)",
+                            value,
+                        )
+                        for match in matches:
+                            normalized = normalize_any_path(match)
+                            if normalized:
+                                candidates.add(normalized)
+                else:
+                    walk(value)
+        elif isinstance(obj, list):
+            for item in obj:
+                walk(item)
+
+    walk(payload)
+    return sorted(candidates)
+
+
 def _extract_python_files_from_payload(payload: dict, repo_root: Path) -> list[str]:
     candidates: set[str] = set()
     path_like_keys = {
@@ -273,6 +349,9 @@ def _module_docstring_failure(rel_path: str) -> str:
 
 def _docstring_failures_for_file(repo_root: Path, rel_path: str) -> list[str]:
     path = repo_root / rel_path
+    if not path.exists():
+        # Deletions should not be treated as docstring violations.
+        return []
     try:
         source = path.read_text(encoding="utf-8")
     except OSError as exc:
@@ -287,7 +366,7 @@ def _docstring_failures_for_file(repo_root: Path, rel_path: str) -> list[str]:
     module_doc = ast.get_docstring(tree, clean=False)
     if not module_doc:
         failures.append(_module_docstring_failure(rel_path))
-    elif not rel_path.startswith("src/tests/"):
+    elif not rel_path.startswith("src/tests/") and _requires_sectioned_module_docstring(rel_path):
         for section in REQUIRED_MODULE_DOC_SECTIONS:
             if section not in module_doc:
                 failures.append(
@@ -399,10 +478,14 @@ def main() -> int:
         return 0
 
     repo_root = _repo_root()
+    payload_files = _extract_repo_files_from_payload(payload, repo_root)
     changed_files = _extract_python_files_from_payload(payload, repo_root)
     if not _is_edit_event(payload) and not changed_files:
         return 0
     if not changed_files:
+        # If payload identifies files and none are Python, skip this gate.
+        if payload_files:
+            return 0
         changed_files = _changed_python_files(repo_root)
     if not changed_files:
         return 0

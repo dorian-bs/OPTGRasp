@@ -20,6 +20,7 @@ tags: [hooks, quality-gates, governance]
 - Markdown governance: frontmatter, naming, registry indexing, relative-link validity.
 - Agentic linkage integrity: prompt-agent wiring, campaign-folder alignment, agent default skill/prompt references.
 - Python documentation: docstring contracts and targeted runtime/UI tests for touched paths.
+  For package `__init__.py` files, a non-empty module docstring is required, but section headers are optional.
 
 ## Manual Validation
 
