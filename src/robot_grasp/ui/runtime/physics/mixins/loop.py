@@ -310,6 +310,7 @@ class PhysicsThreadLoopMixin:
         return False
 
     def _sync_target_force_from_scenario(self):
+        """Sync scenario-authored target force using explicit signed clamp semantics."""
         scenario = getattr(self.scenario_player, "scenario", None)
         if scenario is None:
             return
@@ -335,7 +336,7 @@ class PhysicsThreadLoopMixin:
         if base_peak > 1e-9:
             desired_target = float(desired_target * (scenario_max_force / base_peak))
 
-        desired_target = float(max(0.0, min(max(0.0, scenario_max_force), desired_target)))
+        desired_target = float(ui_defaults.clamp_scenario_target_force(desired_target, scenario_max_force))
 
         with self.state.lock:
             control_mode = str(getattr(self.state, "control_mode", ui_defaults.DEFAULT_CONTROL_MODE) or ui_defaults.DEFAULT_CONTROL_MODE)
@@ -397,7 +398,11 @@ class PhysicsThreadLoopMixin:
         """
         ctrl_type = control_cfg["control_type"]
         control_mode = control_cfg["control_mode"]
-        force_command_mode = str(control_cfg.get("force_command_mode", ui_defaults.DEFAULT_FORCE_COMMAND_MODE) or ui_defaults.DEFAULT_FORCE_COMMAND_MODE)
+        force_command_mode = str(
+            ui_defaults.canonical_force_command_mode(
+                control_cfg.get("force_command_mode", ui_defaults.DEFAULT_FORCE_COMMAND_MODE)
+            )
+        )
         position_target = control_cfg["position_target"]
 
         ctrl_lock = getattr(self, "_controller_lock", None)
@@ -604,6 +609,7 @@ class PhysicsThreadLoopMixin:
             "mode": str(control_mode),
             "sim_time_s": float(self.sys_time),
             "force_command_mode": str(force_command_mode),
+            "scenario_target_force_sign_contract": str(getattr(ui_defaults, "SCENARIO_TARGET_FORCE_SIGN_CONTRACT", "signed_symmetric")),
             "controller": str(ctrl_type),
             "target_force": float(target),
             "smart_force": float(smart_force),

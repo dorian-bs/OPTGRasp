@@ -37,6 +37,17 @@ from robot_grasp.ui.dashboard.helpers.persistence_payloads import (
 
 class TestDashboardHelpers(unittest.TestCase):
     """Implement TestDashboardHelpers behavior."""
+    def test_force_command_mode_canonicalization_is_closed_loop(self):
+        """Validate unsupported force mode tokens normalize to canonical closed-loop."""
+        self.assertEqual(
+            ui_defaults.canonical_force_command_mode("Open-loop"),
+            ui_defaults.DEFAULT_FORCE_COMMAND_MODE,
+        )
+        self.assertEqual(
+            ui_defaults.canonical_force_command_mode("closed_loop"),
+            ui_defaults.DEFAULT_FORCE_COMMAND_MODE,
+        )
+
     def test_normalize_range_pair_handles_non_iterable_payload(self):
         """Validate normalize range pair handles non iterable payload."""
         lo, hi = normalize_range_pair(

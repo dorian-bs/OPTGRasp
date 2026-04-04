@@ -26,6 +26,7 @@ SCENARIO_END_TIME_MAX_S = 60.0
 DEFAULT_SCENARIO_MAX_FORCE_N = 1.0
 SCENARIO_MAX_FORCE_MIN_N = 0.05
 SCENARIO_MAX_FORCE_MAX_N = 25.0
+SCENARIO_TARGET_FORCE_SIGN_CONTRACT = "signed_symmetric"
 DEFAULT_SCENARIO_CUTOFF_PAUSE_OFFSET_S = 0.05
 DEFAULT_GRAVITY_SCALE = 1.0
 GRAVITY_SCALE_MIN = 0.10
@@ -602,6 +603,7 @@ RUNTIME_DEFAULTS = {
     "scenario_end_time_bounds_s": (SCENARIO_END_TIME_MIN_S, SCENARIO_END_TIME_MAX_S),
     "scenario_max_force_n": DEFAULT_SCENARIO_MAX_FORCE_N,
     "scenario_max_force_bounds_n": (SCENARIO_MAX_FORCE_MIN_N, SCENARIO_MAX_FORCE_MAX_N),
+    "scenario_target_force_sign_contract": SCENARIO_TARGET_FORCE_SIGN_CONTRACT,
     "scenario_cutoff_pause_offset_s": DEFAULT_SCENARIO_CUTOFF_PAUSE_OFFSET_S,
     "gravity_scale": DEFAULT_GRAVITY_SCALE,
     "gravity_scale_bounds": (GRAVITY_SCALE_MIN, GRAVITY_SCALE_MAX),
@@ -851,6 +853,26 @@ def default_input_filter_alpha_for_controller(controller_type: str) -> float:
     if token in CONTROLLER_TYPE_DEFAULTS:
         return float(CONTROLLER_TYPE_DEFAULTS[token]["input_filter_alpha"])
     return float(DEFAULT_CONTROLLER_INPUT_FILTER_ALPHA)
+
+
+def canonical_force_command_mode(mode_name: str) -> str:
+    """Return canonical runtime force-command mode token."""
+
+    token = str(mode_name or DEFAULT_FORCE_COMMAND_MODE).strip()
+    if token in FORCE_COMMAND_MODES:
+        return token
+    normalized = token.lower().replace("_", "-").replace(" ", "-")
+    if normalized == "closed-loop":
+        return DEFAULT_FORCE_COMMAND_MODE
+    return DEFAULT_FORCE_COMMAND_MODE
+
+
+def clamp_scenario_target_force(target_force: float, max_force_n: float) -> float:
+    """Clamp scenario target force using explicit signed runtime semantics."""
+
+    force_limit = float(max(0.0, abs(float(max_force_n))))
+    target = float(target_force)
+    return float(max(-force_limit, min(force_limit, target)))
 
 
 def canonical_input_filter_method(method_name: str) -> str:

@@ -130,6 +130,9 @@ class UIControlsMixin:
         if field == "scenario_id":
             return scenario_label_to_id(str(app_data))
 
+        if field == "force_command_mode":
+            return str(ui_defaults.canonical_force_command_mode(app_data))
+
         if field == "controller_input_filter_method":
             allowed_methods = {
                 str(ui_defaults.canonical_input_filter_method(v)).strip().lower()
@@ -145,11 +148,6 @@ class UIControlsMixin:
             ).strip().lower()
 
         strict_choice_fields = {
-            "force_command_mode": (
-                {str(v) for v in ui_defaults.FORCE_COMMAND_MODES},
-                str(ui_defaults.DEFAULT_FORCE_COMMAND_MODE),
-                False,
-            ),
             "sensor_sign_mode": (
                 {str(v).strip().lower() for v in ui_defaults.SENSOR_SIGN_MODES},
                 str(ui_defaults.DEFAULT_SENSOR_SIGN_MODE_FALLBACK).strip().lower(),
@@ -1486,26 +1484,26 @@ class UIControlsMixin:
         with self.state.lock:
             control_mode = str(getattr(self.state, "control_mode", ui_defaults.DEFAULT_CONTROL_MODE))
             controller_type = str(getattr(self.state, "controller_type", ui_defaults.DEFAULT_CONTROLLER_TYPE))
-            force_command_mode = str(getattr(self.state, "force_command_mode", ui_defaults.DEFAULT_FORCE_COMMAND_MODE) or ui_defaults.DEFAULT_FORCE_COMMAND_MODE)
 
         self._sync_main_command_ui_visibility()
         is_force_mode = (control_mode == "Force")
-        is_closed_loop_force = is_force_mode and (force_command_mode == ui_defaults.DEFAULT_FORCE_COMMAND_MODE)
 
         if dpg.does_item_exist("ui_controller_type"):
-            dpg.configure_item("ui_controller_type", show=is_closed_loop_force)
-        if dpg.does_item_exist("ui_force_command_mode"):
-            dpg.configure_item("ui_force_command_mode", show=is_force_mode)
+            dpg.configure_item("ui_controller_type", show=is_force_mode)
         if dpg.does_item_exist("ui_pid_group"):
-            dpg.configure_item("ui_pid_group", show=(is_closed_loop_force and controller_type == "PID"))
+            dpg.configure_item("ui_pid_group", show=(is_force_mode and controller_type == "PID"))
         if dpg.does_item_exist("ui_mpc_group"):
-            dpg.configure_item("ui_mpc_group", show=(is_closed_loop_force and controller_type == "MPC"))
+            dpg.configure_item("ui_mpc_group", show=(is_force_mode and controller_type == "MPC"))
 
     def _capture_manual_control_snapshot(self):
         with self.state.lock:
             return {
                 "target_force": float(getattr(self.state, "target_force", ui_defaults.DEFAULT_TARGET_FORCE)),
-                "force_command_mode": str(getattr(self.state, "force_command_mode", ui_defaults.DEFAULT_FORCE_COMMAND_MODE) or ui_defaults.DEFAULT_FORCE_COMMAND_MODE),
+                "force_command_mode": str(
+                    ui_defaults.canonical_force_command_mode(
+                        getattr(self.state, "force_command_mode", ui_defaults.DEFAULT_FORCE_COMMAND_MODE)
+                    )
+                ),
                 "sensor_sign_mode": str(getattr(self.state, "sensor_sign_mode", ui_defaults.DEFAULT_SENSOR_SIGN_MODE_FALLBACK) or ui_defaults.DEFAULT_SENSOR_SIGN_MODE_FALLBACK),
                 "position_target": float(getattr(self.state, "position_target", ui_defaults.DEFAULT_POSITION_TARGET)),
                 "lift_target": float(getattr(self.state, "lift_target", ui_defaults.DEFAULT_LIFT_TARGET)),
@@ -1558,6 +1556,12 @@ class UIControlsMixin:
 
             if "mpc_horizon" in snapshot:
                 self.state.mpc_horizon = int(snapshot["mpc_horizon"])
+
+            self.state.force_command_mode = str(
+                ui_defaults.canonical_force_command_mode(
+                    getattr(self.state, "force_command_mode", ui_defaults.DEFAULT_FORCE_COMMAND_MODE)
+                )
+            )
 
             self.state.controller_input_filter_enabled = bool(getattr(self.state, "controller_input_filter_enabled", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ENABLED))
             self.state.controller_input_filter_method = str(
@@ -1624,7 +1628,6 @@ class UIControlsMixin:
             updates = {
                 "ui_target_force": self.state.target_force,
                 "ui_control_mode": self.state.control_mode,
-                "ui_force_command_mode": str(getattr(self.state, "force_command_mode", ui_defaults.DEFAULT_FORCE_COMMAND_MODE) or ui_defaults.DEFAULT_FORCE_COMMAND_MODE),
                 "ui_sensor_sign_mode": str(getattr(self.state, "sensor_sign_mode", ui_defaults.DEFAULT_SENSOR_SIGN_MODE_FALLBACK) or ui_defaults.DEFAULT_SENSOR_SIGN_MODE_FALLBACK),
                 "ui_controller_type": self.state.controller_type,
                 "ui_position_target": self.state.position_target,

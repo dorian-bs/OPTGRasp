@@ -61,15 +61,19 @@ class TestPhysicsThreadGripperMapping(unittest.TestCase):
         mapped = worker._map_gripper_command_to_ctrl(0.5)
         self.assertAlmostEqual(mapped, 1.0)
 
-    def test_open_loop_force_mode_bypasses_controller_updates(self):
-        """Validate open loop force mode bypasses controller updates."""
+    def test_noncanonical_force_mode_falls_back_to_closed_loop_updates(self):
+        """Validate unsupported force-command tokens still run closed-loop control."""
         worker = self._build_thread(out_limit=1.0)
 
-        class _NoCallController:
-            def update(self, *args, **kwargs):
-                raise AssertionError("controller update should not be called in Open-loop mode")
+        class _CountingController:
+            def __init__(self):
+                self.calls = 0
 
-        worker.ctrl = _NoCallController()
+            def update(self, *args, **kwargs):
+                self.calls += 1
+                return 0.42
+
+        worker.ctrl = _CountingController()
         worker.gripper_force_sign = 1.0
 
         grip_cmd = worker._compute_gripper_commands(
@@ -83,22 +87,17 @@ class TestPhysicsThreadGripperMapping(unittest.TestCase):
             measured_force=0.25,
         )
 
-        self.assertAlmostEqual(grip_cmd, 1.6)
+        self.assertAlmostEqual(grip_cmd, 0.42)
+        self.assertEqual(worker.ctrl.calls, 1)
+        self.assertFalse(worker._direct_open_loop_target_met)
+        self.assertAlmostEqual(worker._direct_open_loop_feedback_force, 0.0)
 
-    def test_open_loop_force_mode_uses_ideal_force_feedback_for_target_gating(self):
-        """Validate open loop force mode uses ideal force feedback for target gating."""
+    def test_noncanonical_force_mode_ignores_ideal_force_shortcuts(self):
+        """Validate unsupported force-command mode does not use ideal-force open-loop path."""
         worker = self._build_thread(out_limit=1.0)
 
-        worker.ctrl = SimpleNamespace(
-            output_limit=0.6,
-            max_velocity=2.0,
-            intent_policy=ForceIntentPolicy(ForceIntentPolicyConfig()),
-            last_p=0.0,
-            last_i=0.0,
-            last_d=0.0,
-            last_error=0.0,
-            last_output=0.0,
-        )
+        worker.ctrl = mock.Mock(output_limit=0.6, max_velocity=2.0)
+        worker.ctrl.update.return_value = 0.3
         worker.gripper_force_sign = 1.0
 
         cfg = {
@@ -109,21 +108,19 @@ class TestPhysicsThreadGripperMapping(unittest.TestCase):
             "position_target": 0.0,
         }
 
-        cmd_met = worker._compute_gripper_commands(
+        grip_cmd = worker._compute_gripper_commands(
             control_cfg=cfg,
-            measured_force=0.0,
+            measured_force=0.2,
             ideal_force=1.2,
         )
-        self.assertAlmostEqual(cmd_met, 0.0)
-        self.assertTrue(worker._direct_open_loop_target_met)
 
-        cmd_unmet = worker._compute_gripper_commands(
-            control_cfg=cfg,
-            measured_force=3.0,
-            ideal_force=0.0,
-        )
-        self.assertGreater(cmd_unmet, 0.0)
+        args, kwargs = worker.ctrl.update.call_args
+        self.assertAlmostEqual(float(args[0]), 0.2)
+        self.assertAlmostEqual(float(args[2]), 1.0)
+        self.assertEqual(kwargs, {})
+        self.assertAlmostEqual(grip_cmd, 0.3)
         self.assertFalse(worker._direct_open_loop_target_met)
+        self.assertAlmostEqual(worker._direct_open_loop_feedback_force, 0.0)
 
     def test_closed_loop_zero_target_holds_barely_open_command(self):
         """Validate closed-loop zero target settles to a small open command."""

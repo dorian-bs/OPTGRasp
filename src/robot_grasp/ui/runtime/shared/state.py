@@ -1261,9 +1261,11 @@ class SharedState:
             self.loaded_schema_version = int(data.get("schema_version", 0) or 0)
             self.controller_type = data.get("controller_type", ui_defaults.DEFAULT_CONTROLLER_TYPE)
             self.control_mode = data.get("control_mode", ui_defaults.DEFAULT_CONTROL_MODE)
-            self.force_command_mode = str(data.get("force_command_mode", ui_defaults.DEFAULT_FORCE_COMMAND_MODE) or ui_defaults.DEFAULT_FORCE_COMMAND_MODE)
-            if self.force_command_mode not in ui_defaults.FORCE_COMMAND_MODES:
-                self.force_command_mode = ui_defaults.DEFAULT_FORCE_COMMAND_MODE
+            self.force_command_mode = str(
+                ui_defaults.canonical_force_command_mode(
+                    data.get("force_command_mode", ui_defaults.DEFAULT_FORCE_COMMAND_MODE)
+                )
+            )
             self.target_force = data.get("target_force", ui_defaults.DEFAULT_TARGET_FORCE)
             self.position_target = float(data.get("position_target", ui_defaults.DEFAULT_POSITION_TARGET))
             self.lift_target = data.get("lift_target", ui_defaults.DEFAULT_LIFT_TARGET)

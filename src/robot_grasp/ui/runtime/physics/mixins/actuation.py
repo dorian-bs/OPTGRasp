@@ -579,7 +579,6 @@ class PhysicsThreadActuationMixin:
         target = control_cfg["target_force"]
         ctrl_type = control_cfg["control_type"]
         control_mode = control_cfg["control_mode"]
-        force_command_mode = str(control_cfg.get("force_command_mode", ui_defaults.DEFAULT_FORCE_COMMAND_MODE) or ui_defaults.DEFAULT_FORCE_COMMAND_MODE)
         position_target = control_cfg["position_target"]
         if controller_dt is None:
             controller_rate_hz = float(max(1e-3, float(getattr(self, "controller_rate_hz", self.control_rate))))
@@ -599,47 +598,15 @@ class PhysicsThreadActuationMixin:
             if hasattr(self.ctrl, "output_limit"):
                 self.ctrl.output_limit = float(effective_limit)
             self._effective_force_output_limit_value = float(effective_limit)
-
-            if force_command_mode == "Open-loop":
-                feedback_force = measured_force if ideal_force is None else ideal_force
-                feedback_force = max(0.0, float(feedback_force))
-                self._direct_open_loop_feedback_force = float(feedback_force)
-
-                intent_policy = getattr(self.ctrl, "intent_policy", None)
-                if intent_policy is None or not hasattr(intent_policy, "open_loop_direct_command"):
-                    self._direct_open_loop_target_met = False
-                    grip_cmd = float(self.gripper_force_sign * float(target))
-                else:
-                    command_du, new_output, target_met = intent_policy.open_loop_direct_command(
-                        last_output=float(self._direct_open_loop_output),
-                        ideal_force=float(feedback_force),
-                        target_f0=float(target),
-                        dt=controller_dt,
-                        output_limit=float(effective_limit),
-                        max_velocity=float(getattr(self.ctrl, "max_velocity", ui_defaults.DEFAULT_MAX_VEL)),
-                    )
-                    self._direct_open_loop_output = float(new_output)
-                    self._direct_open_loop_target_met = bool(target_met)
-                    if hasattr(self.ctrl, "last_p"):
-                        self.ctrl.last_p = float(command_du)
-                    if hasattr(self.ctrl, "last_i"):
-                        self.ctrl.last_i = 0.0
-                    if hasattr(self.ctrl, "last_d"):
-                        self.ctrl.last_d = 0.0
-                    if hasattr(self.ctrl, "last_error"):
-                        self.ctrl.last_error = float(max(0.0, float(target)) - feedback_force)
-                    if hasattr(self.ctrl, "last_output"):
-                        self.ctrl.last_output = float(new_output)
-                    grip_cmd = float(self.gripper_force_sign * float(new_output))
+            # Canonical runtime behavior supports closed-loop force commands only.
+            if ctrl_type == "PID":
+                grip_cmd = self.ctrl.update(measured_force, controller_dt, target)
             else:
-                if ctrl_type == "PID":
-                    grip_cmd = self.ctrl.update(measured_force, controller_dt, target)
-                else:
-                    grip_cmd = self.ctrl.update(measured_force, controller_dt, target_force=float(target))
-                grip_cmd = float(self.gripper_force_sign * float(grip_cmd))
-                self._direct_open_loop_output = float(grip_cmd) * float(self.gripper_force_sign)
-                self._direct_open_loop_target_met = False
-                self._direct_open_loop_feedback_force = 0.0
+                grip_cmd = self.ctrl.update(measured_force, controller_dt, target_force=float(target))
+            grip_cmd = float(self.gripper_force_sign * float(grip_cmd))
+            self._direct_open_loop_output = float(grip_cmd) * float(self.gripper_force_sign)
+            self._direct_open_loop_target_met = False
+            self._direct_open_loop_feedback_force = 0.0
         return float(grip_cmd)
 
     def _neutralize_force_mode_gripper_action(self, action, control_mode):

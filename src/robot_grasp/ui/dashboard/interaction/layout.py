@@ -614,6 +614,10 @@ class UILayoutMixin:
                                                   callback=self._set_var, user_data="control_mode", width=compact_combo_w, tag="ui_control_mode")
                                     dpg.add_combo(list(ui_defaults.CONTROLLER_TYPE_ITEMS), default_value=self.state.controller_type, label="Controller Type",
                                                   callback=self._set_var, user_data="controller_type", width=compact_combo_w, tag="ui_controller_type")
+                                    dpg.add_text(
+                                        f"Force Command Mode: {ui_defaults.DEFAULT_FORCE_COMMAND_MODE} (canonical)",
+                                        color=(160, 160, 160, 255),
+                                    )
                                     dpg.add_slider_float(
                                         label="Controller Sampling Rate",
                                         default_value=float(getattr(self.state, "controller_sampling_rate_hz", ui_defaults.DEFAULT_CONTROLLER_SAMPLING_RATE_HZ)),

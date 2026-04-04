@@ -87,6 +87,33 @@ class TestScenarioForceTargetSync(unittest.TestCase):
         # At t=0.5, base target is 0.6 from [0.2, 1.0]; scaled by 2.0/1.0.
         self.assertAlmostEqual(loop.state.target_force, 1.2, places=6)
 
+    def test_supports_signed_target_force_for_release_trajectories(self):
+        """Validate scenario force sync preserves negative target semantics."""
+        loop = _DummyLoop()
+        loop.state.scenario_max_force_n = 2.0
+        loop.scenario_player.scenario = SimpleNamespace(
+            target_force_times=np.array([0.0, 1.0], dtype=float),
+            target_force_values=np.array([-0.2, -1.0], dtype=float),
+        )
+
+        loop._sync_target_force_from_scenario()
+
+        # At t=0.5, base target is -0.6 from [-0.2, -1.0]; scaled by 2.0/1.0.
+        self.assertAlmostEqual(loop.state.target_force, -1.2, places=6)
+
+    def test_clamps_signed_target_to_symmetric_scenario_limit(self):
+        """Validate signed scenario targets clamp symmetrically to max-force limit."""
+        loop = _DummyLoop()
+        loop.state.scenario_max_force_n = 0.4
+        loop.scenario_player.scenario = SimpleNamespace(
+            target_force_times=np.array([0.0, 1.0], dtype=float),
+            target_force_values=np.array([-3.0, -3.0], dtype=float),
+        )
+
+        loop._sync_target_force_from_scenario()
+
+        self.assertAlmostEqual(loop.state.target_force, -0.4, places=6)
+
     def test_manual_controller_mode_uses_configured_end_time_cutoff(self):
         """Validate manual controller mode uses configured end time cutoff."""
         loop = _DummyLoop()

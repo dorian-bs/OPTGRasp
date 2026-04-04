@@ -116,9 +116,12 @@ class PhysicsThreadControlLifecycleMixin:
             optimization_running = bool(getattr(self.state, "optimization_running", False))
             ctrl_type = self.state.controller_type
             control_mode = getattr(self.state, "control_mode", ui_defaults.DEFAULT_CONTROL_MODE)
-            force_command_mode = str(getattr(self.state, "force_command_mode", ui_defaults.DEFAULT_FORCE_COMMAND_MODE) or ui_defaults.DEFAULT_FORCE_COMMAND_MODE)
-            if force_command_mode not in ui_defaults.FORCE_COMMAND_MODES:
-                force_command_mode = ui_defaults.DEFAULT_FORCE_COMMAND_MODE
+            force_command_mode = str(
+                ui_defaults.canonical_force_command_mode(
+                    getattr(self.state, "force_command_mode", ui_defaults.DEFAULT_FORCE_COMMAND_MODE)
+                )
+            )
+            self.state.force_command_mode = force_command_mode
             target = float(self.state.target_force)
             pos_target = getattr(self.state, "position_target", ui_defaults.DEFAULT_POSITION_TARGET)
             lift_target = float(getattr(self.state, "lift_target", ui_defaults.DEFAULT_LIFT_TARGET))
