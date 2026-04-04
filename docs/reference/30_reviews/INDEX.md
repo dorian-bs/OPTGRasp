@@ -28,7 +28,3 @@ Use dated, immutable snapshots per domain:
 - `control-runtime-safety-review-YYYY-MM-DD.md`
 - `sensor-realism-review-YYYY-MM-DD.md`
 - `optimization-validation-review-YYYY-MM-DD.md`
-
-## Legacy
-
-- [Legacy quality folder redirect](./quality/README.md)
