@@ -8,9 +8,9 @@ When there is a tradeoff, preserve physical plausibility and deterministic behav
 ## Before Editing
 
 1. Read module intent from docs/reference/60_code-map/module-intent-registry.json.
-2. Check architecture links in docs/reference/60_code-map/INDEX.md.
+2. Check architecture links in docs/reference/60_code-map/app-development-code-map.md.
 3. Confirm touched module guardrails in generated module notes.
-4. Resolve agentic governance surfaces in .github/INDEX.md.
+4. Resolve agentic governance surfaces in .github/agentic-assets-registry.md.
 
 ## While Editing
 

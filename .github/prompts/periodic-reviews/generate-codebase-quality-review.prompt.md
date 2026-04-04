@@ -26,8 +26,8 @@ Execution requirements:
 4. Produce a new report file at:
    - `docs/reference/30_reviews/codebase-quality/codebase-quality-review-YYYY-MM-DD.md`
 5. Update index surfaces if needed:
-   - `docs/reference/30_reviews/codebase-quality/README.md`
-   - `docs/reference/30_reviews/INDEX.md`
+   - `docs/reference/30_reviews/codebase-quality/codebase-quality-reviews.md`
+   - `docs/reference/30_reviews/reviews-index.md`
 
 Output format:
 

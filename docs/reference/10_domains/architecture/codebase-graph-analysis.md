@@ -74,7 +74,7 @@ bash src/scripts/generate_obsidian_map.sh
 
 Generated notes:
 
-- `docs/reference/60_code-map/INDEX.md`
+- `docs/reference/60_code-map/app-development-code-map.md`
 - `docs/reference/60_code-map/modules/**`
 
 ## Reading the metrics

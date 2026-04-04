@@ -27,5 +27,5 @@ Agent specifications define task-specialized execution behavior for Copilot agen
 
 - Keep one canonical agent file per durable role.
 - Keep shared execution logic in `.github/skills/*.skill.md` to avoid duplicated agent prose.
-- Add every new active agent to `.github/agents/INDEX.md` and `.github/INDEX.md`.
+- Add every new active agent to `.github/agents/agent-registry.md` and `.github/agentic-assets-registry.md`.
 - Record structural changes in `.github/CHANGELOG.md`.

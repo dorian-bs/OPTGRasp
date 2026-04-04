@@ -31,7 +31,7 @@ DEFAULT_REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_ARCH_OUTPUT = Path(".artifacts/architecture")
 DEFAULT_VAULT_ROOT = Path("docs/reference")
 DEFAULT_NOTES_SUBDIR = Path("60_code-map/modules")
-DEFAULT_INDEX_PATH = Path("60_code-map/INDEX.md")
+DEFAULT_INDEX_PATH = Path("60_code-map/app-development-code-map.md")
 DEFAULT_INTENT_REGISTRY_PATH = Path("60_code-map/module-intent-registry.json")
 DEFAULT_ROOTS = ["src/robot_grasp", "run"]
 

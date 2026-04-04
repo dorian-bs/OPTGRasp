@@ -26,9 +26,9 @@ Primary objective order:
 1. docs/simulator-usage/simulator-architecture.md
 2. docs/simulator-usage/sensor-modeling.md
 3. docs/simulator-usage/control-modeling.md
-4. docs/reference/60_code-map/INDEX.md
+4. docs/reference/60_code-map/app-development-code-map.md
 5. docs/reference/60_code-map/module-intent-registry.json
-6. .github/INDEX.md
+6. .github/agentic-assets-registry.md
 
 ## Recommended Execution Loop
 

@@ -14,7 +14,7 @@ Use this context block in every standalone wave window.
 1. AGENTS.md
 2. .github/copilot-instructions.md
 3. docs/reference/60_code-map/module-intent-registry.json
-4. docs/reference/60_code-map/INDEX.md
+4. docs/reference/60_code-map/app-development-code-map.md
 5. docs/reference/60_code-map/modules/robot_grasp__ui__dashboard__mixins__optimization.md
 6. docs/reference/60_code-map/modules/robot_grasp__ui__dashboard__mixins__controls.md
 7. docs/reference/60_code-map/modules/robot_grasp__ui__runtime__shared__state.md

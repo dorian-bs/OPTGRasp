@@ -25,10 +25,10 @@ Before making edits, load these in order:
    - .github/copilot-instructions.md
 2. Code-map and intent contracts:
    - docs/reference/60_code-map/module-intent-registry.json
-   - docs/reference/60_code-map/INDEX.md
+   - docs/reference/60_code-map/app-development-code-map.md
    - docs/reference/60_code-map/modules/<touched-module-note>.md for each touched module when available
 3. Workflow docs relevant to the task:
-   - docs/simulator-usage/INDEX.md, then specific pages as needed
+   - docs/simulator-usage/simulator-usage-docs.md, then specific pages as needed
 4. Python documentation convention for Python edits:
    - .github/instructions/python-documentation-convention.instructions.md
 5. Prior repository decisions:

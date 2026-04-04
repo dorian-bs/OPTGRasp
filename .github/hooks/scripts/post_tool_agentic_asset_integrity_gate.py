@@ -6,7 +6,7 @@ Role in runtime architecture:
     specialist agents, prompts, and skills remain deterministic and discoverable.
 Key collaborators:
     - `.github/GOVERNANCE-POLICY.md` for lifecycle and metadata policy.
-    - `.github/INDEX.md` and sub-indexes for canonical asset registration.
+    - `.github/agentic-assets-registry.md` and sub-indexes for canonical asset registration.
     - `.github/hooks/scripts/post_tool_markdown_governance_gate.py` for generic
       markdown metadata and link checks.
 Invariants and safety constraints:

@@ -11,7 +11,7 @@ tags: [quality, architecture, maintainability, realism, determinism]
 
 Related:
 
-- [Reference Home](../../00_home/INDEX.md)
+- [Reference Home](../../00_home/opt-local-brain-home.md)
 - [Codebase Quality Review (2026-03-22)](./codebase-quality-review-2026-03-22.md)
 - [Runtime Execution Performance Review (2026-04-03)](../runtime-execution-performance/runtime-execution-performance-review-2026-04-03.md)
 - [Runtime Execution Performance Deep Dive (2026-04-03)](../runtime-execution-performance/runtime-execution-performance-deep-dive-2026-04-03.md)
@@ -111,7 +111,7 @@ Evidence:
 - [AGENTS.md](../../../../AGENTS.md)
 - [docs/simulator-usage/collaboration-playbook.md](../../../simulator-usage/collaboration-playbook.md)
 - [docs/reference/10_domains/architecture/runtime-observability-contract.md](../../10_domains/architecture/runtime-observability-contract.md)
-- [docs/reference/60_code-map/INDEX.md](../../60_code-map/INDEX.md)
+- [docs/reference/60_code-map/app-development-code-map.md](../../60_code-map/app-development-code-map.md)
 
 ## What Can Be Improved (Priority Order)
 

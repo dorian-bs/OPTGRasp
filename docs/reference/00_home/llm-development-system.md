@@ -12,14 +12,14 @@ This system keeps LLM usage consistent across feature work, refactors, and valid
 ## Loop
 
 1. Capture intent in one note under 00_home or 20_programs.
-2. Resolve active agentic assets and prompt surfaces from `.github/INDEX.md`.
+2. Resolve active agentic assets and prompt surfaces from `.github/agentic-assets-registry.md`.
 3. Resolve touched modules using `docs/reference/60_code-map/module-intent-registry.json` and generated module notes.
 4. Ask the agent for a concrete plan with explicit file paths and tests.
 5. Implement in small batches with tests after each batch.
 6. Allow strong simplification decisions; do not preserve complexity-only compatibility.
 7. If a major behavior-contract change is needed, ask the user for approval before merge.
 8. Record what changed and why in a dated review note and [Vault Change Log](./VAULT-CHANGELOG.md).
-9. Link new notes back to [INDEX](./INDEX.md).
+9. Link new notes back to [INDEX](./opt-local-brain-home.md).
 
 ## Prompt Frames That Work Well
 

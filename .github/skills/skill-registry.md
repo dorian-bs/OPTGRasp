@@ -19,4 +19,4 @@ tags: [skills, registry, toolkit]
 
 1. Skills define reusable execution logic, not campaign-specific prompts.
 2. Skills should reference canonical module-intent and test-routing surfaces.
-3. New skills must be indexed here and in `.github/INDEX.md`.
+3. New skills must be indexed here and in `.github/agentic-assets-registry.md`.

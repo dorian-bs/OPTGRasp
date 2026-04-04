@@ -11,7 +11,7 @@ tags: [prompts, registry, campaigns]
 
 - `.github/prompts/python-documentation/start.prompt.md`
 - `.github/prompts/python-documentation/resume.prompt.md`
-- `.github/prompts/python-documentation/INDEX.md`
+- `.github/prompts/python-documentation/python-documentation-prompt-flow.md`
 
 ## Control Runtime Safety Campaign
 
@@ -52,7 +52,7 @@ tags: [prompts, registry, campaigns]
 ## Sensor Controller Overhaul Campaign
 
 - `.github/prompts/sensor-controller-overhaul/plan.prompt.md`
-- `.github/prompts/sensor-controller-overhaul/README.md`
+- `.github/prompts/sensor-controller-overhaul/sensor-controller-overhaul-prompt-set.md`
 
 ## Prompt Contract
 
@@ -60,4 +60,4 @@ tags: [prompts, registry, campaigns]
 2. Prompt frontmatter must include `campaign` and `phase`.
 3. Prompt `agent` values must match active agent names.
 4. Prompt `campaign` must match its campaign folder name.
-5. New prompts must be added here and in `.github/INDEX.md`.
+5. New prompts must be added here and in `.github/agentic-assets-registry.md`.

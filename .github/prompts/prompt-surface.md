@@ -29,4 +29,4 @@ Prompts are organized by campaign under `.github/prompts/<campaign>/`.
 2. Keep prompt names short and kebab-case.
 3. Keep prompt `agent` values aligned with active agent names.
 4. Keep prompt `campaign` values aligned with campaign folder names.
-5. Add new prompts to `.github/prompts/INDEX.md` and `.github/INDEX.md`.
+5. Add new prompts to `.github/prompts/prompt-registry.md` and `.github/agentic-assets-registry.md`.

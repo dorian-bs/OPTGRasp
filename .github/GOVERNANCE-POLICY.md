@@ -44,11 +44,11 @@ Linkage rules:
 
 ## Registry Rules
 
-1. Every active asset must appear in `.github/INDEX.md`.
-2. Every active agent must appear in `.github/agents/INDEX.md`.
-3. Every active prompt must appear in `.github/prompts/INDEX.md`.
-4. Every active instruction must appear in `.github/instructions/INDEX.md`.
-5. Every active skill must appear in `.github/skills/INDEX.md`.
+1. Every active asset must appear in `.github/agentic-assets-registry.md`.
+2. Every active agent must appear in `.github/agents/agent-registry.md`.
+3. Every active prompt must appear in `.github/prompts/prompt-registry.md`.
+4. Every active instruction must appear in `.github/instructions/instruction-registry.md`.
+5. Every active skill must appear in `.github/skills/skill-registry.md`.
 
 ## Change Tracking
 

@@ -2,7 +2,7 @@
 
 If you only read one doc before running OPT, read this one.
 
-**Navigation:** [Home](../../README.md) · [Usage Index](./INDEX.md) · [Architecture](./simulator-architecture.md) · [Control + Onboarding](./control-and-robot-onboarding.md) · [Sensor Modeling](./sensor-modeling.md) · [Control Modeling](./control-modeling.md) · [Optimization + Validation](./optimization-and-validation.md) · [Test Coverage Map](./test-coverage-map.md)
+**Navigation:** [Home](../../README.md) · [Usage Index](./simulator-usage-docs.md) · [Architecture](./simulator-architecture.md) · [Control + Onboarding](./control-and-robot-onboarding.md) · [Sensor Modeling](./sensor-modeling.md) · [Control Modeling](./control-modeling.md) · [Optimization + Validation](./optimization-and-validation.md) · [Test Coverage Map](./test-coverage-map.md)
 
 ## 1) Environment Setup
 

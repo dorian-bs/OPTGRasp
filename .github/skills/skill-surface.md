@@ -15,6 +15,6 @@ Keep agent files concise by moving repeatable decision logic into composable ski
 
 ## Governance
 
-1. Every active skill file must appear in `.github/skills/INDEX.md` and `.github/INDEX.md`.
+1. Every active skill file must appear in `.github/skills/skill-registry.md` and `.github/agentic-assets-registry.md`.
 2. Skill files use lowercase kebab-case with `.skill.md` suffix.
 3. Skills document deterministic input, output, and trigger contracts.

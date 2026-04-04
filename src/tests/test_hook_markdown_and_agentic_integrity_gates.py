@@ -69,7 +69,7 @@ def _run_hook(script_path: Path, repo_root: Path, payload: dict[str, object]) ->
 def _write_minimal_agent_indexes(repo_root: Path, listed_paths: list[str]) -> None:
     """Create top-level/category indexes that include selected asset paths."""
     index_body = "\n".join(f"- {path}" for path in listed_paths) + "\n"
-    _write_file(repo_root, ".github/INDEX.md", index_body)
+    _write_file(repo_root, ".github/agentic-assets-registry.md", index_body)
 
     grouped: dict[str, list[str]] = {
         "agents": [],
@@ -87,9 +87,16 @@ def _write_minimal_agent_indexes(repo_root: Path, listed_paths: list[str]) -> No
         if rel_path.startswith(".github/skills/"):
             grouped["skills"].append(rel_path)
 
+    category_registry_files = {
+        "agents": ".github/agents/agent-registry.md",
+        "prompts": ".github/prompts/prompt-registry.md",
+        "instructions": ".github/instructions/instruction-registry.md",
+        "skills": ".github/skills/skill-registry.md",
+    }
+
     for folder, entries in grouped.items():
         body = "\n".join(f"- {entry}" for entry in entries) + ("\n" if entries else "")
-        _write_file(repo_root, f".github/{folder}/INDEX.md", body)
+        _write_file(repo_root, category_registry_files[folder], body)
 
 
 class TestPostToolMarkdownGovernanceGate(unittest.TestCase):

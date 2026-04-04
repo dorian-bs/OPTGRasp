@@ -11,7 +11,7 @@ This note mirrors the authoritative `.github` agentic surfaces inside the refere
 
 ## Canonical Source
 
-- `.github/INDEX.md`
+- `.github/agentic-assets-registry.md`
 
 ## Agent Specs
 
@@ -22,7 +22,7 @@ This note mirrors the authoritative `.github` agentic surfaces inside the refere
 - `.github/agents/python-documentation-overhaul.agent.md`
 - `.github/agents/sensor-realism-specialist.agent.md`
 - `.github/agents/ui-shared-state-specialist.agent.md`
-- `.github/agents/INDEX.md`
+- `.github/agents/agent-registry.md`
 
 ## Prompt Specs
 
@@ -46,13 +46,13 @@ This note mirrors the authoritative `.github` agentic surfaces inside the refere
 - `.github/prompts/sensor-realism/implement.prompt.md`
 - `.github/prompts/ui-shared-state/review.prompt.md`
 - `.github/prompts/ui-shared-state/implement.prompt.md`
-- `.github/prompts/INDEX.md`
+- `.github/prompts/prompt-registry.md`
 
 ## Instruction Specs
 
 - `.github/instructions/agentic-toolkit-governance.instructions.md`
 - `.github/instructions/python-documentation-convention.instructions.md`
-- `.github/instructions/INDEX.md`
+- `.github/instructions/instruction-registry.md`
 
 ## Skill Specs
 
@@ -61,8 +61,8 @@ This note mirrors the authoritative `.github` agentic surfaces inside the refere
 - `.github/skills/runtime-log-contract-check.skill.md`
 - `.github/skills/sim-realism-risk-triage.skill.md`
 - `.github/skills/agentic-registry-sync.skill.md`
-- `.github/skills/INDEX.md`
-- `.github/skills/README.md`
+- `.github/skills/skill-registry.md`
+- `.github/skills/skill-surface.md`
 
 ## Gate Scripts
 
@@ -72,6 +72,6 @@ This note mirrors the authoritative `.github` agentic surfaces inside the refere
 
 ## Governance Notes
 
-- `.github/README.md`
+- `.github/opt-agentic-governance.md`
 - `.github/GOVERNANCE-POLICY.md`
 - `.github/CHANGELOG.md`

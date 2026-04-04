@@ -24,14 +24,14 @@ Apply this convention for all `.github` markdown assets.
 1. Metadata completeness:
    - Keep canonical frontmatter keys and type-specific required keys.
 2. Registry synchronization:
-   - Update `.github/INDEX.md` and relevant sub-indexes in the same change.
+   - Update `.github/agentic-assets-registry.md` and relevant sub-indexes in the same change.
 3. Prompt wiring:
    - Prompt `agent` values must target existing active agent names.
    - Prompt `campaign` values should match campaign folder names.
 4. Skill wiring:
    - Agent `default-skills` and `default-prompts` references must resolve to existing assets.
 5. Mirror synchronization:
-   - Update `docs/reference/40_llm-workflow/agentic-assets-registry.md` and `docs/reference/40_llm-workflow/INDEX.md` when active surfaces change.
+   - Update `docs/reference/40_llm-workflow/agentic-assets-registry.md` and `docs/reference/40_llm-workflow/llm-workflow-index.md` when active surfaces change.
 6. Change log:
    - Record structural updates in `.github/CHANGELOG.md`.
 

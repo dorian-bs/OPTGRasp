@@ -22,7 +22,7 @@ Evolve OPT's agentic development stack while keeping metadata, indexes, hooks, a
 ## Mandatory Contracts
 
 1. Follow `.github/GOVERNANCE-POLICY.md` lifecycle and metadata rules.
-2. Keep `.github/INDEX.md` and per-surface indexes synchronized.
+2. Keep `.github/agentic-assets-registry.md` and per-surface indexes synchronized.
 3. Keep `docs/reference/40_llm-workflow/agentic-assets-registry.md` in sync with `.github`.
 4. Record structural changes in `.github/CHANGELOG.md`.
 

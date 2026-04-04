@@ -20,14 +20,14 @@ Use this folder with repository contracts in `AGENTS.md` and `.github/copilot-in
 
 ## Start Here
 
-- `.github/INDEX.md`
+- `.github/agentic-assets-registry.md`
 - `.github/GOVERNANCE-POLICY.md`
 - `.github/CHANGELOG.md`
-- `.github/agents/INDEX.md`
-- `.github/prompts/INDEX.md`
-- `.github/instructions/INDEX.md`
-- `.github/hooks/README.md`
-- `.github/workflows/README.md`
+- `.github/agents/agent-registry.md`
+- `.github/prompts/prompt-registry.md`
+- `.github/instructions/instruction-registry.md`
+- `.github/hooks/hook-surface.md`
+- `.github/workflows/workflow-surface.md`
 
 ## Design Goals
 

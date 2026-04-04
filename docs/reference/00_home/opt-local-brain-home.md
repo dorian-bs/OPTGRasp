@@ -14,9 +14,9 @@ This vault is structured for high-signal LLM execution: minimal files, explicit 
 - [Vault Structure Contract](./VAULT-STRUCTURE.md)
 - [Vault Change Log](./VAULT-CHANGELOG.md)
 - [Reference Dataview Dashboard](./dataview-dashboard.md)
-- [Simulator Usage Docs](../../simulator-usage/INDEX.md)
+- [Simulator Usage Docs](../../simulator-usage/simulator-usage-docs.md)
 - [LLM Development Workflow](./llm-development-system.md)
-- [LLM Workflow Index](../40_llm-workflow/INDEX.md)
+- [LLM Workflow Index](../40_llm-workflow/llm-workflow-index.md)
 - [Agentic Development Operating System](../40_llm-workflow/agentic-development-operating-system.md)
 - [Agentic Assets Registry Mirror](../40_llm-workflow/agentic-assets-registry.md)
 - [Superpowers Setup for Codex](../40_llm-workflow/superpowers-codex-setup.md)
@@ -24,7 +24,7 @@ This vault is structured for high-signal LLM execution: minimal files, explicit 
 - [Obsidian Code Map Automation](../40_llm-workflow/obsidian-code-map-automation.md)
 - [Compact Refactor Campaign](../40_llm-workflow/compact-profile/campaign-compact-refactor.md)
 - [Compact Refactor Wave Prompts](../40_llm-workflow/compact-profile/wave-prompts.md)
-- [Generated Code Relationship Map](../60_code-map/INDEX.md)
+- [Generated Code Relationship Map](../60_code-map/app-development-code-map.md)
 
 ## Domain References
 
@@ -37,7 +37,7 @@ This vault is structured for high-signal LLM execution: minimal files, explicit 
 
 - [Modularization Program](../20_programs/modularization/program.md)
 - [Modularization Execution Plan (2026-03-15)](../20_programs/modularization/execution-plan-2026-03-15.md)
-- [Reviews Index](../30_reviews/INDEX.md)
+- [Reviews Index](../30_reviews/reviews-index.md)
 - [Codebase Quality Review (2026-03-22)](../30_reviews/codebase-quality/codebase-quality-review-2026-03-22.md)
 - [Dashboard Mixin Refactor Report (2026-04-02)](../30_reviews/ui-shared-state/dashboard-mixin-refactor-report-2026-04-02.md)
 

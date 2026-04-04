@@ -19,7 +19,7 @@ tags: [agentic, changelog, governance]
 - Change: Added canonical `.github` governance spine with top-level registry, policy, and per-surface indexes.
 - Why: Agent and prompt assets were discoverable only by directory inspection, which increased drift and onboarding friction.
 - Impact: `.github` now has explicit lifecycle and indexing contracts for agentic assets.
-- Follow-up: Keep `.github/INDEX.md` and sub-indexes updated whenever assets are added, renamed, or archived.
+- Follow-up: Keep `.github/agentic-assets-registry.md` and sub-indexes updated whenever assets are added, renamed, or archived.
 
 - Change: Reorganized prompts into campaign subfolders and normalized naming to kebab-case without camelCase drift.
 - Why: Prompt naming and folder layout were inconsistent and one prompt was effectively orphaned.
@@ -54,4 +54,9 @@ tags: [agentic, changelog, governance]
 - Change: Reorganized review archive under `docs/reference/30_reviews/` into domain subfolders with a top-level index and legacy redirect note.
 - Why: The previous `quality/` bucket mixed unrelated review types and reduced discoverability.
 - Impact: Reviews are now grouped by domain (`codebase-quality`, `runtime-execution-performance`, `ui-shared-state`, `control-runtime-safety`, `sensor-realism`, `optimization-validation`) for periodic workflows.
-- Follow-up: Keep `docs/reference/30_reviews/INDEX.md` synchronized whenever new review domains or notes are added.
+- Follow-up: Keep `docs/reference/30_reviews/reviews-index.md` synchronized whenever new review domains or notes are added.
+
+- Change: Renamed generic markdown entry files (`INDEX.md` and `README.md`) across docs and `.github` governance surfaces to descriptive canonical names.
+- Why: Generic filenames created duplicate nodes in graph views and reduced readability when reviewing linked knowledge surfaces.
+- Impact: Registry, mirror docs, hooks, and contract tests now resolve descriptive paths (for example `.github/agentic-assets-registry.md`, `.github/agents/agent-registry.md`, and `docs/reference/60_code-map/app-development-code-map.md`).
+- Follow-up: Keep future markdown surfaces aligned to descriptive naming and update registry/mirror/test path contracts in the same change.

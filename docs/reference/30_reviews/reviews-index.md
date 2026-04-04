@@ -11,12 +11,12 @@ Domain-oriented review archive for periodic simulator assessments.
 
 ## Domains
 
-- [Codebase Quality](./codebase-quality/README.md)
-- [Runtime Execution Performance](./runtime-execution-performance/README.md)
-- [UI Shared-State](./ui-shared-state/README.md)
-- [Control Runtime Safety](./control-runtime-safety/README.md)
-- [Sensor Realism](./sensor-realism/README.md)
-- [Optimization Validation](./optimization-validation/README.md)
+- [Codebase Quality](./codebase-quality/codebase-quality-reviews.md)
+- [Runtime Execution Performance](./runtime-execution-performance/runtime-execution-performance-reviews.md)
+- [UI Shared-State](./ui-shared-state/ui-shared-state-reviews.md)
+- [Control Runtime Safety](./control-runtime-safety/control-runtime-safety-reviews.md)
+- [Sensor Realism](./sensor-realism/sensor-realism-reviews.md)
+- [Optimization Validation](./optimization-validation/optimization-validation-reviews.md)
 
 ## Naming Convention
 

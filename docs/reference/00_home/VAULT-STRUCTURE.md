@@ -28,7 +28,7 @@ If a file does not satisfy its intended function, update or delete it.
 | `.obsidian/app.json` | Vault-level Obsidian behavior defaults. | Stable editing/linking defaults that reduce friction for note creation and backlink safety. | Keep minimal keys only. | Vault UX policy changes (new note folder, link behavior, attachment path). |
 | `.obsidian/core-plugins.json` | Core plugin enablement list. | Minimal core plugin contract for navigation/search/backlinks. | Keep only actively used plugins. | Team changes core plugin expectations. |
 | `.obsidian/community-plugins.json` | Community plugin allowlist. | Reproducible plugin baseline for LLM-friendly workflows. | Keep only high-signal plugins used in workflow docs. | Tooling stack recommendation changes. |
-| `00_home/INDEX.md` | Main entry MOC for the vault. | Stable top-level navigation with no duplicated content. | Keep. | Any add/remove/rename in reference tree. |
+| `00_home/opt-local-brain-home.md` | Main entry MOC for the vault. | Stable top-level navigation with no duplicated content. | Keep. | Any add/remove/rename in reference tree. |
 | `00_home/dataview-dashboard.md` | Compact Dataview query dashboard for fast vault navigation. | Single dashboard surface for listing notes by type/status and finding metadata gaps. | Keep concise and query-only. | Metadata conventions, folder layout, or Dataview usage changes. |
 | `00_home/llm-development-system.md` | Defines how LLM sessions should run in this repo. | Execution policy note: strong decisions allowed, large behavior changes require user sign-off. | Keep. | Workflow policy or prompting loop changes. |
 | `00_home/VAULT-STRUCTURE.md` | File-function registry. | Single source of truth for vault architecture and per-file purpose. | Keep. | Any structural change in `docs/reference`. |
@@ -42,7 +42,7 @@ If a file does not satisfy its intended function, update or delete it.
 | `30_reviews/codebase-quality/codebase-quality-review-2026-03-22.md` | System-level quality snapshot and risk ranking. | Historical quality checkpoint for longitudinal comparison. | Keep. | Never edit conclusions silently; append or create new dated review. |
 | `30_reviews/ui-shared-state/dashboard-mixin-refactor-report-2026-04-02.md` | Detailed report of dashboard refactor outcomes. | Historical evidence note for maintainability interventions. | Keep. | Follow-up audit on same scope or correction with explicit note. |
 | `40_llm-workflow/superpowers-codex-setup.md` | Setup guide for Codex Superpowers stack. | Minimal reproducible setup for agent capability parity. | Keep. | Tooling paths, install method, or config keys change. |
-| `40_llm-workflow/INDEX.md` | LLM workflow navigation index. | Single entry point for workflow notes, automation, and campaign links. | Keep. | Add/remove/rename in `40_llm-workflow`. |
+| `40_llm-workflow/llm-workflow-index.md` | LLM workflow navigation index. | Single entry point for workflow notes, automation, and campaign links. | Keep. | Add/remove/rename in `40_llm-workflow`. |
 | `40_llm-workflow/agentic-assets-registry.md` | In-vault mirror of `.github` agentic assets. | Bridge note so Obsidian users can inspect external governance surfaces. | Keep. | `.github` agent/prompt/instruction/hook structure changes. |
 | `40_llm-workflow/copilot-acceleration-stack.md` | VS Code + Copilot productivity stack. | Curated high-impact extension and settings reference. | Keep. | Toolchain recommendations or required settings change. |
 | `40_llm-workflow/copilot-acceleration-stack-agent-guide.md` | Agent execution patterns for the acceleration stack. | Canonical agent-facing usage layer for tooling guidance. | Keep. | Tool usage patterns or quality loop changes. |
@@ -54,7 +54,7 @@ If a file does not satisfy its intended function, update or delete it.
 | `40_llm-workflow/python-documentation-overhaul-queue.md` | Dependency-aware file queue for Python documentation overhaul. | Historical and operational queue artifact for overhaul batches. | Keep while convention campaign remains relevant. | Queue generation logic or campaign lifecycle changes. |
 | `40_llm-workflow/compact-profile/campaign-compact-refactor.md` | Contract and safety invariants for compact-profile campaign. | Strategic campaign charter with ledger and go/no-go rules. | Keep. | Campaign goals, invariants, or acceptance rules change. |
 | `40_llm-workflow/compact-profile/wave-prompts.md` | Canonical prompts for waves A-E in one file. | Single compact prompt source to avoid cross-file drift. | Keep. | Wave scope/rules/verification changes. |
-| `60_code-map/INDEX.md` | Generated hotspot/index entry for module relationship notes. | Main navigation page for Obsidian architecture graph exploration. | Keep generated. | Run `src/scripts/generate_obsidian_map.sh`. |
+| `60_code-map/app-development-code-map.md` | Generated hotspot/index entry for module relationship notes. | Main navigation page for Obsidian architecture graph exploration. | Keep generated. | Run `src/scripts/generate_obsidian_map.sh`. |
 | `60_code-map/module-intent-registry.json` | Machine-readable module intent map with namespace defaults and overrides. | Canonical intent contract used by exporter and LLM tooling to explain module purpose. | Keep. | New modules, changed intent contracts, or guardrail updates. |
 | `60_code-map/modules/*` | Generated one-note-per-module relationship pages. | Dense module map with imports and dependents for LLM exploration. | Keep generated. | Run `src/scripts/generate_obsidian_map.sh`. |
 | `90_templates/template-development-note.md` | Reusable note template for change logging. | Lightweight template for consistent review/program updates. | Keep. | Team logging fields evolve. |
@@ -72,4 +72,4 @@ Delete a reference note when all are true:
 1. Its function is fully covered by another canonical file.
 2. It carries no unique historical evidence worth retaining.
 3. Inbound links are migrated.
-4. `00_home/INDEX.md` and this registry are updated in the same change.
+4. `00_home/opt-local-brain-home.md` and this registry are updated in the same change.

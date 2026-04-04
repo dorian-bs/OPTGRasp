@@ -5,8 +5,8 @@ Role in runtime architecture:
     governance contracts across `.github` and mirrored workflow notes.
 Key collaborators:
     - `.github/GOVERNANCE-POLICY.md`
-    - `.github/INDEX.md`
-    - `docs/reference/40_llm-workflow/INDEX.md`
+    - `.github/agentic-assets-registry.md`
+    - `docs/reference/40_llm-workflow/llm-workflow-index.md`
 Invariants and safety constraints:
     - Active agentic assets must remain indexed and discoverable.
     - Agent, prompt, instruction, and skill filenames stay lowercase kebab-case.
@@ -136,11 +136,11 @@ class TestAgenticMarkdownGovernanceContract(unittest.TestCase):
     def test_active_assets_are_indexed(self) -> None:
         """Require active assets to be listed in top-level and category indexes."""
 
-        top_index = (REPO_ROOT / ".github" / "INDEX.md").read_text(encoding="utf-8")
-        agents_index = (REPO_ROOT / ".github" / "agents" / "INDEX.md").read_text(encoding="utf-8")
-        prompts_index = (REPO_ROOT / ".github" / "prompts" / "INDEX.md").read_text(encoding="utf-8")
-        instructions_index = (REPO_ROOT / ".github" / "instructions" / "INDEX.md").read_text(encoding="utf-8")
-        skills_index = (REPO_ROOT / ".github" / "skills" / "INDEX.md").read_text(encoding="utf-8")
+        top_index = (REPO_ROOT / ".github" / "agentic-assets-registry.md").read_text(encoding="utf-8")
+        agents_index = (REPO_ROOT / ".github" / "agents" / "agent-registry.md").read_text(encoding="utf-8")
+        prompts_index = (REPO_ROOT / ".github" / "prompts" / "prompt-registry.md").read_text(encoding="utf-8")
+        instructions_index = (REPO_ROOT / ".github" / "instructions" / "instruction-registry.md").read_text(encoding="utf-8")
+        skills_index = (REPO_ROOT / ".github" / "skills" / "skill-registry.md").read_text(encoding="utf-8")
 
         for path in _iter_github_markdown_files():
             rel = _rel(path)
@@ -151,16 +151,16 @@ class TestAgenticMarkdownGovernanceContract(unittest.TestCase):
             if frontmatter.get("status", "").lower() == "archived":
                 continue
 
-            self.assertIn(rel, top_index, f"{rel}: missing from .github/INDEX.md")
+            self.assertIn(rel, top_index, f"{rel}: missing from .github/agentic-assets-registry.md")
 
             if rel.endswith(".agent.md"):
-                self.assertIn(rel, agents_index, f"{rel}: missing from .github/agents/INDEX.md")
+                self.assertIn(rel, agents_index, f"{rel}: missing from .github/agents/agent-registry.md")
             if rel.endswith(".prompt.md"):
-                self.assertIn(rel, prompts_index, f"{rel}: missing from .github/prompts/INDEX.md")
+                self.assertIn(rel, prompts_index, f"{rel}: missing from .github/prompts/prompt-registry.md")
             if rel.endswith(".instructions.md"):
-                self.assertIn(rel, instructions_index, f"{rel}: missing from .github/instructions/INDEX.md")
+                self.assertIn(rel, instructions_index, f"{rel}: missing from .github/instructions/instruction-registry.md")
             if rel.endswith(".skill.md"):
-                self.assertIn(rel, skills_index, f"{rel}: missing from .github/skills/INDEX.md")
+                self.assertIn(rel, skills_index, f"{rel}: missing from .github/skills/skill-registry.md")
 
     def test_github_markdown_links_resolve(self) -> None:
         """Require internal markdown links in .github docs to resolve to existing paths."""
@@ -184,10 +184,10 @@ class TestAgenticMarkdownGovernanceContract(unittest.TestCase):
     def test_reference_workflow_index_and_registry_exist(self) -> None:
         """Require in-vault workflow index and .github mirror notes to exist."""
 
-        workflow_index = REPO_ROOT / "docs" / "reference" / "40_llm-workflow" / "INDEX.md"
+        workflow_index = REPO_ROOT / "docs" / "reference" / "40_llm-workflow" / "llm-workflow-index.md"
         mirror_note = REPO_ROOT / "docs" / "reference" / "40_llm-workflow" / "agentic-assets-registry.md"
 
-        self.assertTrue(workflow_index.exists(), "Missing docs/reference/40_llm-workflow/INDEX.md")
+        self.assertTrue(workflow_index.exists(), "Missing docs/reference/40_llm-workflow/llm-workflow-index.md")
         self.assertTrue(mirror_note.exists(), "Missing docs/reference/40_llm-workflow/agentic-assets-registry.md")
 
 

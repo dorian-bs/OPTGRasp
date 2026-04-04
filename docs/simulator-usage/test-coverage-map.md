@@ -2,7 +2,7 @@
 
 This document maps major test files to behavior contracts in OPT.
 
-**Navigation:** [Home](../../README.md) · [Usage Index](./INDEX.md) · [Getting Started](./getting-started.md) · [Architecture](./simulator-architecture.md) · [Optimization + Validation](./optimization-and-validation.md)
+**Navigation:** [Home](../../README.md) · [Usage Index](./simulator-usage-docs.md) · [Getting Started](./getting-started.md) · [Architecture](./simulator-architecture.md) · [Optimization + Validation](./optimization-and-validation.md)
 
 ## Why this map exists
 

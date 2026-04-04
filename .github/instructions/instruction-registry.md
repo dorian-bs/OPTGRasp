@@ -16,4 +16,4 @@ tags: [instructions, registry, conventions]
 
 1. Keep one canonical instruction per concern.
 2. Enforce broad conventions with hooks/tests, not duplicated prose.
-3. Add new instructions here and `.github/INDEX.md` in the same change.
+3. Add new instructions here and `.github/agentic-assets-registry.md` in the same change.

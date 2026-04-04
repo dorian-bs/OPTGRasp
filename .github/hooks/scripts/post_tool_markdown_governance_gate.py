@@ -6,7 +6,7 @@ Role in runtime architecture:
     agentic workflow notes remain discoverable, canonical, and low-drift.
 Key collaborators:
     - `.github/GOVERNANCE-POLICY.md` defines lifecycle, naming, and metadata rules.
-    - `.github/INDEX.md` and sub-index files provide canonical asset registries.
+    - `.github/agentic-assets-registry.md` and sub-index files provide canonical asset registries.
     - `docs/reference/00_home/VAULT-STRUCTURE.md` defines reference-vault structure.
 Invariants and safety constraints:
     - Fail fast on missing frontmatter contracts for changed markdown files.
@@ -310,30 +310,30 @@ def _validate_registry_presence(repo_root: Path, rel_path: str, frontmatter: dic
     if status == "archived":
         return failures
 
-    top_index = _load_index_text(repo_root, ".github/INDEX.md")
+    top_index = _load_index_text(repo_root, ".github/agentic-assets-registry.md")
     if rel_path.startswith(".github/") and rel_path.endswith(".md"):
         if rel_path not in top_index:
-            failures.append(f"{rel_path}: missing from .github/INDEX.md")
+            failures.append(f"{rel_path}: missing from .github/agentic-assets-registry.md")
 
     if rel_path.startswith(".github/agents/") and rel_path.endswith(".agent.md"):
-        index_text = _load_index_text(repo_root, ".github/agents/INDEX.md")
+        index_text = _load_index_text(repo_root, ".github/agents/agent-registry.md")
         if rel_path not in index_text:
-            failures.append(f"{rel_path}: missing from .github/agents/INDEX.md")
+            failures.append(f"{rel_path}: missing from .github/agents/agent-registry.md")
 
     if rel_path.startswith(".github/prompts/") and rel_path.endswith(".prompt.md"):
-        index_text = _load_index_text(repo_root, ".github/prompts/INDEX.md")
+        index_text = _load_index_text(repo_root, ".github/prompts/prompt-registry.md")
         if rel_path not in index_text:
-            failures.append(f"{rel_path}: missing from .github/prompts/INDEX.md")
+            failures.append(f"{rel_path}: missing from .github/prompts/prompt-registry.md")
 
     if rel_path.startswith(".github/instructions/") and rel_path.endswith(".instructions.md"):
-        index_text = _load_index_text(repo_root, ".github/instructions/INDEX.md")
+        index_text = _load_index_text(repo_root, ".github/instructions/instruction-registry.md")
         if rel_path not in index_text:
-            failures.append(f"{rel_path}: missing from .github/instructions/INDEX.md")
+            failures.append(f"{rel_path}: missing from .github/instructions/instruction-registry.md")
 
     if rel_path.startswith(".github/skills/") and rel_path.endswith(".skill.md"):
-        index_text = _load_index_text(repo_root, ".github/skills/INDEX.md")
+        index_text = _load_index_text(repo_root, ".github/skills/skill-registry.md")
         if rel_path not in index_text:
-            failures.append(f"{rel_path}: missing from .github/skills/INDEX.md")
+            failures.append(f"{rel_path}: missing from .github/skills/skill-registry.md")
 
     return failures
 

@@ -29,7 +29,7 @@ This command:
 1. Runs `run/architecture/analyze_codebase_graph.py`.
 2. Resolves module intent using `docs/reference/60_code-map/module-intent-registry.json`.
 3. Exports one markdown note per module with intent and guardrails.
-4. Updates `docs/reference/60_code-map/INDEX.md` with intent coverage.
+4. Updates `docs/reference/60_code-map/app-development-code-map.md` with intent coverage.
 
 By default, package `__init__.py` modules are excluded from generated notes to reduce graph clutter.
 
@@ -41,7 +41,7 @@ bash src/scripts/generate_obsidian_map.sh --include-package-inits
 
 ## Generated Outputs
 
-- `docs/reference/60_code-map/INDEX.md`
+- `docs/reference/60_code-map/app-development-code-map.md`
 - `docs/reference/60_code-map/module-intent-registry.json`
 - `docs/reference/60_code-map/modules/*.md`
 - `.artifacts/architecture/nodes.csv`
@@ -54,7 +54,7 @@ bash src/scripts/generate_obsidian_map.sh --include-package-inits
 	- module override
 	- namespace pattern
 	- default fallback
-- `INDEX.md` reports counts for each source category to expose drift.
+- `app-development-code-map.md` reports counts for each source category to expose drift.
 - For critical modules, prefer explicit module overrides over namespace-only intent.
 
 ## Recommended Obsidian Usage

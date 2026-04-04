@@ -2,7 +2,7 @@
 
 This is the collaboration contract for runtime, sensing, optimization, and validation changes.
 
-**Navigation:** [Home](../../README.md) · [Usage Index](./INDEX.md) · [Getting Started](./getting-started.md) · [Architecture](./simulator-architecture.md) · [Optimization + Validation](./optimization-and-validation.md) · [Test Coverage Map](./test-coverage-map.md)
+**Navigation:** [Home](../../README.md) · [Usage Index](./simulator-usage-docs.md) · [Getting Started](./getting-started.md) · [Architecture](./simulator-architecture.md) · [Optimization + Validation](./optimization-and-validation.md) · [Test Coverage Map](./test-coverage-map.md)
 
 ## Program Objective
 

@@ -48,10 +48,10 @@ Keep entries short, factual, and decision-focused.
 - Impact: Generated module notes now include intent, guardrails, and primary tests with index-level intent coverage.
 - Follow-up: Add module overrides for any new high-risk module introduced in future refactors.
 
-- Change: Added `40_llm-workflow/INDEX.md` and `40_llm-workflow/agentic-assets-registry.md`.
+- Change: Added `40_llm-workflow/llm-workflow-index.md` and `40_llm-workflow/agentic-assets-registry.md`.
 - Why: LLM workflow notes lacked a canonical index and did not mirror `.github` governance assets inside the Obsidian vault.
 - Impact: Workflow discovery is now centralized and `.github` assets are visible from in-vault navigation.
-- Follow-up: Keep the mirror registry synchronized with `.github/INDEX.md` on every agentic-asset structure change.
+- Follow-up: Keep the mirror registry synchronized with `.github/agentic-assets-registry.md` on every agentic-asset structure change.
 
 - Change: Standardized `.github` agent and instruction frontmatter with lifecycle metadata (`type`, `status`, `updated`, `tags`, `version`) and reorganized prompts into campaign folders.
 - Why: Prompt and agent metadata contracts were inconsistent and one planning prompt used non-canonical naming.

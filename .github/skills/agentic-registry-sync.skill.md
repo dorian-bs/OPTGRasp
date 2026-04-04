@@ -15,12 +15,12 @@ Prevent agentic drift across source and mirror registries.
 
 ## Required Sync Surfaces
 
-1. `.github/INDEX.md`
-2. `.github/agents/INDEX.md`
-3. `.github/prompts/INDEX.md`
-4. `.github/instructions/INDEX.md`
-5. `.github/skills/INDEX.md`
-6. `docs/reference/40_llm-workflow/INDEX.md`
+1. `.github/agentic-assets-registry.md`
+2. `.github/agents/agent-registry.md`
+3. `.github/prompts/prompt-registry.md`
+4. `.github/instructions/instruction-registry.md`
+5. `.github/skills/skill-registry.md`
+6. `docs/reference/40_llm-workflow/llm-workflow-index.md`
 7. `docs/reference/40_llm-workflow/agentic-assets-registry.md`
 8. `.github/CHANGELOG.md`
 

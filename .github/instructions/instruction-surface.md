@@ -18,4 +18,4 @@ Instruction files define file-type conventions that guide editing behavior.
 
 1. Keep convention text canonical and concise.
 2. Enforce convention rules through hooks and tests where practical.
-3. Add new instruction files to `.github/instructions/INDEX.md` and `.github/INDEX.md`.
+3. Add new instruction files to `.github/instructions/instruction-registry.md` and `.github/agentic-assets-registry.md`.

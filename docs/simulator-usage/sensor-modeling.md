@@ -2,7 +2,7 @@
 
 Goal: keep sensor behavior empirically grounded while remaining stable in real-time UI/physics loops.
 
-**Navigation:** [Home](../../README.md) · [Usage Index](./INDEX.md) · [Architecture](./simulator-architecture.md) · [Control Modeling](./control-modeling.md) · [Optimization + Validation](./optimization-and-validation.md)
+**Navigation:** [Home](../../README.md) · [Usage Index](./simulator-usage-docs.md) · [Architecture](./simulator-architecture.md) · [Control Modeling](./control-modeling.md) · [Optimization + Validation](./optimization-and-validation.md)
 
 ## Current Implemented Families
 

@@ -2,7 +2,7 @@
 
 Goal: keep force control robust across contact regimes while preserving a compact, testable implementation.
 
-**Navigation:** [Home](../../README.md) · [Usage Index](./INDEX.md) · [Architecture](./simulator-architecture.md) · [Control + Onboarding](./control-and-robot-onboarding.md) · [Sensor Modeling](./sensor-modeling.md) · [Test Coverage Map](./test-coverage-map.md)
+**Navigation:** [Home](../../README.md) · [Usage Index](./simulator-usage-docs.md) · [Architecture](./simulator-architecture.md) · [Control + Onboarding](./control-and-robot-onboarding.md) · [Sensor Modeling](./sensor-modeling.md) · [Test Coverage Map](./test-coverage-map.md)
 
 ## Current Runtime Behavior
 

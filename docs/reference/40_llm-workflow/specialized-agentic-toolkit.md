@@ -89,7 +89,7 @@ Fast route helper prompt:
 
 Any structural update to agentic assets must synchronize:
 
-1. `.github/INDEX.md`
+1. `.github/agentic-assets-registry.md`
 2. relevant sub-indexes (`agents`, `prompts`, `instructions`, `skills`)
 3. `docs/reference/40_llm-workflow/agentic-assets-registry.md`
 4. `.github/CHANGELOG.md`
