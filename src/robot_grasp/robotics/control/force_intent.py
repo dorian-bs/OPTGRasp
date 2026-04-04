@@ -58,11 +58,43 @@ class ForceIntentPolicyConfig:
     open_loop_force_tolerance: float = control_defaults.FORCE_INTENT_OPEN_LOOP_FORCE_TOLERANCE
 
 
+# Canonical field order used when syncing runtime-tunable intent parameters.
+FORCE_INTENT_CONFIG_FIELDS = tuple(ForceIntentPolicyConfig.__dataclass_fields__.keys())
+
+
 class ForceIntentPolicy:
     """Policy helper that maps force targets/measurements to control intent."""
 
     def __init__(self, config: ForceIntentPolicyConfig | None = None):
         self.config = config if config is not None else ForceIntentPolicyConfig()
+
+    @staticmethod
+    def _coerce_config_value(template, value):
+        """Coerce runtime-assigned values to match config field type semantics."""
+
+        if isinstance(template, bool):
+            return bool(value)
+        if isinstance(template, int) and not isinstance(template, bool):
+            try:
+                return int(value)
+            except (TypeError, ValueError):
+                return int(template)
+        try:
+            return float(value)
+        except (TypeError, ValueError):
+            return float(template)
+
+    def sync_config_from(self, source, fields: tuple[str, ...] | None = None):
+        """Copy runtime intent parameters from a controller-like source object."""
+
+        cfg = self.config
+        field_names = FORCE_INTENT_CONFIG_FIELDS if fields is None else tuple(fields)
+        for field in field_names:
+            if not hasattr(source, field):
+                continue
+            current = getattr(cfg, field)
+            value = getattr(source, field)
+            setattr(cfg, field, self._coerce_config_value(current, value))
 
     def normalize_target_sequence(self, target_force, horizon: int):
         """Normalize scalar or vector target force input to a fixed horizon array."""
@@ -104,10 +136,12 @@ class ForceIntentPolicy:
 
         near_zero_threshold = float(self.config.zero_target_touch_threshold)
         low_force_threshold = float(max(near_zero_threshold, self.config.low_force_target_threshold))
-        if near_zero_threshold < target <= low_force_threshold:
+        if target > near_zero_threshold:
             span = max(1e-6, low_force_threshold - near_zero_threshold)
             ramp = float(np.clip((target - near_zero_threshold) / span, 0.0, 1.0))
             min_ratio = float(np.clip(self.config.low_force_precontact_output_ratio, 0.0, 1.0)) * ramp
+            # Keep the low-force close floor continuous above threshold to avoid
+            # larger positive targets producing weaker pre-contact closure.
             desired_cmd = max(desired_cmd, float(output_limit) * min_ratio)
 
         max_du = (float(max_velocity) * float(self.config.pre_contact_velocity_scale)) * float(dt)

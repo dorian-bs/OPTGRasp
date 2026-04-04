@@ -102,6 +102,32 @@ class TestMPCBasic(unittest.TestCase):
 
         self.assertGreater(out, 0.13)
 
+    def test_mid_positive_target_keeps_contact_seeking_floor(self):
+        """Mid positive targets should not weaken precontact closure versus lower targets."""
+        mpc = self._make_mpc(output_limit=0.8, max_velocity=2.5)
+        mpc.zero_target_touch_threshold = 0.01
+        mpc.low_force_target_threshold = 0.1
+        mpc.low_force_precontact_output_ratio = 0.18
+
+        out = 0.0
+        for _ in range(8):
+            out = mpc.update(current_force=0.0, dt=0.02, target_force=0.2)
+
+        self.assertGreater(out, 0.13)
+
+    def test_mid_positive_target_remains_contact_seeking_under_noise(self):
+        """Small precontact noise should not suppress closure for positive contact-seeking targets."""
+        mpc = self._make_mpc(output_limit=0.8, max_velocity=2.5)
+        mpc.zero_target_touch_threshold = 0.01
+        mpc.low_force_target_threshold = 0.1
+        mpc.low_force_precontact_output_ratio = 0.18
+
+        out = 0.0
+        for measured in (0.0, 0.03, 0.0, 0.04, 0.0, 0.02, 0.0, 0.03):
+            out = mpc.update(current_force=measured, dt=0.02, target_force=0.2)
+
+        self.assertGreater(out, 0.13)
+
     def test_tiny_positive_target_does_not_slam_precontact_floor(self):
         """Tiny positive targets just above zero should ramp gently instead of hard-floor closing."""
         mpc = self._make_mpc(output_limit=0.8, max_velocity=2.5)

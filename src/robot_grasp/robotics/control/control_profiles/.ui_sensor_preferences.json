@@ -48,7 +48,7 @@
   },
   "controller_type": "MPC",
   "sensor_sync_all_tips": true,
-  "sensor_noise_master_enabled": true,
+  "sensor_noise_master_enabled": false,
   "object_noise_scale": 1.0,
   "grasped_object_material_preset": "slippery_hard",
   "sensor_noise_components": {

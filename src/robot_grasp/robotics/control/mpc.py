@@ -43,28 +43,6 @@ class ContactMode(str, Enum):
 class RobustGraspMPC:
     """Phase-aware MPC force controller with a compact disturbance observer."""
 
-    _INTENT_SYNC_FIELDS = (
-        "pre_contact_force_threshold",
-        "pre_contact_force_scale",
-        "pre_contact_velocity_scale",
-        "zero_target_touch_threshold",
-        "zero_target_release_open_ratio",
-        "release_target_threshold",
-        "release_contact_threshold",
-        "release_contact_hysteresis",
-        "release_contact_confirm_steps",
-        "release_noise_force_floor",
-        "release_contact_filter_alpha",
-        "release_contact_velocity_scale",
-        "release_hold_nonnegative",
-        "release_full_scale_force",
-        "release_base_open",
-        "release_extra_open",
-        "release_curve_gain",
-        "low_force_target_threshold",
-        "low_force_precontact_output_ratio",
-    )
-
     def __init__(
         self,
         block_mass: float = control_defaults.DEFAULT_MPC_BLOCK_MASS,
@@ -136,6 +114,10 @@ class RobustGraspMPC:
 
         self.low_force_target_threshold = control_defaults.FORCE_INTENT_LOW_FORCE_TARGET_THRESHOLD
         self.low_force_precontact_output_ratio = control_defaults.FORCE_INTENT_LOW_FORCE_PRECONTACT_OUTPUT_RATIO
+        self.low_force_velocity_scale = control_defaults.FORCE_INTENT_LOW_FORCE_VELOCITY_SCALE
+        self.observer_windup_target_threshold = control_defaults.FORCE_INTENT_OBSERVER_WINDUP_TARGET_THRESHOLD
+        self.observer_windup_force_threshold = control_defaults.FORCE_INTENT_OBSERVER_WINDUP_FORCE_THRESHOLD
+        self.open_loop_force_tolerance = control_defaults.FORCE_INTENT_OPEN_LOOP_FORCE_TOLERANCE
 
         self.intent_policy = ForceIntentPolicy(ForceIntentPolicyConfig())
 
@@ -197,14 +179,7 @@ class RobustGraspMPC:
     def _sync_intent_policy(self):
         """Copy runtime fields into the shared intent policy."""
 
-        cfg = self.intent_policy.config
-        for field in self._INTENT_SYNC_FIELDS:
-            value = getattr(self, field)
-            current = getattr(cfg, field)
-            if isinstance(current, bool):
-                setattr(cfg, field, bool(value))
-            else:
-                setattr(cfg, field, float(value))
+        self.intent_policy.sync_config_from(self)
 
     def _detect_contact_mode(self, current_force: float, dt: float) -> ContactMode:
         """Detect contact mode from measured force rise rate using one threshold."""

@@ -158,6 +158,34 @@ class TestPIDControllerPhaseHandling(unittest.TestCase):
 
         self.assertGreater(out, 0.13)
 
+    def test_mid_positive_target_keeps_contact_seeking_floor(self):
+        """Mid positive targets should not weaken precontact closure versus lower targets."""
+        pid = PIDController(kp=1.0, ki=0.0, kd=0.0, setpoint=0.2, output_limit=0.8, max_velocity=2.5)
+        pid.pre_contact_force_threshold = 0.05
+        pid.zero_target_touch_threshold = 0.01
+        pid.low_force_target_threshold = 0.1
+        pid.low_force_precontact_output_ratio = 0.18
+
+        out = 0.0
+        for _ in range(8):
+            out = pid.update(0.0, dt=0.02)
+
+        self.assertGreater(out, 0.13)
+
+    def test_mid_positive_target_remains_contact_seeking_under_noise(self):
+        """Small precontact noise should not suppress closure for positive contact-seeking targets."""
+        pid = PIDController(kp=1.0, ki=0.0, kd=0.0, setpoint=0.2, output_limit=0.8, max_velocity=2.5)
+        pid.pre_contact_force_threshold = 0.05
+        pid.zero_target_touch_threshold = 0.01
+        pid.low_force_target_threshold = 0.1
+        pid.low_force_precontact_output_ratio = 0.18
+
+        out = 0.0
+        for measured in (0.0, 0.03, 0.0, 0.04, 0.0, 0.02, 0.0, 0.03):
+            out = pid.update(measured, dt=0.02)
+
+        self.assertGreater(out, 0.13)
+
     def test_tiny_positive_target_does_not_slam_precontact_floor(self):
         """Tiny positive targets just above zero should ramp gently instead of hard-floor closing."""
         pid = PIDController(kp=1.0, ki=0.0, kd=0.0, setpoint=0.015, output_limit=0.8, max_velocity=2.5)

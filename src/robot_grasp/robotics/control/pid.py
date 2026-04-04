@@ -33,28 +33,6 @@ logger = logging.getLogger(__name__)
 class PIDController:
     """Phase-aware PID force controller with bounded output and slew limits."""
 
-    _INTENT_SYNC_FIELDS = (
-        "pre_contact_force_threshold",
-        "pre_contact_force_scale",
-        "pre_contact_velocity_scale",
-        "zero_target_touch_threshold",
-        "zero_target_release_open_ratio",
-        "release_target_threshold",
-        "release_contact_threshold",
-        "release_contact_hysteresis",
-        "release_contact_confirm_steps",
-        "release_noise_force_floor",
-        "release_contact_filter_alpha",
-        "release_contact_velocity_scale",
-        "release_hold_nonnegative",
-        "release_full_scale_force",
-        "release_base_open",
-        "release_extra_open",
-        "release_curve_gain",
-        "low_force_target_threshold",
-        "low_force_precontact_output_ratio",
-    )
-
     def __init__(
         self,
         kp: float,
@@ -112,6 +90,10 @@ class PIDController:
 
         self.low_force_target_threshold = control_defaults.FORCE_INTENT_LOW_FORCE_TARGET_THRESHOLD
         self.low_force_precontact_output_ratio = control_defaults.FORCE_INTENT_LOW_FORCE_PRECONTACT_OUTPUT_RATIO
+        self.low_force_velocity_scale = control_defaults.FORCE_INTENT_LOW_FORCE_VELOCITY_SCALE
+        self.observer_windup_target_threshold = control_defaults.FORCE_INTENT_OBSERVER_WINDUP_TARGET_THRESHOLD
+        self.observer_windup_force_threshold = control_defaults.FORCE_INTENT_OBSERVER_WINDUP_FORCE_THRESHOLD
+        self.open_loop_force_tolerance = control_defaults.FORCE_INTENT_OPEN_LOOP_FORCE_TOLERANCE
 
         self._release_force_filtered = 0.0
         self._release_in_contact = False
@@ -123,14 +105,7 @@ class PIDController:
     def _sync_intent_policy(self):
         """Propagate runtime-tunable release/pre-contact fields to intent policy."""
 
-        cfg = self.intent_policy.config
-        for field in self._INTENT_SYNC_FIELDS:
-            value = getattr(self, field)
-            current = getattr(cfg, field)
-            if isinstance(current, bool):
-                setattr(cfg, field, bool(value))
-            else:
-                setattr(cfg, field, float(value))
+        self.intent_policy.sync_config_from(self)
 
     def _apply_open_loop_phase(self, target_f0: float, current_force: float, command_du: float, new_output: float) -> float:
         self.integral *= 0.5
