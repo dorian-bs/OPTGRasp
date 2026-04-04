@@ -1,0 +1,298 @@
+{
+  "created_at_epoch_s": 1775336356.585325,
+  "xml": "pincer/two_finger/pincer_hanging.xml",
+  "config": {
+    "population_size": 8,
+    "generations": 1,
+    "repeats": 1,
+    "speed_scale": 12.0,
+    "fidelity_profile": "balanced",
+    "sensor_families": "N1",
+    "scenarios": "manual_hold",
+    "controller_types": "MPC",
+    "strict_sensor_mode": true
+  },
+  "workers": [
+    1,
+    2,
+    4,
+    8
+  ],
+  "worker_summaries": [
+    {
+      "workers": 1,
+      "runs": 1,
+      "wall_s_mean": 39.47945579201041,
+      "wall_s_p95": 39.47945579201041,
+      "run_wall_s_mean": 39.40909,
+      "candidate_eval_wall_s_mean": 4.925394,
+      "candidate_wall_per_sim_s_mean": 0.08209,
+      "candidate_controller_compute_ms_mean": 0.328328,
+      "parallel_submit_overhead_pct_mean": 0.0,
+      "parallel_preview_overhead_pct_mean": 0.0,
+      "parallel_future_wait_share_pct_mean": 0.0,
+      "worker_error_count_total": 0,
+      "worker_error_ratio_mean": 0.0,
+      "result_files": [
+        "parallel_profile_w1_r1_pincer_two_finger_pincer_hanging.json"
+      ],
+      "speedup_vs_min_worker": 1.0,
+      "parallel_efficiency_vs_min_worker": 1.0
+    },
+    {
+      "workers": 2,
+      "runs": 1,
+      "wall_s_mean": 20.33576608299336,
+      "wall_s_p95": 20.33576608299336,
+      "run_wall_s_mean": 20.27484,
+      "candidate_eval_wall_s_mean": 4.327729,
+      "candidate_wall_per_sim_s_mean": 0.072129,
+      "candidate_controller_compute_ms_mean": 0.253588,
+      "parallel_submit_overhead_pct_mean": 0.029138,
+      "parallel_preview_overhead_pct_mean": 0.0,
+      "parallel_future_wait_share_pct_mean": 99.935614,
+      "worker_error_count_total": 0,
+      "worker_error_ratio_mean": 0.0,
+      "result_files": [
+        "parallel_profile_w2_r1_pincer_two_finger_pincer_hanging.json"
+      ],
+      "speedup_vs_min_worker": 1.941380306544083,
+      "parallel_efficiency_vs_min_worker": 0.9706901532720414
+    },
+    {
+      "workers": 4,
+      "runs": 1,
+      "wall_s_mean": 10.330222958000377,
+      "wall_s_p95": 10.330222958000377,
+      "run_wall_s_mean": 10.271224,
+      "candidate_eval_wall_s_mean": 3.847499,
+      "candidate_wall_per_sim_s_mean": 0.064125,
+      "candidate_controller_compute_ms_mean": 0.221058,
+      "parallel_submit_overhead_pct_mean": 0.109324,
+      "parallel_preview_overhead_pct_mean": 0.0,
+      "parallel_future_wait_share_pct_mean": 99.874753,
+      "worker_error_count_total": 0,
+      "worker_error_ratio_mean": 0.0,
+      "result_files": [
+        "parallel_profile_w4_r1_pincer_two_finger_pincer_hanging.json"
+      ],
+      "speedup_vs_min_worker": 3.8217428561341,
+      "parallel_efficiency_vs_min_worker": 0.955435714033525
+    },
+    {
+      "workers": 8,
+      "runs": 1,
+      "wall_s_mean": 5.3086980000080075,
+      "wall_s_p95": 5.3086980000080075,
+      "run_wall_s_mean": 5.249451,
+      "candidate_eval_wall_s_mean": 4.529604,
+      "candidate_wall_per_sim_s_mean": 0.075493,
+      "candidate_controller_compute_ms_mean": 0.280583,
+      "parallel_submit_overhead_pct_mean": 0.554898,
+      "parallel_preview_overhead_pct_mean": 0.0,
+      "parallel_future_wait_share_pct_mean": 99.421493,
+      "worker_error_count_total": 0,
+      "worker_error_ratio_mean": 0.0,
+      "result_files": [
+        "parallel_profile_w8_r1_pincer_two_finger_pincer_hanging.json"
+      ],
+      "speedup_vs_min_worker": 7.436749235302303,
+      "parallel_efficiency_vs_min_worker": 0.9295936544127879
+    }
+  ],
+  "raw_runs": [
+    {
+      "workers": 1,
+      "repeat": 1,
+      "wall_s": 39.47945579201041,
+      "best_fitness": -0.00045000000000000015,
+      "result_file": "parallel_profile_w1_r1_pincer_two_finger_pincer_hanging.json",
+      "runtime_metrics": {
+        "schema_version": 1,
+        "run_wall_s": 39.40909,
+        "worker_pool_init_wall_s": 0.0,
+        "parallel_batch_count": 0,
+        "parallel_submit_wall_s": 0.0,
+        "parallel_future_wait_wall_s": 0.0,
+        "parallel_preview_eval_runs": 0,
+        "parallel_preview_eval_wall_s": 0.0,
+        "parallel_preview_overhead_pct_of_run": 0.0,
+        "parallel_submit_overhead_pct_of_run": 0.0,
+        "parallel_future_wait_share_pct_of_run": 0.0,
+        "evaluated_candidate_count": 8,
+        "worker_error_count": 0,
+        "worker_error_ratio": 0.0,
+        "candidate_eval_wall_s_mean": 4.925394,
+        "candidate_eval_wall_s_p95": 5.046466,
+        "candidate_wall_per_sim_s_mean": 0.08209,
+        "candidate_controller_compute_ms_mean": 0.328328,
+        "generation_metrics": [
+          {
+            "generation": 1,
+            "wall_s": 39.403844,
+            "candidate_count": 8,
+            "mean_fitness": -0.00045,
+            "best_fitness": -0.00045,
+            "parallel_batches": 0,
+            "submit_wall_s": 0.0,
+            "future_wait_wall_s": 0.0,
+            "preview_eval_runs": 0,
+            "preview_eval_wall_s": 0.0,
+            "worker_error_count": 0,
+            "candidate_eval_wall_s_mean": 4.925394,
+            "candidate_eval_wall_s_p95": 5.046466,
+            "candidate_wall_per_sim_s_mean": 0.08209,
+            "candidate_controller_compute_ms_mean": 0.328328
+          }
+        ]
+      }
+    },
+    {
+      "workers": 2,
+      "repeat": 1,
+      "wall_s": 20.33576608299336,
+      "best_fitness": -0.0004500000000000001,
+      "result_file": "parallel_profile_w2_r1_pincer_two_finger_pincer_hanging.json",
+      "runtime_metrics": {
+        "schema_version": 1,
+        "run_wall_s": 20.27484,
+        "worker_pool_init_wall_s": 0.005921,
+        "parallel_batch_count": 4,
+        "parallel_submit_wall_s": 0.005908,
+        "parallel_future_wait_wall_s": 20.261786,
+        "parallel_preview_eval_runs": 0,
+        "parallel_preview_eval_wall_s": 0.0,
+        "parallel_preview_overhead_pct_of_run": 0.0,
+        "parallel_submit_overhead_pct_of_run": 0.029138,
+        "parallel_future_wait_share_pct_of_run": 99.935614,
+        "evaluated_candidate_count": 8,
+        "worker_error_count": 0,
+        "worker_error_ratio": 0.0,
+        "candidate_eval_wall_s_mean": 4.327729,
+        "candidate_eval_wall_s_p95": 5.032141,
+        "candidate_wall_per_sim_s_mean": 0.072129,
+        "candidate_controller_compute_ms_mean": 0.253588,
+        "generation_metrics": [
+          {
+            "generation": 1,
+            "wall_s": 20.268252,
+            "candidate_count": 8,
+            "mean_fitness": -0.00045,
+            "best_fitness": -0.00045,
+            "parallel_batches": 4,
+            "submit_wall_s": 0.005908,
+            "future_wait_wall_s": 20.261786,
+            "preview_eval_runs": 0,
+            "preview_eval_wall_s": 0.0,
+            "worker_error_count": 0,
+            "candidate_eval_wall_s_mean": 4.327729,
+            "candidate_eval_wall_s_p95": 5.032141,
+            "candidate_wall_per_sim_s_mean": 0.072129,
+            "candidate_controller_compute_ms_mean": 0.253588
+          }
+        ]
+      }
+    },
+    {
+      "workers": 4,
+      "repeat": 1,
+      "wall_s": 10.330222958000377,
+      "best_fitness": -0.0004500000000000001,
+      "result_file": "parallel_profile_w4_r1_pincer_two_finger_pincer_hanging.json",
+      "runtime_metrics": {
+        "schema_version": 1,
+        "run_wall_s": 10.271224,
+        "worker_pool_init_wall_s": 0.000527,
+        "parallel_batch_count": 2,
+        "parallel_submit_wall_s": 0.011229,
+        "parallel_future_wait_wall_s": 10.258359,
+        "parallel_preview_eval_runs": 0,
+        "parallel_preview_eval_wall_s": 0.0,
+        "parallel_preview_overhead_pct_of_run": 0.0,
+        "parallel_submit_overhead_pct_of_run": 0.109324,
+        "parallel_future_wait_share_pct_of_run": 99.874753,
+        "evaluated_candidate_count": 8,
+        "worker_error_count": 0,
+        "worker_error_ratio": 0.0,
+        "candidate_eval_wall_s_mean": 3.847499,
+        "candidate_eval_wall_s_p95": 5.049218,
+        "candidate_wall_per_sim_s_mean": 0.064125,
+        "candidate_controller_compute_ms_mean": 0.221058,
+        "generation_metrics": [
+          {
+            "generation": 1,
+            "wall_s": 10.270074,
+            "candidate_count": 8,
+            "mean_fitness": -0.00045,
+            "best_fitness": -0.00045,
+            "parallel_batches": 2,
+            "submit_wall_s": 0.011229,
+            "future_wait_wall_s": 10.258359,
+            "preview_eval_runs": 0,
+            "preview_eval_wall_s": 0.0,
+            "worker_error_count": 0,
+            "candidate_eval_wall_s_mean": 3.847499,
+            "candidate_eval_wall_s_p95": 5.049218,
+            "candidate_wall_per_sim_s_mean": 0.064125,
+            "candidate_controller_compute_ms_mean": 0.221058
+          }
+        ]
+      }
+    },
+    {
+      "workers": 8,
+      "repeat": 1,
+      "wall_s": 5.3086980000080075,
+      "best_fitness": -0.0004500000000000001,
+      "result_file": "parallel_profile_w8_r1_pincer_two_finger_pincer_hanging.json",
+      "runtime_metrics": {
+        "schema_version": 1,
+        "run_wall_s": 5.249451,
+        "worker_pool_init_wall_s": 0.00015,
+        "parallel_batch_count": 1,
+        "parallel_submit_wall_s": 0.029129,
+        "parallel_future_wait_wall_s": 5.219083,
+        "parallel_preview_eval_runs": 0,
+        "parallel_preview_eval_wall_s": 0.0,
+        "parallel_preview_overhead_pct_of_run": 0.0,
+        "parallel_submit_overhead_pct_of_run": 0.554898,
+        "parallel_future_wait_share_pct_of_run": 99.421493,
+        "evaluated_candidate_count": 8,
+        "worker_error_count": 0,
+        "worker_error_ratio": 0.0,
+        "candidate_eval_wall_s_mean": 4.529604,
+        "candidate_eval_wall_s_p95": 5.010815,
+        "candidate_wall_per_sim_s_mean": 0.075493,
+        "candidate_controller_compute_ms_mean": 0.280583,
+        "generation_metrics": [
+          {
+            "generation": 1,
+            "wall_s": 5.248617,
+            "candidate_count": 8,
+            "mean_fitness": -0.00045,
+            "best_fitness": -0.00045,
+            "parallel_batches": 1,
+            "submit_wall_s": 0.029129,
+            "future_wait_wall_s": 5.219083,
+            "preview_eval_runs": 0,
+            "preview_eval_wall_s": 0.0,
+            "worker_error_count": 0,
+            "candidate_eval_wall_s_mean": 4.529604,
+            "candidate_eval_wall_s_p95": 5.010815,
+            "candidate_wall_per_sim_s_mean": 0.075493,
+            "candidate_controller_compute_ms_mean": 0.280583
+          }
+        ]
+      }
+    }
+  ],
+  "bottleneck_summary": {
+    "dominant": "candidate_evaluation",
+    "notes": [
+      "candidate_eval_wall_s_mean tracks per-candidate runtime cost inside each worker",
+      "parallel_submit_overhead_pct_mean tracks orchestration submit overhead",
+      "parallel_future_wait_share_pct_mean tracks coordinator wait share while workers evaluate",
+      "worker_error_ratio_mean must remain zero for valid optimization outcomes"
+    ]
+  }
+}

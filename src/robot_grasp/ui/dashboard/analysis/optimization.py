@@ -4093,6 +4093,9 @@ def _parallel_batch_worker_init(config, baseline):
                 )
             )
         )
+        state.optimization_running = True
+        state.optimization_stop_requested = False
+        state.mode = "run"
         state.reset_flag = True
 
     physics = PhysicsThread(state)

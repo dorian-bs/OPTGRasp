@@ -173,6 +173,27 @@ class TestOptimizationFitnessComponents(unittest.TestCase):
             metrics_high.get("mean_controller_compute_ms", 0.0),
         )
 
+    def test_candidate_metrics_expose_wall_time_signals(self):
+        """Validate candidate evaluation metrics include wall-time observability fields."""
+
+        ui = _FitnessDummy(
+            {
+                "target_force": 1.0,
+                "smart_force": 1.0,
+                "ideal_force": 1.0,
+                "controller_compute_ms": 0.25,
+            }
+        )
+
+        _, metrics = self._run_eval(ui)
+
+        self.assertIn("eval_wall_s", metrics)
+        self.assertIn("eval_wall_per_sim_s", metrics)
+        self.assertIn("eval_sample_count", metrics)
+        self.assertGreaterEqual(float(metrics.get("eval_wall_s", -1.0)), 0.0)
+        self.assertGreaterEqual(float(metrics.get("eval_wall_per_sim_s", -1.0)), 0.0)
+        self.assertGreater(int(metrics.get("eval_sample_count", 0)), 0)
+
 
 if __name__ == "__main__":
     unittest.main()

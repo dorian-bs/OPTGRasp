@@ -188,6 +188,70 @@ Recommended comparison flow for refactors:
 3. write a post artifact, for example `runtime_pipeline_profile_post_refactor_YYYY_MM_DD.json`
 4. compare throughput (`avg_sim_seconds_per_wall_second`) and stage costs (`stage_avg_ms`)
 
+## Parallel Optimization Cost Profiling
+
+Entrypoint: `run/architecture/profile_parallel_optimization.py`
+
+Purpose:
+
+- quantify computation cost scaling across parallel worker counts
+- separate orchestration overhead from per-candidate evaluation cost
+- validate parallel-run correctness (`worker_error_ratio == 0`)
+
+Example:
+
+```bash
+python run/architecture/profile_parallel_optimization.py \
+  --xml pincer/two_finger/pincer_hanging.xml \
+  --workers 1,2,4,8 \
+  --population-size 8 \
+  --generations 1 \
+  --repeats 1 \
+  --speed-scale 12 \
+  --fidelity-profile balanced \
+  --sensor-families N1 \
+  --scenarios manual_hold \
+  --controller-types MPC
+```
+
+Default output:
+
+- `data/plots/model_validation_reports/parallel_optimization_profile_2026_04_04.json`
+
+### Parallel Optimization Metric Glossary
+
+- `runtime_metrics.run_wall_s`:
+  total optimization-worker wall time for the run.
+- `runtime_metrics.parallel_batch_count`:
+  number of parallel batches executed (`population_size / workers` per generation).
+- `runtime_metrics.parallel_submit_overhead_pct_of_run`:
+  coordinator submit overhead share.
+- `runtime_metrics.parallel_future_wait_share_pct_of_run`:
+  share spent waiting for worker results (high value means workers are the bottleneck, not orchestration).
+- `runtime_metrics.parallel_preview_overhead_pct_of_run`:
+  share spent on preview-only candidate evaluation.
+- `runtime_metrics.candidate_eval_wall_s_mean`:
+  mean wall time per candidate evaluation inside worker runtimes.
+- `runtime_metrics.candidate_wall_per_sim_s_mean`:
+  mean wall-seconds per simulated-second for candidate evaluation.
+- `runtime_metrics.candidate_controller_compute_ms_mean`:
+  mean controller-compute stage estimate sampled during candidate evaluation.
+- `runtime_metrics.worker_error_ratio`:
+  fraction of candidates that failed in workers; must remain zero for valid optimization outcomes.
+
+### Empirical Bottleneck Snapshot (2026-04-04)
+
+Artifact:
+
+- `data/plots/model_validation_reports/parallel_optimization_profile_2026_04_04.json`
+
+Observed for `MPC`, `N1`, `manual_hold`, speed-scale `x12`, population `8`, generation `1`:
+
+- speedup from 1 to 8 workers: about `7.44x` (parallel efficiency about `0.93`)
+- orchestration submit overhead remained low (roughly `0.03%` to `0.55%`)
+- coordinator wait share stayed high (about `99%`), indicating candidate evaluation is the dominant cost
+- worker error ratio stayed at `0.0` after worker-runtime wiring fixes
+
 ## Runtime UI Coupling Profiling
 
 Entrypoint: `run/architecture/profile_runtime_ui_coupling.py`
