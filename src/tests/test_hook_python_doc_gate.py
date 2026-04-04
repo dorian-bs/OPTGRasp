@@ -281,6 +281,18 @@ class TestPostToolPythonDocGateHelpers(unittest.TestCase):
             self.assertEqual(len(observed_targets), 1)
             self.assertEqual(observed_targets[0], list(module.CONTROL_TESTS))
 
+    def test_run_with_fail_open_handles_internal_exception(self) -> None:
+        """Fail open when an unexpected internal exception escapes main()."""
+        module = _load_python_doc_gate_module()
+
+        with patch.object(module, "main", side_effect=RuntimeError("boom")):
+            stderr_stream = io.StringIO()
+            with patch("sys.stderr", stderr_stream):
+                return_code = module._run_with_fail_open()
+
+        self.assertEqual(return_code, 0)
+        self.assertIn("Python doc gate internal error (fail-open):", stderr_stream.getvalue())
+
 
 if __name__ == "__main__":
     unittest.main()

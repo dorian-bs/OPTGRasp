@@ -14,6 +14,8 @@ Invariants and safety constraints:
 
 from __future__ import annotations
 
+import importlib.util
+import io
 import json
 import subprocess
 import sys
@@ -22,6 +24,7 @@ import unittest
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Iterator
+from unittest.mock import patch
 
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -64,6 +67,16 @@ def _run_hook(script_path: Path, repo_root: Path, payload: dict[str, object]) ->
         capture_output=True,
         cwd=repo_root,
     )
+
+
+def _load_hook_module(script_path: Path, module_name: str):
+    """Load a hook script module for direct helper-function testing."""
+    spec = importlib.util.spec_from_file_location(module_name, script_path)
+    if spec is None or spec.loader is None:
+        raise RuntimeError(f"Unable to load module from {script_path}")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
 def _write_minimal_agent_indexes(repo_root: Path, listed_paths: list[str]) -> None:
@@ -399,6 +412,34 @@ agent: "Control"
 
             self.assertEqual(proc.returncode, 0)
             self.assertIn("Agentic asset integrity gate passed.", output)
+
+
+class TestPostToolHookFailOpenWrappers(unittest.TestCase):
+    """Validate fail-open wrappers for unexpected internal hook exceptions."""
+
+    def test_markdown_gate_fail_open_wrapper_handles_internal_exception(self) -> None:
+        """Return success when markdown gate main raises unexpectedly."""
+        module = _load_hook_module(MARKDOWN_GATE_SCRIPT, "markdown_gate_module")
+
+        with patch.object(module, "main", side_effect=RuntimeError("boom")):
+            stderr_stream = io.StringIO()
+            with patch("sys.stderr", stderr_stream):
+                return_code = module._run_with_fail_open()
+
+        self.assertEqual(return_code, 0)
+        self.assertIn("Markdown governance gate internal error (fail-open):", stderr_stream.getvalue())
+
+    def test_agentic_gate_fail_open_wrapper_handles_internal_exception(self) -> None:
+        """Return success when integrity gate main raises unexpectedly."""
+        module = _load_hook_module(INTEGRITY_GATE_SCRIPT, "integrity_gate_module")
+
+        with patch.object(module, "main", side_effect=RuntimeError("boom")):
+            stderr_stream = io.StringIO()
+            with patch("sys.stderr", stderr_stream):
+                return_code = module._run_with_fail_open()
+
+        self.assertEqual(return_code, 0)
+        self.assertIn("Agentic asset integrity gate internal error (fail-open):", stderr_stream.getvalue())
 
 
 if __name__ == "__main__":

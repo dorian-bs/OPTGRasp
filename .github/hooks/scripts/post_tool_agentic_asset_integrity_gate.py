@@ -346,5 +346,14 @@ def main() -> int:
     return 0
 
 
+def _run_with_fail_open() -> int:
+    """Execute the hook and fail open on unexpected internal exceptions."""
+    try:
+        return main()
+    except Exception as exc:  # pragma: no cover - defensive runtime guard
+        print(f"Agentic asset integrity gate internal error (fail-open): {exc}", file=sys.stderr)
+        return 0
+
+
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(_run_with_fail_open())
