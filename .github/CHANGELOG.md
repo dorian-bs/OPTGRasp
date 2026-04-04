@@ -40,3 +40,8 @@ tags: [agentic, changelog, governance]
 - Why: Metadata checks alone did not validate prompt-agent linkage, campaign-folder alignment, or agent default skill/prompt references.
 - Impact: Agentic asset wiring errors are now blocked automatically during edit flows.
 - Follow-up: Keep linkage rules aligned with `.github/GOVERNANCE-POLICY.md` when metadata schema evolves.
+
+- Change: Added executable dispatch prompt `.github/prompts/agentic-governance/dispatch.prompt.md` to route tasks to specialist agents and focused test commands.
+- Why: Fast, deterministic specialist selection was still implicit and required manual interpretation of toolkit docs.
+- Impact: Users can now paste a task and receive direct agent routing plus validation command recommendations.
+- Follow-up: Refine routing heuristics if future hotspots shift in code-map or test-churn reports.

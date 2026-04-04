@@ -37,6 +37,7 @@ tags: [prompts, registry, campaigns]
 
 - `.github/prompts/agentic-governance/audit.prompt.md`
 - `.github/prompts/agentic-governance/implement.prompt.md`
+- `.github/prompts/agentic-governance/dispatch.prompt.md`
 
 ## Sensor Controller Overhaul Campaign
 

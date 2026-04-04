@@ -31,6 +31,7 @@ tags: [agentic, registry, governance]
 
 - `.github/prompts/agentic-governance/audit.prompt.md`
 - `.github/prompts/agentic-governance/implement.prompt.md`
+- `.github/prompts/agentic-governance/dispatch.prompt.md`
 - `.github/prompts/control-runtime-safety/triage.prompt.md`
 - `.github/prompts/control-runtime-safety/implement.prompt.md`
 - `.github/prompts/optimization-validation/plan.prompt.md`

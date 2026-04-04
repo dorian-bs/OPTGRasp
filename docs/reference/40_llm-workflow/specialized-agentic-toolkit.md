@@ -81,6 +81,10 @@ Use this route for high signal-to-noise execution:
 6. `.github` governance and workflow registry edits:
    - `Agentic Governance Architect`
 
+Fast route helper prompt:
+
+- `.github/prompts/agentic-governance/dispatch.prompt.md`
+
 ## Maintenance Contract
 
 Any structural update to agentic assets must synchronize:
