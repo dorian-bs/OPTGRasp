@@ -126,8 +126,13 @@ class RobustGraspMPC:
 
         self.soft_contact_enable = bool(soft_contact_enable)
         self.soft_contact_force_rise_threshold = control_defaults.DEFAULT_MPC_SOFT_CONTACT_FORCE_RISE_THRESHOLD
+        self.soft_contact_force_rise_hysteresis = 0.25 * self.soft_contact_force_rise_threshold
+        self.soft_contact_confirm_steps = 3
+        self.rigid_contact_confirm_steps = 2
         self.contact_mode = ContactMode.NO_CONTACT
         self._last_contact_force = None
+        self._soft_contact_candidate_steps = 0
+        self._rigid_contact_candidate_steps = 0
 
         self.opti = ca.Opti()
 
@@ -193,28 +198,62 @@ class RobustGraspMPC:
 
         self.intent_policy.sync_from_source(self)
 
+    def _reset_contact_mode_debounce(self) -> None:
+        """Reset soft/rigid contact-mode debounce counters."""
+
+        self._soft_contact_candidate_steps = 0
+        self._rigid_contact_candidate_steps = 0
+
     def _detect_contact_mode(self, current_force: float, dt: float) -> ContactMode:
-        """Detect contact mode from measured force rise rate using one threshold."""
+        """Detect contact mode from force rise-rate with explicit hysteresis/debounce."""
 
         pre_contact_thr = float(max(0.0, self.intent_policy.config.pre_contact_force_threshold))
-        current = float(current_force)
+        current = max(0.0, float(current_force))
         if current < pre_contact_thr:
             self._last_contact_force = current
+            self._reset_contact_mode_debounce()
             return ContactMode.NO_CONTACT
 
         if not self.soft_contact_enable:
             self._last_contact_force = current
+            self._reset_contact_mode_debounce()
             return ContactMode.RIGID
 
         if self._last_contact_force is None or dt <= 0.0:
             self._last_contact_force = current
+            self._reset_contact_mode_debounce()
             return ContactMode.RIGID
 
         rise_rate = abs(current - float(self._last_contact_force)) / float(dt)
         self._last_contact_force = current
 
         threshold = float(max(1e-6, self.soft_contact_force_rise_threshold))
-        if rise_rate < threshold:
+        hysteresis = float(max(0.0, self.soft_contact_force_rise_hysteresis))
+        enter_soft_thr = float(max(1e-6, threshold - hysteresis))
+        exit_soft_thr = float(threshold + hysteresis)
+        soft_confirm_steps = max(1, int(self.soft_contact_confirm_steps))
+        rigid_confirm_steps = max(1, int(self.rigid_contact_confirm_steps))
+
+        mode = self.contact_mode if self.contact_mode != ContactMode.NO_CONTACT else ContactMode.RIGID
+        if mode == ContactMode.SOFT_ELASTIC:
+            if rise_rate >= exit_soft_thr:
+                self._rigid_contact_candidate_steps += 1
+            else:
+                self._rigid_contact_candidate_steps = 0
+            self._soft_contact_candidate_steps = 0
+            if self._rigid_contact_candidate_steps >= rigid_confirm_steps:
+                self._rigid_contact_candidate_steps = 0
+                return ContactMode.RIGID
+            return ContactMode.SOFT_ELASTIC
+
+        if rise_rate <= enter_soft_thr:
+            self._soft_contact_candidate_steps += 1
+        else:
+            self._soft_contact_candidate_steps = 0
+        self._rigid_contact_candidate_steps = 0
+
+        if self._soft_contact_candidate_steps >= soft_confirm_steps:
+            self._soft_contact_candidate_steps = 0
             return ContactMode.SOFT_ELASTIC
         return ContactMode.RIGID
 

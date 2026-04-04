@@ -32,7 +32,13 @@ logger = logging.getLogger(__name__)
 
 
 class PIDController:
-    """Phase-aware PID force controller with bounded output and slew limits."""
+    """Phase-aware PID force controller with bounded output and slew limits.
+
+    Runtime feeds this controller with smart-force values already filtered in
+    `PhysicsThreadSensorMixin`. A lightweight local measurement LPF is retained
+    here to damp residual quantization jitter close to low-force contact onset
+    without altering bounded release/open-loop semantics.
+    """
 
     def __init__(
         self,
@@ -182,6 +188,8 @@ class PIDController:
             return self._apply_open_loop_phase(target_f0, current_force, command_du, new_output)
 
         meas = float(current_force)
+        # Keep this local LPF mild: runtime smart-force filtering removes large
+        # spikes, while this stage suppresses residual micro-jitter near contact.
         self.filtered_measurement = (
             self.measurement_alpha * meas
             + (1.0 - self.measurement_alpha) * self.filtered_measurement

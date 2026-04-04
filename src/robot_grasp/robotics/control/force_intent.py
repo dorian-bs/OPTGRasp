@@ -216,10 +216,15 @@ class ForceIntentPolicy:
         desired_cmd = float(np.tanh(target / force_scale)) * float(output_limit)
 
         near_zero_threshold = float(self.config.zero_target_touch_threshold)
-        low_force_threshold = float(max(near_zero_threshold, self.config.low_force_target_threshold))
+        low_force_threshold = float(self.config.low_force_target_threshold)
         if target > near_zero_threshold:
-            span = max(1e-6, low_force_threshold - near_zero_threshold)
-            ramp = float(np.clip((target - near_zero_threshold) / span, 0.0, 1.0))
+            if low_force_threshold <= near_zero_threshold:
+                # Keep misconfigured thresholds deterministic: once target leaves
+                # the zero-touch band, use full low-force close-floor support.
+                ramp = 1.0
+            else:
+                span = low_force_threshold - near_zero_threshold
+                ramp = float(np.clip((target - near_zero_threshold) / span, 0.0, 1.0))
             min_ratio = float(np.clip(self.config.low_force_precontact_output_ratio, 0.0, 1.0)) * ramp
             # Keep the low-force close floor continuous above threshold to avoid
             # larger positive targets producing weaker pre-contact closure.

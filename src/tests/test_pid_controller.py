@@ -187,6 +187,22 @@ class TestPIDControllerPhaseHandling(unittest.TestCase):
 
         self.assertGreater(out, 0.13)
 
+    def test_low_positive_target_stays_contact_seeking_under_noisy_near_contact_trace(self):
+        """Low positive force targets should keep closing intent under noisy near-contact sensing."""
+        pid = PIDController(kp=1.0, ki=0.0, kd=0.0, setpoint=0.03, output_limit=0.8, max_velocity=2.5)
+        pid.pre_contact_force_threshold = 0.05
+        pid.zero_target_touch_threshold = 0.01
+        pid.low_force_target_threshold = 0.1
+        pid.low_force_precontact_output_ratio = 0.18
+
+        noisy_measurements = [0.0, 0.018, 0.0, 0.022, 0.0, 0.06, 0.0, 0.024, 0.0, 0.021]
+        outputs = []
+        for measured in noisy_measurements:
+            outputs.append(pid.update(measured, dt=0.02, target_force=0.03))
+
+        self.assertGreater(min(outputs), 0.01)
+        self.assertGreater(outputs[-1], 0.025)
+
     def test_tiny_positive_target_does_not_slam_precontact_floor(self):
         """Tiny positive targets just above zero should ramp gently instead of hard-floor closing."""
         pid = PIDController(kp=1.0, ki=0.0, kd=0.0, setpoint=0.015, output_limit=0.8, max_velocity=2.5)

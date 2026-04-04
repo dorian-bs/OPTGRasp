@@ -129,6 +129,22 @@ class TestMPCBasic(unittest.TestCase):
 
         self.assertGreater(out, 0.13)
 
+    def test_low_positive_target_stays_contact_seeking_under_noisy_near_contact_trace(self):
+        """Low positive force targets should keep closing intent under noisy near-contact sensing."""
+        mpc = self._make_mpc(output_limit=0.8, max_velocity=2.5)
+        mpc.pre_contact_force_threshold = 0.05
+        mpc.zero_target_touch_threshold = 0.01
+        mpc.low_force_target_threshold = 0.1
+        mpc.low_force_precontact_output_ratio = 0.18
+
+        noisy_measurements = [0.0, 0.018, 0.0, 0.022, 0.0, 0.06, 0.0, 0.024, 0.0, 0.021]
+        outputs = []
+        for measured in noisy_measurements:
+            outputs.append(mpc.update(current_force=measured, dt=0.02, target_force=0.03))
+
+        self.assertGreater(min(outputs), 0.01)
+        self.assertGreater(outputs[-1], 0.025)
+
     def test_tiny_positive_target_does_not_slam_precontact_floor(self):
         """Tiny positive targets just above zero should ramp gently instead of hard-floor closing."""
         mpc = self._make_mpc(output_limit=0.8, max_velocity=2.5)
@@ -429,19 +445,28 @@ class TestMPCSoftContactDetection(unittest.TestCase):
         self.assertLess(mpc.pre_contact_velocity_scale, 0.75)  # More careful approach
         self.assertLess(mpc.intent_policy.config.pre_contact_velocity_scale, 0.75)
 
-    def test_contact_mode_hysteresis_prevents_chatter(self):
-        """Mode should not switch on single frame difference."""
+    def test_contact_mode_debounce_rejects_single_rigid_outlier(self):
+        """Soft mode should not flip to rigid on a single high rise-rate outlier."""
         mpc = self._make_mpc()
-        mpc.k0 = 2000
-        # Build state
-        for _ in range(5):
-            mpc.update(current_force=0.1, dt=0.02, target_force=1.0)
-        old_mode = mpc.contact_mode
-        # Single outlier should not change mode
-        mpc.update(current_force=0.2, dt=0.02, target_force=1.0)
-        # Mode should be stable due to hysteresis
-        # (exact mode depends on history, but should not flip-flop)
-        self.assertIsInstance(mpc.contact_mode, ContactMode)
+        mpc.soft_contact_force_rise_threshold = 0.05
+        mpc.soft_contact_force_rise_hysteresis = 0.0125
+        mpc.soft_contact_confirm_steps = 3
+        mpc.rigid_contact_confirm_steps = 2
+
+        force = 0.055
+        for _ in range(20):
+            mpc.update(current_force=force, dt=0.02, target_force=0.2)
+            force += 0.0002
+        self.assertEqual(mpc.contact_mode, ContactMode.SOFT_ELASTIC)
+
+        mpc.update(current_force=0.20, dt=0.02, target_force=0.2)
+        mpc.update(current_force=0.2001, dt=0.02, target_force=0.2)
+        self.assertEqual(mpc.contact_mode, ContactMode.SOFT_ELASTIC)
+
+        mpc.update(current_force=0.30, dt=0.02, target_force=0.2)
+        self.assertEqual(mpc.contact_mode, ContactMode.SOFT_ELASTIC)
+        mpc.update(current_force=0.45, dt=0.02, target_force=0.2)
+        self.assertEqual(mpc.contact_mode, ContactMode.RIGID)
 
 
 class TestMPCSoftContactForceTracking(unittest.TestCase):

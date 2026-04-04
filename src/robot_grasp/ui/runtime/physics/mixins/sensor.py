@@ -679,6 +679,13 @@ class PhysicsThreadSensorMixin:
         )
 
     def _stabilize_smart_force(self, raw_force, peak_force):
+        """Apply runtime force filtering before controller-specific micro-smoothing.
+
+        This stage handles spike rejection and physically anchored force bounds.
+        PID then applies a mild local LPF for residual jitter damping near low
+        contact forces, keeping the two stages complementary rather than redundant.
+        """
+
         raw = max(0.0, float(raw_force))
         peak = max(0.0, float(peak_force))
 
