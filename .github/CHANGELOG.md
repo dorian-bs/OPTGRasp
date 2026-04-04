@@ -16,6 +16,16 @@ tags: [agentic, changelog, governance]
 - Follow-up:
 
 ## 2026-04-04
+- Change: Added a dedicated architecture review domain under `docs/reference/30_reviews/architecture/` and moved architecture report notes into that folder.
+- Why: Architecture reporting was split between domain and review surfaces, which reduced discoverability and made periodic review workflows less uniform.
+- Impact: Architecture runbook and observability contract now live alongside other review domains, with centralized indexing in `docs/reference/30_reviews/reviews-index.md`.
+- Follow-up: Keep architecture report links updated in home/program notes and add dated architecture review snapshots under the new domain.
+
+- Change: Added manual periodic-review prompts for architecture reporting (`generate-architecture-review.prompt.md` and `generate-architecture-deep-dive-review.prompt.md`) and synced registry mirrors.
+- Why: Complex architecture assessments needed reusable prompts with explicit evidence, risk-matrix, and staged-remediation contracts.
+- Impact: Operators now have dedicated prompt entrypoints for standard and deep-dive architecture reviews with canonical output locations.
+- Follow-up: Refine prompt requirements after one full review cycle with baseline/delta artifact comparisons.
+
 - Change: Added canonical `.github` governance spine with top-level registry, policy, and per-surface indexes.
 - Why: Agent and prompt assets were discoverable only by directory inspection, which increased drift and onboarding friction.
 - Impact: `.github` now has explicit lifecycle and indexing contracts for agentic assets.

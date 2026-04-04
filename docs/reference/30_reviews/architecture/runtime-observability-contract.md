@@ -9,6 +9,12 @@ tags: [architecture, observability, logging, runtime]
 
 This note defines runtime logging expectations for reliable diagnosis and LLM-assisted debugging.
 
+Related:
+
+- [Architecture Reviews](./architecture-reviews.md)
+- [Codebase Graph Analysis](./codebase-graph-analysis.md)
+- [Codebase Quality Review (2026-04-04)](../codebase-quality/codebase-quality-review-2026-04-04.md)
+
 ## Goal
 
 Make runtime behavior traceable without relying on ad-hoc prints.

@@ -2,24 +2,24 @@
   "schema_version": 1,
   "sensor_model_overrides": {
     "tactile_left_tip": {
-      "model": "A2",
+      "model": "N1",
       "channel": 0,
-      "tip_material_profile_mode": "custom",
+      "tip_material_profile_mode": "profile",
       "young": 138866.8933,
       "damping": 0.02826,
       "poisson": 0.133474,
       "tip_body": "basic_soft",
-      "tip_material_profile": "soft_biomimetic"
+      "tip_material_profile": "force_tracking"
     },
     "tactile_right_tip": {
-      "model": "A2",
+      "model": "N1",
       "channel": 0,
-      "tip_material_profile_mode": "custom",
+      "tip_material_profile_mode": "profile",
       "young": 138866.8933,
       "damping": 0.02826,
       "poisson": 0.133474,
       "tip_body": "basic_soft",
-      "tip_material_profile": "soft_biomimetic"
+      "tip_material_profile": "force_tracking"
     }
   },
   "scenario_end_time_s": 60.0,
@@ -48,7 +48,7 @@
   },
   "controller_type": "MPC",
   "sensor_sync_all_tips": true,
-  "sensor_noise_master_enabled": false,
+  "sensor_noise_master_enabled": true,
   "object_noise_scale": 1.0,
   "grasped_object_material_preset": "slippery_hard",
   "sensor_noise_components": {

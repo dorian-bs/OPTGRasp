@@ -2,7 +2,7 @@
 type: reference
 domain: architecture
 status: active
-updated: 2026-04-02
+updated: 2026-04-04
 tags: [architecture, graph, modularization]
 ---
 
@@ -12,9 +12,10 @@ Use this workflow to measure coupling, spot dependency risks, and prioritize ref
 
 Related:
 
-- [[../../00_home/INDEX|Reference Home]]
+- [Reference Home](../../00_home/opt-local-brain-home.md)
+- [Architecture Reviews](./architecture-reviews.md)
 - [Modularization Program](../../20_programs/modularization/program.md)
-- [Codebase Quality Review](../../30_reviews/codebase-quality/codebase-quality-review-2026-03-22.md)
+- [Codebase Quality Review (2026-04-04)](../codebase-quality/codebase-quality-review-2026-04-04.md)
 - [Simulator Architecture](../../../simulator-usage/simulator-architecture.md)
 
 ## Why run it

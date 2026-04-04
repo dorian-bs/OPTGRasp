@@ -32,6 +32,7 @@ tags: [llm, workflow, index, navigation]
 - [Compact Profile Wave Prompts](./compact-profile/wave-prompts.md)
 - [Structure Refactor Prompt Pack (2026-04-04)](./structure-refactor-pack-2026-04-04/structure-refactor-prompt-pack-2026-04-04.md)
 - [Periodic Review Prompt Pack (in .github)](../../../.github/prompts/manual/periodic-reviews/plan-review-cycle.prompt.md)
+- [Architecture Review Prompt (in .github)](../../../.github/prompts/manual/periodic-reviews/generate-architecture-review.prompt.md)
 
 ## Reviews
 

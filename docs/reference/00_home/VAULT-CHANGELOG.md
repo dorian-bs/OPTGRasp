@@ -23,6 +23,16 @@ Keep entries short, factual, and decision-focused.
 
 ## 2026-04-04
 
+- Change: Moved architecture report notes from `10_domains/architecture/` into a dedicated review domain at `30_reviews/architecture/` and added `30_reviews/architecture/architecture-reviews.md`.
+- Why: Architecture reporting needed to live with other periodic review surfaces for consistent navigation and report-generation workflows.
+- Impact: Architecture runbook and observability contract are now indexed in `30_reviews/reviews-index.md` alongside other review domains.
+- Follow-up: Keep backlinks and future dated architecture review notes under `30_reviews/architecture/`.
+
+- Change: Added architecture-focused periodic review prompts (`generate-architecture-review.prompt.md` and `generate-architecture-deep-dive-review.prompt.md`) and linked them in workflow mirrors.
+- Why: Complex architecture assessments needed dedicated reusable prompt surfaces with explicit evidence and remediation contracts.
+- Impact: Manual review workflows now include standard and deep-dive architecture report generators with canonical output targets.
+- Follow-up: Refine prompt contracts after the first baseline-to-delta architecture review cycle.
+
 - Change: Added `40_llm-workflow/agentic-pipeline-audit-2026-04-04.md` with severity-ranked findings and evidence from code-map hotspots, git churn, and contract surfaces.
 - Why: Agentic governance needed a concrete evidence baseline before restructuring assets.
 - Impact: Toolkit changes now have a traceable audit record and rationale.

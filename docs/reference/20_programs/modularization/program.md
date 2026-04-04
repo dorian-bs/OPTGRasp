@@ -14,7 +14,7 @@ Related:
 
 - [[../../00_home/INDEX|Reference Home]]
 - [Execution Plan (2026-03-15)](./execution-plan-2026-03-15.md)
-- [Codebase Graph Analysis](../../10_domains/architecture/codebase-graph-analysis.md)
+- [Codebase Graph Analysis](../../30_reviews/architecture/codebase-graph-analysis.md)
 - [Controller Overhaul Prompt Pack (2026-04-04)](../controller-overhaul-pack-2026-04-04/controller-overhaul-prompt-pack-2026-04-04.md)
 
 ## Objectives

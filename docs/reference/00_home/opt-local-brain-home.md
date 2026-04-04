@@ -28,8 +28,8 @@ This vault is structured for high-signal LLM execution: minimal files, explicit 
 
 ## Domain References
 
-- [Codebase Graph Analysis](../10_domains/architecture/codebase-graph-analysis.md)
-- [Runtime Observability Contract](../10_domains/architecture/runtime-observability-contract.md)
+- [Codebase Graph Analysis](../30_reviews/architecture/codebase-graph-analysis.md)
+- [Runtime Observability Contract](../30_reviews/architecture/runtime-observability-contract.md)
 - [Defaults Surface](../10_domains/platform/defaults-surface.md)
 - [N1 Equation Sheet](../10_domains/sensing/n1-equation-sheet.md)
 
@@ -38,6 +38,7 @@ This vault is structured for high-signal LLM execution: minimal files, explicit 
 - [Modularization Program](../20_programs/modularization/program.md)
 - [Modularization Execution Plan (2026-03-15)](../20_programs/modularization/execution-plan-2026-03-15.md)
 - [Reviews Index](../30_reviews/reviews-index.md)
+- [Architecture Reviews](../30_reviews/architecture/architecture-reviews.md)
 - [Codebase Quality Review (2026-03-22)](../30_reviews/codebase-quality/codebase-quality-review-2026-03-22.md)
 - [Dashboard Mixin Refactor Report (2026-04-02)](../30_reviews/ui-shared-state/dashboard-mixin-refactor-report-2026-04-02.md)
 

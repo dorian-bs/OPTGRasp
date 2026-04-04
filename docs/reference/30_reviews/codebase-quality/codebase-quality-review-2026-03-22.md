@@ -13,7 +13,7 @@ Related:
 
 - [[../../00_home/INDEX|Reference Home]]
 - [Dashboard Mixin Refactor Report (2026-04-02)](../ui-shared-state/dashboard-mixin-refactor-report-2026-04-02.md)
-- [Codebase Graph Analysis](../../10_domains/architecture/codebase-graph-analysis.md)
+- [Codebase Graph Analysis](../architecture/codebase-graph-analysis.md)
 
 ## Scope
 

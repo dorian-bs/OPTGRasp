@@ -41,6 +41,8 @@ This note mirrors the authoritative `.github` agentic surfaces inside the refere
 - `.github/prompts/manual/governance/implement.prompt.md`
 - `.github/prompts/manual/governance/dispatch.prompt.md`
 - `.github/prompts/manual/periodic-reviews/plan-review-cycle.prompt.md`
+- `.github/prompts/manual/periodic-reviews/generate-architecture-review.prompt.md`
+- `.github/prompts/manual/periodic-reviews/generate-architecture-deep-dive-review.prompt.md`
 - `.github/prompts/manual/periodic-reviews/generate-codebase-quality-review.prompt.md`
 - `.github/prompts/manual/periodic-reviews/generate-runtime-execution-performance-review.prompt.md`
 - `.github/prompts/manual/periodic-reviews/generate-control-runtime-safety-review.prompt.md`

@@ -2,7 +2,7 @@
 type: moc
 status: active
 updated: 2026-04-04
-tags: [reviews, index, quality, performance]
+tags: [reviews, index, quality, performance, architecture]
 ---
 
 # Reviews Index
@@ -11,6 +11,7 @@ Domain-oriented review archive for periodic simulator assessments.
 
 ## Domains
 
+- [Architecture](./architecture/architecture-reviews.md)
 - [Codebase Quality](./codebase-quality/codebase-quality-reviews.md)
 - [Runtime Execution Performance](./runtime-execution-performance/runtime-execution-performance-reviews.md)
 - [UI Shared-State](./ui-shared-state/ui-shared-state-reviews.md)
@@ -22,6 +23,8 @@ Domain-oriented review archive for periodic simulator assessments.
 
 Use dated, immutable snapshots per domain:
 
+- `architecture-review-YYYY-MM-DD.md`
+- `architecture-deep-dive-YYYY-MM-DD.md`
 - `codebase-quality-review-YYYY-MM-DD.md`
 - `runtime-execution-performance-review-YYYY-MM-DD.md`
 - `ui-shared-state-review-YYYY-MM-DD.md`

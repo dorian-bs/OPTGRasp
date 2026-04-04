@@ -15,7 +15,7 @@ Related:
 
 - [[../../00_home/INDEX|Reference Home]]
 - [Sensor Modeling](../../../simulator-usage/sensor-modeling.md)
-- [Codebase Graph Analysis](../architecture/codebase-graph-analysis.md)
+- [Codebase Graph Analysis](../../30_reviews/architecture/codebase-graph-analysis.md)
 
 ## Symbols
 

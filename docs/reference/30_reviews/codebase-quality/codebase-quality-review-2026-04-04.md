@@ -110,7 +110,7 @@ Evidence:
 
 - [AGENTS.md](../../../../AGENTS.md)
 - [docs/simulator-usage/collaboration-playbook.md](../../../simulator-usage/collaboration-playbook.md)
-- [docs/reference/10_domains/architecture/runtime-observability-contract.md](../../10_domains/architecture/runtime-observability-contract.md)
+- [docs/reference/30_reviews/architecture/runtime-observability-contract.md](../architecture/runtime-observability-contract.md)
 - [docs/reference/60_code-map/app-development-code-map.md](../../60_code-map/app-development-code-map.md)
 
 ## What Can Be Improved (Priority Order)

@@ -14,7 +14,7 @@ Related:
 
 - [[../../00_home/INDEX|Reference Home]]
 - [Modularization Program](./program.md)
-- [Codebase Graph Analysis](../../10_domains/architecture/codebase-graph-analysis.md)
+- [Codebase Graph Analysis](../../30_reviews/architecture/codebase-graph-analysis.md)
 
 Snapshot refresh source:
 
