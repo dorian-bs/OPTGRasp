@@ -1,16 +1,16 @@
-"""Thread-safe UI/runtime shared state.
+"""Runtime module for robot_grasp.ui.runtime.shared.state.
 
-`SharedState` is the central data container used by the runtime thread and UI.
-It stores:
-- live simulation/control settings (controller mode, targets, scenario, gravity),
-- rendering and camera parameters,
-- rolling plot buffers and debug snapshots,
-- persistence helpers for controller profiles and setup recipes.
-
-Concurrency model:
-- mutable fields are protected by `self.lock` when read/write access can happen
-    from multiple threads (typically UI thread + `PhysicsThread`).
+Role in runtime architecture:
+    Defines cross-thread runtime state contracts shared between UI and physics threads.
+Key collaborators:
+    - `robot_grasp.config.paths.CONTROLLER_CONFIG_DIR`
+    - `robot_grasp.robotics.sensing.defaults`
+    - `robot_grasp.ui.runtime.shared.defaults`
+Invariants and safety constraints:
+    - Preserve lock-safe SharedState access boundaries between UI and physics threads.
+    - Keep runtime state transitions explicit and deterministic across reset/start/stop operations.
 """
+
 
 import json
 import logging
@@ -348,6 +348,7 @@ class SharedState:
 
     @classmethod
     def is_protected_setup_recipe_name(cls, name):
+        """Check whether is protected setup recipe name."""
         return cls._normalize_setup_recipe_name(name) in PROTECTED_SETUP_RECIPES
 
     @staticmethod
@@ -1091,6 +1092,7 @@ class SharedState:
         return True
 
     def delete_setup_recipe(self, recipe_name):
+        """Execute delete setup recipe."""
         file_name = self._normalize_setup_recipe_name(recipe_name)
         if self.is_protected_setup_recipe_name(file_name):
             logger.warning(
@@ -1545,6 +1547,7 @@ class SharedState:
         )
 
     def delete_controller(self, name):
+        """Execute delete controller."""
         file_name = self._normalize_controller_config_name(name)
         if self.is_protected_controller_config_name(file_name):
             logger.warning(

@@ -1,3 +1,17 @@
+"""Runtime module for robot_grasp.ui.dashboard.mixins.runtime.
+
+Role in runtime architecture:
+    Implements dashboard interaction, layout, persistence, and visualization adapters.
+Key collaborators:
+    - `robot_grasp.config.paths.ASSETS_DIR`
+    - `robot_grasp.config.scenarios.default_camera_for_xml`
+    - `robot_grasp.config.scenarios.default_scenario_for_xml`
+    - `robot_grasp.config.scenarios.scenario_id_to_label`
+Invariants and safety constraints:
+    - Preserve lock-safe SharedState access boundaries between UI and physics threads.
+    - Keep runtime state transitions explicit and deterministic across reset/start/stop operations.
+"""
+
 import logging
 import re
 import threading
@@ -15,6 +29,7 @@ logger = logging.getLogger(__name__)
 
 
 class UIRuntimeMixin:
+    """Implement UIRuntimeMixin behavior."""
     _PLOT_AXIS_KEYS = ("force", "adc", "torque", "diag")
 
     @staticmethod
@@ -336,6 +351,7 @@ class UIRuntimeMixin:
         return cfg
 
     def run(self):
+        """Execute run."""
         try:
             while dpg.is_dearpygui_running():
                 t_arr = []

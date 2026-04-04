@@ -1,3 +1,17 @@
+"""Runtime module for robot_grasp.optimization.core.evolution.
+
+Role in runtime architecture:
+    Orchestrates optimization variables, scoring, and batch evaluation workflows.
+Key collaborators:
+    - `robot_grasp.optimization.variables.registry.CONTROLLER_INTEGER_GENES`
+    - `robot_grasp.optimization.variables.registry.CONTROLLER_NUMERIC_GENES`
+    - `robot_grasp.optimization.variables.registry.controller_gene_search_bounds`
+    - `robot_grasp.robotics.sensing.defaults`
+Invariants and safety constraints:
+    - Keep behavior deterministic for fixed inputs and fixed scenario state.
+    - Keep interfaces explicit and avoid hidden compatibility shims.
+"""
+
 import collections
 
 import numpy as np
@@ -17,6 +31,7 @@ def _ui_defaults():
 
 
 def clip_range(lo, hi, hard_lo, hard_hi):
+    """Execute clip range."""
     clipped_lo = float(np.clip(float(lo), hard_lo, hard_hi))
     clipped_hi = float(np.clip(float(hi), hard_lo, hard_hi))
     if clipped_hi < clipped_lo:
@@ -25,10 +40,12 @@ def clip_range(lo, hi, hard_lo, hard_hi):
 
 
 def sample_uniform(rng, lo, hi):
+    """Execute sample uniform."""
     return float(rng.uniform(float(lo), float(hi)))
 
 
 def normalize_to_unit(value, lo, hi):
+    """Execute normalize to unit."""
     lo_v = float(lo)
     hi_v = float(hi)
     if hi_v <= lo_v:
@@ -41,6 +58,7 @@ def normalize_to_unit(value, lo, hi):
 
 
 def candidate_category_value(key, candidate):
+    """Execute candidate category value."""
     if str(key) == "sensor_group":
         return "+".join(sorted([str(v) for v in list(candidate.get("sensor_group", []) or [])]))
     return str(candidate.get(key, ""))
@@ -57,6 +75,7 @@ def build_optimization_evolution_spec(
     material_cfg,
     controller_cfg,
 ):
+    """Build optimization evolution spec."""
     ui_defaults = _ui_defaults()
     numeric_bounds = {}
     categorical_values = {}
@@ -122,6 +141,7 @@ def build_optimization_evolution_spec(
 
 
 def record_optimization_individual_evolution(state, candidate, spec, category_counts, evaluated_count):
+    """Execute record optimization individual evolution."""
     total = int(evaluated_count) + 1
     numeric_bounds = dict(spec.get("numeric_bounds", {}) or {})
     categorical_values = dict(spec.get("categorical_values", {}) or {})
@@ -168,6 +188,7 @@ def record_optimization_individual_evolution(state, candidate, spec, category_co
 
 
 def clip_candidate(candidate):
+    """Execute clip candidate."""
     ui_defaults = _ui_defaults()
     out = dict(candidate)
     out["young"] = float(np.clip(float(out.get("young", ui_defaults.OPT_YOUNG_MIN)), ui_defaults.OPT_YOUNG_MIN, ui_defaults.OPT_YOUNG_MAX))
@@ -218,6 +239,7 @@ def clip_candidate(candidate):
 
 
 def continuous_gene_specs(young_range, damping_range, poisson_range, material_cfg, controller_cfg):
+    """Execute continuous gene specs."""
     specs = []
     if str(material_cfg.get("mode", "continuous")) == "continuous" and bool(material_cfg.get("enabled", True)):
         specs.extend(
@@ -246,6 +268,7 @@ def continuous_gene_specs(young_range, damping_range, poisson_range, material_cf
 
 
 def candidate_to_vector(candidate, specs):
+    """Execute candidate to vector."""
     out = []
     for spec in list(specs or []):
         key = str(spec.get("key"))
@@ -259,6 +282,7 @@ def candidate_to_vector(candidate, specs):
 
 
 def vector_to_candidate(base_candidate, specs, vec):
+    """Execute vector to candidate."""
     out = dict(base_candidate)
     arr = np.asarray(vec, dtype=np.float64).reshape(-1)
     for idx, spec in enumerate(list(specs or [])):
@@ -278,6 +302,7 @@ def vector_to_candidate(base_candidate, specs, vec):
 
 
 def psd_covariance(cov, diag_floor):
+    """Execute psd covariance."""
     cov_arr = np.asarray(cov, dtype=np.float64)
     if cov_arr.ndim != 2 or cov_arr.shape[0] != cov_arr.shape[1]:
         return None

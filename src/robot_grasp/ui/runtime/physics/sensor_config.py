@@ -1,4 +1,17 @@
-"""Sensor configuration assembly helpers for physics runtime."""
+"""Runtime module for robot_grasp.ui.runtime.physics.sensor_config.
+
+Role in runtime architecture:
+    Coordinates physics-thread lifecycle, sensing, control cadence, and telemetry publishing.
+Key collaborators:
+    - `robot_grasp.robotics.robots.profiles.infer_sensor_layout`
+    - `robot_grasp.robotics.sensing.defaults`
+    - `robot_grasp.robotics.sensing.presets.auto_sensor_overrides_for_xml`
+    - `robot_grasp.ui.runtime.shared.defaults`
+Invariants and safety constraints:
+    - Preserve lock-safe SharedState access boundaries between UI and physics threads.
+    - Keep runtime state transitions explicit and deterministic across reset/start/stop operations.
+"""
+
 
 import xml.etree.ElementTree as ET
 from typing import Any, Mapping, Sequence
@@ -10,6 +23,7 @@ import robot_grasp.ui.runtime.shared.defaults as ui_defaults
 
 
 def xml_has_include(xml_path: str) -> bool:
+    """Execute xml has include."""
     try:
         xml_root = ET.parse(xml_path).getroot()
         return any(child.tag == "include" for child in list(xml_root))
@@ -18,6 +32,7 @@ def xml_has_include(xml_path: str) -> bool:
 
 
 def normalize_sensor_config(raw_cfg: Any, default_model: str = sensor_defaults.DEFAULT_SENSOR_MODEL) -> dict[str, Any]:
+    """Execute normalize sensor config."""
     if isinstance(raw_cfg, dict):
         model_name = str(raw_cfg.get("model", default_model) or default_model).strip() or default_model
         try:
@@ -50,6 +65,7 @@ def build_active_sensor_config(
     available_sensors: set[str],
     tactile_tokens: Sequence[str],
 ):
+    """Build active sensor config."""
     sensor_layout = infer_sensor_layout(xml_rel_path, sorted(available_sensors))
     with state.lock:
         sensor_overrides = dict(getattr(state, "sensor_model_overrides", {}) or {})

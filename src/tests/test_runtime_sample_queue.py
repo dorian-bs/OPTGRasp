@@ -1,3 +1,14 @@
+"""Regression and contract coverage for tests.test_runtime_sample_queue.
+
+Role in runtime architecture:
+    Verifies deterministic behavior and regression contracts for runtime-critical modules.
+Key collaborators:
+    - `robot_grasp.ui.dashboard.mixins.runtime.UIRuntimeMixin`
+Invariants and safety constraints:
+    - Tests should encode deterministic and realism-critical contracts as explicit assertions.
+    - Avoid brittle checks that depend on nondeterministic ordering or timing side effects.
+"""
+
 import collections
 import threading
 import unittest
@@ -42,7 +53,9 @@ class _RuntimeQueueDummy(UIRuntimeMixin):
 
 
 class TestRuntimeSampleQueue(unittest.TestCase):
+    """Implement TestRuntimeSampleQueue behavior."""
     def test_drain_queue_materializes_plot_and_channel_data(self):
+        """Validate drain queue materializes plot and channel data."""
         ui = _RuntimeQueueDummy()
         ui.state.runtime_sample_queue.append(
             {
@@ -81,6 +94,7 @@ class TestRuntimeSampleQueue(unittest.TestCase):
         self.assertAlmostEqual(ui.state.torque_data["torque_left_j1"][-1], -0.12)
 
     def test_drain_queue_uses_zero_defaults_for_missing_channel_values(self):
+        """Validate drain queue uses zero defaults for missing channel values."""
         ui = _RuntimeQueueDummy()
         ui.state.runtime_sample_queue.append({"time": 0.5, "target_force": 0.7, "smart_force": 0.6})
 

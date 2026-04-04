@@ -1,17 +1,16 @@
 #!/usr/bin/env python3
-"""Build a codebase dependency graph with quantitative coupling metrics.
+"""Entrypoint and automation workflow for run.architecture.analyze_codebase_graph.
 
-This script analyzes Python files in the repository, extracts:
-- Internal file/module import dependencies
-- Cross-file call relationships (best-effort static AST resolution)
-
-It exports machine- and human-friendly artifacts:
-- GraphML for Gephi/Cytoscape
-- CSV node/edge tables
-- JSON full payload for downstream tools/LLMs
-- Mermaid graph text for Markdown rendering
-- Markdown architecture report with hotspot ranking
+Role in runtime architecture:
+    Provides scriptable entrypoints for UI runtime, optimization, validation, and architecture tooling.
+Key collaborators:
+    - `robot_grasp.config.runtime_logging.configure_runtime_logging`
+    - `robot_grasp.config.runtime_logging.log_event`
+Invariants and safety constraints:
+    - Keep behavior deterministic for fixed inputs and fixed scenario state.
+    - Keep interfaces explicit and avoid hidden compatibility shims.
 """
+
 
 from __future__ import annotations
 
@@ -64,12 +63,14 @@ def detect_repo_root() -> Path:
 
 @dataclass
 class CallRef:
+    """Implement CallRef behavior."""
     module_hint: Optional[str]
     symbol_hint: Optional[str]
 
 
 @dataclass
 class FileInfo:
+    """Implement FileInfo behavior."""
     path: Path
     module: str
     imported_modules: Counter = field(default_factory=Counter)
@@ -81,16 +82,19 @@ class FileInfo:
 
 @dataclass
 class EdgeStats:
+    """Implement EdgeStats behavior."""
     import_count: int = 0
     call_count: int = 0
     called_symbols: Counter = field(default_factory=Counter)
 
     @property
     def weight(self) -> int:
+        """Execute weight."""
         return self.import_count + self.call_count
 
 
 def parse_args() -> argparse.Namespace:
+    """Parse args."""
     parser = argparse.ArgumentParser(description="Analyze internal codebase graph and coupling metrics")
     parser.add_argument(
         "--repo-root",
@@ -120,6 +124,7 @@ def parse_args() -> argparse.Namespace:
 
 
 def iter_python_files(repo_root: Path, roots: Iterable[str]) -> List[Path]:
+    """Execute iter python files."""
     files: List[Path] = []
     for root_rel in roots:
         root = (repo_root / root_rel).resolve()
@@ -133,6 +138,7 @@ def iter_python_files(repo_root: Path, roots: Iterable[str]) -> List[Path]:
 
 
 def module_from_path(repo_root: Path, path: Path) -> str:
+    """Execute module from path."""
     rel = path.resolve().relative_to(repo_root.resolve())
     rel_no_suffix = rel.with_suffix("")
     module = rel_no_suffix.as_posix().replace("/", ".")
@@ -150,6 +156,7 @@ def resolve_relative_module(
     *,
     is_package_module: bool = False,
 ) -> Optional[str]:
+    """Execute resolve relative module."""
     if level == 0:
         return imported_module
 
@@ -171,6 +178,7 @@ def resolve_relative_module(
 
 
 def attr_chain(node: ast.AST) -> Optional[List[str]]:
+    """Execute attr chain."""
     chain: List[str] = []
     cur = node
     while isinstance(cur, ast.Attribute):
@@ -186,6 +194,7 @@ def attr_chain(node: ast.AST) -> Optional[List[str]]:
 
 
 def parse_file(repo_root: Path, path: Path) -> FileInfo:
+    """Parse file."""
     module = module_from_path(repo_root, path)
     info = FileInfo(path=path, module=module)
     is_package_module = path.name == "__init__.py"
@@ -265,6 +274,7 @@ def parse_file(repo_root: Path, path: Path) -> FileInfo:
 
 
 def resolve_internal_module(candidate: str, module_to_file: Dict[str, Path]) -> Optional[str]:
+    """Execute resolve internal module."""
     if not candidate:
         return None
     mod = candidate
@@ -278,22 +288,26 @@ def resolve_internal_module(candidate: str, module_to_file: Dict[str, Path]) -> 
 
 
 def safe_norm(value: float, max_value: float) -> float:
+    """Execute safe norm."""
     if max_value <= 0.0:
         return 0.0
     return value / max_value
 
 
 def mermaid_id(module_name: str) -> str:
+    """Execute mermaid id."""
     return re.sub(r"[^a-zA-Z0-9_]", "_", module_name)
 
 
 def compact_label(module_name: str, max_len: int = 42) -> str:
+    """Execute compact label."""
     if len(module_name) <= max_len:
         return module_name
     return "..." + module_name[-(max_len - 3) :]
 
 
 def write_csv_rows(path: Path, rows: List[Dict[str, object]], fieldnames: List[str]) -> None:
+    """Execute write csv rows."""
     with path.open("w", encoding="utf-8", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=fieldnames)
         writer.writeheader()
@@ -302,10 +316,12 @@ def write_csv_rows(path: Path, rows: List[Dict[str, object]], fieldnames: List[s
 
 
 def format_ratio(value: float) -> str:
+    """Execute format ratio."""
     return f"{value:.3f}"
 
 
 def main() -> int:
+    """Run the module entrypoint."""
     args = parse_args()
     repo_root = args.repo_root.resolve()
     output_dir = (repo_root / args.output_dir).resolve()

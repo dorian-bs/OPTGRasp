@@ -1,3 +1,14 @@
+"""Regression and contract coverage for tests.test_optimization_evolution_plot_data.
+
+Role in runtime architecture:
+    Verifies deterministic behavior and regression contracts for runtime-critical modules.
+Key collaborators:
+    - `robot_grasp.ui.dashboard.mixins.optimization.UIOptimizationMixin`
+Invariants and safety constraints:
+    - Tests should encode deterministic and realism-critical contracts as explicit assertions.
+    - Avoid brittle checks that depend on nondeterministic ordering or timing side effects.
+"""
+
 import collections
 import threading
 import unittest
@@ -18,7 +29,9 @@ class _DummyOptimizationEvolution(UIOptimizationMixin):
 
 
 class TestOptimizationEvolutionPlotData(unittest.TestCase):
+    """Implement TestOptimizationEvolutionPlotData behavior."""
     def test_evolution_spec_tracks_only_evolved_ranges_and_categories(self):
+        """Validate evolution spec tracks only evolved ranges and categories."""
         ui = _DummyOptimizationEvolution()
         spec = ui._optimization_evolution_spec(
             sensor_groups=[["tip_a"], ["tip_b"]],
@@ -53,6 +66,7 @@ class TestOptimizationEvolutionPlotData(unittest.TestCase):
         self.assertIn("controller_type", spec["categorical_values"])
 
     def test_record_individual_evolution_normalizes_numeric_and_updates_fractions(self):
+        """Validate record individual evolution normalizes numeric and updates fractions."""
         ui = _DummyOptimizationEvolution()
         spec = {
             "numeric_bounds": {

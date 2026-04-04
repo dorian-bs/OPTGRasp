@@ -1,3 +1,17 @@
+"""Runtime module for robot_grasp.optimization.headless_runner.
+
+Role in runtime architecture:
+    Orchestrates optimization variables, scoring, and batch evaluation workflows.
+Key collaborators:
+    - `robot_grasp.config.paths.ASSETS_DIR`
+    - `robot_grasp.config.runtime_logging.log_event`
+    - `robot_grasp.config.scenarios.default_scenario_for_xml`
+    - `robot_grasp.robotics.control.inference.actuator_limits.infer_lift_target_bounds`
+Invariants and safety constraints:
+    - Keep behavior deterministic for fixed inputs and fixed scenario state.
+    - Keep interfaces explicit and avoid hidden compatibility shims.
+"""
+
 import json
 import logging
 import time

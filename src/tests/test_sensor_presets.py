@@ -1,3 +1,17 @@
+"""Regression and contract coverage for tests.test_sensor_presets.
+
+Role in runtime architecture:
+    Verifies deterministic behavior and regression contracts for runtime-critical modules.
+Key collaborators:
+    - `robot_grasp.config.paths.DATA_DIR`
+    - `robot_grasp.robotics.sensing.defaults`
+    - `robot_grasp.robotics.sensing.presets.auto_sensor_overrides_for_xml`
+    - `robot_grasp.robotics.sensing.presets.recommended_model_for_sensor`
+Invariants and safety constraints:
+    - Tests should encode deterministic and realism-critical contracts as explicit assertions.
+    - Avoid brittle checks that depend on nondeterministic ordering or timing side effects.
+"""
+
 import unittest
 from types import SimpleNamespace
 from unittest import mock
@@ -13,7 +27,9 @@ from robot_grasp.robotics.sensing.utils import list_sensor_model_options
 
 
 class TestSensorPresets(unittest.TestCase):
+    """Implement TestSensorPresets behavior."""
     def test_shared_model_name_helpers(self):
+        """Validate shared model name helpers."""
         self.assertEqual(sensor_defaults.sensor_model_stem("sensor_N1.mat"), "N1")
         self.assertEqual(sensor_defaults.sensor_model_stem("models/sensor_A2.npz"), "A2")
         self.assertEqual(sensor_defaults.infer_sensor_family("ideal"), "IDEAL")
@@ -35,6 +51,7 @@ class TestSensorPresets(unittest.TestCase):
         )
 
     def test_model_options_include_phase1_families(self):
+        """Validate model options include phase1 families."""
         options = list_sensor_model_options(DATA_DIR)
         self.assertIn("ideal", options)
         self.assertIn("P1", options)
@@ -42,6 +59,7 @@ class TestSensorPresets(unittest.TestCase):
         self.assertIn("A2", options)
 
     def test_sensor_preset_returns_phase1_n1_defaults(self):
+        """Validate sensor preset returns phase1 n1 defaults."""
         cfg = sensor_preset_for_model("N1", sensor_name="tactile_left_tip")
         self.assertEqual(cfg.get("model"), "N1")
         self.assertEqual(cfg.get("processor"), "analytical")
@@ -55,6 +73,7 @@ class TestSensorPresets(unittest.TestCase):
         )
 
     def test_sensor_preset_returns_phase1_a2_defaults(self):
+        """Validate sensor preset returns phase1 a2 defaults."""
         cfg = sensor_preset_for_model("A2", sensor_name="tactile_left_tip")
         self.assertEqual(cfg.get("model"), "A2")
         self.assertEqual(cfg.get("processor"), "surrogate")
@@ -67,6 +86,7 @@ class TestSensorPresets(unittest.TestCase):
         )
 
     def test_sensor_preset_returns_ideal_tip_backend_defaults(self):
+        """Validate sensor preset returns ideal tip backend defaults."""
         cfg = sensor_preset_for_model("ideal", sensor_name="tactile_left_tip")
         self.assertEqual(cfg.get("model"), "ideal")
         self.assertEqual(cfg.get("processor"), "ideal")
@@ -78,18 +98,21 @@ class TestSensorPresets(unittest.TestCase):
         )
 
     def test_legacy_variant_names_are_no_longer_supported(self):
+        """Validate legacy variant names are no longer supported."""
         n1_cfg = sensor_preset_for_model("N1_bent", sensor_name="tactile_left_tip")
         a2_cfg = sensor_preset_for_model("A2_straight", sensor_name="tactile_left_tip")
         self.assertEqual(n1_cfg.get("model"), "ideal")
         self.assertEqual(a2_cfg.get("model"), "ideal")
 
     def test_recommended_model_is_n1_for_tactile(self):
+        """Validate recommended model is n1 for tactile."""
         self.assertEqual(
             recommended_model_for_sensor("pincer/any.xml", "tactile_left_tip", fallback_index=0, total=2),
             "N1",
         )
 
     def test_auto_overrides_map_tactile_channels_to_n1(self):
+        """Validate auto overrides map tactile channels to n1."""
         layout = SimpleNamespace(
             tactile_channels=["tactile_left_tip", "tactile_right_tip"],
             torque_left=[],
@@ -110,7 +133,9 @@ class TestSensorPresets(unittest.TestCase):
 
 
 class TestMaterialToContactCalibration(unittest.TestCase):
+    """Implement TestMaterialToContactCalibration behavior."""
     def test_solref_time_is_monotonic_with_stiffness(self):
+        """Validate solref time is monotonic with stiffness."""
         baseline = dict(
             damping=0.09,
             poisson=0.35,
@@ -133,6 +158,7 @@ class TestMaterialToContactCalibration(unittest.TestCase):
         self.assertLess(high_c, low_c)
 
     def test_conversion_changes_with_timestep_and_geometry(self):
+        """Validate conversion changes with timestep and geometry."""
         material = dict(young=2.4e4, damping=0.08, poisson=0.35)
 
         ref_solref, ref_solimp = sensor_defaults.solref_solimp_from_material(
@@ -160,6 +186,7 @@ class TestMaterialToContactCalibration(unittest.TestCase):
         self.assertNotEqual(ref_solimp, larger_tip_solimp)
 
     def test_default_output_stays_within_expected_calibration_envelope(self):
+        """Validate default output stays within expected calibration envelope."""
         solref, solimp = sensor_defaults.solref_solimp_from_material(
             young=5.0e4,
             damping=0.08,

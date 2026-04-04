@@ -1,3 +1,17 @@
+"""Regression and contract coverage for tests.test_dashboard_helpers.
+
+Role in runtime architecture:
+    Verifies deterministic behavior and regression contracts for runtime-critical modules.
+Key collaborators:
+    - `robot_grasp.ui.runtime.shared.defaults`
+    - `robot_grasp.robotics.sensing.defaults`
+    - `robot_grasp.ui.dashboard.helpers.bounds.infer_position_target_bounds`
+    - `robot_grasp.ui.dashboard.helpers.bounds.sanitize_scenario_runtime_tuning`
+Invariants and safety constraints:
+    - Tests should encode deterministic and realism-critical contracts as explicit assertions.
+    - Avoid brittle checks that depend on nondeterministic ordering or timing side effects.
+"""
+
 import unittest
 
 import robot_grasp.ui.runtime.shared.defaults as ui_defaults
@@ -22,7 +36,9 @@ from robot_grasp.ui.dashboard.helpers.persistence_payloads import (
 
 
 class TestDashboardHelpers(unittest.TestCase):
+    """Implement TestDashboardHelpers behavior."""
     def test_normalize_range_pair_handles_non_iterable_payload(self):
+        """Validate normalize range pair handles non iterable payload."""
         lo, hi = normalize_range_pair(
             5.0,
             hard_lo=0.0,
@@ -36,6 +52,7 @@ class TestDashboardHelpers(unittest.TestCase):
         self.assertAlmostEqual(float(hi), 7.0)
 
     def test_normalize_plot_slot_assignments_keeps_unique_valid_values(self):
+        """Validate normalize plot slot assignments keeps unique valid values."""
         assignments = normalize_plot_slot_assignments(
             {
                 "slot_1": "force",
@@ -52,6 +69,7 @@ class TestDashboardHelpers(unittest.TestCase):
         self.assertEqual(len(set(assignments.values())), len(ui_defaults.PLOT_SLOT_KEYS))
 
     def test_sensor_sync_grouping_and_peer_resolution(self):
+        """Validate sensor sync grouping and peer resolution."""
         modality_map = (
             ("tactile", ("tactile", "touch", "taxel")),
             ("torque", ("torque", "effort")),
@@ -83,6 +101,7 @@ class TestDashboardHelpers(unittest.TestCase):
         self.assertEqual(peers, ["tactile_left_tip", "tactile_right_tip"])
 
     def test_parse_setup_recipe_pieces_rejects_legacy_top_level_shape(self):
+        """Validate parse setup recipe pieces rejects legacy top level shape."""
         pieces = parse_setup_recipe_pieces(
             {
                 "xml_map": {"xml_file": "a.xml"},
@@ -94,6 +113,7 @@ class TestDashboardHelpers(unittest.TestCase):
         self.assertEqual(pieces.scenario, {})
 
     def test_normalize_noise_components_ignores_legacy_single_noise_fields(self):
+        """Validate normalize noise components ignores legacy single noise fields."""
         state = normalize_noise_components_from_xml_piece(
             {
                 "sensor_noise_type": "pink",
@@ -114,6 +134,7 @@ class TestDashboardHelpers(unittest.TestCase):
             )
 
     def test_normalize_sensor_overrides_for_recipe_keeps_raw_fields(self):
+        """Validate normalize sensor overrides for recipe keeps raw fields."""
         normalized = normalize_sensor_overrides_for_recipe(
             {
                 "tactile_left_tip": {
@@ -130,6 +151,7 @@ class TestDashboardHelpers(unittest.TestCase):
         self.assertEqual(cfg["tip_body_type"], "BASIC_SOFT")
 
     def test_sanitize_scenario_runtime_tuning_clamps_values(self):
+        """Validate sanitize scenario runtime tuning clamps values."""
         parsed = sanitize_scenario_runtime_tuning(
             {
                 "manual_hold": {"end_time_s": -5.0, "max_force_n": 1e9},
@@ -149,6 +171,7 @@ class TestDashboardHelpers(unittest.TestCase):
         self.assertLessEqual(float(item["max_force_n"]), float(getattr(ui_defaults, "SCENARIO_MAX_FORCE_MAX_N", 25.0)))
 
     def test_infer_position_target_bounds(self):
+        """Validate infer position target bounds."""
         specs = [
             {"actuator_name": "finger_left", "min_value": -0.3, "max_value": 0.35, "is_lift": False},
             {"actuator_name": "cmd_lift", "min_value": -1.0, "max_value": 1.0, "is_lift": True},

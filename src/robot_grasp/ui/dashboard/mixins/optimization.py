@@ -1,3 +1,17 @@
+"""Runtime module for robot_grasp.ui.dashboard.mixins.optimization.
+
+Role in runtime architecture:
+    Implements dashboard interaction, layout, persistence, and visualization adapters.
+Key collaborators:
+    - `robot_grasp.optimization.core.evolution.build_optimization_evolution_spec`
+    - `robot_grasp.optimization.core.evolution.candidate_category_value`
+    - `robot_grasp.optimization.core.evolution.candidate_to_vector`
+    - `robot_grasp.optimization.core.evolution.clip_candidate`
+Invariants and safety constraints:
+    - Preserve lock-safe SharedState access boundaries between UI and physics threads.
+    - Keep runtime state transitions explicit and deterministic across reset/start/stop operations.
+"""
+
 import random
 import threading
 import time
@@ -52,6 +66,7 @@ from robot_grasp.ui.dashboard.helpers.normalization import (
 
 
 class UIOptimizationMixin:
+    """Implement UIOptimizationMixin behavior."""
     _CONTROLLER_GENE_ORDER = CONTROLLER_GENE_ORDER
     _CONTROLLER_GENE_LABELS = CONTROLLER_GENE_LABELS
 

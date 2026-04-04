@@ -1,4 +1,15 @@
-"""Tip-block injection utilities for modular MuJoCo fingertip morphologies."""
+"""Runtime module for robot_grasp.config.xml.tip_injection.
+
+Role in runtime architecture:
+    Defines canonical configuration contracts consumed by runtime, control, sensing, and optimization paths.
+Key collaborators:
+    - `robot_grasp.robotics.sensing.defaults`
+    - `robot_grasp.robotics.sensing.tip_xml_library.render_tip_xml_fragment`
+Invariants and safety constraints:
+    - Keep behavior deterministic for fixed inputs and fixed scenario state.
+    - Keep interfaces explicit and avoid hidden compatibility shims.
+"""
+
 
 from __future__ import annotations
 

@@ -1,4 +1,14 @@
-"""Declarative robot control plugin registry and resolution helpers."""
+"""Runtime module for robot_grasp.robotics.robots.control_plugins.
+
+Role in runtime architecture:
+    Maps robot XML morphology to runtime profile defaults and control plugin routing.
+Key collaborators:
+    - `robot_grasp.robotics.robots.profiles.resolve_robot_profile`
+Invariants and safety constraints:
+    - Keep behavior deterministic for fixed inputs and fixed scenario state.
+    - Keep interfaces explicit and avoid hidden compatibility shims.
+"""
+
 
 from __future__ import annotations
 

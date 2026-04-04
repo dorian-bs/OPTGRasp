@@ -1,4 +1,14 @@
-"""Unit tests for PIDController force control logic."""
+"""Regression and contract coverage for tests.test_pid_controller.
+
+Role in runtime architecture:
+    Verifies deterministic behavior and regression contracts for runtime-critical modules.
+Key collaborators:
+    - `robot_grasp.robotics.control.pid.PIDController`
+Invariants and safety constraints:
+    - Tests should encode deterministic and realism-critical contracts as explicit assertions.
+    - Avoid brittle checks that depend on nondeterministic ordering or timing side effects.
+"""
+
 
 import unittest
 
@@ -14,11 +24,13 @@ class TestPIDControllerBasic(unittest.TestCase):
         return PIDController(kp=kp, ki=ki, kd=kd, setpoint=setpoint, **kw)
 
     def test_zero_dt_returns_last_output(self):
+        """Validate zero dt returns last output."""
         pid = self._make_pid()
         pid.last_output = 0.42
         self.assertAlmostEqual(pid.update(0.5, dt=0.0), 0.42)
 
     def test_output_stays_within_limit(self):
+        """Validate output stays within limit."""
         pid = self._make_pid(kp=50.0, ki=10.0, kd=0.0, setpoint=5.0, output_limit=0.3)
         for _ in range(200):
             pid.update(0.0, dt=0.02)
@@ -35,11 +47,13 @@ class TestPIDControllerBasic(unittest.TestCase):
         self.assertAlmostEqual(force, 1.0, delta=0.15)
 
     def test_setpoint_update_via_target_force_scalar(self):
+        """Validate setpoint update via target force scalar."""
         pid = self._make_pid(setpoint=1.0)
         pid.update(0.5, dt=0.02, target_force=2.5)
         self.assertAlmostEqual(pid.setpoint, 2.5)
 
     def test_setpoint_update_via_target_force_array(self):
+        """Validate setpoint update via target force array."""
         pid = self._make_pid(setpoint=1.0)
         pid.update(0.5, dt=0.02, target_force=[3.0, 2.0])
         self.assertAlmostEqual(pid.setpoint, 3.0)
@@ -56,6 +70,7 @@ class TestPIDControllerSlewLimiting(unittest.TestCase):
     """Verify slew-rate (max_velocity) limiting."""
 
     def test_output_change_bounded_by_max_velocity(self):
+        """Validate output change bounded by max velocity."""
         pid = PIDController(kp=100.0, ki=0.0, kd=0.0, setpoint=5.0,
                             output_limit=10.0, max_velocity=1.0)
         dt = 0.02
@@ -68,6 +83,7 @@ class TestPIDControllerFiltering(unittest.TestCase):
     """Single-stage measurement filtering behavior."""
 
     def test_measurement_filter_smoothes_step_input(self):
+        """Validate measurement filter smoothes step input."""
         pid = PIDController(kp=1.0, ki=0.0, kd=0.0, setpoint=1.0)
         pid.measurement_alpha = 0.25
         pid.filtered_measurement = 0.0
@@ -101,6 +117,7 @@ class TestPIDControllerComponentDiagnostics(unittest.TestCase):
     """Verify P, I, D diagnostic attributes are populated."""
 
     def test_diagnostics_populated_after_update(self):
+        """Validate diagnostics populated after update."""
         pid = PIDController(kp=1.0, ki=0.5, kd=0.1, setpoint=1.0)
         # Get into tracking phase (force > pre_contact threshold)
         pid.update(0.5, dt=0.02)

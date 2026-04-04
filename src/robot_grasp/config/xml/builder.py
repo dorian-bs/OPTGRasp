@@ -1,4 +1,14 @@
-"""Helpers to build runtime-active MuJoCo XML strings from base scene files."""
+"""Runtime module for robot_grasp.config.xml.builder.
+
+Role in runtime architecture:
+    Defines canonical configuration contracts consumed by runtime, control, sensing, and optimization paths.
+Key collaborators:
+    - `robot_grasp.config.xml.tip_injection.inject_modeled_tip_blocks`
+Invariants and safety constraints:
+    - Keep behavior deterministic for fixed inputs and fixed scenario state.
+    - Keep interfaces explicit and avoid hidden compatibility shims.
+"""
+
 
 from typing import Iterable, Mapping, Any
 import xml.etree.ElementTree as ET

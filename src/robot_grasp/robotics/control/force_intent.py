@@ -1,9 +1,14 @@
-"""Force-intent policy shared by PID and MPC controllers.
+"""Runtime module for robot_grasp.robotics.control.force_intent.
 
-This module centralizes phase selection and command shaping rules for
-pre-contact, release, and tracking behavior so controller implementations
-share the same high-level intent logic.
+Role in runtime architecture:
+    Implements bounded force-control logic and control inference utilities used by runtime closed loops.
+Key collaborators:
+    - `robot_grasp.robotics.control.defaults`
+Invariants and safety constraints:
+    - Keep force outputs bounded and fallback semantics explicit under failure paths.
+    - Preserve deterministic control cadence and anti-oscillation safety expectations.
 """
+
 
 from dataclasses import dataclass
 from enum import Enum

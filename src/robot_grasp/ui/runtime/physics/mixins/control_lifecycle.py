@@ -1,4 +1,16 @@
-"""Controller lifecycle mixin for the UI physics runtime."""
+"""Runtime module for robot_grasp.ui.runtime.physics.mixins.control_lifecycle.
+
+Role in runtime architecture:
+    Coordinates physics-thread lifecycle, sensing, control cadence, and telemetry publishing.
+Key collaborators:
+    - `robot_grasp.robotics.control.mpc.RobustGraspMPC`
+    - `robot_grasp.robotics.control.pid.PIDController`
+    - `robot_grasp.ui.runtime.shared.defaults`
+Invariants and safety constraints:
+    - Preserve lock-safe SharedState access boundaries between UI and physics threads.
+    - Keep runtime state transitions explicit and deterministic across reset/start/stop operations.
+"""
+
 
 from contextlib import nullcontext
 
@@ -10,6 +22,7 @@ import robot_grasp.ui.runtime.shared.defaults as ui_defaults
 
 
 class PhysicsThreadControlLifecycleMixin:
+    """Implement PhysicsThreadControlLifecycleMixin behavior."""
     def _invalidate_optimization_control_cfg_cache(self):
         self._optimization_control_cfg_cache = None
 

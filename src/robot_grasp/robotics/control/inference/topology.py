@@ -1,4 +1,14 @@
-"""Gripper topology inference from compiled MuJoCo model and XML hints."""
+"""Runtime module for robot_grasp.robotics.control.inference.topology.
+
+Role in runtime architecture:
+    Implements bounded force-control logic and control inference utilities used by runtime closed loops.
+Key collaborators:
+    - `robot_grasp.config.xml.parser.read_custom_numeric`
+Invariants and safety constraints:
+    - Keep force outputs bounded and fallback semantics explicit under failure paths.
+    - Preserve deterministic control cadence and anti-oscillation safety expectations.
+"""
+
 
 from __future__ import annotations
 

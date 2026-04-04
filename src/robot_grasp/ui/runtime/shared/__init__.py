@@ -1,4 +1,16 @@
-"""Shared runtime state namespace."""
+"""Runtime module for robot_grasp.ui.runtime.shared.
+
+Role in runtime architecture:
+    Defines cross-thread runtime state contracts shared between UI and physics threads.
+Key collaborators:
+    - `robot_grasp.ui.runtime.shared.defaults`
+    - `robot_grasp.ui.runtime.shared.camera.apply_camera_config_to_state`
+    - `robot_grasp.ui.runtime.shared.state.SharedState`
+Invariants and safety constraints:
+    - Preserve lock-safe SharedState access boundaries between UI and physics threads.
+    - Keep runtime state transitions explicit and deterministic across reset/start/stop operations.
+"""
+
 
 from . import defaults
 from .camera import apply_camera_config_to_state

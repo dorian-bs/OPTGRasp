@@ -1,10 +1,26 @@
-"""Project path constants and output-directory bootstrap."""
+"""Canonical repository filesystem paths used across OPT runtime flows.
+
+Role in runtime architecture:
+    Defines deterministic absolute paths for assets, sensor data, output plots,
+    and controller profile persistence.
+Key collaborators:
+    - `robot_grasp.config.runtime_logging._resolve_log_file_path` resolves
+      relative log destinations against `ROOT_DIR`.
+    - `robot_grasp.config.xml.parser.asset_xml_path` and
+      `robot_grasp.ui.runtime.physics.mixins.bootstrap.PhysicsThreadBootstrapMixin.init_env`
+      rely on `ASSETS_DIR` when loading MuJoCo XML assets.
+    - `run.model_validation.train_a2_surrogate._default_report_out` writes
+      validation reports under `PLOTS_DIR`.
+Invariants and safety constraints:
+    - Exported path constants stay absolute and rooted at `ROOT_DIR`.
+    - Directory bootstrap is idempotent and limited to deterministic
+      output locations.
+"""
 
 from pathlib import Path
 
-# Get the absolute path to the project root (where pyproject.toml is).
-# This file lives at src/robot_grasp/config/paths.py, so we need
-# four parent traversals to reach the repository root.
+# This file lives at src/robot_grasp/config/paths.py.
+# Four parent traversals reach the repository root.
 ROOT_DIR = Path(__file__).resolve().parent.parent.parent.parent
 DATA_ROOT_DIR = ROOT_DIR / "data"
 

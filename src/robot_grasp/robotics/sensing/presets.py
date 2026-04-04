@@ -1,4 +1,15 @@
-"""Sensor preset helpers for phase-1 P1/N1/A2 models."""
+"""Runtime module for robot_grasp.robotics.sensing.presets.
+
+Role in runtime architecture:
+    Implements tactile sensing models, presets, and helpers used for sim-to-real realism.
+Key collaborators:
+    - `robot_grasp.robotics.robots.profiles.infer_sensor_layout`
+    - `robot_grasp.robotics.sensing.defaults`
+Invariants and safety constraints:
+    - Keep sensing behavior grounded in calibration-driven model assumptions.
+    - Preserve explicit saturation and fallback behavior for modeled and idealized paths.
+"""
+
 
 from __future__ import annotations
 
@@ -65,6 +76,7 @@ def _surrogate_defaults() -> dict[str, object]:
 
 
 def sensor_preset_for_model(model_name: str, sensor_name: str = "") -> Dict[str, object]:
+    """Execute sensor preset for model."""
     model = sensor_defaults.canonical_sensor_model_name(model_name)
     if model not in _SUPPORTED_MODELS:
         cfg = dict(
@@ -86,6 +98,7 @@ def sensor_preset_for_model(model_name: str, sensor_name: str = "") -> Dict[str,
 
 
 def recommended_model_for_sensor(xml_rel_path: str, sensor_name: str, fallback_index: int = 0, total: int = 1) -> str:
+    """Execute recommended model for sensor."""
     _ = xml_rel_path
     _ = fallback_index
     _ = total
@@ -100,6 +113,7 @@ def auto_sensor_overrides_for_xml(
     available_sensors: Iterable[str],
     tactile_tokens: Iterable[str] | None = None,
 ) -> Dict[str, Dict[str, object]]:
+    """Execute auto sensor overrides for xml."""
     sensors = [str(s) for s in available_sensors if str(s)]
     layout = infer_sensor_layout(xml_rel_path, sensors)
     tactile = list(layout.tactile_channels)

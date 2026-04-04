@@ -1,3 +1,17 @@
+"""Runtime module for robot_grasp.ui.dashboard.manager.
+
+Role in runtime architecture:
+    Implements dashboard interaction, layout, persistence, and visualization adapters.
+Key collaborators:
+    - `robot_grasp.ui.dashboard.mixins.camera.UICameraMixin`
+    - `robot_grasp.ui.dashboard.mixins.controls.UIControlsMixin`
+    - `robot_grasp.ui.dashboard.mixins.layout.UILayoutMixin`
+    - `robot_grasp.ui.dashboard.mixins.optimization.UIOptimizationMixin`
+Invariants and safety constraints:
+    - Preserve lock-safe SharedState access boundaries between UI and physics threads.
+    - Keep runtime state transitions explicit and deterministic across reset/start/stop operations.
+"""
+
 from .mixins.camera import UICameraMixin
 from .mixins.controls import UIControlsMixin
 from .mixins.layout import UILayoutMixin
@@ -18,6 +32,7 @@ class UIManager(
     UILayoutMixin,
     UIRuntimeMixin,
 ):
+    """Implement UIManager behavior."""
     def __init__(self, state, available_xmls):
         self.state = state
         self.available_xmls = available_xmls

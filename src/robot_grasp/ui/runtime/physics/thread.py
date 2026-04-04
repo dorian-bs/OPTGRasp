@@ -1,15 +1,17 @@
-"""Physics runtime thread for MuJoCo simulation.
+"""Runtime module for robot_grasp.ui.runtime.physics.thread.
 
-This module hosts `PhysicsThread`, the background loop that keeps simulation,
-control, sensing, and rendering in sync with UI state.
-
-High-level responsibilities:
-- Build/reset the environment from the selected robot XML.
-- Detect actuator/sensor layout and infer robot profile compatibility.
-- Run control updates (PID or MPC) and merge them with scenario actions.
-- Step MuJoCo at fixed simulation dt and publish frames/telemetry for UI.
-- Expose runtime diagnostics in `state.debug_info` for user-facing debugging.
+Role in runtime architecture:
+    Coordinates physics-thread lifecycle, sensing, control cadence, and telemetry publishing.
+Key collaborators:
+    - `robot_grasp.config.scenarios.ScenarioPlayer`
+    - `robot_grasp.robotics.robots.control_plugins.resolve_robot_control_plugin`
+    - `robot_grasp.robotics.robots.profiles.infer_sensor_layout`
+    - `robot_grasp.ui.runtime.physics.mixins.actuation.PhysicsThreadActuationMixin`
+Invariants and safety constraints:
+    - Preserve lock-safe SharedState access boundaries between UI and physics threads.
+    - Keep runtime state transitions explicit and deterministic across reset/start/stop operations.
 """
+
 
 import time
 import threading

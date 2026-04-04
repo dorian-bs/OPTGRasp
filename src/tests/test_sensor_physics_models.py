@@ -1,3 +1,17 @@
+"""Regression and contract coverage for tests.test_sensor_physics_models.
+
+Role in runtime architecture:
+    Verifies deterministic behavior and regression contracts for runtime-critical modules.
+Key collaborators:
+    - `robot_grasp.robotics.sensing.factory.SensorModelResolutionError`
+    - `robot_grasp.robotics.sensing.factory.build_sensor_processor`
+    - `robot_grasp.robotics.sensing.factory.infer_default_sensor_context`
+    - `robot_grasp.robotics.sensing.factory.infer_is_ac_model`
+Invariants and safety constraints:
+    - Tests should encode deterministic and realism-critical contracts as explicit assertions.
+    - Avoid brittle checks that depend on nondeterministic ordering or timing side effects.
+"""
+
 import tempfile
 import unittest
 import warnings
@@ -22,7 +36,9 @@ from robot_grasp.robotics.sensing.models import (
 
 
 class TestSensorPhysicsModels(unittest.TestCase):
+    """Implement TestSensorPhysicsModels behavior."""
     def test_factory_routes_passive_p1(self):
+        """Validate factory routes passive p1."""
         with tempfile.TemporaryDirectory() as tmp_dir:
             sensor, cfg, ctx = build_sensor_processor(
                 sensor_name="tactile_left_tip",
@@ -38,6 +54,7 @@ class TestSensorPhysicsModels(unittest.TestCase):
         self.assertTrue(bool(ctx.get("is_passive", False)))
 
     def test_factory_routes_analytical_n1(self):
+        """Validate factory routes analytical n1."""
         with tempfile.TemporaryDirectory() as tmp_dir:
             sensor, cfg, _ = build_sensor_processor(
                 sensor_name="tactile_left_tip",
@@ -55,6 +72,7 @@ class TestSensorPhysicsModels(unittest.TestCase):
         self.assertEqual(sensor.signal_vector().shape, (1,))
 
     def test_factory_saturation_toggle_controls_analytical_voltage_clipping(self):
+        """Validate factory saturation toggle controls analytical voltage clipping."""
         with tempfile.TemporaryDirectory() as tmp_dir:
             sat_sensor, sat_cfg, _ = build_sensor_processor(
                 sensor_name="tactile_left_tip",
@@ -103,6 +121,7 @@ class TestSensorPhysicsModels(unittest.TestCase):
         self.assertGreater(unsat_reading, 1.0)
 
     def test_factory_saturation_toggle_controls_surrogate_negative_force_clamp(self):
+        """Validate factory saturation toggle controls surrogate negative force clamp."""
         with tempfile.TemporaryDirectory() as tmp_dir, warnings.catch_warnings(record=True) as captured:
             warnings.simplefilter("always")
             surrogate_cfg = {
@@ -131,6 +150,7 @@ class TestSensorPhysicsModels(unittest.TestCase):
         self.assertTrue(any("deterministic fallback signal generator" in str(w.message) for w in captured))
 
     def test_analytical_n1_caps_depth_when_context_implies_force_far_above_input(self):
+        """Validate analytical n1 caps depth when context implies force far above input."""
         sensor = AnalyticalPneumaticSensor(
             stiffness_n_per_m=3000.0,
             voltage_bias_v=0.0,
@@ -148,6 +168,7 @@ class TestSensorPhysicsModels(unittest.TestCase):
         self.assertAlmostEqual(inferred_force, 1.005, places=6)
 
     def test_analytical_n1_depth_consistency_guard_can_be_disabled(self):
+        """Validate analytical n1 depth consistency guard can be disabled."""
         sensor = AnalyticalPneumaticSensor(
             stiffness_n_per_m=3000.0,
             voltage_bias_v=0.0,
@@ -164,6 +185,7 @@ class TestSensorPhysicsModels(unittest.TestCase):
         self.assertAlmostEqual(inferred_force, 3.0, places=6)
 
     def test_analytical_n1_depth_dynamics_introduce_realistic_rise_transient(self):
+        """Validate analytical n1 depth dynamics introduce realistic rise transient."""
         sensor = AnalyticalPneumaticSensor(
             stiffness_n_per_m=3000.0,
             voltage_bias_v=0.0,
@@ -184,6 +206,7 @@ class TestSensorPhysicsModels(unittest.TestCase):
         self.assertAlmostEqual(settled, 1.0, places=2)
 
     def test_factory_rejects_legacy_variant_suffixes(self):
+        """Validate factory rejects legacy variant suffixes."""
         with tempfile.TemporaryDirectory() as tmp_dir:
             with warnings.catch_warnings(record=True) as captured:
                 warnings.simplefilter("always")
@@ -199,6 +222,7 @@ class TestSensorPhysicsModels(unittest.TestCase):
         self.assertTrue(any("not implemented in phase-1 routing" in str(w.message) for w in captured))
 
     def test_factory_routes_surrogate_a2(self):
+        """Validate factory routes surrogate a2."""
         with tempfile.TemporaryDirectory() as tmp_dir, warnings.catch_warnings(record=True) as captured:
             warnings.simplefilter("always")
             sensor, cfg, ctx = build_sensor_processor(
@@ -228,6 +252,7 @@ class TestSensorPhysicsModels(unittest.TestCase):
         self.assertGreater(signal.size, 0)
 
     def test_surrogate_prefers_surface_projection_xy(self):
+        """Validate surrogate prefers surface projection xy."""
         sensor = SurrogateSensor(output_dim=8, artifact_path=None)
         captured = {}
 
@@ -257,6 +282,7 @@ class TestSensorPhysicsModels(unittest.TestCase):
         )
 
     def test_surrogate_xy_falls_back_to_legacy_contact_xy(self):
+        """Validate surrogate xy falls back to legacy contact xy."""
         sensor = SurrogateSensor(output_dim=8, artifact_path=None)
         captured = {}
 
@@ -285,6 +311,7 @@ class TestSensorPhysicsModels(unittest.TestCase):
         )
 
     def test_surrogate_artifact_relative_path_is_resolved_from_repo_root(self):
+        """Validate surrogate artifact relative path is resolved from repo root."""
         with tempfile.TemporaryDirectory() as tmp:
             repo_root = Path(tmp)
             data_dir = repo_root / "data" / "sensor_models"
@@ -323,6 +350,7 @@ class TestSensorPhysicsModels(unittest.TestCase):
         self.assertTrue(np.allclose(signal, np.ones((4,), dtype=np.float64)))
 
     def test_unknown_model_falls_back_to_ideal(self):
+        """Validate unknown model falls back to ideal."""
         with tempfile.TemporaryDirectory() as tmp_dir, warnings.catch_warnings(record=True) as captured:
             warnings.simplefilter("always")
             sensor, cfg, _ = build_sensor_processor(
@@ -337,6 +365,7 @@ class TestSensorPhysicsModels(unittest.TestCase):
         self.assertTrue(any("not implemented in phase-1 routing" in str(w.message) for w in captured))
 
     def test_unknown_model_raises_in_strict_mode(self):
+        """Validate unknown model raises in strict mode."""
         with tempfile.TemporaryDirectory() as tmp_dir:
             with self.assertRaises(SensorModelResolutionError):
                 build_sensor_processor(
@@ -348,6 +377,7 @@ class TestSensorPhysicsModels(unittest.TestCase):
                 )
 
     def test_missing_surrogate_artifact_raises_in_strict_mode(self):
+        """Validate missing surrogate artifact raises in strict mode."""
         with tempfile.TemporaryDirectory() as tmp_dir:
             with self.assertRaises(SensorModelResolutionError):
                 build_sensor_processor(
@@ -364,6 +394,7 @@ class TestSensorPhysicsModels(unittest.TestCase):
                 )
 
     def test_inference_helpers_match_phase1_families(self):
+        """Validate inference helpers match phase1 families."""
         self.assertTrue(infer_is_ac_model("A2"))
         self.assertFalse(infer_is_electrical_model("A1_electrical_surface"))
         self.assertTrue(infer_is_passive_model("P1"))

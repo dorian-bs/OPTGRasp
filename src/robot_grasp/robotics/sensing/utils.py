@@ -1,4 +1,14 @@
-"""Sensing utility helpers for phase-1 model selection and runtime plumbing."""
+"""Runtime module for robot_grasp.robotics.sensing.utils.
+
+Role in runtime architecture:
+    Implements tactile sensing models, presets, and helpers used for sim-to-real realism.
+Key collaborators:
+    - `robot_grasp.robotics.sensing.defaults`
+Invariants and safety constraints:
+    - Keep sensing behavior grounded in calibration-driven model assumptions.
+    - Preserve explicit saturation and fallback behavior for modeled and idealized paths.
+"""
+
 
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -9,11 +19,13 @@ from . import defaults as sensor_defaults
 
 
 def list_sensor_model_options(data_dir):
+    """Execute list sensor model options."""
     _ = data_dir
     return list(sensor_defaults.SENSOR_MODEL_OPTIONS)
 
 
 def resolve_sensor_model_mat_path(model_name, data_dir):
+    """Execute resolve sensor model mat path."""
     model_str = str(model_name or "").strip()
     if not model_str or model_str.lower() == sensor_defaults.DEFAULT_SENSOR_MODEL:
         return None
@@ -122,12 +134,14 @@ def compute_side_torque_mean(obs, channels, sensor_force_signs):
 
 
 def sensor_measurement_bounds(active_config, data_dir):
+    """Execute sensor measurement bounds."""
     _ = active_config
     _ = data_dir
     return None
 
 
 def sensor_force_bounds(active_config, data_dir):
+    """Execute sensor force bounds."""
     _ = active_config
     _ = data_dir
     return None

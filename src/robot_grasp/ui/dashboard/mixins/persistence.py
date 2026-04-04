@@ -1,3 +1,17 @@
+"""Runtime module for robot_grasp.ui.dashboard.mixins.persistence.
+
+Role in runtime architecture:
+    Implements dashboard interaction, layout, persistence, and visualization adapters.
+Key collaborators:
+    - `robot_grasp.robotics.sensing.defaults`
+    - `robot_grasp.ui.runtime.shared.defaults`
+    - `robot_grasp.ui.dashboard.helpers.normalization.clamp_float`
+    - `robot_grasp.ui.dashboard.helpers.persistence_payloads.build_compact_setup_recipe_payload`
+Invariants and safety constraints:
+    - Preserve lock-safe SharedState access boundaries between UI and physics threads.
+    - Keep runtime state transitions explicit and deterministic across reset/start/stop operations.
+"""
+
 import logging
 
 import dearpygui.dearpygui as dpg
@@ -20,6 +34,7 @@ logger = logging.getLogger(__name__)
 
 
 class UIPersistenceMixin:
+    """Implement UIPersistenceMixin behavior."""
     def _save_setup_recipe_on_exit(self):
         """Persist current setup state on app exit using the latest recipe schema."""
         with self.state.lock:

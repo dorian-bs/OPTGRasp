@@ -1,4 +1,17 @@
-"""Environment/bootstrap mixin for the UI physics runtime."""
+"""Environment creation and reset helpers for the physics runtime thread.
+
+Role in runtime architecture:
+    Builds the active simulation environment, applies sensor/object setup, and
+    synchronizes runtime state after resets in the physics thread.
+Key collaborators:
+    - `robot_grasp.config.xml.builder.build_active_xml`
+    - `robot_grasp.simulator.pinch_task.PinchTaskEnv`
+    - `robot_grasp.ui.runtime.physics.sensor_config.build_active_sensor_config`
+    - `robot_grasp.ui.runtime.shared.camera.apply_camera_config_to_state`
+Invariants and safety constraints:
+    - Preserve deterministic reset sequencing and scenario synchronization.
+    - Keep SharedState access lock-safe when mutating cross-thread fields.
+"""
 
 import collections
 import logging
@@ -29,6 +42,8 @@ logger = logging.getLogger(__name__)
 
 
 class PhysicsThreadEnvMixin:
+    """Implement environment bootstrap utilities for the physics thread."""
+
     @staticmethod
     def _quat_mul_wxyz(q1, q2):
         w1, x1, y1, z1 = [float(v) for v in q1]

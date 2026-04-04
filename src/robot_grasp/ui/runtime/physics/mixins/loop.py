@@ -1,4 +1,16 @@
-"""Rendering, scenario synchronization, and debug publishing mixin."""
+"""Main physics-loop helpers for rendering, scenario sync, and telemetry.
+
+Role in runtime architecture:
+    Provides reusable loop-stage helpers used by the physics thread to keep
+    simulation, controller cadence, scenario state, and debug output aligned.
+Key collaborators:
+    - `robot_grasp.ui.runtime.shared.defaults`
+    - `robot_grasp.robotics.sensing.utils.obs_scalar`
+    - `robot_grasp.robotics.sensing.utils.torque_scalar`
+Invariants and safety constraints:
+    - Preserve deterministic scenario synchronization and pause boundaries.
+    - Keep frame publishing and SharedState interactions lock-safe.
+"""
 
 import time
 
@@ -9,6 +21,8 @@ import robot_grasp.ui.runtime.shared.defaults as ui_defaults
 
 
 class PhysicsThreadLoopMixin:
+    """Implement rendering and runtime-loop helper behavior."""
+
     @staticmethod
     def _safe_ratio(numer, denom, default=0.0):
         try:
@@ -148,6 +162,8 @@ class PhysicsThreadLoopMixin:
         return {"end_time_s": end_time, "max_force_n": max_force}
 
     def capture_frame(self):
+        """Render one frame and publish it into shared UI frame buffers."""
+
         if self.renderer is None:
             return
         try:

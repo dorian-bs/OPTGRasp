@@ -1,12 +1,15 @@
-"""Centralized sensing defaults and model-family constants.
+"""Runtime module for robot_grasp.robotics.sensing.defaults.
 
-Preferred usage:
-1. Consume grouped section dictionaries for new code.
-2. Use canonicalization helper functions for user-facing inputs.
-
-Compatibility:
-Legacy contact-profile aliases were removed; use material-profile keys and helpers.
+Role in runtime architecture:
+    Implements tactile sensing models, presets, and helpers used for sim-to-real realism.
+Key collaborators:
+    - `robot_grasp.config.paths.ROOT_DIR`
+    - `robot_grasp.config.runtime_logging.log_event`
+Invariants and safety constraints:
+    - Keep sensing behavior grounded in calibration-driven model assumptions.
+    - Preserve explicit saturation and fallback behavior for modeled and idealized paths.
 """
+
 
 from copy import deepcopy
 import math

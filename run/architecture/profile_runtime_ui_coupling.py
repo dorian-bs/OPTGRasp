@@ -1,14 +1,17 @@
-"""Profile runtime throughput sensitivity to UI/render/plot dataflow coupling.
+"""Entrypoint and automation workflow for run.architecture.profile_runtime_ui_coupling.
 
-This harness runs the real PhysicsThread and compares multiple runtime modes:
-- headless no-render (max throughput reference)
-- render enabled with no UI consumer
-- render enabled with queue-drain-only UI workload
-- render enabled with queue-drain + plot materialization workload
-
-The goal is to quantify how data movement and UI update behavior constrain
-optimization speed scaling.
+Role in runtime architecture:
+    Provides scriptable entrypoints for UI runtime, optimization, validation, and architecture tooling.
+Key collaborators:
+    - `robot_grasp.config.paths.ASSETS_DIR`
+    - `robot_grasp.robotics.control.inference.actuator_limits.infer_lift_target_bounds`
+    - `robot_grasp.ui.runtime.physics.PhysicsThread`
+    - `robot_grasp.ui.runtime.shared.SharedState`
+Invariants and safety constraints:
+    - Keep behavior deterministic for fixed inputs and fixed scenario state.
+    - Keep interfaces explicit and avoid hidden compatibility shims.
 """
+
 
 from __future__ import annotations
 
@@ -27,6 +30,7 @@ import robot_grasp.ui.runtime.shared.defaults as ui_defaults
 
 
 def discover_xmls() -> list[str]:
+    """Execute discover xmls."""
     xmls: list[str] = []
     for xml_path in ASSETS_DIR.rglob("*.xml"):
         rel_path = xml_path.relative_to(ASSETS_DIR).as_posix()
@@ -280,6 +284,7 @@ def _sample_variant(
 
 
 def parse_args() -> argparse.Namespace:
+    """Parse args."""
     parser = argparse.ArgumentParser(description="Profile runtime sensitivity to UI/render coupling.")
     parser.add_argument("--xml", type=str, default="", help="XML relative path under data/assets.")
     parser.add_argument("--scale", type=float, default=15.0, help="Optimization speed scale.")
@@ -315,6 +320,7 @@ def parse_args() -> argparse.Namespace:
 
 
 def main() -> int:
+    """Run the module entrypoint."""
     args = parse_args()
 
     xml_candidates = discover_xmls()

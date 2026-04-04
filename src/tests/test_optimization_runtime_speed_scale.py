@@ -1,3 +1,16 @@
+"""Regression and contract coverage for tests.test_optimization_runtime_speed_scale.
+
+Role in runtime architecture:
+    Verifies deterministic behavior and regression contracts for runtime-critical modules.
+Key collaborators:
+    - `robot_grasp.ui.dashboard.mixins.optimization.UIOptimizationMixin`
+    - `robot_grasp.ui.runtime.physics.thread.PhysicsThread`
+    - `robot_grasp.ui.runtime.shared.SharedState`
+Invariants and safety constraints:
+    - Tests should encode deterministic and realism-critical contracts as explicit assertions.
+    - Avoid brittle checks that depend on nondeterministic ordering or timing side effects.
+"""
+
 import unittest
 import collections
 import threading
@@ -11,7 +24,9 @@ from robot_grasp.ui.runtime.shared import SharedState
 
 
 class TestOptimizationRuntimeSpeedScale(unittest.TestCase):
+    """Implement TestOptimizationRuntimeSpeedScale behavior."""
     def test_eval_poll_sleep_scales_with_speed(self):
+        """Validate eval poll sleep scales with speed."""
         slow = UIOptimizationMixin._optimization_eval_poll_sleep_s(1.0)
         fast = UIOptimizationMixin._optimization_eval_poll_sleep_s(30.0)
 
@@ -20,6 +35,7 @@ class TestOptimizationRuntimeSpeedScale(unittest.TestCase):
         self.assertGreaterEqual(fast, 0.0005)
 
     def test_runtime_loop_sleep_scales_with_speed(self):
+        """Validate runtime loop sleep scales with speed."""
         slow = PhysicsThread._runtime_loop_sleep_s(1.0)
         fast = PhysicsThread._runtime_loop_sleep_s(30.0)
 
@@ -28,6 +44,7 @@ class TestOptimizationRuntimeSpeedScale(unittest.TestCase):
         self.assertGreaterEqual(fast, 0.0002)
 
     def test_render_gate_skips_capture_in_headless_mode(self):
+        """Validate render gate skips capture in headless mode."""
         state = SharedState()
         worker = PhysicsThread(state)
         with state.lock:
@@ -36,6 +53,7 @@ class TestOptimizationRuntimeSpeedScale(unittest.TestCase):
         self.assertFalse(worker._should_capture_frame())
 
     def test_render_gate_respects_optimization_max_fps(self):
+        """Validate render gate respects optimization max fps."""
         state = SharedState()
         worker = PhysicsThread(state)
         with state.lock:
@@ -51,6 +69,7 @@ class TestOptimizationRuntimeSpeedScale(unittest.TestCase):
         self.assertTrue(worker._should_capture_frame())
 
     def test_render_gate_allows_full_cadence_when_decouple_disabled(self):
+        """Validate render gate allows full cadence when decouple disabled."""
         state = SharedState()
         worker = PhysicsThread(state)
         with state.lock:
@@ -63,6 +82,7 @@ class TestOptimizationRuntimeSpeedScale(unittest.TestCase):
         self.assertTrue(worker._should_capture_frame())
 
     def test_refresh_control_batch_steps_tracks_controller_period(self):
+        """Validate refresh control batch steps tracks controller period."""
         state = SharedState()
         worker = PhysicsThread(state)
         worker.sim_dt = 0.002
@@ -78,6 +98,7 @@ class TestOptimizationRuntimeSpeedScale(unittest.TestCase):
         self.assertAlmostEqual(float(worker.control_rate), 50.0, places=6)
 
     def test_optimization_pacing_sleep_matches_target_scale(self):
+        """Validate optimization pacing sleep matches target scale."""
         sleep_s = PhysicsThread._optimization_pacing_sleep_s(
             speed_scale=2.0,
             sim_elapsed_s=1.0,
@@ -87,6 +108,7 @@ class TestOptimizationRuntimeSpeedScale(unittest.TestCase):
         self.assertAlmostEqual(float(sleep_s), 0.20, places=6)
 
     def test_segment_wall_timeout_continues_to_scale_above_ten(self):
+        """Validate segment wall timeout continues to scale above ten."""
         t_10 = UIOptimizationMixin._optimization_segment_wall_timeout_s(1.0, 10.0)
         t_30 = UIOptimizationMixin._optimization_segment_wall_timeout_s(1.0, 30.0)
 
@@ -94,6 +116,7 @@ class TestOptimizationRuntimeSpeedScale(unittest.TestCase):
         self.assertGreaterEqual(t_30, 0.4)
 
     def test_publish_stride_increases_for_high_speed(self):
+        """Validate publish stride increases for high speed."""
         s_1 = PhysicsThread._optimization_publish_stride(1.0)
         s_10 = PhysicsThread._optimization_publish_stride(10.0)
         s_30 = PhysicsThread._optimization_publish_stride(30.0)
@@ -103,6 +126,7 @@ class TestOptimizationRuntimeSpeedScale(unittest.TestCase):
         self.assertGreater(s_30, s_10)
 
     def test_mpc_controller_stride_respects_fidelity_profile(self):
+        """Validate mpc controller stride respects fidelity profile."""
         faithful_15 = PhysicsThread._optimization_controller_stride(15.0, "MPC", fidelity_profile="faithful")
         balanced_15 = PhysicsThread._optimization_controller_stride(15.0, "MPC", fidelity_profile="balanced")
         throughput_15 = PhysicsThread._optimization_controller_stride(15.0, "MPC", fidelity_profile="throughput")
@@ -113,6 +137,7 @@ class TestOptimizationRuntimeSpeedScale(unittest.TestCase):
         self.assertEqual(PhysicsThread._optimization_controller_stride(15.0, "PID", fidelity_profile="throughput"), 1)
 
     def test_fractional_control_scheduler_tracks_requested_period(self):
+        """Validate fractional control scheduler tracks requested period."""
         state = SharedState()
         worker = PhysicsThread(state)
         worker.sim_dt = 0.002
@@ -133,11 +158,13 @@ class TestOptimizationRuntimeSpeedScale(unittest.TestCase):
         self.assertAlmostEqual(float(np.mean(dts)), 1.0 / 75.0, places=4)
 
     def test_diagnostics_gating_for_high_speed(self):
+        """Validate diagnostics gating for high speed."""
         self.assertTrue(PhysicsThread._optimization_diagnostics_enabled(1.0))
         self.assertTrue(PhysicsThread._optimization_diagnostics_enabled(4.0))
         self.assertFalse(PhysicsThread._optimization_diagnostics_enabled(8.0))
 
     def test_runtime_derived_metrics_report_throughput_and_stride_quality(self):
+        """Validate runtime derived metrics report throughput and stride quality."""
         metrics = PhysicsThread._runtime_derived_metrics(
             optimization_speed_scale=8.0,
             effective_sim_rate=6.4,
@@ -181,6 +208,7 @@ class TestOptimizationRuntimeSpeedScale(unittest.TestCase):
         self.assertAlmostEqual(metrics["runtime_perf_top_stage_share_pct"], 45.0, places=6)
 
     def test_runtime_perf_snapshot_exposes_utilization_and_top_stage(self):
+        """Validate runtime perf snapshot exposes utilization and top stage."""
         state = SharedState()
         worker = PhysicsThread(state)
         worker._runtime_perf_window_loops = 1
@@ -211,6 +239,7 @@ class TestOptimizationRuntimeSpeedScale(unittest.TestCase):
         self.assertGreater(float(snap.get("sleep_share_pct", 0.0)), 0.0)
 
     def test_wait_for_runtime_reset_uses_event_signal(self):
+        """Validate wait for runtime reset uses event signal."""
         class _DummyState:
             def __init__(self):
                 self.lock = threading.Lock()
@@ -235,6 +264,7 @@ class TestOptimizationRuntimeSpeedScale(unittest.TestCase):
         self.assertTrue(dummy._wait_for_optimization_runtime_reset(timeout_s=0.5))
 
     def test_wait_for_runtime_reset_stops_when_requested(self):
+        """Validate wait for runtime reset stops when requested."""
         class _DummyState:
             def __init__(self):
                 self.lock = threading.Lock()
@@ -250,6 +280,7 @@ class TestOptimizationRuntimeSpeedScale(unittest.TestCase):
         self.assertFalse(dummy._wait_for_optimization_runtime_reset(timeout_s=0.2))
 
     def test_worker_reset_clears_optimization_events(self):
+        """Validate worker reset clears optimization events."""
         class _DummyState:
             def __init__(self):
                 self.lock = threading.Lock()

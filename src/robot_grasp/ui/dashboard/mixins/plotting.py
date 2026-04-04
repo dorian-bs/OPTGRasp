@@ -1,3 +1,17 @@
+"""Runtime module for robot_grasp.ui.dashboard.mixins.plotting.
+
+Role in runtime architecture:
+    Implements dashboard interaction, layout, persistence, and visualization adapters.
+Key collaborators:
+    - `robot_grasp.ui.runtime.shared.defaults`
+    - `robot_grasp.ui.dashboard.helpers.mapping.categorical_label`
+    - `robot_grasp.ui.dashboard.helpers.mapping.numeric_label`
+    - `robot_grasp.ui.dashboard.helpers.normalization.normalize_plot_slot_assignments`
+Invariants and safety constraints:
+    - Preserve lock-safe SharedState access boundaries between UI and physics threads.
+    - Keep runtime state transitions explicit and deterministic across reset/start/stop operations.
+"""
+
 import logging
 import time
 
@@ -15,6 +29,7 @@ logger = logging.getLogger(__name__)
 
 
 class UIPlottingMixin:
+    """Implement UIPlottingMixin behavior."""
     _PLOT_TAG_BY_KEY = {
         "force": "plot_force_tracking",
         "adc": "plot_adc",

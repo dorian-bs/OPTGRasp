@@ -1,3 +1,17 @@
+"""Runtime module for robot_grasp.ui.dashboard.mixins.layout.
+
+Role in runtime architecture:
+    Implements dashboard interaction, layout, persistence, and visualization adapters.
+Key collaborators:
+    - `robot_grasp.config.scenarios.list_scenario_labels`
+    - `robot_grasp.config.scenarios.scenario_id_to_label`
+    - `robot_grasp.config.scenarios.scenario_label_to_id`
+    - `robot_grasp.robotics.sensing.defaults`
+Invariants and safety constraints:
+    - Preserve lock-safe SharedState access boundaries between UI and physics threads.
+    - Keep runtime state transitions explicit and deterministic across reset/start/stop operations.
+"""
+
 import logging
 
 import dearpygui.dearpygui as dpg
@@ -13,6 +27,7 @@ logger = logging.getLogger(__name__)
 
 
 class UILayoutMixin:
+    """Implement UILayoutMixin behavior."""
     _PLOT_AXIS_CONTROL_SPECS = (
         ("force", "Force Axis"),
         ("adc", "ADC Axis"),
@@ -1576,6 +1591,7 @@ class UILayoutMixin:
         self._sync_plot_visibility()
 
     def build(self):
+        """Execute build."""
         dpg.create_context()
         dpg.create_viewport(title='OPT Control Tuning Dashboard', width=1600, height=900)
         dpg.setup_dearpygui()

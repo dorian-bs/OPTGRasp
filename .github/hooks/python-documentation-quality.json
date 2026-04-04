@@ -3,7 +3,7 @@
     "PostToolUse": [
       {
         "type": "command",
-        "command": "python3 \"$(git rev-parse --show-toplevel)/.github/hooks/scripts/post_tool_python_doc_gate.py\"",
+        "command": "REPO_ROOT=\"$(git rev-parse --show-toplevel)\"; PY_BIN=\"$REPO_ROOT/.venv/bin/python\"; if [ ! -x \"$PY_BIN\" ]; then PY_BIN=\"python3\"; fi; \"$PY_BIN\" \"$REPO_ROOT/.github/hooks/scripts/post_tool_python_doc_gate.py\"",
         "timeout": 300
       }
     ]

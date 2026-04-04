@@ -1,3 +1,16 @@
+"""Runtime module for robot_grasp.ui.dashboard.helpers.persistence_payloads.
+
+Role in runtime architecture:
+    Implements dashboard interaction, layout, persistence, and visualization adapters.
+Key collaborators:
+    - `robot_grasp.ui.dashboard.helpers.bounds.sanitize_scenario_runtime_tuning`
+    - `robot_grasp.ui.dashboard.helpers.normalization.clamp_float`
+    - `robot_grasp.ui.dashboard.helpers.normalization.normalize_plot_slot_assignments`
+Invariants and safety constraints:
+    - Preserve lock-safe SharedState access boundaries between UI and physics threads.
+    - Keep runtime state transitions explicit and deterministic across reset/start/stop operations.
+"""
+
 from __future__ import annotations
 
 from collections.abc import Mapping

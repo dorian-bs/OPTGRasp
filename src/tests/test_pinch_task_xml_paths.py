@@ -1,4 +1,16 @@
-"""Regression tests for XML path resolution in PinchTaskEnv string loads."""
+"""Regression and contract coverage for tests.test_pinch_task_xml_paths.
+
+Role in runtime architecture:
+    Verifies deterministic behavior and regression contracts for runtime-critical modules.
+Key collaborators:
+    - `robot_grasp.simulator.pinch_task.PinchTaskEnv`
+    - `robot_grasp.simulator.pinch_task._detect_soft_touch_sensor_names`
+    - `robot_grasp.simulator.pinch_task._prepare_xml_string_for_loading`
+Invariants and safety constraints:
+    - Tests should encode deterministic and realism-critical contracts as explicit assertions.
+    - Avoid brittle checks that depend on nondeterministic ordering or timing side effects.
+"""
+
 
 from pathlib import Path
 import tempfile
@@ -17,7 +29,9 @@ from robot_grasp.simulator.pinch_task import (
 
 
 class TestPinchTaskXmlPathResolution(unittest.TestCase):
+    """Implement TestPinchTaskXmlPathResolution behavior."""
     def test_relative_paths_are_absolutized_from_xml_dir(self):
+        """Validate relative paths are absolutized from xml dir."""
         xml_in = """\
 <mujoco model="test">
   <compiler meshdir="assets" texturedir="textures"/>
@@ -56,6 +70,7 @@ class TestPinchTaskXmlPathResolution(unittest.TestCase):
             self.assertEqual(tex.get("file"), "skybox.png")
 
     def test_missing_xml_path_keeps_string_unchanged(self):
+        """Validate missing xml path keeps string unchanged."""
         xml_in = """\
 <mujoco model="test">
   <asset>
@@ -66,6 +81,7 @@ class TestPinchTaskXmlPathResolution(unittest.TestCase):
         self.assertEqual(_prepare_xml_string_for_loading(xml_in, xml_path=None), xml_in)
 
     def test_step_routes_through_step_physics(self):
+        """Validate step routes through step physics."""
         env = PinchTaskEnv.__new__(PinchTaskEnv)
         call_log = {}
 
@@ -85,6 +101,7 @@ class TestPinchTaskXmlPathResolution(unittest.TestCase):
         self.assertAlmostEqual(float(fitness), 1.0, places=9)
 
     def test_detect_soft_touch_sensor_names_finds_flexcomp_sites(self):
+        """Validate detect soft touch sensor names finds flexcomp sites."""
         xml_in = """\
 <mujoco model="soft_tip_test">
   <worldbody>
@@ -108,6 +125,7 @@ class TestPinchTaskXmlPathResolution(unittest.TestCase):
         self.assertEqual(names, {"tactile_left_tip"})
 
     def test_detect_soft_touch_sensor_names_returns_empty_without_sensor_block(self):
+        """Validate detect soft touch sensor names returns empty without sensor block."""
         xml_in = """\
 <mujoco model="soft_tip_test">
   <worldbody>
@@ -123,6 +141,7 @@ class TestPinchTaskXmlPathResolution(unittest.TestCase):
         self.assertEqual(_detect_soft_touch_sensor_names(xml_in), set())
 
     def test_get_observations_exports_modeled_ideal_force_map(self):
+        """Validate get observations exports modeled ideal force map."""
         xml_in = """\
 <mujoco model="ideal_force_map_test">
   <worldbody>
@@ -155,6 +174,7 @@ class TestPinchTaskXmlPathResolution(unittest.TestCase):
         self.assertAlmostEqual(float(ideal_map["tactile_left_tip"]), 1.9, places=6)
 
     def test_modeled_contact_context_is_zero_without_near_contact(self):
+        """Validate modeled contact context is zero without near contact."""
         xml_in = """\
 <mujoco model="idle_touch_guard_test">
   <worldbody>
@@ -198,6 +218,7 @@ class TestPinchTaskXmlPathResolution(unittest.TestCase):
         self.assertAlmostEqual(float(ctx.get("compression_depth_m", -1.0)), 0.0, places=8)
 
     def test_modeled_effective_force_prefers_raw_touch_over_single_contact_normal(self):
+        """Validate modeled effective force prefers raw touch over single contact normal."""
         xml_in = """\
 <mujoco model="ideal_force_priority_test">
   <worldbody>
@@ -247,6 +268,7 @@ class TestPinchTaskXmlPathResolution(unittest.TestCase):
         self.assertAlmostEqual(float(ctx.get("effective_contact_force_n", -1.0)), 15.0, places=8)
 
     def test_modeled_effective_force_promotes_contact_sum_when_raw_under_reports(self):
+        """Validate modeled effective force promotes contact sum when raw under reports."""
         xml_in = """\
 <mujoco model="ideal_force_underreport_test">
   <worldbody>
@@ -297,6 +319,7 @@ class TestPinchTaskXmlPathResolution(unittest.TestCase):
         self.assertEqual(int(ctx.get("contact_count", -1)), 3)
 
     def test_modeled_effective_force_is_clipped_to_stability_cap(self):
+        """Validate modeled effective force is clipped to stability cap."""
         xml_in = """\
 <mujoco model="ideal_force_clip_test">
   <worldbody>
@@ -345,6 +368,7 @@ class TestPinchTaskXmlPathResolution(unittest.TestCase):
         self.assertAlmostEqual(float(ctx.get("effective_contact_force_n", -1.0)), 200.0, places=8)
 
     def test_contact_filter_ignores_internal_flex_rigid_branch_contacts(self):
+        """Validate contact filter ignores internal flex rigid branch contacts."""
         xml_in = """\
 <mujoco model="internal_contact_filter_test">
   <worldbody>
@@ -377,6 +401,7 @@ class TestPinchTaskXmlPathResolution(unittest.TestCase):
         self.assertFalse(touches_branch)
 
     def test_surface_projection_maps_cylinder_region(self):
+        """Validate surface projection maps cylinder region."""
         xml_in = """\
 <mujoco model="surface_projection_cylinder_test">
   <worldbody>
@@ -404,6 +429,7 @@ class TestPinchTaskXmlPathResolution(unittest.TestCase):
         self.assertAlmostEqual(float(proj[1]), 0.0, places=8)
 
     def test_surface_projection_maps_distal_cap_region(self):
+        """Validate surface projection maps distal cap region."""
         xml_in = """\
 <mujoco model="surface_projection_cap_test">
   <worldbody>
@@ -435,6 +461,7 @@ class TestPinchTaskXmlPathResolution(unittest.TestCase):
         self.assertAlmostEqual(float(proj[1]), half_len + r, places=8)
 
     def test_surface_projection_maps_negative_cap_region(self):
+        """Validate surface projection maps negative cap region."""
         xml_in = """\
 <mujoco model="surface_projection_negative_cap_test">
   <worldbody>
@@ -466,6 +493,7 @@ class TestPinchTaskXmlPathResolution(unittest.TestCase):
         self.assertAlmostEqual(float(proj[1]), -half_len - r, places=8)
 
     def test_surface_projection_canonicalizes_right_tip_half_turn(self):
+        """Validate surface projection canonicalizes right tip half turn."""
         xml_in = """\
 <mujoco model="surface_projection_right_canonical_test">
   <worldbody>
@@ -499,6 +527,7 @@ class TestPinchTaskXmlPathResolution(unittest.TestCase):
         self.assertAlmostEqual(float(proj[1]), 0.0, places=8)
 
     def test_weighted_local_point_uses_site_frame_anchor(self):
+        """Validate weighted local point uses site frame anchor."""
         xml_in = """\
 <mujoco model="weighted_local_site_frame_test">
   <worldbody>

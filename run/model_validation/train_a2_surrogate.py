@@ -1,18 +1,17 @@
-"""Train and export an A2 forward surrogate artifact from localization data.
+"""Entrypoint and automation workflow for run.model_validation.train_a2_surrogate.
 
-This script trains the phase-1 A2 surrogate in the contract expected by
-`SurrogateSensor`:
-
-- input features: [x_m/input_scale_xy_m, y_m/input_scale_xy_m, depth_m/input_scale_depth_m]
-- outputs: selected channel response deltas (durings - befores)
-- artifact keys: output_dim, weights_0..L, biases_0..L
-
-The script uses all available A2 localization probes (1000 presses by default)
-and follows the roadmap paper-style setup:
-- train/val/test split = 80/10/10
-- PCA-derived channel ranking
-- tanh MLP [100, 50, 20] by default
+Role in runtime architecture:
+    Provides scriptable entrypoints for UI runtime, optimization, validation, and architecture tooling.
+Key collaborators:
+    - `robot_grasp.config.paths.DATA_DIR`
+    - `robot_grasp.config.paths.PLOTS_DIR`
+    - `robot_grasp.config.paths.ROOT_DIR`
+    - `robot_grasp.config.runtime_logging.configure_runtime_logging`
+Invariants and safety constraints:
+    - Keep behavior deterministic for fixed inputs and fixed scenario state.
+    - Keep interfaces explicit and avoid hidden compatibility shims.
 """
+
 
 from __future__ import annotations
 
@@ -41,6 +40,7 @@ logger = logging.getLogger(__name__)
 
 @dataclass(frozen=True)
 class TrainConfig:
+    """Implement TrainConfig behavior."""
     localize_mat: Path
     artifact_out: Path
     report_out: Path
@@ -58,6 +58,7 @@ class TrainConfig:
 
 @dataclass(frozen=True)
 class TrainResult:
+    """Implement TrainResult behavior."""
     n_samples: int
     n_channels_total: int
     n_channels_selected: int
@@ -99,6 +100,7 @@ def _default_report_out() -> Path:
 
 
 def parse_args() -> TrainConfig:
+    """Parse args."""
     parser = argparse.ArgumentParser(description="Train and export A2 surrogate artifact from 1000-probe localization data")
     parser.add_argument("--localize-mat", type=Path, default=_default_localize_mat(), help="Path to Localize/A2.mat")
     parser.add_argument("--artifact-out", type=Path, default=_default_artifact_out(), help="Output NPZ artifact path")
@@ -308,6 +310,7 @@ def _write_report(path: Path, cfg: TrainConfig, result: TrainResult) -> None:
 
 
 def main() -> int:
+    """Run the module entrypoint."""
     configure_runtime_logging(component="a2_surrogate_training")
     cfg = parse_args()
     log_event(

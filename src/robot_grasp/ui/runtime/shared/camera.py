@@ -1,4 +1,15 @@
-"""Camera-state helpers shared by dashboard and physics runtime."""
+"""Runtime module for robot_grasp.ui.runtime.shared.camera.
+
+Role in runtime architecture:
+    Defines cross-thread runtime state contracts shared between UI and physics threads.
+Key collaborators:
+    - `robot_grasp.config.paths.ROOT_DIR`
+    - `robot_grasp.config.runtime_logging.log_event`
+Invariants and safety constraints:
+    - Preserve lock-safe SharedState access boundaries between UI and physics threads.
+    - Keep runtime state transitions explicit and deterministic across reset/start/stop operations.
+"""
+
 
 from collections.abc import Mapping
 from typing import Any

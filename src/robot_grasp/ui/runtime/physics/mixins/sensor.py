@@ -1,4 +1,16 @@
-"""Sensor and force-processing mixin for the UI physics runtime."""
+"""Runtime module for robot_grasp.ui.runtime.physics.mixins.sensor.
+
+Role in runtime architecture:
+    Coordinates physics-thread lifecycle, sensing, control cadence, and telemetry publishing.
+Key collaborators:
+    - `robot_grasp.robotics.sensing.defaults`
+    - `robot_grasp.robotics.sensing.utils.obs_scalar`
+    - `robot_grasp.ui.runtime.shared.defaults`
+Invariants and safety constraints:
+    - Preserve lock-safe SharedState access boundaries between UI and physics threads.
+    - Keep runtime state transitions explicit and deterministic across reset/start/stop operations.
+"""
+
 
 import numpy as np
 import mujoco
@@ -11,6 +23,7 @@ import robot_grasp.ui.runtime.shared.defaults as ui_defaults
 
 
 class PhysicsThreadSensorMixin:
+    """Implement PhysicsThreadSensorMixin behavior."""
     def _sensor_noise_timing(self):
         """Return effective sampling dt and scaling factors for noise processes."""
 

@@ -1,8 +1,16 @@
-"""Interactive UI launcher entrypoint.
+"""Entrypoint and automation workflow for run.testing_ui.run_ui.
 
-This file is intentionally minimal and delegates application composition
-to the runtime package.
+Role in runtime architecture:
+    Provides scriptable entrypoints for UI runtime, optimization, validation, and architecture tooling.
+Key collaborators:
+    - `robot_grasp.config.runtime_logging.configure_runtime_logging`
+    - `robot_grasp.config.runtime_logging.log_event`
+    - `robot_grasp.ui.runtime.app.run_interactive_ui`
+Invariants and safety constraints:
+    - Keep behavior deterministic for fixed inputs and fixed scenario state.
+    - Keep interfaces explicit and avoid hidden compatibility shims.
 """
+
 
 import logging
 

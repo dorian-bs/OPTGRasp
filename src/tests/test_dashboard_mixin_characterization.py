@@ -1,3 +1,17 @@
+"""Regression and contract coverage for tests.test_dashboard_mixin_characterization.
+
+Role in runtime architecture:
+    Verifies deterministic behavior and regression contracts for runtime-critical modules.
+Key collaborators:
+    - `robot_grasp.ui.dashboard.mixins.controls.UIControlsMixin`
+    - `robot_grasp.ui.dashboard.mixins.persistence.UIPersistenceMixin`
+    - `robot_grasp.ui.dashboard.mixins.plotting.UIPlottingMixin`
+    - `robot_grasp.ui.runtime.shared.defaults`
+Invariants and safety constraints:
+    - Tests should encode deterministic and realism-critical contracts as explicit assertions.
+    - Avoid brittle checks that depend on nondeterministic ordering or timing side effects.
+"""
+
 import threading
 import unittest
 from types import SimpleNamespace
@@ -56,6 +70,8 @@ class _DummyPersistenceState:
         self.show_force_location_plot = False
 
     def sensor_preferences_payload(self):
+        """Return a representative sensor-preferences payload for persistence tests."""
+
         return {
             "sensor_noise_master_enabled": True,
             "sensor_noise_components": {
@@ -78,6 +94,8 @@ class _DummyPersistenceState:
         }
 
     def plot_preferences_payload(self):
+        """Return a representative plot-preferences payload for persistence tests."""
+
         return {
             "plot_curve_visibility": {"s_target": True},
             "plot_slot_assignments": {
@@ -95,7 +113,9 @@ class _DummyPersistence(UIPersistenceMixin):
 
 
 class TestDashboardMixinCharacterization(unittest.TestCase):
+    """Implement TestDashboardMixinCharacterization behavior."""
     def test_controls_normalize_callback_value_clamps_numeric_fields(self):
+        """Validate controls normalize callback value clamps numeric fields."""
         ui = _DummyControls()
 
         end_time = ui._normalize_callback_value("scenario_end_time_s", -2.0)
@@ -109,6 +129,7 @@ class TestDashboardMixinCharacterization(unittest.TestCase):
         self.assertGreaterEqual(float(object_noise), float(getattr(ui_defaults, "OBJECT_NOISE_SCALE_MIN", 0.0)))
 
     def test_controls_normalize_callback_value_canonicalizes_filter_method(self):
+        """Validate controls normalize callback value canonicalizes filter method."""
         ui = _DummyControls()
 
         method = ui._normalize_callback_value("controller_input_filter_method", "ABG")
@@ -116,6 +137,7 @@ class TestDashboardMixinCharacterization(unittest.TestCase):
         self.assertEqual(str(method), "abg")
 
     def test_controls_normalize_callback_value_canonicalizes_robust_filter_alias(self):
+        """Validate controls normalize callback value canonicalizes robust filter alias."""
         ui = _DummyControls()
 
         method = ui._normalize_callback_value("controller_input_filter_method", "cma_safe")
@@ -123,6 +145,7 @@ class TestDashboardMixinCharacterization(unittest.TestCase):
         self.assertEqual(str(method), "robust_lpf")
 
     def test_plotting_normalized_plot_slots_stay_unique_and_valid(self):
+        """Validate plotting normalized plot slots stay unique and valid."""
         ui = _DummyPlotting(
             {
                 "slot_1": "force",
@@ -140,6 +163,7 @@ class TestDashboardMixinCharacterization(unittest.TestCase):
             self.assertIn(value, ui._plot_selection_items())
 
     def test_persistence_build_setup_recipe_payload_keeps_schema(self):
+        """Validate persistence build setup recipe payload keeps schema."""
         ui = _DummyPersistence()
 
         payload = ui._build_setup_recipe_payload(compact_autosave=False)
@@ -160,6 +184,7 @@ class TestDashboardMixinCharacterization(unittest.TestCase):
         self.assertAlmostEqual(float(sensor_models.get("controller_input_filter_gamma", 0.0)), 0.19)
 
     def test_persistence_build_compact_autosave_payload_keeps_schema_v2(self):
+        """Validate persistence build compact autosave payload keeps schema v2."""
         ui = _DummyPersistence()
 
         payload = ui._build_setup_recipe_payload(compact_autosave=True)

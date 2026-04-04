@@ -1,12 +1,17 @@
-"""Profile interaction of MPC sampling rate, horizon length, and speed scale.
+"""Entrypoint and automation workflow for run.architecture.profile_mpc_rate_horizon_speed.
 
-This harness measures how optimization runtime throughput behaves as we vary:
-- controller sampling frequency (Hz)
-- MPC horizon length (steps)
-- optimization speed scale
-
-Outputs include stage-level timing, throughput, and derived interaction summaries.
+Role in runtime architecture:
+    Provides scriptable entrypoints for UI runtime, optimization, validation, and architecture tooling.
+Key collaborators:
+    - `robot_grasp.config.paths.ASSETS_DIR`
+    - `robot_grasp.robotics.control.inference.actuator_limits.infer_lift_target_bounds`
+    - `robot_grasp.ui.runtime.physics.PhysicsThread`
+    - `robot_grasp.ui.runtime.shared.SharedState`
+Invariants and safety constraints:
+    - Keep behavior deterministic for fixed inputs and fixed scenario state.
+    - Keep interfaces explicit and avoid hidden compatibility shims.
 """
+
 
 from __future__ import annotations
 
@@ -24,6 +29,7 @@ import robot_grasp.ui.runtime.shared.defaults as ui_defaults
 
 
 def discover_xmls() -> list[str]:
+    """Execute discover xmls."""
     xmls: list[str] = []
     for xml_path in ASSETS_DIR.rglob("*.xml"):
         rel_path = xml_path.relative_to(ASSETS_DIR).as_posix()
@@ -136,6 +142,7 @@ def sample_combination(
     poll_s: float,
     headless_no_render: bool,
 ) -> dict:
+    """Execute sample combination."""
     with state.lock:
         state.mode = "run"
         state.headless_no_render = bool(headless_no_render)
@@ -239,6 +246,7 @@ def sample_combination(
 
 
 def build_interaction_summary(results: list[dict]) -> dict:
+    """Build interaction summary."""
     by_scale: dict[str, dict] = {}
     scales = sorted({float(r.get("speed_scale", 0.0) or 0.0) for r in results})
 
@@ -277,6 +285,7 @@ def build_interaction_summary(results: list[dict]) -> dict:
 
 
 def parse_args() -> argparse.Namespace:
+    """Parse args."""
     parser = argparse.ArgumentParser(
         description="Profile MPC sampling-rate and horizon interaction with speed-scale throughput."
     )
@@ -323,6 +332,7 @@ def parse_args() -> argparse.Namespace:
 
 
 def main() -> int:
+    """Run the module entrypoint."""
     args = parse_args()
 
     xml_candidates = discover_xmls()

@@ -1,8 +1,21 @@
+"""Runtime module for robot_grasp.ui.dashboard.mixins.camera.
+
+Role in runtime architecture:
+    Implements dashboard interaction, layout, persistence, and visualization adapters.
+Key collaborators:
+    - `robot_grasp.config.paths.ROOT_DIR`
+    - `robot_grasp.config.runtime_logging.log_event`
+Invariants and safety constraints:
+    - Preserve lock-safe SharedState access boundaries between UI and physics threads.
+    - Keep runtime state transitions explicit and deterministic across reset/start/stop operations.
+"""
+
 import dearpygui.dearpygui as dpg
 import numpy as np
 
 
 class UICameraMixin:
+    """Implement UICameraMixin behavior."""
     def _sync_camera_controls(self):
         if dpg.does_item_exist("ui_camera_mode"):
             dpg.set_value("ui_camera_mode", self.state.camera_mode)

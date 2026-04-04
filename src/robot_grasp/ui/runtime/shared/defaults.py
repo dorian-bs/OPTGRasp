@@ -1,14 +1,15 @@
-"""Centralized UI/runtime default values and bounds.
+"""Runtime module for robot_grasp.ui.runtime.shared.defaults.
 
-Preferred usage:
-1. Consume grouped dictionaries (RUNTIME_DEFAULTS, CONTROL_RUNTIME_DEFAULTS,
-   PLOT_DEFAULTS, OPTIMIZATION_DEFAULTS) from this module.
-2. Use helper accessors for controller-specific defaults.
-
-Compatibility:
-Legacy constants are preserved for existing import sites. Values sourced from
-control/sensing domains remain explicit pass-through bindings.
+Role in runtime architecture:
+    Defines cross-thread runtime state contracts shared between UI and physics threads.
+Key collaborators:
+    - `robot_grasp.robotics.control.defaults`
+    - `robot_grasp.robotics.sensing.defaults`
+Invariants and safety constraints:
+    - Preserve lock-safe SharedState access boundaries between UI and physics threads.
+    - Keep runtime state transitions explicit and deterministic across reset/start/stop operations.
 """
+
 
 import robot_grasp.robotics.control.defaults as control_defaults
 import robot_grasp.robotics.sensing.defaults as sensor_defaults
@@ -108,6 +109,7 @@ OBJECT_MATERIAL_PRESET_PARAMS = {
 
 
 def canonical_object_material_preset(preset_name):
+    """Execute canonical object material preset."""
     raw = str(preset_name or "").strip().lower()
     if raw in {"", "default", "base", "balanced"}:
         return DEFAULT_OBJECT_MATERIAL_PRESET
@@ -123,6 +125,7 @@ def canonical_object_material_preset(preset_name):
 
 
 def object_material_preset_params(preset_name):
+    """Execute object material preset params."""
     canonical = canonical_object_material_preset(preset_name)
     return dict(OBJECT_MATERIAL_PRESET_PARAMS.get(canonical, OBJECT_MATERIAL_PRESET_PARAMS[DEFAULT_OBJECT_MATERIAL_PRESET]))
 
@@ -167,6 +170,7 @@ def object_material_params_from_continuous(young, damping, poisson):
 
 
 def object_material_continuous_from_preset(preset_name):
+    """Execute object material continuous from preset."""
     canonical = canonical_object_material_preset(preset_name)
     # Anchor presets to continuous search-space defaults.
     if canonical == OBJECT_MATERIAL_PRESET_GRIPPY_SOFT:

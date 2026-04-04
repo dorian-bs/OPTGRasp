@@ -1,3 +1,17 @@
+"""Runtime module for robot_grasp.ui.dashboard.mixins.controls.
+
+Role in runtime architecture:
+    Implements dashboard interaction, layout, persistence, and visualization adapters.
+Key collaborators:
+    - `robot_grasp.config.scenarios.scenario_id_to_label`
+    - `robot_grasp.config.scenarios.scenario_label_to_id`
+    - `robot_grasp.config.paths.ASSETS_DIR`
+    - `robot_grasp.config.paths.DATA_DIR`
+Invariants and safety constraints:
+    - Preserve lock-safe SharedState access boundaries between UI and physics threads.
+    - Keep runtime state transitions explicit and deterministic across reset/start/stop operations.
+"""
+
 import logging
 from pathlib import Path
 
@@ -33,6 +47,7 @@ from robot_grasp.ui.dashboard.helpers.normalization import (
 
 
 class UIControlsMixin:
+    """Implement UIControlsMixin behavior."""
     _TIP_MATERIAL_PROFILE_CUSTOM = "custom"
     _SENSOR_MODALITY_TOKEN_MAP = (
         ("tactile", ("tactile", "touch", "taxel")),

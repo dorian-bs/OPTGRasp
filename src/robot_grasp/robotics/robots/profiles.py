@@ -1,4 +1,14 @@
-"""Robot profile detection and sensor/binding inference utilities."""
+"""Runtime module for robot_grasp.robotics.robots.profiles.
+
+Role in runtime architecture:
+    Maps robot XML morphology to runtime profile defaults and control plugin routing.
+Key collaborators:
+    - `robot_grasp.config.xml.parser.parse_xml_root`
+Invariants and safety constraints:
+    - Keep behavior deterministic for fixed inputs and fixed scenario state.
+    - Keep interfaces explicit and avoid hidden compatibility shims.
+"""
+
 
 from __future__ import annotations
 

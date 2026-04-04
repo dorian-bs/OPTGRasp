@@ -1,4 +1,17 @@
-"""Scenario runtime adapters for playback, binding inference, and sign handling."""
+"""Runtime module for robot_grasp.config.scenarios.runtime.
+
+Role in runtime architecture:
+    Defines canonical configuration contracts consumed by runtime, control, sensing, and optimization paths.
+Key collaborators:
+    - `robot_grasp.robotics.robots.profiles.infer_binding_spec`
+    - `robot_grasp.config.xml.parser.parse_xml_root`
+    - `robot_grasp.config.xml.parser.read_custom_numerics`
+    - `robot_grasp.config.scenarios.catalog.get_scenario`
+Invariants and safety constraints:
+    - Keep behavior deterministic for fixed inputs and fixed scenario state.
+    - Keep interfaces explicit and avoid hidden compatibility shims.
+"""
+
 
 from __future__ import annotations
 

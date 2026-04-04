@@ -1,3 +1,17 @@
+"""Regression and contract coverage for tests.test_physics_thread_gripper_mapping.
+
+Role in runtime architecture:
+    Verifies deterministic behavior and regression contracts for runtime-critical modules.
+Key collaborators:
+    - `robot_grasp.robotics.control.force_intent.ForceIntentPolicy`
+    - `robot_grasp.robotics.control.force_intent.ForceIntentPolicyConfig`
+    - `robot_grasp.robotics.control.inference.topology.MultiActuatorTopology`
+    - `robot_grasp.robotics.sensing.utils.torque_scalar`
+Invariants and safety constraints:
+    - Tests should encode deterministic and realism-critical contracts as explicit assertions.
+    - Avoid brittle checks that depend on nondeterministic ordering or timing side effects.
+"""
+
 import unittest
 from types import SimpleNamespace
 from unittest import mock
@@ -12,6 +26,7 @@ from robot_grasp.ui.runtime.shared import SharedState
 
 
 class TestPhysicsThreadGripperMapping(unittest.TestCase):
+    """Implement TestPhysicsThreadGripperMapping behavior."""
     def _build_thread(self, out_limit=1.0):
         state = SharedState()
         state.out_limit = float(out_limit)
@@ -20,6 +35,7 @@ class TestPhysicsThreadGripperMapping(unittest.TestCase):
         return worker
 
     def test_unlimited_actuator_passthroughs_force_command(self):
+        """Validate unlimited actuator passthroughs force command."""
         worker = self._build_thread(out_limit=1.0)
         worker.env = SimpleNamespace(
             model=SimpleNamespace(
@@ -32,6 +48,7 @@ class TestPhysicsThreadGripperMapping(unittest.TestCase):
         self.assertAlmostEqual(mapped, 1.75)
 
     def test_limited_actuator_maps_from_normalized_command(self):
+        """Validate limited actuator maps from normalized command."""
         worker = self._build_thread(out_limit=1.0)
         worker.env = SimpleNamespace(
             model=SimpleNamespace(
@@ -44,6 +61,7 @@ class TestPhysicsThreadGripperMapping(unittest.TestCase):
         self.assertAlmostEqual(mapped, 1.0)
 
     def test_open_loop_force_mode_bypasses_controller_updates(self):
+        """Validate open loop force mode bypasses controller updates."""
         worker = self._build_thread(out_limit=1.0)
 
         class _NoCallController:
@@ -67,6 +85,7 @@ class TestPhysicsThreadGripperMapping(unittest.TestCase):
         self.assertAlmostEqual(grip_cmd, 1.6)
 
     def test_open_loop_force_mode_uses_ideal_force_feedback_for_target_gating(self):
+        """Validate open loop force mode uses ideal force feedback for target gating."""
         worker = self._build_thread(out_limit=1.0)
 
         worker.ctrl = SimpleNamespace(
@@ -106,6 +125,7 @@ class TestPhysicsThreadGripperMapping(unittest.TestCase):
         self.assertFalse(worker._direct_open_loop_target_met)
 
     def test_compute_force_observation_prefers_modeled_ideal_force_map(self):
+        """Validate compute force observation prefers modeled ideal force map."""
         worker = self._build_thread(out_limit=1.0)
         worker.env = SimpleNamespace(sensor_processors={})
         worker.sensor_force_signs = {"tactile_left_tip": 1.0}
@@ -125,6 +145,7 @@ class TestPhysicsThreadGripperMapping(unittest.TestCase):
         self.assertAlmostEqual(float(tactile_ideal_force_map["tactile_left_tip"]), 1.75, places=6)
 
     def test_controller_input_filter_can_be_disabled(self):
+        """Validate controller input filter can be disabled."""
         worker = self._build_thread(out_limit=1.0)
         worker._smart_force_filter_enabled = True
         worker._smart_force_filter_method = "lpf"
@@ -140,6 +161,7 @@ class TestPhysicsThreadGripperMapping(unittest.TestCase):
         self.assertAlmostEqual(float(worker._smart_force_filtered), 2.5, places=6)
 
     def test_abg_filter_bounds_extreme_parameter_spikes(self):
+        """Validate abg filter bounds extreme parameter spikes."""
         worker = self._build_thread(out_limit=1.0)
         worker._smart_force_filter_enabled = True
         worker._smart_force_filter_method = "abg"
@@ -166,6 +188,7 @@ class TestPhysicsThreadGripperMapping(unittest.TestCase):
         self.assertLessEqual(outputs[-1], 2.0)
 
     def test_robust_lpf_filter_suppresses_single_outlier(self):
+        """Validate robust lpf filter suppresses single outlier."""
         worker = self._build_thread(out_limit=1.0)
         worker._smart_force_filter_enabled = True
         worker._smart_force_filter_method = "robust_lpf"
@@ -190,6 +213,7 @@ class TestPhysicsThreadGripperMapping(unittest.TestCase):
         self.assertLess(outputs[-1], 2.0)
 
     def test_open_loop_policy_converges_without_steady_state_offset(self):
+        """Validate open loop policy converges without steady state offset."""
         policy = ForceIntentPolicy(ForceIntentPolicyConfig())
         target = 2.0
         output = 0.0
@@ -210,6 +234,7 @@ class TestPhysicsThreadGripperMapping(unittest.TestCase):
         self.assertGreaterEqual(float(output), 1.99)
 
     def test_closed_loop_force_mode_auto_scales_output_limit_for_unlimited_actuator(self):
+        """Validate closed loop force mode auto scales output limit for unlimited actuator."""
         worker = self._build_thread(out_limit=0.55)
         worker.env = SimpleNamespace(
             model=SimpleNamespace(
@@ -254,6 +279,7 @@ class TestPhysicsThreadGripperMapping(unittest.TestCase):
         self.assertAlmostEqual(grip_cmd, worker.ctrl.seen_limit)
 
     def test_closed_loop_force_mode_keeps_user_limit_for_limited_actuator(self):
+        """Validate closed loop force mode keeps user limit for limited actuator."""
         worker = self._build_thread(out_limit=0.55)
         worker.env = SimpleNamespace(
             model=SimpleNamespace(
@@ -298,6 +324,7 @@ class TestPhysicsThreadGripperMapping(unittest.TestCase):
         self.assertAlmostEqual(grip_cmd, 0.55)
 
     def test_closed_loop_pid_uses_controller_sampling_rate_for_dt(self):
+        """Validate closed loop pid uses controller sampling rate for dt."""
         worker = self._build_thread(out_limit=0.8)
         worker.env = SimpleNamespace(
             model=SimpleNamespace(
@@ -342,6 +369,7 @@ class TestPhysicsThreadGripperMapping(unittest.TestCase):
         self.assertAlmostEqual(worker.ctrl.seen_dt, 1.0 / 125.0, places=9)
 
     def test_step_env_action_prefers_step_physics_fast_path(self):
+        """Validate step env action prefers step physics fast path."""
         worker = self._build_thread(out_limit=0.8)
         calls = []
 
@@ -363,6 +391,7 @@ class TestPhysicsThreadGripperMapping(unittest.TestCase):
         self.assertAlmostEqual(worker.sys_time, 1.014, places=9)
 
     def test_multi_topology_weights_are_applied_per_finger(self):
+        """Validate multi topology weights are applied per finger."""
         worker = self._build_thread(out_limit=1.0)
         worker.env = SimpleNamespace(model=SimpleNamespace())
         worker.gripper_topology = MultiActuatorTopology(
@@ -400,6 +429,7 @@ class TestPhysicsThreadGripperMapping(unittest.TestCase):
         self.assertAlmostEqual(offsets[8], -0.6)
 
     def test_torque_scalar_uses_signed_dominant_component_for_3d_torque(self):
+        """Validate torque scalar uses signed dominant component for 3d torque."""
         obs = {
             "torque_front_j1": np.array([0.7, 0.0, 0.0], dtype=np.float64),
             "torque_back_j1": np.array([0.0, 0.0, -0.8], dtype=np.float64),
@@ -408,11 +438,13 @@ class TestPhysicsThreadGripperMapping(unittest.TestCase):
         self.assertAlmostEqual(torque_scalar(obs, "torque_back_j1"), -0.8)
 
     def test_aggregate_tactile_force_multi_finger_uses_mean(self):
+        """Validate aggregate tactile force multi finger uses mean."""
         values = [1.0, 1.0, 0.2, 0.2]
         agg = PhysicsThread._aggregate_tactile_force(values)
         self.assertAlmostEqual(agg, float(np.mean(values)), places=9)
 
     def test_group_force_balance_scales_boost_weaker_groups(self):
+        """Validate group force balance scales boost weaker groups."""
         worker = self._build_thread(out_limit=1.0)
         worker._latest_tactile_force_map = {
             "tactile_left_tip": 1.0,

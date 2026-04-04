@@ -1,4 +1,17 @@
-"""Environment bootstrap lifecycle mixin for the UI physics runtime."""
+"""Runtime module for robot_grasp.ui.runtime.physics.mixins.bootstrap.
+
+Role in runtime architecture:
+    Coordinates physics-thread lifecycle, sensing, control cadence, and telemetry publishing.
+Key collaborators:
+    - `robot_grasp.config.paths.ASSETS_DIR`
+    - `robot_grasp.config.runtime_logging.log_event`
+    - `robot_grasp.robotics.robots.control_plugins.plugin_detection_report`
+    - `robot_grasp.robotics.robots.control_plugins.resolve_robot_control_plugin`
+Invariants and safety constraints:
+    - Preserve lock-safe SharedState access boundaries between UI and physics threads.
+    - Keep runtime state transitions explicit and deterministic across reset/start/stop operations.
+"""
+
 
 import logging
 
@@ -16,6 +29,7 @@ logger = logging.getLogger(__name__)
 
 
 class PhysicsThreadBootstrapMixin:
+    """Implement PhysicsThreadBootstrapMixin behavior."""
     def init_env(self):
         """Build or rebuild the active environment from current UI state.
 

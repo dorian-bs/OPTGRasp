@@ -1,8 +1,17 @@
-"""Interactive runtime application composition.
+"""Runtime module for robot_grasp.ui.runtime.app.
 
-This module owns assembly of state, physics worker, and dashboard UI for
-interactive execution.
+Role in runtime architecture:
+    Provides supporting runtime utilities for the OPT simulator codebase.
+Key collaborators:
+    - `robot_grasp.robotics.control.inference.actuator_limits.infer_lift_target_bounds`
+    - `robot_grasp.ui.dashboard.UIManager`
+    - `robot_grasp.ui.runtime.physics.PhysicsThread`
+    - `robot_grasp.ui.runtime.shared.SharedState`
+Invariants and safety constraints:
+    - Keep behavior deterministic for fixed inputs and fixed scenario state.
+    - Keep interfaces explicit and avoid hidden compatibility shims.
 """
+
 
 from robot_grasp.robotics.control.inference.actuator_limits import infer_lift_target_bounds
 from robot_grasp.ui.dashboard import UIManager

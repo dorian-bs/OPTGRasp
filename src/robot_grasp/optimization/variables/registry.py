@@ -1,8 +1,14 @@
-"""Single-source optimization variable registry.
+"""Runtime module for robot_grasp.optimization.variables.registry.
 
-Add or remove controller optimization variables here to update UI gene selectors,
-candidate clipping, mutation, and evolution-vector handling together.
+Role in runtime architecture:
+    Orchestrates optimization variables, scoring, and batch evaluation workflows.
+Key collaborators:
+    - `robot_grasp.ui.runtime.shared.defaults`
+Invariants and safety constraints:
+    - Keep behavior deterministic for fixed inputs and fixed scenario state.
+    - Keep interfaces explicit and avoid hidden compatibility shims.
 """
+
 
 from dataclasses import dataclass
 
@@ -15,6 +21,7 @@ def _ui_defaults():
 
 @dataclass(frozen=True)
 class ControllerGeneSpec:
+    """Implement ControllerGeneSpec behavior."""
     key: str
     label: str
     value_type: str
@@ -93,10 +100,12 @@ def _controller_gene_specs():
 
 
 def controller_gene_items():
+    """Execute controller gene items."""
     return [(key, CONTROLLER_GENE_LABELS[key]) for key in CONTROLLER_GENE_ORDER]
 
 
 def controller_gene_search_bounds():
+    """Execute controller gene search bounds."""
     ui_defaults = _ui_defaults()
     out = {}
     out["pid_kp"] = (
@@ -151,6 +160,7 @@ def controller_gene_search_bounds():
 
 
 def controller_default_fixed_values():
+    """Execute controller default fixed values."""
     ui_defaults = _ui_defaults()
     defaults = {}
     defaults["controller_type"] = str(ui_defaults.DEFAULT_CONTROLLER_TYPE)
@@ -175,6 +185,7 @@ def controller_default_fixed_values():
 
 
 def normalize_controller_fixed_defaults(raw_data):
+    """Execute normalize controller fixed defaults."""
     ui_defaults = _ui_defaults()
     defaults = controller_default_fixed_values()
     if not isinstance(raw_data, dict):

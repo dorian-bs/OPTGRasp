@@ -1,3 +1,17 @@
+"""Regression and contract coverage for tests.test_robot_control_plugins.
+
+Role in runtime architecture:
+    Verifies deterministic behavior and regression contracts for runtime-critical modules.
+Key collaborators:
+    - `robot_grasp.robotics.robots.control_plugins.plugin_detection_report`
+    - `robot_grasp.robotics.robots.control_plugins.resolve_robot_control_plugin`
+    - `robot_grasp.robotics.robots.profiles.RobotProfile`
+    - `robot_grasp.robotics.control.inference.topology.BilateralTopology`
+Invariants and safety constraints:
+    - Tests should encode deterministic and realism-critical contracts as explicit assertions.
+    - Avoid brittle checks that depend on nondeterministic ordering or timing side effects.
+"""
+
 import unittest
 from types import SimpleNamespace
 from unittest import mock
@@ -11,15 +25,19 @@ from robot_grasp.robotics.control.inference.topology import BilateralTopology, M
 
 
 class TestRobotControlPlugins(unittest.TestCase):
+    """Implement TestRobotControlPlugins behavior."""
     def test_resolve_pincer_plugin_from_xml_path(self):
+        """Validate resolve pincer plugin from xml path."""
         plugin = resolve_robot_control_plugin("pincer/pincer_four_finger_cube.xml")
         self.assertEqual(plugin.plugin_id, "pincer_family")
 
     def test_resolve_generic_plugin_for_unknown_xml(self):
+        """Validate resolve generic plugin for unknown xml."""
         plugin = resolve_robot_control_plugin("unknown_robot/scene.xml")
         self.assertEqual(plugin.plugin_id, "generic")
 
     def test_profile_match_has_priority_over_xml_tokens(self):
+        """Validate profile match has priority over xml tokens."""
         resolve_robot_control_plugin.cache_clear()
         with mock.patch(
             "robot_grasp.robotics.robots.control_plugins.resolve_robot_profile",
@@ -30,12 +48,14 @@ class TestRobotControlPlugins(unittest.TestCase):
         resolve_robot_control_plugin.cache_clear()
 
     def test_plugin_detection_report_contains_expected_keys(self):
+        """Validate plugin detection report contains expected keys."""
         report = plugin_detection_report("pincer/pincer_hanging.xml")
         self.assertIn("plugin_id", report)
         self.assertIn("plugin_is_generic", report)
         self.assertIn("plugin_profile_match", report)
 
     def test_topology_uses_custom_gripper_tokens(self):
+        """Validate topology uses custom gripper tokens."""
         model = SimpleNamespace(nu=3)
         names = {
             0: "lift",

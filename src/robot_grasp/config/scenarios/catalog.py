@@ -1,4 +1,16 @@
-"""Scenario catalog, lookup helpers, and XML-driven runtime defaults."""
+"""Runtime module for robot_grasp.config.scenarios.catalog.
+
+Role in runtime architecture:
+    Defines canonical configuration contracts consumed by runtime, control, sensing, and optimization paths.
+Key collaborators:
+    - `robot_grasp.robotics.robots.profiles.default_camera_for_xml`
+    - `robot_grasp.robotics.robots.profiles.default_scenario_for_xml`
+    - `robot_grasp.config.scenarios.models.ScenarioDefinition`
+Invariants and safety constraints:
+    - Keep behavior deterministic for fixed inputs and fixed scenario state.
+    - Keep interfaces explicit and avoid hidden compatibility shims.
+"""
+
 
 from __future__ import annotations
 

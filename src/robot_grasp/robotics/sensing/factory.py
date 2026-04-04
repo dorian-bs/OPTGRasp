@@ -1,4 +1,17 @@
-"""Factory helpers for building phase-1 sensor processors."""
+"""Runtime module for robot_grasp.robotics.sensing.factory.
+
+Role in runtime architecture:
+    Implements tactile sensing models, presets, and helpers used for sim-to-real realism.
+Key collaborators:
+    - `robot_grasp.robotics.sensing.defaults`
+    - `robot_grasp.robotics.sensing.models.AnalyticalPneumaticSensor`
+    - `robot_grasp.robotics.sensing.models.IdealSensor`
+    - `robot_grasp.robotics.sensing.models.PassiveMechanicalSensor`
+Invariants and safety constraints:
+    - Keep sensing behavior grounded in calibration-driven model assumptions.
+    - Preserve explicit saturation and fallback behavior for modeled and idealized paths.
+"""
+
 
 from __future__ import annotations
 
@@ -25,19 +38,23 @@ class SensorModelResolutionError(RuntimeError):
 
 
 def infer_sensor_family(model_name: str) -> str:
+    """Execute infer sensor family."""
     return sensor_defaults.infer_sensor_family(model_name)
 
 
 def infer_is_ac_model(model_name: str) -> bool:
+    """Execute infer is ac model."""
     return sensor_defaults.canonical_sensor_model_name(model_name) in _SURROGATE_SENSOR_FAMILIES
 
 
 def infer_is_electrical_model(model_name: str) -> bool:
+    """Execute infer is electrical model."""
     _ = model_name
     return False
 
 
 def infer_is_passive_model(model_name: str) -> bool:
+    """Execute infer is passive model."""
     return sensor_defaults.canonical_sensor_model_name(model_name) in _PASSIVE_SENSOR_FAMILIES
 
 
@@ -80,6 +97,7 @@ def _resolve_surrogate_artifact_path(artifact_path: Any, data_dir) -> Path:
 
 
 def infer_default_sensor_context(model_name: str) -> dict[str, Any]:
+    """Execute infer default sensor context."""
     canonical = sensor_defaults.canonical_sensor_model_name(model_name)
     benchmark_mode = sensor_defaults.BENCHMARK_MODE_IDEAL
     if canonical in _PASSIVE_SENSOR_FAMILIES:

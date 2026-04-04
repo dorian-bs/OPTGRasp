@@ -1,10 +1,23 @@
+"""Regression and contract coverage for tests.test_dashboard_debug_panel.
+
+Role in runtime architecture:
+    Verifies deterministic behavior and regression contracts for runtime-critical modules.
+Key collaborators:
+    - `robot_grasp.ui.dashboard.mixins.plotting.UIPlottingMixin`
+Invariants and safety constraints:
+    - Tests should encode deterministic and realism-critical contracts as explicit assertions.
+    - Avoid brittle checks that depend on nondeterministic ordering or timing side effects.
+"""
+
 import unittest
 
 from robot_grasp.ui.dashboard.mixins.plotting import UIPlottingMixin
 
 
 class TestDashboardDebugPanel(unittest.TestCase):
+    """Implement TestDashboardDebugPanel behavior."""
     def test_group_rows_include_runtime_quality_metrics(self):
+        """Validate group rows include runtime quality metrics."""
         grouped = UIPlottingMixin._build_debug_panel_group_rows(
             {
                 "mode": "run",
@@ -36,6 +49,7 @@ class TestDashboardDebugPanel(unittest.TestCase):
         self.assertIn("controller_period_quality_pct: 99.3", grouped["runtime"])
 
     def test_group_rows_separate_force_and_control_metrics(self):
+        """Validate group rows separate force and control metrics."""
         grouped = UIPlottingMixin._build_debug_panel_group_rows(
             {
                 "mode": "run",
@@ -52,6 +66,7 @@ class TestDashboardDebugPanel(unittest.TestCase):
         self.assertFalse(any(str(row).startswith("target_force_n:") for row in grouped["control"]))
 
     def test_group_rows_pid_control_is_compact(self):
+        """Validate group rows pid control is compact."""
         grouped = UIPlottingMixin._build_debug_panel_group_rows(
             {
                 "mode": "run",
@@ -66,6 +81,7 @@ class TestDashboardDebugPanel(unittest.TestCase):
         self.assertFalse(any(str(row).startswith("mpc_horizon_state") for row in control_rows))
 
     def test_group_rows_emit_one_offset_per_row(self):
+        """Validate group rows emit one offset per row."""
         grouped = UIPlottingMixin._build_debug_panel_group_rows(
             {
                 "joint_offsets": {

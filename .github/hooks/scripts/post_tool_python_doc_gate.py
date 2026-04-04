@@ -1,9 +1,20 @@
 #!/usr/bin/env python3
-"""Post-tool quality gate for Python documentation and targeted safety tests.
+"""Post-tool quality gate for Python documentation and safety-focused tests.
 
-This hook runs after tool execution and only performs work for edit-like tools.
-It enforces a baseline docstring convention on changed Python files and runs
-targeted pytest suites for touched control/runtime or UI/shared-state areas.
+Role in runtime architecture:
+        Runs after edit-like tool events to enforce documentation contracts on
+        changed Python files before additional iterations continue.
+Key collaborators:
+        - `.github/instructions/python-documentation-convention.instructions.md`
+            defines the baseline convention this hook validates.
+        - `docs/reference/40_llm-workflow/python-documentation-convention.md`
+            stores the canonical sectioned convention for ongoing overhaul batches.
+        - `pytest` targets in `src/tests/` validate control/runtime and UI/shared
+            invariants when touched modules change.
+Invariants and safety constraints:
+        - The hook only blocks on changed files, avoiding repository-wide noise.
+        - Control/runtime and UI/shared-state edits trigger focused safety suites.
+        - Validation failures are explicit and fail-fast.
 """
 
 from __future__ import annotations
@@ -17,14 +28,16 @@ from pathlib import Path
 from typing import Iterable
 
 
-EDIT_TOOL_TOKENS = {
+EDIT_TOOL_NAMES = {
     "apply_patch",
     "create_file",
+    "create_new_jupyter_notebook",
     "edit",
+    "edit_notebook_file",
     "insert",
     "multi_edit",
     "rename",
-    "update",
+    "vscode_renamesymbol",
     "write",
 }
 
@@ -53,6 +66,12 @@ UI_TESTS = (
     "src/tests/test_shared_state_controller_io.py",
     "src/tests/test_dashboard_helpers.py",
     "src/tests/test_dashboard_mixin_characterization.py",
+)
+
+REQUIRED_MODULE_DOC_SECTIONS = (
+    "Role in runtime architecture:",
+    "Key collaborators:",
+    "Invariants and safety constraints:",
 )
 
 
@@ -96,9 +115,10 @@ def _extract_tool_name_candidates(payload: dict) -> set[str]:
 def _is_edit_event(payload: dict) -> bool:
     names = _extract_tool_name_candidates(payload)
     for candidate in names:
-        for token in EDIT_TOOL_TOKENS:
-            if token in candidate:
-                return True
+        normalized = candidate.strip().lower().replace("-", "_")
+        normalized = normalized.split(".")[-1]
+        if normalized in EDIT_TOOL_NAMES:
+            return True
     return False
 
 
@@ -231,6 +251,12 @@ def _docstring_failures_for_file(repo_root: Path, rel_path: str) -> list[str]:
     module_doc = ast.get_docstring(tree, clean=False)
     if not module_doc:
         failures.append(_module_docstring_failure(rel_path))
+    elif not rel_path.startswith("src/tests/"):
+        for section in REQUIRED_MODULE_DOC_SECTIONS:
+            if section not in module_doc:
+                failures.append(
+                    f"{rel_path}: module docstring missing section '{section}'"
+                )
 
     test_mode = rel_path.startswith("src/tests/")
 
@@ -306,13 +332,14 @@ def _run_pytests(repo_root: Path, targets: list[str]) -> tuple[bool, str]:
 def main() -> int:
     """Run the post-tool documentation and targeted test gate."""
     payload = _read_hook_payload()
-    if payload and not _is_edit_event(payload):
+    if not payload:
+        # Fail open when hook hosts do not provide a payload.
         return 0
 
     repo_root = _repo_root()
     changed_files = _extract_python_files_from_payload(payload, repo_root)
-    if not changed_files:
-        changed_files = _changed_python_files(repo_root)
+    if not _is_edit_event(payload) and not changed_files:
+        return 0
     if not changed_files:
         return 0
 

@@ -1,4 +1,17 @@
-"""Actuation and topology-control mixin for the UI physics runtime."""
+"""Runtime module for robot_grasp.ui.runtime.physics.mixins.actuation.
+
+Role in runtime architecture:
+    Coordinates physics-thread lifecycle, sensing, control cadence, and telemetry publishing.
+Key collaborators:
+    - `robot_grasp.robotics.control.inference.topology.BilateralTopology`
+    - `robot_grasp.robotics.control.inference.topology.MultiActuatorTopology`
+    - `robot_grasp.robotics.control.inference.topology.SingleActuatorTopology`
+    - `robot_grasp.ui.runtime.shared.defaults`
+Invariants and safety constraints:
+    - Preserve lock-safe SharedState access boundaries between UI and physics threads.
+    - Keep runtime state transitions explicit and deterministic across reset/start/stop operations.
+"""
+
 
 import numpy as np
 import mujoco
@@ -12,6 +25,7 @@ import robot_grasp.ui.runtime.shared.defaults as ui_defaults
 
 
 def normalize_pair(a, b):
+    """Execute normalize pair."""
     s = abs(a) + abs(b)
     if s <= 1e-9:
         return 0.5, 0.5
@@ -19,6 +33,7 @@ def normalize_pair(a, b):
 
 
 def distribute_side_command(cmd, actuator_indices, actuator_dirs, prox_w=None, dist_w=None):
+    """Execute distribute side command."""
     offsets = {}
     if not actuator_indices:
         return offsets
@@ -45,6 +60,7 @@ def distribute_side_command(cmd, actuator_indices, actuator_dirs, prox_w=None, d
 
 
 class PhysicsThreadActuationMixin:
+    """Implement PhysicsThreadActuationMixin behavior."""
     def _plugin_gripper_tokens(self):
         plugin = getattr(self, "control_plugin", None)
         tokens = tuple(getattr(plugin, "gripper_actuator_tokens", tuple()) or tuple())

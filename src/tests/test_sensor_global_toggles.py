@@ -1,3 +1,14 @@
+"""Regression and contract coverage for tests.test_sensor_global_toggles.
+
+Role in runtime architecture:
+    Verifies deterministic behavior and regression contracts for runtime-critical modules.
+Key collaborators:
+    - `robot_grasp.ui.runtime.physics.sensor_config.build_active_sensor_config`
+Invariants and safety constraints:
+    - Tests should encode deterministic and realism-critical contracts as explicit assertions.
+    - Avoid brittle checks that depend on nondeterministic ordering or timing side effects.
+"""
+
 import threading
 import tempfile
 import unittest
@@ -8,6 +19,7 @@ from robot_grasp.ui.runtime.physics.sensor_config import build_active_sensor_con
 
 
 class TestSensorConfigBehavior(unittest.TestCase):
+    """Implement TestSensorConfigBehavior behavior."""
     def _state(self):
         return SimpleNamespace(
             lock=threading.Lock(),
@@ -16,6 +28,7 @@ class TestSensorConfigBehavior(unittest.TestCase):
         )
 
     def test_n1_keeps_selected_modeled_family(self):
+        """Validate n1 keeps selected modeled family."""
         state = self._state()
         test_config = {
             "tactile_left_tip": {
@@ -43,6 +56,7 @@ class TestSensorConfigBehavior(unittest.TestCase):
         self.assertEqual(str(cfg.get("processor")), "analytical")
 
     def test_p1_keeps_selected_modeled_family(self):
+        """Validate p1 keeps selected modeled family."""
         state = self._state()
         test_config = {
             "tactile_left_tip": {
@@ -69,6 +83,7 @@ class TestSensorConfigBehavior(unittest.TestCase):
         self.assertEqual(str(cfg.get("processor")), "passive")
 
     def test_non_modular_xml_keeps_selected_modeled_family(self):
+        """Validate non modular xml keeps selected modeled family."""
         xml_non_modular = """\
 <mujoco model="plain_tip">
   <worldbody/>
@@ -103,6 +118,7 @@ class TestSensorConfigBehavior(unittest.TestCase):
         self.assertEqual(str(cfg.get("processor")), "analytical")
 
     def test_modular_xml_keeps_selected_modeled_family(self):
+        """Validate modular xml keeps selected modeled family."""
         xml_modular = """\
 <mujoco model="modular_tip">
   <custom>

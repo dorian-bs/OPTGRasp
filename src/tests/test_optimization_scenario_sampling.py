@@ -1,3 +1,14 @@
+"""Regression and contract coverage for tests.test_optimization_scenario_sampling.
+
+Role in runtime architecture:
+    Verifies deterministic behavior and regression contracts for runtime-critical modules.
+Key collaborators:
+    - `robot_grasp.ui.dashboard.mixins.optimization.UIOptimizationMixin`
+Invariants and safety constraints:
+    - Tests should encode deterministic and realism-critical contracts as explicit assertions.
+    - Avoid brittle checks that depend on nondeterministic ordering or timing side effects.
+"""
+
 import unittest
 import threading
 from unittest import mock
@@ -6,7 +17,9 @@ from robot_grasp.ui.dashboard.mixins.optimization import UIOptimizationMixin
 
 
 class TestOptimizationScenarioSampling(unittest.TestCase):
+    """Implement TestOptimizationScenarioSampling behavior."""
     def test_evaluation_scenario_sequence_uses_selected_pool_in_order(self):
+        """Validate evaluation scenario sequence uses selected pool in order."""
         candidate = {"scenario_id": "lift_cycle"}
         pool = ["manual_hold", "grip_pulses", "manual_hold", "squeeze_hold"]
 
@@ -15,6 +28,7 @@ class TestOptimizationScenarioSampling(unittest.TestCase):
         self.assertEqual(sequence, ["manual_hold", "grip_pulses", "squeeze_hold"])
 
     def test_evaluation_scenario_sequence_falls_back_to_candidate_when_pool_empty(self):
+        """Validate evaluation scenario sequence falls back to candidate when pool empty."""
         candidate = {"scenario_id": "grip_pulses"}
 
         sequence = UIOptimizationMixin._evaluation_scenario_sequence(candidate, [])
@@ -22,6 +36,7 @@ class TestOptimizationScenarioSampling(unittest.TestCase):
         self.assertEqual(sequence, ["grip_pulses"])
 
     def test_evaluate_candidate_consumes_each_selected_scenario_once(self):
+        """Validate evaluate candidate consumes each selected scenario once."""
         ui = _EvalDummyOptimization()
         candidate = {"scenario_id": "manual_hold"}
         scenario_pool = ["manual_hold", "grip_pulses", "squeeze_hold"]

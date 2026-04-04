@@ -1,8 +1,21 @@
-"""Centralized runtime logging configuration for OPT entrypoints.
+"""Centralized structured logging bootstrap for OPT runtime entrypoints.
 
-This module provides a single logging bootstrap used by interactive UI,
-headless optimization, and model-validation scripts. It supports either
-human-readable or JSON logs without introducing external dependencies.
+Role in runtime architecture:
+        Normalizes logging setup for interactive runtime, headless optimization,
+        and model-validation entrypoints so telemetry is deterministic and easy to
+        correlate across runs.
+Key collaborators:
+        - `run.testing_ui.run_ui.main` calls
+            `configure_runtime_logging(component="interactive_ui")`.
+        - `run.optimization.run_headless_optimization.main` and
+            `run.model_validation.train_a2_surrogate.main` call
+            `configure_runtime_logging` and emit events through `log_event`.
+        - `robot_grasp.ui.runtime.physics.mixins.bootstrap.PhysicsThreadBootstrapMixin.init_env`
+            emits runtime lifecycle diagnostics through `log_event`.
+Invariants and safety constraints:
+        - Logging configuration is deterministic for fixed environment variables.
+        - Event payload fields remain JSON-serializable and bounded.
+        - Reserved `logging.LogRecord` keys are never overwritten by user payload.
 """
 
 from __future__ import annotations
@@ -56,6 +69,8 @@ _RESERVED_LOG_KEYS = {
 
 
 def _parse_level(level_name: str | None) -> int:
+    """Map an environment log-level token to a logging level integer."""
+
     candidate = str(level_name or _DEFAULT_LEVEL).strip().upper()
     parsed = logging.getLevelName(candidate)
     if isinstance(parsed, int):
@@ -64,6 +79,8 @@ def _parse_level(level_name: str | None) -> int:
 
 
 def _json_safe(value: Any) -> Any:
+    """Recursively coerce event values into JSON-serializable primitives."""
+
     if value is None:
         return None
     if isinstance(value, (str, int, float, bool)):
@@ -76,6 +93,8 @@ def _json_safe(value: Any) -> Any:
 
 
 def _record_extra(record: logging.LogRecord) -> dict[str, Any]:
+    """Extract non-reserved structured fields from a log record."""
+
     extra: dict[str, Any] = {}
     for key, value in record.__dict__.items():
         if key in _RESERVED_LOG_KEYS or key.startswith("_"):
@@ -85,6 +104,8 @@ def _record_extra(record: logging.LogRecord) -> dict[str, Any]:
 
 
 class _RunContextFilter(logging.Filter):
+    """Inject run metadata into every record when callers omit it."""
+
     def __init__(self, run_id: str, component: str | None) -> None:
         super().__init__()
         self.run_id = str(run_id)
@@ -92,6 +113,8 @@ class _RunContextFilter(logging.Filter):
         self.hostname = socket.gethostname()
 
     def filter(self, record: logging.LogRecord) -> bool:
+        """Populate canonical run context fields required by formatters."""
+
         if not hasattr(record, "run_id"):
             record.run_id = self.run_id
         if not hasattr(record, "component"):
@@ -104,7 +127,11 @@ class _RunContextFilter(logging.Filter):
 
 
 class _TextFormatter(logging.Formatter):
+    """Text formatter that guarantees required structured metadata keys."""
+
     def format(self, record: logging.LogRecord) -> str:
+        """Render text logs with stable fallback metadata values."""
+
         if not hasattr(record, "run_id"):
             record.run_id = "unknown"
         if not hasattr(record, "component"):
@@ -115,7 +142,11 @@ class _TextFormatter(logging.Formatter):
 
 
 class _JsonFormatter(logging.Formatter):
+    """Formatter that emits line-delimited JSON events for machine ingestion."""
+
     def format(self, record: logging.LogRecord) -> str:
+        """Serialize a log record to a single JSON object string."""
+
         payload: dict[str, Any] = {
             "timestamp_utc": datetime.now(timezone.utc).isoformat(),
             "level": str(record.levelname),
@@ -135,6 +166,8 @@ class _JsonFormatter(logging.Formatter):
 
 
 def _resolve_log_file_path(raw_value: str | None) -> Path | None:
+    """Resolve an optional log-file path against `robot_grasp.config.paths.ROOT_DIR`."""
+
     if not raw_value:
         return None
     candidate = Path(str(raw_value).strip())
@@ -171,6 +204,8 @@ def configure_runtime_logging(*, component: str | None = None, force: bool = Fal
 
     root = logging.getLogger()
     root.setLevel(log_level)
+    # Replacing handlers keeps output deterministic when entrypoints are re-run
+    # in-process during tests or iterative scripts.
     for handler in list(root.handlers):
         root.removeHandler(handler)
 
@@ -223,6 +258,9 @@ def log_event(logger: logging.Logger, level: int, event: str, message: str, **fi
         event: machine-readable event key.
         message: human-readable message.
         **fields: additional event fields to include in structured output.
+
+    Side effects:
+        Emits one log record on `logger` with reserved-key-safe payload fields.
     """
 
     extra: dict[str, Any] = {"event": str(event)}
@@ -235,7 +273,7 @@ def log_event(logger: logging.Logger, level: int, event: str, message: str, **fi
 
 
 def current_run_id() -> str | None:
-    """Return the current run identifier if logging has been configured."""
+    """Return the active run id set by `configure_runtime_logging`, if any."""
 
     return _CONFIGURED_RUN_ID
 

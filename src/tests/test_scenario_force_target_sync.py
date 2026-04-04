@@ -1,3 +1,15 @@
+"""Regression and contract coverage for tests.test_scenario_force_target_sync.
+
+Role in runtime architecture:
+    Verifies deterministic behavior and regression contracts for runtime-critical modules.
+Key collaborators:
+    - `robot_grasp.ui.runtime.shared.defaults`
+    - `robot_grasp.ui.runtime.physics.mixins.loop.PhysicsThreadLoopMixin`
+Invariants and safety constraints:
+    - Tests should encode deterministic and realism-critical contracts as explicit assertions.
+    - Avoid brittle checks that depend on nondeterministic ordering or timing side effects.
+"""
+
 import threading
 import unittest
 from types import SimpleNamespace
@@ -36,7 +48,9 @@ class _DummyLoop(PhysicsThreadLoopMixin):
 
 
 class TestScenarioForceTargetSync(unittest.TestCase):
+    """Implement TestScenarioForceTargetSync behavior."""
     def test_updates_target_force_for_non_manual_scenario(self):
+        """Validate updates target force for non manual scenario."""
         loop = _DummyLoop()
 
         loop._sync_target_force_from_scenario()
@@ -44,6 +58,7 @@ class TestScenarioForceTargetSync(unittest.TestCase):
         self.assertGreater(loop.state.target_force, 0.0)
 
     def test_skips_manual_scenario(self):
+        """Validate skips manual scenario."""
         loop = _DummyLoop()
         loop.state.target_force = 0.33
         loop.scenario_player.scenario_id = ui_defaults.DEFAULT_SCENARIO_ID
@@ -53,6 +68,7 @@ class TestScenarioForceTargetSync(unittest.TestCase):
         self.assertAlmostEqual(loop.state.target_force, 0.33)
 
     def test_skips_non_force_control_mode(self):
+        """Validate skips non force control mode."""
         loop = _DummyLoop()
         loop.state.target_force = 0.44
         loop.state.control_mode = "Position"
@@ -62,6 +78,7 @@ class TestScenarioForceTargetSync(unittest.TestCase):
         self.assertAlmostEqual(loop.state.target_force, 0.44)
 
     def test_scales_target_force_to_configured_max_force(self):
+        """Validate scales target force to configured max force."""
         loop = _DummyLoop()
         loop.state.scenario_max_force_n = 2.0
 
@@ -71,6 +88,7 @@ class TestScenarioForceTargetSync(unittest.TestCase):
         self.assertAlmostEqual(loop.state.target_force, 1.2, places=6)
 
     def test_manual_controller_mode_uses_configured_end_time_cutoff(self):
+        """Validate manual controller mode uses configured end time cutoff."""
         loop = _DummyLoop()
         loop._active_scenario_id = ui_defaults.DEFAULT_SCENARIO_ID
         loop.state.scenario_end_time_s = 8.0
@@ -86,6 +104,7 @@ class TestScenarioForceTargetSync(unittest.TestCase):
         self.assertTrue(should_pause)
 
     def test_scenario_max_time_is_clamped_by_configured_end_time(self):
+        """Validate scenario max time is clamped by configured end time."""
         loop = _DummyLoop()
         loop.state.scenario_runtime_tuning = {
             "lift_cycle": {
@@ -98,6 +117,7 @@ class TestScenarioForceTargetSync(unittest.TestCase):
         self.assertAlmostEqual(t_max, 0.6, places=6)
 
     def test_scenario_max_time_uses_independent_per_scenario_values(self):
+        """Validate scenario max time uses independent per scenario values."""
         loop = _DummyLoop()
         loop.state.scenario_runtime_tuning = {
             "lift_cycle": {"end_time_s": 0.6},
@@ -117,6 +137,7 @@ class TestScenarioForceTargetSync(unittest.TestCase):
         self.assertAlmostEqual(t_pulses, 3.0, places=6)
 
     def test_manual_hold_uses_configured_end_time(self):
+        """Validate manual hold uses configured end time."""
         loop = _DummyLoop()
         loop.scenario_player.scenario_id = ui_defaults.DEFAULT_SCENARIO_ID
         loop.scenario_player.scenario = SimpleNamespace(
@@ -133,6 +154,7 @@ class TestScenarioForceTargetSync(unittest.TestCase):
         self.assertAlmostEqual(t_max, 11.0, places=6)
 
     def test_optimization_running_disables_scenario_auto_pause(self):
+        """Validate optimization running disables scenario auto pause."""
         loop = _DummyLoop()
         loop.state.optimization_running = True
         loop._active_scenario_id = ui_defaults.DEFAULT_SCENARIO_ID

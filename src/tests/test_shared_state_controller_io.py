@@ -1,3 +1,15 @@
+"""Regression and contract coverage for tests.test_shared_state_controller_io.
+
+Role in runtime architecture:
+    Verifies deterministic behavior and regression contracts for runtime-critical modules.
+Key collaborators:
+    - `robot_grasp.ui.runtime.shared.state`
+    - `robot_grasp.ui.runtime.shared.SharedState`
+Invariants and safety constraints:
+    - Tests should encode deterministic and realism-critical contracts as explicit assertions.
+    - Avoid brittle checks that depend on nondeterministic ordering or timing side effects.
+"""
+
 import json
 import tempfile
 import unittest
@@ -9,7 +21,9 @@ from robot_grasp.ui.runtime.shared import SharedState
 
 
 class TestSharedStateControllerIO(unittest.TestCase):
+    """Implement TestSharedStateControllerIO behavior."""
     def test_save_and_load_controller_profile_round_trip(self):
+        """Validate save and load controller profile round trip."""
         with tempfile.TemporaryDirectory() as tmp_dir:
             cfg_dir = Path(tmp_dir)
             with mock.patch.object(shared_state_module, "CONTROLLER_CONFIG_DIR", cfg_dir):
@@ -99,6 +113,7 @@ class TestSharedStateControllerIO(unittest.TestCase):
                 self.assertEqual(payload.get("last_profile"), "unit_test_profile.json")
 
     def test_set_and_get_last_used_xml(self):
+        """Validate set and get last used xml."""
         with tempfile.TemporaryDirectory() as tmp_dir:
             cfg_dir = Path(tmp_dir)
             with mock.patch.object(shared_state_module, "CONTROLLER_CONFIG_DIR", cfg_dir):
@@ -107,6 +122,7 @@ class TestSharedStateControllerIO(unittest.TestCase):
                 self.assertEqual(SharedState.get_last_used_xml(), "pincer/pincer_hanging.xml")
 
     def test_sensor_preferences_persist_controller_type(self):
+        """Validate sensor preferences persist controller type."""
         with tempfile.TemporaryDirectory() as tmp_dir:
             cfg_dir = Path(tmp_dir)
             with mock.patch.object(shared_state_module, "CONTROLLER_CONFIG_DIR", cfg_dir):
@@ -118,6 +134,7 @@ class TestSharedStateControllerIO(unittest.TestCase):
                 self.assertEqual(reloaded.controller_type, "PID")
 
     def test_sensor_preferences_ignore_invalid_controller_type(self):
+        """Validate sensor preferences ignore invalid controller type."""
         with tempfile.TemporaryDirectory() as tmp_dir:
             cfg_dir = Path(tmp_dir)
             prefs_path = cfg_dir / ".ui_sensor_preferences.json"
@@ -134,6 +151,7 @@ class TestSharedStateControllerIO(unittest.TestCase):
                 self.assertEqual(state.controller_type, shared_state_module.ui_defaults.DEFAULT_CONTROLLER_TYPE)
 
     def test_sensor_preferences_store_only_pid_mpc_filter_params(self):
+        """Validate sensor preferences store only pid mpc filter params."""
         with tempfile.TemporaryDirectory() as tmp_dir:
             cfg_dir = Path(tmp_dir)
             prefs_path = cfg_dir / ".ui_sensor_preferences.json"
@@ -174,6 +192,7 @@ class TestSharedStateControllerIO(unittest.TestCase):
             self.assertNotIn("controller_sampling_rate_hz", payload)
 
     def test_sensor_preferences_store_component_noise_without_legacy_single_noise_fields(self):
+        """Validate sensor preferences store component noise without legacy single noise fields."""
         with tempfile.TemporaryDirectory() as tmp_dir:
             cfg_dir = Path(tmp_dir)
             prefs_path = cfg_dir / ".ui_sensor_preferences.json"
@@ -208,6 +227,7 @@ class TestSharedStateControllerIO(unittest.TestCase):
             self.assertAlmostEqual(float(components["impulse"].get("scale")), 0.4)
 
     def test_sensor_preferences_load_legacy_single_noise_to_components(self):
+        """Validate sensor preferences load legacy single noise to components."""
         with tempfile.TemporaryDirectory() as tmp_dir:
             cfg_dir = Path(tmp_dir)
             prefs_path = cfg_dir / ".ui_sensor_preferences.json"
@@ -231,6 +251,7 @@ class TestSharedStateControllerIO(unittest.TestCase):
                 self.assertFalse(bool(getattr(state, "sensor_noise_impulse_enabled", False)))
 
     def test_sensor_preferences_component_only_payload_derives_legacy_noise_summary(self):
+        """Validate sensor preferences component only payload derives legacy noise summary."""
         with tempfile.TemporaryDirectory() as tmp_dir:
             cfg_dir = Path(tmp_dir)
             prefs_path = cfg_dir / ".ui_sensor_preferences.json"
@@ -253,6 +274,7 @@ class TestSharedStateControllerIO(unittest.TestCase):
                 self.assertAlmostEqual(state.sensor_noise_scale, 0.9)
 
     def test_legacy_profile_missing_mpc_ld_uses_stable_default(self):
+        """Validate legacy profile missing mpc ld uses stable default."""
         with tempfile.TemporaryDirectory() as tmp_dir:
             cfg_dir = Path(tmp_dir)
             legacy_profile = {
@@ -273,6 +295,7 @@ class TestSharedStateControllerIO(unittest.TestCase):
                 self.assertAlmostEqual(state.mpc_ld, 0.1)
 
     def test_setup_recipe_save_and_load_round_trip(self):
+        """Validate setup recipe save and load round trip."""
         with tempfile.TemporaryDirectory() as tmp_dir:
             cfg_dir = Path(tmp_dir)
             with mock.patch.object(shared_state_module, "CONTROLLER_CONFIG_DIR", cfg_dir):
@@ -300,6 +323,7 @@ class TestSharedStateControllerIO(unittest.TestCase):
                 self.assertEqual(SharedState.get_last_used_setup_recipe(), "bench_setup.json")
 
     def test_protected_setup_recipe_cannot_be_overwritten(self):
+        """Validate protected setup recipe cannot be overwritten."""
         with tempfile.TemporaryDirectory() as tmp_dir:
             cfg_dir = Path(tmp_dir)
             with mock.patch.object(shared_state_module, "CONTROLLER_CONFIG_DIR", cfg_dir):
@@ -312,6 +336,7 @@ class TestSharedStateControllerIO(unittest.TestCase):
                 self.assertFalse(protected_path.exists())
 
     def test_setup_recipe_delete_respects_protection(self):
+        """Validate setup recipe delete respects protection."""
         with tempfile.TemporaryDirectory() as tmp_dir:
             cfg_dir = Path(tmp_dir)
             setup_dir = cfg_dir / "setup_recipes"
@@ -331,6 +356,7 @@ class TestSharedStateControllerIO(unittest.TestCase):
                 self.assertFalse(deletable.exists())
 
     def test_controller_delete_respects_protection(self):
+        """Validate controller delete respects protection."""
         with tempfile.TemporaryDirectory() as tmp_dir:
             cfg_dir = Path(tmp_dir)
             protected = cfg_dir / "default_config.json"

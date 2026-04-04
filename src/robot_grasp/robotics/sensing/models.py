@@ -1,10 +1,14 @@
-"""Phase-1 sensor abstractions for P1, N1, and A2.
+"""Runtime module for robot_grasp.robotics.sensing.models.
 
-This module intentionally keeps the implementation compact and deterministic:
-- P1: passive mechanical proxy (no signal vector)
-- N1: analytical pneumatic single-channel voltage model
-- A2: lightweight surrogate vector model loaded from an optional NPZ artifact
+Role in runtime architecture:
+    Implements tactile sensing models, presets, and helpers used for sim-to-real realism.
+Key collaborators:
+    - `robot_grasp.robotics.sensing.defaults`
+Invariants and safety constraints:
+    - Keep sensing behavior grounded in calibration-driven model assumptions.
+    - Preserve explicit saturation and fallback behavior for modeled and idealized paths.
 """
+
 
 from __future__ import annotations
 
@@ -20,9 +24,11 @@ class BaseSensor:
     """Base sensor interface used by runtime sensing pipelines."""
 
     def read(self, ideal_force, dt: float | None = None, context: Mapping[str, Any] | None = None):
+        """Execute read."""
         raise NotImplementedError
 
     def infer_force(self, reading):
+        """Execute infer force."""
         raise NotImplementedError
 
     def signal_vector(self) -> np.ndarray:
@@ -31,6 +37,7 @@ class BaseSensor:
         return np.zeros((0,), dtype=np.float64)
 
     def reset(self) -> None:
+        """Execute reset."""
         return None
 
 
@@ -59,6 +66,7 @@ class IdealSensor(BaseSensor):
         return out
 
     def read(self, ideal_force, dt: float | None = None, context: Mapping[str, Any] | None = None):
+        """Execute read."""
         _ = dt
         _ = context
         arr = self._clip_force(np.asarray(ideal_force, dtype=np.float64))
@@ -67,6 +75,7 @@ class IdealSensor(BaseSensor):
         return arr
 
     def infer_force(self, reading):
+        """Execute infer force."""
         arr = self._clip_force(np.asarray(reading, dtype=np.float64))
         if arr.ndim == 0:
             return float(arr)
@@ -101,6 +110,7 @@ class PassiveMechanicalSensor(BaseSensor):
         return out
 
     def read(self, ideal_force, dt: float | None = None, context: Mapping[str, Any] | None = None):
+        """Execute read."""
         _ = dt
         _ = context
         arr = self._clip_force(np.asarray(ideal_force, dtype=np.float64))
@@ -109,6 +119,7 @@ class PassiveMechanicalSensor(BaseSensor):
         return arr
 
     def infer_force(self, reading):
+        """Execute infer force."""
         arr = self._clip_force(np.asarray(reading, dtype=np.float64))
         if arr.ndim == 0:
             return float(arr)
@@ -173,6 +184,7 @@ class AnalyticalPneumaticSensor(BaseSensor):
         return max(0.0, depth)
 
     def read(self, ideal_force, dt: float | None = None, context: Mapping[str, Any] | None = None):
+        """Execute read."""
         force_n = max(0.0, float(np.asarray(ideal_force, dtype=np.float64).reshape(-1)[0]))
         force_depth_m = force_n / self.stiffness_n_per_m
         context_depth_m = self._coerce_depth_from_context(context, force_depth_m)
@@ -217,6 +229,7 @@ class AnalyticalPneumaticSensor(BaseSensor):
         return self._last_voltage
 
     def infer_force(self, reading):
+        """Execute infer force."""
         try:
             voltage = float(np.asarray(reading, dtype=np.float64).reshape(-1)[0])
         except (TypeError, ValueError, IndexError):
@@ -246,9 +259,11 @@ class AnalyticalPneumaticSensor(BaseSensor):
         return float(force_n)
 
     def signal_vector(self) -> np.ndarray:
+        """Execute signal vector."""
         return np.array([self._last_voltage], dtype=np.float64)
 
     def reset(self) -> None:
+        """Execute reset."""
         self._last_voltage = 0.0
         self._last_depth_m = 0.0
 
@@ -400,6 +415,7 @@ class SurrogateSensor(BaseSensor):
         return float(np.linalg.norm(signal) / np.sqrt(float(signal.size)))
 
     def read(self, ideal_force, dt: float | None = None, context: Mapping[str, Any] | None = None):
+        """Execute read."""
         _ = dt
         raw_force = float(np.asarray(ideal_force, dtype=np.float64).reshape(-1)[0])
         self._last_force_n = max(0.0, raw_force) if self.saturate_limits else raw_force
@@ -419,12 +435,15 @@ class SurrogateSensor(BaseSensor):
         return self._clip_scalar_output(self._scalarize(self._last_signal))
 
     def infer_force(self, reading):
+        """Execute infer force."""
         _ = reading
         return float(self._last_force_n)
 
     def signal_vector(self) -> np.ndarray:
+        """Execute signal vector."""
         return np.asarray(self._last_signal, dtype=np.float64).copy()
 
     def reset(self) -> None:
+        """Execute reset."""
         self._last_force_n = 0.0
         self._last_signal = np.zeros((self.output_dim,), dtype=np.float64)

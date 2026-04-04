@@ -1,3 +1,15 @@
+"""Regression tests for optimization fitness component weighting behavior.
+
+Role in runtime architecture:
+    Verifies that optimization scoring components contribute expected penalties
+    and rewards during candidate evaluation.
+Key collaborators:
+    - `robot_grasp.ui.dashboard.mixins.optimization.UIOptimizationMixin`
+Invariants and safety constraints:
+    - Keep fitness components deterministic under fixed synthetic inputs.
+    - Preserve explicit weighting semantics for overshoot and ideal-input gaps.
+"""
+
 import threading
 import unittest
 from unittest import mock
@@ -58,6 +70,8 @@ class _FitnessDummy(UIOptimizationMixin):
 
 
 class TestOptimizationFitnessComponents(unittest.TestCase):
+    """Validate regression behavior of individual optimization fitness terms."""
+
     @staticmethod
     def _run_eval(ui):
         candidate = {"scenario_id": "manual_hold"}
@@ -77,6 +91,8 @@ class TestOptimizationFitnessComponents(unittest.TestCase):
         return float(fitness), dict(metrics or {})
 
     def test_peak_force_no_longer_affects_fitness(self):
+        """Validate peak-force telemetry does not directly alter total fitness."""
+
         low_peak = _FitnessDummy({"target_force": 1.0, "smart_force": 1.0, "ideal_force": 1.0, "raw_force_peak": 0.0})
         high_peak = _FitnessDummy({"target_force": 1.0, "smart_force": 1.0, "ideal_force": 1.0, "raw_force_peak": 99.0})
 
@@ -86,6 +102,8 @@ class TestOptimizationFitnessComponents(unittest.TestCase):
         self.assertAlmostEqual(fit_low, fit_high, places=8)
 
     def test_ideal_input_similarity_penalizes_gap(self):
+        """Validate ideal-input mismatch reduces fitness when weighted."""
+
         aligned = _FitnessDummy({"target_force": 1.0, "smart_force": 1.0, "ideal_force": 1.0})
         misaligned = _FitnessDummy({"target_force": 1.0, "smart_force": 1.0, "ideal_force": 0.3})
         aligned.optimization_fitness_error_weight = 0.0
@@ -100,6 +118,8 @@ class TestOptimizationFitnessComponents(unittest.TestCase):
         self.assertLess(metrics_aligned.get("mean_abs_ideal_input_gap", 1.0), metrics_misaligned.get("mean_abs_ideal_input_gap", 0.0))
 
     def test_overshoot_penalizes_excess_force(self):
+        """Validate overshoot terms penalize excess measured force."""
+
         nominal = _FitnessDummy({"target_force": 1.0, "smart_force": 1.0, "ideal_force": 1.0})
         overshoot = _FitnessDummy({"target_force": 1.0, "smart_force": 1.7, "ideal_force": 1.7})
         nominal.optimization_fitness_error_weight = 0.0

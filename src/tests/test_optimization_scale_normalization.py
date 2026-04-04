@@ -1,3 +1,17 @@
+"""Regression and contract coverage for tests.test_optimization_scale_normalization.
+
+Role in runtime architecture:
+    Verifies deterministic behavior and regression contracts for runtime-critical modules.
+Key collaborators:
+    - `robot_grasp.optimization.variables.registry.CONTROLLER_GENE_LABELS`
+    - `robot_grasp.optimization.variables.registry.CONTROLLER_GENE_ORDER`
+    - `robot_grasp.robotics.sensing.defaults`
+    - `robot_grasp.ui.dashboard.mixins.optimization.UIOptimizationMixin`
+Invariants and safety constraints:
+    - Tests should encode deterministic and realism-critical contracts as explicit assertions.
+    - Avoid brittle checks that depend on nondeterministic ordering or timing side effects.
+"""
+
 import unittest
 from unittest.mock import patch
 
@@ -28,7 +42,9 @@ class _DummyOptimizationPreferences(UIOptimizationMixin):
 
 
 class TestOptimizationScaleNormalization(unittest.TestCase):
+    """Implement TestOptimizationScaleNormalization behavior."""
     def test_controller_gene_registry_is_single_source_for_ui_mixin(self):
+        """Validate controller gene registry is single source for ui mixin."""
         ui = _DummyOptimizationPreferences()
 
         self.assertEqual(UIOptimizationMixin._CONTROLLER_GENE_ORDER, CONTROLLER_GENE_ORDER)
@@ -36,6 +52,7 @@ class TestOptimizationScaleNormalization(unittest.TestCase):
         self.assertEqual(ui._controller_gene_items(), [(key, CONTROLLER_GENE_LABELS[key]) for key in CONTROLLER_GENE_ORDER])
 
     def test_optimization_preferences_payload_matches_defaults_keys(self):
+        """Validate optimization preferences payload matches defaults keys."""
         ui = _DummyOptimizationPreferences()
 
         payload = ui._optimization_preferences_payload()
@@ -44,6 +61,7 @@ class TestOptimizationScaleNormalization(unittest.TestCase):
         self.assertSetEqual(set(payload.keys()), set(defaults.keys()))
 
     def test_optimization_preferences_include_ctrl_rate_bounds(self):
+        """Validate optimization preferences include ctrl rate bounds."""
         ui = _DummyOptimizationPreferences()
         payload = ui._optimization_preferences_payload()
 
@@ -51,6 +69,7 @@ class TestOptimizationScaleNormalization(unittest.TestCase):
         self.assertIn("optimization_ctrl_rate_max_hz", payload)
 
     def test_candidate_vector_is_unit_normalized_for_mixed_scales(self):
+        """Validate candidate vector is unit normalized for mixed scales."""
         specs = [
             {"key": "young", "lo": 1_000.0, "hi": 200_000.0, "integer": False},
             {"key": "damping", "lo": 0.0, "hi": 0.35, "integer": False},
@@ -71,6 +90,7 @@ class TestOptimizationScaleNormalization(unittest.TestCase):
         self.assertTrue(np.all(vec <= 1.0))
 
     def test_vector_to_candidate_roundtrip_preserves_values(self):
+        """Validate vector to candidate roundtrip preserves values."""
         specs = [
             {"key": "young", "lo": 1_000.0, "hi": 200_000.0, "integer": False},
             {"key": "damping", "lo": 0.0, "hi": 0.35, "integer": False},
@@ -94,6 +114,7 @@ class TestOptimizationScaleNormalization(unittest.TestCase):
         self.assertEqual(restored["mpc_horizon"], candidate["mpc_horizon"])
 
     def test_large_optimizer_q_range_inputs_are_not_clamped_to_runtime_defaults(self):
+        """Validate large optimizer q range inputs are not clamped to runtime defaults."""
         ui = _DummyOptimizationBounds()
         requested_q_max = float(ui_defaults.MPC_Q_MAX) * 50.0
 
@@ -106,6 +127,7 @@ class TestOptimizationScaleNormalization(unittest.TestCase):
         self.assertEqual(ui.optimization_mpc_q_max, requested_q_max)
 
     def test_clip_candidate_preserves_large_q_within_optimizer_search_bounds(self):
+        """Validate clip candidate preserves large q within optimizer search bounds."""
         requested_q = float(ui_defaults.MPC_Q_MAX) * 20.0
 
         clipped = UIOptimizationMixin._clip_candidate({"mpc_q": requested_q})
@@ -113,6 +135,7 @@ class TestOptimizationScaleNormalization(unittest.TestCase):
         self.assertEqual(float(clipped["mpc_q"]), float(requested_q))
 
     def test_large_optimizer_pid_kp_input_is_not_clamped_to_runtime_defaults(self):
+        """Validate large optimizer pid kp input is not clamped to runtime defaults."""
         ui = _DummyOptimizationBounds()
         requested_kp_max = float(ui_defaults.DEFAULT_PID_KP_MAX) * 10.0
 
@@ -125,6 +148,7 @@ class TestOptimizationScaleNormalization(unittest.TestCase):
         self.assertEqual(float(ui.optimization_pid_kp_max), float(requested_kp_max))
 
     def test_clip_candidate_preserves_large_controller_values_within_optimizer_search_bounds(self):
+        """Validate clip candidate preserves large controller values within optimizer search bounds."""
         requested = {
             "pid_kp": float(ui_defaults.DEFAULT_PID_KP_MAX) * 5.0,
             "mpc_lf": float(ui_defaults.MPC_LF_MAX) * 8.0,
@@ -142,6 +166,7 @@ class TestOptimizationScaleNormalization(unittest.TestCase):
         self.assertEqual(int(clipped["mpc_horizon"]), int(requested["mpc_horizon"]))
 
     def test_covariance_regularization_is_clamped_to_min_bound(self):
+        """Validate covariance regularization is clamped to min bound."""
         ui = _DummyOptimizationBounds()
 
         ui._set_optimization_param(
@@ -156,6 +181,7 @@ class TestOptimizationScaleNormalization(unittest.TestCase):
         )
 
     def test_covariance_regularization_is_clamped_to_max_bound(self):
+        """Validate covariance regularization is clamped to max bound."""
         ui = _DummyOptimizationBounds()
 
         ui._set_optimization_param(
@@ -170,6 +196,7 @@ class TestOptimizationScaleNormalization(unittest.TestCase):
         )
 
     def test_set_param_headless_path_skips_dearpygui_calls(self):
+        """Validate set param headless path skips dearpygui calls."""
         ui = _DummyOptimizationBounds()
 
         with patch(

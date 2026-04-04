@@ -1,3 +1,14 @@
+"""Regression and contract coverage for tests.test_ui_previous_run_pin.
+
+Role in runtime architecture:
+    Verifies deterministic behavior and regression contracts for runtime-critical modules.
+Key collaborators:
+    - `robot_grasp.ui.dashboard.mixins.controls.UIControlsMixin`
+Invariants and safety constraints:
+    - Tests should encode deterministic and realism-critical contracts as explicit assertions.
+    - Avoid brittle checks that depend on nondeterministic ordering or timing side effects.
+"""
+
 import unittest
 
 from robot_grasp.ui.dashboard.mixins.controls import UIControlsMixin
@@ -24,7 +35,9 @@ class _DummyControls(UIControlsMixin):
 
 
 class TestUIPreviousRunPin(unittest.TestCase):
+    """Implement TestUIPreviousRunPin behavior."""
     def test_toggle_pin_mode_shows_capture_button(self):
+        """Validate toggle pin mode shows capture button."""
         ui = _DummyControls()
 
         ui._toggle_pin_previous_run_mode(app_data=True)
@@ -33,6 +46,7 @@ class TestUIPreviousRunPin(unittest.TestCase):
         self.assertTrue(ui.visible.get("ui_btn_pin_previous_run"))
 
     def test_pin_current_run_sets_snapshot_and_refreshes_plot_state(self):
+        """Validate pin current run sets snapshot and refreshes plot state."""
         ui = _DummyControls()
 
         ui._pin_current_run_as_previous()

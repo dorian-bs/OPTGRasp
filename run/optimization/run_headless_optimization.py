@@ -1,4 +1,17 @@
-"""Run optimization outside the UI process (headless, no plotting/rendering)."""
+"""Entrypoint and automation workflow for run.optimization.run_headless_optimization.
+
+Role in runtime architecture:
+    Provides scriptable entrypoints for UI runtime, optimization, validation, and architecture tooling.
+Key collaborators:
+    - `robot_grasp.optimization.headless_runner.discover_optimizable_xmls`
+    - `robot_grasp.optimization.headless_runner.run_headless_optimization_batch`
+    - `robot_grasp.config.runtime_logging.configure_runtime_logging`
+    - `robot_grasp.config.runtime_logging.log_event`
+Invariants and safety constraints:
+    - Keep behavior deterministic for fixed inputs and fixed scenario state.
+    - Keep interfaces explicit and avoid hidden compatibility shims.
+"""
+
 
 import argparse
 import json
@@ -35,6 +48,7 @@ def _parse_args():
 
 
 def main():
+    """Run the module entrypoint."""
     configure_runtime_logging(component="headless_optimization")
     args = _parse_args()
     log_event(

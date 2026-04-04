@@ -1,4 +1,16 @@
-"""Unit tests for XML builder — sensor filtering and tip injection."""
+"""Regression and contract coverage for tests.test_xml_builder.
+
+Role in runtime architecture:
+    Verifies deterministic behavior and regression contracts for runtime-critical modules.
+Key collaborators:
+    - `robot_grasp.config.xml.builder.build_active_xml`
+    - `robot_grasp.config.xml.tip_injection.xml_supports_modeled_tip_blocks_from_root`
+    - `robot_grasp.robotics.sensing.defaults`
+Invariants and safety constraints:
+    - Tests should encode deterministic and realism-critical contracts as explicit assertions.
+    - Avoid brittle checks that depend on nondeterministic ordering or timing side effects.
+"""
+
 
 import os
 import tempfile
@@ -36,14 +48,17 @@ class TestBuildActiveXmlSensorFiltering(unittest.TestCase):
     """Verify that non-active sensors are removed from output XML."""
 
     def setUp(self):
+        """Execute setUp."""
         self.tmpfile = tempfile.NamedTemporaryFile(suffix=".xml", delete=False, mode="w")
         self.tmpfile.write(_MINIMAL_XML)
         self.tmpfile.close()
 
     def tearDown(self):
+        """Execute tearDown."""
         os.unlink(self.tmpfile.name)
 
     def test_only_active_sensors_retained(self):
+        """Validate only active sensors retained."""
         xml_str = build_active_xml(self.tmpfile.name, active_sensors=["tactile_left_tip"])
         root = ET.fromstring(xml_str)
         sensors = root.find("sensor")
@@ -51,6 +66,7 @@ class TestBuildActiveXmlSensorFiltering(unittest.TestCase):
         self.assertEqual(names, ["tactile_left_tip"])
 
     def test_all_sensors_retained_when_all_active(self):
+        """Validate all sensors retained when all active."""
         all_sensors = ["tactile_left_tip", "tactile_right_tip", "torque_left_j1"]
         xml_str = build_active_xml(self.tmpfile.name, active_sensors=all_sensors)
         root = ET.fromstring(xml_str)
@@ -59,12 +75,14 @@ class TestBuildActiveXmlSensorFiltering(unittest.TestCase):
         self.assertEqual(names, sorted(all_sensors))
 
     def test_empty_active_sensors_removes_all(self):
+        """Validate empty active sensors removes all."""
         xml_str = build_active_xml(self.tmpfile.name, active_sensors=[])
         root = ET.fromstring(xml_str)
         sensors = root.find("sensor")
         self.assertEqual(len(list(sensors)), 0)
 
     def test_object_material_preset_updates_target_cube_contact_fields(self):
+        """Validate object material preset updates target cube contact fields."""
         xml_str = build_active_xml(
             self.tmpfile.name,
             active_sensors=["tactile_left_tip"],
@@ -88,6 +106,7 @@ class TestBuildActiveXmlSensorFiltering(unittest.TestCase):
         self.assertEqual(cube_geom.get("solimp"), expected["solimp"])
 
     def test_missing_object_material_params_keeps_original_object_contact_fields(self):
+        """Validate missing object material params keeps original object contact fields."""
         xml_str = build_active_xml(
             self.tmpfile.name,
             active_sensors=["tactile_left_tip"],
@@ -123,15 +142,19 @@ _MODULAR_TIP_XML = """\
 
 
 class TestBuildActiveXmlTipInjection(unittest.TestCase):
+    """Implement TestBuildActiveXmlTipInjection behavior."""
     def setUp(self):
+        """Execute setUp."""
         self.tmpfile = tempfile.NamedTemporaryFile(suffix=".xml", delete=False, mode="w")
         self.tmpfile.write(_MODULAR_TIP_XML)
         self.tmpfile.close()
 
     def tearDown(self):
+        """Execute tearDown."""
         os.unlink(self.tmpfile.name)
 
     def test_injects_family_specific_soft_tip_block(self):
+        """Validate injects family specific soft tip block."""
         cfg = {
             "tactile_left_tip": {"model": "N1", "channel": 0},
             "tactile_right_tip": {"model": "ideal", "channel": 0},
@@ -157,6 +180,7 @@ class TestBuildActiveXmlTipInjection(unittest.TestCase):
         self.assertIn("right_distal_link_geom", right_geom_names)
 
     def test_injects_tip_xml_param_overrides_from_sensor_config(self):
+        """Validate injects tip xml param overrides from sensor config."""
         cfg = {
             "tactile_left_tip": {
                 "model": "N1",
@@ -190,6 +214,7 @@ class TestBuildActiveXmlTipInjection(unittest.TestCase):
         self.assertEqual(tip_site.get("size"), "0.0200")
 
     def test_family_default_material_profiles_drive_contact_fields(self):
+        """Validate family default material profiles drive contact fields."""
         cfg = {
             "tactile_left_tip": {"model": "N1", "channel": 0},
             "tactile_right_tip": {"model": "A2", "channel": 0},
@@ -220,6 +245,7 @@ class TestBuildActiveXmlTipInjection(unittest.TestCase):
         self.assertEqual(right_geom.get("friction"), a2_contact["friction"])
 
     def test_tip_material_profile_override_updates_contact_fields(self):
+        """Validate tip material profile override updates contact fields."""
         cfg = {
             "tactile_left_tip": {
                 "model": "N1",
@@ -244,6 +270,7 @@ class TestBuildActiveXmlTipInjection(unittest.TestCase):
         self.assertEqual(left_geom.get("friction"), expected["friction"])
 
     def test_legacy_contact_profile_fields_are_rejected(self):
+        """Validate legacy contact profile fields are rejected."""
         cfg = {
             "tactile_left_tip": {
                 "model": "N1",
@@ -261,6 +288,7 @@ class TestBuildActiveXmlTipInjection(unittest.TestCase):
             )
 
     def test_explicit_contact_values_override_profile_defaults(self):
+        """Validate explicit contact values override profile defaults."""
         cfg = {
             "tactile_left_tip": {
                 "model": "N1",
@@ -291,6 +319,7 @@ class TestBuildActiveXmlTipInjection(unittest.TestCase):
         self.assertEqual(left_geom.get("friction"), "2.2 0.4 0.0007")
 
     def test_partial_contact_override_is_rejected(self):
+        """Validate partial contact override is rejected."""
         cfg = {
             "tactile_left_tip": {
                 "model": "N1",
@@ -313,6 +342,7 @@ class TestBuildActiveXmlTipInjection(unittest.TestCase):
             )
 
     def test_family_default_material_profiles_are_applied(self):
+        """Validate family default material profiles are applied."""
         cfg = {
             "tactile_left_tip": {"model": "N1", "channel": 0},
             "tactile_right_tip": {"model": "A2", "channel": 0},
@@ -345,6 +375,7 @@ class TestBuildActiveXmlTipInjection(unittest.TestCase):
         self.assertEqual(right_elasticity.get("damping"), a2_material["damping"])
 
     def test_tip_material_profile_override_updates_elasticity_fields(self):
+        """Validate tip material profile override updates elasticity fields."""
         cfg = {
             "tactile_left_tip": {
                 "model": "N1",
@@ -370,6 +401,7 @@ class TestBuildActiveXmlTipInjection(unittest.TestCase):
         self.assertEqual(left_elasticity.get("damping"), expected["damping"])
 
     def test_explicit_material_values_override_profile_defaults(self):
+        """Validate explicit material values override profile defaults."""
         cfg = {
             "tactile_left_tip": {
                 "model": "N1",
@@ -400,6 +432,7 @@ class TestBuildActiveXmlTipInjection(unittest.TestCase):
         self.assertEqual(left_elasticity.get("damping"), "0.13")
 
     def test_n1_single_tip_is_embedded_with_internal_touch_site(self):
+        """Validate n1 single tip is embedded with internal touch site."""
         cfg = {
             "tactile_left_tip": {"model": "N1", "channel": 0},
             "tactile_right_tip": {"model": "ideal", "channel": 0},
@@ -436,6 +469,7 @@ class TestBuildActiveXmlTipInjection(unittest.TestCase):
         self.assertAlmostEqual(float(str(tip_site.get("pos")).split()[-1]), expected_site_z, places=6)
 
     def test_positive_axis_uses_proximal_pin_layers(self):
+        """Validate positive axis uses proximal pin layers."""
         xml_positive = _MODULAR_TIP_XML.replace("-0.055", "0.055").replace("-0.0675", "0.0675")
         with tempfile.NamedTemporaryFile(suffix=".xml", delete=False, mode="w") as handle:
             handle.write(xml_positive)
@@ -462,6 +496,7 @@ class TestBuildActiveXmlTipInjection(unittest.TestCase):
             os.unlink(xml_path)
 
     def test_injects_basic_soft_tip_when_requested(self):
+        """Validate injects basic soft tip when requested."""
         cfg = {
             "tactile_left_tip": {"model": "N1", "channel": 0, "tip_body": "basic_soft"},
             "tactile_right_tip": {"model": "ideal", "channel": 0},
@@ -484,6 +519,7 @@ class TestBuildActiveXmlTipInjection(unittest.TestCase):
         self.assertEqual(len(cavity_sites), 1)
 
     def test_tip_body_aliases_are_canonicalized_to_basic_soft(self):
+        """Validate tip body aliases are canonicalized to basic soft."""
         cfg = {
             "tactile_left_tip": {"model": "A2", "channel": 0, "tip_body": "geom"},
             "tactile_right_tip": {"model": "ideal", "channel": 0},
@@ -501,6 +537,7 @@ class TestBuildActiveXmlTipInjection(unittest.TestCase):
         self.assertIn("left_a2_tip_soft_geom", geom_names)
 
     def test_ideal_basic_soft_injection_uses_ideal_geom_template(self):
+        """Validate ideal basic soft injection uses ideal geom template."""
         cfg = {
             "tactile_left_tip": {"model": "ideal", "channel": 0, "tip_body": "basic_soft"},
             "tactile_right_tip": {"model": "ideal", "channel": 0},
@@ -523,6 +560,7 @@ class TestBuildActiveXmlTipInjection(unittest.TestCase):
         self.assertAlmostEqual(float(str(tip_site.get("pos")).split()[-1]), expected_site_z, places=6)
 
     def test_parametric_tip_length_and_diameter_drive_dependent_geometry(self):
+        """Validate parametric tip length and diameter drive dependent geometry."""
         cfg = {
             "tactile_left_tip": {
                 "model": "N1",
@@ -567,6 +605,7 @@ class TestBuildActiveXmlTipInjection(unittest.TestCase):
         self.assertAlmostEqual(float(str(tip_site.get("pos")).split()[-1]), expected_site_z, places=6)
 
     def test_injected_distal_link_geoms_are_non_colliding(self):
+        """Validate injected distal link geoms are non colliding."""
         cfg = {
             "tactile_left_tip": {"model": "N1", "channel": 0},
             "tactile_right_tip": {"model": "A2", "channel": 0, "tip_body": "basic_soft"},
@@ -590,6 +629,7 @@ class TestBuildActiveXmlTipInjection(unittest.TestCase):
         self.assertEqual(right_geom.get("conaffinity"), "0")
 
     def test_basic_soft_material_overrides_drive_contact_impedance(self):
+        """Validate basic soft material overrides drive contact impedance."""
         cfg = {
             "tactile_left_tip": {
                 "model": "N1",
@@ -635,15 +675,19 @@ _NON_MODULAR_TIP_XML = """\
 
 
 class TestBuildActiveXmlTipInjectionGate(unittest.TestCase):
+    """Implement TestBuildActiveXmlTipInjectionGate behavior."""
     def setUp(self):
+        """Execute setUp."""
         self.tmpfile = tempfile.NamedTemporaryFile(suffix=".xml", delete=False, mode="w")
         self.tmpfile.write(_NON_MODULAR_TIP_XML)
         self.tmpfile.close()
 
     def tearDown(self):
+        """Execute tearDown."""
         os.unlink(self.tmpfile.name)
 
     def test_non_modular_xml_is_left_unchanged(self):
+        """Validate non modular xml is left unchanged."""
         cfg = {"tactile_left_tip": {"model": "A2", "channel": 0}}
         xml_str = build_active_xml(
             self.tmpfile.name,
@@ -656,6 +700,7 @@ class TestBuildActiveXmlTipInjectionGate(unittest.TestCase):
         self.assertEqual(len(anchor.findall("geom")), 1)
 
     def test_modeled_tip_gate_accepts_alias_and_ignores_disabled_duplicate(self):
+        """Validate modeled tip gate accepts alias and ignores disabled duplicate."""
         xml_text = """\
 <mujoco model="gated_tip_test">
     <custom>

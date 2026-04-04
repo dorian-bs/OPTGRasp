@@ -1,4 +1,17 @@
-"""Unit tests for RobustGraspMPC force controller."""
+"""Regression and contract coverage for tests.test_mpc_controller.
+
+Role in runtime architecture:
+    Verifies deterministic behavior and regression contracts for runtime-critical modules.
+Key collaborators:
+    - `robot_grasp.robotics.control.defaults`
+    - `robot_grasp.robotics.control.mpc.RobustGraspMPC`
+    - `robot_grasp.robotics.control.mpc.ContactMode`
+    - `robot_grasp.robotics.control.force_intent.ForceControlPhase`
+Invariants and safety constraints:
+    - Tests should encode deterministic and realism-critical contracts as explicit assertions.
+    - Avoid brittle checks that depend on nondeterministic ordering or timing side effects.
+"""
+
 
 import unittest
 
@@ -17,24 +30,28 @@ class TestMPCBasic(unittest.TestCase):
         return RobustGraspMPC(**defaults)
 
     def test_zero_dt_returns_last_output(self):
+        """Validate zero dt returns last output."""
         mpc = self._make_mpc()
         mpc.last_output = 0.33
         result = mpc.update(current_force=0.5, dt=0.0, target_force=1.0)
         self.assertAlmostEqual(result, 0.33)
 
     def test_output_bounded_by_output_limit(self):
+        """Validate output bounded by output limit."""
         mpc = self._make_mpc(output_limit=0.3)
         for _ in range(100):
             mpc.update(current_force=0.0, dt=0.02, target_force=10.0)
         self.assertLessEqual(abs(mpc.last_output), 0.3 + 1e-9)
 
     def test_positive_target_produces_positive_output(self):
+        """Validate positive target produces positive output."""
         mpc = self._make_mpc()
         for _ in range(50):
             mpc.update(current_force=0.0, dt=0.02, target_force=1.5)
         self.assertGreater(mpc.last_output, 0.0)
 
     def test_target_force_scalar_and_array_equivalent(self):
+        """Validate target force scalar and array equivalent."""
         mpc1 = self._make_mpc()
         mpc2 = self._make_mpc()
         for _ in range(20):
@@ -50,11 +67,13 @@ class TestMPCPhaseSelection(unittest.TestCase):
         return RobustGraspMPC(output_limit=0.5)
 
     def test_precontact_phase_below_threshold(self):
+        """Validate precontact phase below threshold."""
         mpc = self._make_mpc()
         phase = mpc.intent_policy.select_phase(0.01, 1.0)
         self.assertEqual(phase, ForceControlPhase.PRECONTACT)
 
     def test_track_phase_above_threshold(self):
+        """Validate track phase above threshold."""
         mpc = self._make_mpc()
         mpc.pre_contact_force_threshold = 0.08
         mpc._sync_intent_policy()
@@ -62,6 +81,7 @@ class TestMPCPhaseSelection(unittest.TestCase):
         self.assertEqual(phase, ForceControlPhase.TRACK)
 
     def test_release_phase_negative_target(self):
+        """Validate release phase negative target."""
         mpc = self._make_mpc()
         mpc.release_target_threshold = -1e-6
         # Need force above precontact threshold for release to win over precontact
@@ -70,6 +90,7 @@ class TestMPCPhaseSelection(unittest.TestCase):
         self.assertEqual(phase, ForceControlPhase.RELEASE)
 
     def test_phase_selection_is_stateless(self):
+        """Validate phase selection is stateless."""
         mpc = self._make_mpc()
         mpc.pre_contact_force_threshold = 0.03
         mpc._sync_intent_policy()
@@ -81,6 +102,7 @@ class TestMPCObserver(unittest.TestCase):
     """Observer state update behavior."""
 
     def test_observer_initialized_on_first_step(self):
+        """Validate observer initialized on first step."""
         mpc = RobustGraspMPC(output_limit=0.5)
         mpc.update(current_force=0.5, dt=0.02, target_force=1.0)
         # After first step with none last_dU, observer should initialize
@@ -88,6 +110,7 @@ class TestMPCObserver(unittest.TestCase):
         self.assertIsInstance(mpc.F_est, float)
 
     def test_disturbance_estimate_bounded(self):
+        """Validate disturbance estimate bounded."""
         mpc = RobustGraspMPC(output_limit=0.5)
         mpc.observer_disturbance_limit = 2.0
         # Drive with large measurement errors
@@ -96,6 +119,7 @@ class TestMPCObserver(unittest.TestCase):
         self.assertLessEqual(abs(mpc.d_est), 2.0 + 1e-6)
 
     def test_release_resets_observer(self):
+        """Validate release resets observer."""
         mpc = RobustGraspMPC(output_limit=0.5)
         # Build up observer state in tracking
         for _ in range(50):
@@ -112,6 +136,7 @@ class TestMPCSolverFallback(unittest.TestCase):
     """Verify that solver failure produces bounded fallback output."""
 
     def test_fallback_produces_bounded_output(self):
+        """Validate fallback produces bounded output."""
         mpc = RobustGraspMPC(output_limit=0.5)
         # Run a few steps normally
         for _ in range(10):
@@ -124,6 +149,7 @@ class TestMPCDiagnostics(unittest.TestCase):
     """Diagnostic attributes populated after update."""
 
     def test_diagnostics_populated(self):
+        """Validate diagnostics populated."""
         mpc = RobustGraspMPC(output_limit=0.5)
         mpc.update(current_force=0.5, dt=0.02, target_force=1.0)
         self.assertIsInstance(mpc.last_error, float)
@@ -137,6 +163,7 @@ class TestMPCDynamicWeights(unittest.TestCase):
     """Runtime MPC weights should propagate into the solver each update."""
 
     def test_runtime_qr_values_are_applied_to_solver_parameters(self):
+        """Validate runtime qr values are applied to solver parameters."""
         mpc = RobustGraspMPC(output_limit=0.5, horizon=4)
         mpc.Q = 250.0
         mpc.R = 3.5
@@ -162,6 +189,7 @@ class TestMPCDynamicWeights(unittest.TestCase):
         self.assertAlmostEqual(float(mpc.opti.value(mpc.r_p)), expected_r, places=6)
 
     def test_runtime_qr_changes_are_reflected_on_next_update(self):
+        """Validate runtime qr changes are reflected on next update."""
         mpc = RobustGraspMPC(output_limit=0.5, horizon=4)
         mpc.Q = 100.0
         mpc.R = 1.0

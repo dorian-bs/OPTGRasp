@@ -1,9 +1,15 @@
-"""Editable XML library for modular fingertip tip-block injection.
+"""Runtime module for robot_grasp.robotics.sensing.tip_xml_library.
 
-This module intentionally keeps explicit per-family XML snippets so users can
-modify tip block geometry/material/contact directly without going through a
-complex builder.
+Role in runtime architecture:
+    Implements tactile sensing models, presets, and helpers used for sim-to-real realism.
+Key collaborators:
+    - `robot_grasp.config.paths.ASSETS_DIR`
+    - `robot_grasp.robotics.sensing.defaults`
+Invariants and safety constraints:
+    - Keep sensing behavior grounded in calibration-driven model assumptions.
+    - Preserve explicit saturation and fallback behavior for modeled and idealized paths.
 """
+
 
 from __future__ import annotations
 
