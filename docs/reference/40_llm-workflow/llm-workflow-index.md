@@ -1,16 +1,23 @@
 ---
 type: moc
 status: active
-updated: 2026-04-04
+updated: 2026-04-05
 tags: [llm, workflow, index, navigation]
 ---
 
 # LLM Workflow Index
 
+## Usage-Facing Entry
+
+- [Simulator Usage LLM Tools and Agents](../../simulator-usage/llm-tools-and-agents.md)
+
+Use that page first if you want to work on OPT in VS Code with GitHub Copilot or another compatible LLM client and you need the practical operator guide rather than the full governance map.
+
 ## Operating Contracts
 
 - [Agentic Development Operating System](./agentic-development-operating-system.md)
 - [Specialized Agentic Toolkit](./specialized-agentic-toolkit.md)
+- [Reference Memory System](../50_memory/memory-system-index.md)
 - [LLM Development System](../00_home/llm-development-system.md)
 - [Agentic Assets Registry Mirror](./agentic-assets-registry.md)
 
@@ -23,6 +30,7 @@ tags: [llm, workflow, index, navigation]
 ## Automation
 
 - [Obsidian Code Map Automation](./obsidian-code-map-automation.md)
+- [Memory Formation Model](../50_memory/memory-formation-model.md)
 - [Python Documentation Convention](./python-documentation-convention.md)
 - [Python Documentation Queue](./python-documentation-overhaul-queue.md)
 

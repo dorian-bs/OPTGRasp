@@ -2,7 +2,7 @@
 type: contract
 scope: reference-vault
 status: active
-updated: 2026-04-04
+updated: 2026-04-05
 tags: [obsidian, structure, llm, governance]
 ---
 
@@ -20,6 +20,7 @@ If a file does not satisfy its intended function, update or delete it.
 5. Ask user approval only for major behavior-contract changes.
 6. Keep simulator usage docs in `docs/simulator-usage` and app-development vault in `docs/reference`.
 7. Mirror `.github` agentic assets in `40_llm-workflow` so Obsidian navigation stays complete.
+8. Separate evolving memory from fixed memory; provisional insight should not bypass consolidation.
 
 ## File Registry
 
@@ -54,6 +55,14 @@ If a file does not satisfy its intended function, update or delete it.
 | `40_llm-workflow/python-documentation-overhaul-queue.md` | Dependency-aware file queue for Python documentation overhaul. | Historical and operational queue artifact for overhaul batches. | Keep while convention campaign remains relevant. | Queue generation logic or campaign lifecycle changes. |
 | `40_llm-workflow/compact-profile/campaign-compact-refactor.md` | Contract and safety invariants for compact-profile campaign. | Strategic campaign charter with ledger and go/no-go rules. | Keep. | Campaign goals, invariants, or acceptance rules change. |
 | `40_llm-workflow/compact-profile/wave-prompts.md` | Canonical prompts for waves A-E in one file. | Single compact prompt source to avoid cross-file drift. | Keep. | Wave scope/rules/verification changes. |
+| `50_memory/memory-system-index.md` | Main entry for the reference-memory layer. | Stable top-level navigation for evolving and fixed memory plus domain ownership. | Keep. | Any add/remove/rename in `50_memory`. |
+| `50_memory/memory-formation-model.md` | Brain-inspired memory model and consolidation rules. | Canonical explanation of how provisional understanding becomes fixed guidance. | Keep concise and cross-linked. | Memory governance model changes. |
+| `50_memory/evolving-memory/evolving-memory-index.md` | Navigation for provisional memory surfaces. | Single index for current process understanding notes. | Keep concise. | Any add/remove/rename in `50_memory/evolving-memory`. |
+| `50_memory/evolving-memory/cross-cutting-process-understanding.md` | Provisional whole-system process map. | Shared evolving memory for how the codebase currently works end-to-end. | Keep provisional and evidence-linked. | Architecture understanding changes materially. |
+| `50_memory/evolving-memory/specialization/*-evolving-memory.md` | Domain-local evolving memory for specialist agents. | Provisional memory surfaces for per-domain process understanding and promotion candidates. | Keep compact and update when understanding moves. | Major domain-learning change or cross-domain contract shift. |
+| `50_memory/fixed-memory/fixed-memory-index.md` | Navigation for consolidated memory surfaces. | Single index for stable development and storage guidance. | Keep concise. | Any add/remove/rename in `50_memory/fixed-memory`. |
+| `50_memory/fixed-memory/development-and-data-storage-guidelines.md` | Cross-cutting stable rules for development and storage. | Canonical guide for what belongs in the vault, `.github`, reviews, programs, and data outputs. | Keep canonical. | Development/storage contract changes. |
+| `50_memory/fixed-memory/specialization/*-fixed-memory.md` | Domain-local fixed memory for specialist agents. | Consolidated domain invariants and validation expectations. | Keep contract-bearing and compact. | Stable domain contract changes or promotion from evolving memory. |
 | `60_code-map/app-development-code-map.md` | Generated hotspot/index entry for module relationship notes. | Main navigation page for Obsidian architecture graph exploration. | Keep generated. | Run `src/scripts/generate_obsidian_map.sh`. |
 | `60_code-map/module-intent-registry.json` | Machine-readable module intent map with namespace defaults and overrides. | Canonical intent contract used by exporter and LLM tooling to explain module purpose. | Keep. | New modules, changed intent contracts, or guardrail updates. |
 | `60_code-map/modules/*` | Generated one-note-per-module relationship pages. | Dense module map with imports and dependents for LLM exploration. | Keep generated. | Run `src/scripts/generate_obsidian_map.sh`. |

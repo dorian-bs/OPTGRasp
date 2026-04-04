@@ -1,8 +1,8 @@
 ---
 type: agent
 status: active
-updated: 2026-04-04
-version: 1.0
+updated: 2026-04-05
+version: 1.1
 tags: [agent, runtime, determinism, integration]
 description: "Use for runtime loop, simulator stepping, reset lifecycle, and thread-boundary changes where deterministic behavior matters."
 name: "Runtime"
@@ -32,6 +32,17 @@ Before editing runtime behavior, load these modules in order:
 7. `src/robot_grasp/ui/runtime/shared/state.py`
 8. `src/robot_grasp/simulator/pinch_task.py`
 9. `src/robot_grasp/ui/dashboard/interaction/runtime.py`
+
+## Shared Memory Context
+
+Before editing or consolidating runtime understanding, load:
+
+1. `.github/instructions/reference-memory-governance.instructions.md`
+2. `docs/reference/50_memory/memory-system-index.md`
+3. `docs/reference/50_memory/fixed-memory/development-and-data-storage-guidelines.md`
+4. `docs/reference/50_memory/fixed-memory/specialization/runtime-fixed-memory.md`
+5. `docs/reference/50_memory/evolving-memory/cross-cutting-process-understanding.md`
+6. `docs/reference/50_memory/evolving-memory/specialization/runtime-evolving-memory.md`
 
 ## Runtime Loop Mental Model
 
@@ -75,6 +86,12 @@ Before editing runtime behavior, load these modules in order:
 2. Keep lock-safe SharedState access boundaries explicit.
 3. Keep control/output fallback semantics bounded and visible.
 4. Keep structured runtime logging for runtime-critical paths.
+
+## Memory Update Contract
+
+1. Write changing lifecycle or cadence understanding into runtime evolving memory first.
+2. Promote runtime rules into fixed memory only when reset, scheduling, or queue behavior is clearly stable.
+3. Update adjacent UI, control, or optimization memory notes when runtime behavior changes their operating contract.
 
 ## Directional Change Policy
 

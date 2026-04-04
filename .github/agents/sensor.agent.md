@@ -1,8 +1,8 @@
 ---
 type: agent
 status: active
-updated: 2026-04-04
-version: 2.0
+updated: 2026-04-05
+version: 2.1
 tags: [agent, sensing, realism, calibration, sim2real]
 description: "Use for sensor-model fidelity, calibration behavior, saturation/noise contracts, and sensor-family routing changes grounded in empirical behavior."
 name: "Sensor"
@@ -31,6 +31,17 @@ Before editing sensor behavior, load these modules in order:
 6. `src/robot_grasp/simulator/pinch_task.py`
 7. `src/robot_grasp/ui/runtime/physics/mixins/sensor.py`
 8. `src/robot_grasp/ui/dashboard/interaction/controls.py`
+
+## Shared Memory Context
+
+Before editing or consolidating sensor understanding, load:
+
+1. `.github/instructions/reference-memory-governance.instructions.md`
+2. `docs/reference/50_memory/memory-system-index.md`
+3. `docs/reference/50_memory/fixed-memory/development-and-data-storage-guidelines.md`
+4. `docs/reference/50_memory/fixed-memory/specialization/sensor-fixed-memory.md`
+5. `docs/reference/50_memory/evolving-memory/cross-cutting-process-understanding.md`
+6. `docs/reference/50_memory/evolving-memory/specialization/sensor-evolving-memory.md`
 
 ## Sensor Pipeline Mental Model
 
@@ -79,6 +90,12 @@ Before editing sensor behavior, load these modules in order:
 2. Keep fallback-to-ideal behavior explicit and observable.
 3. Preserve sensor saturation and bounds contracts.
 4. Avoid silent drift in channel-sign and calibration assumptions.
+
+## Memory Update Contract
+
+1. Record evolving sensor realism understanding in the sensor evolving-memory note.
+2. Promote only validation-backed sensing rules into fixed sensor memory.
+3. Update adjacent runtime or UI memory notes when sensor changes alter fallback, calibration, or persistence behavior outside the sensor module itself.
 
 ## Directional Change Policy
 

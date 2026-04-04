@@ -1,8 +1,8 @@
 ---
 type: agent
 status: active
-updated: 2026-04-04
-version: 2.0
+updated: 2026-04-05
+version: 2.1
 tags: [agent, ui, shared-state, concurrency, dashboard]
 description: "Use for dashboard/runtime shared-state updates where UI-thread and physics-thread boundaries, persistence payload safety, and deterministic state flow are critical."
 name: "UI"
@@ -32,6 +32,17 @@ Before editing UI/shared-state behavior, load these modules in order:
 7. `src/robot_grasp/ui/dashboard/analysis/optimization.py`
 8. `src/robot_grasp/ui/runtime/shared/state.py`
 9. `src/robot_grasp/ui/runtime/physics/thread.py`
+
+## Shared Memory Context
+
+Before editing or consolidating UI/shared-state understanding, load:
+
+1. `.github/instructions/reference-memory-governance.instructions.md`
+2. `docs/reference/50_memory/memory-system-index.md`
+3. `docs/reference/50_memory/fixed-memory/development-and-data-storage-guidelines.md`
+4. `docs/reference/50_memory/fixed-memory/specialization/ui-fixed-memory.md`
+5. `docs/reference/50_memory/evolving-memory/cross-cutting-process-understanding.md`
+6. `docs/reference/50_memory/evolving-memory/specialization/ui-evolving-memory.md`
 
 ## Dashboard Mental Model
 
@@ -102,6 +113,12 @@ Before editing UI/shared-state behavior, load these modules in order:
 2. Keep shared-state lock boundaries explicit.
 3. Preserve persistence schema compatibility or version schema changes explicitly.
 4. Keep UI control naming contracts stable and test-covered.
+
+## Memory Update Contract
+
+1. Capture shifting UI callback, persistence, or shared-state understanding in UI evolving memory first.
+2. Promote only stable UI/shared-state invariants into fixed UI memory.
+3. Update adjacent runtime or optimization memory notes when UI changes alter their operator-facing contract or stored schema.
 
 ## Directional Change Policy
 

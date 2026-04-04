@@ -1,8 +1,15 @@
+---
+type: guide
+status: active
+updated: 2026-04-05
+tags: [usage, sensor, modeling]
+---
+
 # Sensor Modeling
 
 Goal: keep sensor behavior empirically grounded while remaining stable in real-time UI/physics loops.
 
-**Navigation:** [Home](../../README.md) · [Usage Index](./simulator-usage-docs.md) · [Architecture](./simulator-architecture.md) · [Control Modeling](./control-modeling.md) · [Optimization + Validation](./optimization-and-validation.md)
+**Navigation:** [Home](../../README.md) · [Usage Index](./simulator-usage-docs.md) · [LLM Tools + Agents](./llm-tools-and-agents.md) · [Architecture](./simulator-architecture.md) · [Control Modeling](./control-modeling.md) · [Optimization + Validation](./optimization-and-validation.md)
 
 ## Current Implemented Families
 

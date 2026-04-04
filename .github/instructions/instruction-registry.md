@@ -1,7 +1,7 @@
 ---
 type: registry
 status: active
-updated: 2026-04-04
+updated: 2026-04-05
 tags: [instructions, registry, conventions]
 ---
 
@@ -11,6 +11,7 @@ tags: [instructions, registry, conventions]
 
 - `.github/instructions/python-documentation-convention.instructions.md`
 - `.github/instructions/agentic-toolkit-governance.instructions.md`
+- `.github/instructions/reference-memory-governance.instructions.md`
 
 ## Contract
 

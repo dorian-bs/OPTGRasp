@@ -51,7 +51,7 @@ class TestOptimizationParallelWorkerRuntime(unittest.TestCase):
         self.assertTrue(session._parallel_preview_enabled())
 
         self.assertTrue(session._parallel_preview_should_run(0, 8))
-        self.assertFalse(session._parallel_preview_should_run(1, 8))
+        self.assertTrue(session._parallel_preview_should_run(1, 8))
 
 
 if __name__ == "__main__":

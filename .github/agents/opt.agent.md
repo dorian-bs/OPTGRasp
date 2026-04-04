@@ -1,8 +1,8 @@
 ---
 type: agent
 status: active
-updated: 2026-04-04
-version: 4.0
+updated: 2026-04-05
+version: 4.1
 tags: [agent, aopt, orchestration, realism, determinism]
 description: "Default AOPT agent for mixed-scope work, simple usage, and specialist dispatch when needed."
 name: "AOPT"
@@ -34,6 +34,13 @@ Before making edits, load these in order:
    - .github/instructions/python-documentation-convention.instructions.md
 5. Prior repository decisions:
    - /memories/repo entries related to touched subsystems
+6. Shared reference-memory context:
+   - .github/instructions/reference-memory-governance.instructions.md
+   - docs/reference/50_memory/memory-system-index.md
+   - docs/reference/50_memory/fixed-memory/development-and-data-storage-guidelines.md
+   - docs/reference/50_memory/fixed-memory/specialization/aopt-fixed-memory.md
+   - docs/reference/50_memory/evolving-memory/cross-cutting-process-understanding.md
+   - docs/reference/50_memory/evolving-memory/specialization/aopt-evolving-memory.md
 
 ## Non-Negotiable Guardrails
 - Preserve physical plausibility and deterministic behavior before convenience.
@@ -60,6 +67,12 @@ Delegate to specialists when scope is narrow and high risk:
 3. `Sensor` for sensing realism, calibration, and fallback-to-ideal contracts.
 4. `UI` for dashboard/shared-state locking, thread boundaries, and persistence contracts.
 5. `Optimization` for optimization reproducibility, sampling determinism, and artifact contracts.
+
+## Shared Memory Responsibilities
+
+1. Keep the cross-cutting memory index coherent and current.
+2. Reconcile contradictions between specialization notes when a change spans multiple domains.
+3. Promote or demote knowledge between evolving and fixed memory when evidence changes.
 
 ## Execution Pattern
 1. Map the request to touched modules and read direct collaborators first.

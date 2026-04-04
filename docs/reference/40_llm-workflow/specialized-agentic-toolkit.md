@@ -1,13 +1,24 @@
 ---
 type: workflow
 status: active
-updated: 2026-04-04
+updated: 2026-04-05
 tags: [llm, workflow, agents, skills, governance]
 ---
 
 # Specialized Agentic Toolkit
 
 This is the canonical architecture for OPT's specialist LLM development stack.
+
+## Layer 0: Shared Reference Memory
+
+Shared memory surfaces:
+
+- `.github/instructions/reference-memory-governance.instructions.md`
+- `docs/reference/50_memory/memory-system-index.md`
+- `docs/reference/50_memory/evolving-memory/`
+- `docs/reference/50_memory/fixed-memory/`
+
+This layer gives every specialist a shared memory-formation contract while preserving domain ownership through specialization notes.
 
 ## Layer 1: Specialist Agents
 
@@ -97,7 +108,8 @@ Any structural update to agentic assets must synchronize:
 1. `.github/agentic-assets-registry.md`
 2. relevant sub-indexes (`agents`, `prompts`, `instructions`, `skills`)
 3. `docs/reference/40_llm-workflow/agentic-assets-registry.md`
-4. `.github/CHANGELOG.md`
+4. `docs/reference/50_memory/memory-system-index.md` and affected specialization memory notes when ownership or memory structure changes
+5. `.github/CHANGELOG.md`
 
 Run governance validation after structural updates:
 

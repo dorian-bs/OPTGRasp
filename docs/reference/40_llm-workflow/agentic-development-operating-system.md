@@ -1,7 +1,7 @@
 ---
 type: workflow
 status: active
-updated: 2026-04-04
+updated: 2026-04-05
 tags: [llm, workflow, agentic, reliability, observability]
 ---
 
@@ -19,25 +19,31 @@ OPT is realism-first: preserve physically meaningful sensing/control behavior so
    - `docs/reference/60_code-map/module-intent-registry.json`
    - Generated per-module intent in `docs/reference/60_code-map/modules/*.md`
 
-2. Structure layer
+2. Memory layer
+   - `docs/reference/50_memory/memory-system-index.md`
+   - `docs/reference/50_memory/evolving-memory/`
+   - `docs/reference/50_memory/fixed-memory/`
+
+3. Structure layer
    - `run/architecture/analyze_codebase_graph.py`
    - `run/architecture/export_obsidian_module_map.py`
 
-3. Observability layer
+4. Observability layer
    - `robot_grasp.config.runtime_logging.configure_runtime_logging`
    - `robot_grasp.config.runtime_logging.log_event`
 
-4. Validation layer
+5. Validation layer
    - Focused tests by module intent guardrails
 
 ## Fast Reliable Loop
 
 1. Resolve touched modules from code map notes.
-2. Read module guardrails and realism impact before editing.
-3. Implement smallest coherent change batch.
-4. Emit structured log events on runtime-critical paths.
-5. Run focused tests tied to touched intent contracts.
-6. Regenerate code map if architecture relationships changed.
+2. Read fixed-memory and evolving-memory context for the touched domain.
+3. Read module guardrails and realism impact before editing.
+4. Implement smallest coherent change batch.
+5. Emit structured log events on runtime-critical paths.
+6. Run focused tests tied to touched intent contracts.
+7. Regenerate code map if architecture relationships changed.
 
 ## Realism Guardrails For Agents
 

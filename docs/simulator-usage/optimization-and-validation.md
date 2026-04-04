@@ -1,8 +1,15 @@
+---
+type: guide
+status: active
+updated: 2026-04-05
+tags: [usage, optimization, validation]
+---
+
 # Optimization and Validation
 
 This page documents the production optimization and model-validation workflows currently available in OPT.
 
-**Navigation:** [Home](../../README.md) · [Usage Index](./simulator-usage-docs.md) · [Getting Started](./getting-started.md) · [Architecture](./simulator-architecture.md) · [Control Modeling](./control-modeling.md) · [Sensor Modeling](./sensor-modeling.md) · [Test Coverage Map](./test-coverage-map.md)
+**Navigation:** [Home](../../README.md) · [Usage Index](./simulator-usage-docs.md) · [Getting Started](./getting-started.md) · [LLM Tools + Agents](./llm-tools-and-agents.md) · [Architecture](./simulator-architecture.md) · [Control Modeling](./control-modeling.md) · [Sensor Modeling](./sensor-modeling.md) · [Test Coverage Map](./test-coverage-map.md)
 
 ## Workflow Overview
 

@@ -2,7 +2,7 @@
 type: log
 scope: reference-vault
 status: active
-updated: 2026-04-04
+updated: 2026-04-05
 tags: [obsidian, changelog, llm, maintenance]
 ---
 
@@ -20,6 +20,18 @@ Keep entries short, factual, and decision-focused.
 - Impact:
 - Follow-up:
 ```
+
+## 2026-04-05
+
+- Change: Added `50_memory/` with explicit `evolving-memory/` and `fixed-memory/` subtrees plus cross-cutting and per-specialist memory notes.
+- Why: The reference vault needed a canonical brain-like memory layer that separates provisional process understanding from durable development and storage guidance.
+- Impact: Specialist agents now have one shared memory architecture inside `docs/reference`, with a clear promotion path from evolving knowledge into fixed guidance.
+- Follow-up: Keep specialization notes compact and split any note that starts mixing multiple independent concepts.
+
+- Change: Linked the new memory layer from vault home, workflow indexes, and structure contracts.
+- Why: The new memory system needed to be discoverable from the same surfaces that already drive LLM navigation and vault maintenance.
+- Impact: The memory layer is now part of the vault's canonical architecture rather than an isolated folder.
+- Follow-up: Update these entry surfaces whenever the memory tree gains or loses canonical notes.
 
 ## 2026-04-04
 

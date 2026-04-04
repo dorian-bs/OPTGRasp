@@ -1475,10 +1475,11 @@ class UIOptimizationMixin:
 
     @staticmethod
     def _parallel_preview_should_run(batch_index, total_batches):
-        """Limit preview load to one representative batch per generation."""
+        """Keep visible runtime replay aligned with each parallel batch."""
 
+        _ = batch_index
         _ = total_batches
-        return int(batch_index) == 0
+        return True
 
     @staticmethod
     def _controller_compute_stage_ms(debug_info):
@@ -2855,7 +2856,7 @@ class UIOptimizationMixin:
                     "parallel_workers": int(parallel_workers),
                     "evaluation_backend": "process_pool_hidden" if worker_pool is not None else "single_runtime",
                     "parallel_preview_enabled": bool(parallel_preview_enabled),
-                    "parallel_preview_policy": "first_batch_per_generation",
+                    "parallel_preview_policy": "each_batch_per_generation",
                     "generations": generations,
                     "eval_duration_s": float(sum(self._scenario_eval_budget_s(s) for s in scenarios)),
                     "eval_duration_mode": "scenario_end_time",

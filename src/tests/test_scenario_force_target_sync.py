@@ -57,15 +57,14 @@ class TestScenarioForceTargetSync(unittest.TestCase):
 
         self.assertGreater(loop.state.target_force, 0.0)
 
-    def test_skips_manual_scenario(self):
-        """Validate skips manual scenario."""
+    def test_default_scenario_uses_target_force_profile_when_present(self):
+        """Validate default scenario can drive target force when profile data exists."""
         loop = _DummyLoop()
-        loop.state.target_force = 0.33
         loop.scenario_player.scenario_id = ui_defaults.DEFAULT_SCENARIO_ID
 
         loop._sync_target_force_from_scenario()
 
-        self.assertAlmostEqual(loop.state.target_force, 0.33)
+        self.assertGreater(loop.state.target_force, 0.0)
 
     def test_skips_non_force_control_mode(self):
         """Validate skips non force control mode."""

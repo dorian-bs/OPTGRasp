@@ -8,7 +8,7 @@ This repository now supports three production workflows:
 2. Headless optimization batches for morphology/controller search.
 3. Sensor surrogate training and model-validation reporting.
 
-**Navigation:** [Simulator Usage Docs](docs/simulator-usage/simulator-usage-docs.md) · [Getting Started](docs/simulator-usage/getting-started.md) · [Architecture](docs/simulator-usage/simulator-architecture.md) · [Control + Onboarding](docs/simulator-usage/control-and-robot-onboarding.md) · [Sensor Modeling](docs/simulator-usage/sensor-modeling.md) · [Control Modeling](docs/simulator-usage/control-modeling.md) · [Optimization + Validation](docs/simulator-usage/optimization-and-validation.md) · [Test Coverage Map](docs/simulator-usage/test-coverage-map.md) · [Collaboration](docs/simulator-usage/collaboration-playbook.md) · [Paper Summary](docs/simulator-usage/paper-summary-hardman-2025.md)
+**Navigation:** [Simulator Usage Docs](docs/simulator-usage/simulator-usage-docs.md) · [Getting Started](docs/simulator-usage/getting-started.md) · [LLM Tools + Agents](docs/simulator-usage/llm-tools-and-agents.md) · [Architecture](docs/simulator-usage/simulator-architecture.md) · [Control + Onboarding](docs/simulator-usage/control-and-robot-onboarding.md) · [Sensor Modeling](docs/simulator-usage/sensor-modeling.md) · [Control Modeling](docs/simulator-usage/control-modeling.md) · [Optimization + Validation](docs/simulator-usage/optimization-and-validation.md) · [Test Coverage Map](docs/simulator-usage/test-coverage-map.md) · [Collaboration](docs/simulator-usage/collaboration-playbook.md) · [Paper Summary](docs/simulator-usage/paper-summary-hardman-2025.md)
 
 ## Quick Start
 
@@ -96,10 +96,11 @@ python run/architecture/analyze_codebase_graph.py \
 bash src/scripts/generate_obsidian_map.sh
 ```
 
-## LLM Agent Quickstart
+## LLM Tools and Agent Quickstart
 
 If you are using an autonomous coding agent in this repository, start here:
 
+- Operator manual for users and maintainers: [docs/simulator-usage/llm-tools-and-agents.md](docs/simulator-usage/llm-tools-and-agents.md)
 - Repository agent contract: [AGENTS.md](AGENTS.md)
 - Copilot repo instructions: [.github/copilot-instructions.md](.github/copilot-instructions.md)
 - Agentic assets registry: [.github/agentic-assets-registry.md](.github/agentic-assets-registry.md)
@@ -132,6 +133,7 @@ data/                XML assets, sensor data, plots, and artifacts
 
 - Simulator usage docs root: [docs/simulator-usage/simulator-usage-docs.md](docs/simulator-usage/simulator-usage-docs.md)
 - Setup and troubleshooting: [docs/simulator-usage/getting-started.md](docs/simulator-usage/getting-started.md)
+- LLM operator manual for using and modifying OPT with agents: [docs/simulator-usage/llm-tools-and-agents.md](docs/simulator-usage/llm-tools-and-agents.md)
 - Runtime architecture and thread contract: [docs/simulator-usage/simulator-architecture.md](docs/simulator-usage/simulator-architecture.md)
 - Controller tuning and robot/XML onboarding: [docs/simulator-usage/control-and-robot-onboarding.md](docs/simulator-usage/control-and-robot-onboarding.md)
 - Sensor families and calibration roadmap: [docs/simulator-usage/sensor-modeling.md](docs/simulator-usage/sensor-modeling.md)

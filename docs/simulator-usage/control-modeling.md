@@ -1,8 +1,15 @@
+---
+type: guide
+status: active
+updated: 2026-04-05
+tags: [usage, control, modeling]
+---
+
 # Control Modeling
 
 Goal: keep force control robust across contact regimes while preserving a compact, testable implementation.
 
-**Navigation:** [Home](../../README.md) · [Usage Index](./simulator-usage-docs.md) · [Architecture](./simulator-architecture.md) · [Control + Onboarding](./control-and-robot-onboarding.md) · [Sensor Modeling](./sensor-modeling.md) · [Test Coverage Map](./test-coverage-map.md)
+**Navigation:** [Home](../../README.md) · [Usage Index](./simulator-usage-docs.md) · [LLM Tools + Agents](./llm-tools-and-agents.md) · [Architecture](./simulator-architecture.md) · [Control + Onboarding](./control-and-robot-onboarding.md) · [Sensor Modeling](./sensor-modeling.md) · [Test Coverage Map](./test-coverage-map.md)
 
 ## Current Runtime Behavior
 

@@ -1,7 +1,7 @@
 ---
 type: log
 status: active
-updated: 2026-04-04
+updated: 2026-04-05
 tags: [agentic, changelog, governance]
 ---
 
@@ -14,6 +14,17 @@ tags: [agentic, changelog, governance]
 - Why:
 - Impact:
 - Follow-up:
+
+## 2026-04-05
+- Change: Added shared reference-memory governance instruction plus a new `docs/reference/50_memory/` brain-like memory layer split into evolving and fixed memory.
+- Why: Specialist agents needed a canonical way to capture provisional process understanding separately from durable development and data-storage guidance.
+- Impact: Agents now have shared memory-update rules, per-domain memory notes, and a dedicated reference-vault structure for consolidation and reconsolidation.
+- Follow-up: Keep specialization memory notes compact and promote only validation-backed rules into fixed memory.
+
+- Change: Wired all specialist agents to the shared memory system and updated workflow mirrors/indexes to include the new memory layer.
+- Why: The memory structure would not influence execution unless startup context and governance surfaces pointed at it directly.
+- Impact: `AOPT`, `Control`, `Runtime`, `Sensor`, `UI`, and `Optimization` now share one memory contract while preserving domain ownership.
+- Follow-up: Refine domain notes after a few real update cycles and split any note that becomes too broad.
 
 ## 2026-04-04
 - Change: Added a dedicated architecture review domain under `docs/reference/30_reviews/architecture/` and moved architecture report notes into that folder.

@@ -60,7 +60,12 @@
     "s_opt_evo_cat_scenario_id_squeeze_hold": true,
     "s_opt_evo_cat_controller_input_filter_method_lpf": true,
     "s_opt_evo_cat_controller_input_filter_method_robust_lpf": true,
-    "s_opt_evo_num_pre_contact_velocity_scale": true
+    "s_opt_evo_num_pre_contact_velocity_scale": true,
+    "s_opt_star_poly_00": true,
+    "s_opt_star_poly_01": true,
+    "s_opt_star_poly_02": true,
+    "s_opt_star_poly_03": true,
+    "s_opt_star_poly_04": true
   },
   "plot_slot_assignments": {
     "slot_1": "force",

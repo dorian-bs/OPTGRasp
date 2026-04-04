@@ -1,7 +1,7 @@
 ---
 type: moc
 status: active
-updated: 2026-04-04
+updated: 2026-04-05
 tags: [moc, knowledge-system, llm]
 ---
 
@@ -13,6 +13,8 @@ This vault is structured for high-signal LLM execution: minimal files, explicit 
 
 - [Vault Structure Contract](./VAULT-STRUCTURE.md)
 - [Vault Change Log](./VAULT-CHANGELOG.md)
+- [Reference Memory System](../50_memory/memory-system-index.md)
+- [Memory Formation Model](../50_memory/memory-formation-model.md)
 - [Reference Dataview Dashboard](./dataview-dashboard.md)
 - [Simulator Usage Docs](../../simulator-usage/simulator-usage-docs.md)
 - [LLM Development Workflow](./llm-development-system.md)
@@ -48,8 +50,10 @@ This vault is structured for high-signal LLM execution: minimal files, explicit 
 2. Prefer linking notes over duplicating content.
 3. Keep implementation history in dated review notes and the vault changelog.
 4. Keep active plans in program notes.
-5. Keep LLM prompt/process recipes in 40_llm-workflow.
-6. Allow strong simplification decisions; request user approval only for major behavior-contract changes.
+5. Route provisional system understanding into evolving memory before turning it into fixed guidance.
+6. Promote only stable, validated knowledge into fixed memory.
+7. Keep LLM prompt/process recipes in 40_llm-workflow.
+8. Allow strong simplification decisions; request user approval only for major behavior-contract changes.
 
 ## Suggested Obsidian Views
 

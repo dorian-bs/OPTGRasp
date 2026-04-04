@@ -1,8 +1,15 @@
+---
+type: guide
+status: active
+updated: 2026-04-05
+tags: [usage, getting-started]
+---
+
 # Getting Started
 
 If you only read one doc before running OPT, read this one.
 
-**Navigation:** [Home](../../README.md) · [Usage Index](./simulator-usage-docs.md) · [Architecture](./simulator-architecture.md) · [Control + Onboarding](./control-and-robot-onboarding.md) · [Sensor Modeling](./sensor-modeling.md) · [Control Modeling](./control-modeling.md) · [Optimization + Validation](./optimization-and-validation.md) · [Test Coverage Map](./test-coverage-map.md)
+**Navigation:** [Home](../../README.md) · [Usage Index](./simulator-usage-docs.md) · [LLM Tools + Agents](./llm-tools-and-agents.md) · [Architecture](./simulator-architecture.md) · [Control + Onboarding](./control-and-robot-onboarding.md) · [Sensor Modeling](./sensor-modeling.md) · [Control Modeling](./control-modeling.md) · [Optimization + Validation](./optimization-and-validation.md) · [Test Coverage Map](./test-coverage-map.md)
 
 ## 1) Environment Setup
 
@@ -74,7 +81,17 @@ python run/optimization/run_headless_optimization.py \
 	--all-xml
 ```
 
-## 4) Fast Troubleshooting
+## 4) LLM Tools and Agents
+
+If you plan to modify OPT with GitHub Copilot or another compatible LLM client, read [LLM Tools and Agents](./llm-tools-and-agents.md) before editing.
+
+Start with `AOPT` for mixed-scope work.
+Switch to `Control`, `Runtime`, `Sensor`, `UI`, or `Optimization` only when the task is concentrated in that subsystem.
+If your client does not surface the repo agents directly, use [LLM Workflow Index](../reference/40_llm-workflow/llm-workflow-index.md) and the governance dispatch prompt in `.github/prompts/manual/governance/dispatch.prompt.md`.
+
+Install or confirm the recommended editor stack from `.vscode/extensions.json` so Copilot Chat, Pylance, Ruff, Error Lens, and Todo Tree are available.
+
+## 5) Fast Troubleshooting
 
 When UI startup or runtime behavior looks wrong:
 
@@ -107,8 +124,9 @@ python -m pytest \
 	src/tests/test_ui_sensor_override_updates.py -q
 ```
 
-## 5) What to Read Next
+## 6) What to Read Next
 
+- LLM-assisted development workflow: [llm-tools-and-agents.md](./llm-tools-and-agents.md)
 - Runtime contracts and thread boundaries: [simulator-architecture.md](./simulator-architecture.md)
 - Tuning and robot XML onboarding: [control-and-robot-onboarding.md](./control-and-robot-onboarding.md)
 - Optimization and validation workflow: [optimization-and-validation.md](./optimization-and-validation.md)

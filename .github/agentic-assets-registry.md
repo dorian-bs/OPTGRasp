@@ -1,7 +1,7 @@
 ---
 type: registry
 status: active
-updated: 2026-04-04
+updated: 2026-04-05
 tags: [agentic, registry, governance]
 ---
 
@@ -62,6 +62,7 @@ tags: [agentic, registry, governance]
 
 - `.github/instructions/agentic-toolkit-governance.instructions.md`
 - `.github/instructions/python-documentation-convention.instructions.md`
+- `.github/instructions/reference-memory-governance.instructions.md`
 - `.github/instructions/instruction-registry.md`
 - `.github/instructions/instruction-surface.md`
 

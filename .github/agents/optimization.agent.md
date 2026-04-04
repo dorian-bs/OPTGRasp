@@ -1,8 +1,8 @@
 ---
 type: agent
 status: active
-updated: 2026-04-04
-version: 2.0
+updated: 2026-04-05
+version: 2.1
 tags: [agent, optimization, validation, experiments, reproducibility]
 description: "Use for headless optimization behavior, objective function changes, scenario sampling, and validation artifact contracts."
 name: "Optimization"
@@ -30,6 +30,17 @@ Before editing optimization behavior, load these modules in order:
 5. `src/robot_grasp/ui/runtime/physics/thread.py`
 6. `src/robot_grasp/config/scenarios/runtime.py`
 7. `run/optimization/run_headless_optimization.py`
+
+## Shared Memory Context
+
+Before editing or consolidating optimization understanding, load:
+
+1. `.github/instructions/reference-memory-governance.instructions.md`
+2. `docs/reference/50_memory/memory-system-index.md`
+3. `docs/reference/50_memory/fixed-memory/development-and-data-storage-guidelines.md`
+4. `docs/reference/50_memory/fixed-memory/specialization/optimization-fixed-memory.md`
+5. `docs/reference/50_memory/evolving-memory/cross-cutting-process-understanding.md`
+6. `docs/reference/50_memory/evolving-memory/specialization/optimization-evolving-memory.md`
 
 ## Optimization Mental Model
 
@@ -72,6 +83,12 @@ Before editing optimization behavior, load these modules in order:
 2. Preserve deterministic sampling and scenario synchronization behavior.
 3. Maintain worker-thread safety for UI-coupled optimization paths.
 4. Preserve output schema for downstream analysis scripts.
+
+## Memory Update Contract
+
+1. Capture evolving search and artifact understanding in optimization evolving memory.
+2. Promote only stable schema and reproducibility rules into fixed optimization memory.
+3. Update adjacent runtime, UI, or control memory notes when optimization changes redefine their shared contract surfaces.
 
 ## Directional Change Policy
 

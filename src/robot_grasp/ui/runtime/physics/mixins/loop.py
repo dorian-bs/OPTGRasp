@@ -314,8 +314,6 @@ class PhysicsThreadLoopMixin:
         scenario = getattr(self.scenario_player, "scenario", None)
         if scenario is None:
             return
-        if str(getattr(self.scenario_player, "scenario_id", ui_defaults.DEFAULT_SCENARIO_ID)) == ui_defaults.DEFAULT_SCENARIO_ID:
-            return
 
         t_force = getattr(scenario, "target_force_times", None)
         v_force = getattr(scenario, "target_force_values", None)
