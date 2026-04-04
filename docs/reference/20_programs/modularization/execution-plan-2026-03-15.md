@@ -35,7 +35,7 @@ Tier-1 hotspots (execution-critical):
 1. robot_grasp.ui.runtime.physics.thread (0.7473)
 2. robot_grasp.ui.dashboard.manager (0.7305)
 3. robot_grasp.robotics.control (0.7040)
-4. robot_grasp.ui.dashboard.mixins.controls (0.7024)
+4. robot_grasp.ui.dashboard.interaction.controls (0.7024)
 5. robot_grasp.ui.runtime.physics.mixins.env (0.5391)
 
 Tier-2 hotspots (next wave):
@@ -126,7 +126,7 @@ Changes:
 Target files:
 
 - src/robot_grasp/ui/dashboard/manager.py
-- src/robot_grasp/ui/dashboard/mixins/controls.py
+- src/robot_grasp/ui/dashboard/interaction/controls.py
 - src/robot_grasp/ui/runtime/app.py
 
 Validation:
@@ -197,8 +197,8 @@ Changes:
 Target files:
 
 - src/robot_grasp/ui/runtime/shared/state.py
-- src/robot_grasp/ui/dashboard/mixins/persistence.py
-- src/robot_grasp/ui/dashboard/mixins/controls.py
+- src/robot_grasp/ui/dashboard/analysis/persistence.py
+- src/robot_grasp/ui/dashboard/interaction/controls.py
 
 Validation:
 

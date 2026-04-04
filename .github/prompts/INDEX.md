@@ -39,6 +39,16 @@ tags: [prompts, registry, campaigns]
 - `.github/prompts/agentic-governance/implement.prompt.md`
 - `.github/prompts/agentic-governance/dispatch.prompt.md`
 
+## Periodic Reviews Campaign
+
+- `.github/prompts/periodic-reviews/plan-review-cycle.prompt.md`
+- `.github/prompts/periodic-reviews/generate-codebase-quality-review.prompt.md`
+- `.github/prompts/periodic-reviews/generate-runtime-execution-performance-review.prompt.md`
+- `.github/prompts/periodic-reviews/generate-control-runtime-safety-review.prompt.md`
+- `.github/prompts/periodic-reviews/generate-ui-shared-state-review.prompt.md`
+- `.github/prompts/periodic-reviews/generate-sensor-realism-review.prompt.md`
+- `.github/prompts/periodic-reviews/generate-optimization-validation-review.prompt.md`
+
 ## Sensor Controller Overhaul Campaign
 
 - `.github/prompts/sensor-controller-overhaul/plan.prompt.md`

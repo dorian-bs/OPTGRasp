@@ -198,7 +198,7 @@ Overhaul the sensor modeling pipeline to faithfully simulate the 15 fingertip ty
 ## Phase 5 - UI & Plotting Updates
 
 ### Step 5.1: Sensor Catalog Browser
-*Files:* `src/robot_grasp/ui/dashboard/mixins/controls.py`
+*Files:* `src/robot_grasp/ui/dashboard/interaction/controls.py`
 
 - Replace flat sensor model dropdown with catalog-aware browser:
   - Group by sensing family (DC/AC/Passive)
@@ -207,7 +207,7 @@ Overhaul the sensor modeling pipeline to faithfully simulate the 15 fingertip ty
   - Preview of transfer curves (small inline sparkline)
 
 ### Step 5.2: Multi-Sensor & Multi-Orientation Plots
-*Files:* `src/robot_grasp/ui/dashboard/mixins/plotting.py`, `mixins/runtime.py`
+*Files:* `src/robot_grasp/ui/dashboard/analysis/plotting.py`, `src/robot_grasp/ui/dashboard/interaction/runtime.py`
 
 - New plot panel: Sensor Characterization - shows force -> ADC curve for active sensor in real-time with ground truth overlay
 - Orientation indicator on force plot: shows whether current contact is normal/inward/outward
@@ -215,7 +215,7 @@ Overhaul the sensor modeling pipeline to faithfully simulate the 15 fingertip ty
 - Multi-finger force distribution plot: per-finger force contribution
 
 ### Step 5.3: Controller Mode Visualization
-*Files:* `src/robot_grasp/ui/dashboard/mixins/plotting.py`
+*Files:* `src/robot_grasp/ui/dashboard/analysis/plotting.py`
 
 - Hybrid controller state visualization: per-finger mode indicator (Position/Force/Idle)
 - Phase timeline: color-coded regions showing PRECONTACT/TRACK/RELEASE per finger
@@ -261,9 +261,9 @@ Overhaul the sensor modeling pipeline to faithfully simulate the 15 fingertip ty
 - `src/robot_grasp/control/feedback/pid.py` - Refactor as HybridController inner loop
 - `src/robot_grasp/control/feedback/mpc.py` - Refactor as HybridController inner loop
 - `src/robot_grasp/control/inference/topology.py` - Extend with kinematics inference
-- `src/robot_grasp/ui/dashboard/mixins/controls.py` - Sensor catalog browser
-- `src/robot_grasp/ui/dashboard/mixins/plotting.py` - New plot panels
-- `src/robot_grasp/ui/dashboard/mixins/runtime.py` - New telemetry channels
+- `src/robot_grasp/ui/dashboard/interaction/controls.py` - Sensor catalog browser
+- `src/robot_grasp/ui/dashboard/analysis/plotting.py` - New plot panels
+- `src/robot_grasp/ui/dashboard/interaction/runtime.py` - New telemetry channels
 - `src/robot_grasp/ui/runtime/shared/state.py` - New state fields for hybrid control, position sensors
 - `src/robot_grasp/ui/runtime/shared/defaults.py` - Defaults for new parameters
 - `src/robot_grasp/ui/runtime/physics/mixins/sensor.py` - Position sensor observation

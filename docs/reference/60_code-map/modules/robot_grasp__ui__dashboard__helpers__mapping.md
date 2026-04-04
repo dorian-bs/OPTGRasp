@@ -2,7 +2,7 @@
 type: code-map-module
 module: robot_grasp.ui.dashboard.helpers.mapping
 source_path: src/robot_grasp/ui/dashboard/helpers/mapping.py
-generated_at: 2026-04-04T11:28:15.006839+00:00
+generated_at: 2026-04-04T15:37:16.911215+00:00
 hotspot_score: 0.018182
 instability: 0.000000
 in_cycle: 0
@@ -43,5 +43,5 @@ change_risk: medium
 
 ## Imported By
 
-- [robot_grasp.ui.dashboard.mixins.controls](robot_grasp__ui__dashboard__mixins__controls.md) (weight 10; imports 5; calls 5; symbols: sensor_sync_group_signature;sensor_sync_group_map;sensor_sync_representatives;synced_sensor_peers_for_source;sensor_row_label)
-- [robot_grasp.ui.dashboard.mixins.plotting](robot_grasp__ui__dashboard__mixins__plotting.md) (weight 4; imports 2; calls 2; symbols: numeric_label;categorical_label)
+- [robot_grasp.ui.dashboard.interaction.controls](robot_grasp__ui__dashboard__interaction__controls.md) (weight 10; imports 5; calls 5; symbols: sensor_sync_group_signature;sensor_sync_group_map;sensor_sync_representatives;synced_sensor_peers_for_source;sensor_row_label)
+- [robot_grasp.ui.dashboard.analysis.plotting](robot_grasp__ui__dashboard__analysis__plotting.md) (weight 4; imports 2; calls 2; symbols: numeric_label;categorical_label)

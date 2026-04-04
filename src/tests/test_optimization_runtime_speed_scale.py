@@ -3,7 +3,7 @@
 Role in runtime architecture:
     Verifies deterministic behavior and regression contracts for runtime-critical modules.
 Key collaborators:
-    - `robot_grasp.ui.dashboard.mixins.optimization.UIOptimizationMixin`
+    - `robot_grasp.ui.dashboard.analysis.optimization.UIOptimizationMixin`
     - `robot_grasp.ui.runtime.physics.thread.PhysicsThread`
     - `robot_grasp.ui.runtime.shared.SharedState`
 Invariants and safety constraints:
@@ -18,7 +18,7 @@ import time
 
 import numpy as np
 
-from robot_grasp.ui.dashboard.mixins.optimization import UIOptimizationMixin
+from robot_grasp.ui.dashboard.analysis.optimization import UIOptimizationMixin
 from robot_grasp.ui.runtime.physics.thread import PhysicsThread
 from robot_grasp.ui.runtime.shared import SharedState
 

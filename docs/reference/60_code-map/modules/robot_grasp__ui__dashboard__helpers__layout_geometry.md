@@ -2,7 +2,7 @@
 type: code-map-module
 module: robot_grasp.ui.dashboard.helpers.layout_geometry
 source_path: src/robot_grasp/ui/dashboard/helpers/layout_geometry.py
-generated_at: 2026-04-04T11:28:15.006839+00:00
+generated_at: 2026-04-04T15:37:16.911215+00:00
 hotspot_score: 0.009091
 instability: 0.000000
 in_cycle: 0
@@ -43,4 +43,4 @@ change_risk: medium
 
 ## Imported By
 
-- [robot_grasp.ui.dashboard.mixins.layout](robot_grasp__ui__dashboard__mixins__layout.md) (weight 2; imports 1; calls 1; symbols: compute_responsive_layout_metrics)
+- [robot_grasp.ui.dashboard.interaction.layout](robot_grasp__ui__dashboard__interaction__layout.md) (weight 2; imports 1; calls 1; symbols: compute_responsive_layout_metrics)

@@ -2,7 +2,7 @@
 type: code-map-module
 module: run.architecture.profile_runtime_ui_coupling
 source_path: run/architecture/profile_runtime_ui_coupling.py
-generated_at: 2026-04-04T11:28:15.006839+00:00
+generated_at: 2026-04-04T15:37:16.911215+00:00
 hotspot_score: 0.204167
 instability: 1.000000
 in_cycle: 0

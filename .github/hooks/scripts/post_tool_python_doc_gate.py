@@ -477,11 +477,15 @@ def main() -> int:
         # Fail open when hook hosts do not provide a payload.
         return 0
 
+    # Only enforce this gate for edit-like tool events. Read-only tools such
+    # as read_file can include Python paths in payload fields but must not be
+    # treated as changed-file edits.
+    if not _is_edit_event(payload):
+        return 0
+
     repo_root = _repo_root()
     payload_files = _extract_repo_files_from_payload(payload, repo_root)
     changed_files = _extract_python_files_from_payload(payload, repo_root)
-    if not _is_edit_event(payload) and not changed_files:
-        return 0
     if not changed_files:
         # If payload identifies files and none are Python, skip this gate.
         if payload_files:

@@ -2,7 +2,7 @@
 type: code-map-module
 module: robot_grasp.robotics.sensing.presets
 source_path: src/robot_grasp/robotics/sensing/presets.py
-generated_at: 2026-04-04T11:28:15.006839+00:00
+generated_at: 2026-04-04T15:37:16.911215+00:00
 hotspot_score: 0.150644
 instability: 0.600000
 in_cycle: 0
@@ -44,5 +44,5 @@ change_risk: high
 
 ## Imported By
 
-- [robot_grasp.ui.dashboard.mixins.controls](robot_grasp__ui__dashboard__mixins__controls.md) (weight 2; imports 1; calls 1; symbols: auto_sensor_overrides_for_xml)
+- [robot_grasp.ui.dashboard.interaction.controls](robot_grasp__ui__dashboard__interaction__controls.md) (weight 2; imports 1; calls 1; symbols: auto_sensor_overrides_for_xml)
 - [robot_grasp.ui.runtime.physics.sensor_config](robot_grasp__ui__runtime__physics__sensor_config.md) (weight 2; imports 1; calls 1; symbols: auto_sensor_overrides_for_xml)

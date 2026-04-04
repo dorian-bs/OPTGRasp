@@ -3,7 +3,7 @@
 Role in runtime architecture:
     Verifies deterministic behavior and regression contracts for runtime-critical modules.
 Key collaborators:
-    - `robot_grasp.ui.dashboard.mixins.runtime.UIRuntimeMixin`
+    - `robot_grasp.ui.dashboard.interaction.runtime.UIRuntimeMixin`
 Invariants and safety constraints:
     - Tests should encode deterministic and realism-critical contracts as explicit assertions.
     - Avoid brittle checks that depend on nondeterministic ordering or timing side effects.
@@ -11,7 +11,7 @@ Invariants and safety constraints:
 
 import unittest
 
-from robot_grasp.ui.dashboard.mixins.runtime import UIRuntimeMixin
+from robot_grasp.ui.dashboard.interaction.runtime import UIRuntimeMixin
 
 
 class TestUIPreviousRunTimeAlignment(unittest.TestCase):

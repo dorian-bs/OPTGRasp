@@ -2,7 +2,7 @@
 type: code-map-module
 module: robot_grasp.config.paths
 source_path: src/robot_grasp/config/paths.py
-generated_at: 2026-04-04T11:28:15.006839+00:00
+generated_at: 2026-04-04T15:37:16.911215+00:00
 hotspot_score: 0.154545
 instability: 0.000000
 in_cycle: 0
@@ -47,14 +47,14 @@ change_risk: high
 - [run.architecture.profile_runtime_pipeline](run__architecture__profile_runtime_pipeline.md) (weight 2; imports 1; calls 1; symbols: rglob)
 - [run.architecture.profile_runtime_ui_coupling](run__architecture__profile_runtime_ui_coupling.md) (weight 2; imports 1; calls 1; symbols: rglob)
 - [robot_grasp.optimization.headless_runner](robot_grasp__optimization__headless_runner.md) (weight 2; imports 1; calls 1; symbols: rglob)
-- [robot_grasp.ui.dashboard.mixins.controls](robot_grasp__ui__dashboard__mixins__controls.md) (weight 2; imports 2; calls 0)
-- [robot_grasp.ui.dashboard.mixins.runtime](robot_grasp__ui__dashboard__mixins__runtime.md) (weight 2; imports 1; calls 1; symbols: rglob)
+- [robot_grasp.ui.dashboard.interaction.controls](robot_grasp__ui__dashboard__interaction__controls.md) (weight 2; imports 2; calls 0)
+- [robot_grasp.ui.dashboard.interaction.runtime](robot_grasp__ui__dashboard__interaction__runtime.md) (weight 2; imports 1; calls 1; symbols: rglob)
 - [robot_grasp.config.runtime_logging](robot_grasp__config__runtime_logging.md) (weight 1; imports 1; calls 0)
 - [robot_grasp.config.xml.controls](robot_grasp__config__xml__controls.md) (weight 1; imports 1; calls 0)
 - [robot_grasp.config.xml.parser](robot_grasp__config__xml__parser.md) (weight 1; imports 1; calls 0)
 - [robot_grasp.robotics.sensing.tip_xml_library](robot_grasp__robotics__sensing__tip_xml_library.md) (weight 1; imports 1; calls 0)
 - [robot_grasp.simulator.pinch_task](robot_grasp__simulator__pinch_task.md) (weight 1; imports 1; calls 0)
-- [robot_grasp.ui.dashboard.mixins.optimization](robot_grasp__ui__dashboard__mixins__optimization.md) (weight 1; imports 1; calls 0)
+- [robot_grasp.ui.dashboard.analysis.optimization](robot_grasp__ui__dashboard__analysis__optimization.md) (weight 1; imports 1; calls 0)
 - [robot_grasp.ui.runtime.physics.mixins.bootstrap](robot_grasp__ui__runtime__physics__mixins__bootstrap.md) (weight 1; imports 1; calls 0)
 - [robot_grasp.ui.runtime.physics.mixins.env](robot_grasp__ui__runtime__physics__mixins__env.md) (weight 1; imports 1; calls 0)
 - [robot_grasp.ui.runtime.shared.state](robot_grasp__ui__runtime__shared__state.md) (weight 1; imports 1; calls 0)

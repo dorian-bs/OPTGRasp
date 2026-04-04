@@ -45,7 +45,7 @@ Rules:
 2. Preserve empirically grounded sensor behavior and fallback semantics.
 3. Keep saturation, noise, and calibration contracts explicit.
 4. Update init exports to reflect canonical naming.
-5. Do not create any folder with only one Python file.
+5. Do not create any folder with under three Python files.
 
 Implementation checklist:
 1. Finalize rename map before editing.
@@ -62,5 +62,5 @@ Exit criteria:
 1. New sensing names are descriptive and consistent.
 2. No stale imports to old sensing module names remain.
 3. Sensor realism behavior and fallback contracts are unchanged.
-4. No new folder contains exactly one Python file.
+4. No new folder contains exactly under three Python files.
 5. Tests above pass.

@@ -6,7 +6,7 @@ Key collaborators:
     - `robot_grasp.optimization.variables.registry.CONTROLLER_GENE_LABELS`
     - `robot_grasp.optimization.variables.registry.CONTROLLER_GENE_ORDER`
     - `robot_grasp.robotics.sensing.defaults`
-    - `robot_grasp.ui.dashboard.mixins.optimization.UIOptimizationMixin`
+    - `robot_grasp.ui.dashboard.analysis.optimization.UIOptimizationMixin`
 Invariants and safety constraints:
     - Tests should encode deterministic and realism-critical contracts as explicit assertions.
     - Avoid brittle checks that depend on nondeterministic ordering or timing side effects.
@@ -22,7 +22,7 @@ from robot_grasp.optimization.variables.registry import (
     CONTROLLER_GENE_ORDER,
 )
 from robot_grasp.robotics.sensing import defaults as sensor_defaults
-from robot_grasp.ui.dashboard.mixins.optimization import UIOptimizationMixin
+from robot_grasp.ui.dashboard.analysis.optimization import UIOptimizationMixin
 import robot_grasp.ui.runtime.shared.defaults as ui_defaults
 
 
@@ -200,7 +200,7 @@ class TestOptimizationScaleNormalization(unittest.TestCase):
         ui = _DummyOptimizationBounds()
 
         with patch(
-            "robot_grasp.ui.dashboard.mixins.optimization.dpg.does_item_exist",
+            "robot_grasp.ui.dashboard.analysis.optimization.dpg.does_item_exist",
             side_effect=AssertionError("headless path should not call DearPyGui"),
         ):
             ui._set_optimization_param(

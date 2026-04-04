@@ -3,7 +3,7 @@
 Role in runtime architecture:
     Verifies deterministic behavior and regression contracts for runtime-critical modules.
 Key collaborators:
-    - `robot_grasp.ui.dashboard.mixins.optimization.UIOptimizationMixin`
+    - `robot_grasp.ui.dashboard.analysis.optimization.UIOptimizationMixin`
 Invariants and safety constraints:
     - Tests should encode deterministic and realism-critical contracts as explicit assertions.
     - Avoid brittle checks that depend on nondeterministic ordering or timing side effects.
@@ -13,7 +13,7 @@ import unittest
 import threading
 from unittest import mock
 
-from robot_grasp.ui.dashboard.mixins.optimization import UIOptimizationMixin
+from robot_grasp.ui.dashboard.analysis.optimization import UIOptimizationMixin
 
 
 class TestOptimizationScenarioSampling(unittest.TestCase):
@@ -46,7 +46,7 @@ class TestOptimizationScenarioSampling(unittest.TestCase):
                 sim_t = float(ui.state.debug_info.get("sim_time_s", 0.0))
                 ui.state.debug_info["sim_time_s"] = sim_t + max(0.05, float(seconds) * 25.0)
 
-        with mock.patch("robot_grasp.ui.dashboard.mixins.optimization.time.sleep", side_effect=_fake_sleep):
+        with mock.patch("robot_grasp.ui.dashboard.analysis.optimization.time.sleep", side_effect=_fake_sleep):
             _fitness, _metrics = ui._evaluate_candidate(
                 candidate,
                 baseline_overrides={},

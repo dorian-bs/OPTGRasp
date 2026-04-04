@@ -12,14 +12,14 @@ tags: [ui, dashboard, refactor, quality]
 Related:
 
 - [[../../00_home/INDEX|Reference Home]]
-- [Codebase Quality Review (2026-03-22)](./codebase-quality-review-2026-03-22.md)
+- [Codebase Quality Review (2026-03-22)](../codebase-quality/codebase-quality-review-2026-03-22.md)
 - [Modularization Program](../../20_programs/modularization/program.md)
 
 ## Baseline Evidence Used
 
 - `data/plots/architecture/architecture_report.md`
 - `data/plots/architecture/nodes.csv`
-- `docs/reference/30_reviews/quality/codebase-quality-review-2026-03-22.md`
+- `docs/reference/30_reviews/codebase-quality/codebase-quality-review-2026-03-22.md`
 
 The quality review recommended splitting large dashboard mixins, instrumenting exception paths, and introducing typed config/persistence layers.
 
@@ -92,11 +92,11 @@ Per-file metrics are computed by comparing current working tree against `HEAD` u
 
 | File | LOC Before | LOC After | Method Count Before | Method Count After | Complexity Sum Before | Complexity Sum After | Max Function Complexity Before | Max Function Complexity After |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| `src/robot_grasp/ui/dashboard/mixins/controls.py` | 1762 | 1783 | 67 | 68 | 440 | 419 | 53 | 53 |
-| `src/robot_grasp/ui/dashboard/mixins/optimization.py` | 3610 | 3615 | 83 | 83 | 907 | 899 | 69 | 69 |
-| `src/robot_grasp/ui/dashboard/mixins/layout.py` | 1546 | 1555 | 9 | 9 | 80 | 80 | 35 | 35 |
-| `src/robot_grasp/ui/dashboard/mixins/persistence.py` | 663 | 527 | 20 | 20 | 200 | 133 | 95 | 42 |
-| `src/robot_grasp/ui/dashboard/mixins/plotting.py` | 1312 | 1239 | 51 | 47 | 423 | 394 | 91 | 82 |
+| `src/robot_grasp/ui/dashboard/interaction/controls.py` | 1762 | 1783 | 67 | 68 | 440 | 419 | 53 | 53 |
+| `src/robot_grasp/ui/dashboard/analysis/optimization.py` | 3610 | 3615 | 83 | 83 | 907 | 899 | 69 | 69 |
+| `src/robot_grasp/ui/dashboard/interaction/layout.py` | 1546 | 1555 | 9 | 9 | 80 | 80 | 35 | 35 |
+| `src/robot_grasp/ui/dashboard/analysis/persistence.py` | 663 | 527 | 20 | 20 | 200 | 133 | 95 | 42 |
+| `src/robot_grasp/ui/dashboard/analysis/plotting.py` | 1312 | 1239 | 51 | 47 | 423 | 394 | 91 | 82 |
 | `src/robot_grasp/ui/dashboard/manager.py` | 141 | 141 | 2 | 2 | 30 | 30 | 20 | 20 |
 
 Selected hotspot function deltas:

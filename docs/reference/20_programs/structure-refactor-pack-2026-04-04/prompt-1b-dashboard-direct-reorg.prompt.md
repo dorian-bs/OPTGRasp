@@ -21,13 +21,13 @@ Mandatory context:
 
 Primary scope:
 - src/robot_grasp/ui/dashboard/manager.py
-- src/robot_grasp/ui/dashboard/mixins/controls.py
-- src/robot_grasp/ui/dashboard/mixins/optimization.py
-- src/robot_grasp/ui/dashboard/mixins/layout.py
-- src/robot_grasp/ui/dashboard/mixins/plotting.py
-- src/robot_grasp/ui/dashboard/mixins/persistence.py
-- src/robot_grasp/ui/dashboard/mixins/camera.py
-- src/robot_grasp/ui/dashboard/mixins/runtime.py
+- src/robot_grasp/ui/dashboard/interaction/controls.py
+- src/robot_grasp/ui/dashboard/analysis/optimization.py
+- src/robot_grasp/ui/dashboard/interaction/layout.py
+- src/robot_grasp/ui/dashboard/analysis/plotting.py
+- src/robot_grasp/ui/dashboard/analysis/persistence.py
+- src/robot_grasp/ui/dashboard/interaction/camera.py
+- src/robot_grasp/ui/dashboard/interaction/runtime.py
 - src/robot_grasp/optimization/headless_runner.py
 - tests importing dashboard mixin modules
 
@@ -36,16 +36,7 @@ Target outcome:
 - Do not create a folder unless it will contain at least two Python files at completion.
 - Keep UIManager composition understandable and explicit.
 
-Suggested target tree (adapt if needed, but keep no-single-file-folder rule):
-- src/robot_grasp/ui/dashboard/manager.py
-- src/robot_grasp/ui/dashboard/helpers/
-- src/robot_grasp/ui/dashboard/controls/ with at least two files
-- src/robot_grasp/ui/dashboard/optimization/ with at least two files
-- src/robot_grasp/ui/dashboard/layout/ with at least two files
-- src/robot_grasp/ui/dashboard/plotting/ with at least two files
-- src/robot_grasp/ui/dashboard/persistence/ with at least two files
-- src/robot_grasp/ui/dashboard/camera/ with at least two files
-- src/robot_grasp/ui/dashboard/runtime/ with at least two files
+Develop your own intuition for logical groupings.
 
 Rules:
 1. Directly migrate imports and tests in this wave.

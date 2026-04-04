@@ -14,7 +14,7 @@ Related:
 
 - [[../../00_home/INDEX|Reference Home]]
 - [Modularization Program](../../20_programs/modularization/program.md)
-- [Codebase Quality Review](../../30_reviews/quality/codebase-quality-review-2026-03-22.md)
+- [Codebase Quality Review](../../30_reviews/codebase-quality/codebase-quality-review-2026-03-22.md)
 - [Simulator Architecture](../../../simulator-usage/simulator-architecture.md)
 
 ## Why run it

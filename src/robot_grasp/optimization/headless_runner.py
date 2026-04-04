@@ -21,8 +21,8 @@ from robot_grasp.config.paths import ASSETS_DIR
 from robot_grasp.config.runtime_logging import log_event
 from robot_grasp.config.scenarios import default_scenario_for_xml
 from robot_grasp.robotics.control.inference.actuator_limits import infer_lift_target_bounds
-from robot_grasp.ui.dashboard.mixins.controls import UIControlsMixin
-from robot_grasp.ui.dashboard.mixins.optimization import UIOptimizationMixin
+from robot_grasp.ui.dashboard.interaction.controls import UIControlsMixin
+from robot_grasp.ui.dashboard.analysis.optimization import UIOptimizationMixin
 from robot_grasp.ui.runtime.physics import PhysicsThread
 from robot_grasp.ui.runtime.shared import SharedState
 import robot_grasp.ui.runtime.shared.defaults as ui_defaults

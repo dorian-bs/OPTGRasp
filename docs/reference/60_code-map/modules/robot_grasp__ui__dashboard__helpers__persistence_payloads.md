@@ -2,8 +2,8 @@
 type: code-map-module
 module: robot_grasp.ui.dashboard.helpers.persistence_payloads
 source_path: src/robot_grasp/ui/dashboard/helpers/persistence_payloads.py
-generated_at: 2026-04-04T11:28:15.006839+00:00
-hotspot_score: 0.119638
+generated_at: 2026-04-04T15:37:16.911215+00:00
+hotspot_score: 0.121852
 instability: 0.666667
 in_cycle: 0
 intent_source: namespace
@@ -16,7 +16,7 @@ change_risk: medium
 - Source file: `src/robot_grasp/ui/dashboard/helpers/persistence_payloads.py`
 - In degree: 1
 - Out degree: 2
-- Hotspot score: 0.119638
+- Hotspot score: 0.121852
 - Instability: 0.666667
 
 ## Module Intent
@@ -44,4 +44,4 @@ change_risk: medium
 
 ## Imported By
 
-- [robot_grasp.ui.dashboard.mixins.persistence](robot_grasp__ui__dashboard__mixins__persistence.md) (weight 14; imports 7; calls 7; symbols: build_full_setup_recipe_payload;parse_setup_recipe_pieces;normalize_noise_components_from_xml_piece;normalize_scenario_tuning_from_piece;normalize_sensor_overrides_for_recipe;build_compact_setup_recipe_payload;normalize_plot_slot_assignments_from_piece)
+- [robot_grasp.ui.dashboard.analysis.persistence](robot_grasp__ui__dashboard__analysis__persistence.md) (weight 14; imports 7; calls 7; symbols: build_full_setup_recipe_payload;parse_setup_recipe_pieces;normalize_noise_components_from_xml_piece;normalize_scenario_tuning_from_piece;normalize_sensor_overrides_for_recipe;build_compact_setup_recipe_payload;normalize_plot_slot_assignments_from_piece)

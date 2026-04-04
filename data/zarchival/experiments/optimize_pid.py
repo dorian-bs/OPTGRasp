@@ -110,7 +110,7 @@ def simulation_loop(viewer_obj=None):
                             final_action[joint_idx] += (pid_adjustment * mapping["direction"])
 
         # --- B. PHYSICS LOOP (500 Hz) ---
-        obs, fitness = env.step(action=final_action)
+        obs = env.step(action=final_action)
             
         # --- C. LOGGING (20 Hz) ---
         if t - last_log_time >= 0.05:

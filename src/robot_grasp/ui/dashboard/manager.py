@@ -3,22 +3,22 @@
 Role in runtime architecture:
     Implements dashboard interaction, layout, persistence, and visualization adapters.
 Key collaborators:
-    - `robot_grasp.ui.dashboard.mixins.camera.UICameraMixin`
-    - `robot_grasp.ui.dashboard.mixins.controls.UIControlsMixin`
-    - `robot_grasp.ui.dashboard.mixins.layout.UILayoutMixin`
-    - `robot_grasp.ui.dashboard.mixins.optimization.UIOptimizationMixin`
+    - `robot_grasp.ui.dashboard.interaction.camera.UICameraMixin`
+    - `robot_grasp.ui.dashboard.interaction.controls.UIControlsMixin`
+    - `robot_grasp.ui.dashboard.interaction.layout.UILayoutMixin`
+    - `robot_grasp.ui.dashboard.analysis.optimization.UIOptimizationMixin`
 Invariants and safety constraints:
     - Preserve lock-safe SharedState access boundaries between UI and physics threads.
     - Keep runtime state transitions explicit and deterministic across reset/start/stop operations.
 """
 
-from .mixins.camera import UICameraMixin
-from .mixins.controls import UIControlsMixin
-from .mixins.layout import UILayoutMixin
-from .mixins.optimization import UIOptimizationMixin
-from .mixins.persistence import UIPersistenceMixin
-from .mixins.plotting import UIPlottingMixin
-from .mixins.runtime import UIRuntimeMixin
+from .interaction.camera import UICameraMixin
+from .interaction.controls import UIControlsMixin
+from .interaction.layout import UILayoutMixin
+from .analysis.optimization import UIOptimizationMixin
+from .analysis.persistence import UIPersistenceMixin
+from .analysis.plotting import UIPlottingMixin
+from .interaction.runtime import UIRuntimeMixin
 from robot_grasp.robotics.sensing import defaults as sensor_defaults
 import robot_grasp.ui.runtime.shared.defaults as ui_defaults
 

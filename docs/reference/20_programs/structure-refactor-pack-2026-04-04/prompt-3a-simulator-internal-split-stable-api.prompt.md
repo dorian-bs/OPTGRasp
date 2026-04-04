@@ -42,7 +42,7 @@ Rules:
 2. Do not silently alter sensor processor invocation order.
 3. Preserve contact-force semantics and force sign behavior.
 4. Avoid introducing compatibility shims outside stable export layer.
-5. Do not create any folder containing only one Python file.
+5. Do not create any folder under three Python files.
 
 Implementation checklist:
 1. Identify coarse concerns inside pinch_task and split into internal modules.
@@ -58,5 +58,5 @@ Exit criteria:
 1. Internal module boundaries are clearer than the monolith baseline.
 2. Existing external import path remains operational.
 3. XML loading mode equivalence and reset semantics remain intact.
-4. No new folder contains exactly one Python file.
+4. No new folder contains exactly under three Python files.
 5. Tests above pass.

@@ -730,15 +730,11 @@ class PinchTaskEnv:
 
     def step(self, action=None):
         """
-        Applies control, steps physics, and calculates the Information Gain (Fitness).
+        Apply one physics step and return current observations.
         action: array-like of actuator commands (length should match model control dimension).
         """
         self.step_physics(action=action, nstep=1)
-        
-        obs = self._get_observations()
-        fitness = self._compute_fitness(obs)
-        
-        return obs, fitness
+        return self._get_observations()
 
     def step_physics(self, action=None, nstep=1):
         """Apply control and advance MuJoCo without observation extraction."""
@@ -817,8 +813,3 @@ class PinchTaskEnv:
 
         return obs
 
-    def _compute_fitness(self, obs):
-        """Return placeholder task fitness value for compatibility."""
-
-        fitness = 0
-        return fitness

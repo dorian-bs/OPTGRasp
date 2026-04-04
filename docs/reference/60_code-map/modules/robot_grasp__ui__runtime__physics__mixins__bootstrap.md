@@ -2,7 +2,7 @@
 type: code-map-module
 module: robot_grasp.ui.runtime.physics.mixins.bootstrap
 source_path: src/robot_grasp/ui/runtime/physics/mixins/bootstrap.py
-generated_at: 2026-04-04T11:28:15.006839+00:00
+generated_at: 2026-04-04T15:37:16.911215+00:00
 hotspot_score: 0.229900
 instability: 0.714286
 in_cycle: 0

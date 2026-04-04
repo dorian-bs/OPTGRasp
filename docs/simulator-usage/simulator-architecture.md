@@ -158,7 +158,7 @@ src/robot_grasp/
 - New scenario: `src/robot_grasp/config/scenarios/catalog.py`
 - New robot profile or binding hints: `src/robot_grasp/robotics/robots/profiles.py`
 - New sensor family: `src/robot_grasp/robotics/sensing/models.py`, `presets.py`, `defaults.py`, `tip_xml_library.py`
-- New dashboard control: `src/robot_grasp/ui/dashboard/mixins/controls.py`
+- New dashboard control: `src/robot_grasp/ui/dashboard/interaction/controls.py`
 - New persisted runtime field: `src/robot_grasp/ui/runtime/shared/state.py`
 
 ## Regression Tests Protecting This Contract

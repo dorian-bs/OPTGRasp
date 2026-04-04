@@ -2,7 +2,7 @@
 type: code-map-module
 module: robot_grasp.ui.dashboard.helpers.bounds
 source_path: src/robot_grasp/ui/dashboard/helpers/bounds.py
-generated_at: 2026-04-04T11:28:15.006839+00:00
+generated_at: 2026-04-04T15:37:16.911215+00:00
 hotspot_score: 0.018182
 instability: 0.000000
 in_cycle: 0
@@ -44,4 +44,4 @@ change_risk: medium
 ## Imported By
 
 - [robot_grasp.ui.dashboard.helpers.persistence_payloads](robot_grasp__ui__dashboard__helpers__persistence_payloads.md) (weight 2; imports 1; calls 1; symbols: sanitize_scenario_runtime_tuning)
-- [robot_grasp.ui.dashboard.mixins.controls](robot_grasp__ui__dashboard__mixins__controls.md) (weight 2; imports 1; calls 1; symbols: infer_position_target_bounds)
+- [robot_grasp.ui.dashboard.interaction.controls](robot_grasp__ui__dashboard__interaction__controls.md) (weight 2; imports 1; calls 1; symbols: infer_position_target_bounds)

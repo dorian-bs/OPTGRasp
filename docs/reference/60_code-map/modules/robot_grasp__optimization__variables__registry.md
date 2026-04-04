@@ -2,7 +2,7 @@
 type: code-map-module
 module: robot_grasp.optimization.variables.registry
 source_path: src/robot_grasp/optimization/variables/registry.py
-generated_at: 2026-04-04T11:28:15.006839+00:00
+generated_at: 2026-04-04T15:37:16.911215+00:00
 hotspot_score: 0.092694
 instability: 0.200000
 in_cycle: 0
@@ -43,5 +43,5 @@ change_risk: medium
 
 ## Imported By
 
-- [robot_grasp.ui.dashboard.mixins.optimization](robot_grasp__ui__dashboard__mixins__optimization.md) (weight 12; imports 7; calls 5; symbols: controller_default_fixed_values;controller_gene_items;normalize_controller_fixed_defaults)
+- [robot_grasp.ui.dashboard.analysis.optimization](robot_grasp__ui__dashboard__analysis__optimization.md) (weight 12; imports 7; calls 5; symbols: controller_default_fixed_values;controller_gene_items;normalize_controller_fixed_defaults)
 - [robot_grasp.optimization.core.evolution](robot_grasp__optimization__core__evolution.md) (weight 4; imports 3; calls 1; symbols: controller_gene_search_bounds)

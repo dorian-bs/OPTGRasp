@@ -23,7 +23,7 @@ Audit the complete OPT LLM agentic pipeline across:
 Highest hotspot modules are concentrated in runtime, UI mixins, control, sensing integration, and optimization orchestration. Top entries include:
 
 - `robot_grasp.ui.runtime.physics.thread`
-- `robot_grasp.ui.dashboard.mixins.controls`
+- `robot_grasp.ui.dashboard.interaction.controls`
 - `robot_grasp.ui.dashboard.manager`
 - `robot_grasp.ui.runtime.physics.mixins.env`
 - `robot_grasp.optimization.headless_runner`

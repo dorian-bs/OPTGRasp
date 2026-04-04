@@ -2,8 +2,8 @@
 type: code-map-module
 module: robot_grasp.robotics.robots.profiles
 source_path: src/robot_grasp/robotics/robots/profiles.py
-generated_at: 2026-04-04T11:28:15.006839+00:00
-hotspot_score: 0.164677
+generated_at: 2026-04-04T15:37:16.911215+00:00
+hotspot_score: 0.166891
 instability: 0.100000
 in_cycle: 0
 intent_source: namespace
@@ -16,7 +16,7 @@ change_risk: medium
 - Source file: `src/robot_grasp/robotics/robots/profiles.py`
 - In degree: 9
 - Out degree: 1
-- Hotspot score: 0.164677
+- Hotspot score: 0.166891
 - Instability: 0.100000
 
 ## Module Intent
@@ -47,7 +47,7 @@ change_risk: medium
 - [robot_grasp.robotics.robots.control_plugins](robot_grasp__robotics__robots__control_plugins.md) (weight 3; imports 1; calls 2; symbols: resolve_robot_profile)
 - [robot_grasp.config.scenarios.runtime](robot_grasp__config__scenarios__runtime.md) (weight 2; imports 1; calls 1; symbols: infer_binding_spec)
 - [robot_grasp.robotics.sensing.presets](robot_grasp__robotics__sensing__presets.md) (weight 2; imports 1; calls 1; symbols: infer_sensor_layout)
-- [robot_grasp.ui.dashboard.mixins.runtime](robot_grasp__ui__dashboard__mixins__runtime.md) (weight 2; imports 1; calls 1; symbols: default_controller_profile_for_xml)
+- [robot_grasp.ui.dashboard.interaction.runtime](robot_grasp__ui__dashboard__interaction__runtime.md) (weight 2; imports 1; calls 1; symbols: default_controller_profile_for_xml)
 - [robot_grasp.ui.runtime.physics.mixins.bootstrap](robot_grasp__ui__runtime__physics__mixins__bootstrap.md) (weight 2; imports 1; calls 1; symbols: profile_detection_report)
 - [robot_grasp.ui.runtime.physics.sensor_config](robot_grasp__ui__runtime__physics__sensor_config.md) (weight 2; imports 1; calls 1; symbols: infer_sensor_layout)
 - [robot_grasp.ui.runtime.physics.thread](robot_grasp__ui__runtime__physics__thread.md) (weight 2; imports 1; calls 1; symbols: infer_sensor_layout)

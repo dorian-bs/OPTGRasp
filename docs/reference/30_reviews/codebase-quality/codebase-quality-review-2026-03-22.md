@@ -12,7 +12,7 @@ tags: [quality, architecture, maintainability]
 Related:
 
 - [[../../00_home/INDEX|Reference Home]]
-- [Dashboard Mixin Refactor Report (2026-04-02)](./dashboard-mixin-refactor-report-2026-04-02.md)
+- [Dashboard Mixin Refactor Report (2026-04-02)](../ui-shared-state/dashboard-mixin-refactor-report-2026-04-02.md)
 - [Codebase Graph Analysis](../../10_domains/architecture/codebase-graph-analysis.md)
 
 ## Scope
@@ -79,7 +79,7 @@ Top change-amplification hotspots:
 
 1. `robot_grasp.ui.runtime.physics.thread`
 2. `robot_grasp.ui.runtime.physics.mixins.env`
-3. `robot_grasp.ui.dashboard.mixins.controls`
+3. `robot_grasp.ui.dashboard.interaction.controls`
 4. `robot_grasp.optimization.headless_runner`
 5. `robot_grasp.ui.dashboard.manager`
 
@@ -87,7 +87,7 @@ Scale and concentration signals:
 
 - `src/robot_grasp/`: 62 Python files, ~20.8k lines.
 - UI dashboard mixins: 8 files, ~9.1k lines total.
-- Largest single file: `ui/dashboard/mixins/optimization.py` at ~3.2k lines.
+- Largest single file: `ui/dashboard/analysis/optimization.py` at ~3.2k lines.
 
 Interpretation:
 
@@ -134,7 +134,7 @@ Residual testing gaps (already acknowledged in docs and still relevant):
 
 1. Instrument broad exception blocks in hotspot modules with lightweight structured logging counters (without spamming UI).
 2. Break the control-cycle SCC by introducing an inward-facing interface boundary between control package root exports and inference internals.
-3. Split `ui/dashboard/mixins/optimization.py` into sub-modules (config schema, candidate mutation/sampling, UI bindings, persistence adapters).
+3. Split `ui/dashboard/analysis/optimization.py` into sub-modules (config schema, candidate mutation/sampling, UI bindings, persistence adapters).
 
 ### P1 (near term)
 

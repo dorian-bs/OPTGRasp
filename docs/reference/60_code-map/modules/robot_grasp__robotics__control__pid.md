@@ -2,7 +2,7 @@
 type: code-map-module
 module: robot_grasp.robotics.control.pid
 source_path: src/robot_grasp/robotics/control/pid.py
-generated_at: 2026-04-04T11:28:15.006839+00:00
+generated_at: 2026-04-04T15:37:16.911215+00:00
 hotspot_score: 0.180880
 instability: 0.500000
 in_cycle: 1

@@ -1,9 +1,9 @@
 ---
 type: code-map-module
-module: robot_grasp.ui.dashboard.mixins.layout
-source_path: src/robot_grasp/ui/dashboard/mixins/layout.py
-generated_at: 2026-04-04T11:28:15.006839+00:00
-hotspot_score: 0.182203
+module: robot_grasp.ui.dashboard.interaction.layout
+source_path: src/robot_grasp/ui/dashboard/interaction/layout.py
+generated_at: 2026-04-04T15:37:16.911215+00:00
+hotspot_score: 0.182572
 instability: 0.666667
 in_cycle: 0
 intent_source: namespace
@@ -11,12 +11,12 @@ sim_to_real_impact: supporting
 change_risk: medium
 ---
 
-# robot_grasp.ui.dashboard.mixins.layout
+# robot_grasp.ui.dashboard.interaction.layout
 
-- Source file: `src/robot_grasp/ui/dashboard/mixins/layout.py`
+- Source file: `src/robot_grasp/ui/dashboard/interaction/layout.py`
 - In degree: 2
 - Out degree: 4
-- Hotspot score: 0.182203
+- Hotspot score: 0.182572
 - Instability: 0.666667
 
 ## Module Intent

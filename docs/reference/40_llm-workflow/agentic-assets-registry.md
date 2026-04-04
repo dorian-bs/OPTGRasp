@@ -33,6 +33,13 @@ This note mirrors the authoritative `.github` agentic surfaces inside the refere
 - `.github/prompts/control-runtime-safety/implement.prompt.md`
 - `.github/prompts/optimization-validation/plan.prompt.md`
 - `.github/prompts/optimization-validation/implement.prompt.md`
+- `.github/prompts/periodic-reviews/plan-review-cycle.prompt.md`
+- `.github/prompts/periodic-reviews/generate-codebase-quality-review.prompt.md`
+- `.github/prompts/periodic-reviews/generate-runtime-execution-performance-review.prompt.md`
+- `.github/prompts/periodic-reviews/generate-control-runtime-safety-review.prompt.md`
+- `.github/prompts/periodic-reviews/generate-ui-shared-state-review.prompt.md`
+- `.github/prompts/periodic-reviews/generate-sensor-realism-review.prompt.md`
+- `.github/prompts/periodic-reviews/generate-optimization-validation-review.prompt.md`
 - `.github/prompts/python-documentation/start.prompt.md`
 - `.github/prompts/python-documentation/resume.prompt.md`
 - `.github/prompts/sensor-realism/plan.prompt.md`

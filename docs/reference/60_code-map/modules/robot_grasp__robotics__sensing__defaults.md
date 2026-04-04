@@ -2,7 +2,7 @@
 type: code-map-module
 module: robot_grasp.robotics.sensing.defaults
 source_path: src/robot_grasp/robotics/sensing/defaults.py
-generated_at: 2026-04-04T11:28:15.006839+00:00
+generated_at: 2026-04-04T15:37:16.911215+00:00
 hotspot_score: 0.109091
 instability: 0.000000
 in_cycle: 0
@@ -43,9 +43,9 @@ change_risk: high
 
 ## Imported By
 
-- [robot_grasp.ui.dashboard.mixins.optimization](robot_grasp__ui__dashboard__mixins__optimization.md) (weight 10; imports 0; calls 10; symbols: canonical_tip_material_profile;canonical_tip_body_type)
+- [robot_grasp.ui.dashboard.analysis.optimization](robot_grasp__ui__dashboard__analysis__optimization.md) (weight 10; imports 0; calls 10; symbols: canonical_tip_material_profile;canonical_tip_body_type)
 - [robot_grasp.robotics.sensing.tip_xml_library](robot_grasp__robotics__sensing__tip_xml_library.md) (weight 7; imports 0; calls 7; symbols: default_tip_material_profile_for_family;tip_material_profile_params;canonical_tip_body_type;solref_solimp_from_material;canonical_tip_material_profile)
-- [robot_grasp.ui.dashboard.mixins.controls](robot_grasp__ui__dashboard__mixins__controls.md) (weight 7; imports 0; calls 7; symbols: canonical_tip_material_profile;canonical_tip_body_type;default_tip_material_profile_for_family;tip_material_profile_params)
+- [robot_grasp.ui.dashboard.interaction.controls](robot_grasp__ui__dashboard__interaction__controls.md) (weight 7; imports 0; calls 7; symbols: canonical_tip_material_profile;canonical_tip_body_type;default_tip_material_profile_for_family;tip_material_profile_params)
 - [robot_grasp.ui.runtime.physics.sensor_config](robot_grasp__ui__runtime__physics__sensor_config.md) (weight 7; imports 1; calls 6; symbols: default_sensor_config_entry;canonical_tip_body_type;default_processor_for_model)
 - [robot_grasp.robotics.sensing.factory](robot_grasp__robotics__sensing__factory.md) (weight 5; imports 0; calls 5; symbols: canonical_sensor_model_name;infer_sensor_family)
 - [robot_grasp.robotics.sensing.presets](robot_grasp__robotics__sensing__presets.md) (weight 4; imports 0; calls 4; symbols: default_sensor_config_entry;canonical_sensor_model_name;default_tip_material_profile_for_family)

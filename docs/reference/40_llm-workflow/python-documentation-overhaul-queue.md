@@ -61,7 +61,7 @@ Progress: 117/117 non-archived Python files updated to the canonical convention.
 23. [2-core-models-and-utils] src/robot_grasp/ui/dashboard/helpers/layout_geometry.py
 24. [2-core-models-and-utils] src/robot_grasp/ui/dashboard/helpers/mapping.py
 25. [2-core-models-and-utils] src/robot_grasp/ui/dashboard/helpers/normalization.py
-26. [5-ui-runtime-and-dashboard] src/robot_grasp/ui/dashboard/mixins/camera.py
+26. [5-ui-runtime-and-dashboard] src/robot_grasp/ui/dashboard/interaction/camera.py
 27. [5-ui-runtime-and-dashboard] src/robot_grasp/ui/runtime/__init__.py
 28. [3-runtime-control-and-simulator] src/robot_grasp/ui/runtime/shared/camera.py
 29. [7-tests] src/tests/test_python_documentation_convention_contract.py
@@ -81,11 +81,11 @@ Progress: 117/117 non-archived Python files updated to the canonical convention.
 43. [7-tests] src/tests/test_sensor_channel_bounds.py
 44. [1-config-and-constants] src/robot_grasp/config/xml/tip_injection.py
 45. [2-core-models-and-utils] src/robot_grasp/optimization/variables/registry.py
-46. [5-ui-runtime-and-dashboard] src/robot_grasp/ui/dashboard/mixins/plotting.py
+46. [5-ui-runtime-and-dashboard] src/robot_grasp/ui/dashboard/analysis/plotting.py
 47. [3-runtime-control-and-simulator] src/robot_grasp/ui/runtime/physics/mixins/loop.py
 48. [3-runtime-control-and-simulator] src/robot_grasp/ui/runtime/physics/mixins/sensor.py
 49. [3-runtime-control-and-simulator] src/robot_grasp/ui/runtime/shared/state.py
-50. [5-ui-runtime-and-dashboard] src/robot_grasp/ui/dashboard/mixins/persistence.py
+50. [5-ui-runtime-and-dashboard] src/robot_grasp/ui/dashboard/analysis/persistence.py
 51. [7-tests] src/tests/test_dashboard_helpers.py
 52. [3-runtime-control-and-simulator] src/robot_grasp/ui/runtime/physics/mixins/actuation.py
 53. [1-config-and-constants] src/robot_grasp/config/scenarios/catalog.py
@@ -116,9 +116,9 @@ Progress: 117/117 non-archived Python files updated to the canonical convention.
 78. [1-config-and-constants] src/robot_grasp/config/scenarios/__init__.py
 79. [7-tests] src/tests/test_scenario_registry.py
 80. [7-tests] src/tests/test_sensor_global_toggles.py
-81. [5-ui-runtime-and-dashboard] src/robot_grasp/ui/dashboard/mixins/layout.py
-82. [5-ui-runtime-and-dashboard] src/robot_grasp/ui/dashboard/mixins/optimization.py
-83. [5-ui-runtime-and-dashboard] src/robot_grasp/ui/dashboard/mixins/runtime.py
+81. [5-ui-runtime-and-dashboard] src/robot_grasp/ui/dashboard/interaction/layout.py
+82. [5-ui-runtime-and-dashboard] src/robot_grasp/ui/dashboard/analysis/optimization.py
+83. [5-ui-runtime-and-dashboard] src/robot_grasp/ui/dashboard/interaction/runtime.py
 84. [3-runtime-control-and-simulator] src/robot_grasp/ui/runtime/physics/mixins/env.py
 85. [7-tests] src/tests/test_sensor_sign_inference.py
 86. [7-tests] src/tests/test_optimization_evolution_plot_data.py
@@ -144,8 +144,8 @@ Progress: 117/117 non-archived Python files updated to the canonical convention.
 106. [5-ui-runtime-and-dashboard] src/robot_grasp/ui/__init__.py
 107. [5-ui-runtime-and-dashboard] src/robot_grasp/ui/dashboard/__init__.py
 108. [5-ui-runtime-and-dashboard] src/robot_grasp/ui/dashboard/manager.py
-109. [5-ui-runtime-and-dashboard] src/robot_grasp/ui/dashboard/mixins/__init__.py
-110. [5-ui-runtime-and-dashboard] src/robot_grasp/ui/dashboard/mixins/controls.py
+109. [5-ui-runtime-and-dashboard] src/robot_grasp/ui/dashboard/interaction/__init__.py
+110. [5-ui-runtime-and-dashboard] src/robot_grasp/ui/dashboard/interaction/controls.py
 111. [5-ui-runtime-and-dashboard] src/robot_grasp/ui/runtime/app.py
 112. [3-runtime-control-and-simulator] src/robot_grasp/ui/runtime/physics/__init__.py
 113. [3-runtime-control-and-simulator] src/robot_grasp/ui/runtime/physics/mixins/__init__.py

@@ -3,7 +3,7 @@
 Role in runtime architecture:
     Verifies deterministic behavior and regression contracts for runtime-critical modules.
 Key collaborators:
-    - `robot_grasp.ui.dashboard.mixins.plotting.UIPlottingMixin`
+    - `robot_grasp.ui.dashboard.analysis.plotting.UIPlottingMixin`
 Invariants and safety constraints:
     - Tests should encode deterministic and realism-critical contracts as explicit assertions.
     - Avoid brittle checks that depend on nondeterministic ordering or timing side effects.
@@ -11,7 +11,7 @@ Invariants and safety constraints:
 
 import unittest
 
-from robot_grasp.ui.dashboard.mixins.plotting import UIPlottingMixin
+from robot_grasp.ui.dashboard.analysis.plotting import UIPlottingMixin
 
 
 class TestDashboardDebugPanel(unittest.TestCase):

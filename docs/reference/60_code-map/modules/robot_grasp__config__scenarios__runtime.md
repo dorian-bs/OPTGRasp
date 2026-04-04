@@ -2,8 +2,8 @@
 type: code-map-module
 module: robot_grasp.config.scenarios.runtime
 source_path: src/robot_grasp/config/scenarios/runtime.py
-generated_at: 2026-04-04T11:28:15.006839+00:00
-hotspot_score: 0.190135
+generated_at: 2026-04-04T15:37:16.911215+00:00
+hotspot_score: 0.194563
 instability: 0.800000
 in_cycle: 0
 intent_source: namespace
@@ -16,7 +16,7 @@ change_risk: high
 - Source file: `src/robot_grasp/config/scenarios/runtime.py`
 - In degree: 1
 - Out degree: 4
-- Hotspot score: 0.190135
+- Hotspot score: 0.194563
 - Instability: 0.800000
 
 ## Module Intent

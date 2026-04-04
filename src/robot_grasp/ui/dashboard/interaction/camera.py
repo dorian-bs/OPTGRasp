@@ -1,4 +1,4 @@
-"""Runtime module for robot_grasp.ui.dashboard.mixins.camera.
+"""Runtime module for robot_grasp.ui.dashboard.interaction.camera.
 
 Role in runtime architecture:
     Implements dashboard interaction, layout, persistence, and visualization adapters.

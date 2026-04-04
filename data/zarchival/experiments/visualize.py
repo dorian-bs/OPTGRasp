@@ -42,10 +42,10 @@ with viewer.launch_passive(env.model, env.data) as v:
         
         # 1. Execute the action
         if MANUAL_CONTROL:
-            obs, fitness = env.step(action=None)
+            obs = env.step(action=None)
         else:
             action = [0.32, 0.32, -0.32, -0.32]
-            obs, fitness = env.step(action=action)
+            obs = env.step(action=action)
             
         # 2. Print terminal output & Record data (10Hz)
         if int(env.data.time * 1000) % 100 == 0:

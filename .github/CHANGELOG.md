@@ -45,3 +45,13 @@ tags: [agentic, changelog, governance]
 - Why: Fast, deterministic specialist selection was still implicit and required manual interpretation of toolkit docs.
 - Impact: Users can now paste a task and receive direct agent routing plus validation command recommendations.
 - Follow-up: Refine routing heuristics if future hotspots shift in code-map or test-churn reports.
+
+- Change: Added periodic review prompt campaign under `.github/prompts/periodic-reviews/` with domain-specific generators (codebase quality, runtime execution performance, control runtime safety, UI shared-state, sensor realism, optimization validation) and a cycle-planning prompt.
+- Why: Review generation was ad hoc and not reusable for recurring quality checkpoints.
+- Impact: Users can run repeatable review workflows with dedicated specialist-agent routing and standardized output targets.
+- Follow-up: Track prompt effectiveness during upcoming review cycles and refine required evidence/checklists.
+
+- Change: Reorganized review archive under `docs/reference/30_reviews/` into domain subfolders with a top-level index and legacy redirect note.
+- Why: The previous `quality/` bucket mixed unrelated review types and reduced discoverability.
+- Impact: Reviews are now grouped by domain (`codebase-quality`, `runtime-execution-performance`, `ui-shared-state`, `control-runtime-safety`, `sensor-realism`, `optimization-validation`) for periodic workflows.
+- Follow-up: Keep `docs/reference/30_reviews/INDEX.md` synchronized whenever new review domains or notes are added.

@@ -81,7 +81,7 @@ class TestPinchTaskXmlPathResolution(unittest.TestCase):
         self.assertEqual(_prepare_xml_string_for_loading(xml_in, xml_path=None), xml_in)
 
     def test_step_routes_through_step_physics(self):
-        """Validate step routes through step physics."""
+        """Validate step routes through step physics and returns observations."""
         env = PinchTaskEnv.__new__(PinchTaskEnv)
         call_log = {}
 
@@ -91,14 +91,12 @@ class TestPinchTaskXmlPathResolution(unittest.TestCase):
 
         env.step_physics = _fake_step_physics
         env._get_observations = lambda: {"ok": 1.0}
-        env._compute_fitness = lambda obs: float(obs.get("ok", 0.0))
 
-        obs, fitness = PinchTaskEnv.step(env, action=np.array([0.2], dtype=np.float64))
+        obs = PinchTaskEnv.step(env, action=np.array([0.2], dtype=np.float64))
 
         self.assertIsInstance(call_log.get("action"), np.ndarray)
         self.assertEqual(call_log.get("nstep"), 1)
         self.assertEqual(obs, {"ok": 1.0})
-        self.assertAlmostEqual(float(fitness), 1.0, places=9)
 
     def test_detect_soft_touch_sensor_names_finds_flexcomp_sites(self):
         """Validate detect soft touch sensor names finds flexcomp sites."""

@@ -1,8 +1,8 @@
 ---
 type: code-map-module
-module: robot_grasp.ui.dashboard.mixins.runtime
-source_path: src/robot_grasp/ui/dashboard/mixins/runtime.py
-generated_at: 2026-04-04T11:28:15.006839+00:00
+module: robot_grasp.ui.dashboard.interaction.runtime
+source_path: src/robot_grasp/ui/dashboard/interaction/runtime.py
+generated_at: 2026-04-04T15:37:16.911215+00:00
 hotspot_score: 0.233626
 instability: 0.714286
 in_cycle: 0
@@ -11,9 +11,9 @@ sim_to_real_impact: supporting
 change_risk: medium
 ---
 
-# robot_grasp.ui.dashboard.mixins.runtime
+# robot_grasp.ui.dashboard.interaction.runtime
 
-- Source file: `src/robot_grasp/ui/dashboard/mixins/runtime.py`
+- Source file: `src/robot_grasp/ui/dashboard/interaction/runtime.py`
 - In degree: 2
 - Out degree: 5
 - Hotspot score: 0.233626

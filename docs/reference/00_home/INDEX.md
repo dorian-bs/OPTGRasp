@@ -37,8 +37,9 @@ This vault is structured for high-signal LLM execution: minimal files, explicit 
 
 - [Modularization Program](../20_programs/modularization/program.md)
 - [Modularization Execution Plan (2026-03-15)](../20_programs/modularization/execution-plan-2026-03-15.md)
-- [Codebase Quality Review (2026-03-22)](../30_reviews/quality/codebase-quality-review-2026-03-22.md)
-- [Dashboard Mixin Refactor Report (2026-04-02)](../30_reviews/quality/dashboard-mixin-refactor-report-2026-04-02.md)
+- [Reviews Index](../30_reviews/INDEX.md)
+- [Codebase Quality Review (2026-03-22)](../30_reviews/codebase-quality/codebase-quality-review-2026-03-22.md)
+- [Dashboard Mixin Refactor Report (2026-04-02)](../30_reviews/ui-shared-state/dashboard-mixin-refactor-report-2026-04-02.md)
 
 ## Core Rules For This Brain
 

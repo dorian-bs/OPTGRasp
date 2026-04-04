@@ -217,8 +217,8 @@ Key outputs per variant:
 
 For interpretation and recommendations, see:
 
-- `docs/reference/30_reviews/quality/runtime-execution-performance-review-2026-04-03.md`
-- `docs/reference/30_reviews/quality/runtime-execution-performance-deep-dive-2026-04-03.md`
+- `docs/reference/30_reviews/runtime-execution-performance/runtime-execution-performance-review-2026-04-03.md`
+- `docs/reference/30_reviews/runtime-execution-performance/runtime-execution-performance-deep-dive-2026-04-03.md`
 
 ## MPC Rate/Horizon/Speed Interaction Profiling (Phase 2)
 

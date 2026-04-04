@@ -19,7 +19,7 @@ This pack stores standalone prompts for the selected refactor configuration:
 
 Do not create a directory that ends with only one Python code file.
 
-Folder creation is allowed only when that folder contains at least two Python files after the refactor wave completes.
+Folder creation is allowed only when that folder contains at least three Python files after the refactor wave completes.
 
 ## How To Use
 

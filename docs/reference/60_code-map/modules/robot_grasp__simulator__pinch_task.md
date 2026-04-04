@@ -2,7 +2,7 @@
 type: code-map-module
 module: robot_grasp.simulator.pinch_task
 source_path: src/robot_grasp/simulator/pinch_task.py
-generated_at: 2026-04-04T11:28:15.006839+00:00
+generated_at: 2026-04-04T15:37:16.911215+00:00
 hotspot_score: 0.235335
 instability: 0.666667
 in_cycle: 0

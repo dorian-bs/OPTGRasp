@@ -2,7 +2,7 @@
 type: code-map-module
 module: run.model_validation.train_a2_surrogate
 source_path: run/model_validation/train_a2_surrogate.py
-generated_at: 2026-04-04T11:28:15.006839+00:00
+generated_at: 2026-04-04T15:37:16.911215+00:00
 hotspot_score: 0.162500
 instability: 1.000000
 in_cycle: 0

@@ -1,23 +1,23 @@
 ---
 type: code-map-module
-module: robot_grasp.ui.dashboard.mixins.optimization
-source_path: src/robot_grasp/ui/dashboard/mixins/optimization.py
-generated_at: 2026-04-04T11:28:15.006839+00:00
-hotspot_score: 0.308018
-instability: 0.800000
+module: robot_grasp.ui.dashboard.analysis.optimization
+source_path: src/robot_grasp/ui/dashboard/analysis/optimization.py
+generated_at: 2026-04-04T15:37:16.911215+00:00
+hotspot_score: 0.330868
+instability: 0.727273
 in_cycle: 0
 intent_source: namespace
 sim_to_real_impact: supporting
 change_risk: medium
 ---
 
-# robot_grasp.ui.dashboard.mixins.optimization
+# robot_grasp.ui.dashboard.analysis.optimization
 
-- Source file: `src/robot_grasp/ui/dashboard/mixins/optimization.py`
-- In degree: 2
+- Source file: `src/robot_grasp/ui/dashboard/analysis/optimization.py`
+- In degree: 3
 - Out degree: 8
-- Hotspot score: 0.308018
-- Instability: 0.800000
+- Hotspot score: 0.330868
+- Instability: 0.727273
 
 ## Module Intent
 

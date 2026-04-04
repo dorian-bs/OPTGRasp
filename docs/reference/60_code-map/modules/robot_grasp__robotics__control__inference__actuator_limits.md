@@ -2,7 +2,7 @@
 type: code-map-module
 module: robot_grasp.robotics.control.inference.actuator_limits
 source_path: src/robot_grasp/robotics/control/inference/actuator_limits.py
-generated_at: 2026-04-04T11:28:15.006839+00:00
+generated_at: 2026-04-04T15:37:16.911215+00:00
 hotspot_score: 0.386364
 instability: 0.222222
 in_cycle: 1
@@ -44,7 +44,7 @@ change_risk: high
 
 ## Imported By
 
-- [robot_grasp.ui.dashboard.mixins.controls](robot_grasp__ui__dashboard__mixins__controls.md) (weight 4; imports 2; calls 2; symbols: infer_pid_gain_bounds;infer_lift_target_bounds)
+- [robot_grasp.ui.dashboard.interaction.controls](robot_grasp__ui__dashboard__interaction__controls.md) (weight 4; imports 2; calls 2; symbols: infer_pid_gain_bounds;infer_lift_target_bounds)
 - [run.architecture.profile_mpc_rate_horizon_speed](run__architecture__profile_mpc_rate_horizon_speed.md) (weight 2; imports 1; calls 1; symbols: infer_lift_target_bounds)
 - [run.architecture.profile_runtime_pipeline](run__architecture__profile_runtime_pipeline.md) (weight 2; imports 1; calls 1; symbols: infer_lift_target_bounds)
 - [run.architecture.profile_runtime_ui_coupling](run__architecture__profile_runtime_ui_coupling.md) (weight 2; imports 1; calls 1; symbols: infer_lift_target_bounds)

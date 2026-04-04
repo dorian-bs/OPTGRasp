@@ -24,7 +24,7 @@ Primary scope:
 - src/robot_grasp/ui/runtime/shared/state.py
 - src/robot_grasp/ui/runtime/shared/defaults.py
 - src/robot_grasp/config/paths.py
-- src/robot_grasp/ui/dashboard/mixins/persistence.py
+- src/robot_grasp/ui/dashboard/analysis/persistence.py
 - src/robot_grasp/ui/dashboard/helpers/persistence_payloads.py
 - src/tests/test_shared_state_controller_io.py
 - src/tests/test_runtime_sample_queue.py
@@ -49,7 +49,7 @@ Rules:
 2. Keep lock discipline and thread-safe boundaries explicit.
 3. Keep runtime persistence root and migration logic consistent with config paths contract.
 4. Keep behavior deterministic and avoid hidden fallback coercions.
-5. Do not create any single-file folder.
+5. Do not create any folder under three Python files.
 
 Implementation checklist:
 1. Classify methods in SharedState into in-memory state versus persistence I/O.
@@ -66,5 +66,5 @@ Exit criteria:
 1. SharedState file size and responsibility scope are reduced.
 2. Persistence logic is modular and testable.
 3. No race-prone lock usage regressions are introduced.
-4. No new folder contains exactly one Python file.
+4. No new folder contains exactly under three Python file.
 5. Tests above pass.

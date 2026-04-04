@@ -2,7 +2,7 @@
 type: code-map-module
 module: robot_grasp.optimization.core.evolution
 source_path: src/robot_grasp/optimization/core/evolution.py
-generated_at: 2026-04-04T11:28:15.006839+00:00
+generated_at: 2026-04-04T15:37:16.911215+00:00
 hotspot_score: 0.183246
 instability: 0.571429
 in_cycle: 0
@@ -45,4 +45,4 @@ change_risk: medium
 
 ## Imported By
 
-- [robot_grasp.ui.dashboard.mixins.optimization](robot_grasp__ui__dashboard__mixins__optimization.md) (weight 22; imports 11; calls 11; symbols: clip_range;sample_uniform;normalize_to_unit;candidate_category_value;build_optimization_evolution_spec;record_optimization_individual_evolution;clip_candidate;continuous_gene_specs)
+- [robot_grasp.ui.dashboard.analysis.optimization](robot_grasp__ui__dashboard__analysis__optimization.md) (weight 22; imports 11; calls 11; symbols: clip_range;sample_uniform;normalize_to_unit;candidate_category_value;build_optimization_evolution_spec;record_optimization_individual_evolution;clip_candidate;continuous_gene_specs)

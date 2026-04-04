@@ -2,7 +2,7 @@
 
 Follow-up deep-dive (extended diagnostics + UI coupling analysis):
 
-- `docs/reference/30_reviews/quality/runtime-execution-performance-deep-dive-2026-04-03.md`
+- `docs/reference/30_reviews/runtime-execution-performance/runtime-execution-performance-deep-dive-2026-04-03.md`
 
 ## Scope
 

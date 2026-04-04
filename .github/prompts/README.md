@@ -17,6 +17,7 @@ Prompts are organized by campaign under `.github/prompts/<campaign>/`.
 - `ui-shared-state`
 - `optimization-validation`
 - `agentic-governance`
+- `periodic-reviews`
 
 ## Archived Or Draft Campaigns
 

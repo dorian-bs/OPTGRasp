@@ -2,7 +2,7 @@
 type: code-map-module
 module: robot_grasp.optimization.headless_runner
 source_path: src/robot_grasp/optimization/headless_runner.py
-generated_at: 2026-04-04T11:28:15.006839+00:00
+generated_at: 2026-04-04T15:37:16.911215+00:00
 hotspot_score: 0.485639
 instability: 0.818182
 in_cycle: 0
@@ -42,8 +42,8 @@ change_risk: medium
 - [robot_grasp.config.runtime_logging](robot_grasp__config__runtime_logging.md) (weight 2; imports 1; calls 1; symbols: log_event)
 - [robot_grasp.robotics.control.inference.actuator_limits](robot_grasp__robotics__control__inference__actuator_limits.md) (weight 2; imports 1; calls 1; symbols: infer_lift_target_bounds)
 - [robot_grasp.ui.runtime.shared.defaults](robot_grasp__ui__runtime__shared__defaults.md) (weight 2; imports 1; calls 1; symbols: optimization_preferences_defaults)
-- [robot_grasp.ui.dashboard.mixins.controls](robot_grasp__ui__dashboard__mixins__controls.md) (weight 1; imports 1; calls 0)
-- [robot_grasp.ui.dashboard.mixins.optimization](robot_grasp__ui__dashboard__mixins__optimization.md) (weight 1; imports 1; calls 0)
+- [robot_grasp.ui.dashboard.interaction.controls](robot_grasp__ui__dashboard__interaction__controls.md) (weight 1; imports 1; calls 0)
+- [robot_grasp.ui.dashboard.analysis.optimization](robot_grasp__ui__dashboard__analysis__optimization.md) (weight 1; imports 1; calls 0)
 
 ## Imported By
 

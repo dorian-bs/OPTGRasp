@@ -21,8 +21,8 @@ Use this header before any wave section:
 Scope:
 
 - `src/robot_grasp/ui/dashboard/helpers/normalization.py`
-- `src/robot_grasp/ui/dashboard/mixins/controls.py`
-- `src/robot_grasp/ui/dashboard/mixins/optimization.py`
+- `src/robot_grasp/ui/dashboard/interaction/controls.py`
+- `src/robot_grasp/ui/dashboard/analysis/optimization.py`
 - `src/robot_grasp/robotics/sensing/tip_xml_library.py`
 - `src/robot_grasp/ui/runtime/physics/mixins/actuation.py`
 
@@ -70,9 +70,9 @@ Verification:
 
 Scope:
 
-- `src/robot_grasp/ui/dashboard/mixins/persistence.py`
+- `src/robot_grasp/ui/dashboard/analysis/persistence.py`
 - `src/robot_grasp/ui/dashboard/helpers/persistence_payloads.py`
-- `src/robot_grasp/ui/dashboard/mixins/optimization.py`
+- `src/robot_grasp/ui/dashboard/analysis/optimization.py`
 - `src/robot_grasp/ui/runtime/shared/state.py`
 
 Rules:
