@@ -21,6 +21,7 @@ from robot_grasp.ui.dashboard.helpers.bounds import (
     sanitize_scenario_runtime_tuning,
 )
 from robot_grasp.ui.dashboard.helpers.mapping import (
+    numeric_label,
     sensor_sync_group_signature,
     synced_sensor_peers_for_source,
 )
@@ -110,6 +111,10 @@ class TestDashboardHelpers(unittest.TestCase):
 
         self.assertEqual(left_sig, right_sig)
         self.assertEqual(peers, ["tactile_left_tip", "tactile_right_tip"])
+
+    def test_numeric_label_shortens_pre_contact_velocity_scale(self):
+        """Validate numeric evolution labels use compact pre-contact alias."""
+        self.assertEqual(numeric_label("pre_contact_velocity_scale"), "pc_vel~")
 
     def test_parse_setup_recipe_pieces_rejects_legacy_top_level_shape(self):
         """Validate parse setup recipe pieces rejects legacy top level shape."""

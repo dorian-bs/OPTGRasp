@@ -156,6 +156,7 @@ def short_token(token: str) -> str:
         "controller_input_filter_alpha": "alpha",
         "controller_input_filter_beta": "beta",
         "controller_input_filter_gamma": "gamma",
+        "pre_contact_velocity_scale": "pc_vel",
         "pid_kp": "kp",
         "pid_ki": "ki",
         "pid_kd": "kd",

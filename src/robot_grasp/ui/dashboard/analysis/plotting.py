@@ -749,6 +749,9 @@ class UIPlottingMixin:
             else:
                 categorical_hist["controller_input_filter_method"] = filtered
 
+        # Keep scenario evolution out of this plot to reduce categorical clutter.
+        categorical_hist.pop("scenario_id", None)
+
         numeric_order = [
             "young",
             "damping",
