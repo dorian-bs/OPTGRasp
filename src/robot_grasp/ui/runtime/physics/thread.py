@@ -589,7 +589,8 @@ class PhysicsThread(
 
         self.control_steps = int(steps)
         self.control_rate = float(1.0 / max(1e-9, batch_dt))
-        self._sensor_noise_nominal_dt_s = float(max(1e-6, batch_dt))
+        # Keep nominal noise timing anchored to base controller period.
+        self._sensor_noise_nominal_dt_s = float(max(1e-6, period_s))
         self._controller_update_stride_current = int(stride)
         self._controller_last_effective_period_s = float(effective_period_s)
         self._controller_fidelity_profile_current = str(profile)
@@ -629,7 +630,7 @@ class PhysicsThread(
         sim_batch_dt = float(nstep) * float(self.sim_dt)
         self.control_steps = int(nstep)
         self.control_rate = float(1.0 / max(1e-9, sim_batch_dt))
-        self._sensor_noise_nominal_dt_s = float(max(1e-6, sim_batch_dt))
+        self._sensor_noise_nominal_dt_s = float(max(1e-6, period_s))
         self._controller_update_stride_current = int(stride)
         self._controller_last_effective_period_s = float(effective_period_s)
         self._controller_fidelity_profile_current = str(profile)

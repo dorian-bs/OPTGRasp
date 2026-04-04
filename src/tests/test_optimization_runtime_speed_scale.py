@@ -183,6 +183,97 @@ class TestOptimizationRuntimeSpeedScale(unittest.TestCase):
         self.assertTrue(all(step in {6, 7} for step in steps))
         self.assertAlmostEqual(float(np.mean(dts)), 1.0 / 75.0, places=4)
 
+    def test_sensor_noise_timing_scales_with_true_sim_batch_dt(self):
+        """Validate sensor noise timing scales with true sim batch dt."""
+        state = SharedState()
+        worker = PhysicsThread(state)
+        worker.sim_dt = 0.002
+        worker.controller_rate_hz = 50.0
+        worker._reset_controller_step_scheduler()
+
+        with state.lock:
+            state.optimization_fidelity_profile = "throughput"
+
+        nstep, sim_batch_dt, _effective_period_s, _stride, _profile = worker._next_control_batch_timing(
+            speed_scale=15.0,
+            control_type="MPC",
+        )
+        worker._sensor_noise_sample_dt_s = float(sim_batch_dt)
+        timing = worker._sensor_noise_timing()
+
+        self.assertEqual(int(nstep), 40)
+        self.assertAlmostEqual(float(sim_batch_dt), 0.08, places=6)
+        self.assertAlmostEqual(float(timing["dt_nominal"]), 1.0 / 50.0, places=6)
+        self.assertAlmostEqual(float(timing["dt_eff"]), 0.08, places=6)
+        self.assertAlmostEqual(float(timing["dt_ratio"]), 4.0, places=6)
+
+    def test_white_noise_std_scales_with_sim_dt_ratio(self):
+        """Validate white-noise standard deviation scales with sim dt ratio."""
+        state = SharedState()
+        worker = PhysicsThread(state)
+        worker.sim_dt = 0.002
+        worker.controller_rate_hz = 50.0
+
+        components = {
+            "white": {"enabled": True, "scale": 1.0},
+            "pink": {"enabled": False, "scale": 0.0},
+            "quantization": {"enabled": False, "scale": 0.0},
+            "impulse": {"enabled": False, "scale": 0.0},
+        }
+        scalar = 5.0
+
+        with state.lock:
+            state.optimization_fidelity_profile = "faithful"
+        worker._reset_controller_step_scheduler()
+        _nstep, base_dt, _eff, _stride, _profile = worker._next_control_batch_timing(
+            speed_scale=1.0,
+            control_type="MPC",
+        )
+        worker._sensor_noise_sample_dt_s = float(base_dt)
+        base_timing = worker._sensor_noise_timing()
+
+        with state.lock:
+            state.optimization_fidelity_profile = "throughput"
+        worker._reset_controller_step_scheduler()
+        _nstep, fast_dt, _eff, _stride, _profile = worker._next_control_batch_timing(
+            speed_scale=15.0,
+            control_type="MPC",
+        )
+        worker._sensor_noise_sample_dt_s = float(fast_dt)
+        fast_timing = worker._sensor_noise_timing()
+
+        worker._noise_rng = np.random.default_rng(7)
+        base_samples = np.asarray(
+            [
+                worker._apply_sensor_measurement_noise(
+                    "tactile_left_tip",
+                    scalar,
+                    components=components,
+                    timing=base_timing,
+                )
+                for _ in range(2048)
+            ],
+            dtype=np.float64,
+        )
+        worker._noise_rng = np.random.default_rng(7)
+        fast_samples = np.asarray(
+            [
+                worker._apply_sensor_measurement_noise(
+                    "tactile_left_tip",
+                    scalar,
+                    components=components,
+                    timing=fast_timing,
+                )
+                for _ in range(2048)
+            ],
+            dtype=np.float64,
+        )
+
+        base_std = float(np.std(base_samples - scalar))
+        fast_std = float(np.std(fast_samples - scalar))
+        self.assertGreater(base_std, 0.0)
+        self.assertAlmostEqual(float(fast_std / base_std), 2.0, places=6)
+
     def test_diagnostics_gating_for_high_speed(self):
         """Validate diagnostics gating for high speed."""
         self.assertTrue(PhysicsThread._optimization_diagnostics_enabled(1.0))
