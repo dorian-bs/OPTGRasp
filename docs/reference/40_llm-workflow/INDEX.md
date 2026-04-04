@@ -30,6 +30,7 @@ tags: [llm, workflow, index, navigation]
 
 - [Compact Profile Campaign](./compact-profile/campaign-compact-refactor.md)
 - [Compact Profile Wave Prompts](./compact-profile/wave-prompts.md)
+- [Structure Refactor Prompt Pack (2026-04-04)](./structure-refactor-pack-2026-04-04/README.md)
 
 ## Reviews
 
