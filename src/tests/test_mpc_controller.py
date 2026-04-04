@@ -18,6 +18,7 @@ import unittest
 from robot_grasp.robotics.control import defaults as control_defaults
 from robot_grasp.robotics.control.mpc import RobustGraspMPC, ContactMode
 from robot_grasp.robotics.control.force_intent import ForceControlPhase
+from robot_grasp.robotics.control.pid import PIDController
 
 
 class TestMPCBasic(unittest.TestCase):
@@ -321,6 +322,46 @@ class TestMPCDynamicWeights(unittest.TestCase):
 
         self.assertAlmostEqual(float(mpc.opti.value(mpc.q_p)), expected_q, places=6)
         self.assertAlmostEqual(float(mpc.opti.value(mpc.r_p)), expected_r, places=6)
+
+
+class TestMPCPIDReleaseParity(unittest.TestCase):
+    """Cross-controller parity checks for shared force-intent release shaping."""
+
+    def test_default_release_scale_uses_canonical_force_intent_source(self):
+        """PID and MPC should read the same canonical release full-scale force."""
+
+        pid = PIDController(kp=1.0, ki=0.0, kd=0.0, setpoint=-0.5)
+        mpc = RobustGraspMPC(output_limit=0.5, soft_contact_enable=False)
+
+        pid._sync_intent_policy()
+        mpc._sync_intent_policy()
+
+        expected_scale = float(control_defaults.FORCE_INTENT_RELEASE_FULL_SCALE_FORCE)
+        self.assertAlmostEqual(pid.intent_policy.config.release_full_scale_force, expected_scale, places=9)
+        self.assertAlmostEqual(mpc.intent_policy.config.release_full_scale_force, expected_scale, places=9)
+
+        for target in (-1.5, -0.6, -0.1, 0.0):
+            pid_ratio = pid.intent_policy.release_open_ratio(target)
+            mpc_ratio = mpc.intent_policy.release_open_ratio(target)
+            self.assertAlmostEqual(pid_ratio, mpc_ratio, places=9)
+
+    def test_force_intent_sync_keeps_bool_int_float_canonical(self):
+        """Shared force-intent sync should preserve canonical bool/int/float types."""
+
+        mpc = RobustGraspMPC(output_limit=0.5, soft_contact_enable=False)
+        mpc.release_hold_nonnegative = "false"
+        mpc.release_contact_confirm_steps = "5"
+        mpc.release_contact_filter_alpha = "0.4"
+
+        mpc._sync_intent_policy()
+        cfg = mpc.intent_policy.config
+
+        self.assertIsInstance(cfg.release_hold_nonnegative, bool)
+        self.assertFalse(cfg.release_hold_nonnegative)
+        self.assertIsInstance(cfg.release_contact_confirm_steps, int)
+        self.assertEqual(cfg.release_contact_confirm_steps, 5)
+        self.assertIsInstance(cfg.release_contact_filter_alpha, float)
+        self.assertAlmostEqual(cfg.release_contact_filter_alpha, 0.4, places=9)
 
 
 class TestMPCSoftContactDetection(unittest.TestCase):

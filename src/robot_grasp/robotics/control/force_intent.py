@@ -58,6 +58,16 @@ class ForceIntentPolicyConfig:
     open_loop_force_tolerance: float = control_defaults.FORCE_INTENT_OPEN_LOOP_FORCE_TOLERANCE
 
 
+@dataclass
+class ReleaseContactState:
+    """Debounced release-contact state shared across controller implementations."""
+
+    filtered_force: float = 0.0
+    in_contact: bool = False
+    contact_steps: int = 0
+    nocontact_steps: int = 0
+
+
 # Canonical field order used when syncing runtime-tunable intent parameters.
 FORCE_INTENT_CONFIG_FIELDS = tuple(ForceIntentPolicyConfig.__dataclass_fields__.keys())
 
@@ -73,6 +83,13 @@ class ForceIntentPolicy:
         """Coerce runtime-assigned values to match config field type semantics."""
 
         if isinstance(template, bool):
+            if isinstance(value, str):
+                token = value.strip().lower()
+                if token in {"1", "true", "yes", "on"}:
+                    return True
+                if token in {"0", "false", "no", "off", ""}:
+                    return False
+                return bool(template)
             return bool(value)
         if isinstance(template, int) and not isinstance(template, bool):
             try:
@@ -83,6 +100,24 @@ class ForceIntentPolicy:
             return float(value)
         except (TypeError, ValueError):
             return float(template)
+
+    @staticmethod
+    def _coerce_release_contact_state(state: ReleaseContactState | None):
+        """Normalize release-contact state payload to canonical scalar types."""
+
+        if state is None:
+            return ReleaseContactState()
+        return ReleaseContactState(
+            filtered_force=float(getattr(state, "filtered_force", 0.0)),
+            in_contact=bool(getattr(state, "in_contact", False)),
+            contact_steps=max(0, int(getattr(state, "contact_steps", 0))),
+            nocontact_steps=max(0, int(getattr(state, "nocontact_steps", 0))),
+        )
+
+    def sync_from_source(self, source, fields: tuple[str, ...] | None = None):
+        """Canonical source-to-policy synchronization entrypoint for controllers."""
+
+        self.sync_config_from(source, fields=fields)
 
     def sync_config_from(self, source, fields: tuple[str, ...] | None = None):
         """Copy runtime intent parameters from a controller-like source object."""
@@ -95,6 +130,52 @@ class ForceIntentPolicy:
             current = getattr(cfg, field)
             value = getattr(source, field)
             setattr(cfg, field, self._coerce_config_value(current, value))
+
+    def apply_open_loop_bookkeeping(self, controller, target_f0: float, current_force: float, command_du: float, new_output: float):
+        """Apply controller-agnostic bookkeeping for pre-contact or release open-loop phases."""
+
+        controller.last_error = float(target_f0 - current_force)
+        controller.last_p = float(command_du)
+        controller.last_d = 0.0
+        controller.last_output = float(new_output)
+        return float(controller.last_output)
+
+    def update_release_contact_state(self, current_force: float, state: ReleaseContactState | None):
+        """Filter, hysteresis-gate, and debounce release contact state under noisy force input."""
+
+        state = self._coerce_release_contact_state(state)
+
+        noise_floor = max(0.0, float(self.config.release_noise_force_floor))
+        measured = max(0.0, float(current_force) - noise_floor)
+        alpha = float(np.clip(self.config.release_contact_filter_alpha, 0.0, 1.0))
+        state.filtered_force = (alpha * measured) + ((1.0 - alpha) * float(state.filtered_force))
+
+        threshold = max(0.0, float(self.config.release_contact_threshold))
+        hysteresis = max(0.0, float(self.config.release_contact_hysteresis))
+        enter_thr = threshold + hysteresis
+        exit_thr = max(0.0, threshold - hysteresis)
+        confirm_steps = max(1, int(self.config.release_contact_confirm_steps))
+
+        if state.in_contact:
+            if float(state.filtered_force) <= exit_thr:
+                state.nocontact_steps += 1
+            else:
+                state.nocontact_steps = 0
+            state.contact_steps = 0
+            if state.nocontact_steps >= confirm_steps:
+                state.in_contact = False
+                state.nocontact_steps = 0
+        else:
+            if float(state.filtered_force) >= enter_thr:
+                state.contact_steps += 1
+            else:
+                state.contact_steps = 0
+            state.nocontact_steps = 0
+            if state.contact_steps >= confirm_steps:
+                state.in_contact = True
+                state.contact_steps = 0
+
+        return state, float(state.filtered_force), bool(state.in_contact)
 
     def normalize_target_sequence(self, target_force, horizon: int):
         """Normalize scalar or vector target force input to a fixed horizon array."""

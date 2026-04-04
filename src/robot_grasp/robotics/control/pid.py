@@ -24,6 +24,7 @@ from robot_grasp.robotics.control.force_intent import (
     ForceControlPhase,
     ForceIntentPolicy,
     ForceIntentPolicyConfig,
+    ReleaseContactState,
 )
 from . import defaults as control_defaults
 
@@ -95,62 +96,51 @@ class PIDController:
         self.observer_windup_force_threshold = control_defaults.FORCE_INTENT_OBSERVER_WINDUP_FORCE_THRESHOLD
         self.open_loop_force_tolerance = control_defaults.FORCE_INTENT_OPEN_LOOP_FORCE_TOLERANCE
 
+        self._release_contact_state = ReleaseContactState()
         self._release_force_filtered = 0.0
         self._release_in_contact = False
         self._release_contact_steps = 0
         self._release_nocontact_steps = 0
 
         self.intent_policy = ForceIntentPolicy(ForceIntentPolicyConfig())
+        self._sync_release_contact_cache()
+
+    def _sync_release_contact_cache(self) -> None:
+        """Mirror canonical release-contact state into legacy attributes."""
+
+        state = self._release_contact_state
+        self._release_force_filtered = float(state.filtered_force)
+        self._release_in_contact = bool(state.in_contact)
+        self._release_contact_steps = int(state.contact_steps)
+        self._release_nocontact_steps = int(state.nocontact_steps)
 
     def _sync_intent_policy(self):
         """Propagate runtime-tunable release/pre-contact fields to intent policy."""
 
-        self.intent_policy.sync_config_from(self)
+        self.intent_policy.sync_from_source(self)
 
     def _apply_open_loop_phase(self, target_f0: float, current_force: float, command_du: float, new_output: float) -> float:
         self.integral *= 0.5
         self.prev_error = 0.0
-        self.last_error = float(target_f0 - current_force)
-        self.last_p = float(command_du)
+        open_loop_output = self.intent_policy.apply_open_loop_bookkeeping(
+            controller=self,
+            target_f0=target_f0,
+            current_force=current_force,
+            command_du=command_du,
+            new_output=new_output,
+        )
         self.last_i = float(self.ki * self.integral)
-        self.last_d = 0.0
-        self.last_output = float(new_output)
-        return self.last_output
+        return float(open_loop_output)
 
     def _update_release_contact_state(self, current_force: float) -> tuple[float, bool]:
         """Filter and debounce release contact state to suppress fingertip-noise spikes."""
 
-        noise_floor = max(0.0, float(self.release_noise_force_floor))
-        measured = max(0.0, float(current_force) - noise_floor)
-        alpha = float(np.clip(self.release_contact_filter_alpha, 0.0, 1.0))
-        self._release_force_filtered = (alpha * measured) + ((1.0 - alpha) * float(self._release_force_filtered))
-
-        threshold = max(0.0, float(self.release_contact_threshold))
-        hysteresis = max(0.0, float(self.release_contact_hysteresis))
-        enter_thr = threshold + hysteresis
-        exit_thr = max(0.0, threshold - hysteresis)
-        confirm_steps = max(1, int(self.release_contact_confirm_steps))
-
-        if self._release_in_contact:
-            if float(self._release_force_filtered) <= exit_thr:
-                self._release_nocontact_steps += 1
-            else:
-                self._release_nocontact_steps = 0
-            self._release_contact_steps = 0
-            if self._release_nocontact_steps >= confirm_steps:
-                self._release_in_contact = False
-                self._release_nocontact_steps = 0
-        else:
-            if float(self._release_force_filtered) >= enter_thr:
-                self._release_contact_steps += 1
-            else:
-                self._release_contact_steps = 0
-            self._release_nocontact_steps = 0
-            if self._release_contact_steps >= confirm_steps:
-                self._release_in_contact = True
-                self._release_contact_steps = 0
-
-        return float(self._release_force_filtered), bool(self._release_in_contact)
+        self._release_contact_state, release_force, in_contact = self.intent_policy.update_release_contact_state(
+            current_force=current_force,
+            state=self._release_contact_state,
+        )
+        self._sync_release_contact_cache()
+        return float(release_force), bool(in_contact)
 
     def update(self, measurement: float, dt: float, target_force: Union[float, list, np.ndarray, None] = None) -> float:
         """Update PID state and return new bounded command output."""

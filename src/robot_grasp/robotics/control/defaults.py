@@ -81,7 +81,7 @@ RUNTIME_CONTROLLER_LIMITS = {
 
 CONSTRUCTOR_FALLBACK_LIMITS = {
     "controller_output_limit": 0.5,
-    "mpc_release_full_scale_force": 0.5,
+    "mpc_release_full_scale_force": 2.0,
 }
 
 # Force-intent shaping defaults

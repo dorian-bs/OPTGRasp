@@ -26,6 +26,7 @@ from robot_grasp.robotics.control.force_intent import (
     ForceControlPhase,
     ForceIntentPolicy,
     ForceIntentPolicyConfig,
+    ReleaseContactState,
 )
 from . import defaults as control_defaults
 
@@ -102,11 +103,12 @@ class RobustGraspMPC:
         self.release_contact_filter_alpha = control_defaults.FORCE_INTENT_RELEASE_CONTACT_FILTER_ALPHA
         self.release_contact_velocity_scale = control_defaults.FORCE_INTENT_RELEASE_CONTACT_VELOCITY_SCALE
         self.release_hold_nonnegative = control_defaults.FORCE_INTENT_RELEASE_HOLD_NONNEGATIVE
-        self.release_full_scale_force = control_defaults.DEFAULT_MPC_RELEASE_FULL_SCALE_FORCE
+        self.release_full_scale_force = control_defaults.FORCE_INTENT_RELEASE_FULL_SCALE_FORCE
         self.release_base_open = control_defaults.FORCE_INTENT_RELEASE_BASE_OPEN
         self.release_extra_open = control_defaults.FORCE_INTENT_RELEASE_EXTRA_OPEN
         self.release_curve_gain = control_defaults.FORCE_INTENT_RELEASE_CURVE_GAIN
 
+        self._release_contact_state = ReleaseContactState()
         self._release_force_filtered = 0.0
         self._release_in_contact = False
         self._release_contact_steps = 0
@@ -120,6 +122,7 @@ class RobustGraspMPC:
         self.open_loop_force_tolerance = control_defaults.FORCE_INTENT_OPEN_LOOP_FORCE_TOLERANCE
 
         self.intent_policy = ForceIntentPolicy(ForceIntentPolicyConfig())
+        self._sync_release_contact_cache()
 
         self.soft_contact_enable = bool(soft_contact_enable)
         self.soft_contact_force_rise_threshold = control_defaults.DEFAULT_MPC_SOFT_CONTACT_FORCE_RISE_THRESHOLD
@@ -176,10 +179,19 @@ class RobustGraspMPC:
         s_opts = {"max_iter": 100, "print_level": 0, "tol": 1e-3, "acceptable_tol": 1e-2}
         self.opti.solver("ipopt", p_opts, s_opts)
 
+    def _sync_release_contact_cache(self) -> None:
+        """Mirror canonical release-contact state into legacy attributes."""
+
+        state = self._release_contact_state
+        self._release_force_filtered = float(state.filtered_force)
+        self._release_in_contact = bool(state.in_contact)
+        self._release_contact_steps = int(state.contact_steps)
+        self._release_nocontact_steps = int(state.nocontact_steps)
+
     def _sync_intent_policy(self):
         """Copy runtime fields into the shared intent policy."""
 
-        self.intent_policy.sync_config_from(self)
+        self.intent_policy.sync_from_source(self)
 
     def _detect_contact_mode(self, current_force: float, dt: float) -> ContactMode:
         """Detect contact mode from measured force rise rate using one threshold."""
@@ -247,16 +259,18 @@ class RobustGraspMPC:
 
     def _apply_open_loop_phase(self, current_force, target_f0, command_du, new_output, was_releasing):
         self.last_dU = float(command_du)
-        self.last_output = float(new_output)
         self._set_release_observer_state(current_force)
-
-        self.last_error = float(target_f0 - current_force)
-        self.last_p = float(command_du)
+        open_loop_output = self.intent_policy.apply_open_loop_bookkeeping(
+            controller=self,
+            target_f0=target_f0,
+            current_force=current_force,
+            command_du=command_du,
+            new_output=new_output,
+        )
         self.last_i = float(self.d_est)
-        self.last_d = 0.0
-        self.last_total = float(self.last_output)
+        self.last_total = float(open_loop_output)
         self.was_releasing = bool(was_releasing)
-        return self.last_output
+        return float(open_loop_output)
 
     def _handle_precontact_phase(self, current_force, target_f0, dt):
         command_du, new_output = self.intent_policy.precontact_command(
@@ -271,37 +285,12 @@ class RobustGraspMPC:
     def _update_release_contact_state(self, current_force: float) -> tuple[float, bool]:
         """Filter and debounce release contact state to suppress fingertip-noise spikes."""
 
-        noise_floor = max(0.0, float(self.release_noise_force_floor))
-        measured = max(0.0, float(current_force) - noise_floor)
-        alpha = float(np.clip(self.release_contact_filter_alpha, 0.0, 1.0))
-        self._release_force_filtered = (alpha * measured) + ((1.0 - alpha) * float(self._release_force_filtered))
-
-        threshold = max(0.0, float(self.release_contact_threshold))
-        hysteresis = max(0.0, float(self.release_contact_hysteresis))
-        enter_thr = threshold + hysteresis
-        exit_thr = max(0.0, threshold - hysteresis)
-        confirm_steps = max(1, int(self.release_contact_confirm_steps))
-
-        if self._release_in_contact:
-            if float(self._release_force_filtered) <= exit_thr:
-                self._release_nocontact_steps += 1
-            else:
-                self._release_nocontact_steps = 0
-            self._release_contact_steps = 0
-            if self._release_nocontact_steps >= confirm_steps:
-                self._release_in_contact = False
-                self._release_nocontact_steps = 0
-        else:
-            if float(self._release_force_filtered) >= enter_thr:
-                self._release_contact_steps += 1
-            else:
-                self._release_contact_steps = 0
-            self._release_nocontact_steps = 0
-            if self._release_contact_steps >= confirm_steps:
-                self._release_in_contact = True
-                self._release_contact_steps = 0
-
-        return float(self._release_force_filtered), bool(self._release_in_contact)
+        self._release_contact_state, release_force, in_contact = self.intent_policy.update_release_contact_state(
+            current_force=current_force,
+            state=self._release_contact_state,
+        )
+        self._sync_release_contact_cache()
+        return float(release_force), bool(in_contact)
 
     def _handle_release_phase(self, current_force, target_f0, dt):
         release_force, in_contact = self._update_release_contact_state(current_force)

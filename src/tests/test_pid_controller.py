@@ -15,6 +15,7 @@ import unittest
 import numpy as np
 
 from robot_grasp.robotics.control.pid import PIDController
+from robot_grasp.robotics.control.mpc import RobustGraspMPC
 
 
 class TestPIDControllerBasic(unittest.TestCase):
@@ -209,6 +210,44 @@ class TestPIDControllerPhaseHandling(unittest.TestCase):
 
         out = pid.update(0.6, dt=0.02)
         self.assertGreaterEqual(out, 0.0)
+
+
+class TestPIDMPCReleaseParity(unittest.TestCase):
+    """Matched release configuration should produce consistent PID/MPC release shaping."""
+
+    @staticmethod
+    def _apply_release_settings(controller):
+        controller.release_target_threshold = -1e-6
+        controller.zero_target_touch_threshold = 0.01
+        controller.zero_target_release_open_ratio = 0.02
+        controller.release_contact_threshold = 0.10
+        controller.release_contact_hysteresis = 0.02
+        controller.release_contact_confirm_steps = 3
+        controller.release_noise_force_floor = 0.04
+        controller.release_contact_filter_alpha = 0.5
+        controller.release_contact_velocity_scale = 0.35
+        controller.release_hold_nonnegative = True
+        controller.release_full_scale_force = 2.0
+        controller.release_base_open = 0.20
+        controller.release_extra_open = 0.50
+        controller.release_curve_gain = 2.5
+
+    def test_release_sequence_matches_mpc_for_same_policy_inputs(self):
+        """PID and MPC release shaping should match for identical release policy inputs."""
+
+        pid = PIDController(kp=1.0, ki=0.0, kd=0.0, setpoint=-0.6, output_limit=0.8, max_velocity=2.5)
+        mpc = RobustGraspMPC(output_limit=0.8, max_velocity=2.5, soft_contact_enable=False)
+
+        self._apply_release_settings(pid)
+        self._apply_release_settings(mpc)
+
+        noisy_measurements = [0.0, 0.15, 0.0, 0.14, 0.0, 0.13, 0.0, 0.12, 0.0]
+        for measured in noisy_measurements:
+            pid_out = pid.update(measurement=measured, dt=0.02, target_force=-0.6)
+            mpc_out = mpc.update(current_force=measured, dt=0.02, target_force=-0.6)
+            self.assertAlmostEqual(pid_out, mpc_out, places=9)
+
+        self.assertEqual(pid._release_in_contact, mpc._release_in_contact)
 
 class TestPIDControllerComponentDiagnostics(unittest.TestCase):
     """Verify P, I, D diagnostic attributes are populated."""

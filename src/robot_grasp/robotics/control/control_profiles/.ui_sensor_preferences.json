@@ -4,20 +4,20 @@
     "tactile_left_tip": {
       "model": "N1",
       "channel": 0,
-      "tip_material_profile_mode": "profile",
-      "young": 138866.8933,
-      "damping": 0.02826,
-      "poisson": 0.133474,
+      "tip_material_profile_mode": "custom",
+      "young": 193531.287686,
+      "damping": 0.123281,
+      "poisson": 0.349813,
       "tip_body": "basic_soft",
       "tip_material_profile": "force_tracking"
     },
     "tactile_right_tip": {
       "model": "N1",
       "channel": 0,
-      "tip_material_profile_mode": "profile",
-      "young": 138866.8933,
-      "damping": 0.02826,
-      "poisson": 0.133474,
+      "tip_material_profile_mode": "custom",
+      "young": 193531.287686,
+      "damping": 0.123281,
+      "poisson": 0.349813,
       "tip_body": "basic_soft",
       "tip_material_profile": "force_tracking"
     }
@@ -73,11 +73,11 @@
   "pid_controller_input_filter_method": "robust_lpf",
   "mpc_controller_input_filter_method": "robust_lpf",
   "pid_controller_input_filter_alpha": 0.485718,
-  "mpc_controller_input_filter_alpha": 0.667882,
+  "mpc_controller_input_filter_alpha": 0.560629,
   "pid_controller_input_filter_beta": 0.505749,
-  "mpc_controller_input_filter_beta": 0.256366,
+  "mpc_controller_input_filter_beta": 0.34805,
   "pid_controller_input_filter_gamma": 0.402171,
-  "mpc_controller_input_filter_gamma": 0.771107,
+  "mpc_controller_input_filter_gamma": 0.304424,
   "pid_controller_sampling_rate_hz": 90.0,
   "mpc_controller_sampling_rate_hz": 95.599998
 }
