@@ -137,7 +137,7 @@ class TestAgenticMarkdownGovernanceContract(unittest.TestCase):
         """Require active assets to be listed in top-level and category indexes."""
 
         top_index = (REPO_ROOT / ".github" / "agentic-assets-registry.md").read_text(encoding="utf-8")
-        agents_index = (REPO_ROOT / ".github" / "agents" / "agent-registry.md").read_text(encoding="utf-8")
+        agents_index = (REPO_ROOT / ".github" / "registry" / "agent-registry.md").read_text(encoding="utf-8")
         prompts_index = (REPO_ROOT / ".github" / "prompts" / "prompt-registry.md").read_text(encoding="utf-8")
         instructions_index = (REPO_ROOT / ".github" / "instructions" / "instruction-registry.md").read_text(encoding="utf-8")
         skills_index = (REPO_ROOT / ".github" / "skills" / "skill-registry.md").read_text(encoding="utf-8")
@@ -154,7 +154,7 @@ class TestAgenticMarkdownGovernanceContract(unittest.TestCase):
             self.assertIn(rel, top_index, f"{rel}: missing from .github/agentic-assets-registry.md")
 
             if rel.endswith(".agent.md"):
-                self.assertIn(rel, agents_index, f"{rel}: missing from .github/agents/agent-registry.md")
+                self.assertIn(rel, agents_index, f"{rel}: missing from .github/registry/agent-registry.md")
             if rel.endswith(".prompt.md"):
                 self.assertIn(rel, prompts_index, f"{rel}: missing from .github/prompts/prompt-registry.md")
             if rel.endswith(".instructions.md"):

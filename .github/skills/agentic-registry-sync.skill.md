@@ -16,13 +16,18 @@ Prevent agentic drift across source and mirror registries.
 ## Required Sync Surfaces
 
 1. `.github/agentic-assets-registry.md`
-2. `.github/agents/agent-registry.md`
+2. `.github/registry/agent-registry.md`
 3. `.github/prompts/prompt-registry.md`
 4. `.github/instructions/instruction-registry.md`
 5. `.github/skills/skill-registry.md`
 6. `docs/reference/40_llm-workflow/llm-workflow-index.md`
 7. `docs/reference/40_llm-workflow/agentic-assets-registry.md`
 8. `.github/CHANGELOG.md`
+
+## Prompt Structure Check
+
+- Ensure prompt references reflect `.github/prompts/agents/<campaign>/` for agent-specific prompts.
+- Ensure prompt references reflect `.github/prompts/manual/<campaign>/` for manual workflows.
 
 ## Completion Rule
 

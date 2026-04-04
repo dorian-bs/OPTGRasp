@@ -24,14 +24,14 @@ tags: [llm, workflow, index, navigation]
 
 - [Obsidian Code Map Automation](./obsidian-code-map-automation.md)
 - [Python Documentation Convention](./python-documentation-convention.md)
-- [Python Documentation Overhaul Queue](./python-documentation-overhaul-queue.md)
+- [Python Documentation Queue](./python-documentation-overhaul-queue.md)
 
 ## Campaigns
 
 - [Compact Profile Campaign](./compact-profile/campaign-compact-refactor.md)
 - [Compact Profile Wave Prompts](./compact-profile/wave-prompts.md)
 - [Structure Refactor Prompt Pack (2026-04-04)](./structure-refactor-pack-2026-04-04/structure-refactor-prompt-pack-2026-04-04.md)
-- [Periodic Review Prompt Pack (in .github)](../../../.github/prompts/periodic-reviews/plan-review-cycle.prompt.md)
+- [Periodic Review Prompt Pack (in .github)](../../../.github/prompts/manual/periodic-reviews/plan-review-cycle.prompt.md)
 
 ## Reviews
 
@@ -40,7 +40,7 @@ tags: [llm, workflow, index, navigation]
 ## External Agentic Surfaces
 
 - `.github/agentic-assets-registry.md`
-- `.github/agents/agent-registry.md`
+- `.github/registry/agent-registry.md`
 - `.github/prompts/prompt-registry.md`
 - `.github/instructions/instruction-registry.md`
 - `.github/skills/skill-registry.md`

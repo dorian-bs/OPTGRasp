@@ -5,7 +5,7 @@ updated: 2026-04-04
 tags: [python, documentation, queue, workflow]
 ---
 
-# Python Documentation Overhaul Queue
+# Python Documentation Queue
 
 Status: completed (non-archived scope)
 Generated: 2026-04-04

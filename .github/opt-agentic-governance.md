@@ -10,6 +10,7 @@ tags: [agentic, governance, pipeline]
 This folder contains executable governance assets for autonomous development:
 
 - agents
+- registry
 - prompts
 - instructions
 - skills
@@ -23,7 +24,7 @@ Use this folder with repository contracts in `AGENTS.md` and `.github/copilot-in
 - `.github/agentic-assets-registry.md`
 - `.github/GOVERNANCE-POLICY.md`
 - `.github/CHANGELOG.md`
-- `.github/agents/agent-registry.md`
+- `.github/registry/agent-registry.md`
 - `.github/prompts/prompt-registry.md`
 - `.github/instructions/instruction-registry.md`
 - `.github/hooks/hook-surface.md`
@@ -32,6 +33,7 @@ Use this folder with repository contracts in `AGENTS.md` and `.github/copilot-in
 ## Design Goals
 
 1. Deterministic asset discovery for humans and LLMs.
-2. Canonical naming and metadata contracts.
-3. Explicit lifecycle states for active and archived assets.
-4. Enforced quality gates for markdown and Python documentation contracts.
+2. Simple, low-friction agent selection with broad but clear specialist boundaries.
+3. Canonical naming and metadata contracts.
+4. Explicit lifecycle states for active and archived assets.
+5. Enforced quality gates for markdown and Python documentation contracts.

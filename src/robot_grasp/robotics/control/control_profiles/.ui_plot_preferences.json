@@ -49,7 +49,7 @@
     "s_opt_evo_cat_family_A2": true,
     "s_opt_evo_num_controller_input_filter_beta": true,
     "s_opt_evo_num_controller_input_filter_gamma": true,
-    "s_opt_evo_cat_controller_input_filter_method_abg": false,
+    "s_opt_evo_cat_controller_input_filter_method_abg": true,
     "s_opt_evo_num_object_young": true,
     "s_opt_evo_num_object_damping": true,
     "s_opt_evo_num_object_poisson": true,
@@ -57,7 +57,9 @@
     "s_opt_evo_cat_tip_material_profile_passive_structural": true,
     "s_opt_evo_cat_scenario_id_interaction_stress_long": true,
     "s_opt_evo_cat_scenario_id_manual_hold": true,
-    "s_opt_evo_cat_scenario_id_squeeze_hold": true
+    "s_opt_evo_cat_scenario_id_squeeze_hold": true,
+    "s_opt_evo_cat_controller_input_filter_method_lpf": true,
+    "s_opt_evo_cat_controller_input_filter_method_robust_lpf": true
   },
   "plot_slot_assignments": {
     "slot_1": "force",

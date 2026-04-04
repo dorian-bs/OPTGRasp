@@ -247,9 +247,18 @@ def _validate_prompt_links(
         failures.append(f"{rel_path}: prompt agent '{prompt_agent}' does not match an active agent name")
 
     if rel_path.startswith(".github/prompts/"):
-        parts = rel_path.split("/")
-        if len(parts) >= 4:
-            campaign_folder = parts[2]
+        path_parts = Path(rel_path).parts
+        if len(path_parts) < 5:
+            failures.append(
+                f"{rel_path}: prompt path must follow .github/prompts/<usage>/<campaign>/<file>.prompt.md"
+            )
+        else:
+            usage_folder = path_parts[2]
+            campaign_folder = path_parts[3]
+            if usage_folder not in {"agents", "manual"}:
+                failures.append(
+                    f"{rel_path}: prompt usage folder '{usage_folder}' must be 'agents' or 'manual'"
+                )
             campaign_value = frontmatter.get("campaign", "").strip().strip('"')
             if campaign_value and campaign_folder != campaign_value:
                 failures.append(

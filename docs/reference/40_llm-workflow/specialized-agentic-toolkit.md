@@ -13,13 +13,12 @@ This is the canonical architecture for OPT's specialist LLM development stack.
 
 Active specialist agents in `.github/agents`:
 
-1. `Control Runtime Safety Specialist`
-2. `Sensor Realism Specialist`
-3. `UI Shared-State Specialist`
-4. `Optimization Validation Specialist`
-5. `Agentic Governance Architect`
-6. `Python Documentation Overhaul`
-7. `OPT Development Generalist` (default orchestrator and fallback)
+1. `OPT` (default orchestrator and fallback)
+2. `Control`
+3. `Runtime`
+4. `Sensor`
+5. `UI`
+6. `Optimization`
 
 ## Layer 2: Reusable Skills
 
@@ -37,14 +36,16 @@ Skills hold repeatable execution logic so agent files stay concise and composabl
 
 Campaign prompt packs in `.github/prompts`:
 
-- `control-runtime-safety`
-- `sensor-realism`
-- `ui-shared-state`
-- `optimization-validation`
-- `agentic-governance`
-- `python-documentation`
+- `agents/control`
+- `agents/runtime`
+- `agents/sensor`
+- `agents/ui`
+- `agents/optimization`
+- `manual/governance`
+- `manual/periodic-reviews`
+- `manual/python-documentation`
 
-Legacy `sensor-controller-overhaul` remains archived for historical context.
+Legacy `manual/sensor-controller-overhaul` remains archived for historical context.
 
 ## Layer 4: Hooks And Contract Tests
 
@@ -54,11 +55,11 @@ Post-tool hooks now enforce three gate classes:
    - metadata, naming, index registration, link validity
 2. Agentic asset linkage integrity:
    - prompt agent linkage
-   - campaign-folder alignment
+   - usage-folder and campaign-folder alignment
    - agent default skill/prompt resolution
 3. Python documentation and focused validation routing:
    - docstring contract checks
-   - focused runtime/UI/sensor/optimization/agentic test routing
+   - focused control/runtime/UI/sensor/optimization/governance test routing
 
 Primary contract test:
 
@@ -69,21 +70,25 @@ Primary contract test:
 Use this route for high signal-to-noise execution:
 
 1. Mixed scope or uncertain ownership:
-   - start with `OPT Development Generalist`
-2. Control-loop, fallback semantics, runtime cadence:
-   - `Control Runtime Safety Specialist`
-3. Sensor-family modeling, calibration, saturation:
-   - `Sensor Realism Specialist`
-4. Dashboard/shared-state/thread safety:
-   - `UI Shared-State Specialist`
-5. Optimization reproducibility and validation artifacts:
-   - `Optimization Validation Specialist`
-6. `.github` governance and workflow registry edits:
-   - `Agentic Governance Architect`
+   - start with `OPT`
+2. Control-loop behavior and fallback semantics:
+   - `Control`
+3. Runtime cadence, reset lifecycle, and simulator integration:
+   - `Runtime`
+4. Sensor-family modeling, calibration, saturation:
+   - `Sensor`
+5. Dashboard/shared-state/thread safety:
+   - `UI`
+6. Optimization reproducibility and validation artifacts:
+   - `Optimization`
+
+Behavior-change policy:
+
+- Intentional behavior changes, including regressions, are allowed only when explicit, directionally aligned with realism-first goals, and validated.
 
 Fast route helper prompt:
 
-- `.github/prompts/agentic-governance/dispatch.prompt.md`
+- `.github/prompts/manual/governance/dispatch.prompt.md`
 
 ## Maintenance Contract
 

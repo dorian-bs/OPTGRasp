@@ -282,9 +282,18 @@ def _validate_prompt_linkage(
         failures.append(f"{rel_path}: prompt agent '{prompt_agent}' does not match an active agent name")
 
     if rel_path.startswith(".github/prompts/") and rel_path.endswith(".prompt.md"):
-        parts = rel_path.split("/")
-        if len(parts) >= 4:
-            campaign_folder = parts[2]
+        path_parts = Path(rel_path).parts
+        if len(path_parts) < 5:
+            failures.append(
+                f"{rel_path}: prompt path must follow .github/prompts/<usage>/<campaign>/<file>.prompt.md"
+            )
+        else:
+            usage_folder = path_parts[2]
+            campaign_folder = path_parts[3]
+            if usage_folder not in {"agents", "manual"}:
+                failures.append(
+                    f"{rel_path}: prompt usage folder '{usage_folder}' must be 'agents' or 'manual'"
+                )
             campaign_value = frontmatter.get("campaign", "").strip().strip('"')
             if campaign_value and campaign_value != campaign_folder:
                 failures.append(
@@ -316,9 +325,9 @@ def _validate_registry_presence(repo_root: Path, rel_path: str, frontmatter: dic
             failures.append(f"{rel_path}: missing from .github/agentic-assets-registry.md")
 
     if rel_path.startswith(".github/agents/") and rel_path.endswith(".agent.md"):
-        index_text = _load_index_text(repo_root, ".github/agents/agent-registry.md")
+        index_text = _load_index_text(repo_root, ".github/registry/agent-registry.md")
         if rel_path not in index_text:
-            failures.append(f"{rel_path}: missing from .github/agents/agent-registry.md")
+            failures.append(f"{rel_path}: missing from .github/registry/agent-registry.md")
 
     if rel_path.startswith(".github/prompts/") and rel_path.endswith(".prompt.md"):
         index_text = _load_index_text(repo_root, ".github/prompts/prompt-registry.md")

@@ -41,12 +41,12 @@ tags: [agentic, changelog, governance]
 - Impact: Agentic asset wiring errors are now blocked automatically during edit flows.
 - Follow-up: Keep linkage rules aligned with `.github/GOVERNANCE-POLICY.md` when metadata schema evolves.
 
-- Change: Added executable dispatch prompt `.github/prompts/agentic-governance/dispatch.prompt.md` to route tasks to specialist agents and focused test commands.
+- Change: Added executable dispatch prompt `.github/prompts/manual/governance/dispatch.prompt.md` to route tasks to specialist agents and focused test commands.
 - Why: Fast, deterministic specialist selection was still implicit and required manual interpretation of toolkit docs.
 - Impact: Users can now paste a task and receive direct agent routing plus validation command recommendations.
 - Follow-up: Refine routing heuristics if future hotspots shift in code-map or test-churn reports.
 
-- Change: Added periodic review prompt campaign under `.github/prompts/periodic-reviews/` with domain-specific generators (codebase quality, runtime execution performance, control runtime safety, UI shared-state, sensor realism, optimization validation) and a cycle-planning prompt.
+- Change: Added periodic review prompt campaign under `.github/prompts/manual/periodic-reviews/` with domain-specific generators (codebase quality, runtime execution performance, control runtime safety, UI shared-state, sensor realism, optimization validation) and a cycle-planning prompt.
 - Why: Review generation was ad hoc and not reusable for recurring quality checkpoints.
 - Impact: Users can run repeatable review workflows with dedicated specialist-agent routing and standardized output targets.
 - Follow-up: Track prompt effectiveness during upcoming review cycles and refine required evidence/checklists.
@@ -58,5 +58,25 @@ tags: [agentic, changelog, governance]
 
 - Change: Renamed generic markdown entry files (`INDEX.md` and `README.md`) across docs and `.github` governance surfaces to descriptive canonical names.
 - Why: Generic filenames created duplicate nodes in graph views and reduced readability when reviewing linked knowledge surfaces.
-- Impact: Registry, mirror docs, hooks, and contract tests now resolve descriptive paths (for example `.github/agentic-assets-registry.md`, `.github/agents/agent-registry.md`, and `docs/reference/60_code-map/app-development-code-map.md`).
+- Impact: Registry, mirror docs, hooks, and contract tests now resolve descriptive paths (for example `.github/agentic-assets-registry.md`, `.github/registry/agent-registry.md`, and `docs/reference/60_code-map/app-development-code-map.md`).
 - Follow-up: Keep future markdown surfaces aligned to descriptive naming and update registry/mirror/test path contracts in the same change.
+
+- Change: Simplified the active agent set to six simple roles (`OPT`, `Control`, `Runtime`, `Sensor`, `UI`, `Optimization`) and removed overly specialized governance/documentation-only agents.
+- Why: Improve day-to-day usability and reduce over-specialization friction while keeping deterministic safety contracts explicit.
+- Impact: Agent names are shorter, dispatch is clearer, and specialized-but-overlapping roles were consolidated under `OPT` plus manual prompt workflows.
+- Follow-up: Monitor whether dispatch quality improves for mixed-scope tasks and adjust specialist boundaries only if recurring misroutes appear.
+
+- Change: Moved agent indexes out of `.github/agents/` into `.github/registry/` and updated governance hooks/tests accordingly.
+- Why: Prevent non-agent index files from showing up in agent lists while preserving deterministic indexing contracts.
+- Impact: Agent discovery surfaces remain indexed without polluting runtime agent selection UI.
+- Follow-up: Keep registry path references anchored to `.github/registry/agent-registry.md` in all future governance updates.
+
+- Change: Reorganized prompts into `.github/prompts/agents/<campaign>/` and `.github/prompts/manual/<campaign>/` and added a dedicated runtime prompt campaign.
+- Why: Separate agent-targeted execution prompts from operator/manual workflows and support a simpler, more explicit usage model.
+- Impact: Prompt taxonomy is now usage-first, campaign validation checks enforce the new structure, and runtime has first-class triage/implement prompts.
+- Follow-up: Keep prompt frontmatter `campaign` aligned to folder names and usage class (`agents` vs `manual`) for all new prompt additions.
+
+- Change: Added explicit directional behavior-change policy across agent specs and implementation prompts to allow intentional regressions when documented and validated.
+- Why: Enable deliberate behavior shifts that align with project direction without forcing implicit compatibility behavior.
+- Impact: Agents can now implement justified regressions with explicit rationale, bounded risk, and focused validation requirements.
+- Follow-up: Ensure reviews consistently require an intentional behavior-change record whenever prior behavior is altered.

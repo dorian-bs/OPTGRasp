@@ -88,7 +88,7 @@ def _write_minimal_agent_indexes(repo_root: Path, listed_paths: list[str]) -> No
             grouped["skills"].append(rel_path)
 
     category_registry_files = {
-        "agents": ".github/agents/agent-registry.md",
+        "agents": ".github/registry/agent-registry.md",
         "prompts": ".github/prompts/prompt-registry.md",
         "instructions": ".github/instructions/instruction-registry.md",
         "skills": ".github/skills/skill-registry.md",
@@ -147,8 +147,8 @@ tags: [hooks]
     def test_gate_flags_prompt_agent_and_campaign_mismatch(self) -> None:
         """Detect prompt-agent and campaign-folder linkage violations."""
         with _temporary_git_repo() as repo:
-            agent_rel = ".github/agents/control-runtime-safety-specialist.agent.md"
-            prompt_rel = ".github/prompts/sensor-realism/bad.prompt.md"
+            agent_rel = ".github/agents/control.agent.md"
+            prompt_rel = ".github/prompts/agents/sensor/bad.prompt.md"
 
             _write_file(
                 repo,
@@ -158,7 +158,7 @@ type: agent
 status: active
 updated: 2026-04-04
 tags: [agent]
-name: "Control Runtime Safety Specialist"
+name: "Control"
 description: "Control loop specialist"
 tools: [read_file]
 user-invocable: true
@@ -191,7 +191,7 @@ agent: "Unknown Agent"
 
             self.assertEqual(proc.returncode, 2)
             self.assertIn("prompt agent 'Unknown Agent' does not match an active agent name", output)
-            self.assertIn("campaign 'ui-shared-state' must match folder 'sensor-realism'", output)
+            self.assertIn("campaign 'ui-shared-state' must match folder 'sensor'", output)
 
     def test_gate_passes_for_valid_agent_asset(self) -> None:
         """Pass when a changed agent asset satisfies governance/index contracts."""
@@ -260,10 +260,10 @@ name: "Duplicate Agent"
             )
             prompt_path = _write_file(
                 repo,
-                ".github/prompts/control-runtime-safety/ok.prompt.md",
+                ".github/prompts/agents/control/ok.prompt.md",
                 """---
 status: active
-campaign: control-runtime-safety
+campaign: control
 agent: "Duplicate Agent"
 ---
 """,
@@ -310,7 +310,7 @@ version: 1.0
 status: active
 name: "Consumer Agent"
 default-skills: [missing-skill]
-default-prompts: [.github/prompts/control-runtime-safety/missing.prompt.md]
+default-prompts: [.github/prompts/agents/control/missing.prompt.md]
 ---
 """,
             )
@@ -321,7 +321,7 @@ default-prompts: [.github/prompts/control-runtime-safety/missing.prompt.md]
 
             self.assertEqual(proc.returncode, 2)
             self.assertIn("default skill 'missing-skill' is missing", output)
-            self.assertIn("default prompt reference '.github/prompts/control-runtime-safety/missing.prompt.md' does not exist", output)
+            self.assertIn("default prompt reference '.github/prompts/agents/control/missing.prompt.md' does not exist", output)
 
     def test_gate_reports_prompt_agent_and_campaign_mismatch(self) -> None:
         """Reject prompt wiring when active agent names/campaign folders mismatch."""
@@ -337,7 +337,7 @@ name: "Runtime Agent"
             )
             prompt_path = _write_file(
                 repo,
-                ".github/prompts/sensor-realism/problem.prompt.md",
+                ".github/prompts/agents/sensor/problem.prompt.md",
                 """---
 status: active
 campaign: ui-shared-state
@@ -352,7 +352,7 @@ agent: "Unknown Agent"
 
             self.assertEqual(proc.returncode, 2)
             self.assertIn("prompt agent 'Unknown Agent' does not match an active agent name", output)
-            self.assertIn("campaign 'ui-shared-state' must match folder 'sensor-realism'", output)
+            self.assertIn("campaign 'ui-shared-state' must match folder 'sensor'", output)
 
     def test_gate_passes_for_consistent_agent_skill_prompt_graph(self) -> None:
         """Pass when active assets form a fully resolvable wiring graph."""
@@ -373,22 +373,22 @@ version: 1.0
             )
             _write_file(
                 repo,
-                ".github/agents/control-runtime-safety-specialist.agent.md",
+                ".github/agents/control.agent.md",
                 """---
 status: active
-name: "Control Runtime Safety Specialist"
+name: "Control"
 default-skills: [runtime-log-contract-check]
-default-prompts: [.github/prompts/control-runtime-safety/implement.prompt.md]
+default-prompts: [.github/prompts/agents/control/implement.prompt.md]
 ---
 """,
             )
             prompt_path = _write_file(
                 repo,
-                ".github/prompts/control-runtime-safety/implement.prompt.md",
+                ".github/prompts/agents/control/implement.prompt.md",
                 """---
 status: active
-campaign: control-runtime-safety
-agent: "Control Runtime Safety Specialist"
+campaign: control
+agent: "Control"
 ---
 """,
             )
