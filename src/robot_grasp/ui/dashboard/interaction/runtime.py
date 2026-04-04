@@ -12,6 +12,7 @@ Invariants and safety constraints:
     - Keep runtime state transitions explicit and deterministic across reset/start/stop operations.
 """
 
+import bisect
 import logging
 import re
 import threading
@@ -58,6 +59,8 @@ class UIRuntimeMixin:
         n = min(len(t_arr), len(y_arr))
         if n <= 0:
             return [], []
+        if (len(t_arr) == n) and (len(y_arr) == n):
+            return t_arr, y_arr
         return t_arr[-n:], y_arr[-n:]
 
     @staticmethod
@@ -77,6 +80,61 @@ class UIRuntimeMixin:
     def _set_ui_visibility_if_exists(tag, show):
         if dpg.does_item_exist(tag):
             dpg.configure_item(tag, show=bool(show))
+
+    @staticmethod
+    def _item_is_shown(tag):
+        if not dpg.does_item_exist(tag):
+            return False
+        try:
+            return bool(dpg.is_item_shown(tag))
+        except Exception:
+            return True
+
+    def _plot_surfaces_visible(self):
+        plot_tags = (
+            "plot_force_tracking",
+            "plot_adc",
+            "plot_torque",
+            "plot_diag",
+            "plot_force_location",
+            "plot_optimization",
+            "plot_optimization_evolution",
+        )
+        any_exists = False
+        for tag in plot_tags:
+            if not dpg.does_item_exist(tag):
+                continue
+            any_exists = True
+            if self._item_is_shown(tag):
+                return True
+        return not any_exists
+
+    def _plot_refresh_hz(self):
+        if self._plot_surfaces_visible():
+            hz = float(getattr(ui_defaults, "PLOT_REFRESH_VISIBLE_HZ", 30.0))
+        else:
+            hz = float(getattr(ui_defaults, "PLOT_REFRESH_HIDDEN_HZ", 8.0))
+        return max(1.0, hz)
+
+    def _should_refresh_plot_series(self, mode, runtime_sample_seq, now_wall_s=None):
+        now = float(time.perf_counter() if now_wall_s is None else now_wall_s)
+        min_period_s = float(1.0 / self._plot_refresh_hz())
+
+        last_refresh = float(getattr(self, "_plot_last_refresh_wall_s", 0.0) or 0.0)
+        seq_now = int(runtime_sample_seq)
+        seq_prev = int(getattr(self, "_plot_last_sample_seq", -1))
+        sample_changed = seq_now != seq_prev
+
+        if str(mode) != "run":
+            return bool(sample_changed or ((now - last_refresh) >= 0.5))
+
+        if not sample_changed:
+            return False
+        return bool((now - last_refresh) >= min_period_s)
+
+    def _mark_plot_series_refresh(self, runtime_sample_seq, now_wall_s=None):
+        self._plot_last_sample_seq = int(runtime_sample_seq)
+        self._plot_last_refresh_wall_s = float(time.perf_counter() if now_wall_s is None else now_wall_s)
 
     @staticmethod
     def _compute_ylim(values, auto_mode, manual_min, manual_max, pad_ratio=0.1):
@@ -223,6 +281,28 @@ class UIRuntimeMixin:
         drained = 0
         tactile_channels = list(getattr(self.state, "tactile_channels", []))
         torque_channels = list(getattr(self.state, "torque_channels", []))
+        plot_data = self.state.plot_data
+        time_buf = plot_data["time"]
+        target_force_buf = plot_data["target_force"]
+        measured_force_buf = plot_data["meas_force"]
+        filtered_force_buf = plot_data["force_filtered"]
+        raw_aggregate_force_buf = plot_data["force_raw_aggregate"]
+        raw_peak_force_buf = plot_data["force_raw_peak"]
+        ideal_force_buf = plot_data["force_ideal"]
+        force_loc_est_x_buf = plot_data["force_loc_est_x"]
+        force_loc_est_y_buf = plot_data["force_loc_est_y"]
+        force_loc_ideal_x_buf = plot_data["force_loc_ideal_x"]
+        force_loc_ideal_y_buf = plot_data["force_loc_ideal_y"]
+        ctrl_error_buf = plot_data["ctrl_error"]
+        ctrl_total_buf = plot_data["ctrl_total"]
+        ctrl_p_buf = plot_data["ctrl_p"]
+        ctrl_i_buf = plot_data["ctrl_i"]
+        ctrl_d_buf = plot_data["ctrl_d"]
+
+        tactile_data = dict(getattr(self.state, "tactile_data", {}) or {})
+        tactile_data_noisy = dict(getattr(self.state, "tactile_data_noisy", {}) or {})
+        tactile_force_data = dict(getattr(self.state, "tactile_force_data", {}) or {})
+        torque_data = dict(getattr(self.state, "torque_data", {}) or {})
 
         while queue:
             sample = queue.popleft()
@@ -248,36 +328,36 @@ class UIRuntimeMixin:
             tactile_force_map = dict(sample.get("tactile_force_map", {}) or {})
             torque_map = dict(sample.get("torque_map", {}) or {})
 
-            self.state.plot_data["time"].append(t_now)
-            self.state.plot_data["target_force"].append(target_force)
-            self.state.plot_data["meas_force"].append(smart_force)
-            self.state.plot_data["force_filtered"].append(smart_force)
-            self.state.plot_data["force_raw_aggregate"].append(raw_smart_force)
-            self.state.plot_data["force_raw_peak"].append(raw_peak_force)
-            self.state.plot_data["force_ideal"].append(raw_ideal_force)
-            self.state.plot_data["force_loc_est_x"].append(est_x)
-            self.state.plot_data["force_loc_est_y"].append(est_y)
-            self.state.plot_data["force_loc_ideal_x"].append(ideal_x)
-            self.state.plot_data["force_loc_ideal_y"].append(ideal_y)
-            self.state.plot_data["ctrl_error"].append(_to_float(sample.get("ctrl_error", 0.0), 0.0))
-            self.state.plot_data["ctrl_total"].append(_to_float(sample.get("ctrl_total", 0.0), 0.0))
-            self.state.plot_data["ctrl_p"].append(_to_float(sample.get("ctrl_p", 0.0), 0.0))
-            self.state.plot_data["ctrl_i"].append(_to_float(sample.get("ctrl_i", 0.0), 0.0))
-            self.state.plot_data["ctrl_d"].append(_to_float(sample.get("ctrl_d", 0.0), 0.0))
+            time_buf.append(t_now)
+            target_force_buf.append(target_force)
+            measured_force_buf.append(smart_force)
+            filtered_force_buf.append(smart_force)
+            raw_aggregate_force_buf.append(raw_smart_force)
+            raw_peak_force_buf.append(raw_peak_force)
+            ideal_force_buf.append(raw_ideal_force)
+            force_loc_est_x_buf.append(est_x)
+            force_loc_est_y_buf.append(est_y)
+            force_loc_ideal_x_buf.append(ideal_x)
+            force_loc_ideal_y_buf.append(ideal_y)
+            ctrl_error_buf.append(_to_float(sample.get("ctrl_error", 0.0), 0.0))
+            ctrl_total_buf.append(_to_float(sample.get("ctrl_total", 0.0), 0.0))
+            ctrl_p_buf.append(_to_float(sample.get("ctrl_p", 0.0), 0.0))
+            ctrl_i_buf.append(_to_float(sample.get("ctrl_i", 0.0), 0.0))
+            ctrl_d_buf.append(_to_float(sample.get("ctrl_d", 0.0), 0.0))
 
             for channel in tactile_channels:
-                raw_buf = self.state.tactile_data.get(channel)
+                raw_buf = tactile_data.get(channel)
                 if raw_buf is not None:
                     raw_buf.append(_to_float(tactile_raw_map.get(channel, 0.0), 0.0))
-                noisy_buf = self.state.tactile_data_noisy.get(channel)
+                noisy_buf = tactile_data_noisy.get(channel)
                 if noisy_buf is not None:
                     noisy_buf.append(_to_float(tactile_noisy_map.get(channel, 0.0), 0.0))
-                force_buf = self.state.tactile_force_data.get(channel)
+                force_buf = tactile_force_data.get(channel)
                 if force_buf is not None:
                     force_buf.append(_to_float(tactile_force_map.get(channel, 0.0), 0.0))
 
             for channel in torque_channels:
-                torque_buf = self.state.torque_data.get(channel)
+                torque_buf = torque_data.get(channel)
                 if torque_buf is not None:
                     torque_buf.append(_to_float(torque_map.get(channel, 0.0), 0.0))
 
@@ -295,11 +375,14 @@ class UIRuntimeMixin:
         tx, ty = self._aligned_xy(t_values, y_values)
         if not tx:
             return []
-        return [
-            float(y)
-            for t, y in zip(tx, ty)
-            if (float(t) >= float(x_min)) and (float(t) <= float(x_max))
-        ]
+
+        x_lo = float(x_min)
+        x_hi = float(x_max)
+        left = int(bisect.bisect_left(tx, x_lo))
+        right = int(bisect.bisect_right(tx, x_hi))
+        if right <= left:
+            return []
+        return [float(y) for y in ty[left:right]]
 
     @staticmethod
     def _anchor_zero_ylim(lo, hi):
@@ -366,392 +449,418 @@ class UIRuntimeMixin:
                 debug_info = {}
                 plot_cfg = self._default_plot_cfg()
                 diag = {"err": [], "tot": [], "p": [], "i": [], "d": []}
+                runtime_sample_seq = 0
+                frame_payload = None
+                refresh_wall_s = time.perf_counter()
 
                 with self.state.lock:
                     self._drain_runtime_sample_queue_locked()
-                    t_arr = list(self.state.plot_data["time"])
                     mode = str(getattr(self.state, "mode", ui_defaults.DEFAULT_MODE))
+                    runtime_sample_seq = int(getattr(self.state, "runtime_sample_seq", 0))
 
                     if self.state.frame_ready and self.state.frame_buffer is not None:
-                        dpg.set_value(self.tex_tag, self.state.frame_buffer)
+                        frame_payload = self.state.frame_buffer
                         self.state.frame_ready = False
 
-                    forces = {
-                        "tgt": list(self.state.plot_data["target_force"]),
-                        "filt": list(self.state.plot_data["force_filtered"]),
-                        "raw_agg": list(self.state.plot_data["force_raw_aggregate"]),
-                        "raw_peak": list(self.state.plot_data["force_raw_peak"]),
-                        "ideal": list(self.state.plot_data["force_ideal"]),
-                    }
-                    force_location = {
-                        "est_x": list(self.state.plot_data["force_loc_est_x"]),
-                        "est_y": list(self.state.plot_data["force_loc_est_y"]),
-                        "ideal_x": list(self.state.plot_data["force_loc_ideal_x"]),
-                        "ideal_y": list(self.state.plot_data["force_loc_ideal_y"]),
-                    }
-                    tactile_channels = list(getattr(self.state, "tactile_channels", []))
-                    tactile_data = {k: list(v) for k, v in getattr(self.state, "tactile_data", {}).items() if k in tactile_channels}
-                    tactile_data_noisy = {k: list(v) for k, v in getattr(self.state, "tactile_data_noisy", {}).items() if k in tactile_channels}
-                    torque_channels = list(getattr(self.state, "torque_channels", []))
-                    torque_data = {k: list(v) for k, v in getattr(self.state, "torque_data", {}).items() if k in torque_channels}
                     debug_info = dict(getattr(self.state, "debug_info", {}))
                     plot_cfg = self._plot_cfg_from_state()
-                    diag = {
-                        "err": list(self.state.plot_data["ctrl_error"]),
-                        "tot": list(self.state.plot_data["ctrl_total"]),
-                        "p": list(self.state.plot_data["ctrl_p"]),
-                        "i": list(self.state.plot_data["ctrl_i"]),
-                        "d": list(self.state.plot_data["ctrl_d"]),
-                    }
+
+                if frame_payload is not None:
+                    dpg.set_value(self.tex_tag, frame_payload)
 
                 self._sync_pause_button_label()
 
-                prev_snapshot = self.previous_run_snapshot if bool(getattr(self, "show_previous_run_overlay", False)) else None
-                prev_t = []
-                prev_t_plot = []
-                prev_forces = {"tgt": [], "filt": [], "raw_agg": [], "raw_peak": [], "ideal": []}
-                prev_diag = {"err": [], "tot": [], "p": [], "i": [], "d": []}
-                prev_adc_mean = []
-                prev_torque_mean = []
-                has_prev = False
-                if isinstance(prev_snapshot, dict):
-                    prev_t = list(prev_snapshot.get("time", []))
-                    has_prev = len(prev_t) >= 2
-                    if has_prev:
-                        prev_t_plot = self._overlay_time_axis(prev_t, plot_cfg.get("full_history", False))
-                        prev_forces = dict(prev_snapshot.get("forces", {}) or prev_forces)
-                        prev_diag = dict(prev_snapshot.get("diag", {}) or prev_diag)
-                        prev_adc_mean = list(prev_snapshot.get("adc_mean", []))
-                        prev_torque_mean = list(prev_snapshot.get("torque_mean", []))
+                should_snapshot_plots = self._should_refresh_plot_series(
+                    mode=mode,
+                    runtime_sample_seq=runtime_sample_seq,
+                    now_wall_s=refresh_wall_s,
+                )
 
-                has_current = len(t_arr) >= 2
-
-                should_update_plots = False
-                if has_current:
-                    last_t = float(t_arr[-1])
-                    if mode == "run":
-                        should_update_plots = True
-                    elif (self._last_plotted_t is None) or (abs(last_t - float(self._last_plotted_t)) > 1e-12):
-                        should_update_plots = True
-                elif has_prev:
-                    should_update_plots = True
-
-                if should_update_plots:
-                    self._sync_curve_visibility_from_plot_items()
-
-                    curr_last_t = float(t_arr[-1]) if has_current else 0.0
-                    prev_last_t = float(prev_t_plot[-1]) if has_prev else 0.0
-                    if plot_cfg.get("full_history", False):
-                        last_t = max(curr_last_t, prev_last_t)
-                    else:
-                        last_t = curr_last_t if has_current else prev_last_t
-                    x_min, x_max = self._compute_x_limits(last_t, plot_cfg)
-
-                    force_values = []
-                    force_series_tags = {
-                        "tgt": "s_target",
-                        "filt": "s_force_filt",
-                        "raw_agg": "s_force_raw_agg",
-                        "raw_peak": "s_force_raw_peak",
-                        "ideal": "s_force_ideal",
-                    }
-                    for key, series_tag in force_series_tags.items():
-                        if self._series_is_visible(series_tag, fallback=True):
-                            force_values += self._values_in_view(t_arr, forces.get(key, []), x_min, x_max)
-                    if has_prev:
-                        prev_force_series_tags = {
-                            "tgt": "s_prev_target",
-                            "filt": "s_prev_force_filt",
-                            "raw_agg": "s_prev_force_raw_agg",
-                            "raw_peak": "s_prev_force_raw_peak",
-                            "ideal": "s_prev_force_ideal",
-                        }
-                        for key, prev_series_tag in prev_force_series_tags.items():
-                            current_series_tag = force_series_tags.get(key)
-                            if self._paired_previous_curve_visible(current_series_tag, has_prev, fallback=True):
-                                force_values += self._values_in_view(prev_t_plot, list(prev_forces.get(key, [])), x_min, x_max)
-                    force_lo, force_hi = self._compute_ylim(
-                        force_values,
-                        plot_cfg["force_auto"],
-                        plot_cfg["force_min"],
-                        plot_cfg["force_max"],
-                        pad_ratio=plot_cfg["auto_pad_ratio"],
-                    )
-                    if plot_cfg["force_auto"]:
-                        force_lo, force_hi = self._anchor_zero_ylim(force_lo, force_hi)
-                    dpg.set_axis_limits("y_axis_f", force_lo, force_hi)
-
-                    dpg.set_axis_limits("x_axis_f", x_min, x_max)
-                    dpg.set_value("s_target", [t_arr, forces["tgt"]])
-                    dpg.set_value("s_force_filt", [t_arr, forces["filt"]])
-                    dpg.set_value("s_force_raw_agg", [t_arr, forces["raw_agg"]])
-                    dpg.set_value("s_force_raw_peak", [t_arr, forces["raw_peak"]])
-                    dpg.set_value("s_force_ideal", [t_arr, forces["ideal"]])
-                    for current_tag, prev_tag, vals in (
-                        ("s_target", "s_prev_target", list(prev_forces.get("tgt", []))),
-                        ("s_force_filt", "s_prev_force_filt", list(prev_forces.get("filt", []))),
-                        ("s_force_raw_agg", "s_prev_force_raw_agg", list(prev_forces.get("raw_agg", []))),
-                        ("s_force_raw_peak", "s_prev_force_raw_peak", list(prev_forces.get("raw_peak", []))),
-                        ("s_force_ideal", "s_prev_force_ideal", list(prev_forces.get("ideal", []))),
-                    ):
-                        show_prev_series = self._paired_previous_curve_visible(current_tag, has_prev, fallback=True)
-                        self._set_ui_visibility_if_exists(prev_tag, show_prev_series)
-                        if dpg.does_item_exist(prev_tag):
-                            dpg.set_value(prev_tag, [prev_t_plot, vals] if show_prev_series else [[], []])
-
-                    self._ensure_dynamic_adc_series(tactile_channels)
-                    self._sync_curve_visibility_from_plot_items()
-                    adc_values = []
-                    for channel in tactile_channels:
-                        tag = self.dynamic_adc_tags.get(channel)
-                        if (tag is None) or (not self._series_is_visible(tag, fallback=True)):
-                            continue
-                        adc_values += self._values_in_view(t_arr, tactile_data.get(channel, []), x_min, x_max)
-                        noisy_tag = getattr(self, "dynamic_adc_noisy_tags", {}).get(channel)
-                        if noisy_tag and self._series_is_visible(noisy_tag, fallback=True):
-                            adc_values += self._values_in_view(t_arr, tactile_data_noisy.get(channel, []), x_min, x_max)
-                    if has_prev and self._series_is_visible("s_prev_adc_mean", fallback=False):
-                        adc_values += self._values_in_view(prev_t_plot, prev_adc_mean, x_min, x_max)
-                    adc_lo, adc_hi = self._compute_ylim(
-                        adc_values,
-                        plot_cfg["adc_auto"],
-                        plot_cfg["adc_min"],
-                        plot_cfg["adc_max"],
-                        pad_ratio=plot_cfg["auto_pad_ratio"],
-                    )
-                    if plot_cfg["adc_auto"]:
-                        adc_floor = float(plot_cfg["adc_min"])
-                        adc_lo = float(min(float(adc_lo), adc_floor))
-                        if adc_hi <= adc_lo:
-                            adc_hi = adc_lo + 1e-3
-                    dpg.set_axis_limits("y_axis_a", adc_lo, adc_hi)
-
-                    dpg.set_axis_limits("x_axis_a", x_min, x_max)
-                    for channel in tactile_channels:
-                        tag = self.dynamic_adc_tags.get(channel)
-                        if tag is None:
-                            continue
-                        vals = tactile_data.get(channel, [])
-                        tx, ty = self._aligned_xy(t_arr, vals)
-                        dpg.set_value(tag, [tx, ty])
-                        noisy_tag = getattr(self, "dynamic_adc_noisy_tags", {}).get(channel)
-                        if noisy_tag and dpg.does_item_exist(noisy_tag):
-                            noisy_vals = tactile_data_noisy.get(channel, [])
-                            ntx, nty = self._aligned_xy(t_arr, noisy_vals)
-                            dpg.set_value(noisy_tag, [ntx, nty])
-                    self._set_ui_visibility_if_exists("s_prev_adc_mean", has_prev)
-                    if dpg.does_item_exist("s_prev_adc_mean"):
-                        dpg.set_value("s_prev_adc_mean", [prev_t_plot, prev_adc_mean] if has_prev else [[], []])
-
-                    self._ensure_dynamic_torque_series(torque_channels)
-                    self._sync_torque_channel_controls(torque_channels)
-                    self._sync_curve_visibility_from_plot_items()
-
-                    torque_values = []
-                    for channel in torque_channels:
-                        tag = self.dynamic_torque_tags.get(channel)
-                        if (tag is None) or (not self._series_is_visible(tag, fallback=self.torque_channel_visibility.get(channel, True))):
-                            continue
-                        torque_values += self._values_in_view(t_arr, torque_data.get(channel, []), x_min, x_max)
-                    if has_prev and self._series_is_visible("s_prev_torque_mean", fallback=False):
-                        torque_values += self._values_in_view(prev_t_plot, prev_torque_mean, x_min, x_max)
-                    torque_lo, torque_hi = self._compute_ylim(
-                        torque_values,
-                        plot_cfg["torque_auto"],
-                        plot_cfg["torque_min"],
-                        plot_cfg["torque_max"],
-                        pad_ratio=plot_cfg["auto_pad_ratio"],
-                    )
-                    if plot_cfg["torque_auto"]:
-                        torque_lo, torque_hi = self._anchor_zero_ylim(torque_lo, torque_hi)
-                    if torque_hi <= torque_lo:
-                        torque_hi = torque_lo + 1e-3
-                    dpg.set_axis_limits("y_axis_t", torque_lo, torque_hi)
-
-                    dpg.set_axis_limits("x_axis_t", x_min, x_max)
-
-                    for channel in torque_channels:
-                        tag = self.dynamic_torque_tags.get(channel)
-                        if tag is None:
-                            continue
-                        dpg.configure_item(tag, show=self.torque_channel_visibility.get(channel, True))
-                        vals = torque_data.get(channel, [])
-                        tx, ty = self._aligned_xy(t_arr, vals)
-                        dpg.set_value(tag, [tx, ty])
-                    self._set_ui_visibility_if_exists("s_prev_torque_mean", has_prev)
-                    if dpg.does_item_exist("s_prev_torque_mean"):
-                        dpg.set_value("s_prev_torque_mean", [prev_t_plot, prev_torque_mean] if has_prev else [[], []])
-
+                if should_snapshot_plots:
                     with self.state.lock:
-                        curr_type = self.state.controller_type
-                    self._set_diag_series_labels(curr_type)
-
-                    dpg.set_axis_limits("x_axis_diag", x_min, x_max)
-                    diag_values = []
-                    diag_series_tags = {
-                        "err": "s_err",
-                        "tot": "s_tot",
-                        "p": "s_p",
-                        "i": "s_i",
-                        "d": "s_d",
-                    }
-                    for key, series_tag in diag_series_tags.items():
-                        if self._series_is_visible(series_tag, fallback=True):
-                            diag_values += self._values_in_view(t_arr, diag.get(key, []), x_min, x_max)
-                    if has_prev:
-                        prev_diag_series_tags = {
-                            "err": "s_prev_err",
-                            "tot": "s_prev_tot",
-                            "p": "s_prev_p",
-                            "i": "s_prev_i",
-                            "d": "s_prev_d",
+                        t_arr = list(self.state.plot_data["time"])
+                        forces = {
+                            "tgt": list(self.state.plot_data["target_force"]),
+                            "filt": list(self.state.plot_data["force_filtered"]),
+                            "raw_agg": list(self.state.plot_data["force_raw_aggregate"]),
+                            "raw_peak": list(self.state.plot_data["force_raw_peak"]),
+                            "ideal": list(self.state.plot_data["force_ideal"]),
                         }
-                        for key, prev_series_tag in prev_diag_series_tags.items():
-                            current_series_tag = diag_series_tags.get(key)
-                            if self._paired_previous_curve_visible(current_series_tag, has_prev, fallback=True):
-                                diag_values += self._values_in_view(prev_t_plot, list(prev_diag.get(key, [])), x_min, x_max)
-                    diag_lo, diag_hi = self._compute_ylim(
-                        diag_values,
-                        plot_cfg["diag_auto"],
-                        plot_cfg["diag_min"],
-                        plot_cfg["diag_max"],
-                        pad_ratio=plot_cfg["auto_pad_ratio"],
-                    )
-                    if plot_cfg["diag_auto"]:
-                        diag_lo, diag_hi = self._anchor_zero_ylim(diag_lo, diag_hi)
-                    dpg.set_axis_limits("y_axis_diag", diag_lo, diag_hi)
-                    dpg.set_value("s_err", [t_arr, diag["err"]])
-                    dpg.set_value("s_tot", [t_arr, diag["tot"]])
-                    dpg.set_value("s_p", [t_arr, diag["p"]])
-                    dpg.set_value("s_i", [t_arr, diag["i"]])
-                    dpg.set_value("s_d", [t_arr, diag["d"]])
-                    for current_tag, prev_tag, vals in (
-                        ("s_err", "s_prev_err", list(prev_diag.get("err", []))),
-                        ("s_tot", "s_prev_tot", list(prev_diag.get("tot", []))),
-                        ("s_p", "s_prev_p", list(prev_diag.get("p", []))),
-                        ("s_i", "s_prev_i", list(prev_diag.get("i", []))),
-                        ("s_d", "s_prev_d", list(prev_diag.get("d", []))),
-                    ):
-                        show_prev_series = self._paired_previous_curve_visible(current_tag, has_prev, fallback=True)
-                        self._set_ui_visibility_if_exists(prev_tag, show_prev_series)
-                        if dpg.does_item_exist(prev_tag):
-                            dpg.set_value(prev_tag, [prev_t_plot, vals] if show_prev_series else [[], []])
+                        force_location = {
+                            "est_x": list(self.state.plot_data["force_loc_est_x"]),
+                            "est_y": list(self.state.plot_data["force_loc_est_y"]),
+                            "ideal_x": list(self.state.plot_data["force_loc_ideal_x"]),
+                            "ideal_y": list(self.state.plot_data["force_loc_ideal_y"]),
+                        }
+                        tactile_channels = list(getattr(self.state, "tactile_channels", []))
+                        tactile_data = {
+                            k: list(v)
+                            for k, v in getattr(self.state, "tactile_data", {}).items()
+                            if k in tactile_channels
+                        }
+                        tactile_data_noisy = {
+                            k: list(v)
+                            for k, v in getattr(self.state, "tactile_data_noisy", {}).items()
+                            if k in tactile_channels
+                        }
+                        torque_channels = list(getattr(self.state, "torque_channels", []))
+                        torque_data = {
+                            k: list(v)
+                            for k, v in getattr(self.state, "torque_data", {}).items()
+                            if k in torque_channels
+                        }
+                        diag = {
+                            "err": list(self.state.plot_data["ctrl_error"]),
+                            "tot": list(self.state.plot_data["ctrl_total"]),
+                            "p": list(self.state.plot_data["ctrl_p"]),
+                            "i": list(self.state.plot_data["ctrl_i"]),
+                            "d": list(self.state.plot_data["ctrl_d"]),
+                        }
 
-                    if debug_info and self._should_refresh_debug_panel():
-                        self._update_debug_panel(debug_info)
+                    prev_snapshot = self.previous_run_snapshot if bool(getattr(self, "show_previous_run_overlay", False)) else None
+                    prev_t = []
+                    prev_t_plot = []
+                    prev_forces = {"tgt": [], "filt": [], "raw_agg": [], "raw_peak": [], "ideal": []}
+                    prev_diag = {"err": [], "tot": [], "p": [], "i": [], "d": []}
+                    prev_adc_mean = []
+                    prev_torque_mean = []
+                    has_prev = False
+                    if isinstance(prev_snapshot, dict):
+                        prev_t = list(prev_snapshot.get("time", []))
+                        has_prev = len(prev_t) >= 2
+                        if has_prev:
+                            prev_t_plot = self._overlay_time_axis(prev_t, plot_cfg.get("full_history", False))
+                            prev_forces = dict(prev_snapshot.get("forces", {}) or prev_forces)
+                            prev_diag = dict(prev_snapshot.get("diag", {}) or prev_diag)
+                            prev_adc_mean = list(prev_snapshot.get("adc_mean", []))
+                            prev_torque_mean = list(prev_snapshot.get("torque_mean", []))
 
-                    est_x = list(force_location.get("est_x", []))
-                    est_y = list(force_location.get("est_y", []))
-                    ideal_x = list(force_location.get("ideal_x", []))
-                    ideal_y = list(force_location.get("ideal_y", []))
+                    has_current = len(t_arr) >= 2
 
-                    est_x, est_y = self._aligned_xy(est_x, est_y)
-                    ideal_x, ideal_y = self._aligned_xy(ideal_x, ideal_y)
+                    should_update_plots = False
+                    if has_current:
+                        should_update_plots = True
+                    elif has_prev:
+                        should_update_plots = True
 
-                    est_pairs = [
-                        (float(x), float(y))
-                        for x, y in zip(est_x, est_y)
-                        if np.isfinite(float(x)) and np.isfinite(float(y))
-                    ]
-                    ideal_pairs = [
-                        (float(x), float(y))
-                        for x, y in zip(ideal_x, ideal_y)
-                        if np.isfinite(float(x)) and np.isfinite(float(y))
-                    ]
-                    est_plot_x = [x for x, _ in est_pairs]
-                    est_plot_y = [y for _, y in est_pairs]
-                    ideal_plot_x = [x for x, _ in ideal_pairs]
-                    ideal_plot_y = [y for _, y in ideal_pairs]
+                    if should_update_plots:
+                        self._sync_curve_visibility_from_plot_items()
 
-                    all_x = [float(v) for v in est_plot_x + ideal_plot_x]
-                    all_y = [float(v) for v in est_plot_y + ideal_plot_y]
-                    geom_radius = 0.0
-                    geom_length = 0.0
-                    try:
-                        geom_radius = float(dict(debug_info or {}).get("force_location_geom_radius", 0.0))
-                    except (TypeError, ValueError):
+                        curr_last_t = float(t_arr[-1]) if has_current else 0.0
+                        prev_last_t = float(prev_t_plot[-1]) if has_prev else 0.0
+                        if plot_cfg.get("full_history", False):
+                            last_t = max(curr_last_t, prev_last_t)
+                        else:
+                            last_t = curr_last_t if has_current else prev_last_t
+                        x_min, x_max = self._compute_x_limits(last_t, plot_cfg)
+
+                        force_values = []
+                        force_series_tags = {
+                            "tgt": "s_target",
+                            "filt": "s_force_filt",
+                            "raw_agg": "s_force_raw_agg",
+                            "raw_peak": "s_force_raw_peak",
+                            "ideal": "s_force_ideal",
+                        }
+                        for key, series_tag in force_series_tags.items():
+                            if self._series_is_visible(series_tag, fallback=True):
+                                force_values += self._values_in_view(t_arr, forces.get(key, []), x_min, x_max)
+                        if has_prev:
+                            prev_force_series_tags = {
+                                "tgt": "s_prev_target",
+                                "filt": "s_prev_force_filt",
+                                "raw_agg": "s_prev_force_raw_agg",
+                                "raw_peak": "s_prev_force_raw_peak",
+                                "ideal": "s_prev_force_ideal",
+                            }
+                            for key, prev_series_tag in prev_force_series_tags.items():
+                                current_series_tag = force_series_tags.get(key)
+                                if self._paired_previous_curve_visible(current_series_tag, has_prev, fallback=True):
+                                    force_values += self._values_in_view(prev_t_plot, list(prev_forces.get(key, [])), x_min, x_max)
+                        force_lo, force_hi = self._compute_ylim(
+                            force_values,
+                            plot_cfg["force_auto"],
+                            plot_cfg["force_min"],
+                            plot_cfg["force_max"],
+                            pad_ratio=plot_cfg["auto_pad_ratio"],
+                        )
+                        if plot_cfg["force_auto"]:
+                            force_lo, force_hi = self._anchor_zero_ylim(force_lo, force_hi)
+                        dpg.set_axis_limits("y_axis_f", force_lo, force_hi)
+
+                        dpg.set_axis_limits("x_axis_f", x_min, x_max)
+                        dpg.set_value("s_target", [t_arr, forces["tgt"]])
+                        dpg.set_value("s_force_filt", [t_arr, forces["filt"]])
+                        dpg.set_value("s_force_raw_agg", [t_arr, forces["raw_agg"]])
+                        dpg.set_value("s_force_raw_peak", [t_arr, forces["raw_peak"]])
+                        dpg.set_value("s_force_ideal", [t_arr, forces["ideal"]])
+                        for current_tag, prev_tag, vals in (
+                            ("s_target", "s_prev_target", list(prev_forces.get("tgt", []))),
+                            ("s_force_filt", "s_prev_force_filt", list(prev_forces.get("filt", []))),
+                            ("s_force_raw_agg", "s_prev_force_raw_agg", list(prev_forces.get("raw_agg", []))),
+                            ("s_force_raw_peak", "s_prev_force_raw_peak", list(prev_forces.get("raw_peak", []))),
+                            ("s_force_ideal", "s_prev_force_ideal", list(prev_forces.get("ideal", []))),
+                        ):
+                            show_prev_series = self._paired_previous_curve_visible(current_tag, has_prev, fallback=True)
+                            self._set_ui_visibility_if_exists(prev_tag, show_prev_series)
+                            if dpg.does_item_exist(prev_tag):
+                                dpg.set_value(prev_tag, [prev_t_plot, vals] if show_prev_series else [[], []])
+
+                        self._ensure_dynamic_adc_series(tactile_channels)
+                        self._sync_curve_visibility_from_plot_items()
+                        adc_values = []
+                        for channel in tactile_channels:
+                            tag = self.dynamic_adc_tags.get(channel)
+                            if (tag is None) or (not self._series_is_visible(tag, fallback=True)):
+                                continue
+                            adc_values += self._values_in_view(t_arr, tactile_data.get(channel, []), x_min, x_max)
+                            noisy_tag = getattr(self, "dynamic_adc_noisy_tags", {}).get(channel)
+                            if noisy_tag and self._series_is_visible(noisy_tag, fallback=True):
+                                adc_values += self._values_in_view(t_arr, tactile_data_noisy.get(channel, []), x_min, x_max)
+                        if has_prev and self._series_is_visible("s_prev_adc_mean", fallback=False):
+                            adc_values += self._values_in_view(prev_t_plot, prev_adc_mean, x_min, x_max)
+                        adc_lo, adc_hi = self._compute_ylim(
+                            adc_values,
+                            plot_cfg["adc_auto"],
+                            plot_cfg["adc_min"],
+                            plot_cfg["adc_max"],
+                            pad_ratio=plot_cfg["auto_pad_ratio"],
+                        )
+                        if plot_cfg["adc_auto"]:
+                            adc_floor = float(plot_cfg["adc_min"])
+                            adc_lo = float(min(float(adc_lo), adc_floor))
+                            if adc_hi <= adc_lo:
+                                adc_hi = adc_lo + 1e-3
+                        dpg.set_axis_limits("y_axis_a", adc_lo, adc_hi)
+
+                        dpg.set_axis_limits("x_axis_a", x_min, x_max)
+                        for channel in tactile_channels:
+                            tag = self.dynamic_adc_tags.get(channel)
+                            if tag is None:
+                                continue
+                            vals = tactile_data.get(channel, [])
+                            tx, ty = self._aligned_xy(t_arr, vals)
+                            dpg.set_value(tag, [tx, ty])
+                            noisy_tag = getattr(self, "dynamic_adc_noisy_tags", {}).get(channel)
+                            if noisy_tag and dpg.does_item_exist(noisy_tag):
+                                noisy_vals = tactile_data_noisy.get(channel, [])
+                                ntx, nty = self._aligned_xy(t_arr, noisy_vals)
+                                dpg.set_value(noisy_tag, [ntx, nty])
+                        self._set_ui_visibility_if_exists("s_prev_adc_mean", has_prev)
+                        if dpg.does_item_exist("s_prev_adc_mean"):
+                            dpg.set_value("s_prev_adc_mean", [prev_t_plot, prev_adc_mean] if has_prev else [[], []])
+
+                        self._ensure_dynamic_torque_series(torque_channels)
+                        self._sync_torque_channel_controls(torque_channels)
+                        self._sync_curve_visibility_from_plot_items()
+
+                        torque_values = []
+                        for channel in torque_channels:
+                            tag = self.dynamic_torque_tags.get(channel)
+                            if (tag is None) or (not self._series_is_visible(tag, fallback=self.torque_channel_visibility.get(channel, True))):
+                                continue
+                            torque_values += self._values_in_view(t_arr, torque_data.get(channel, []), x_min, x_max)
+                        if has_prev and self._series_is_visible("s_prev_torque_mean", fallback=False):
+                            torque_values += self._values_in_view(prev_t_plot, prev_torque_mean, x_min, x_max)
+                        torque_lo, torque_hi = self._compute_ylim(
+                            torque_values,
+                            plot_cfg["torque_auto"],
+                            plot_cfg["torque_min"],
+                            plot_cfg["torque_max"],
+                            pad_ratio=plot_cfg["auto_pad_ratio"],
+                        )
+                        if plot_cfg["torque_auto"]:
+                            torque_lo, torque_hi = self._anchor_zero_ylim(torque_lo, torque_hi)
+                        if torque_hi <= torque_lo:
+                            torque_hi = torque_lo + 1e-3
+                        dpg.set_axis_limits("y_axis_t", torque_lo, torque_hi)
+
+                        dpg.set_axis_limits("x_axis_t", x_min, x_max)
+
+                        for channel in torque_channels:
+                            tag = self.dynamic_torque_tags.get(channel)
+                            if tag is None:
+                                continue
+                            dpg.configure_item(tag, show=self.torque_channel_visibility.get(channel, True))
+                            vals = torque_data.get(channel, [])
+                            tx, ty = self._aligned_xy(t_arr, vals)
+                            dpg.set_value(tag, [tx, ty])
+                        self._set_ui_visibility_if_exists("s_prev_torque_mean", has_prev)
+                        if dpg.does_item_exist("s_prev_torque_mean"):
+                            dpg.set_value("s_prev_torque_mean", [prev_t_plot, prev_torque_mean] if has_prev else [[], []])
+
+                        with self.state.lock:
+                            curr_type = self.state.controller_type
+                        self._set_diag_series_labels(curr_type)
+
+                        dpg.set_axis_limits("x_axis_diag", x_min, x_max)
+                        diag_values = []
+                        diag_series_tags = {
+                            "err": "s_err",
+                            "tot": "s_tot",
+                            "p": "s_p",
+                            "i": "s_i",
+                            "d": "s_d",
+                        }
+                        for key, series_tag in diag_series_tags.items():
+                            if self._series_is_visible(series_tag, fallback=True):
+                                diag_values += self._values_in_view(t_arr, diag.get(key, []), x_min, x_max)
+                        if has_prev:
+                            prev_diag_series_tags = {
+                                "err": "s_prev_err",
+                                "tot": "s_prev_tot",
+                                "p": "s_prev_p",
+                                "i": "s_prev_i",
+                                "d": "s_prev_d",
+                            }
+                            for key, prev_series_tag in prev_diag_series_tags.items():
+                                current_series_tag = diag_series_tags.get(key)
+                                if self._paired_previous_curve_visible(current_series_tag, has_prev, fallback=True):
+                                    diag_values += self._values_in_view(prev_t_plot, list(prev_diag.get(key, [])), x_min, x_max)
+                        diag_lo, diag_hi = self._compute_ylim(
+                            diag_values,
+                            plot_cfg["diag_auto"],
+                            plot_cfg["diag_min"],
+                            plot_cfg["diag_max"],
+                            pad_ratio=plot_cfg["auto_pad_ratio"],
+                        )
+                        if plot_cfg["diag_auto"]:
+                            diag_lo, diag_hi = self._anchor_zero_ylim(diag_lo, diag_hi)
+                        dpg.set_axis_limits("y_axis_diag", diag_lo, diag_hi)
+                        dpg.set_value("s_err", [t_arr, diag["err"]])
+                        dpg.set_value("s_tot", [t_arr, diag["tot"]])
+                        dpg.set_value("s_p", [t_arr, diag["p"]])
+                        dpg.set_value("s_i", [t_arr, diag["i"]])
+                        dpg.set_value("s_d", [t_arr, diag["d"]])
+                        for current_tag, prev_tag, vals in (
+                            ("s_err", "s_prev_err", list(prev_diag.get("err", []))),
+                            ("s_tot", "s_prev_tot", list(prev_diag.get("tot", []))),
+                            ("s_p", "s_prev_p", list(prev_diag.get("p", []))),
+                            ("s_i", "s_prev_i", list(prev_diag.get("i", []))),
+                            ("s_d", "s_prev_d", list(prev_diag.get("d", []))),
+                        ):
+                            show_prev_series = self._paired_previous_curve_visible(current_tag, has_prev, fallback=True)
+                            self._set_ui_visibility_if_exists(prev_tag, show_prev_series)
+                            if dpg.does_item_exist(prev_tag):
+                                dpg.set_value(prev_tag, [prev_t_plot, vals] if show_prev_series else [[], []])
+
+                        est_x = list(force_location.get("est_x", []))
+                        est_y = list(force_location.get("est_y", []))
+                        ideal_x = list(force_location.get("ideal_x", []))
+                        ideal_y = list(force_location.get("ideal_y", []))
+
+                        est_x, est_y = self._aligned_xy(est_x, est_y)
+                        ideal_x, ideal_y = self._aligned_xy(ideal_x, ideal_y)
+
+                        est_pairs = [
+                            (float(x), float(y))
+                            for x, y in zip(est_x, est_y)
+                            if np.isfinite(float(x)) and np.isfinite(float(y))
+                        ]
+                        ideal_pairs = [
+                            (float(x), float(y))
+                            for x, y in zip(ideal_x, ideal_y)
+                            if np.isfinite(float(x)) and np.isfinite(float(y))
+                        ]
+                        est_plot_x = [x for x, _ in est_pairs]
+                        est_plot_y = [y for _, y in est_pairs]
+                        ideal_plot_x = [x for x, _ in ideal_pairs]
+                        ideal_plot_y = [y for _, y in ideal_pairs]
+
+                        all_x = [float(v) for v in est_plot_x + ideal_plot_x]
+                        all_y = [float(v) for v in est_plot_y + ideal_plot_y]
                         geom_radius = 0.0
-                    try:
-                        geom_length = float(dict(debug_info or {}).get("force_location_geom_length", 0.0))
-                    except (TypeError, ValueError):
                         geom_length = 0.0
+                        try:
+                            geom_radius = float(dict(debug_info or {}).get("force_location_geom_radius", 0.0))
+                        except (TypeError, ValueError):
+                            geom_radius = 0.0
+                        try:
+                            geom_length = float(dict(debug_info or {}).get("force_location_geom_length", 0.0))
+                        except (TypeError, ValueError):
+                            geom_length = 0.0
 
-                    base_radius = max(0.004, geom_radius)
-                    base_length = max(0.01, geom_length)
-                    half_width = float(np.pi * base_radius)
-                    y_cyl_min = -0.5 * base_length
-                    y_cyl_max = 0.5 * base_length
-                    y_cap_span = base_radius
-                    y_cap_min = y_cyl_min - y_cap_span
-                    y_cap_max = y_cyl_max + y_cap_span
+                        base_radius = max(0.004, geom_radius)
+                        base_length = max(0.01, geom_length)
+                        half_width = float(np.pi * base_radius)
+                        y_cyl_min = -0.5 * base_length
+                        y_cyl_max = 0.5 * base_length
+                        y_cap_span = base_radius
+                        y_cap_min = y_cyl_min - y_cap_span
+                        y_cap_max = y_cyl_max + y_cap_span
 
-                    x_domain = [half_width] + [abs(v) for v in all_x]
-                    x_bound = max(0.01, float(max(x_domain) * 1.2))
+                        x_domain = [half_width] + [abs(v) for v in all_x]
+                        x_bound = max(0.01, float(max(x_domain) * 1.2))
 
-                    y_lo = min([y_cap_min] + all_y) if all_y else y_cap_min
-                    y_hi = max([y_cap_max] + all_y) if all_y else y_cap_max
-                    y_pad = max(0.005, 0.12 * float(max(1e-6, y_hi - y_lo)))
-                    y_min_bound = float(y_lo - y_pad)
-                    y_max_bound = float(y_hi + y_pad)
+                        y_lo = min([y_cap_min] + all_y) if all_y else y_cap_min
+                        y_hi = max([y_cap_max] + all_y) if all_y else y_cap_max
+                        y_pad = max(0.005, 0.12 * float(max(1e-6, y_hi - y_lo)))
+                        y_min_bound = float(y_lo - y_pad)
+                        y_max_bound = float(y_hi + y_pad)
 
-                    # Match sensing projection with rounded hemispherical caps.
-                    cap_samples = 64
-                    t_vals = np.linspace(0.0, 1.0, cap_samples)
-                    w_vals = [float(np.sqrt(max(0.0, 1.0 - (t * t)))) for t in t_vals]
+                        # Match sensing projection with rounded hemispherical caps.
+                        cap_samples = 64
+                        t_vals = np.linspace(0.0, 1.0, cap_samples)
+                        w_vals = [float(np.sqrt(max(0.0, 1.0 - (t * t)))) for t in t_vals]
 
-                    # Bottom cap: right seam -> bottom apex -> left seam
-                    bot_right_x = [float(half_width * w) for w in w_vals]
-                    bot_right_y = [float(y_cyl_min - (base_radius * t)) for t in t_vals]
-                    bot_left_x = [float(-half_width * w) for w in reversed(w_vals)]
-                    bot_left_y = [float(y_cyl_min - (base_radius * t)) for t in reversed(t_vals)]
+                        # Bottom cap: right seam -> bottom apex -> left seam
+                        bot_right_x = [float(half_width * w) for w in w_vals]
+                        bot_right_y = [float(y_cyl_min - (base_radius * t)) for t in t_vals]
+                        bot_left_x = [float(-half_width * w) for w in reversed(w_vals)]
+                        bot_left_y = [float(y_cyl_min - (base_radius * t)) for t in reversed(t_vals)]
 
-                    # Top cap: left seam -> top apex -> right seam
-                    top_left_x = [float(-half_width * w) for w in w_vals]
-                    top_left_y = [float(y_cyl_max + (base_radius * t)) for t in t_vals]
-                    top_right_x = [float(half_width * w) for w in reversed(w_vals)]
-                    top_right_y = [float(y_cyl_max + (base_radius * t)) for t in reversed(t_vals)]
+                        # Top cap: left seam -> top apex -> right seam
+                        top_left_x = [float(-half_width * w) for w in w_vals]
+                        top_left_y = [float(y_cyl_max + (base_radius * t)) for t in t_vals]
+                        top_right_x = [float(half_width * w) for w in reversed(w_vals)]
+                        top_right_y = [float(y_cyl_max + (base_radius * t)) for t in reversed(t_vals)]
 
-                    geom_x = [
-                        *bot_right_x,
-                        *bot_left_x[1:],
-                        -half_width,
-                        *top_left_x[1:],
-                        *top_right_x[1:],
-                        half_width,
-                        bot_right_x[0],
-                    ]
-                    geom_y = [
-                        *bot_right_y,
-                        *bot_left_y[1:],
-                        y_cyl_max,
-                        *top_left_y[1:],
-                        *top_right_y[1:],
-                        y_cyl_min,
-                        bot_right_y[0],
-                    ]
+                        geom_x = [
+                            *bot_right_x,
+                            *bot_left_x[1:],
+                            -half_width,
+                            *top_left_x[1:],
+                            *top_right_x[1:],
+                            half_width,
+                            bot_right_x[0],
+                        ]
+                        geom_y = [
+                            *bot_right_y,
+                            *bot_left_y[1:],
+                            y_cyl_max,
+                            *top_left_y[1:],
+                            *top_right_y[1:],
+                            y_cyl_min,
+                            bot_right_y[0],
+                        ]
 
-                    if dpg.does_item_exist("x_axis_force_loc") and dpg.does_item_exist("y_axis_force_loc"):
-                        dpg.set_axis_limits("x_axis_force_loc", -x_bound, x_bound)
-                        dpg.set_axis_limits("y_axis_force_loc", y_min_bound, y_max_bound)
-                    if dpg.does_item_exist("s_force_loc_geom"):
-                        dpg.set_value("s_force_loc_geom", [geom_x, geom_y])
-                    if dpg.does_item_exist("s_force_loc_est_path"):
-                        dpg.set_value("s_force_loc_est_path", [est_plot_x, est_plot_y])
-                    if dpg.does_item_exist("s_force_loc_ideal_path"):
-                        dpg.set_value("s_force_loc_ideal_path", [ideal_plot_x, ideal_plot_y])
-                    if dpg.does_item_exist("s_force_loc_est_latest"):
-                        dpg.set_value(
-                            "s_force_loc_est_latest",
-                            [[float(est_plot_x[-1])], [float(est_plot_y[-1])]] if est_plot_x and est_plot_y else [[], []],
-                        )
-                    if dpg.does_item_exist("s_force_loc_ideal_latest"):
-                        dpg.set_value(
-                            "s_force_loc_ideal_latest",
-                            [[float(ideal_plot_x[-1])], [float(ideal_plot_y[-1])]] if ideal_plot_x and ideal_plot_y else [[], []],
-                        )
+                        if dpg.does_item_exist("x_axis_force_loc") and dpg.does_item_exist("y_axis_force_loc"):
+                            dpg.set_axis_limits("x_axis_force_loc", -x_bound, x_bound)
+                            dpg.set_axis_limits("y_axis_force_loc", y_min_bound, y_max_bound)
+                        if dpg.does_item_exist("s_force_loc_geom"):
+                            dpg.set_value("s_force_loc_geom", [geom_x, geom_y])
+                        if dpg.does_item_exist("s_force_loc_est_path"):
+                            dpg.set_value("s_force_loc_est_path", [est_plot_x, est_plot_y])
+                        if dpg.does_item_exist("s_force_loc_ideal_path"):
+                            dpg.set_value("s_force_loc_ideal_path", [ideal_plot_x, ideal_plot_y])
+                        if dpg.does_item_exist("s_force_loc_est_latest"):
+                            dpg.set_value(
+                                "s_force_loc_est_latest",
+                                [[float(est_plot_x[-1])], [float(est_plot_y[-1])]] if est_plot_x and est_plot_y else [[], []],
+                            )
+                        if dpg.does_item_exist("s_force_loc_ideal_latest"):
+                            dpg.set_value(
+                                "s_force_loc_ideal_latest",
+                                [[float(ideal_plot_x[-1])], [float(ideal_plot_y[-1])]] if ideal_plot_x and ideal_plot_y else [[], []],
+                            )
 
-                    self._sync_plot_curve_visibility()
-                    self._last_plotted_t = float(last_t)
+                        self._sync_plot_curve_visibility()
+                        self._last_plotted_t = float(last_t)
+
+                    self._mark_plot_series_refresh(runtime_sample_seq, now_wall_s=refresh_wall_s)
+
+                if debug_info and self._should_refresh_debug_panel():
+                    self._update_debug_panel(debug_info)
 
                 self._update_optimization_plot_series()
                 self._sync_optimization_evolution_plot_series()

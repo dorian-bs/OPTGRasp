@@ -73,6 +73,8 @@ class UIManager(
         }
         self._responsive_layout_sig = None
         self._last_plotted_t = None
+        self._plot_last_refresh_wall_s = 0.0
+        self._plot_last_sample_seq = -1
         self._debug_panel_text_cache = {}
         self._debug_panel_last_refresh_wall_s = 0.0
         self._debug_panel_last_refresh_hz = float(getattr(ui_defaults, "DEBUG_PANEL_REFRESH_VISIBLE_HZ", 4.0))

@@ -51,6 +51,10 @@ class _RuntimeQueueDummy(UIRuntimeMixin):
             runtime_sample_queue=collections.deque(maxlen=20),
         )
 
+    @staticmethod
+    def _plot_refresh_hz():
+        return 20.0
+
 
 class TestRuntimeSampleQueue(unittest.TestCase):
     """Implement TestRuntimeSampleQueue behavior."""
@@ -106,6 +110,25 @@ class TestRuntimeSampleQueue(unittest.TestCase):
         self.assertAlmostEqual(ui.state.tactile_data_noisy["tactile_left_tip"][-1], 0.0)
         self.assertAlmostEqual(ui.state.tactile_force_data["tactile_left_tip"][-1], 0.0)
         self.assertAlmostEqual(ui.state.torque_data["torque_left_j1"][-1], 0.0)
+
+    def test_plot_refresh_requires_new_sample_in_run_mode(self):
+        """Validate plot refresh in run mode requires both new data and period elapse."""
+        ui = _RuntimeQueueDummy()
+
+        self.assertTrue(ui._should_refresh_plot_series(mode="run", runtime_sample_seq=1, now_wall_s=10.0))
+
+        ui._mark_plot_series_refresh(runtime_sample_seq=1, now_wall_s=10.0)
+        self.assertFalse(ui._should_refresh_plot_series(mode="run", runtime_sample_seq=1, now_wall_s=10.1))
+        self.assertFalse(ui._should_refresh_plot_series(mode="run", runtime_sample_seq=2, now_wall_s=10.02))
+        self.assertTrue(ui._should_refresh_plot_series(mode="run", runtime_sample_seq=2, now_wall_s=10.06))
+
+    def test_plot_refresh_allows_pause_periodic_refresh(self):
+        """Validate pause mode allows periodic refresh even without new samples."""
+        ui = _RuntimeQueueDummy()
+
+        ui._mark_plot_series_refresh(runtime_sample_seq=3, now_wall_s=5.0)
+        self.assertFalse(ui._should_refresh_plot_series(mode="pause", runtime_sample_seq=3, now_wall_s=5.3))
+        self.assertTrue(ui._should_refresh_plot_series(mode="pause", runtime_sample_seq=3, now_wall_s=5.6))
 
 
 if __name__ == "__main__":
