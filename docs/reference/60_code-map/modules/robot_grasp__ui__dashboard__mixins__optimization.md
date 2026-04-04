@@ -2,10 +2,13 @@
 type: code-map-module
 module: robot_grasp.ui.dashboard.mixins.optimization
 source_path: src/robot_grasp/ui/dashboard/mixins/optimization.py
-generated_at: 2026-04-02T16:04:07.378771+00:00
-hotspot_score: 0.334425
+generated_at: 2026-04-04T11:28:15.006839+00:00
+hotspot_score: 0.308018
 instability: 0.800000
 in_cycle: 0
+intent_source: namespace
+sim_to_real_impact: supporting
+change_risk: medium
 ---
 
 # robot_grasp.ui.dashboard.mixins.optimization
@@ -13,12 +16,30 @@ in_cycle: 0
 - Source file: `src/robot_grasp/ui/dashboard/mixins/optimization.py`
 - In degree: 2
 - Out degree: 8
-- Hotspot score: 0.334425
+- Hotspot score: 0.308018
 - Instability: 0.800000
+
+## Module Intent
+
+- Role: Interactive tuning and visualization surface
+- Why this module exists: Provides human-in-the-loop controls, persistence actions, and telemetry visualization.
+- Sim-to-real impact: supporting
+- Change risk: medium
+- Intent source: namespace (robot_grasp.ui.dashboard.*)
+
+### LLM Guardrails
+
+- Do not call DearPyGui item APIs from worker threads.
+- Preserve UI-to-shared-state write semantics and naming contracts.
+
+### Primary Tests
+
+- src/tests/test_dashboard_helpers.py
+- src/tests/test_dashboard_mixin_characterization.py
 
 ## Imports
 
-- [robot_grasp.ui.runtime.shared.defaults](robot_grasp__ui__runtime__shared__defaults.md) (weight 26; imports 1; calls 25; symbols: canonical_input_filter_method;canonical_object_material_preset;object_material_continuous_from_preset;object_material_params_from_continuous)
+- [robot_grasp.ui.runtime.shared.defaults](robot_grasp__ui__runtime__shared__defaults.md) (weight 32; imports 1; calls 31; symbols: canonical_input_filter_method;canonical_object_material_preset;canonical_optimization_fidelity_profile;object_material_continuous_from_preset;object_material_params_from_continuous)
 - [robot_grasp.optimization.core.evolution](robot_grasp__optimization__core__evolution.md) (weight 22; imports 11; calls 11; symbols: clip_range;sample_uniform;normalize_to_unit;candidate_category_value;build_optimization_evolution_spec;record_optimization_individual_evolution;clip_candidate;continuous_gene_specs)
 - [robot_grasp.optimization.variables.registry](robot_grasp__optimization__variables__registry.md) (weight 12; imports 7; calls 5; symbols: controller_default_fixed_values;controller_gene_items;normalize_controller_fixed_defaults)
 - [robot_grasp.ui.dashboard.helpers.normalization](robot_grasp__ui__dashboard__helpers__normalization.md) (weight 11; imports 3; calls 8; symbols: clamp_int;normalize_range_pair;clamp_float)

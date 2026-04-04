@@ -13,6 +13,7 @@ Concurrency model:
 """
 
 import json
+import logging
 import math
 import threading
 import collections
@@ -36,6 +37,8 @@ OPTIMIZATION_PREFERENCES_SCHEMA_VERSION = 1
 PLOT_AXIS_KEYS = ("force", "adc", "torque", "diag")
 PROTECTED_CONTROLLER_CONFIGS = {ui_defaults.DEFAULT_CONTROLLER_CONFIG_FILENAME}
 PROTECTED_SETUP_RECIPES = {ui_defaults.DEFAULT_SETUP_RECIPE_FILENAME}
+
+logger = logging.getLogger(__name__)
 
 class SharedState:
     """Holds all user-adjustable runtime settings and live telemetry buffers.
@@ -1060,7 +1063,13 @@ class SharedState:
             return False
         file_name = self._normalize_setup_recipe_name(recipe_name)
         if self.is_protected_setup_recipe_name(file_name):
-            print(f"Refusing to overwrite protected setup recipe: {file_name}")
+            logger.warning(
+                "Refusing to overwrite protected setup recipe",
+                extra={
+                    "event": "setup_recipe_overwrite_protected",
+                    "file_name": str(file_name),
+                },
+            )
             return False
         payload = dict(recipe_payload)
         payload["schema_version"] = int(payload.get("schema_version", SETUP_RECIPE_SCHEMA_VERSION) or SETUP_RECIPE_SCHEMA_VERSION)
@@ -1072,13 +1081,25 @@ class SharedState:
             return False
         self._set_last_used_setup_recipe(path.name)
         self.setup_recipe_name = str(Path(path.name).stem)
-        print(f"Saved setup recipe to {path}")
+        logger.info(
+            "Saved setup recipe",
+            extra={
+                "event": "setup_recipe_saved",
+                "path": str(path),
+            },
+        )
         return True
 
     def delete_setup_recipe(self, recipe_name):
         file_name = self._normalize_setup_recipe_name(recipe_name)
         if self.is_protected_setup_recipe_name(file_name):
-            print(f"Refusing to delete protected setup recipe: {file_name}")
+            logger.warning(
+                "Refusing to delete protected setup recipe",
+                extra={
+                    "event": "setup_recipe_delete_protected",
+                    "file_name": str(file_name),
+                },
+            )
             return False
 
         path = self._setup_recipe_dir() / file_name
@@ -1186,7 +1207,13 @@ class SharedState:
             file_name = self._normalize_controller_config_name(self.save_name)
 
         if self.is_protected_controller_config_name(file_name):
-            print(f"Refusing to overwrite protected controller config: {file_name}")
+            logger.warning(
+                "Refusing to overwrite protected controller config",
+                extra={
+                    "event": "controller_config_overwrite_protected",
+                    "file_name": str(file_name),
+                },
+            )
             return False
 
         out_dir = CONTROLLER_CONFIG_DIR
@@ -1196,7 +1223,13 @@ class SharedState:
         if not self._write_json(path, data):
             return False
         self._set_last_used_profile(path.name)
-        print(f"Saved controller settings to {path}")
+        logger.info(
+            "Saved controller settings",
+            extra={
+                "event": "controller_config_saved",
+                "path": str(path),
+            },
+        )
         return True
 
     def load_controller(self, name):
@@ -1210,7 +1243,13 @@ class SharedState:
 
         path = CONTROLLER_CONFIG_DIR / name
         if not path.exists():
-            print(f"Error: Could not find config {path}")
+            logger.error(
+                "Could not find controller config",
+                extra={
+                    "event": "controller_config_missing",
+                    "path": str(path),
+                },
+            )
             return
 
         with open(path, 'r') as f:
@@ -1497,12 +1536,24 @@ class SharedState:
             self.save_name = Path(name).stem
         self._set_last_used_profile(name)
 
-        print(f"Loaded controller settings from {path}")
+        logger.info(
+            "Loaded controller settings",
+            extra={
+                "event": "controller_config_loaded",
+                "path": str(path),
+            },
+        )
 
     def delete_controller(self, name):
         file_name = self._normalize_controller_config_name(name)
         if self.is_protected_controller_config_name(file_name):
-            print(f"Refusing to delete protected controller config: {file_name}")
+            logger.warning(
+                "Refusing to delete protected controller config",
+                extra={
+                    "event": "controller_config_delete_protected",
+                    "file_name": str(file_name),
+                },
+            )
             return False
 
         path = CONTROLLER_CONFIG_DIR / file_name

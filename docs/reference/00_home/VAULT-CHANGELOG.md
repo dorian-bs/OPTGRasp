@@ -21,6 +21,23 @@ Keep entries short, factual, and decision-focused.
 - Follow-up:
 ```
 
+## 2026-04-04
+
+- Change: Added `40_llm-workflow/agentic-development-operating-system.md` as the canonical high-reliability LLM execution contract.
+- Why: Existing workflow notes were useful but not enough for deterministic autonomous execution at scale.
+- Impact: Agents now have one explicit operating loop with realism guardrails, observability expectations, and quality gates.
+- Follow-up: Keep quality-gate commands and guardrails synchronized with runtime architecture changes.
+
+- Change: Added `10_domains/architecture/runtime-observability-contract.md` and implemented centralized runtime logging bootstrap in code.
+- Why: Print-based diagnostics and inconsistent logger setup reduced machine-readability and post-run trace quality.
+- Impact: Runtime entrypoints now emit structured events with run identifiers and consistent event keys.
+- Follow-up: Expand event taxonomy when adding new runtime-critical subsystems.
+
+- Change: Added `60_code-map/module-intent-registry.json` and integrated intent resolution into the Obsidian module-map exporter.
+- Why: LLMs needed machine-readable "why this module exists" metadata for every module, not only graph edges.
+- Impact: Generated module notes now include intent, guardrails, and primary tests with index-level intent coverage.
+- Follow-up: Add module overrides for any new high-risk module introduced in future refactors.
+
 ## 2026-04-02
 
 - Change: Added canonical vault contract in `00_home/VAULT-STRUCTURE.md` with per-file current/intended function and keep rules.

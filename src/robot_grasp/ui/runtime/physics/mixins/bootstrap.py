@@ -1,12 +1,18 @@
 """Environment bootstrap lifecycle mixin for the UI physics runtime."""
 
+import logging
+
 from robot_grasp.config.paths import ASSETS_DIR
+from robot_grasp.config.runtime_logging import log_event
 from robot_grasp.robotics.robots.control_plugins import (
     plugin_detection_report,
     resolve_robot_control_plugin,
 )
 from robot_grasp.robotics.robots.profiles import profile_detection_report
 import robot_grasp.ui.runtime.shared.defaults as ui_defaults
+
+
+logger = logging.getLogger(__name__)
 
 
 class PhysicsThreadBootstrapMixin:
@@ -24,23 +30,35 @@ class PhysicsThreadBootstrapMixin:
             scenario_id = getattr(self.state, "scenario_id", ui_defaults.DEFAULT_SCENARIO_ID)
             preserve_camera_on_reset = bool(getattr(self.state, "preserve_camera_on_reset", False))
 
-        print(f"[Physics] Loading env: {xml_rel_path}")
+        log_event(
+            logger,
+            logging.INFO,
+            "physics_env_loading",
+            "Loading physics environment",
+            xml_rel_path=str(xml_rel_path),
+        )
         # Compute a per-XML compatibility summary used for both logs and UI debug.
         self.compatibility_info = profile_detection_report(xml_rel_path)
         self.control_plugin = resolve_robot_control_plugin(xml_rel_path)
         self.plugin_info = plugin_detection_report(xml_rel_path)
-        print(
-            "[Compatibility] "
-            f"profile={self.compatibility_info.get('detected_profile_id') or 'none'} "
-            f"resolved={self.compatibility_info.get('profile_resolved')} "
-            f"camera={self.compatibility_info.get('camera_profile')} "
-            f"fallback_defaults={self.compatibility_info.get('using_fallback_defaults')}"
+        log_event(
+            logger,
+            logging.INFO,
+            "physics_env_compatibility_profile",
+            "Resolved XML compatibility profile",
+            detected_profile_id=str(self.compatibility_info.get("detected_profile_id") or "none"),
+            profile_resolved=bool(self.compatibility_info.get("profile_resolved")),
+            camera_profile=str(self.compatibility_info.get("camera_profile") or ""),
+            fallback_defaults=bool(self.compatibility_info.get("using_fallback_defaults")),
         )
-        print(
-            "[ControlPlugin] "
-            f"id={self.plugin_info.get('plugin_id')} "
-            f"generic={self.plugin_info.get('plugin_is_generic')} "
-            f"profile_match={self.plugin_info.get('plugin_profile_match')}"
+        log_event(
+            logger,
+            logging.INFO,
+            "physics_env_control_plugin",
+            "Resolved runtime control plugin",
+            plugin_id=str(self.plugin_info.get("plugin_id") or ""),
+            plugin_is_generic=bool(self.plugin_info.get("plugin_is_generic")),
+            plugin_profile_match=bool(self.plugin_info.get("plugin_profile_match")),
         )
         xml_path = f"{ASSETS_DIR}/{xml_rel_path}"
         has_include, active_config, sensor_saturation_limits_enabled = self._resolve_active_sensor_config(xml_rel_path, xml_path)

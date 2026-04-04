@@ -2,10 +2,13 @@
 type: code-map-module
 module: robot_grasp.robotics.control.mpc
 source_path: src/robot_grasp/robotics/control/mpc.py
-generated_at: 2026-04-02T16:04:07.378771+00:00
-hotspot_score: 0.195217
+generated_at: 2026-04-04T11:28:15.006839+00:00
+hotspot_score: 0.180880
 instability: 0.500000
 in_cycle: 1
+intent_source: module
+sim_to_real_impact: critical
+change_risk: high
 ---
 
 # robot_grasp.robotics.control.mpc
@@ -13,8 +16,26 @@ in_cycle: 1
 - Source file: `src/robot_grasp/robotics/control/mpc.py`
 - In degree: 2
 - Out degree: 2
-- Hotspot score: 0.195217
+- Hotspot score: 0.180880
 - Instability: 0.500000
+
+## Module Intent
+
+- Role: Robust MPC controller
+- Why this module exists: Provides mode-aware constrained force control for complex contact regimes.
+- Sim-to-real impact: critical
+- Change risk: high
+- Intent source: module (robot_grasp.robotics.control.mpc)
+
+### LLM Guardrails
+
+- Preserve bounded fallback behavior for solver failures.
+- Keep mode detection and horizon refresh behavior reproducible.
+
+### Primary Tests
+
+- src/tests/test_mpc_controller.py
+- src/tests/test_controller_lifecycle_mpc_horizon_refresh.py
 
 ## Imports
 

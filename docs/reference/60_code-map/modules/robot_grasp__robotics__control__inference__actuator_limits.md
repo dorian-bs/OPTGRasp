@@ -2,19 +2,41 @@
 type: code-map-module
 module: robot_grasp.robotics.control.inference.actuator_limits
 source_path: src/robot_grasp/robotics/control/inference/actuator_limits.py
-generated_at: 2026-04-02T16:04:07.378771+00:00
-hotspot_score: 0.429368
-instability: 0.333333
+generated_at: 2026-04-04T11:28:15.006839+00:00
+hotspot_score: 0.386364
+instability: 0.222222
 in_cycle: 1
+intent_source: namespace
+sim_to_real_impact: critical
+change_risk: high
 ---
 
 # robot_grasp.robotics.control.inference.actuator_limits
 
 - Source file: `src/robot_grasp/robotics/control/inference/actuator_limits.py`
-- In degree: 4
+- In degree: 7
 - Out degree: 2
-- Hotspot score: 0.429368
-- Instability: 0.333333
+- Hotspot score: 0.386364
+- Instability: 0.222222
+
+## Module Intent
+
+- Role: Closed-loop force control
+- Why this module exists: Implements bounded force control logic (PID and MPC) used for physically meaningful grasp behavior.
+- Sim-to-real impact: critical
+- Change risk: high
+- Intent source: namespace (robot_grasp.robotics.control.*)
+
+### LLM Guardrails
+
+- Keep output bounds and fallback semantics deterministic.
+- Treat oscillation or overshoot regressions as blocking defects.
+
+### Primary Tests
+
+- src/tests/test_mpc_controller.py
+- src/tests/test_pid_controller.py
+- src/tests/test_controller_lifecycle_mpc_horizon_refresh.py
 
 ## Imports
 
@@ -23,5 +45,8 @@ in_cycle: 1
 ## Imported By
 
 - [robot_grasp.ui.dashboard.mixins.controls](robot_grasp__ui__dashboard__mixins__controls.md) (weight 4; imports 2; calls 2; symbols: infer_pid_gain_bounds;infer_lift_target_bounds)
+- [run.architecture.profile_mpc_rate_horizon_speed](run__architecture__profile_mpc_rate_horizon_speed.md) (weight 2; imports 1; calls 1; symbols: infer_lift_target_bounds)
+- [run.architecture.profile_runtime_pipeline](run__architecture__profile_runtime_pipeline.md) (weight 2; imports 1; calls 1; symbols: infer_lift_target_bounds)
+- [run.architecture.profile_runtime_ui_coupling](run__architecture__profile_runtime_ui_coupling.md) (weight 2; imports 1; calls 1; symbols: infer_lift_target_bounds)
 - [robot_grasp.optimization.headless_runner](robot_grasp__optimization__headless_runner.md) (weight 2; imports 1; calls 1; symbols: infer_lift_target_bounds)
 - [robot_grasp.ui.runtime.app](robot_grasp__ui__runtime__app.md) (weight 2; imports 1; calls 1; symbols: infer_lift_target_bounds)

@@ -16,6 +16,7 @@ This vault is structured for high-signal LLM execution: minimal files, explicit 
 - [Reference Dataview Dashboard](./dataview-dashboard.md)
 - [Simulator Usage Docs](../../simulator-usage/INDEX.md)
 - [LLM Development Workflow](./llm-development-system.md)
+- [Agentic Development Operating System](../40_llm-workflow/agentic-development-operating-system.md)
 - [Superpowers Setup for Codex](../40_llm-workflow/superpowers-codex-setup.md)
 - [Copilot Acceleration Stack](../40_llm-workflow/copilot-acceleration-stack.md)
 - [Obsidian Code Map Automation](../40_llm-workflow/obsidian-code-map-automation.md)
@@ -26,6 +27,7 @@ This vault is structured for high-signal LLM execution: minimal files, explicit 
 ## Domain References
 
 - [Codebase Graph Analysis](../10_domains/architecture/codebase-graph-analysis.md)
+- [Runtime Observability Contract](../10_domains/architecture/runtime-observability-contract.md)
 - [Defaults Surface](../10_domains/platform/defaults-surface.md)
 - [N1 Equation Sheet](../10_domains/sensing/n1-equation-sheet.md)
 

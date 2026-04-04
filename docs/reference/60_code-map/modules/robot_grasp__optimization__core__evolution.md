@@ -2,10 +2,13 @@
 type: code-map-module
 module: robot_grasp.optimization.core.evolution
 source_path: src/robot_grasp/optimization/core/evolution.py
-generated_at: 2026-04-02T16:04:07.378771+00:00
-hotspot_score: 0.196001
+generated_at: 2026-04-04T11:28:15.006839+00:00
+hotspot_score: 0.183246
 instability: 0.571429
 in_cycle: 0
+intent_source: namespace
+sim_to_real_impact: high
+change_risk: medium
 ---
 
 # robot_grasp.optimization.core.evolution
@@ -13,8 +16,26 @@ in_cycle: 0
 - Source file: `src/robot_grasp/optimization/core/evolution.py`
 - In degree: 3
 - Out degree: 4
-- Hotspot score: 0.196001
+- Hotspot score: 0.183246
 - Instability: 0.571429
+
+## Module Intent
+
+- Role: Search and evaluation orchestration
+- Why this module exists: Runs optimization loops and candidate evaluation under runtime fidelity constraints.
+- Sim-to-real impact: high
+- Change risk: medium
+- Intent source: namespace (robot_grasp.optimization.*)
+
+### LLM Guardrails
+
+- Preserve optimization preference schema compatibility.
+- Keep worker-thread safety invariants for UI and headless execution.
+
+### Primary Tests
+
+- src/tests/test_optimization_runtime_speed_scale.py
+- src/tests/test_optimization_evolution_plot_data.py
 
 ## Imports
 

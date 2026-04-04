@@ -16,11 +16,13 @@ from __future__ import annotations
 import argparse
 import csv
 import datetime as dt
+import fnmatch
+import json
 import os
 import shutil
 import subprocess
 import sys
-from collections import defaultdict
+from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Dict, List
 
@@ -29,6 +31,7 @@ DEFAULT_ARCH_OUTPUT = Path(".artifacts/architecture")
 DEFAULT_VAULT_ROOT = Path("docs/reference")
 DEFAULT_NOTES_SUBDIR = Path("60_code-map/modules")
 DEFAULT_INDEX_PATH = Path("60_code-map/INDEX.md")
+DEFAULT_INTENT_REGISTRY_PATH = Path("60_code-map/module-intent-registry.json")
 DEFAULT_ROOTS = ["src/robot_grasp", "run"]
 
 
@@ -63,6 +66,12 @@ def parse_args() -> argparse.Namespace:
         type=Path,
         default=DEFAULT_INDEX_PATH,
         help="Index note path under vault root",
+    )
+    parser.add_argument(
+        "--intent-registry-path",
+        type=Path,
+        default=DEFAULT_INTENT_REGISTRY_PATH,
+        help="Module-intent registry path under vault root (JSON format)",
     )
     parser.add_argument(
         "--roots",
@@ -136,6 +145,132 @@ def safe_int(raw: str) -> int:
         return 0
 
 
+def default_intent_entry() -> Dict[str, object]:
+    return {
+        "role": "General supporting module",
+        "reason": (
+            "Supports OPT simulator workflows; changes should preserve deterministic behavior "
+            "and maintain alignment with sim-to-real realism goals."
+        ),
+        "sim_to_real_impact": "supporting",
+        "change_risk": "medium",
+        "llm_guardrails": [
+            "Preserve deterministic behavior for fixed seeds and fixed scenario inputs.",
+            "Prefer explicit contracts over hidden compatibility fallbacks.",
+        ],
+        "primary_tests": [],
+    }
+
+
+def _normalized_intent_entry(raw: object, fallback: Dict[str, object]) -> Dict[str, object]:
+    payload: Dict[str, object] = dict(fallback)
+    if isinstance(raw, dict):
+        payload.update(raw)
+
+    role = str(payload.get("role", "") or fallback.get("role", "")).strip()
+    reason = str(payload.get("reason", "") or fallback.get("reason", "")).strip()
+    sim_to_real_impact = str(payload.get("sim_to_real_impact", "") or fallback.get("sim_to_real_impact", "supporting")).strip().lower()
+    change_risk = str(payload.get("change_risk", "") or fallback.get("change_risk", "medium")).strip().lower()
+
+    guardrails_raw = payload.get("llm_guardrails", [])
+    tests_raw = payload.get("primary_tests", [])
+    llm_guardrails = [str(item).strip() for item in list(guardrails_raw or []) if str(item).strip()]
+    primary_tests = [str(item).strip() for item in list(tests_raw or []) if str(item).strip()]
+
+    return {
+        "role": role or str(fallback.get("role", "General supporting module")),
+        "reason": reason or str(fallback.get("reason", "")),
+        "sim_to_real_impact": sim_to_real_impact or "supporting",
+        "change_risk": change_risk or "medium",
+        "llm_guardrails": llm_guardrails,
+        "primary_tests": primary_tests,
+    }
+
+
+def load_intent_registry(path: Path) -> Dict[str, object]:
+    fallback = default_intent_entry()
+    registry: Dict[str, object] = {
+        "loaded": False,
+        "default_intent": dict(fallback),
+        "namespace_intents": [],
+        "module_overrides": {},
+    }
+
+    if not path.exists():
+        return registry
+
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return registry
+
+    if not isinstance(payload, dict):
+        return registry
+
+    default_intent = _normalized_intent_entry(payload.get("default_intent", {}), fallback)
+
+    namespace_intents: List[Dict[str, object]] = []
+    for row in list(payload.get("namespace_intents", []) or []):
+        if not isinstance(row, dict):
+            continue
+        pattern = str(row.get("pattern", "") or "").strip()
+        if not pattern:
+            continue
+        namespace_intents.append({
+            "pattern": pattern,
+            "intent": _normalized_intent_entry(row, default_intent),
+        })
+
+    module_overrides: Dict[str, Dict[str, object]] = {}
+    overrides_raw = payload.get("module_overrides", {})
+    if isinstance(overrides_raw, dict):
+        for module_name, row in overrides_raw.items():
+            module_key = str(module_name or "").strip()
+            if not module_key or not isinstance(row, dict):
+                continue
+            module_overrides[module_key] = _normalized_intent_entry(row, default_intent)
+
+    return {
+        "loaded": True,
+        "default_intent": default_intent,
+        "namespace_intents": namespace_intents,
+        "module_overrides": module_overrides,
+    }
+
+
+def resolve_module_intent(module_name: str, registry: Dict[str, object]) -> Dict[str, object]:
+    default_intent = dict(registry.get("default_intent", default_intent_entry()))
+    resolved = dict(default_intent)
+    source = "default"
+    source_match = ""
+
+    for row in list(registry.get("namespace_intents", []) or []):
+        if not isinstance(row, dict):
+            continue
+        pattern = str(row.get("pattern", "") or "")
+        if not pattern:
+            continue
+        if fnmatch.fnmatch(module_name, pattern):
+            intent = row.get("intent", {})
+            if isinstance(intent, dict):
+                resolved.update(intent)
+            source = "namespace"
+            source_match = pattern
+            break
+
+    module_overrides = registry.get("module_overrides", {})
+    if isinstance(module_overrides, dict):
+        override = module_overrides.get(module_name)
+        if isinstance(override, dict):
+            resolved.update(override)
+            source = "module"
+            source_match = module_name
+
+    resolved["intent_source"] = source
+    resolved["intent_source_match"] = source_match
+    return resolved
+
+
 def is_package_init_node(node: Dict[str, str]) -> bool:
     source_path = (node.get("path") or "").replace("\\", "/")
     return source_path.endswith("/__init__.py")
@@ -149,8 +284,13 @@ def write_module_note(
     incoming: List[Dict[str, str]],
     notes_root: Path,
     generated_at: str,
+    intent: Dict[str, object],
 ) -> None:
     note_path.parent.mkdir(parents=True, exist_ok=True)
+
+    intent_source = str(intent.get("intent_source", "default") or "default")
+    intent_source_match = str(intent.get("intent_source_match", "") or "")
+    intent_source_label = intent_source if not intent_source_match else f"{intent_source} ({intent_source_match})"
 
     lines = [
         "---",
@@ -161,6 +301,9 @@ def write_module_note(
         f"hotspot_score: {node.get('hotspot_score', '0')}",
         f"instability: {node.get('instability', '0')}",
         f"in_cycle: {node.get('in_cycle', '0')}",
+        f"intent_source: {intent_source}",
+        f"sim_to_real_impact: {intent.get('sim_to_real_impact', 'supporting')}",
+        f"change_risk: {intent.get('change_risk', 'medium')}",
         "---",
         "",
         f"# {module_name}",
@@ -171,9 +314,34 @@ def write_module_note(
         f"- Hotspot score: {node.get('hotspot_score', '0')}",
         f"- Instability: {node.get('instability', '0')}",
         "",
-        "## Imports",
+        "## Module Intent",
+        "",
+        f"- Role: {intent.get('role', '')}",
+        f"- Why this module exists: {intent.get('reason', '')}",
+        f"- Sim-to-real impact: {intent.get('sim_to_real_impact', 'supporting')}",
+        f"- Change risk: {intent.get('change_risk', 'medium')}",
+        f"- Intent source: {intent_source_label}",
+        "",
+        "### LLM Guardrails",
         "",
     ]
+
+    guardrails = list(intent.get("llm_guardrails", []) or [])
+    if guardrails:
+        for guardrail in guardrails:
+            lines.append(f"- {guardrail}")
+    else:
+        lines.append("- None")
+
+    lines.extend(["", "### Primary Tests", ""])
+    primary_tests = list(intent.get("primary_tests", []) or [])
+    if primary_tests:
+        for test_name in primary_tests:
+            lines.append(f"- {test_name}")
+    else:
+        lines.append("- None")
+
+    lines.extend(["", "## Imports", ""])
 
     if outgoing:
         for edge in sorted(outgoing, key=lambda e: safe_int(e.get("weight", "0")), reverse=True):
@@ -219,8 +387,12 @@ def write_index_note(
     notes_root: Path,
     generated_at: str,
     top_hotspots: int,
+    intent_coverage: Dict[str, int],
+    intent_registry_path: Path,
+    intent_registry_loaded: bool,
 ) -> None:
     index_path.parent.mkdir(parents=True, exist_ok=True)
+    intent_registry_rel = Path(os.path.relpath(intent_registry_path, index_path.parent)).as_posix()
 
     total_nodes = len(nodes)
     total_edges = len(edges)
@@ -246,6 +418,10 @@ def write_index_note(
         f"- Modules: {total_nodes}",
         f"- Directed edges: {total_edges}",
         f"- Modules in cycles: {cycle_nodes}",
+        f"- Intent registry loaded: {'yes' if intent_registry_loaded else 'no'}",
+        f"- Modules with module-level intent: {intent_coverage.get('module', 0)}",
+        f"- Modules with namespace-level intent: {intent_coverage.get('namespace', 0)}",
+        f"- Modules using default intent: {intent_coverage.get('default', 0)}",
         "",
         "## Top Hotspots",
         "",
@@ -269,6 +445,7 @@ def write_index_note(
             "## Notes",
             "",
             "- Per-module notes are generated under `60_code-map/modules/`.",
+            f"- Intent registry: `{intent_registry_rel}`.",
             "- Regenerate with: `bash src/scripts/generate_obsidian_map.sh`.",
             "- Re-run after meaningful architecture changes or large refactors.",
         ]
@@ -284,6 +461,7 @@ def main() -> int:
     vault_root = (repo_root / args.vault_root).resolve()
     notes_root = (vault_root / args.notes_subdir).resolve()
     index_path = (vault_root / args.index_path).resolve()
+    intent_registry_path = (vault_root / args.intent_registry_path).resolve()
 
     if args.run_analysis:
         run_analysis(repo_root, arch_output_dir, args.roots)
@@ -323,9 +501,14 @@ def main() -> int:
         incoming_edges[edge["target"]].append(edge)
 
     generated_at = dt.datetime.now(dt.timezone.utc).isoformat()
+    intent_registry = load_intent_registry(intent_registry_path)
+    intent_coverage: Counter[str] = Counter()
 
     for module_name, node in sorted(node_by_module.items()):
         note_path = module_note_path(notes_root, module_name)
+        intent = resolve_module_intent(module_name, intent_registry)
+        intent_source = str(intent.get("intent_source", "default") or "default")
+        intent_coverage[intent_source] += 1
         write_module_note(
             note_path=note_path,
             module_name=module_name,
@@ -334,6 +517,7 @@ def main() -> int:
             incoming=incoming_edges.get(module_name, []),
             notes_root=notes_root,
             generated_at=generated_at,
+            intent=intent,
         )
 
     write_index_note(
@@ -343,6 +527,9 @@ def main() -> int:
         notes_root=notes_root,
         generated_at=generated_at,
         top_hotspots=args.top_hotspots,
+        intent_coverage=dict(intent_coverage),
+        intent_registry_path=intent_registry_path,
+        intent_registry_loaded=bool(intent_registry.get("loaded", False)),
     )
 
     print("Obsidian module relationship map generated.")

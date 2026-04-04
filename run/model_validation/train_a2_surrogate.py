@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import logging
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -31,7 +32,11 @@ from sklearn.model_selection import train_test_split
 from sklearn.neural_network import MLPRegressor
 
 from robot_grasp.config.paths import DATA_DIR, PLOTS_DIR, ROOT_DIR
+from robot_grasp.config.runtime_logging import configure_runtime_logging, log_event
 from robot_grasp.robotics.sensing import defaults as sensor_defaults
+
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -303,7 +308,18 @@ def _write_report(path: Path, cfg: TrainConfig, result: TrainResult) -> None:
 
 
 def main() -> int:
+    configure_runtime_logging(component="a2_surrogate_training")
     cfg = parse_args()
+    log_event(
+        logger,
+        logging.INFO,
+        "a2_surrogate_training_start",
+        "Starting A2 surrogate training",
+        localize_mat=str(cfg.localize_mat),
+        artifact_out=str(cfg.artifact_out),
+        report_out=str(cfg.report_out),
+        output_dim=int(cfg.output_dim),
+    )
 
     y_delta, forces_n, locations_mm = _load_localize_dataset(cfg.localize_mat)
     x = _build_features(
@@ -318,6 +334,17 @@ def main() -> int:
 
     _export_artifact(cfg.artifact_out, model, result.n_channels_selected, selected)
     _write_report(cfg.report_out, cfg, result)
+    log_event(
+        logger,
+        logging.INFO,
+        "a2_surrogate_training_done",
+        "A2 surrogate training completed",
+        samples=int(result.n_samples),
+        channels_selected=int(result.n_channels_selected),
+        rmse_val=float(result.rmse_val),
+        rmse_test=float(result.rmse_test),
+        nrmse_test=float(result.nrmse_test),
+    )
 
     print("A2 surrogate training complete")
     print(f"- dataset: {cfg.localize_mat}")

@@ -2,10 +2,13 @@
 type: code-map-module
 module: robot_grasp.robotics.sensing.presets
 source_path: src/robot_grasp/robotics/sensing/presets.py
-generated_at: 2026-04-02T16:04:07.378771+00:00
-hotspot_score: 0.158946
+generated_at: 2026-04-04T11:28:15.006839+00:00
+hotspot_score: 0.150644
 instability: 0.600000
 in_cycle: 0
+intent_source: namespace
+sim_to_real_impact: critical
+change_risk: high
 ---
 
 # robot_grasp.robotics.sensing.presets
@@ -13,8 +16,26 @@ in_cycle: 0
 - Source file: `src/robot_grasp/robotics/sensing/presets.py`
 - In degree: 2
 - Out degree: 3
-- Hotspot score: 0.158946
+- Hotspot score: 0.150644
 - Instability: 0.600000
+
+## Module Intent
+
+- Role: Sensor-family realism and calibration
+- Why this module exists: Implements empirically grounded tactile sensing families used for sim-to-real transfer quality.
+- Sim-to-real impact: critical
+- Change risk: high
+- Intent source: namespace (robot_grasp.robotics.sensing.*)
+
+### LLM Guardrails
+
+- Prioritize empirically grounded behavior over idealized shortcuts.
+- Keep fallback-to-ideal behavior explicit and observable.
+
+### Primary Tests
+
+- src/tests/test_sensor_families.py
+- src/tests/test_sensor_model_fallbacks.py
 
 ## Imports
 

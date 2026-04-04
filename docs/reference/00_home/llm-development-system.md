@@ -12,12 +12,13 @@ This system keeps LLM usage consistent across feature work, refactors, and valid
 ## Loop
 
 1. Capture intent in one note under 00_home or 20_programs.
-2. Ask the agent for a concrete plan with explicit file paths and tests.
-3. Implement in small batches with tests after each batch.
-4. Allow strong simplification decisions; do not preserve complexity-only compatibility.
-5. If a major behavior-contract change is needed, ask the user for approval before merge.
-6. Record what changed and why in a dated review note and [Vault Change Log](./VAULT-CHANGELOG.md).
-7. Link new notes back to [INDEX](./INDEX.md).
+2. Resolve touched modules using `docs/reference/60_code-map/module-intent-registry.json` and generated module notes.
+3. Ask the agent for a concrete plan with explicit file paths and tests.
+4. Implement in small batches with tests after each batch.
+5. Allow strong simplification decisions; do not preserve complexity-only compatibility.
+6. If a major behavior-contract change is needed, ask the user for approval before merge.
+7. Record what changed and why in a dated review note and [Vault Change Log](./VAULT-CHANGELOG.md).
+8. Link new notes back to [INDEX](./INDEX.md).
 
 ## Prompt Frames That Work Well
 
@@ -43,6 +44,7 @@ Use this pack when you want aggressive code compaction over backward compatibili
 ## Obsidian Map Automation
 
 - [Obsidian Code Map Automation](../40_llm-workflow/obsidian-code-map-automation.md)
+- [Agentic Development Operating System](../40_llm-workflow/agentic-development-operating-system.md)
 
 ## Knowledge Placement
 

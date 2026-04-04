@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import logging
 import sys
 from pathlib import Path
 
@@ -11,6 +12,10 @@ if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
 from robot_grasp.optimization.headless_runner import discover_optimizable_xmls, run_headless_optimization_batch
+from robot_grasp.config.runtime_logging import configure_runtime_logging, log_event
+
+
+logger = logging.getLogger(__name__)
 
 
 def _load_config(path):
@@ -30,7 +35,17 @@ def _parse_args():
 
 
 def main():
+    configure_runtime_logging(component="headless_optimization")
     args = _parse_args()
+    log_event(
+        logger,
+        logging.INFO,
+        "headless_optimization_entrypoint_start",
+        "Starting headless optimization runner",
+        config_path=str(args.config),
+        requested_xml_count=int(len(args.xml or [])),
+        all_xml=bool(args.all_xml),
+    )
     config = _load_config(args.config)
 
     selected_xml = [str(x) for x in list(args.xml or []) if str(x).strip()]
@@ -38,6 +53,12 @@ def main():
         selected_xml = discover_optimizable_xmls()
 
     if not selected_xml:
+        log_event(
+            logger,
+            logging.ERROR,
+            "headless_optimization_no_xml_selected",
+            "No XML selected for headless optimization run",
+        )
         raise SystemExit("No XML provided. Use --xml or --all-xml.")
 
     results = run_headless_optimization_batch(
@@ -45,6 +66,14 @@ def main():
         selected_xml,
         result_prefix=str(args.result_prefix or ""),
         progress_file=str(args.progress_file or ""),
+    )
+    log_event(
+        logger,
+        logging.INFO,
+        "headless_optimization_entrypoint_done",
+        "Headless optimization run finished",
+        xml_count=int(len(selected_xml)),
+        result_count=int(len(results)),
     )
     print(json.dumps({"results": results}, indent=2))
 

@@ -2,10 +2,13 @@
 type: code-map-module
 module: robot_grasp.config.xml.controls
 source_path: src/robot_grasp/config/xml/controls.py
-generated_at: 2026-04-02T16:04:07.378771+00:00
-hotspot_score: 0.129823
+generated_at: 2026-04-04T11:28:15.006839+00:00
+hotspot_score: 0.120918
 instability: 0.500000
 in_cycle: 0
+intent_source: namespace
+sim_to_real_impact: critical
+change_risk: high
 ---
 
 # robot_grasp.config.xml.controls
@@ -13,8 +16,26 @@ in_cycle: 0
 - Source file: `src/robot_grasp/config/xml/controls.py`
 - In degree: 2
 - Out degree: 2
-- Hotspot score: 0.129823
+- Hotspot score: 0.120918
 - Instability: 0.500000
+
+## Module Intent
+
+- Role: XML ingestion and mutation layer
+- Why this module exists: Converts MuJoCo XML assets into runtime-ready model variants without breaking physical assumptions.
+- Sim-to-real impact: critical
+- Change risk: high
+- Intent source: namespace (robot_grasp.config.xml.*)
+
+### LLM Guardrails
+
+- Preserve path-based and string-based XML loading equivalence.
+- Avoid silent fallback behavior for malformed XML parameters.
+
+### Primary Tests
+
+- src/tests/test_pinch_task_xml_paths.py
+- src/tests/test_robot_control_plugins.py
 
 ## Imports
 

@@ -2,10 +2,13 @@
 type: code-map-module
 module: robot_grasp.ui.runtime.app
 source_path: src/robot_grasp/ui/runtime/app.py
-generated_at: 2026-04-02T16:04:07.378771+00:00
-hotspot_score: 0.365425
+generated_at: 2026-04-04T11:28:15.006839+00:00
+hotspot_score: 0.294185
 instability: 0.800000
 in_cycle: 0
+intent_source: default
+sim_to_real_impact: supporting
+change_risk: medium
 ---
 
 # robot_grasp.ui.runtime.app
@@ -13,8 +16,26 @@ in_cycle: 0
 - Source file: `src/robot_grasp/ui/runtime/app.py`
 - In degree: 1
 - Out degree: 4
-- Hotspot score: 0.365425
+- Hotspot score: 0.294185
 - Instability: 0.800000
+
+## Module Intent
+
+- Role: General supporting module
+- Why this module exists: Supports OPT simulator workflows; preserve deterministic behavior and avoid changes that reduce sim-to-real realism.
+- Sim-to-real impact: supporting
+- Change risk: medium
+- Intent source: default
+
+### LLM Guardrails
+
+- Keep behavior deterministic under fixed seed and fixed scenario input.
+- Prefer explicit contracts and fail-fast validation over hidden coercion.
+- Avoid compatibility branches unless they are safety-critical.
+
+### Primary Tests
+
+- None
 
 ## Imports
 

@@ -96,6 +96,25 @@ python run/architecture/analyze_codebase_graph.py \
 bash src/scripts/generate_obsidian_map.sh
 ```
 
+## LLM Agent Quickstart
+
+If you are using an autonomous coding agent in this repository, start here:
+
+- Repository agent contract: [AGENTS.md](AGENTS.md)
+- Copilot repo instructions: [.github/copilot-instructions.md](.github/copilot-instructions.md)
+- Agentic operating system: [docs/reference/40_llm-workflow/agentic-development-operating-system.md](docs/reference/40_llm-workflow/agentic-development-operating-system.md)
+- Module intent registry: [docs/reference/60_code-map/module-intent-registry.json](docs/reference/60_code-map/module-intent-registry.json)
+- Generated module notes: [docs/reference/60_code-map/INDEX.md](docs/reference/60_code-map/INDEX.md)
+- Runtime observability contract: [docs/reference/10_domains/architecture/runtime-observability-contract.md](docs/reference/10_domains/architecture/runtime-observability-contract.md)
+
+Recommended logging environment for machine-readable traces:
+
+```bash
+export OPT_LOG_LEVEL=INFO
+export OPT_LOG_FORMAT=json
+export OPT_LOG_FILE=data/plots/runtime_logs/latest.jsonl
+```
+
 ## Repository Layout
 
 ```text

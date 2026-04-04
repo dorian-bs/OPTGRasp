@@ -2,10 +2,13 @@
 type: code-map-module
 module: robot_grasp.ui.runtime.physics.mixins.actuation
 source_path: src/robot_grasp/ui/runtime/physics/mixins/actuation.py
-generated_at: 2026-04-02T16:04:07.378771+00:00
-hotspot_score: 0.122705
+generated_at: 2026-04-04T11:28:15.006839+00:00
+hotspot_score: 0.120881
 instability: 0.500000
 in_cycle: 0
+intent_source: namespace
+sim_to_real_impact: critical
+change_risk: high
 ---
 
 # robot_grasp.ui.runtime.physics.mixins.actuation
@@ -13,8 +16,27 @@ in_cycle: 0
 - Source file: `src/robot_grasp/ui/runtime/physics/mixins/actuation.py`
 - In degree: 2
 - Out degree: 2
-- Hotspot score: 0.122705
+- Hotspot score: 0.120881
 - Instability: 0.500000
+
+## Module Intent
+
+- Role: Real-time physics orchestration
+- Why this module exists: Coordinates observation, control, stepping, render pacing, and telemetry publishing.
+- Sim-to-real impact: critical
+- Change risk: high
+- Intent source: namespace (robot_grasp.ui.runtime.physics.*)
+
+### LLM Guardrails
+
+- Do not violate controller cadence or control-step quantization invariants.
+- Preserve deterministic reset and warmup behavior.
+
+### Primary Tests
+
+- src/tests/test_physics_thread_gripper_mapping.py
+- src/tests/test_controller_lifecycle_mpc_horizon_refresh.py
+- src/tests/test_runtime_sample_queue.py
 
 ## Imports
 

@@ -39,7 +39,7 @@ SORT file.name ASC
 ## Generated Code-Map Notes
 
 ```dataview
-TABLE file.link AS ModuleNote, hotspot_score AS Hotspot, instability AS Instability, in_cycle AS InCycle
+TABLE file.link AS ModuleNote, hotspot_score AS Hotspot, intent_source AS IntentSource, sim_to_real_impact AS SimToRealImpact, change_risk AS ChangeRisk
 FROM "60_code-map/modules"
 WHERE type = "code-map-module"
 SORT hotspot_score DESC, file.name ASC

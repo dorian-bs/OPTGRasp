@@ -1,6 +1,7 @@
 """Environment/bootstrap mixin for the UI physics runtime."""
 
 import collections
+import logging
 
 import numpy as np
 import mujoco
@@ -22,6 +23,9 @@ from robot_grasp.robotics.sensing.utils import (
 from robot_grasp.ui.runtime.physics.sensor_config import build_active_sensor_config
 from robot_grasp.ui.runtime.shared.camera import apply_camera_config_to_state
 import robot_grasp.ui.runtime.shared.defaults as ui_defaults
+
+
+logger = logging.getLogger(__name__)
 
 
 class PhysicsThreadEnvMixin:
@@ -262,7 +266,16 @@ class PhysicsThreadEnvMixin:
             self.free_camera = mujoco.MjvCamera()
             mujoco.mjv_defaultCamera(self.free_camera)
         except (RuntimeError, TypeError, ValueError) as e:
-            print("Could not initialize renderer:", e)
+            logger.warning(
+                "Could not initialize renderer",
+                exc_info=True,
+                extra={
+                    "event": "renderer_init_failed",
+                    "error": str(e),
+                    "render_w": int(render_w),
+                    "render_h": int(render_h),
+                },
+            )
 
     def _apply_default_camera_if_needed(self, xml_rel_path, preserve_camera_on_reset):
         keep_current_camera = (

@@ -2,10 +2,13 @@
 type: code-map-module
 module: robot_grasp.ui.dashboard.mixins.persistence
 source_path: src/robot_grasp/ui/dashboard/mixins/persistence.py
-generated_at: 2026-04-02T16:04:07.378771+00:00
-hotspot_score: 0.192718
+generated_at: 2026-04-04T11:28:15.006839+00:00
+hotspot_score: 0.182203
 instability: 0.666667
 in_cycle: 0
+intent_source: namespace
+sim_to_real_impact: supporting
+change_risk: medium
 ---
 
 # robot_grasp.ui.dashboard.mixins.persistence
@@ -13,8 +16,26 @@ in_cycle: 0
 - Source file: `src/robot_grasp/ui/dashboard/mixins/persistence.py`
 - In degree: 2
 - Out degree: 4
-- Hotspot score: 0.192718
+- Hotspot score: 0.182203
 - Instability: 0.666667
+
+## Module Intent
+
+- Role: Interactive tuning and visualization surface
+- Why this module exists: Provides human-in-the-loop controls, persistence actions, and telemetry visualization.
+- Sim-to-real impact: supporting
+- Change risk: medium
+- Intent source: namespace (robot_grasp.ui.dashboard.*)
+
+### LLM Guardrails
+
+- Do not call DearPyGui item APIs from worker threads.
+- Preserve UI-to-shared-state write semantics and naming contracts.
+
+### Primary Tests
+
+- src/tests/test_dashboard_helpers.py
+- src/tests/test_dashboard_mixin_characterization.py
 
 ## Imports
 

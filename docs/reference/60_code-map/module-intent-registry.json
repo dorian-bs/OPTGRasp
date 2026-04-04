@@ -1,0 +1,347 @@
+{
+  "meta": {
+    "schema_version": 1,
+    "updated": "2026-04-04",
+    "purpose": "Machine-readable module intent contracts for LLM-assisted development and Obsidian code-map generation."
+  },
+  "default_intent": {
+    "role": "General supporting module",
+    "reason": "Supports OPT simulator workflows; preserve deterministic behavior and avoid changes that reduce sim-to-real realism.",
+    "sim_to_real_impact": "supporting",
+    "change_risk": "medium",
+    "llm_guardrails": [
+      "Keep behavior deterministic under fixed seed and fixed scenario input.",
+      "Prefer explicit contracts and fail-fast validation over hidden coercion.",
+      "Avoid compatibility branches unless they are safety-critical."
+    ],
+    "primary_tests": []
+  },
+  "namespace_intents": [
+    {
+      "pattern": "robot_grasp.config.paths",
+      "role": "Repository path contract",
+      "reason": "Defines canonical filesystem locations used by runtime, optimization, and validation flows.",
+      "sim_to_real_impact": "supporting",
+      "change_risk": "high",
+      "llm_guardrails": [
+        "Do not relocate core directories without updating all entrypoints and scripts.",
+        "Keep path constants absolute and deterministic across OS variants."
+      ],
+      "primary_tests": [
+        "src/tests/test_defaults_modules.py"
+      ]
+    },
+    {
+      "pattern": "robot_grasp.config.scenarios.*",
+      "role": "Scenario behavior contract",
+      "reason": "Defines deterministic task trajectories and scenario synchronization behavior.",
+      "sim_to_real_impact": "high",
+      "change_risk": "high",
+      "llm_guardrails": [
+        "Keep scenario IDs canonical and deterministic.",
+        "Preserve force-target synchronization semantics."
+      ],
+      "primary_tests": [
+        "src/tests/test_optimization_scenario_sampling.py",
+        "src/tests/test_scenario_force_target_sync.py"
+      ]
+    },
+    {
+      "pattern": "robot_grasp.config.xml.*",
+      "role": "XML ingestion and mutation layer",
+      "reason": "Converts MuJoCo XML assets into runtime-ready model variants without breaking physical assumptions.",
+      "sim_to_real_impact": "critical",
+      "change_risk": "high",
+      "llm_guardrails": [
+        "Preserve path-based and string-based XML loading equivalence.",
+        "Avoid silent fallback behavior for malformed XML parameters."
+      ],
+      "primary_tests": [
+        "src/tests/test_pinch_task_xml_paths.py",
+        "src/tests/test_robot_control_plugins.py"
+      ]
+    },
+    {
+      "pattern": "robot_grasp.robotics.control.*",
+      "role": "Closed-loop force control",
+      "reason": "Implements bounded force control logic (PID and MPC) used for physically meaningful grasp behavior.",
+      "sim_to_real_impact": "critical",
+      "change_risk": "high",
+      "llm_guardrails": [
+        "Keep output bounds and fallback semantics deterministic.",
+        "Treat oscillation or overshoot regressions as blocking defects."
+      ],
+      "primary_tests": [
+        "src/tests/test_mpc_controller.py",
+        "src/tests/test_pid_controller.py",
+        "src/tests/test_controller_lifecycle_mpc_horizon_refresh.py"
+      ]
+    },
+    {
+      "pattern": "robot_grasp.robotics.sensing.*",
+      "role": "Sensor-family realism and calibration",
+      "reason": "Implements empirically grounded tactile sensing families used for sim-to-real transfer quality.",
+      "sim_to_real_impact": "critical",
+      "change_risk": "high",
+      "llm_guardrails": [
+        "Prioritize empirically grounded behavior over idealized shortcuts.",
+        "Keep fallback-to-ideal behavior explicit and observable."
+      ],
+      "primary_tests": [
+        "src/tests/test_sensor_families.py",
+        "src/tests/test_sensor_model_fallbacks.py"
+      ]
+    },
+    {
+      "pattern": "robot_grasp.robotics.robots.*",
+      "role": "Robot profile and control plugin routing",
+      "reason": "Maps XML morphology to runtime defaults and control plugin behavior.",
+      "sim_to_real_impact": "high",
+      "change_risk": "medium",
+      "llm_guardrails": [
+        "Keep morphology token matching explicit and test-covered.",
+        "Avoid hidden profile alias behavior."
+      ],
+      "primary_tests": [
+        "src/tests/test_robot_profile_defaults.py",
+        "src/tests/test_robot_control_plugins.py"
+      ]
+    },
+    {
+      "pattern": "robot_grasp.simulator.*",
+      "role": "MuJoCo environment integration",
+      "reason": "Bridges simulator stepping with sensor and control pipelines used by runtime and optimization.",
+      "sim_to_real_impact": "critical",
+      "change_risk": "high",
+      "llm_guardrails": [
+        "Preserve stepping semantics used by controller cadence assumptions.",
+        "Do not weaken sensor ingestion invariants in the environment wrapper."
+      ],
+      "primary_tests": [
+        "src/tests/test_pinch_task_xml_paths.py",
+        "src/tests/test_runtime_sample_queue.py"
+      ]
+    },
+    {
+      "pattern": "robot_grasp.optimization.*",
+      "role": "Search and evaluation orchestration",
+      "reason": "Runs optimization loops and candidate evaluation under runtime fidelity constraints.",
+      "sim_to_real_impact": "high",
+      "change_risk": "medium",
+      "llm_guardrails": [
+        "Preserve optimization preference schema compatibility.",
+        "Keep worker-thread safety invariants for UI and headless execution."
+      ],
+      "primary_tests": [
+        "src/tests/test_optimization_runtime_speed_scale.py",
+        "src/tests/test_optimization_evolution_plot_data.py"
+      ]
+    },
+    {
+      "pattern": "robot_grasp.ui.runtime.shared.*",
+      "role": "Cross-thread state contract",
+      "reason": "Defines lock-protected shared state and persistence used by UI and physics threads.",
+      "sim_to_real_impact": "high",
+      "change_risk": "high",
+      "llm_guardrails": [
+        "Preserve lock-safe read/write boundaries.",
+        "Keep persistence schema changes explicit and versioned."
+      ],
+      "primary_tests": [
+        "src/tests/test_shared_state_controller_io.py",
+        "src/tests/test_runtime_sample_queue.py"
+      ]
+    },
+    {
+      "pattern": "robot_grasp.ui.runtime.physics.*",
+      "role": "Real-time physics orchestration",
+      "reason": "Coordinates observation, control, stepping, render pacing, and telemetry publishing.",
+      "sim_to_real_impact": "critical",
+      "change_risk": "high",
+      "llm_guardrails": [
+        "Do not violate controller cadence or control-step quantization invariants.",
+        "Preserve deterministic reset and warmup behavior."
+      ],
+      "primary_tests": [
+        "src/tests/test_physics_thread_gripper_mapping.py",
+        "src/tests/test_controller_lifecycle_mpc_horizon_refresh.py",
+        "src/tests/test_runtime_sample_queue.py"
+      ]
+    },
+    {
+      "pattern": "robot_grasp.ui.dashboard.*",
+      "role": "Interactive tuning and visualization surface",
+      "reason": "Provides human-in-the-loop controls, persistence actions, and telemetry visualization.",
+      "sim_to_real_impact": "supporting",
+      "change_risk": "medium",
+      "llm_guardrails": [
+        "Do not call DearPyGui item APIs from worker threads.",
+        "Preserve UI-to-shared-state write semantics and naming contracts."
+      ],
+      "primary_tests": [
+        "src/tests/test_dashboard_helpers.py",
+        "src/tests/test_dashboard_mixin_characterization.py"
+      ]
+    },
+    {
+      "pattern": "run.testing_ui.*",
+      "role": "Interactive runtime launcher",
+      "reason": "Bootstraps user-facing simulator session with UI plus physics worker.",
+      "sim_to_real_impact": "supporting",
+      "change_risk": "medium",
+      "llm_guardrails": [
+        "Keep startup deterministic and logging initialized before runtime boot.",
+        "Avoid side effects that alter default startup profile resolution."
+      ],
+      "primary_tests": []
+    },
+    {
+      "pattern": "run.optimization.*",
+      "role": "Headless optimization entrypoint",
+      "reason": "Runs optimization batches without UI rendering for reproducible offline sweeps.",
+      "sim_to_real_impact": "supporting",
+      "change_risk": "medium",
+      "llm_guardrails": [
+        "Preserve CLI argument behavior and JSON result contract.",
+        "Emit progress in deterministic schema for automation consumers."
+      ],
+      "primary_tests": [
+        "src/tests/test_optimization_runtime_speed_scale.py"
+      ]
+    },
+    {
+      "pattern": "run.model_validation.*",
+      "role": "Model-training and validation scripts",
+      "reason": "Produces calibration artifacts and validation reports used by modeled sensor families.",
+      "sim_to_real_impact": "high",
+      "change_risk": "medium",
+      "llm_guardrails": [
+        "Keep artifact schema explicit and reproducible.",
+        "Log data paths and model hyperparameters for traceability."
+      ],
+      "primary_tests": []
+    },
+    {
+      "pattern": "run.architecture.*",
+      "role": "Architecture analysis and code-map tooling",
+      "reason": "Maintains machine-readable dependency maps that accelerate LLM navigation and refactor safety.",
+      "sim_to_real_impact": "tooling",
+      "change_risk": "low",
+      "llm_guardrails": [
+        "Prefer deterministic outputs to reduce diff noise.",
+        "Keep generated artifacts stable and script-driven."
+      ],
+      "primary_tests": []
+    }
+  ],
+  "module_overrides": {
+    "robot_grasp.ui.runtime.physics.thread": {
+      "role": "Primary runtime execution loop",
+      "reason": "Owns the high-frequency closed loop that couples sensing, control, stepping, and telemetry under real-time constraints.",
+      "sim_to_real_impact": "critical",
+      "change_risk": "high",
+      "llm_guardrails": [
+        "Treat controller cadence, control-step quantization, and reset behavior as hard invariants.",
+        "Any throughput optimization must preserve force-control semantics before improving speed.",
+        "Avoid introducing hidden sleeps that throttle compute-bound runs."
+      ],
+      "primary_tests": [
+        "src/tests/test_controller_lifecycle_mpc_horizon_refresh.py",
+        "src/tests/test_optimization_runtime_speed_scale.py",
+        "src/tests/test_runtime_sample_queue.py"
+      ]
+    },
+    "robot_grasp.simulator.pinch_task": {
+      "role": "MuJoCo pinch-task adapter",
+      "reason": "Wraps MuJoCo model/data stepping with sensor processor integration and runtime-safe reset behavior.",
+      "sim_to_real_impact": "critical",
+      "change_risk": "high",
+      "llm_guardrails": [
+        "Preserve consistency between XML path and XML string loading modes.",
+        "Keep sensor processor invocation order stable across resets and steps."
+      ],
+      "primary_tests": [
+        "src/tests/test_pinch_task_xml_paths.py"
+      ]
+    },
+    "robot_grasp.robotics.sensing.models": {
+      "role": "Sensor physics and surrogate model implementations",
+      "reason": "Implements the core modeled sensing behavior that determines realism of force/ADC inference.",
+      "sim_to_real_impact": "critical",
+      "change_risk": "high",
+      "llm_guardrails": [
+        "Keep modeled behavior grounded in measured calibration characteristics.",
+        "Do not silently widen output bounds or remove saturation guards."
+      ],
+      "primary_tests": [
+        "src/tests/test_sensor_noise_component_canonical_persistence.py",
+        "src/tests/test_sensor_saturation_toggle_factory_wiring.py"
+      ]
+    },
+    "robot_grasp.robotics.control.mpc": {
+      "role": "Robust MPC controller",
+      "reason": "Provides mode-aware constrained force control for complex contact regimes.",
+      "sim_to_real_impact": "critical",
+      "change_risk": "high",
+      "llm_guardrails": [
+        "Preserve bounded fallback behavior for solver failures.",
+        "Keep mode detection and horizon refresh behavior reproducible."
+      ],
+      "primary_tests": [
+        "src/tests/test_mpc_controller.py",
+        "src/tests/test_controller_lifecycle_mpc_horizon_refresh.py"
+      ]
+    },
+    "robot_grasp.robotics.control.pid": {
+      "role": "PID baseline controller",
+      "reason": "Provides robust low-complexity force control baseline and fallback path.",
+      "sim_to_real_impact": "high",
+      "change_risk": "medium",
+      "llm_guardrails": [
+        "Keep anti-windup and bounded output behavior stable.",
+        "Treat low-force oscillation regressions as blocking issues."
+      ],
+      "primary_tests": [
+        "src/tests/test_pid_controller.py"
+      ]
+    },
+    "robot_grasp.ui.runtime.shared.state": {
+      "role": "Canonical shared-state and persistence owner",
+      "reason": "Holds cross-thread runtime state and persistence schema used by UI and physics runtime.",
+      "sim_to_real_impact": "high",
+      "change_risk": "high",
+      "llm_guardrails": [
+        "Preserve lock discipline for fields accessed by both UI and physics threads.",
+        "Use explicit schema versioning for persistence payload shape changes."
+      ],
+      "primary_tests": [
+        "src/tests/test_shared_state_controller_io.py",
+        "src/tests/test_runtime_sample_queue.py"
+      ]
+    },
+    "robot_grasp.optimization.headless_runner": {
+      "role": "Headless optimization orchestration",
+      "reason": "Reuses optimization logic without UI renderer for reproducible and scalable search runs.",
+      "sim_to_real_impact": "supporting",
+      "change_risk": "medium",
+      "llm_guardrails": [
+        "Preserve reset-cycle synchronization between batch XML runs.",
+        "Keep progress payload schema stable for automation tools."
+      ],
+      "primary_tests": [
+        "src/tests/test_optimization_runtime_speed_scale.py"
+      ]
+    },
+    "run.architecture.export_obsidian_module_map": {
+      "role": "Obsidian module-note generator",
+      "reason": "Exports architecture graph into markdown notes for fast LLM navigation and impact analysis.",
+      "sim_to_real_impact": "tooling",
+      "change_risk": "low",
+      "llm_guardrails": [
+        "Preserve deterministic output ordering for review-friendly diffs.",
+        "Maintain note schema stability for Dataview and downstream prompts."
+      ],
+      "primary_tests": []
+    }
+  }
+}
