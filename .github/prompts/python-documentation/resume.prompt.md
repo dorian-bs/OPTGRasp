@@ -8,7 +8,7 @@ name: "Resume Python Documentation Overhaul"
 description: "Resume a long-running Python documentation overhaul from a compact checkpoint with ordered file queue and validation continuity."
 argument-hint: "Paste latest checkpoint summary and any scope updates."
 agent: "Python Documentation Overhaul"
-campaign: "python-documentation-overhaul"
+campaign: "python-documentation"
 phase: "resume"
 ---
 

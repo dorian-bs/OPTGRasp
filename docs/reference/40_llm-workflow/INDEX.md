@@ -10,6 +10,7 @@ tags: [llm, workflow, index, navigation]
 ## Operating Contracts
 
 - [Agentic Development Operating System](./agentic-development-operating-system.md)
+- [Specialized Agentic Toolkit](./specialized-agentic-toolkit.md)
 - [LLM Development System](../00_home/llm-development-system.md)
 - [Agentic Assets Registry Mirror](./agentic-assets-registry.md)
 
@@ -30,11 +31,16 @@ tags: [llm, workflow, index, navigation]
 - [Compact Profile Campaign](./compact-profile/campaign-compact-refactor.md)
 - [Compact Profile Wave Prompts](./compact-profile/wave-prompts.md)
 
+## Reviews
+
+- [Agentic Pipeline Audit (2026-04-04)](./agentic-pipeline-audit-2026-04-04.md)
+
 ## External Agentic Surfaces
 
 - `.github/INDEX.md`
 - `.github/agents/INDEX.md`
 - `.github/prompts/INDEX.md`
 - `.github/instructions/INDEX.md`
+- `.github/skills/INDEX.md`
 - `.github/hooks/README.md`
 - `.github/workflows/README.md`

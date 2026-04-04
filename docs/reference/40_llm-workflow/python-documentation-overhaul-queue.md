@@ -12,7 +12,7 @@ Generated: 2026-04-04
 Source: import-graph topological order with deterministic cycle fallback
 Completion: 2026-04-04
 Scope note: Archived code under data/zarchival is excluded per user request.
-Progress: 116/116 non-archived Python files updated to the canonical convention.
+Progress: 117/117 non-archived Python files updated to the canonical convention.
 
 ## Ordering Method
 
@@ -21,7 +21,7 @@ Progress: 116/116 non-archived Python files updated to the canonical convention.
 3. Append cycle members in deterministic lexical order when SCCs prevent full topological ordering.
 4. Annotate each file with overhaul phase labels for batching and review windows.
 
-- Total files: 126
+- Total files: 127
 - Cycle fallback members: 32
 
 ## Phase Counts
@@ -31,7 +31,7 @@ Progress: 116/116 non-archived Python files updated to the canonical convention.
 - 3-runtime-control-and-simulator: 27 files
 - 4-optimization-pipeline: 4 files
 - 5-ui-runtime-and-dashboard: 13 files
-- 6-scripts-and-entrypoints: 21 files
+- 6-scripts-and-entrypoints: 22 files
 - 7-tests: 33 files
 
 ## Canonical One-by-One Processing Queue
@@ -162,3 +162,4 @@ Progress: 116/116 non-archived Python files updated to the canonical convention.
 124. [7-tests] src/tests/test_ui_sensor_override_updates.py
 125. [6-scripts-and-entrypoints] .github/hooks/scripts/post_tool_markdown_governance_gate.py
 126. [7-tests] src/tests/test_agentic_markdown_governance_contract.py
+127. [6-scripts-and-entrypoints] .github/hooks/scripts/post_tool_agentic_asset_integrity_gate.py

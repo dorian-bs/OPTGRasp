@@ -12,10 +12,20 @@ Prompts are organized by campaign under `.github/prompts/<campaign>/`.
 ## Active Campaigns
 
 - `python-documentation`
+- `control-runtime-safety`
+- `sensor-realism`
+- `ui-shared-state`
+- `optimization-validation`
+- `agentic-governance`
+
+## Archived Or Draft Campaigns
+
 - `sensor-controller-overhaul`
 
 ## Rules
 
 1. Use one prompt file per execution phase.
 2. Keep prompt names short and kebab-case.
-3. Add new prompts to `.github/prompts/INDEX.md` and `.github/INDEX.md`.
+3. Keep prompt `agent` values aligned with active agent names.
+4. Keep prompt `campaign` values aligned with campaign folder names.
+5. Add new prompts to `.github/prompts/INDEX.md` and `.github/INDEX.md`.

@@ -1,6 +1,6 @@
 ---
 type: campaign
-status: draft
+status: archived
 updated: 2026-04-04
 tags: [prompts, sensors, controller, campaign]
 ---
@@ -9,7 +9,10 @@ tags: [prompts, sensors, controller, campaign]
 
 ## Status
 
-Draft planning campaign.
+Archived planning campaign superseded by:
+
+- `.github/prompts/sensor-realism/*.prompt.md`
+- `.github/prompts/control-runtime-safety/*.prompt.md`
 
 ## Active Prompt
 

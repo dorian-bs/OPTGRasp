@@ -8,7 +8,7 @@ name: "Start Python Documentation Overhaul"
 description: "Start a repository-wide Python documentation refactor with global convention setup, dependency-aware file ordering, and checkpointed execution."
 argument-hint: "Scope and strictness, for example: all Python files, maximum rigor, continue until done."
 agent: "Python Documentation Overhaul"
-campaign: "python-documentation-overhaul"
+campaign: "python-documentation"
 phase: "start"
 ---
 

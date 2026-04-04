@@ -12,6 +12,7 @@ This folder contains executable governance assets for autonomous development:
 - agents
 - prompts
 - instructions
+- skills
 - hooks
 - workflows
 

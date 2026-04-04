@@ -46,6 +46,7 @@ FRONTMATTER_EXEMPT = {
 AGENT_STEM_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 PROMPT_STEM_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 INSTRUCTION_STEM_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+SKILL_STEM_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 
 
 def _run(command: list[str], cwd: Path) -> subprocess.CompletedProcess[str]:
@@ -216,6 +217,12 @@ def _validate_specific_frontmatter(rel_path: str, frontmatter: dict[str, str]) -
             if key not in frontmatter:
                 failures.append(f"{rel_path}: missing frontmatter key '{key}'")
 
+    if rel_path.startswith(".github/skills/") and rel_path.endswith(".skill.md"):
+        required = ("name", "description", "inputs", "outputs", "trigger-patterns", "version")
+        for key in required:
+            if key not in frontmatter:
+                failures.append(f"{rel_path}: missing frontmatter key '{key}'")
+
     return failures
 
 
@@ -236,6 +243,53 @@ def _validate_asset_naming(rel_path: str) -> list[str]:
         stem = Path(rel_path).name[: -len(".instructions.md")]
         if not INSTRUCTION_STEM_RE.fullmatch(stem):
             failures.append(f"{rel_path}: instruction stem must be lowercase kebab-case")
+
+    if rel_path.startswith(".github/skills/") and rel_path.endswith(".skill.md"):
+        stem = Path(rel_path).name[: -len(".skill.md")]
+        if not SKILL_STEM_RE.fullmatch(stem):
+            failures.append(f"{rel_path}: skill stem must be lowercase kebab-case")
+
+    return failures
+
+
+def _load_active_agent_names(repo_root: Path) -> set[str]:
+    names: set[str] = set()
+    for path in sorted((repo_root / ".github" / "agents").glob("*.agent.md")):
+        try:
+            text = path.read_text(encoding="utf-8")
+        except OSError:
+            continue
+        frontmatter, parse_error = _parse_frontmatter(text)
+        if parse_error:
+            continue
+        if frontmatter.get("status", "").lower() == "archived":
+            continue
+        name = frontmatter.get("name", "").strip().strip('"')
+        if name:
+            names.add(name)
+    return names
+
+
+def _validate_prompt_linkage(
+    rel_path: str,
+    frontmatter: dict[str, str],
+    active_agent_names: set[str],
+) -> list[str]:
+    failures: list[str] = []
+
+    prompt_agent = frontmatter.get("agent", "").strip().strip('"')
+    if prompt_agent and prompt_agent not in active_agent_names:
+        failures.append(f"{rel_path}: prompt agent '{prompt_agent}' does not match an active agent name")
+
+    if rel_path.startswith(".github/prompts/") and rel_path.endswith(".prompt.md"):
+        parts = rel_path.split("/")
+        if len(parts) >= 4:
+            campaign_folder = parts[2]
+            campaign_value = frontmatter.get("campaign", "").strip().strip('"')
+            if campaign_value and campaign_value != campaign_folder:
+                failures.append(
+                    f"{rel_path}: campaign '{campaign_value}' must match folder '{campaign_folder}'"
+                )
 
     return failures
 
@@ -275,6 +329,11 @@ def _validate_registry_presence(repo_root: Path, rel_path: str, frontmatter: dic
         index_text = _load_index_text(repo_root, ".github/instructions/INDEX.md")
         if rel_path not in index_text:
             failures.append(f"{rel_path}: missing from .github/instructions/INDEX.md")
+
+    if rel_path.startswith(".github/skills/") and rel_path.endswith(".skill.md"):
+        index_text = _load_index_text(repo_root, ".github/skills/INDEX.md")
+        if rel_path not in index_text:
+            failures.append(f"{rel_path}: missing from .github/skills/INDEX.md")
 
     return failures
 
@@ -321,7 +380,11 @@ def _should_validate(rel_path: str) -> bool:
     )
 
 
-def _collect_failures_for_file(repo_root: Path, rel_path: str) -> list[str]:
+def _collect_failures_for_file(
+    repo_root: Path,
+    rel_path: str,
+    active_agent_names: set[str],
+) -> list[str]:
     failures: list[str] = []
     path = repo_root / rel_path
     if not path.exists():
@@ -346,6 +409,7 @@ def _collect_failures_for_file(repo_root: Path, rel_path: str) -> list[str]:
     failures.extend(_validate_basic_frontmatter(rel_path, frontmatter))
     failures.extend(_validate_specific_frontmatter(rel_path, frontmatter))
     failures.extend(_validate_asset_naming(rel_path))
+    failures.extend(_validate_prompt_linkage(rel_path, frontmatter, active_agent_names))
     failures.extend(_validate_registry_presence(repo_root, rel_path, frontmatter))
     failures.extend(_validate_relative_links(repo_root, rel_path, text))
     return failures
@@ -369,9 +433,11 @@ def main() -> int:
     if not markdown_files:
         return 0
 
+    active_agent_names = _load_active_agent_names(repo_root)
+
     failures: list[str] = []
     for rel_path in markdown_files:
-        failures.extend(_collect_failures_for_file(repo_root, rel_path))
+        failures.extend(_collect_failures_for_file(repo_root, rel_path, active_agent_names))
 
     if failures:
         print("Markdown governance violations detected:")

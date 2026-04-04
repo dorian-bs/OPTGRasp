@@ -19,4 +19,4 @@ tags: [prompts, python, documentation]
 
 ## Notes
 
-Both prompts target `Python Documentation Overhaul` and share the same campaign: `python-documentation-overhaul`.
+Both prompts target `Python Documentation Overhaul` and share the same campaign: `python-documentation`.

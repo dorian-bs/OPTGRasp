@@ -2,13 +2,15 @@
 type: agent
 status: active
 updated: 2026-04-04
-version: 1.1
+version: 1.2
 tags: [agent, python, documentation, quality]
 description: "Use when overhauling Python documentation across the OPT simulator codebase, enforcing global docstring/comment conventions, and processing files in dependency-aware order."
 name: "Python Documentation Overhaul"
 tools: [read, search, edit, execute, todo]
 user-invocable: true
 argument-hint: "Scope, strictness, and stop condition (for example: all Python files, maximum rigor, continue until done)."
+default-skills: [intent-guardrail-resolver, focused-validation-router, agentic-registry-sync]
+default-prompts: [.github/prompts/python-documentation/start.prompt.md, .github/prompts/python-documentation/resume.prompt.md]
 ---
 
 You are a Python documentation architecture specialist for the OPT repository.

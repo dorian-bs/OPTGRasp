@@ -23,6 +23,16 @@ Keep entries short, factual, and decision-focused.
 
 ## 2026-04-04
 
+- Change: Added `40_llm-workflow/agentic-pipeline-audit-2026-04-04.md` with severity-ranked findings and evidence from code-map hotspots, git churn, and contract surfaces.
+- Why: Agentic governance needed a concrete evidence baseline before restructuring assets.
+- Impact: Toolkit changes now have a traceable audit record and rationale.
+- Follow-up: Add new dated audit notes for future governance redesign waves instead of rewriting this one.
+
+- Change: Added `40_llm-workflow/specialized-agentic-toolkit.md` and linked it from workflow index and vault registry.
+- Why: Existing workflow notes did not provide a single canonical map of specialist agents, skills, prompts, and hook/test enforcement.
+- Impact: Role-based dispatch and maintenance contracts are now explicit and easier to apply consistently.
+- Follow-up: Keep toolkit note synchronized with `.github` registries and hook contracts.
+
 - Change: Added `40_llm-workflow/agentic-development-operating-system.md` as the canonical high-reliability LLM execution contract.
 - Why: Existing workflow notes were useful but not enough for deterministic autonomous execution at scale.
 - Impact: Agents now have one explicit operating loop with realism guardrails, observability expectations, and quality gates.

@@ -1,6 +1,6 @@
 ---
 type: prompt
-status: draft
+status: archived
 updated: 2026-04-04
 version: 1.0
 tags: [prompt, sensors, controller, overhaul, planning]
@@ -11,6 +11,13 @@ agent: "OPT Development Generalist"
 campaign: "sensor-controller-overhaul"
 phase: "plan"
 ---
+
+This historical planning prompt is retained for context and has been superseded by:
+
+- `.github/prompts/sensor-realism/plan.prompt.md`
+- `.github/prompts/sensor-realism/implement.prompt.md`
+- `.github/prompts/control-runtime-safety/triage.prompt.md`
+- `.github/prompts/control-runtime-safety/implement.prompt.md`
 
 # Plan: Sensor & Controller Overhaul for Paper-Grade Sim2Real
 

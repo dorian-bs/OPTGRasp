@@ -13,6 +13,31 @@ tags: [prompts, registry, campaigns]
 - `.github/prompts/python-documentation/resume.prompt.md`
 - `.github/prompts/python-documentation/INDEX.md`
 
+## Control Runtime Safety Campaign
+
+- `.github/prompts/control-runtime-safety/triage.prompt.md`
+- `.github/prompts/control-runtime-safety/implement.prompt.md`
+
+## Sensor Realism Campaign
+
+- `.github/prompts/sensor-realism/plan.prompt.md`
+- `.github/prompts/sensor-realism/implement.prompt.md`
+
+## UI Shared-State Campaign
+
+- `.github/prompts/ui-shared-state/review.prompt.md`
+- `.github/prompts/ui-shared-state/implement.prompt.md`
+
+## Optimization Validation Campaign
+
+- `.github/prompts/optimization-validation/plan.prompt.md`
+- `.github/prompts/optimization-validation/implement.prompt.md`
+
+## Agentic Governance Campaign
+
+- `.github/prompts/agentic-governance/audit.prompt.md`
+- `.github/prompts/agentic-governance/implement.prompt.md`
+
 ## Sensor Controller Overhaul Campaign
 
 - `.github/prompts/sensor-controller-overhaul/plan.prompt.md`
@@ -22,4 +47,6 @@ tags: [prompts, registry, campaigns]
 
 1. Prompt files are grouped by campaign.
 2. Prompt frontmatter must include `campaign` and `phase`.
-3. New prompts must be added here and in `.github/INDEX.md`.
+3. Prompt `agent` values must match active agent names.
+4. Prompt `campaign` must match its campaign folder name.
+5. New prompts must be added here and in `.github/INDEX.md`.

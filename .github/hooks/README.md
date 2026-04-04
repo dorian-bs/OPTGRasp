@@ -12,16 +12,19 @@ tags: [hooks, quality-gates, governance]
 ## Active Post-Tool Gates
 
 - `.github/hooks/scripts/post_tool_markdown_governance_gate.py`
+- `.github/hooks/scripts/post_tool_agentic_asset_integrity_gate.py`
 - `.github/hooks/scripts/post_tool_python_doc_gate.py`
 
 ## Coverage
 
 - Markdown governance: frontmatter, naming, registry indexing, relative-link validity.
+- Agentic linkage integrity: prompt-agent wiring, campaign-folder alignment, agent default skill/prompt references.
 - Python documentation: docstring contracts and targeted runtime/UI tests for touched paths.
 
 ## Manual Validation
 
 ```bash
 python .github/hooks/scripts/post_tool_markdown_governance_gate.py < payload.json
+python .github/hooks/scripts/post_tool_agentic_asset_integrity_gate.py < payload.json
 python .github/hooks/scripts/post_tool_python_doc_gate.py < payload.json
 ```

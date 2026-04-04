@@ -12,6 +12,7 @@ Instruction files define file-type conventions that guide editing behavior.
 ## Current Scope
 
 - Python documentation convention in `.github/instructions/python-documentation-convention.instructions.md`
+- Agentic toolkit governance convention in `.github/instructions/agentic-toolkit-governance.instructions.md`
 
 ## Governance
 

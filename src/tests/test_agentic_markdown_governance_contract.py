@@ -9,7 +9,7 @@ Key collaborators:
     - `docs/reference/40_llm-workflow/INDEX.md`
 Invariants and safety constraints:
     - Active agentic assets must remain indexed and discoverable.
-    - Agent, prompt, and instruction filenames stay lowercase kebab-case.
+    - Agent, prompt, instruction, and skill filenames stay lowercase kebab-case.
     - Markdown governance metadata remains explicit and machine-readable.
 """
 
@@ -34,6 +34,7 @@ ASSET_PATTERNS = {
     ".agent.md": re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$"),
     ".prompt.md": re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$"),
     ".instructions.md": re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$"),
+    ".skill.md": re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$"),
 }
 
 
@@ -102,13 +103,14 @@ class TestAgenticMarkdownGovernanceContract(unittest.TestCase):
             tags = frontmatter.get("tags", "")
             self.assertTrue(tags.startswith("[") and tags.endswith("]"), f"{rel}: tags must be list literal")
 
-    def test_agent_prompt_instruction_metadata_schema(self) -> None:
+    def test_agent_prompt_instruction_skill_metadata_schema(self) -> None:
         """Require schema-specific frontmatter fields for asset file types."""
 
         required = {
             ".agent.md": ("name", "description", "tools", "user-invocable", "argument-hint", "version"),
             ".prompt.md": ("name", "description", "campaign", "phase"),
             ".instructions.md": ("name", "description", "applyTo", "version"),
+            ".skill.md": ("name", "description", "inputs", "outputs", "trigger-patterns", "version"),
         }
 
         for path in _iter_github_markdown_files():
@@ -138,6 +140,7 @@ class TestAgenticMarkdownGovernanceContract(unittest.TestCase):
         agents_index = (REPO_ROOT / ".github" / "agents" / "INDEX.md").read_text(encoding="utf-8")
         prompts_index = (REPO_ROOT / ".github" / "prompts" / "INDEX.md").read_text(encoding="utf-8")
         instructions_index = (REPO_ROOT / ".github" / "instructions" / "INDEX.md").read_text(encoding="utf-8")
+        skills_index = (REPO_ROOT / ".github" / "skills" / "INDEX.md").read_text(encoding="utf-8")
 
         for path in _iter_github_markdown_files():
             rel = _rel(path)
@@ -156,6 +159,8 @@ class TestAgenticMarkdownGovernanceContract(unittest.TestCase):
                 self.assertIn(rel, prompts_index, f"{rel}: missing from .github/prompts/INDEX.md")
             if rel.endswith(".instructions.md"):
                 self.assertIn(rel, instructions_index, f"{rel}: missing from .github/instructions/INDEX.md")
+            if rel.endswith(".skill.md"):
+                self.assertIn(rel, skills_index, f"{rel}: missing from .github/skills/INDEX.md")
 
     def test_github_markdown_links_resolve(self) -> None:
         """Require internal markdown links in .github docs to resolve to existing paths."""

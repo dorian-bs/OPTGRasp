@@ -55,6 +55,22 @@ UI_PATH_PREFIXES = (
     "run/testing_ui/",
 )
 
+SENSOR_PATH_PREFIXES = (
+    "src/robot_grasp/robotics/sensing/",
+    "src/robot_grasp/simulator/",
+    "src/robot_grasp/config/xml/",
+)
+
+OPTIMIZATION_PATH_PREFIXES = (
+    "src/robot_grasp/optimization/",
+    "run/optimization/",
+    "run/model_validation/",
+)
+
+AGENTIC_PATH_PREFIXES = (
+    ".github/hooks/",
+)
+
 CONTROL_TESTS = (
     "src/tests/test_mpc_controller.py",
     "src/tests/test_pid_controller.py",
@@ -66,6 +82,26 @@ UI_TESTS = (
     "src/tests/test_shared_state_controller_io.py",
     "src/tests/test_dashboard_helpers.py",
     "src/tests/test_dashboard_mixin_characterization.py",
+)
+
+SENSOR_TESTS = (
+    "src/tests/test_sensor_presets.py",
+    "src/tests/test_sensor_physics_models.py",
+    "src/tests/test_sensor_channel_bounds.py",
+    "src/tests/test_sensor_sign_inference.py",
+    "src/tests/test_pinch_task_xml_paths.py",
+)
+
+OPTIMIZATION_TESTS = (
+    "src/tests/test_optimization_runtime_speed_scale.py",
+    "src/tests/test_optimization_scale_normalization.py",
+    "src/tests/test_optimization_fitness_components.py",
+    "src/tests/test_optimization_scenario_sampling.py",
+    "src/tests/test_optimization_evolution_plot_data.py",
+)
+
+AGENTIC_TESTS = (
+    "src/tests/test_agentic_markdown_governance_contract.py",
 )
 
 REQUIRED_MODULE_DOC_SECTIONS = (
@@ -304,13 +340,39 @@ def _select_pytest_targets(changed_files: list[str]) -> list[str]:
         for rel_path in changed_files
         for prefix in UI_PATH_PREFIXES
     )
+    run_sensor = any(
+        rel_path.startswith(prefix)
+        for rel_path in changed_files
+        for prefix in SENSOR_PATH_PREFIXES
+    )
+    run_optimization = any(
+        rel_path.startswith(prefix)
+        for rel_path in changed_files
+        for prefix in OPTIMIZATION_PATH_PREFIXES
+    )
+    run_agentic = any(
+        rel_path.startswith(prefix)
+        for rel_path in changed_files
+        for prefix in AGENTIC_PATH_PREFIXES
+    )
     targets: list[str] = []
-    if run_control:
-        targets.extend(CONTROL_TESTS)
-    if run_ui:
-        for test_path in UI_TESTS:
+
+    def add_targets(test_paths: tuple[str, ...]) -> None:
+        for test_path in test_paths:
             if test_path not in targets:
                 targets.append(test_path)
+
+    if run_control:
+        add_targets(CONTROL_TESTS)
+    if run_ui:
+        add_targets(UI_TESTS)
+    if run_sensor:
+        add_targets(SENSOR_TESTS)
+    if run_optimization:
+        add_targets(OPTIMIZATION_TESTS)
+    if run_agentic:
+        add_targets(AGENTIC_TESTS)
+
     return targets
 
 
@@ -340,6 +402,8 @@ def main() -> int:
     changed_files = _extract_python_files_from_payload(payload, repo_root)
     if not _is_edit_event(payload) and not changed_files:
         return 0
+    if not changed_files:
+        changed_files = _changed_python_files(repo_root)
     if not changed_files:
         return 0
 

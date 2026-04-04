@@ -30,3 +30,13 @@ tags: [agentic, changelog, governance]
 - Why: Python docs had enforcement, but markdown governance had no automated contract checks.
 - Impact: Metadata, naming, link validity, and registry completeness are now automatically validated on markdown edits.
 - Follow-up: Expand the gate only if new asset classes are introduced.
+
+- Change: Added a specialized agent toolkit (control/runtime, sensor realism, UI/shared-state, optimization validation, and agentic governance) plus a reusable skill library.
+- Why: Historical change concentration across runtime, sensing, UI/shared-state, and optimization required narrower specialist workflows than the two-agent baseline.
+- Impact: Agent dispatch is now role-oriented with shared skills and campaign prompts aligned to high-churn OPT domains.
+- Follow-up: Continue refining specialist prompts as new module hotspots emerge in code-map and test-churn data.
+
+- Change: Added `post_tool_agentic_asset_integrity_gate.py` and integrated it into the post-tool hook chain.
+- Why: Metadata checks alone did not validate prompt-agent linkage, campaign-folder alignment, or agent default skill/prompt references.
+- Impact: Agentic asset wiring errors are now blocked automatically during edit flows.
+- Follow-up: Keep linkage rules aligned with `.github/GOVERNANCE-POLICY.md` when metadata schema evolves.

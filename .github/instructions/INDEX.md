@@ -10,6 +10,7 @@ tags: [instructions, registry, conventions]
 ## Active Instructions
 
 - `.github/instructions/python-documentation-convention.instructions.md`
+- `.github/instructions/agentic-toolkit-governance.instructions.md`
 
 ## Contract
 
