@@ -89,8 +89,14 @@ FORCE_INTENT_DEFAULTS = {
     "pre_contact_force_threshold": 0.05,
     "pre_contact_force_scale": 2.0,
     "pre_contact_velocity_scale": 1.0,
+    "zero_target_touch_threshold": 0.01,
+    "zero_target_release_open_ratio": 0.01,
     "release_target_threshold": -1e-6,
     "release_contact_threshold": 0.10,
+    "release_contact_hysteresis": 0.02,
+    "release_contact_confirm_steps": 3,
+    "release_noise_force_floor": 0.04,
+    "release_contact_filter_alpha": 0.35,
     "release_contact_velocity_scale": 0.35,
     "release_hold_nonnegative": True,
     "release_full_scale_force": 2.0,
@@ -98,6 +104,7 @@ FORCE_INTENT_DEFAULTS = {
     "release_extra_open": 0.50,
     "release_curve_gain": 2.5,
     "low_force_target_threshold": 0.10,
+    "low_force_precontact_output_ratio": 0.3,
     "low_force_velocity_scale": 0.25,
     "observer_windup_target_threshold": 0.10,
     "observer_windup_force_threshold": 0.10,
@@ -235,8 +242,14 @@ DEFAULT_MPC_RELEASE_FULL_SCALE_FORCE = float(CONSTRUCTOR_FALLBACK_LIMITS["mpc_re
 FORCE_INTENT_PRE_CONTACT_FORCE_THRESHOLD = float(FORCE_INTENT_DEFAULTS["pre_contact_force_threshold"])
 FORCE_INTENT_PRE_CONTACT_FORCE_SCALE = float(FORCE_INTENT_DEFAULTS["pre_contact_force_scale"])
 FORCE_INTENT_PRE_CONTACT_VELOCITY_SCALE = float(FORCE_INTENT_DEFAULTS["pre_contact_velocity_scale"])
+FORCE_INTENT_ZERO_TARGET_TOUCH_THRESHOLD = float(FORCE_INTENT_DEFAULTS["zero_target_touch_threshold"])
+FORCE_INTENT_ZERO_TARGET_RELEASE_OPEN_RATIO = float(FORCE_INTENT_DEFAULTS["zero_target_release_open_ratio"])
 FORCE_INTENT_RELEASE_TARGET_THRESHOLD = float(FORCE_INTENT_DEFAULTS["release_target_threshold"])
 FORCE_INTENT_RELEASE_CONTACT_THRESHOLD = float(FORCE_INTENT_DEFAULTS["release_contact_threshold"])
+FORCE_INTENT_RELEASE_CONTACT_HYSTERESIS = float(FORCE_INTENT_DEFAULTS["release_contact_hysteresis"])
+FORCE_INTENT_RELEASE_CONTACT_CONFIRM_STEPS = int(FORCE_INTENT_DEFAULTS["release_contact_confirm_steps"])
+FORCE_INTENT_RELEASE_NOISE_FORCE_FLOOR = float(FORCE_INTENT_DEFAULTS["release_noise_force_floor"])
+FORCE_INTENT_RELEASE_CONTACT_FILTER_ALPHA = float(FORCE_INTENT_DEFAULTS["release_contact_filter_alpha"])
 FORCE_INTENT_RELEASE_CONTACT_VELOCITY_SCALE = float(FORCE_INTENT_DEFAULTS["release_contact_velocity_scale"])
 FORCE_INTENT_RELEASE_HOLD_NONNEGATIVE = bool(FORCE_INTENT_DEFAULTS["release_hold_nonnegative"])
 FORCE_INTENT_RELEASE_FULL_SCALE_FORCE = float(FORCE_INTENT_DEFAULTS["release_full_scale_force"])
@@ -244,6 +257,7 @@ FORCE_INTENT_RELEASE_BASE_OPEN = float(FORCE_INTENT_DEFAULTS["release_base_open"
 FORCE_INTENT_RELEASE_EXTRA_OPEN = float(FORCE_INTENT_DEFAULTS["release_extra_open"])
 FORCE_INTENT_RELEASE_CURVE_GAIN = float(FORCE_INTENT_DEFAULTS["release_curve_gain"])
 FORCE_INTENT_LOW_FORCE_TARGET_THRESHOLD = float(FORCE_INTENT_DEFAULTS["low_force_target_threshold"])
+FORCE_INTENT_LOW_FORCE_PRECONTACT_OUTPUT_RATIO = float(FORCE_INTENT_DEFAULTS["low_force_precontact_output_ratio"])
 FORCE_INTENT_LOW_FORCE_VELOCITY_SCALE = float(FORCE_INTENT_DEFAULTS["low_force_velocity_scale"])
 FORCE_INTENT_OBSERVER_WINDUP_TARGET_THRESHOLD = float(FORCE_INTENT_DEFAULTS["observer_windup_target_threshold"])
 FORCE_INTENT_OBSERVER_WINDUP_FORCE_THRESHOLD = float(FORCE_INTENT_DEFAULTS["observer_windup_force_threshold"])

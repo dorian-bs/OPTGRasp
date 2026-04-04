@@ -38,6 +38,10 @@ class TestControlDefaultsModule(unittest.TestCase):
         self.assertSetEqual(set(pid.keys()), {"kp", "ki", "kd"})
         self.assertSetEqual(set(mpc.keys()), {"q", "r", "lf", "ld", "horizon"})
 
+    def test_default_target_force_is_negative_open_bias(self):
+        """Default target force should bias startup to open gripper state."""
+        self.assertAlmostEqual(float(control_defaults.DEFAULT_TARGET_FORCE), -0.5, places=6)
+
 
 class TestSensingDefaultsModule(unittest.TestCase):
     """Implement TestSensingDefaultsModule behavior."""
@@ -91,6 +95,14 @@ class TestUiDefaultsModule(unittest.TestCase):
         exported = ui_defaults.export_defaults()
         exported["runtime"]["mode"] = "mutated"
         self.assertEqual(ui_defaults.RUNTIME_DEFAULTS["mode"], ui_defaults.DEFAULT_MODE)
+
+    def test_ui_target_force_default_matches_control_default(self):
+        """UI target-force default should stay aligned with control defaults."""
+        self.assertAlmostEqual(
+            float(ui_defaults.DEFAULT_TARGET_FORCE),
+            float(control_defaults.DEFAULT_TARGET_FORCE),
+            places=6,
+        )
 
 
 if __name__ == "__main__":

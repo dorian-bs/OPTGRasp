@@ -17,6 +17,7 @@ from robot_grasp.robotics.control.inference.actuator_limits import infer_lift_ta
 from robot_grasp.ui.dashboard import UIManager
 from robot_grasp.ui.runtime.physics import PhysicsThread
 from robot_grasp.ui.runtime.shared import SharedState
+import robot_grasp.ui.runtime.shared.defaults as ui_defaults
 
 
 def run_interactive_ui() -> None:
@@ -48,7 +49,7 @@ def run_interactive_ui() -> None:
     state.lift_target_min, state.lift_target_max = infer_lift_target_bounds(state.xml_file)
     state.scenario_id = "manual_hold"
 
-    state.target_force = 0.0
+    state.target_force = float(ui_defaults.DEFAULT_TARGET_FORCE)
     state.position_target = 0.0
     state.lift_target = 0.0
 

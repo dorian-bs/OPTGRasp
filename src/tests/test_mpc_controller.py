@@ -59,6 +59,85 @@ class TestMPCBasic(unittest.TestCase):
             o2 = mpc2.update(current_force=0.3, dt=0.02, target_force=[1.0, 1.0, 1.0, 1.0])
         self.assertAlmostEqual(o1, o2, places=6)
 
+    def test_zero_target_holds_barely_open_release_command(self):
+        """Zero target should settle to a small open command, not contact-seeking closure."""
+        mpc = self._make_mpc(output_limit=0.8, max_velocity=2.5)
+        mpc.zero_target_touch_threshold = 0.01
+        mpc.zero_target_release_open_ratio = 0.02
+
+        out = 0.0
+        for _ in range(8):
+            out = mpc.update(current_force=0.0, dt=0.02, target_force=0.0)
+        self.assertLess(out, -0.005)
+        self.assertGreater(out, -0.06)
+
+    def test_zero_target_release_ignores_intermittent_sensor_noise(self):
+        """Intermittent open-state noise should not latch release contact without confirmation."""
+        mpc = self._make_mpc(output_limit=0.8, max_velocity=2.5)
+        mpc.zero_target_touch_threshold = 0.01
+        mpc.zero_target_release_open_ratio = 0.12
+        mpc.release_contact_threshold = 0.10
+        mpc.release_contact_hysteresis = 0.02
+        mpc.release_contact_confirm_steps = 3
+        mpc.release_noise_force_floor = 0.04
+        mpc.release_contact_filter_alpha = 0.5
+
+        noisy_measurements = [0.0, 0.15, 0.0, 0.14, 0.0, 0.13, 0.0, 0.12, 0.0]
+        for measured in noisy_measurements:
+            mpc.update(current_force=measured, dt=0.02, target_force=0.0)
+
+        self.assertFalse(mpc._release_in_contact)
+        self.assertLess(mpc.last_output, -0.005)
+
+    def test_low_positive_target_precontact_applies_minimum_close_floor(self):
+        """Low positive targets should close enough in precontact to establish touch sooner."""
+        mpc = self._make_mpc(output_limit=0.8, max_velocity=2.5)
+        mpc.zero_target_touch_threshold = 0.01
+        mpc.low_force_target_threshold = 0.1
+        mpc.low_force_precontact_output_ratio = 0.18
+
+        out = 0.0
+        for _ in range(8):
+            out = mpc.update(current_force=0.0, dt=0.02, target_force=0.1)
+
+        self.assertGreater(out, 0.13)
+
+    def test_tiny_positive_target_does_not_slam_precontact_floor(self):
+        """Tiny positive targets just above zero should ramp gently instead of hard-floor closing."""
+        mpc = self._make_mpc(output_limit=0.8, max_velocity=2.5)
+        mpc.zero_target_touch_threshold = 0.01
+        mpc.low_force_target_threshold = 0.1
+        mpc.low_force_precontact_output_ratio = 0.18
+
+        out = 0.0
+        for _ in range(8):
+            out = mpc.update(current_force=0.0, dt=0.02, target_force=0.015)
+
+        self.assertGreater(out, 0.0)
+        self.assertLess(out, 0.06)
+
+    def test_explicit_negative_release_target_opens_more_than_zero_target(self):
+        """Strong negative release targets should open more than 0N barely-open targets."""
+        mpc = self._make_mpc(output_limit=0.8)
+        mpc.release_target_threshold = -1e-6
+        mpc.zero_target_touch_threshold = 0.01
+        mpc.zero_target_release_open_ratio = 0.12
+        mpc._sync_intent_policy()
+
+        zero_ratio = mpc.intent_policy.release_open_ratio(0.0)
+        strong_release_ratio = mpc.intent_policy.release_open_ratio(-1.0)
+
+        self.assertGreater(strong_release_ratio, zero_ratio + 0.05)
+
+    def test_nonrelease_tracking_does_not_reverse_output(self):
+        """Non-release targets should not produce reverse opening commands."""
+        mpc = self._make_mpc(output_limit=0.8)
+        mpc.pre_contact_force_threshold = 0.0
+        mpc.last_output = -0.2
+
+        out = mpc.update(current_force=0.6, dt=0.02, target_force=0.2)
+        self.assertGreaterEqual(out, 0.0)
+
 
 class TestMPCPhaseSelection(unittest.TestCase):
     """Phase selection behavior delegated to force-intent policy."""

@@ -1447,7 +1447,11 @@ class UIControlsMixin:
 
     def _reset_all_controls(self, zero_target_force=False):
         with self.state.lock:
-            current_target_force = 0.0 if bool(zero_target_force) else float(getattr(self.state, "target_force", 1.0))
+            current_target_force = (
+                float(ui_defaults.DEFAULT_TARGET_FORCE)
+                if bool(zero_target_force)
+                else float(getattr(self.state, "target_force", ui_defaults.DEFAULT_TARGET_FORCE))
+            )
             self.state.target_force = current_target_force
             self.state.position_target = 0.0
             specs = list(getattr(self.state, "xml_control_specs", []))

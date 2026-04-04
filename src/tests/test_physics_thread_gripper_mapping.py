@@ -19,6 +19,7 @@ from unittest import mock
 import numpy as np
 
 from robot_grasp.robotics.control.force_intent import ForceIntentPolicy, ForceIntentPolicyConfig
+from robot_grasp.robotics.control.pid import PIDController
 from robot_grasp.robotics.control.inference.topology import MultiActuatorTopology
 from robot_grasp.robotics.sensing.utils import torque_scalar
 from robot_grasp.ui.runtime.physics import PhysicsThread
@@ -123,6 +124,50 @@ class TestPhysicsThreadGripperMapping(unittest.TestCase):
         )
         self.assertGreater(cmd_unmet, 0.0)
         self.assertFalse(worker._direct_open_loop_target_met)
+
+    def test_closed_loop_zero_target_holds_barely_open_command(self):
+        """Validate closed-loop zero target settles to a small open command."""
+        worker = self._build_thread(out_limit=1.0)
+        worker.ctrl = PIDController(kp=1.0, ki=0.0, kd=0.0, setpoint=0.0, output_limit=1.0, max_velocity=2.5)
+        worker.ctrl.zero_target_release_open_ratio = 0.02
+        worker.gripper_force_sign = 1.0
+
+        grip_cmd = 0.0
+        for _ in range(8):
+            grip_cmd = worker._compute_gripper_commands(
+                control_cfg={
+                    "target_force": 0.0,
+                    "control_type": "PID",
+                    "control_mode": "Force",
+                    "force_command_mode": "Closed-loop",
+                    "position_target": 0.0,
+                },
+                measured_force=0.0,
+            )
+
+        self.assertLess(grip_cmd, -0.005)
+        self.assertGreater(grip_cmd, -0.08)
+
+    def test_closed_loop_negative_half_newton_target_opens_gripper(self):
+        """A -0.5N target should command a clearly open gripper posture."""
+        worker = self._build_thread(out_limit=1.0)
+        worker.ctrl = PIDController(kp=1.0, ki=0.0, kd=0.0, setpoint=-0.5, output_limit=1.0, max_velocity=2.5)
+        worker.gripper_force_sign = 1.0
+
+        grip_cmd = 0.0
+        for _ in range(8):
+            grip_cmd = worker._compute_gripper_commands(
+                control_cfg={
+                    "target_force": -0.5,
+                    "control_type": "PID",
+                    "control_mode": "Force",
+                    "force_command_mode": "Closed-loop",
+                    "position_target": 0.0,
+                },
+                measured_force=0.0,
+            )
+
+        self.assertLess(grip_cmd, -0.18)
 
     def test_compute_force_observation_prefers_modeled_ideal_force_map(self):
         """Validate compute force observation prefers modeled ideal force map."""

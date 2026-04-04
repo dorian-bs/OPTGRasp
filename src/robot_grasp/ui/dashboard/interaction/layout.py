@@ -485,8 +485,34 @@ class UILayoutMixin:
                                     )
                                     dpg.add_group(tag=self.sensor_control_group_tag)
 
-                                with dpg.collapsing_header(label="Plots", default_open=False, tag="ui_env_plotted_curves_section"):
-                                    dpg.add_text("Display", color=(180, 180, 180, 255))
+                            with dpg.tab(label="Plot", tag="ui_sim_plot_tab"):
+                                with dpg.collapsing_header(label="View Settings", default_open=True, tag="ui_plot_view_settings_section"):
+                                    dpg.add_text(
+                                        "Tune timeline and axis scaling for runtime telemetry plots.",
+                                        color=(165, 165, 165, 255),
+                                        wrap=compact_slider_w,
+                                    )
+                                    dpg.add_slider_float(
+                                        label="Time Window (s)",
+                                        default_value=self.state.plot_time_window,
+                                        tag="ui_plot_time_window",
+                                        min_value=1.0,
+                                        max_value=30.0,
+                                        callback=self._set_var,
+                                        user_data="plot_time_window",
+                                        width=compact_slider_w,
+                                    )
+                                    dpg.add_slider_float(
+                                        label="Auto Y Padding",
+                                        default_value=float(getattr(self.state, "plot_auto_pad_ratio", ui_defaults.DEFAULT_PLOT_AUTO_PAD_RATIO)),
+                                        tag="ui_plot_auto_pad_ratio",
+                                        min_value=ui_defaults.PLOT_AUTO_PAD_RATIO_MIN,
+                                        max_value=ui_defaults.PLOT_AUTO_PAD_RATIO_MAX,
+                                        format="%.2f",
+                                        callback=self._set_var,
+                                        user_data="plot_auto_pad_ratio",
+                                        width=compact_slider_w,
+                                    )
                                     dpg.add_checkbox(
                                         label="Full History",
                                         default_value=bool(getattr(self.state, "plot_full_history", ui_defaults.DEFAULT_PLOT_FULL_HISTORY)),
@@ -501,6 +527,12 @@ class UILayoutMixin:
                                         user_data="plot_show_legends",
                                         tag="ui_plot_show_legends",
                                     )
+                                    with dpg.tree_node(label="Per-Axis Limits", default_open=False, tag="ui_plot_axis_limits_tree"):
+                                        for axis_key, axis_label in self._PLOT_AXIS_CONTROL_SPECS:
+                                            with dpg.tree_node(label=axis_label, default_open=False):
+                                                self._build_plot_axis_controls(axis_key)
+
+                                with dpg.collapsing_header(label="Overlay", default_open=False, tag="ui_plot_overlay_section"):
                                     dpg.add_checkbox(
                                         label="Show Previous Run",
                                         default_value=bool(getattr(self, "show_previous_run_overlay", False)),
@@ -520,7 +552,8 @@ class UILayoutMixin:
                                         show=bool(getattr(self, "pin_previous_run_mode", False)),
                                         tag=self.pin_previous_run_button_tag,
                                     )
-                                    dpg.add_separator()
+
+                                with dpg.collapsing_header(label="Curves and Layout", default_open=False, tag="ui_env_plotted_curves_section"):
                                     curve_sections = [
                                         ("Force Tracking", "ui_curve_section_force", "show_force_plot", "force"),
                                         ("Raw Sensors", "ui_curve_section_adc", "show_adc_plot", "adc"),
@@ -1459,18 +1492,6 @@ class UILayoutMixin:
                                                              callback=self._set_var, user_data="camera_lookat_y", width=compact_slider_w, tag="ui_camera_lookat_y")
                                         dpg.add_slider_float(label="LookAt Z", default_value=self.state.camera_lookat_z, min_value=-1.0, max_value=1.0,
                                                              callback=self._set_var, user_data="camera_lookat_z", width=compact_slider_w, tag="ui_camera_lookat_z")
-
-                                with dpg.tree_node(label="Plot View", default_open=False):
-                                    dpg.add_slider_float(label="Time Window (s)", default_value=self.state.plot_time_window, tag="ui_plot_time_window",
-                                                         min_value=1.0, max_value=30.0,
-                                                         callback=self._set_var, user_data="plot_time_window", width=compact_slider_w)
-                                    dpg.add_slider_float(label="Auto Y Padding", default_value=float(getattr(self.state, "plot_auto_pad_ratio", ui_defaults.DEFAULT_PLOT_AUTO_PAD_RATIO)), tag="ui_plot_auto_pad_ratio",
-                                                         min_value=ui_defaults.PLOT_AUTO_PAD_RATIO_MIN, max_value=ui_defaults.PLOT_AUTO_PAD_RATIO_MAX,
-                                                         format="%.2f",
-                                                         callback=self._set_var, user_data="plot_auto_pad_ratio", width=compact_slider_w)
-                                    for axis_key, axis_label in self._PLOT_AXIS_CONTROL_SPECS:
-                                        with dpg.tree_node(label=axis_label, default_open=False):
-                                            self._build_plot_axis_controls(axis_key)
 
                             with dpg.tree_node(label="Debug", default_open=False, tag="ui_debug_tree"):
                                 dpg.add_text(

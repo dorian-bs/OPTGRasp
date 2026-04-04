@@ -33,9 +33,15 @@ class ForceIntentPolicyConfig:
     pre_contact_force_threshold: float = control_defaults.FORCE_INTENT_PRE_CONTACT_FORCE_THRESHOLD
     pre_contact_force_scale: float = control_defaults.FORCE_INTENT_PRE_CONTACT_FORCE_SCALE
     pre_contact_velocity_scale: float = control_defaults.FORCE_INTENT_PRE_CONTACT_VELOCITY_SCALE
+    zero_target_touch_threshold: float = control_defaults.FORCE_INTENT_ZERO_TARGET_TOUCH_THRESHOLD
+    zero_target_release_open_ratio: float = control_defaults.FORCE_INTENT_ZERO_TARGET_RELEASE_OPEN_RATIO
 
     release_target_threshold: float = control_defaults.FORCE_INTENT_RELEASE_TARGET_THRESHOLD
     release_contact_threshold: float = control_defaults.FORCE_INTENT_RELEASE_CONTACT_THRESHOLD
+    release_contact_hysteresis: float = control_defaults.FORCE_INTENT_RELEASE_CONTACT_HYSTERESIS
+    release_contact_confirm_steps: int = control_defaults.FORCE_INTENT_RELEASE_CONTACT_CONFIRM_STEPS
+    release_noise_force_floor: float = control_defaults.FORCE_INTENT_RELEASE_NOISE_FORCE_FLOOR
+    release_contact_filter_alpha: float = control_defaults.FORCE_INTENT_RELEASE_CONTACT_FILTER_ALPHA
     release_contact_velocity_scale: float = control_defaults.FORCE_INTENT_RELEASE_CONTACT_VELOCITY_SCALE
     release_hold_nonnegative: bool = control_defaults.FORCE_INTENT_RELEASE_HOLD_NONNEGATIVE
     release_full_scale_force: float = control_defaults.FORCE_INTENT_RELEASE_FULL_SCALE_FORCE
@@ -44,6 +50,7 @@ class ForceIntentPolicyConfig:
     release_curve_gain: float = control_defaults.FORCE_INTENT_RELEASE_CURVE_GAIN
 
     low_force_target_threshold: float = control_defaults.FORCE_INTENT_LOW_FORCE_TARGET_THRESHOLD
+    low_force_precontact_output_ratio: float = control_defaults.FORCE_INTENT_LOW_FORCE_PRECONTACT_OUTPUT_RATIO
     low_force_velocity_scale: float = control_defaults.FORCE_INTENT_LOW_FORCE_VELOCITY_SCALE
     observer_windup_target_threshold: float = control_defaults.FORCE_INTENT_OBSERVER_WINDUP_TARGET_THRESHOLD
     observer_windup_force_threshold: float = control_defaults.FORCE_INTENT_OBSERVER_WINDUP_FORCE_THRESHOLD
@@ -71,10 +78,18 @@ class ForceIntentPolicy:
             return np.pad(target_force_seq, (0, horizon - target_force_seq.size), "edge")
         return target_force_seq[:horizon]
 
+    def is_release_target(self, target_f0: float):
+        """Return whether target force belongs to release/open phase."""
+
+        target = float(target_f0)
+        if target < float(self.config.release_target_threshold):
+            return True
+        return target <= float(self.config.zero_target_touch_threshold)
+
     def select_phase(self, current_force: float, target_f0: float):
         """Select force-control phase from current measured force and target."""
 
-        if float(target_f0) < float(self.config.release_target_threshold):
+        if self.is_release_target(target_f0):
             return ForceControlPhase.RELEASE
         if float(current_force) < float(self.config.pre_contact_force_threshold):
             return ForceControlPhase.PRECONTACT
@@ -83,28 +98,64 @@ class ForceIntentPolicy:
     def precontact_command(self, last_output: float, target_f0: float, dt: float, output_limit: float, max_velocity: float):
         """Compute bounded open-loop command increment for pre-contact motion."""
 
+        target = float(target_f0)
         force_scale = max(1e-6, float(self.config.pre_contact_force_scale))
-        desired_cmd = float(np.tanh(float(target_f0) / force_scale)) * float(output_limit)
+        desired_cmd = float(np.tanh(target / force_scale)) * float(output_limit)
+
+        near_zero_threshold = float(self.config.zero_target_touch_threshold)
+        low_force_threshold = float(max(near_zero_threshold, self.config.low_force_target_threshold))
+        if near_zero_threshold < target <= low_force_threshold:
+            span = max(1e-6, low_force_threshold - near_zero_threshold)
+            ramp = float(np.clip((target - near_zero_threshold) / span, 0.0, 1.0))
+            min_ratio = float(np.clip(self.config.low_force_precontact_output_ratio, 0.0, 1.0)) * ramp
+            desired_cmd = max(desired_cmd, float(output_limit) * min_ratio)
+
         max_du = (float(max_velocity) * float(self.config.pre_contact_velocity_scale)) * float(dt)
         command_du = float(np.clip(desired_cmd - float(last_output), -max_du, max_du))
         new_output = float(np.clip(float(last_output) + command_du, -float(output_limit), float(output_limit)))
         return command_du, new_output
 
+    def enforce_tracking_output_bounds(self, output: float, target_f0: float):
+        """Apply deterministic post-tracking safety bounds for non-release targets."""
+
+        bounded = float(output)
+        if float(target_f0) >= float(self.config.release_target_threshold):
+            bounded = max(0.0, bounded)
+        return float(bounded)
+
     def release_open_ratio(self, target_f0: float):
         """Map negative release target magnitude to normalized opening ratio."""
 
+        target = float(target_f0)
+        near_zero_release = float(self.config.release_target_threshold) <= target <= float(self.config.zero_target_touch_threshold)
+        if near_zero_release:
+            return float(np.clip(self.config.zero_target_release_open_ratio, 0.0, 1.0))
+
         scale = max(1e-6, float(self.config.release_full_scale_force))
-        norm = float(np.clip(abs(float(target_f0)) / scale, 0.0, 1.0))
+        norm = float(np.clip(abs(target) / scale, 0.0, 1.0))
         eased = float(1.0 - np.exp(-float(self.config.release_curve_gain) * norm))
         ratio = float(self.config.release_base_open) + (float(self.config.release_extra_open) * eased)
         return float(np.clip(ratio, 0.0, 1.0))
 
-    def release_command(self, last_output: float, current_force: float, target_f0: float, dt: float, output_limit: float, max_velocity: float):
+    def release_command(
+        self,
+        last_output: float,
+        current_force: float,
+        target_f0: float,
+        dt: float,
+        output_limit: float,
+        max_velocity: float,
+        *,
+        contact_override: bool | None = None,
+    ):
         """Compute release/open command with contact-aware velocity limiting."""
 
         desired_open = -float(output_limit) * self.release_open_ratio(target_f0)
 
-        in_contact = max(0.0, float(current_force)) > float(self.config.release_contact_threshold)
+        if contact_override is None:
+            in_contact = max(0.0, float(current_force)) > float(self.config.release_contact_threshold)
+        else:
+            in_contact = bool(contact_override)
         velocity_scale = float(np.clip(self.config.release_contact_velocity_scale, 0.0, 1.0)) if in_contact else 1.0
         max_du = float(max_velocity) * float(dt) * float(velocity_scale)
 
@@ -112,7 +163,8 @@ class ForceIntentPolicy:
         command_du = float(np.clip(desired_change, -max_du, max_du))
 
         updated_output = float(last_output) + command_du
-        if in_contact and bool(self.config.release_hold_nonnegative):
+        # Keep hold-nonnegative semantics only for explicit negative release targets.
+        if in_contact and bool(self.config.release_hold_nonnegative) and float(target_f0) < float(self.config.release_target_threshold):
             updated_output = max(0.0, updated_output)
 
         new_output = float(np.clip(updated_output, -float(output_limit), float(output_limit)))

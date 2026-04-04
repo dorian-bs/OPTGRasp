@@ -113,6 +113,75 @@ class TestPIDControllerPhaseHandling(unittest.TestCase):
             pid.update(0.0, dt=0.02)
         self.assertGreater(pid.last_output, 0.0)
 
+    def test_zero_target_holds_barely_open_release_command(self):
+        """Zero target should settle to a small open command, not contact-seeking closure."""
+        pid = PIDController(kp=1.0, ki=0.0, kd=0.0, setpoint=0.0, output_limit=0.8, max_velocity=2.5)
+        pid.pre_contact_force_threshold = 0.05
+        pid.zero_target_touch_threshold = 0.01
+        pid.zero_target_release_open_ratio = 0.02
+
+        out = 0.0
+        for _ in range(8):
+            out = pid.update(0.0, dt=0.02)
+        self.assertLess(out, -0.005)
+        self.assertGreater(out, -0.06)
+
+    def test_zero_target_release_ignores_intermittent_sensor_noise(self):
+        """Intermittent open-state noise should not latch release contact without confirmation."""
+        pid = PIDController(kp=1.0, ki=0.0, kd=0.0, setpoint=0.0, output_limit=0.8, max_velocity=2.5)
+        pid.zero_target_touch_threshold = 0.01
+        pid.zero_target_release_open_ratio = 0.12
+        pid.release_contact_threshold = 0.10
+        pid.release_contact_hysteresis = 0.02
+        pid.release_contact_confirm_steps = 3
+        pid.release_noise_force_floor = 0.04
+        pid.release_contact_filter_alpha = 0.5
+
+        noisy_measurements = [0.0, 0.15, 0.0, 0.14, 0.0, 0.13, 0.0, 0.12, 0.0]
+        for measured in noisy_measurements:
+            pid.update(measured, dt=0.02)
+
+        self.assertFalse(pid._release_in_contact)
+        self.assertLess(pid.last_output, -0.005)
+
+    def test_low_positive_target_precontact_applies_minimum_close_floor(self):
+        """Low positive targets should close enough in precontact to establish touch sooner."""
+        pid = PIDController(kp=1.0, ki=0.0, kd=0.0, setpoint=0.1, output_limit=0.8, max_velocity=2.5)
+        pid.pre_contact_force_threshold = 0.05
+        pid.zero_target_touch_threshold = 0.01
+        pid.low_force_target_threshold = 0.1
+        pid.low_force_precontact_output_ratio = 0.18
+
+        out = 0.0
+        for _ in range(8):
+            out = pid.update(0.0, dt=0.02)
+
+        self.assertGreater(out, 0.13)
+
+    def test_tiny_positive_target_does_not_slam_precontact_floor(self):
+        """Tiny positive targets just above zero should ramp gently instead of hard-floor closing."""
+        pid = PIDController(kp=1.0, ki=0.0, kd=0.0, setpoint=0.015, output_limit=0.8, max_velocity=2.5)
+        pid.pre_contact_force_threshold = 0.05
+        pid.zero_target_touch_threshold = 0.01
+        pid.low_force_target_threshold = 0.1
+        pid.low_force_precontact_output_ratio = 0.18
+
+        out = 0.0
+        for _ in range(8):
+            out = pid.update(0.0, dt=0.02)
+
+        self.assertGreater(out, 0.0)
+        self.assertLess(out, 0.06)
+
+    def test_nonrelease_tracking_does_not_command_reverse_opening(self):
+        """Non-release targets should keep tracking output nonnegative."""
+        pid = PIDController(kp=1.0, ki=0.0, kd=0.0, setpoint=0.2, output_limit=0.8, max_velocity=10.0)
+        pid.pre_contact_force_threshold = 0.0
+        pid.last_output = -0.2
+
+        out = pid.update(0.6, dt=0.02)
+        self.assertGreaterEqual(out, 0.0)
+
 class TestPIDControllerComponentDiagnostics(unittest.TestCase):
     """Verify P, I, D diagnostic attributes are populated."""
 
