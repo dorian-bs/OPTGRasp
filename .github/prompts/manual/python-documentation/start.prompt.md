@@ -7,7 +7,7 @@ tags: [prompt, python, documentation, overhaul]
 name: "Start Python Documentation Batch"
 description: "Start a repository-wide Python documentation refactor with global convention setup, dependency-aware file ordering, and checkpointed execution."
 argument-hint: "Scope and strictness, for example: all Python files, maximum rigor, continue until done."
-agent: "OPT"
+agent: "AOPT"
 campaign: "python-documentation"
 phase: "start"
 ---

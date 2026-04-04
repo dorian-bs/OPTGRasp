@@ -7,7 +7,7 @@ tags: [prompt, sensors, controller, overhaul, planning]
 name: "Plan Sensor And Controller Overhaul"
 description: "Paper-grade planning prompt for a deep sensor and controller overhaul with morphology-agnostic control and multimodal sensor realism."
 argument-hint: "Scope boundaries, fidelity targets, and implementation order constraints."
-agent: "OPT"
+agent: "AOPT"
 campaign: "sensor-controller-overhaul"
 phase: "plan"
 ---

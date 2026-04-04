@@ -19,4 +19,4 @@ tags: [prompts, python, documentation]
 
 ## Notes
 
-Both prompts target `OPT` and share the same campaign: `python-documentation`.
+Both prompts target `AOPT` and share the same campaign: `python-documentation`.

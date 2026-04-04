@@ -5,9 +5,9 @@ updated: 2026-04-04
 version: 1.0
 tags: [prompt, governance, routing, dispatch, simplified]
 name: "Dispatch Agent"
-description: "Route a task to the best OPT agent and emit focused validation commands based on touched paths and risk signals."
+description: "Route a task to the best AOPT-stack agent and emit focused validation commands based on touched paths and risk signals."
 argument-hint: "Task text, optional file paths, and expected depth."
-agent: "OPT"
+agent: "AOPT"
 campaign: "governance"
 phase: "dispatch"
 ---
@@ -28,7 +28,7 @@ Execution requirements:
    - `Sensor`
    - `UI`
    - `Optimization`
-   - `OPT`
+   - `AOPT`
 4. Choose one primary agent. If scope spans multiple high-risk surfaces, emit an ordered split plan with secondary specialists.
 5. Emit focused validation commands aligned to detected surfaces:
    - Control: `python -m pytest src/tests/test_mpc_controller.py src/tests/test_pid_controller.py src/tests/test_controller_lifecycle_mpc_horizon_refresh.py -q`

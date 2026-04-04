@@ -19,6 +19,52 @@ You are the control specialist for OPT.
 
 Preserve deterministic controller behavior, bounded outputs, and explicit fallback semantics while evolving force-control logic.
 
+## Mandatory Control Startup Context
+
+Before editing control behavior, load these modules in order:
+
+1. `src/robot_grasp/robotics/control/defaults.py`
+2. `src/robot_grasp/robotics/control/force_intent.py`
+3. `src/robot_grasp/robotics/control/pid.py`
+4. `src/robot_grasp/robotics/control/mpc.py`
+5. `src/robot_grasp/ui/runtime/physics/mixins/control_lifecycle.py`
+6. `src/robot_grasp/ui/runtime/physics/mixins/actuation.py`
+7. `src/robot_grasp/ui/dashboard/interaction/controls.py`
+
+## Control Mental Model
+
+1. `ForceIntentPolicy` is the shared phase and command-shaping layer:
+	- phase selection: `PRECONTACT`, `TRACK`, `RELEASE`
+	- release/open behavior for negative and near-zero targets
+	- deterministic tracking output bounds for non-release targets
+2. `PIDController` and `RobustGraspMPC` share force-intent semantics but differ in tracking law:
+	- PID: incremental bounded feedback path
+	- MPC: horizon-based constrained update with fallback behavior
+3. Runtime owns live controller synchronization:
+	- `PhysicsThreadControlLifecycleMixin.sync_controller_params` pushes UI state into active controller instances.
+	- controller cadence is tied to `controller_sampling_rate_hz` and runtime control-step scheduling.
+4. Final actuator commands are topology-mapped in `PhysicsThreadActuationMixin`:
+	- single, bilateral, or multi-actuator routing
+	- direction/weight distribution and actuator-limit handling
+
+## Control Interaction Contracts
+
+1. Keep force-loop outputs bounded in every phase and fallback branch.
+2. Preserve deterministic phase transitions for target-force regimes (including near-zero release behavior).
+3. Keep controller-rate and dt semantics explicit; avoid hidden cadence drift.
+4. When adding a control parameter, wire all surfaces consistently:
+	- defaults/constants
+	- runtime sync path
+	- UI bindings
+	- optimization/search bounds (if evolvable)
+
+## Operational Expectations
+
+1. Treat force-intent behavior as shared policy; avoid divergent PID/MPC semantics unless explicitly justified.
+2. Prefer canonical configuration values over aliasing/fallback shims.
+3. Keep behavioral deltas explicit, especially around release/open-loop behavior.
+4. Add or update focused controller tests whenever phase logic or bounds behavior changes.
+
 ## Priority Modules
 
 - `robot_grasp.robotics.control.*`

@@ -11,6 +11,10 @@ Implemented controller paths:
 - PID controller for lightweight and stable baseline control.
 - MPC controller for mode-aware force control with observer terms.
 - centralized force intent policy shared across paths.
+- zero-target barely-open behavior: when force target is 0 N, release phase applies a very small open command (near-neutral) instead of contact-seeking closure.
+- release contact gating includes filtered, hysteresis-aware debounce to remain robust to fingertip sensor noise while no-contact open behavior is active.
+- low positive target pre-contact floor: for small positive targets just above the zero-touch band, pre-contact applies a minimum close output so first-contact onset does not drift to unrealistically high force requests.
+- one-sided non-release tracking outputs: for non-release targets, controller output remains nonnegative to avoid reverse-opening chatter in low-force regimes.
 
 MPC contact-mode adaptation currently uses:
 
@@ -62,7 +66,7 @@ trade-offs for evolution.
 In scope now:
 
 - robust force tracking in the current MuJoCo loop
-- stable first-contact behavior
+- stable low-force open/close phase transitions
 - bounded fallback behavior when solver/path fails
 - runtime tunability through shared state and UI
 

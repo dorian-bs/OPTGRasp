@@ -7,7 +7,7 @@ tags: [prompt, governance, agents, hooks, audit]
 name: "Audit Agentic Governance"
 description: "Audit the `.github` agentic stack for metadata drift, registry inconsistencies, weak contracts, and missing specialist coverage."
 argument-hint: "Audit scope and strictness level."
-agent: "OPT"
+agent: "AOPT"
 campaign: "governance"
 phase: "audit"
 ---

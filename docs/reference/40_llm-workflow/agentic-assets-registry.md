@@ -15,6 +15,7 @@ This note mirrors the authoritative `.github` agentic surfaces inside the refere
 
 ## Agent Specs
 
+- Default orchestrator agent name: `AOPT` (file path remains `.github/agents/opt.agent.md`).
 - `.github/agents/opt.agent.md`
 - `.github/agents/control.agent.md`
 - `.github/agents/runtime.agent.md`

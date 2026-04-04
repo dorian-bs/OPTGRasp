@@ -7,7 +7,7 @@ tags: [prompt, reviews, periodic, planning]
 name: "Plan Periodic Review Cycle"
 description: "Build a recurring OPT review schedule, scope matrix, and evidence checklist aligned with realism, determinism, and runtime safety goals."
 argument-hint: "Cadence target, team bandwidth, mandatory review domains, and desired report depth."
-agent: "OPT"
+agent: "AOPT"
 campaign: "periodic-reviews"
 phase: "plan-cycle"
 ---

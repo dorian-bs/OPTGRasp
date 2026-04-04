@@ -7,7 +7,7 @@ tags: [prompt, python, documentation, overhaul]
 name: "Resume Python Documentation Batch"
 description: "Resume a long-running Python documentation overhaul from a compact checkpoint with ordered file queue and validation continuity."
 argument-hint: "Paste latest checkpoint summary and any scope updates."
-agent: "OPT"
+agent: "AOPT"
 campaign: "python-documentation"
 phase: "resume"
 ---

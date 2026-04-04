@@ -80,3 +80,13 @@ tags: [agentic, changelog, governance]
 - Why: Enable deliberate behavior shifts that align with project direction without forcing implicit compatibility behavior.
 - Impact: Agents can now implement justified regressions with explicit rationale, bounded risk, and focused validation requirements.
 - Follow-up: Ensure reviews consistently require an intentional behavior-change record whenever prior behavior is altered.
+
+- Change: Renamed the default orchestrator agent from `OPT` to `AOPT` and synchronized prompt frontmatter/dispatch registries to the new agent name.
+- Why: Distinguish the orchestrator agent identity from the project name and keep agent routing unambiguous.
+- Impact: Manual/governance prompt routing and registry dispatch now target `AOPT` while preserving the same file surface (`.github/agents/opt.agent.md`).
+- Follow-up: Keep future prompts and registry updates wired to `AOPT` as the mixed-scope default.
+
+- Change: Expanded specialist agent specs (`Control`, `Runtime`, `Sensor`, `Optimization`) with explicit startup-context loading order and subsystem mental-model/interaction contracts.
+- Why: Match the improved UI-agent ergonomics so specialists start with concrete architecture context instead of generic guardrails only.
+- Impact: Specialist dispatch now carries clearer module-entry surfaces and cross-module interaction expectations for safer edits.
+- Follow-up: Evolve these mental-model sections when hotspot modules or control/runtime/sensor/optimization contracts shift.

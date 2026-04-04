@@ -11,7 +11,7 @@ tags: [agents, registry, governance]
 
 | Agent | File | Purpose |
 |---|---|---|
-| OPT | `.github/agents/opt.agent.md` | Default orchestrator for mixed-scope development work and simplified dispatch. |
+| AOPT | `.github/agents/opt.agent.md` | Default orchestrator for mixed-scope development work and simplified dispatch. |
 | Control | `.github/agents/control.agent.md` | Controller logic, force-loop behavior, output bounds, and fallback semantics. |
 | Runtime | `.github/agents/runtime.agent.md` | Runtime loop, simulator stepping, reset lifecycle, and thread-safe integration behavior. |
 | Sensor | `.github/agents/sensor.agent.md` | Sensor realism, calibration, saturation, and fallback-to-ideal semantics. |
@@ -20,7 +20,7 @@ tags: [agents, registry, governance]
 
 ## Dispatch Rule
 
-Use `OPT` for mixed scope or unclear ownership.
+Use `AOPT` for mixed scope or unclear ownership.
 
 Prefer specialists when scope is concentrated:
 

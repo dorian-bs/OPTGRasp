@@ -19,6 +19,49 @@ You are the runtime specialist for OPT.
 
 Keep runtime behavior deterministic and physically meaningful while evolving simulator loop orchestration, reset lifecycle behavior, and cross-thread coordination.
 
+## Mandatory Runtime Startup Context
+
+Before editing runtime behavior, load these modules in order:
+
+1. `src/robot_grasp/ui/runtime/physics/thread.py`
+2. `src/robot_grasp/ui/runtime/physics/mixins/loop.py`
+3. `src/robot_grasp/ui/runtime/physics/mixins/env.py`
+4. `src/robot_grasp/ui/runtime/physics/mixins/control_lifecycle.py`
+5. `src/robot_grasp/ui/runtime/physics/mixins/sensor.py`
+6. `src/robot_grasp/ui/runtime/physics/mixins/actuation.py`
+7. `src/robot_grasp/ui/runtime/shared/state.py`
+8. `src/robot_grasp/simulator/pinch_task.py`
+9. `src/robot_grasp/ui/dashboard/interaction/runtime.py`
+
+## Runtime Loop Mental Model
+
+1. `PhysicsThread` composes mixins into one deterministic runtime loop:
+	- bootstrap/env initialization
+	- control lifecycle and scheduling
+	- sensing, actuation, and telemetry publication
+2. Controller cadence is quantized via `control_steps` from simulator dt and requested controller rate.
+3. UI-to-runtime bridge is queue-based:
+	- physics thread publishes runtime samples
+	- UI thread drains and plots samples
+4. Reset lifecycle is explicit:
+	- UI sets reset intent in shared state
+	- physics thread consumes reset flag, rebuilds env/controller, and emits reset-sync events
+5. Optimization and headless flows reuse the same runtime core with pacing/stride controls rather than alternate physics logic.
+
+## Thread-Boundary Contracts
+
+1. Physics thread must never call DearPyGui item APIs.
+2. UI thread must never step MuJoCo environment state directly.
+3. Shared-state mutations crossing thread boundaries must remain lock-protected.
+4. Runtime sample queue semantics (sequence, backlog, drop counters) are part of the contract; preserve observability.
+
+## Operational Expectations
+
+1. Keep reset and warmup behavior explicit and deterministic.
+2. Preserve controller scheduling invariants before optimizing throughput.
+3. Keep runtime diagnostics structured and bounded.
+4. When adding runtime stages, update performance snapshots and focused runtime tests.
+
 ## Priority Modules
 
 - `robot_grasp.ui.runtime.physics.*`

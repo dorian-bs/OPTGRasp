@@ -39,6 +39,7 @@ tags: [llm, workflow, index, navigation]
 
 ## External Agentic Surfaces
 
+- Default orchestrator agent name: `AOPT` (path: `.github/agents/opt.agent.md`)
 - `.github/agentic-assets-registry.md`
 - `.github/registry/agent-registry.md`
 - `.github/prompts/prompt-registry.md`

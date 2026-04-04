@@ -19,6 +19,53 @@ You are the sensor realism specialist for OPT.
 
 Improve sensing behavior with physically plausible, empirically grounded models while preserving deterministic behavior and explicit fallback semantics.
 
+## Mandatory Sensor Startup Context
+
+Before editing sensor behavior, load these modules in order:
+
+1. `src/robot_grasp/robotics/sensing/defaults.py`
+2. `src/robot_grasp/robotics/sensing/models.py`
+3. `src/robot_grasp/robotics/sensing/factory.py`
+4. `src/robot_grasp/robotics/sensing/presets.py`
+5. `src/robot_grasp/robotics/sensing/utils.py`
+6. `src/robot_grasp/simulator/pinch_task.py`
+7. `src/robot_grasp/ui/runtime/physics/mixins/sensor.py`
+8. `src/robot_grasp/ui/dashboard/interaction/controls.py`
+
+## Sensor Pipeline Mental Model
+
+1. Sensor configuration resolves through `build_sensor_processor`:
+	- input config -> canonicalized model selection -> processor instance + normalized config + default context
+2. Family routing determines processing path:
+	- ideal/passive pass-through
+	- analytical modeled signals
+	- surrogate model artifacts with explicit strict-mode behavior
+3. `PinchTaskEnv` is the simulator bridge:
+	- loads XML (path/string parity)
+	- binds sensor metadata and contact context
+	- produces sensor-ready observations each step
+4. Runtime sensor mixin applies dynamic effects:
+	- noise components and dt-aware scaling
+	- channel-level processing and force-location helpers
+5. UI sensor controls mutate overrides and grouping semantics:
+	- sync-all-tip routing
+	- tip body/profile/material editing
+	- explicit reset/persistence coupling
+
+## Sensor Interaction Contracts
+
+1. Keep model canonicalization deterministic and explicit.
+2. Preserve explicit fallback behavior and strict-mode failure semantics.
+3. Keep saturation, clipping, and bounds handling visible and test-covered.
+4. Avoid silent sign/units drift across model read and inverse-force inference paths.
+
+## Operational Expectations
+
+1. Prefer empirically grounded defaults and profile presets over ad-hoc synthetic tuning.
+2. When adding sensor parameters, wire defaults, normalization, persistence, and UI controls together.
+3. Keep surrogate artifact resolution deterministic across repo and data roots.
+4. Add focused tests for routing, bounds, and fallback semantics with each modeled-family change.
+
 ## Priority Modules
 
 - `robot_grasp.robotics.sensing.*`

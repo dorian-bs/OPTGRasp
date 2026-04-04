@@ -7,7 +7,7 @@ tags: [prompt, governance, agents, hooks, implementation]
 name: "Implement Agentic Governance Update"
 description: "Implement approved `.github` governance updates with full registry synchronization and contract validation."
 argument-hint: "Approved governance plan and compatibility constraints."
-agent: "OPT"
+agent: "AOPT"
 campaign: "governance"
 phase: "implement"
 ---

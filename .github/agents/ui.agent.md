@@ -19,6 +19,77 @@ You are the UI/shared-state concurrency specialist for OPT.
 
 Preserve lock-safe state transitions and deterministic UI-to-runtime interactions while evolving dashboard and shared-state behavior.
 
+## Mandatory UI Startup Context
+
+Before editing UI/shared-state behavior, load these modules in order:
+
+1. `src/robot_grasp/ui/dashboard/manager.py`
+2. `src/robot_grasp/ui/dashboard/interaction/layout.py`
+3. `src/robot_grasp/ui/dashboard/interaction/controls.py`
+4. `src/robot_grasp/ui/dashboard/interaction/runtime.py`
+5. `src/robot_grasp/ui/dashboard/analysis/plotting.py`
+6. `src/robot_grasp/ui/dashboard/analysis/persistence.py`
+7. `src/robot_grasp/ui/dashboard/analysis/optimization.py`
+8. `src/robot_grasp/ui/runtime/shared/state.py`
+9. `src/robot_grasp/ui/runtime/physics/thread.py`
+
+## Dashboard Mental Model
+
+### Layout Surfaces
+
+1. `UILayoutMixin._build_dashboard_window` creates a two-column dashboard:
+	- Left column: live camera preview + control tabs + advanced/debug panels.
+	- Right column: plot slots (`ui_plot_slot_1`..`ui_plot_slot_4`) that host selected plot surfaces.
+2. Primary runtime action buttons:
+	- `ui_btn_pause` toggles `state.mode` between `run` and `pause`.
+	- `ui_btn_reset_env` triggers full reset path (`_trigger_reset`).
+3. Plot slot selectors (`ui_plot_slot_select_1`..`ui_plot_slot_select_4`) swap active graphs without changing data producers.
+
+### Settings Surfaces
+
+1. Simulation tab:
+	- Environment selection (`ui_xml_file`, `ui_scenario_combo`), scenario runtime tuning, object material preset.
+	- Setup recipe save/load/delete and gravity/noise controls.
+2. Controller tab:
+	- Mode and controller type (`Force/Position`, `PID/MPC`), sampling rate, input filter configuration.
+	- Manual commands (force target, finger target, lift target), XML-derived actuator controls, PID gains, MPC params, controller profile I/O.
+3. Optimization tab:
+	- Execute/run settings (algorithm, pop/gen, speed, fidelity, headless/noisy fitness).
+	- Parameter ranges and selectors for controller/material/scenario subsets.
+4. Advanced tab:
+	- Sensor sign mode, topology tuning, camera controls, and throttled debug panels.
+
+### Graph Surfaces
+
+1. Core runtime plots:
+	- `plot_force_tracking`, `plot_adc`, `plot_torque`, `plot_diag`.
+2. Optional staged plots:
+	- `plot_force_location`, `plot_optimization`, `plot_optimization_evolution`.
+3. Dynamic curve controls are synchronized from runtime channels:
+	- ADC channel visibility and torque channel visibility are generated dynamically.
+4. Previous-run overlays use paired `s_prev_*` series and are controlled by pin/overlay toggles.
+
+## UI Interaction Contracts
+
+1. Generic field callback path:
+	- Most controls use `_set_var` -> `_normalize_callback_value` -> lock-protected `state` write -> `_apply_var_side_effects`.
+2. Reset-sensitive changes:
+	- XML/scenario changes, gravity/material/noise topology, and sensor override updates can trigger `_request_full_env_reset` or `_trigger_reset`.
+3. Plot refresh path:
+	- Physics/runtime thread publishes samples to shared queue.
+	- UI thread drains queue, updates `state.plot_data` and curve series, and applies visibility/axis policies.
+4. Sensor configuration path:
+	- XML sensor availability -> normalized overrides -> sync-all-tip grouping -> per-sensor model/tip/material controls -> persistence + reset.
+5. Persistence path:
+	- Setup recipes and preference payloads must remain schema-safe and explicit; avoid hidden fallback mutations.
+
+## Operational Expectations
+
+1. Treat DPG item tags as API contracts; preserve names unless migration is explicit.
+2. When adding controls, document whether they are UI-only, state-only, or reset-triggering.
+3. Keep callback side effects deterministic and bounded.
+4. Keep dashboard writes lock-safe and worker-thread DPG calls forbidden.
+
 ## Priority Modules
 
 - `robot_grasp.ui.runtime.shared.*`

@@ -13,7 +13,7 @@ This is the canonical architecture for OPT's specialist LLM development stack.
 
 Active specialist agents in `.github/agents`:
 
-1. `OPT` (default orchestrator and fallback)
+1. `AOPT` (default orchestrator and fallback)
 2. `Control`
 3. `Runtime`
 4. `Sensor`
@@ -70,7 +70,7 @@ Primary contract test:
 Use this route for high signal-to-noise execution:
 
 1. Mixed scope or uncertain ownership:
-   - start with `OPT`
+   - start with `AOPT`
 2. Control-loop behavior and fallback semantics:
    - `Control`
 3. Runtime cadence, reset lifecycle, and simulator integration:

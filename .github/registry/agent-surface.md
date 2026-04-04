@@ -11,7 +11,7 @@ Agent specifications define task-specialized execution behavior for Copilot agen
 
 ## Dispatch Rule
 
-- Default to `OPT`.
+- Default to `AOPT`.
 - Switch to specialist agents for concentrated control, runtime, sensing, UI/shared-state, or optimization work.
 
 ## Specialist Coverage
