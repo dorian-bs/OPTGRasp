@@ -1711,6 +1711,15 @@ class UIControlsMixin:
                 "ui_opt_poisson_min": float(getattr(self, "optimization_poisson_min", ui_defaults.OPT_POISSON_MIN)),
                 "ui_opt_poisson_max": float(getattr(self, "optimization_poisson_max", ui_defaults.OPT_POISSON_MAX)),
                 "ui_opt_result_name": str(getattr(self, "optimization_result_name", "") or ""),
+                "ui_opt_parallel_workers": str(
+                    int(
+                        getattr(
+                            self,
+                            "optimization_parallel_workers",
+                            getattr(ui_defaults, "DEFAULT_OPTIMIZATION_PARALLEL_WORKERS", 1),
+                        )
+                    )
+                ),
                 "ui_opt_run_headless": bool(getattr(self, "optimization_run_headless", False)),
                 "ui_opt_evo_moving_avg": bool(getattr(self, "optimization_evolution_use_moving_average", False)),
                 "ui_opt_use_noisy_measurement": bool(getattr(self, "optimization_use_noisy_measurement", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_USE_NOISY_MEASUREMENT", True))),
@@ -1732,6 +1741,7 @@ class UIControlsMixin:
                 "ui_opt_fit_overshoot_weight": float(getattr(self, "optimization_fitness_overshoot_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_OVERSHOOT_WEIGHT", 0.60))),
                 "ui_opt_fit_stability_weight": float(getattr(self, "optimization_fitness_stability_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_STABILITY_WEIGHT", 0.20))),
                 "ui_opt_fit_command_effort_weight": float(getattr(self, "optimization_fitness_command_effort_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_COMMAND_EFFORT_WEIGHT", 0.05))),
+                "ui_opt_fit_controller_compute_weight": float(getattr(self, "optimization_fitness_controller_compute_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_CONTROLLER_COMPUTE_WEIGHT", 0.0))),
                 "ui_opt_fit_warmup_ratio": float(getattr(self, "optimization_fitness_warmup_ratio", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_WARMUP_RATIO", 0.30))),
                 "ui_opt_fit_warmup_cap": float(getattr(self, "optimization_fitness_warmup_cap_s", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_WARMUP_CAP_S", 0.35))),
                 "ui_opt_current_run_params_advanced": str(self._optimization_current_run_params_text()) if hasattr(self, "_optimization_current_run_params_text") else "run parameters will appear after Start",
@@ -1801,6 +1811,8 @@ class UIControlsMixin:
             self._sync_optimization_controller_gene_checkboxes()
         if hasattr(self, "_sync_optimization_section_visibility"):
             self._sync_optimization_section_visibility()
+        if hasattr(self, "_sync_optimization_parallel_workers_ui"):
+            self._sync_optimization_parallel_workers_ui()
         self._set_ui_value_if_exists("ui_pin_previous_run_mode", bool(getattr(self, "pin_previous_run_mode", False)))
         self._set_ui_visibility_if_exists(self.pin_previous_run_button_tag, bool(getattr(self, "pin_previous_run_mode", False)))
         if dpg.does_item_exist("ui_plot_prev_run_overlay"):

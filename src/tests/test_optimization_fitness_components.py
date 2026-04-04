@@ -28,6 +28,7 @@ class _DummyState:
             "ideal_force": 1.0,
             "raw_force_peak": 0.0,
             "grip_cmd": 0.0,
+            "runtime_perf": {"stage_avg_ms": {"controller_advance": 0.0}},
         }
 
 
@@ -41,6 +42,7 @@ class _FitnessDummy(UIOptimizationMixin):
         self.optimization_fitness_overshoot_weight = 0.0
         self.optimization_fitness_stability_weight = 0.0
         self.optimization_fitness_command_effort_weight = 0.0
+        self.optimization_fitness_controller_compute_weight = 0.0
         self.optimization_fitness_warmup_ratio = 0.0
         self.optimization_fitness_warmup_cap_s = 0.0
         self._debug_payload = dict(debug_payload)
@@ -57,6 +59,11 @@ class _FitnessDummy(UIOptimizationMixin):
                 "ideal_force": float(self._debug_payload.get("ideal_force", 1.0)),
                 "raw_force_peak": float(self._debug_payload.get("raw_force_peak", 0.0)),
                 "grip_cmd": float(self._debug_payload.get("grip_cmd", 0.0)),
+                "runtime_perf": {
+                    "stage_avg_ms": {
+                        "controller_advance": float(self._debug_payload.get("controller_compute_ms", 0.0))
+                    }
+                },
             }
 
     @staticmethod
@@ -132,6 +139,39 @@ class TestOptimizationFitnessComponents(unittest.TestCase):
 
         self.assertGreater(fit_nominal, fit_overshoot)
         self.assertLess(metrics_nominal.get("mean_overshoot", 1.0), metrics_overshoot.get("mean_overshoot", 0.0))
+
+    def test_controller_compute_weight_penalizes_expensive_settings(self):
+        """Validate controller compute-time penalty lowers fitness when weighted."""
+
+        low_compute = _FitnessDummy(
+            {
+                "target_force": 1.0,
+                "smart_force": 1.0,
+                "ideal_force": 1.0,
+                "controller_compute_ms": 0.20,
+            }
+        )
+        high_compute = _FitnessDummy(
+            {
+                "target_force": 1.0,
+                "smart_force": 1.0,
+                "ideal_force": 1.0,
+                "controller_compute_ms": 2.00,
+            }
+        )
+        low_compute.optimization_fitness_error_weight = 0.0
+        high_compute.optimization_fitness_error_weight = 0.0
+        low_compute.optimization_fitness_controller_compute_weight = 1.0
+        high_compute.optimization_fitness_controller_compute_weight = 1.0
+
+        fit_low, metrics_low = self._run_eval(low_compute)
+        fit_high, metrics_high = self._run_eval(high_compute)
+
+        self.assertGreater(fit_low, fit_high)
+        self.assertLess(
+            metrics_low.get("mean_controller_compute_ms", 1.0),
+            metrics_high.get("mean_controller_compute_ms", 0.0),
+        )
 
 
 if __name__ == "__main__":

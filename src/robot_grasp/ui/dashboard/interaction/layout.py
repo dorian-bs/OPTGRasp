@@ -825,6 +825,45 @@ class UILayoutMixin:
                                             width=compact_slider_w,
                                             tag="ui_opt_population",
                                         )
+                                        pop_size = int(
+                                            getattr(
+                                                self,
+                                                "optimization_pop_size",
+                                                ui_defaults.DEFAULT_OPTIMIZATION_POPULATION_SIZE,
+                                            )
+                                        )
+                                        parallel_worker_items = [
+                                            str(v)
+                                            for v in self._optimization_parallel_worker_factors(pop_size)
+                                        ]
+                                        default_parallel_workers = str(
+                                            self._normalize_optimization_parallel_workers(
+                                                getattr(
+                                                    self,
+                                                    "optimization_parallel_workers",
+                                                    getattr(
+                                                        ui_defaults,
+                                                        "DEFAULT_OPTIMIZATION_PARALLEL_WORKERS",
+                                                        1,
+                                                    ),
+                                                ),
+                                                pop_size,
+                                            )
+                                        )
+                                        dpg.add_combo(
+                                            parallel_worker_items,
+                                            label="Parallel Workers",
+                                            default_value=default_parallel_workers,
+                                            callback=self._set_optimization_param,
+                                            user_data="optimization_parallel_workers",
+                                            width=compact_combo_w,
+                                            tag="ui_opt_parallel_workers",
+                                        )
+                                        dpg.add_text(
+                                            "Hidden process workers per batch (must divide population).",
+                                            color=(160, 160, 160, 255),
+                                            wrap=compact_slider_w,
+                                        )
                                         dpg.add_input_int(
                                             label="Generations",
                                             default_value=int(getattr(self, "optimization_generations", 5)),
@@ -995,6 +1034,18 @@ class UILayoutMixin:
                                             )
                                             dpg.add_text("Penalizes large average grip command magnitude to prefer efficient control.", color=(150, 150, 150, 255), wrap=compact_slider_w)
                                             dpg.add_slider_float(
+                                                label="Controller Compute Weight",
+                                                default_value=float(getattr(self, "optimization_fitness_controller_compute_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_CONTROLLER_COMPUTE_WEIGHT", 0.0))),
+                                                min_value=float(getattr(ui_defaults, "OPTIMIZATION_FITNESS_CONTROLLER_COMPUTE_WEIGHT_MIN", 0.0)),
+                                                max_value=float(getattr(ui_defaults, "OPTIMIZATION_FITNESS_CONTROLLER_COMPUTE_WEIGHT_MAX", 10.0)),
+                                                callback=self._set_optimization_param,
+                                                user_data="optimization_fitness_controller_compute_weight",
+                                                width=compact_slider_w,
+                                                format="%.3f",
+                                                tag="ui_opt_fit_controller_compute_weight",
+                                            )
+                                            dpg.add_text("Penalizes higher controller compute time (mean controller advance stage in ms) to prefer lower-cost settings.", color=(150, 150, 150, 255), wrap=compact_slider_w)
+                                            dpg.add_slider_float(
                                                 label="Warmup Ratio",
                                                 default_value=float(getattr(self, "optimization_fitness_warmup_ratio", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_WARMUP_RATIO", 0.30))),
                                                 min_value=float(getattr(ui_defaults, "OPTIMIZATION_FITNESS_WARMUP_RATIO_MIN", 0.0)),
@@ -1017,7 +1068,7 @@ class UILayoutMixin:
                                             )
                                             dpg.add_text("Absolute upper bound on warmup time. Effective warmup is min(cap, warmup_ratio * eval_duration).", color=(150, 150, 150, 255), wrap=compact_slider_w)
                                             dpg.add_text(
-                                                "Current fitness: -(error_w*mean_abs_error + ideal_input_w*mean_abs(ideal-input) + overshoot_w*mean_overshoot + stability_w*std_abs_error + effort_w*mean_abs_cmd)",
+                                                "Current fitness: -(error_w*mean_abs_error + ideal_input_w*mean_abs(ideal-input) + overshoot_w*mean_overshoot + stability_w*std_abs_error + effort_w*mean_abs_cmd + compute_w*mean_controller_compute_ms)",
                                                 color=(170, 170, 170, 255),
                                                 wrap=compact_slider_w,
                                             )

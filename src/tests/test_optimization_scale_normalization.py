@@ -28,6 +28,8 @@ import robot_grasp.ui.runtime.shared.defaults as ui_defaults
 
 class _DummyOptimizationBounds(UIOptimizationMixin):
     def __init__(self):
+        self.optimization_pop_size = int(ui_defaults.DEFAULT_OPTIMIZATION_POPULATION_SIZE)
+        self.optimization_parallel_workers = int(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_PARALLEL_WORKERS", 1))
         self.optimization_mpc_q_min = float(ui_defaults.DEFAULT_OPTIMIZATION_MPC_Q_MIN)
         self.optimization_mpc_q_max = float(ui_defaults.DEFAULT_OPTIMIZATION_MPC_Q_MAX)
         self.save_calls = 0
@@ -67,6 +69,17 @@ class TestOptimizationScaleNormalization(unittest.TestCase):
 
         self.assertIn("optimization_ctrl_rate_min_hz", payload)
         self.assertIn("optimization_ctrl_rate_max_hz", payload)
+
+    def test_optimization_preferences_include_parallel_workers(self):
+        """Validate optimization preferences include hidden parallel worker count."""
+        ui = _DummyOptimizationPreferences()
+        payload = ui._optimization_preferences_payload()
+
+        self.assertIn("optimization_parallel_workers", payload)
+        self.assertGreaterEqual(
+            int(payload["optimization_parallel_workers"]),
+            int(getattr(ui_defaults, "OPTIMIZATION_PARALLEL_WORKERS_MIN", 1)),
+        )
 
     def test_candidate_vector_is_unit_normalized_for_mixed_scales(self):
         """Validate candidate vector is unit normalized for mixed scales."""
@@ -252,6 +265,47 @@ class TestOptimizationScaleNormalization(unittest.TestCase):
 
         self.assertEqual(ui.optimization_input_filter_methods_text, "abg")
         self.assertEqual(ui.optimization_mpc_q_min, 7.5)
+
+    def test_parallel_workers_are_snapped_to_population_factors(self):
+        """Validate parallel workers normalize to population factors."""
+        ui = _DummyOptimizationBounds()
+
+        ui._set_optimization_param(
+            sender=None,
+            app_data=12,
+            user_data="optimization_pop_size",
+        )
+        ui._set_optimization_param(
+            sender=None,
+            app_data=5,
+            user_data="optimization_parallel_workers",
+        )
+
+        self.assertEqual(int(ui.optimization_parallel_workers), 4)
+        self.assertEqual(int(ui.optimization_pop_size) % int(ui.optimization_parallel_workers), 0)
+
+    def test_parallel_workers_reclamp_after_population_change(self):
+        """Validate existing parallel workers are re-clamped when population changes."""
+        ui = _DummyOptimizationBounds()
+
+        ui._set_optimization_param(
+            sender=None,
+            app_data=16,
+            user_data="optimization_pop_size",
+        )
+        ui._set_optimization_param(
+            sender=None,
+            app_data=8,
+            user_data="optimization_parallel_workers",
+        )
+        ui._set_optimization_param(
+            sender=None,
+            app_data=10,
+            user_data="optimization_pop_size",
+        )
+
+        self.assertEqual(int(ui.optimization_parallel_workers), 5)
+        self.assertEqual(int(ui.optimization_pop_size) % int(ui.optimization_parallel_workers), 0)
 
 
 if __name__ == "__main__":

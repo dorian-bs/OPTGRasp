@@ -78,6 +78,7 @@ class _EvalDummyOptimization(UIOptimizationMixin):
         self.optimization_fitness_overshoot_weight = 0.0
         self.optimization_fitness_stability_weight = 0.0
         self.optimization_fitness_command_effort_weight = 0.0
+        self.optimization_fitness_controller_compute_weight = 0.0
         self.optimization_fitness_warmup_ratio = 0.0
         self.optimization_fitness_warmup_cap_s = 0.0
         self.applied_scenarios = []

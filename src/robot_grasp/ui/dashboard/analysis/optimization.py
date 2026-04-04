@@ -21,6 +21,7 @@ import subprocess
 import sys
 import os
 import signal
+from concurrent.futures import ProcessPoolExecutor
 from datetime import datetime
 from pathlib import Path
 
@@ -106,6 +107,7 @@ class UIOptimizationMixin:
             else:
                 values[gene] = str(raw_value)
         return values
+
     def _optimization_preferences_payload(self):
         return {
             "optimization_sensor_groups_text": str(getattr(self, "optimization_sensor_groups_text", "") or ""),
@@ -113,6 +115,7 @@ class UIOptimizationMixin:
             "optimization_sensor_families_text": str(getattr(self, "optimization_sensor_families_text", "") or ""),
             "optimization_scenarios_text": str(getattr(self, "optimization_scenarios_text", "") or ""),
             "optimization_pop_size": int(getattr(self, "optimization_pop_size", ui_defaults.DEFAULT_OPTIMIZATION_POPULATION_SIZE)),
+            "optimization_parallel_workers": int(getattr(self, "optimization_parallel_workers", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_PARALLEL_WORKERS", 1))),
             "optimization_generations": int(getattr(self, "optimization_generations", ui_defaults.DEFAULT_OPTIMIZATION_GENERATIONS)),
             "optimization_eval_duration_s": float(getattr(self, "optimization_eval_duration_s", ui_defaults.DEFAULT_OPTIMIZATION_EVAL_DURATION_S)),
             "optimization_mutation_std_ratio": float(getattr(self, "optimization_mutation_std_ratio", ui_defaults.DEFAULT_OPTIMIZATION_MUTATION_STD_RATIO)),
@@ -186,6 +189,7 @@ class UIOptimizationMixin:
             "optimization_fitness_overshoot_weight": float(getattr(self, "optimization_fitness_overshoot_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_OVERSHOOT_WEIGHT", 0.60))),
             "optimization_fitness_stability_weight": float(getattr(self, "optimization_fitness_stability_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_STABILITY_WEIGHT", 0.20))),
             "optimization_fitness_command_effort_weight": float(getattr(self, "optimization_fitness_command_effort_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_COMMAND_EFFORT_WEIGHT", 0.05))),
+            "optimization_fitness_controller_compute_weight": float(getattr(self, "optimization_fitness_controller_compute_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_CONTROLLER_COMPUTE_WEIGHT", 0.0))),
             "optimization_fitness_warmup_ratio": float(getattr(self, "optimization_fitness_warmup_ratio", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_WARMUP_RATIO", 0.30))),
             "optimization_fitness_warmup_cap_s": float(getattr(self, "optimization_fitness_warmup_cap_s", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_WARMUP_CAP_S", 0.35))),
         }
@@ -214,17 +218,22 @@ class UIOptimizationMixin:
             f"Controller: {params.get('controller_type', '')}",
             f"Algorithm: {str(params.get('optimization_algorithm', getattr(ui_defaults, 'DEFAULT_OPTIMIZATION_ALGORITHM', 'ga_elite')))}",
             f"Population / Generations: {int(params.get('optimization_pop_size', ui_defaults.DEFAULT_OPTIMIZATION_POPULATION_SIZE))} / {int(params.get('optimization_generations', ui_defaults.DEFAULT_OPTIMIZATION_GENERATIONS))}",
+            (
+                "Parallel Workers (hidden): "
+                f"{int(params.get('optimization_parallel_workers', getattr(ui_defaults, 'DEFAULT_OPTIMIZATION_PARALLEL_WORKERS', 1)))}"
+            ),
             "Eval Duration (sim s): auto (derived from selected scenario end-times)",
             f"Speed Scale: x{float(params.get('optimization_runtime_speed_scale', ui_defaults.DEFAULT_OPTIMIZATION_RUNTIME_SPEED_SCALE)):.2f}",
             f"Fidelity Profile: {str(params.get('optimization_fidelity_profile', getattr(ui_defaults, 'DEFAULT_OPTIMIZATION_FIDELITY_PROFILE', 'faithful')))}",
             f"Fitness Measurement: {'noisy' if bool(params.get('optimization_use_noisy_measurement', getattr(ui_defaults, 'DEFAULT_OPTIMIZATION_USE_NOISY_MEASUREMENT', True))) else 'ideal'}",
             (
-                "Fitness Weights (error, ideal-input, overshoot, stability, effort): "
+                "Fitness Weights (error, ideal-input, overshoot, stability, effort, controller-compute-ms): "
                 f"({float(params.get('optimization_fitness_error_weight', getattr(ui_defaults, 'DEFAULT_OPTIMIZATION_FITNESS_ERROR_WEIGHT', 1.0))):.3f}, "
                 f"{float(params.get('optimization_fitness_ideal_input_similarity_weight', getattr(ui_defaults, 'DEFAULT_OPTIMIZATION_FITNESS_IDEAL_INPUT_SIMILARITY_WEIGHT', 0.35))):.3f}, "
                 f"{float(params.get('optimization_fitness_overshoot_weight', getattr(ui_defaults, 'DEFAULT_OPTIMIZATION_FITNESS_OVERSHOOT_WEIGHT', 0.60))):.3f}, "
                 f"{float(params.get('optimization_fitness_stability_weight', getattr(ui_defaults, 'DEFAULT_OPTIMIZATION_FITNESS_STABILITY_WEIGHT', 0.20))):.3f}, "
-                f"{float(params.get('optimization_fitness_command_effort_weight', getattr(ui_defaults, 'DEFAULT_OPTIMIZATION_FITNESS_COMMAND_EFFORT_WEIGHT', 0.05))):.3f})"
+                f"{float(params.get('optimization_fitness_command_effort_weight', getattr(ui_defaults, 'DEFAULT_OPTIMIZATION_FITNESS_COMMAND_EFFORT_WEIGHT', 0.05))):.3f}, "
+                f"{float(params.get('optimization_fitness_controller_compute_weight', getattr(ui_defaults, 'DEFAULT_OPTIMIZATION_FITNESS_CONTROLLER_COMPUTE_WEIGHT', 0.0))):.3f})"
             ),
             f"Warmup (ratio, cap s): ({float(params.get('optimization_fitness_warmup_ratio', getattr(ui_defaults, 'DEFAULT_OPTIMIZATION_FITNESS_WARMUP_RATIO', 0.30))):.3f}, {float(params.get('optimization_fitness_warmup_cap_s', getattr(ui_defaults, 'DEFAULT_OPTIMIZATION_FITNESS_WARMUP_CAP_S', 0.35))):.3f})",
             f"Selected Tips: {selected_tips if str(selected_tips).strip() else 'auto (all tips)'}",
@@ -478,9 +487,61 @@ class UIOptimizationMixin:
         self._save_optimization_preferences()
         return True
 
+    @staticmethod
+    def _optimization_parallel_worker_factors(pop_size):
+        pop = max(1, int(pop_size))
+        return [factor for factor in range(1, pop + 1) if (pop % factor) == 0]
+
+    def _normalize_optimization_parallel_workers(self, raw_value, pop_size):
+        pop = max(1, int(pop_size))
+        fallback = int(
+            getattr(
+                self,
+                "optimization_parallel_workers",
+                getattr(ui_defaults, "DEFAULT_OPTIMIZATION_PARALLEL_WORKERS", 1),
+            )
+        )
+        parsed = clamp_int(
+            raw_value,
+            int(getattr(ui_defaults, "OPTIMIZATION_PARALLEL_WORKERS_MIN", 1)),
+            pop,
+            fallback,
+        )
+        factors = self._optimization_parallel_worker_factors(pop)
+        if parsed in factors:
+            return int(parsed)
+        lower = [factor for factor in factors if factor <= parsed]
+        return int(lower[-1] if lower else factors[0])
+
+    def _sync_optimization_parallel_workers_ui(self):
+        pop_size = int(
+            getattr(
+                self,
+                "optimization_pop_size",
+                ui_defaults.DEFAULT_OPTIMIZATION_POPULATION_SIZE,
+            )
+        )
+        factors = self._optimization_parallel_worker_factors(pop_size)
+        current = self._normalize_optimization_parallel_workers(
+            getattr(
+                self,
+                "optimization_parallel_workers",
+                getattr(ui_defaults, "DEFAULT_OPTIMIZATION_PARALLEL_WORKERS", 1),
+            ),
+            pop_size,
+        )
+        self.optimization_parallel_workers = int(current)
+        if dpg.does_item_exist("ui_opt_parallel_workers"):
+            dpg.configure_item(
+                "ui_opt_parallel_workers",
+                items=[str(v) for v in factors],
+            )
+            dpg.set_value("ui_opt_parallel_workers", str(current))
+
     def _set_optimization_int_param(self, field, app_data, sync_ui):
         int_fields = {
             "optimization_pop_size",
+            "optimization_parallel_workers",
             "optimization_generations",
             "optimization_elite_count",
             "optimization_mpc_horizon_min",
@@ -489,9 +550,19 @@ class UIOptimizationMixin:
         if field not in int_fields:
             return False
 
+        pop_size = int(
+            getattr(
+                self,
+                "optimization_pop_size",
+                ui_defaults.DEFAULT_OPTIMIZATION_POPULATION_SIZE,
+            )
+        )
         value = int(getattr(self, field, 0))
         if field == "optimization_pop_size":
             value = clamp_int(app_data, ui_defaults.OPTIMIZATION_POPULATION_SIZE_MIN, ui_defaults.OPTIMIZATION_POPULATION_SIZE_MAX, value)
+            pop_size = int(value)
+        elif field == "optimization_parallel_workers":
+            value = self._normalize_optimization_parallel_workers(app_data, pop_size)
         elif field == "optimization_generations":
             value = clamp_int(app_data, ui_defaults.OPTIMIZATION_GENERATIONS_MIN, ui_defaults.OPTIMIZATION_GENERATIONS_MAX, value)
         elif field == "optimization_mpc_horizon_min":
@@ -521,6 +592,19 @@ class UIOptimizationMixin:
 
         if field == "optimization_pop_size" and bool(getattr(self, "optimization_evolution_use_moving_average", False)) and sync_ui:
             self._sync_optimization_evolution_plot_series()
+        if field == "optimization_pop_size":
+            self.optimization_parallel_workers = self._normalize_optimization_parallel_workers(
+                getattr(
+                    self,
+                    "optimization_parallel_workers",
+                    getattr(ui_defaults, "DEFAULT_OPTIMIZATION_PARALLEL_WORKERS", 1),
+                ),
+                pop_size,
+            )
+            if sync_ui:
+                self._sync_optimization_parallel_workers_ui()
+        if field == "optimization_parallel_workers" and sync_ui and dpg.does_item_exist("ui_opt_parallel_workers"):
+            dpg.set_value("ui_opt_parallel_workers", str(int(value)))
         if field in {"optimization_mpc_horizon_min", "optimization_mpc_horizon_max"} and sync_ui and dpg.does_item_exist("ui_opt_mpc_horizon_range"):
             lo_i = int(getattr(self, "optimization_mpc_horizon_min", value))
             hi_i = int(getattr(self, "optimization_mpc_horizon_max", value))
@@ -578,6 +662,10 @@ class UIOptimizationMixin:
             "optimization_fitness_overshoot_weight": (getattr(ui_defaults, "OPTIMIZATION_FITNESS_OVERSHOOT_WEIGHT_MIN", 0.0), getattr(ui_defaults, "OPTIMIZATION_FITNESS_OVERSHOOT_WEIGHT_MAX", 10.0)),
             "optimization_fitness_stability_weight": (getattr(ui_defaults, "OPTIMIZATION_FITNESS_STABILITY_WEIGHT_MIN", 0.0), getattr(ui_defaults, "OPTIMIZATION_FITNESS_STABILITY_WEIGHT_MAX", 10.0)),
             "optimization_fitness_command_effort_weight": (getattr(ui_defaults, "OPTIMIZATION_FITNESS_COMMAND_EFFORT_WEIGHT_MIN", 0.0), getattr(ui_defaults, "OPTIMIZATION_FITNESS_COMMAND_EFFORT_WEIGHT_MAX", 5.0)),
+            "optimization_fitness_controller_compute_weight": (
+                getattr(ui_defaults, "OPTIMIZATION_FITNESS_CONTROLLER_COMPUTE_WEIGHT_MIN", 0.0),
+                getattr(ui_defaults, "OPTIMIZATION_FITNESS_CONTROLLER_COMPUTE_WEIGHT_MAX", 10.0),
+            ),
             "optimization_fitness_warmup_ratio": (getattr(ui_defaults, "OPTIMIZATION_FITNESS_WARMUP_RATIO_MIN", 0.0), getattr(ui_defaults, "OPTIMIZATION_FITNESS_WARMUP_RATIO_MAX", 1.0)),
             "optimization_fitness_warmup_cap_s": (getattr(ui_defaults, "OPTIMIZATION_FITNESS_WARMUP_CAP_S_MIN", 0.0), getattr(ui_defaults, "OPTIMIZATION_FITNESS_WARMUP_CAP_S_MAX", 5.0)),
         }
@@ -1358,6 +1446,45 @@ class UIOptimizationMixin:
         scale = float(max(1e-6, float(speed_scale)))
         return float(max(0.4, (duration_s / scale) * 20.0))
 
+    @staticmethod
+    def _controller_compute_stage_ms(debug_info):
+        """Extract controller compute duration estimate in milliseconds."""
+
+        if not isinstance(debug_info, dict):
+            return 0.0
+
+        runtime_perf = debug_info.get("runtime_perf", {})
+        if isinstance(runtime_perf, dict):
+            stage_avg_ms = runtime_perf.get("stage_avg_ms", {})
+            if isinstance(stage_avg_ms, dict):
+                try:
+                    controller_advance_ms = float(stage_avg_ms.get("controller_advance", 0.0) or 0.0)
+                except (TypeError, ValueError):
+                    controller_advance_ms = 0.0
+                if np.isfinite(controller_advance_ms) and controller_advance_ms >= 0.0:
+                    return float(controller_advance_ms)
+
+            stage_share_pct = runtime_perf.get("stage_share_pct", {})
+            if isinstance(stage_share_pct, dict):
+                try:
+                    controller_share_pct = float(stage_share_pct.get("controller_advance", 0.0) or 0.0)
+                except (TypeError, ValueError):
+                    controller_share_pct = 0.0
+                try:
+                    avg_loop_ms = float(
+                        runtime_perf.get(
+                            "avg_loop_ms",
+                            debug_info.get("runtime_perf_avg_loop_ms", 0.0),
+                        )
+                        or 0.0
+                    )
+                except (TypeError, ValueError):
+                    avg_loop_ms = 0.0
+                if np.isfinite(controller_share_pct) and np.isfinite(avg_loop_ms):
+                    return float(max(0.0, avg_loop_ms * max(0.0, controller_share_pct) / 100.0))
+
+        return 0.0
+
     def _evaluate_candidate(self, candidate, baseline_overrides, *, scenario_pool=None, rng=None):
         _ = rng
         eval_scenarios = self._evaluation_scenario_sequence(candidate, scenario_pool)
@@ -1394,6 +1521,7 @@ class UIOptimizationMixin:
         ideal_input_gaps = []
         overshoots = []
         command_efforts = []
+        controller_compute_ms_values = []
 
         total_sim_elapsed = 0.0
         rolled_segments = 0
@@ -1485,6 +1613,9 @@ class UIOptimizationMixin:
                         ideal_input_gaps.append(abs(ideal_force - controller_input))
                         overshoots.append(max(0.0, abs(measured) - abs(target)))
                         command_efforts.append(grip_cmd)
+                        controller_compute_ms_values.append(
+                            self._controller_compute_stage_ms(dbg)
+                        )
 
                 if isinstance(debug_event, threading.Event):
                     debug_event.wait(timeout=poll_sleep_s)
@@ -1507,6 +1638,7 @@ class UIOptimizationMixin:
                 "mean_overshoot": float("inf"),
                 "std_abs_error": float("inf"),
                 "mean_abs_command": float("inf"),
+                "mean_controller_compute_ms": float("inf"),
                 "eval_scenario_id": str(eval_scenarios[0]),
                 "eval_scenario_ids": list(eval_scenarios),
                 "scenario_rollovers": int(rolled_segments),
@@ -1517,6 +1649,7 @@ class UIOptimizationMixin:
         mean_overshoot = float(np.mean(overshoots)) if overshoots else 0.0
         std_abs_error = float(np.std(force_errors)) if len(force_errors) > 1 else 0.0
         mean_abs_command = float(np.mean(command_efforts)) if command_efforts else 0.0
+        mean_controller_compute_ms = float(np.mean(controller_compute_ms_values)) if controller_compute_ms_values else 0.0
         error_weight = float(np.clip(
             float(getattr(self, "optimization_fitness_error_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_ERROR_WEIGHT", 1.0))),
             getattr(ui_defaults, "OPTIMIZATION_FITNESS_ERROR_WEIGHT_MIN", 0.0),
@@ -1542,6 +1675,11 @@ class UIOptimizationMixin:
             getattr(ui_defaults, "OPTIMIZATION_FITNESS_COMMAND_EFFORT_WEIGHT_MIN", 0.0),
             getattr(ui_defaults, "OPTIMIZATION_FITNESS_COMMAND_EFFORT_WEIGHT_MAX", 5.0),
         ))
+        controller_compute_weight = float(np.clip(
+            float(getattr(self, "optimization_fitness_controller_compute_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_CONTROLLER_COMPUTE_WEIGHT", 0.0))),
+            getattr(ui_defaults, "OPTIMIZATION_FITNESS_CONTROLLER_COMPUTE_WEIGHT_MIN", 0.0),
+            getattr(ui_defaults, "OPTIMIZATION_FITNESS_CONTROLLER_COMPUTE_WEIGHT_MAX", 10.0),
+        ))
 
         # Maximize fitness by minimizing multi-objective penalties across tracking and control realism.
         fitness = float(-(
@@ -1550,6 +1688,7 @@ class UIOptimizationMixin:
             + (overshoot_weight * mean_overshoot)
             + (stability_weight * std_abs_error)
             + (command_effort_weight * mean_abs_command)
+            + (controller_compute_weight * mean_controller_compute_ms)
         ))
         return fitness, {
             "mean_abs_error": mean_error,
@@ -1557,11 +1696,13 @@ class UIOptimizationMixin:
             "mean_overshoot": mean_overshoot,
             "std_abs_error": std_abs_error,
             "mean_abs_command": mean_abs_command,
+            "mean_controller_compute_ms": mean_controller_compute_ms,
             "error_weight": error_weight,
             "ideal_input_weight": ideal_input_weight,
             "overshoot_weight": overshoot_weight,
             "stability_weight": stability_weight,
             "command_effort_weight": command_effort_weight,
+            "controller_compute_weight": controller_compute_weight,
             "warmup_duration_s": float(warmup_duration),
             "eval_scenario_id": str(eval_scenarios[0]),
             "eval_scenario_ids": list(eval_scenarios),
@@ -1963,12 +2104,20 @@ class UIOptimizationMixin:
         rng = random.Random()
         with self.state.lock:
             baseline = {
+                "xml_file": str(getattr(self.state, "xml_file", ui_defaults.DEFAULT_XML_FILE) or ui_defaults.DEFAULT_XML_FILE),
+                "active_profile": str(getattr(self.state, "active_profile", ui_defaults.DEFAULT_CONTROLLER_CONFIG_FILENAME) or ui_defaults.DEFAULT_CONTROLLER_CONFIG_FILENAME),
                 "sensor_model_overrides": {
                     str(k): dict(v)
                     for k, v in dict(getattr(self.state, "sensor_model_overrides", {}) or {}).items()
                     if isinstance(k, str) and isinstance(v, dict)
                 },
                 "scenario_id": str(getattr(self.state, "scenario_id", ui_defaults.DEFAULT_SCENARIO_ID)),
+                "scenario_runtime_tuning": {
+                    str(k): dict(v)
+                    for k, v in dict(getattr(self.state, "scenario_runtime_tuning", {}) or {}).items()
+                    if isinstance(k, str) and isinstance(v, dict)
+                },
+                "scenario_end_time_s": float(getattr(self.state, "scenario_end_time_s", getattr(ui_defaults, "DEFAULT_SCENARIO_END_TIME_S", 8.0))),
                 "grasped_object_material_preset": str(
                     ui_defaults.canonical_object_material_preset(
                         getattr(self.state, "grasped_object_material_preset", getattr(ui_defaults, "DEFAULT_OBJECT_MATERIAL_PRESET", "balanced"))
@@ -2252,6 +2401,17 @@ class UIOptimizationMixin:
             ui_defaults.OPTIMIZATION_ELITE_COUNT_MIN,
             pop_size,
         ))
+        parallel_workers = self._normalize_optimization_parallel_workers(
+            getattr(
+                self,
+                "optimization_parallel_workers",
+                getattr(ui_defaults, "DEFAULT_OPTIMIZATION_PARALLEL_WORKERS", 1),
+            ),
+            pop_size,
+        )
+        if int(getattr(self, "optimization_parallel_workers", parallel_workers)) != int(parallel_workers):
+            self.optimization_parallel_workers = int(parallel_workers)
+            self._save_optimization_preferences()
         optimization_algorithm = self._selected_optimization_algorithm(
             getattr(self, "optimization_algorithm", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_ALGORITHM", "ga_elite"))
         )
@@ -2263,8 +2423,23 @@ class UIOptimizationMixin:
 
         global_scored = []
         cma_state = {}
+        worker_pool = None
+        display_first_batch_random = True
+        previous_batch_best_candidate = None
         failed_exc = None
         try:
+            if int(parallel_workers) > 1:
+                worker_config = dict(self._optimization_preferences_payload())
+                worker_config["controller_type"] = str(baseline.get("controller_type", ui_defaults.DEFAULT_CONTROLLER_TYPE))
+                worker_config["target_force"] = float(baseline.get("target_force", ui_defaults.DEFAULT_TARGET_FORCE))
+                worker_config["active_profile"] = str(
+                    baseline.get("active_profile", ui_defaults.DEFAULT_CONTROLLER_CONFIG_FILENAME)
+                )
+                worker_pool = ProcessPoolExecutor(
+                    max_workers=int(parallel_workers),
+                    initializer=_parallel_batch_worker_init,
+                    initargs=(worker_config, dict(baseline)),
+                )
             for gen_idx in range(1, generations + 1):
                 with self.state.lock:
                     if bool(getattr(self.state, "optimization_stop_requested", False)):
@@ -2273,34 +2448,120 @@ class UIOptimizationMixin:
                     self.state.optimization_status = f"running generation {gen_idx}/{generations}"
 
                 scored = []
-                for candidate in population:
-                    with self.state.lock:
-                        if bool(getattr(self.state, "optimization_stop_requested", False)):
-                            break
-                    fitness, metrics = self._evaluate_candidate(
-                        candidate,
-                        baseline["sensor_model_overrides"],
-                        scenario_pool=scenarios,
-                        rng=rng,
-                    )
-                    row_candidate = dict(candidate)
-                    eval_scenario = str(dict(metrics or {}).get("eval_scenario_id", "") or "")
-                    if eval_scenario:
-                        row_candidate["scenario_id"] = eval_scenario
-                    row = {
-                        "candidate": row_candidate,
-                        "fitness": float(fitness),
-                        "metrics": dict(metrics or {}),
-                        "generation": gen_idx,
-                    }
-                    scored.append(row)
-                    global_scored.append(row)
-                    evaluated_individuals = self._record_optimization_individual_evolution(
-                        dict(candidate),
-                        evolution_spec,
-                        evolution_category_counts,
-                        evaluated_individuals,
-                    )
+                if worker_pool is not None:
+                    batch_size = int(max(1, int(parallel_workers)))
+                    total_batches = int(max(1, len(population) // batch_size))
+                    for batch_idx in range(total_batches):
+                        with self.state.lock:
+                            if bool(getattr(self.state, "optimization_stop_requested", False)):
+                                break
+
+                        start = int(batch_idx * batch_size)
+                        stop = int(start + batch_size)
+                        batch_candidates = [dict(c) for c in list(population[start:stop])]
+                        if not batch_candidates:
+                            continue
+
+                        preview_candidate = None
+                        if display_first_batch_random:
+                            preview_candidate = dict(rng.choice(batch_candidates))
+                            display_first_batch_random = False
+                        elif isinstance(previous_batch_best_candidate, dict) and previous_batch_best_candidate:
+                            preview_candidate = dict(previous_batch_best_candidate)
+                        else:
+                            preview_candidate = dict(rng.choice(batch_candidates))
+
+                        futures = [
+                            worker_pool.submit(
+                                _parallel_batch_worker_evaluate,
+                                {
+                                    "candidate": dict(candidate),
+                                    "scenario_pool": list(scenarios),
+                                },
+                            )
+                            for candidate in batch_candidates
+                        ]
+
+                        # Keep the visible runtime focused on one representative run while
+                        # hidden worker processes score the full batch in parallel.
+                        if preview_candidate:
+                            try:
+                                self._evaluate_candidate(
+                                    preview_candidate,
+                                    baseline["sensor_model_overrides"],
+                                    scenario_pool=scenarios,
+                                    rng=rng,
+                                )
+                            except Exception:
+                                pass
+
+                        batch_rows = []
+                        for candidate, future in zip(batch_candidates, futures):
+                            try:
+                                worker_row = dict(future.result() or {})
+                            except Exception as exc:
+                                worker_row = {
+                                    "candidate": dict(candidate),
+                                    "fitness": float("-inf"),
+                                    "metrics": {"worker_error": str(exc)},
+                                }
+
+                            row_candidate = dict(worker_row.get("candidate", {}) or dict(candidate))
+                            row = {
+                                "candidate": row_candidate,
+                                "fitness": float(worker_row.get("fitness", float("-inf"))),
+                                "metrics": dict(worker_row.get("metrics", {}) or {}),
+                                "generation": gen_idx,
+                            }
+                            batch_rows.append(row)
+                            scored.append(row)
+                            global_scored.append(row)
+                            evaluated_individuals = self._record_optimization_individual_evolution(
+                                dict(row_candidate),
+                                evolution_spec,
+                                evolution_category_counts,
+                                evaluated_individuals,
+                            )
+
+                        if batch_rows:
+                            batch_rows.sort(key=lambda r: float(r.get("fitness", float("-inf"))), reverse=True)
+                            previous_batch_best_candidate = dict(batch_rows[0].get("candidate", {}) or {})
+
+                        with self.state.lock:
+                            if not bool(getattr(self.state, "optimization_stop_requested", False)):
+                                self.state.optimization_status = (
+                                    f"running generation {gen_idx}/{generations}"
+                                    f" batch {batch_idx + 1}/{total_batches}"
+                                )
+                else:
+                    for candidate in population:
+                        with self.state.lock:
+                            if bool(getattr(self.state, "optimization_stop_requested", False)):
+                                break
+                        fitness, metrics = self._evaluate_candidate(
+                            candidate,
+                            baseline["sensor_model_overrides"],
+                            scenario_pool=scenarios,
+                            rng=rng,
+                        )
+                        row_candidate = dict(candidate)
+                        eval_scenario = str(dict(metrics or {}).get("eval_scenario_id", "") or "")
+                        if eval_scenario:
+                            row_candidate["scenario_id"] = eval_scenario
+                        row = {
+                            "candidate": row_candidate,
+                            "fitness": float(fitness),
+                            "metrics": dict(metrics or {}),
+                            "generation": gen_idx,
+                        }
+                        scored.append(row)
+                        global_scored.append(row)
+                        evaluated_individuals = self._record_optimization_individual_evolution(
+                            dict(candidate),
+                            evolution_spec,
+                            evolution_category_counts,
+                            evaluated_individuals,
+                        )
 
                 if not scored:
                     break
@@ -2383,6 +2644,8 @@ class UIOptimizationMixin:
                     "families": families,
                     "scenarios": scenarios,
                     "population_size": pop_size,
+                    "parallel_workers": int(parallel_workers),
+                    "evaluation_backend": "process_pool_hidden" if worker_pool is not None else "single_runtime",
                     "generations": generations,
                     "eval_duration_s": float(sum(self._scenario_eval_budget_s(s) for s in scenarios)),
                     "eval_duration_mode": "scenario_end_time",
@@ -2396,6 +2659,7 @@ class UIOptimizationMixin:
                         "overshoot_weight": float(getattr(self, "optimization_fitness_overshoot_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_OVERSHOOT_WEIGHT", 0.60))),
                         "stability_weight": float(getattr(self, "optimization_fitness_stability_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_STABILITY_WEIGHT", 0.20))),
                         "command_effort_weight": float(getattr(self, "optimization_fitness_command_effort_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_COMMAND_EFFORT_WEIGHT", 0.05))),
+                        "controller_compute_weight": float(getattr(self, "optimization_fitness_controller_compute_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_CONTROLLER_COMPUTE_WEIGHT", 0.0))),
                         "warmup_ratio": float(getattr(self, "optimization_fitness_warmup_ratio", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_WARMUP_RATIO", 0.30))),
                         "warmup_cap_s": float(getattr(self, "optimization_fitness_warmup_cap_s", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_WARMUP_CAP_S", 0.35))),
                     },
@@ -2502,9 +2766,26 @@ class UIOptimizationMixin:
             })
 
         finally:
+            if worker_pool is not None:
+                try:
+                    worker_pool.shutdown(wait=False, cancel_futures=True)
+                except Exception:
+                    pass
+
             with self.state.lock:
                 self.state.sensor_model_overrides = dict(baseline["sensor_model_overrides"])
                 self.state.scenario_id = str(baseline["scenario_id"])
+                self.state.scenario_runtime_tuning = {
+                    str(k): dict(v)
+                    for k, v in dict(baseline.get("scenario_runtime_tuning", {}) or {}).items()
+                    if isinstance(k, str) and isinstance(v, dict)
+                }
+                self.state.scenario_end_time_s = float(
+                    baseline.get(
+                        "scenario_end_time_s",
+                        getattr(ui_defaults, "DEFAULT_SCENARIO_END_TIME_S", 8.0),
+                    )
+                )
                 self.state.grasped_object_material_preset = str(
                     ui_defaults.canonical_object_material_preset(
                         baseline.get("grasped_object_material_preset", getattr(ui_defaults, "DEFAULT_OBJECT_MATERIAL_PRESET", "balanced"))
@@ -2569,6 +2850,31 @@ class UIOptimizationMixin:
             raise failed_exc
 
     def _start_optimization(self, sender=None, app_data=None, user_data=None):
+        pop_size = int(np.clip(
+            int(getattr(self, "optimization_pop_size", ui_defaults.DEFAULT_OPTIMIZATION_POPULATION_SIZE)),
+            ui_defaults.OPTIMIZATION_POPULATION_SIZE_MIN,
+            ui_defaults.OPTIMIZATION_POPULATION_SIZE_MAX,
+        ))
+        normalized_workers = self._normalize_optimization_parallel_workers(
+            getattr(
+                self,
+                "optimization_parallel_workers",
+                getattr(ui_defaults, "DEFAULT_OPTIMIZATION_PARALLEL_WORKERS", 1),
+            ),
+            pop_size,
+        )
+        if int(pop_size % max(1, int(normalized_workers))) != 0:
+            with self.state.lock:
+                self.state.optimization_status = (
+                    "invalid parallel workers: value must divide population size"
+                )
+            return
+        if int(getattr(self, "optimization_parallel_workers", normalized_workers)) != int(normalized_workers):
+            self.optimization_parallel_workers = int(normalized_workers)
+            self._save_optimization_preferences()
+        if dpg.does_item_exist("ui_opt_parallel_workers"):
+            self._sync_optimization_parallel_workers_ui()
+
         if bool(getattr(self, "optimization_run_headless", False)):
             self._capture_optimization_current_run_params(headless=True)
             self._launch_headless_optimization_all_robots(sender=sender, app_data=app_data, user_data=user_data)
@@ -2628,6 +2934,7 @@ class UIOptimizationMixin:
         self.optimization_sensor_families_text = "ideal, N1"
         self.optimization_scenarios_text = ""
         self.optimization_pop_size = int(ui_defaults.DEFAULT_OPTIMIZATION_POPULATION_SIZE)
+        self.optimization_parallel_workers = int(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_PARALLEL_WORKERS", 1))
         self.optimization_generations = int(ui_defaults.DEFAULT_OPTIMIZATION_GENERATIONS)
         self.optimization_eval_duration_s = float(ui_defaults.DEFAULT_OPTIMIZATION_EVAL_DURATION_S)
         self.optimization_mutation_std_ratio = float(ui_defaults.DEFAULT_OPTIMIZATION_MUTATION_STD_RATIO)
@@ -2712,6 +3019,7 @@ class UIOptimizationMixin:
         self.optimization_fitness_overshoot_weight = float(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_OVERSHOOT_WEIGHT", 0.60))
         self.optimization_fitness_stability_weight = float(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_STABILITY_WEIGHT", 0.20))
         self.optimization_fitness_command_effort_weight = float(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_COMMAND_EFFORT_WEIGHT", 0.05))
+        self.optimization_fitness_controller_compute_weight = float(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_CONTROLLER_COMPUTE_WEIGHT", 0.0))
         self.optimization_fitness_warmup_ratio = float(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_WARMUP_RATIO", 0.30))
         self.optimization_fitness_warmup_cap_s = float(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_WARMUP_CAP_S", 0.35))
         self.optimization_current_run_params = {}
@@ -2727,6 +3035,7 @@ class UIOptimizationMixin:
             "optimization_sensor_families_text": str(getattr(self, "optimization_sensor_families_text", "") or ""),
             "optimization_scenarios_text": str(getattr(self, "optimization_scenarios_text", "") or ""),
             "optimization_pop_size": int(getattr(self, "optimization_pop_size", ui_defaults.DEFAULT_OPTIMIZATION_POPULATION_SIZE)),
+            "optimization_parallel_workers": int(getattr(self, "optimization_parallel_workers", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_PARALLEL_WORKERS", 1))),
             "optimization_generations": int(getattr(self, "optimization_generations", ui_defaults.DEFAULT_OPTIMIZATION_GENERATIONS)),
             "optimization_eval_duration_s": float(getattr(self, "optimization_eval_duration_s", ui_defaults.DEFAULT_OPTIMIZATION_EVAL_DURATION_S)),
             "optimization_mutation_std_ratio": float(getattr(self, "optimization_mutation_std_ratio", ui_defaults.DEFAULT_OPTIMIZATION_MUTATION_STD_RATIO)),
@@ -2805,6 +3114,7 @@ class UIOptimizationMixin:
             "optimization_fitness_overshoot_weight": float(getattr(self, "optimization_fitness_overshoot_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_OVERSHOOT_WEIGHT", 0.60))),
             "optimization_fitness_stability_weight": float(getattr(self, "optimization_fitness_stability_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_STABILITY_WEIGHT", 0.20))),
             "optimization_fitness_command_effort_weight": float(getattr(self, "optimization_fitness_command_effort_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_COMMAND_EFFORT_WEIGHT", 0.05))),
+            "optimization_fitness_controller_compute_weight": float(getattr(self, "optimization_fitness_controller_compute_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_CONTROLLER_COMPUTE_WEIGHT", 0.0))),
             "optimization_fitness_warmup_ratio": float(getattr(self, "optimization_fitness_warmup_ratio", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_WARMUP_RATIO", 0.30))),
             "optimization_fitness_warmup_cap_s": float(getattr(self, "optimization_fitness_warmup_cap_s", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_WARMUP_CAP_S", 0.35))),
         }
@@ -3284,3 +3594,263 @@ class UIOptimizationMixin:
                 dpg.set_axis_limits("y_axis_opt", lo - pad, hi + pad)
             else:
                 dpg.set_axis_limits("y_axis_opt", -1.0, 1.0)
+
+
+_PARALLEL_BATCH_WORKER_CONTEXT = None
+
+
+class _ParallelBatchWorkerSession(UIOptimizationMixin):
+    """Minimal non-DPG session reused by hidden process workers."""
+
+    def __init__(self, state, config):
+        self.state = state
+        self.available_xmls = []
+
+        self.optimization_sensor_group_checkbox_tags = {}
+        self.optimization_sensor_family_checkbox_tags = {}
+        self.optimization_scenario_checkbox_tags = {}
+
+        opt_defaults = dict(ui_defaults.optimization_preferences_defaults())
+
+        def _cast_like(default_value, raw_value):
+            if isinstance(default_value, bool):
+                return bool(raw_value)
+            if isinstance(default_value, int) and not isinstance(default_value, bool):
+                try:
+                    return int(raw_value)
+                except (TypeError, ValueError):
+                    return int(default_value)
+            if isinstance(default_value, float):
+                try:
+                    return float(raw_value)
+                except (TypeError, ValueError):
+                    return float(default_value)
+            return str(raw_value or "")
+
+        for field_name, default_value in opt_defaults.items():
+            raw_value = config.get(field_name, default_value)
+            setattr(self, field_name, _cast_like(default_value, raw_value))
+
+        self.optimization_selected_saved_result = ""
+        self.optimization_selected_best_candidate = ""
+        self.optimization_best_candidate_map = {}
+        self.optimization_worker_thread = None
+
+
+def _parallel_batch_worker_wait_for_reset(state, timeout_s=12.0):
+    deadline = time.time() + float(max(0.1, timeout_s))
+    while time.time() < deadline:
+        with state.lock:
+            if not bool(getattr(state, "reset_flag", False)):
+                return True
+        time.sleep(0.05)
+    return False
+
+
+def _parallel_batch_worker_init(config, baseline):
+    global _PARALLEL_BATCH_WORKER_CONTEXT
+
+    from robot_grasp.config.scenarios import default_scenario_for_xml
+    from robot_grasp.robotics.control.inference.actuator_limits import infer_lift_target_bounds
+    from robot_grasp.ui.runtime.physics import PhysicsThread
+    from robot_grasp.ui.runtime.shared import SharedState
+
+    cfg = dict(config or {})
+    base = dict(baseline or {})
+
+    state = SharedState()
+    try:
+        startup_profile = str(
+            base.get(
+                "active_profile",
+                cfg.get("active_profile", ""),
+            )
+            or ""
+        )
+        if startup_profile:
+            state.load_controller(startup_profile)
+    except Exception:
+        pass
+
+    state.load_sensor_preferences()
+    state.headless_no_render = True
+
+    xml_file = str(base.get("xml_file", ui_defaults.DEFAULT_XML_FILE) or ui_defaults.DEFAULT_XML_FILE)
+    if xml_file:
+        state.xml_file = xml_file
+        state.set_last_used_xml(xml_file)
+        try:
+            state.lift_target_min, state.lift_target_max = infer_lift_target_bounds(xml_file)
+        except Exception:
+            pass
+
+    scenario_fallback = (
+        default_scenario_for_xml(xml_file)
+        if xml_file
+        else str(ui_defaults.DEFAULT_SCENARIO_ID)
+    )
+    with state.lock:
+        state.sensor_model_overrides = {
+            str(k): dict(v)
+            for k, v in dict(base.get("sensor_model_overrides", {}) or {}).items()
+            if isinstance(k, str) and isinstance(v, dict)
+        }
+        state.scenario_id = str(base.get("scenario_id", scenario_fallback) or scenario_fallback)
+        state.scenario_runtime_tuning = {
+            str(k): dict(v)
+            for k, v in dict(base.get("scenario_runtime_tuning", {}) or {}).items()
+            if isinstance(k, str) and isinstance(v, dict)
+        }
+        state.scenario_end_time_s = float(
+            base.get(
+                "scenario_end_time_s",
+                getattr(ui_defaults, "DEFAULT_SCENARIO_END_TIME_S", 8.0),
+            )
+        )
+        state.sensor_model_strict_mode = bool(
+            cfg.get("optimization_sensor_model_strict_mode", True)
+        )
+        state.grasped_object_material_preset = str(
+            ui_defaults.canonical_object_material_preset(
+                base.get(
+                    "grasped_object_material_preset",
+                    getattr(ui_defaults, "DEFAULT_OBJECT_MATERIAL_PRESET", "balanced"),
+                )
+            )
+        )
+        state.grasped_object_material_override_params = dict(
+            base.get("grasped_object_material_override_params", {}) or {}
+        )
+        state.target_force = float(base.get("target_force", ui_defaults.DEFAULT_TARGET_FORCE))
+        state.controller_type = str(
+            base.get("controller_type", ui_defaults.DEFAULT_CONTROLLER_TYPE)
+            or ui_defaults.DEFAULT_CONTROLLER_TYPE
+        )
+        for key in (
+            "pid_kp",
+            "pid_ki",
+            "pid_kd",
+            "mpc_q",
+            "mpc_r",
+            "mpc_lf",
+            "mpc_ld",
+            "out_limit",
+            "max_vel",
+            "pre_contact_velocity_scale",
+            "controller_sampling_rate_hz",
+            "controller_input_filter_alpha",
+            "controller_input_filter_beta",
+            "controller_input_filter_gamma",
+            "pid_controller_input_filter_alpha",
+            "mpc_controller_input_filter_alpha",
+            "pid_controller_input_filter_beta",
+            "mpc_controller_input_filter_beta",
+            "pid_controller_input_filter_gamma",
+            "mpc_controller_input_filter_gamma",
+            "pid_controller_sampling_rate_hz",
+            "mpc_controller_sampling_rate_hz",
+            "topology_prox_weight",
+            "topology_dist_weight",
+            "topology_balance_gain",
+            "topology_cross_coupling",
+        ):
+            if key in base:
+                setattr(state, key, float(base.get(key, getattr(state, key, 0.0))))
+        if "mpc_horizon" in base:
+            state.mpc_horizon = int(base.get("mpc_horizon", ui_defaults.DEFAULT_MPC_HORIZON))
+        state.controller_input_filter_enabled = bool(
+            base.get(
+                "controller_input_filter_enabled",
+                ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ENABLED,
+            )
+        )
+        state.controller_input_filter_method = str(
+            ui_defaults.canonical_input_filter_method(
+                base.get(
+                    "controller_input_filter_method",
+                    getattr(ui_defaults, "DEFAULT_CONTROLLER_INPUT_FILTER_METHOD", "lpf"),
+                )
+            )
+        )
+        state.pid_controller_input_filter_method = str(
+            ui_defaults.canonical_input_filter_method(
+                base.get(
+                    "pid_controller_input_filter_method",
+                    getattr(ui_defaults, "DEFAULT_PID_CONTROLLER_INPUT_FILTER_METHOD", "lpf"),
+                )
+            )
+        )
+        state.mpc_controller_input_filter_method = str(
+            ui_defaults.canonical_input_filter_method(
+                base.get(
+                    "mpc_controller_input_filter_method",
+                    getattr(ui_defaults, "DEFAULT_MPC_CONTROLLER_INPUT_FILTER_METHOD", "abg"),
+                )
+            )
+        )
+        state.optimization_speed_scale = float(np.clip(
+            float(
+                cfg.get(
+                    "optimization_runtime_speed_scale",
+                    getattr(ui_defaults, "DEFAULT_OPTIMIZATION_RUNTIME_SPEED_SCALE", 1.0),
+                )
+            ),
+            float(getattr(ui_defaults, "OPTIMIZATION_RUNTIME_SPEED_SCALE_MIN", 0.25)),
+            float(getattr(ui_defaults, "OPTIMIZATION_RUNTIME_SPEED_SCALE_MAX", 15.0)),
+        ))
+        state.optimization_fidelity_profile = str(
+            ui_defaults.canonical_optimization_fidelity_profile(
+                cfg.get(
+                    "optimization_fidelity_profile",
+                    getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FIDELITY_PROFILE", "faithful"),
+                )
+            )
+        )
+        state.reset_flag = True
+
+    physics = PhysicsThread(state)
+    physics.start()
+    if not _parallel_batch_worker_wait_for_reset(state):
+        raise RuntimeError("Parallel worker runtime reset timed out.")
+
+    session = _ParallelBatchWorkerSession(state, cfg)
+    _PARALLEL_BATCH_WORKER_CONTEXT = {
+        "state": state,
+        "physics": physics,
+        "session": session,
+        "baseline_sensor_overrides": {
+            str(k): dict(v)
+            for k, v in dict(base.get("sensor_model_overrides", {}) or {}).items()
+            if isinstance(k, str) and isinstance(v, dict)
+        },
+    }
+
+
+def _parallel_batch_worker_evaluate(task_payload):
+    context = dict(_PARALLEL_BATCH_WORKER_CONTEXT or {})
+    if not context:
+        raise RuntimeError("Parallel batch worker was not initialized.")
+
+    payload = dict(task_payload or {})
+    candidate = dict(payload.get("candidate", {}) or {})
+    scenario_pool = [str(v) for v in list(payload.get("scenario_pool", []) or []) if str(v)]
+
+    session = context.get("session")
+    baseline_sensor_overrides = dict(context.get("baseline_sensor_overrides", {}) or {})
+    fitness, metrics = session._evaluate_candidate(
+        candidate,
+        baseline_sensor_overrides,
+        scenario_pool=scenario_pool,
+        rng=None,
+    )
+
+    row_candidate = dict(candidate)
+    eval_scenario = str(dict(metrics or {}).get("eval_scenario_id", "") or "")
+    if eval_scenario:
+        row_candidate["scenario_id"] = eval_scenario
+
+    return {
+        "candidate": row_candidate,
+        "fitness": float(fitness),
+        "metrics": dict(metrics or {}),
+    }
