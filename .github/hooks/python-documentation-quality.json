@@ -1,0 +1,11 @@
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "type": "command",
+        "command": "python3 \"$(git rev-parse --show-toplevel)/.github/hooks/scripts/post_tool_python_doc_gate.py\"",
+        "timeout": 300
+      }
+    ]
+  }
+}
