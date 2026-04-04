@@ -103,6 +103,8 @@ If you are using an autonomous coding agent in this repository, start here:
 - Repository agent contract: [AGENTS.md](AGENTS.md)
 - Copilot repo instructions: [.github/copilot-instructions.md](.github/copilot-instructions.md)
 - Agentic operating system: [docs/reference/40_llm-workflow/agentic-development-operating-system.md](docs/reference/40_llm-workflow/agentic-development-operating-system.md)
+- Copilot acceleration stack: [docs/reference/40_llm-workflow/copilot-acceleration-stack.md](docs/reference/40_llm-workflow/copilot-acceleration-stack.md)
+- Copilot acceleration stack for agents: [docs/reference/40_llm-workflow/copilot-acceleration-stack-agent-guide.md](docs/reference/40_llm-workflow/copilot-acceleration-stack-agent-guide.md)
 - Module intent registry: [docs/reference/60_code-map/module-intent-registry.json](docs/reference/60_code-map/module-intent-registry.json)
 - Generated module notes: [docs/reference/60_code-map/INDEX.md](docs/reference/60_code-map/INDEX.md)
 - Runtime observability contract: [docs/reference/10_domains/architecture/runtime-observability-contract.md](docs/reference/10_domains/architecture/runtime-observability-contract.md)
