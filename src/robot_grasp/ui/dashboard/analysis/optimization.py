@@ -155,6 +155,8 @@ class UIOptimizationMixin:
             "optimization_mpc_horizon_max": int(getattr(self, "optimization_mpc_horizon_max", ui_defaults.DEFAULT_OPTIMIZATION_MPC_HORIZON_MAX)),
             "optimization_ctrl_rate_min_hz": float(getattr(self, "optimization_ctrl_rate_min_hz", ui_defaults.DEFAULT_OPTIMIZATION_CTRL_RATE_MIN_HZ)),
             "optimization_ctrl_rate_max_hz": float(getattr(self, "optimization_ctrl_rate_max_hz", ui_defaults.DEFAULT_OPTIMIZATION_CTRL_RATE_MAX_HZ)),
+            "optimization_pre_contact_velocity_scale_min": float(getattr(self, "optimization_pre_contact_velocity_scale_min", ui_defaults.DEFAULT_OPTIMIZATION_PRE_CONTACT_VELOCITY_SCALE_MIN)),
+            "optimization_pre_contact_velocity_scale_max": float(getattr(self, "optimization_pre_contact_velocity_scale_max", ui_defaults.DEFAULT_OPTIMIZATION_PRE_CONTACT_VELOCITY_SCALE_MAX)),
             "optimization_input_alpha_min": float(getattr(self, "optimization_input_alpha_min", ui_defaults.DEFAULT_OPTIMIZATION_INPUT_ALPHA_MIN)),
             "optimization_input_alpha_max": float(getattr(self, "optimization_input_alpha_max", ui_defaults.DEFAULT_OPTIMIZATION_INPUT_ALPHA_MAX)),
             "optimization_input_beta_min": float(getattr(self, "optimization_input_beta_min", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_INPUT_BETA_MIN", 0.0))),
@@ -556,6 +558,8 @@ class UIOptimizationMixin:
             "optimization_mpc_ld_max": (getattr(ui_defaults, "OPTIMIZATION_MPC_LD_SEARCH_MIN", 0.0), getattr(ui_defaults, "OPTIMIZATION_MPC_LD_SEARCH_MAX", 1e3)),
             "optimization_ctrl_rate_min_hz": (getattr(ui_defaults, "OPTIMIZATION_CTRL_RATE_SEARCH_MIN_HZ", 0.1), getattr(ui_defaults, "OPTIMIZATION_CTRL_RATE_SEARCH_MAX_HZ", 5000.0)),
             "optimization_ctrl_rate_max_hz": (getattr(ui_defaults, "OPTIMIZATION_CTRL_RATE_SEARCH_MIN_HZ", 0.1), getattr(ui_defaults, "OPTIMIZATION_CTRL_RATE_SEARCH_MAX_HZ", 5000.0)),
+            "optimization_pre_contact_velocity_scale_min": (getattr(ui_defaults, "OPTIMIZATION_PRE_CONTACT_VELOCITY_SCALE_SEARCH_MIN", 0.01), getattr(ui_defaults, "OPTIMIZATION_PRE_CONTACT_VELOCITY_SCALE_SEARCH_MAX", 3.0)),
+            "optimization_pre_contact_velocity_scale_max": (getattr(ui_defaults, "OPTIMIZATION_PRE_CONTACT_VELOCITY_SCALE_SEARCH_MIN", 0.01), getattr(ui_defaults, "OPTIMIZATION_PRE_CONTACT_VELOCITY_SCALE_SEARCH_MAX", 3.0)),
             "optimization_input_alpha_min": (getattr(ui_defaults, "OPTIMIZATION_INPUT_ALPHA_SEARCH_MIN", 0.0), getattr(ui_defaults, "OPTIMIZATION_INPUT_ALPHA_SEARCH_MAX", 1.0)),
             "optimization_input_alpha_max": (getattr(ui_defaults, "OPTIMIZATION_INPUT_ALPHA_SEARCH_MIN", 0.0), getattr(ui_defaults, "OPTIMIZATION_INPUT_ALPHA_SEARCH_MAX", 1.0)),
             "optimization_input_beta_min": (getattr(ui_defaults, "OPTIMIZATION_INPUT_BETA_SEARCH_MIN", 0.0), getattr(ui_defaults, "OPTIMIZATION_INPUT_BETA_SEARCH_MAX", 1.0)),
@@ -1232,6 +1236,7 @@ class UIOptimizationMixin:
                 "mpc_r",
                 "mpc_lf",
                 "mpc_ld",
+                "pre_contact_velocity_scale",
             ):
                 if key in config:
                     setattr(self.state, key, float(config.get(key, getattr(self.state, key))))
@@ -1984,6 +1989,7 @@ class UIOptimizationMixin:
                 "mpc_horizon": int(getattr(self.state, "mpc_horizon", ui_defaults.DEFAULT_MPC_HORIZON)),
                 "out_limit": float(getattr(self.state, "out_limit", ui_defaults.DEFAULT_OUT_LIMIT)),
                 "max_vel": float(getattr(self.state, "max_vel", ui_defaults.DEFAULT_MAX_VEL)),
+                "pre_contact_velocity_scale": float(getattr(self.state, "pre_contact_velocity_scale", ui_defaults.DEFAULT_PRE_CONTACT_VELOCITY_SCALE)),
                 "controller_sampling_rate_hz": float(getattr(self.state, "controller_sampling_rate_hz", ui_defaults.DEFAULT_CONTROLLER_SAMPLING_RATE_HZ)),
                 "controller_input_filter_enabled": bool(getattr(self.state, "controller_input_filter_enabled", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ENABLED)),
                 "controller_input_filter_method": str(
@@ -2143,6 +2149,12 @@ class UIOptimizationMixin:
                 getattr(self, "optimization_ctrl_rate_max_hz", ui_defaults.DEFAULT_OPTIMIZATION_CTRL_RATE_MAX_HZ),
                 getattr(ui_defaults, "OPTIMIZATION_CTRL_RATE_SEARCH_MIN_HZ", 0.1),
                 getattr(ui_defaults, "OPTIMIZATION_CTRL_RATE_SEARCH_MAX_HZ", 5000.0),
+            ),
+            "pre_contact_velocity_scale": self._clip_range(
+                getattr(self, "optimization_pre_contact_velocity_scale_min", ui_defaults.DEFAULT_OPTIMIZATION_PRE_CONTACT_VELOCITY_SCALE_MIN),
+                getattr(self, "optimization_pre_contact_velocity_scale_max", ui_defaults.DEFAULT_OPTIMIZATION_PRE_CONTACT_VELOCITY_SCALE_MAX),
+                getattr(ui_defaults, "OPTIMIZATION_PRE_CONTACT_VELOCITY_SCALE_SEARCH_MIN", 0.01),
+                getattr(ui_defaults, "OPTIMIZATION_PRE_CONTACT_VELOCITY_SCALE_SEARCH_MAX", 3.0),
             ),
             "controller_input_filter_method": self._selected_input_filter_methods(
                 getattr(self, "optimization_input_filter_methods_text", "")
@@ -2513,6 +2525,7 @@ class UIOptimizationMixin:
                 self.state.mpc_horizon = int(baseline["mpc_horizon"])
                 self.state.out_limit = float(baseline["out_limit"])
                 self.state.max_vel = float(baseline["max_vel"])
+                self.state.pre_contact_velocity_scale = float(baseline["pre_contact_velocity_scale"])
                 self.state.controller_sampling_rate_hz = float(baseline["controller_sampling_rate_hz"])
                 self.state.controller_input_filter_enabled = bool(baseline["controller_input_filter_enabled"])
                 self.state.controller_input_filter_method = str(
@@ -2639,7 +2652,7 @@ class UIOptimizationMixin:
         self.optimization_coevolve_controller = bool(ui_defaults.DEFAULT_OPTIMIZATION_COEVOLVE_CONTROLLER)
         self.optimization_controller_genes_text = (
             "controller_type,pid_kp,pid_ki,pid_kd,"
-            "mpc_q,mpc_r,mpc_lf,mpc_ld,mpc_horizon,"
+            "mpc_q,mpc_r,mpc_lf,mpc_ld,mpc_horizon,pre_contact_velocity_scale,"
             "controller_sampling_rate_hz,controller_input_filter_alpha,"
             "controller_input_filter_method,controller_input_filter_beta,controller_input_filter_gamma"
         )
@@ -2669,6 +2682,8 @@ class UIOptimizationMixin:
         self.optimization_mpc_horizon_max = int(ui_defaults.DEFAULT_OPTIMIZATION_MPC_HORIZON_MAX)
         self.optimization_ctrl_rate_min_hz = float(ui_defaults.DEFAULT_OPTIMIZATION_CTRL_RATE_MIN_HZ)
         self.optimization_ctrl_rate_max_hz = float(ui_defaults.DEFAULT_OPTIMIZATION_CTRL_RATE_MAX_HZ)
+        self.optimization_pre_contact_velocity_scale_min = float(ui_defaults.DEFAULT_OPTIMIZATION_PRE_CONTACT_VELOCITY_SCALE_MIN)
+        self.optimization_pre_contact_velocity_scale_max = float(ui_defaults.DEFAULT_OPTIMIZATION_PRE_CONTACT_VELOCITY_SCALE_MAX)
         self.optimization_input_alpha_min = float(ui_defaults.DEFAULT_OPTIMIZATION_INPUT_ALPHA_MIN)
         self.optimization_input_alpha_max = float(ui_defaults.DEFAULT_OPTIMIZATION_INPUT_ALPHA_MAX)
         self.optimization_input_beta_min = float(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_INPUT_BETA_MIN", 0.0))
@@ -2760,6 +2775,8 @@ class UIOptimizationMixin:
             "optimization_mpc_horizon_max": int(getattr(self, "optimization_mpc_horizon_max", ui_defaults.DEFAULT_OPTIMIZATION_MPC_HORIZON_MAX)),
             "optimization_ctrl_rate_min_hz": float(getattr(self, "optimization_ctrl_rate_min_hz", ui_defaults.DEFAULT_OPTIMIZATION_CTRL_RATE_MIN_HZ)),
             "optimization_ctrl_rate_max_hz": float(getattr(self, "optimization_ctrl_rate_max_hz", ui_defaults.DEFAULT_OPTIMIZATION_CTRL_RATE_MAX_HZ)),
+            "optimization_pre_contact_velocity_scale_min": float(getattr(self, "optimization_pre_contact_velocity_scale_min", ui_defaults.DEFAULT_OPTIMIZATION_PRE_CONTACT_VELOCITY_SCALE_MIN)),
+            "optimization_pre_contact_velocity_scale_max": float(getattr(self, "optimization_pre_contact_velocity_scale_max", ui_defaults.DEFAULT_OPTIMIZATION_PRE_CONTACT_VELOCITY_SCALE_MAX)),
             "optimization_input_alpha_min": float(getattr(self, "optimization_input_alpha_min", ui_defaults.DEFAULT_OPTIMIZATION_INPUT_ALPHA_MIN)),
             "optimization_input_alpha_max": float(getattr(self, "optimization_input_alpha_max", ui_defaults.DEFAULT_OPTIMIZATION_INPUT_ALPHA_MAX)),
             "optimization_input_beta_min": float(getattr(self, "optimization_input_beta_min", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_INPUT_BETA_MIN", 0.0))),

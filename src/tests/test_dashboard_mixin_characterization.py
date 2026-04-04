@@ -122,11 +122,15 @@ class TestDashboardMixinCharacterization(unittest.TestCase):
         max_force = ui._normalize_callback_value("scenario_max_force_n", 999.0)
         target = ui._normalize_callback_value("position_target", 1.5)
         object_noise = ui._normalize_callback_value("object_noise_scale", -1.0)
+        pre_contact_hi = ui._normalize_callback_value("pre_contact_velocity_scale", 999.0)
+        pre_contact_lo = ui._normalize_callback_value("pre_contact_velocity_scale", -1.0)
 
         self.assertGreaterEqual(float(end_time), float(getattr(ui_defaults, "SCENARIO_END_TIME_MIN_S", 0.25)))
         self.assertLessEqual(float(max_force), float(getattr(ui_defaults, "SCENARIO_MAX_FORCE_MAX_N", 25.0)))
         self.assertEqual(float(target), 0.2)
         self.assertGreaterEqual(float(object_noise), float(getattr(ui_defaults, "OBJECT_NOISE_SCALE_MIN", 0.0)))
+        self.assertLessEqual(float(pre_contact_hi), float(getattr(ui_defaults, "PRE_CONTACT_VELOCITY_SCALE_MAX", 2.0)))
+        self.assertGreaterEqual(float(pre_contact_lo), float(getattr(ui_defaults, "PRE_CONTACT_VELOCITY_SCALE_MIN", 0.05)))
 
     def test_controls_normalize_callback_value_canonicalizes_filter_method(self):
         """Validate controls normalize callback value canonicalizes filter method."""

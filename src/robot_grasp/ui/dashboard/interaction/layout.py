@@ -705,6 +705,17 @@ class UILayoutMixin:
                                         tag="ui_target_force",
                                     )
                                     dpg.add_slider_float(
+                                        label="Pre-Contact Closing Scale",
+                                        default_value=float(getattr(self.state, "pre_contact_velocity_scale", ui_defaults.DEFAULT_PRE_CONTACT_VELOCITY_SCALE)),
+                                        min_value=float(ui_defaults.PRE_CONTACT_VELOCITY_SCALE_MIN),
+                                        max_value=float(ui_defaults.PRE_CONTACT_VELOCITY_SCALE_MAX),
+                                        format="%.3f",
+                                        callback=self._set_var,
+                                        user_data="pre_contact_velocity_scale",
+                                        width=compact_slider_w,
+                                        tag="ui_pre_contact_velocity_scale",
+                                    )
+                                    dpg.add_slider_float(
                                         label="Finger Target",
                                         default_value=float(getattr(self.state, "position_target", ui_defaults.DEFAULT_POSITION_TARGET)),
                                         min_value=-1.0,
@@ -1210,6 +1221,11 @@ class UILayoutMixin:
                                             with dpg.group(horizontal=True):
                                                 dpg.add_input_float(label="", default_value=float(getattr(self, "optimization_ctrl_rate_min_hz", ui_defaults.DEFAULT_OPTIMIZATION_CTRL_RATE_MIN_HZ)), callback=self._set_optimization_param, user_data="optimization_ctrl_rate_min_hz", width=optimization_range_input_w, format="%.3f", tag="ui_opt_ctrl_rate_min_hz")
                                                 dpg.add_input_float(label="", default_value=float(getattr(self, "optimization_ctrl_rate_max_hz", ui_defaults.DEFAULT_OPTIMIZATION_CTRL_RATE_MAX_HZ)), callback=self._set_optimization_param, user_data="optimization_ctrl_rate_max_hz", width=optimization_range_input_w, format="%.3f", tag="ui_opt_ctrl_rate_max_hz")
+                                            dpg.add_separator()
+                                            dpg.add_text("Pre-Contact Closing Scale | (min,max)", color=(180, 180, 180, 255))
+                                            with dpg.group(horizontal=True):
+                                                dpg.add_input_float(label="", default_value=float(getattr(self, "optimization_pre_contact_velocity_scale_min", ui_defaults.DEFAULT_OPTIMIZATION_PRE_CONTACT_VELOCITY_SCALE_MIN)), callback=self._set_optimization_param, user_data="optimization_pre_contact_velocity_scale_min", width=optimization_range_input_w, format="%.3f", tag="ui_opt_pre_contact_vel_scale_min")
+                                                dpg.add_input_float(label="", default_value=float(getattr(self, "optimization_pre_contact_velocity_scale_max", ui_defaults.DEFAULT_OPTIMIZATION_PRE_CONTACT_VELOCITY_SCALE_MAX)), callback=self._set_optimization_param, user_data="optimization_pre_contact_velocity_scale_max", width=optimization_range_input_w, format="%.3f", tag="ui_opt_pre_contact_vel_scale_max")
                                             with dpg.tree_node(label="Input Filter Ranges", default_open=False, tag="ui_opt_controller_filter_ranges_group"):
                                                 dpg.add_separator()
                                                 dpg.add_text("Input Alpha | (min,max)", color=(180, 180, 180, 255))

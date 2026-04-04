@@ -316,6 +316,9 @@ MPC_HORIZON_MAX = control_defaults.MPC_HORIZON_MAX
 # Generic controller bounds
 DEFAULT_OUT_LIMIT = control_defaults.DEFAULT_OUT_LIMIT
 DEFAULT_MAX_VEL = control_defaults.DEFAULT_MAX_VEL
+DEFAULT_PRE_CONTACT_VELOCITY_SCALE = control_defaults.FORCE_INTENT_PRE_CONTACT_VELOCITY_SCALE
+PRE_CONTACT_VELOCITY_SCALE_MIN = 0.05
+PRE_CONTACT_VELOCITY_SCALE_MAX = 2.0
 
 # Topology defaults
 DEFAULT_TOPOLOGY_PROX_WEIGHT = 0.4
@@ -526,7 +529,7 @@ DEFAULT_OPTIMIZATION_MATERIAL_PRESETS = "balanced, force_tracking, human_touch"
 DEFAULT_OPTIMIZATION_MATERIAL_FIXED_FAMILY = "balanced"
 DEFAULT_OPTIMIZATION_SENSOR_FAMILIES_TEXT = "ideal, N1"
 DEFAULT_OPTIMIZATION_CONTROLLER_GENES_TEXT = (
-    "controller_type,pid_kp,pid_ki,pid_kd,mpc_q,mpc_r,mpc_lf,mpc_ld,mpc_horizon,"
+    "controller_type,pid_kp,pid_ki,pid_kd,mpc_q,mpc_r,mpc_lf,mpc_ld,mpc_horizon,pre_contact_velocity_scale,"
     "controller_sampling_rate_hz,controller_input_filter_alpha,controller_input_filter_method,"
     "controller_input_filter_beta,controller_input_filter_gamma"
 )
@@ -573,6 +576,10 @@ DEFAULT_OPTIMIZATION_CTRL_RATE_MIN_HZ = CONTROLLER_SAMPLING_RATE_MIN_HZ
 DEFAULT_OPTIMIZATION_CTRL_RATE_MAX_HZ = CONTROLLER_SAMPLING_RATE_MAX_HZ
 OPTIMIZATION_CTRL_RATE_SEARCH_MIN_HZ = 0.1
 OPTIMIZATION_CTRL_RATE_SEARCH_MAX_HZ = 5000.0
+DEFAULT_OPTIMIZATION_PRE_CONTACT_VELOCITY_SCALE_MIN = PRE_CONTACT_VELOCITY_SCALE_MIN
+DEFAULT_OPTIMIZATION_PRE_CONTACT_VELOCITY_SCALE_MAX = PRE_CONTACT_VELOCITY_SCALE_MAX
+OPTIMIZATION_PRE_CONTACT_VELOCITY_SCALE_SEARCH_MIN = 0.01
+OPTIMIZATION_PRE_CONTACT_VELOCITY_SCALE_SEARCH_MAX = 3.0
 DEFAULT_OPTIMIZATION_INPUT_ALPHA_MIN = CONTROLLER_INPUT_FILTER_ALPHA_MIN
 DEFAULT_OPTIMIZATION_INPUT_ALPHA_MAX = CONTROLLER_INPUT_FILTER_ALPHA_MAX
 OPTIMIZATION_INPUT_ALPHA_SEARCH_MIN = 0.0
@@ -636,6 +643,11 @@ CONTROL_RUNTIME_DEFAULTS = {
     "position_target": DEFAULT_POSITION_TARGET,
     "lift_target": DEFAULT_LIFT_TARGET,
     "lift_target_bounds": (DEFAULT_LIFT_TARGET_MIN, DEFAULT_LIFT_TARGET_MAX),
+    "pre_contact_velocity_scale": DEFAULT_PRE_CONTACT_VELOCITY_SCALE,
+    "pre_contact_velocity_scale_bounds": (
+        PRE_CONTACT_VELOCITY_SCALE_MIN,
+        PRE_CONTACT_VELOCITY_SCALE_MAX,
+    ),
     "controller_input_filter_enabled": DEFAULT_CONTROLLER_INPUT_FILTER_ENABLED,
     "controller_input_filter_method": DEFAULT_CONTROLLER_INPUT_FILTER_METHOD,
     "controller_input_filter_method_items": CONTROLLER_INPUT_FILTER_METHOD_ITEMS,
@@ -760,6 +772,10 @@ OPTIMIZATION_DEFAULTS = {
     "controller_coevolution": {
         "enabled": DEFAULT_OPTIMIZATION_COEVOLVE_CONTROLLER,
         "types": DEFAULT_OPTIMIZATION_CONTROLLER_TYPES,
+        "pre_contact_velocity_scale_bounds": (
+            DEFAULT_OPTIMIZATION_PRE_CONTACT_VELOCITY_SCALE_MIN,
+            DEFAULT_OPTIMIZATION_PRE_CONTACT_VELOCITY_SCALE_MAX,
+        ),
         "pid_bounds": {
             "kp": (DEFAULT_OPTIMIZATION_PID_KP_MIN, DEFAULT_OPTIMIZATION_PID_KP_MAX),
             "ki": (DEFAULT_OPTIMIZATION_PID_KI_MIN, DEFAULT_OPTIMIZATION_PID_KI_MAX),
@@ -997,6 +1013,8 @@ def optimization_preferences_defaults() -> dict[str, object]:
         "optimization_mpc_horizon_max": int(DEFAULT_OPTIMIZATION_MPC_HORIZON_MAX),
         "optimization_ctrl_rate_min_hz": float(DEFAULT_OPTIMIZATION_CTRL_RATE_MIN_HZ),
         "optimization_ctrl_rate_max_hz": float(DEFAULT_OPTIMIZATION_CTRL_RATE_MAX_HZ),
+        "optimization_pre_contact_velocity_scale_min": float(DEFAULT_OPTIMIZATION_PRE_CONTACT_VELOCITY_SCALE_MIN),
+        "optimization_pre_contact_velocity_scale_max": float(DEFAULT_OPTIMIZATION_PRE_CONTACT_VELOCITY_SCALE_MAX),
         "optimization_input_alpha_min": float(DEFAULT_OPTIMIZATION_INPUT_ALPHA_MIN),
         "optimization_input_alpha_max": float(DEFAULT_OPTIMIZATION_INPUT_ALPHA_MAX),
         "optimization_input_beta_min": float(DEFAULT_OPTIMIZATION_INPUT_BETA_MIN),

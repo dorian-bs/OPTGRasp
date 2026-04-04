@@ -147,6 +147,22 @@ class TestOptimizationScaleNormalization(unittest.TestCase):
 
         self.assertEqual(float(ui.optimization_pid_kp_max), float(requested_kp_max))
 
+    def test_large_optimizer_precontact_input_is_not_clamped_to_runtime_defaults(self):
+        """Validate optimizer pre-contact range accepts values above runtime slider max."""
+        ui = _DummyOptimizationBounds()
+        runtime_max = float(ui_defaults.PRE_CONTACT_VELOCITY_SCALE_MAX)
+        search_max = float(getattr(ui_defaults, "OPTIMIZATION_PRE_CONTACT_VELOCITY_SCALE_SEARCH_MAX", runtime_max))
+        self.assertGreater(search_max, runtime_max)
+        requested_max = runtime_max + (0.75 * (search_max - runtime_max))
+
+        ui._set_optimization_param(
+            sender=None,
+            app_data=requested_max,
+            user_data="optimization_pre_contact_velocity_scale_max",
+        )
+
+        self.assertAlmostEqual(float(ui.optimization_pre_contact_velocity_scale_max), float(requested_max), places=9)
+
     def test_clip_candidate_preserves_large_controller_values_within_optimizer_search_bounds(self):
         """Validate clip candidate preserves large controller values within optimizer search bounds."""
         requested = {
@@ -164,6 +180,21 @@ class TestOptimizationScaleNormalization(unittest.TestCase):
         self.assertEqual(float(clipped["mpc_ld"]), float(requested["mpc_ld"]))
         self.assertEqual(float(clipped["controller_sampling_rate_hz"]), float(requested["controller_sampling_rate_hz"]))
         self.assertEqual(int(clipped["mpc_horizon"]), int(requested["mpc_horizon"]))
+
+    def test_clip_candidate_preserves_precontact_scale_within_optimizer_search_bounds(self):
+        """Validate clip candidate keeps pre-contact scale above runtime max when search bounds allow it."""
+        runtime_max = float(ui_defaults.PRE_CONTACT_VELOCITY_SCALE_MAX)
+        search_max = float(getattr(ui_defaults, "OPTIMIZATION_PRE_CONTACT_VELOCITY_SCALE_SEARCH_MAX", runtime_max))
+        self.assertGreater(search_max, runtime_max)
+        requested_precontact = runtime_max + (0.5 * (search_max - runtime_max))
+
+        clipped = UIOptimizationMixin._clip_candidate({"pre_contact_velocity_scale": requested_precontact})
+
+        self.assertAlmostEqual(
+            float(clipped["pre_contact_velocity_scale"]),
+            float(requested_precontact),
+            places=9,
+        )
 
     def test_covariance_regularization_is_clamped_to_min_bound(self):
         """Validate covariance regularization is clamped to min bound."""

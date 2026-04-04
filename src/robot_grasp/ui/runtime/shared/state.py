@@ -145,6 +145,7 @@ class SharedState:
         # Generic controller output constraints
         self.out_limit = ui_defaults.DEFAULT_OUT_LIMIT
         self.max_vel = ui_defaults.DEFAULT_MAX_VEL
+        self.pre_contact_velocity_scale = ui_defaults.DEFAULT_PRE_CONTACT_VELOCITY_SCALE
         self.sensor_saturation_limits_enabled = ui_defaults.DEFAULT_SENSOR_SATURATION_LIMITS_ENABLED
 
         # Topology-aware effort distribution across finger joints
@@ -1148,6 +1149,7 @@ class SharedState:
                 "mpc_horizon": self.mpc_horizon,
                 "out_limit": self.out_limit,
                 "max_vel": self.max_vel,
+                "pre_contact_velocity_scale": float(getattr(self, "pre_contact_velocity_scale", ui_defaults.DEFAULT_PRE_CONTACT_VELOCITY_SCALE)),
                 "sensor_saturation_limits_enabled": bool(getattr(self, "sensor_saturation_limits_enabled", ui_defaults.DEFAULT_SENSOR_SATURATION_LIMITS_ENABLED)),
                 "sensor_sync_all_tips": bool(getattr(self, "sensor_sync_all_tips", ui_defaults.DEFAULT_SENSOR_SYNC_ALL_TIPS)),
                 "controller_input_filter_enabled": bool(getattr(self, "controller_input_filter_enabled", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ENABLED)),
@@ -1318,6 +1320,7 @@ class SharedState:
             self.mpc_horizon = data.get("mpc_horizon", ui_defaults.DEFAULT_MPC_HORIZON)
             self.out_limit = data.get("out_limit", ui_defaults.DEFAULT_OUT_LIMIT)
             self.max_vel = data.get("max_vel", ui_defaults.DEFAULT_MAX_VEL)
+            self.pre_contact_velocity_scale = data.get("pre_contact_velocity_scale", ui_defaults.DEFAULT_PRE_CONTACT_VELOCITY_SCALE)
             self.sensor_saturation_limits_enabled = bool(data.get("sensor_saturation_limits_enabled", ui_defaults.DEFAULT_SENSOR_SATURATION_LIMITS_ENABLED))
             self.sensor_sync_all_tips = bool(data.get("sensor_sync_all_tips", ui_defaults.DEFAULT_SENSOR_SYNC_ALL_TIPS))
             self.controller_input_filter_enabled = bool(data.get("controller_input_filter_enabled", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ENABLED))
@@ -1410,6 +1413,15 @@ class SharedState:
             except (TypeError, ValueError):
                 self.mpc_horizon = ui_defaults.DEFAULT_MPC_HORIZON
             self.mpc_horizon = max(ui_defaults.MPC_HORIZON_MIN, min(ui_defaults.MPC_HORIZON_MAX, self.mpc_horizon))
+
+            try:
+                self.pre_contact_velocity_scale = float(self.pre_contact_velocity_scale)
+            except (TypeError, ValueError):
+                self.pre_contact_velocity_scale = ui_defaults.DEFAULT_PRE_CONTACT_VELOCITY_SCALE
+            self.pre_contact_velocity_scale = max(
+                ui_defaults.PRE_CONTACT_VELOCITY_SCALE_MIN,
+                min(ui_defaults.PRE_CONTACT_VELOCITY_SCALE_MAX, self.pre_contact_velocity_scale),
+            )
 
             try:
                 self.plot_auto_pad_ratio = float(self.plot_auto_pad_ratio)

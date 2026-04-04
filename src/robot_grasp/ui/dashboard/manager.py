@@ -145,6 +145,7 @@ class UIManager(
         selected_genes = set(self._selected_gene_set(getattr(self, "optimization_controller_genes_text", "")))
         if selected_genes:
             for gene in (
+                "pre_contact_velocity_scale",
                 "controller_input_filter_method",
                 "controller_input_filter_beta",
                 "controller_input_filter_gamma",

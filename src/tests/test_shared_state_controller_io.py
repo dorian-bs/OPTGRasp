@@ -18,6 +18,7 @@ from unittest import mock
 
 from robot_grasp.ui.runtime.shared import state as shared_state_module
 from robot_grasp.ui.runtime.shared import SharedState
+import robot_grasp.ui.runtime.shared.defaults as ui_defaults
 
 
 class TestSharedStateControllerIO(unittest.TestCase):
@@ -44,6 +45,7 @@ class TestSharedStateControllerIO(unittest.TestCase):
                 state.controller_input_filter_enabled = False
                 state.controller_input_filter_alpha = 0.73
                 state.controller_sampling_rate_hz = 120.0
+                state.pre_contact_velocity_scale = 1.37
                 state.pid_controller_input_filter_alpha = 0.2
                 state.mpc_controller_input_filter_alpha = 0.8
                 state.pid_controller_sampling_rate_hz = 75.0
@@ -73,6 +75,7 @@ class TestSharedStateControllerIO(unittest.TestCase):
                 state.controller_input_filter_enabled = True
                 state.controller_input_filter_alpha = 0.2
                 state.controller_sampling_rate_hz = 50.0
+                state.pre_contact_velocity_scale = 0.5
                 state.pid_controller_input_filter_alpha = 0.4
                 state.mpc_controller_input_filter_alpha = 0.6
                 state.pid_controller_sampling_rate_hz = 30.0
@@ -97,6 +100,7 @@ class TestSharedStateControllerIO(unittest.TestCase):
                 self.assertFalse(state.controller_input_filter_enabled)
                 self.assertAlmostEqual(state.controller_input_filter_alpha, 0.8)
                 self.assertAlmostEqual(state.controller_sampling_rate_hz, 50.0)
+                self.assertAlmostEqual(state.pre_contact_velocity_scale, 1.37)
                 self.assertAlmostEqual(state.pid_controller_input_filter_alpha, 0.2)
                 self.assertAlmostEqual(state.mpc_controller_input_filter_alpha, 0.8)
                 self.assertAlmostEqual(state.pid_controller_sampling_rate_hz, 75.0)
@@ -309,6 +313,34 @@ class TestSharedStateControllerIO(unittest.TestCase):
                 state.load_controller("legacy_profile")
                 self.assertEqual(state.controller_type, "MPC")
                 self.assertAlmostEqual(state.mpc_ld, 0.1)
+
+    def test_profile_pre_contact_velocity_scale_is_clamped_to_runtime_bounds(self):
+        """Validate loaded pre-contact velocity scale remains within runtime bounds."""
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            cfg_dir = Path(tmp_dir)
+
+            high_profile = {"pre_contact_velocity_scale": 999.0}
+            with open(cfg_dir / "high_clamp.json", "w", encoding="utf-8") as handle:
+                json.dump(high_profile, handle)
+
+            low_profile = {"pre_contact_velocity_scale": -5.0}
+            with open(cfg_dir / "low_clamp.json", "w", encoding="utf-8") as handle:
+                json.dump(low_profile, handle)
+
+            with mock.patch.object(shared_state_module, "CONTROLLER_CONFIG_DIR", cfg_dir):
+                state = SharedState()
+
+                state.load_controller("high_clamp")
+                self.assertAlmostEqual(
+                    state.pre_contact_velocity_scale,
+                    float(ui_defaults.PRE_CONTACT_VELOCITY_SCALE_MAX),
+                )
+
+                state.load_controller("low_clamp")
+                self.assertAlmostEqual(
+                    state.pre_contact_velocity_scale,
+                    float(ui_defaults.PRE_CONTACT_VELOCITY_SCALE_MIN),
+                )
 
     def test_setup_recipe_save_and_load_round_trip(self):
         """Validate setup recipe save and load round trip."""

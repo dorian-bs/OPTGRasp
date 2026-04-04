@@ -92,6 +92,7 @@ class RobustGraspMPC:
         self.pre_contact_force_threshold = control_defaults.FORCE_INTENT_PRE_CONTACT_FORCE_THRESHOLD
         self.pre_contact_force_scale = control_defaults.FORCE_INTENT_PRE_CONTACT_FORCE_SCALE
         self.pre_contact_velocity_scale = control_defaults.FORCE_INTENT_PRE_CONTACT_VELOCITY_SCALE
+        self.nominal_pre_contact_velocity_scale = float(self.pre_contact_velocity_scale)
         self.zero_target_touch_threshold = control_defaults.FORCE_INTENT_ZERO_TARGET_TOUCH_THRESHOLD
         self.zero_target_release_open_ratio = control_defaults.FORCE_INTENT_ZERO_TARGET_RELEASE_OPEN_RATIO
 
@@ -272,8 +273,14 @@ class RobustGraspMPC:
 
         self.L_f = float(self.nominal_observer_lf)
         self.L_d = float(self.nominal_observer_ld)
-        self.pre_contact_velocity_scale = control_defaults.FORCE_INTENT_PRE_CONTACT_VELOCITY_SCALE
-        self.intent_policy.config.pre_contact_velocity_scale = control_defaults.FORCE_INTENT_PRE_CONTACT_VELOCITY_SCALE
+        self.pre_contact_velocity_scale = float(
+            getattr(
+                self,
+                "nominal_pre_contact_velocity_scale",
+                control_defaults.FORCE_INTENT_PRE_CONTACT_VELOCITY_SCALE,
+            )
+        )
+        self.intent_policy.config.pre_contact_velocity_scale = float(self.pre_contact_velocity_scale)
 
     def _set_release_observer_state(self, current_force):
         """Reset observer state when leaving closed-loop tracking."""

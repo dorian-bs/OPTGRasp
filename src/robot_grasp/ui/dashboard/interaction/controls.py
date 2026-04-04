@@ -205,6 +205,11 @@ class UIControlsMixin:
             "mpc_ld": (ui_defaults.MPC_LD_MIN, ui_defaults.MPC_LD_MAX, ui_defaults.DEFAULT_MPC_LD),
             "mpc_q": (ui_defaults.MPC_Q_MIN, ui_defaults.MPC_Q_MAX, ui_defaults.DEFAULT_MPC_Q),
             "mpc_r": (ui_defaults.MPC_R_MIN, ui_defaults.MPC_R_MAX, ui_defaults.DEFAULT_MPC_R),
+            "pre_contact_velocity_scale": (
+                ui_defaults.PRE_CONTACT_VELOCITY_SCALE_MIN,
+                ui_defaults.PRE_CONTACT_VELOCITY_SCALE_MAX,
+                getattr(self.state, "pre_contact_velocity_scale", ui_defaults.DEFAULT_PRE_CONTACT_VELOCITY_SCALE),
+            ),
             "plot_auto_pad_ratio": (
                 ui_defaults.PLOT_AUTO_PAD_RATIO_MIN,
                 ui_defaults.PLOT_AUTO_PAD_RATIO_MAX,
@@ -1425,6 +1430,7 @@ class UIControlsMixin:
             self.state.mpc_controller_input_filter_gamma = float(ui_defaults.DEFAULT_MPC_CONTROLLER_INPUT_FILTER_GAMMA)
             self.state.pid_controller_sampling_rate_hz = float(ui_defaults.DEFAULT_PID_CONTROLLER_SAMPLING_RATE_HZ)
             self.state.mpc_controller_sampling_rate_hz = float(ui_defaults.DEFAULT_MPC_CONTROLLER_SAMPLING_RATE_HZ)
+            self.state.pre_contact_velocity_scale = float(ui_defaults.DEFAULT_PRE_CONTACT_VELOCITY_SCALE)
 
             if controller_type == "MPC":
                 self.state.controller_input_filter_method = str(self.state.mpc_controller_input_filter_method)
@@ -1518,6 +1524,7 @@ class UIControlsMixin:
                 "mpc_horizon": int(getattr(self.state, "mpc_horizon", ui_defaults.DEFAULT_MPC_HORIZON)),
                 "out_limit": float(getattr(self.state, "out_limit", ui_defaults.DEFAULT_OUT_LIMIT)),
                 "max_vel": float(getattr(self.state, "max_vel", ui_defaults.DEFAULT_MAX_VEL)),
+                "pre_contact_velocity_scale": float(getattr(self.state, "pre_contact_velocity_scale", ui_defaults.DEFAULT_PRE_CONTACT_VELOCITY_SCALE)),
                 "sensor_saturation_limits_enabled": bool(getattr(self.state, "sensor_saturation_limits_enabled", ui_defaults.DEFAULT_SENSOR_SATURATION_LIMITS_ENABLED)),
                 "sensor_sync_all_tips": bool(getattr(self.state, "sensor_sync_all_tips", ui_defaults.DEFAULT_SENSOR_SYNC_ALL_TIPS)),
                 "controller_input_filter_enabled": bool(getattr(self.state, "controller_input_filter_enabled", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ENABLED)),
@@ -1544,7 +1551,7 @@ class UIControlsMixin:
             for field in (
                 "target_force", "force_command_mode", "sensor_sign_mode", "position_target",
                 "lift_target", "pid_kp", "pid_ki", "pid_kd", "mpc_q", "mpc_r", "mpc_lf", "mpc_ld",
-                "out_limit", "max_vel", "sensor_saturation_limits_enabled",
+                "out_limit", "max_vel", "pre_contact_velocity_scale", "sensor_saturation_limits_enabled",
                 "sensor_sync_all_tips",
                 "controller_input_filter_enabled", "controller_input_filter_method", "controller_input_filter_alpha",
                 "controller_input_filter_beta", "controller_input_filter_gamma", "controller_sampling_rate_hz",
@@ -1588,6 +1595,11 @@ class UIControlsMixin:
                 float(getattr(self.state, "controller_sampling_rate_hz", ui_defaults.DEFAULT_CONTROLLER_SAMPLING_RATE_HZ)),
                 ui_defaults.CONTROLLER_SAMPLING_RATE_MIN_HZ,
                 ui_defaults.CONTROLLER_SAMPLING_RATE_MAX_HZ,
+            ))
+            self.state.pre_contact_velocity_scale = float(np.clip(
+                float(getattr(self.state, "pre_contact_velocity_scale", ui_defaults.DEFAULT_PRE_CONTACT_VELOCITY_SCALE)),
+                ui_defaults.PRE_CONTACT_VELOCITY_SCALE_MIN,
+                ui_defaults.PRE_CONTACT_VELOCITY_SCALE_MAX,
             ))
             controller_type = str(getattr(self.state, "controller_type", ui_defaults.DEFAULT_CONTROLLER_TYPE) or ui_defaults.DEFAULT_CONTROLLER_TYPE)
             if controller_type == "MPC":
@@ -1640,6 +1652,7 @@ class UIControlsMixin:
                 "ui_mpc_lf": self.state.mpc_lf,
                 "ui_mpc_ld": self.state.mpc_ld,
                 "ui_mpc_ld_exact": self.state.mpc_ld,
+                "ui_pre_contact_velocity_scale": float(getattr(self.state, "pre_contact_velocity_scale", ui_defaults.DEFAULT_PRE_CONTACT_VELOCITY_SCALE)),
                 "ui_topology_prox": self.state.topology_prox_weight,
                 "ui_topology_dist": self.state.topology_dist_weight,
                 "ui_topology_bal": self.state.topology_balance_gain,
@@ -1751,6 +1764,8 @@ class UIControlsMixin:
                 "ui_opt_mpc_horizon_max": int(getattr(self, "optimization_mpc_horizon_max", ui_defaults.MPC_HORIZON_MAX)),
                 "ui_opt_ctrl_rate_min_hz": float(getattr(self, "optimization_ctrl_rate_min_hz", ui_defaults.DEFAULT_OPTIMIZATION_CTRL_RATE_MIN_HZ)),
                 "ui_opt_ctrl_rate_max_hz": float(getattr(self, "optimization_ctrl_rate_max_hz", ui_defaults.DEFAULT_OPTIMIZATION_CTRL_RATE_MAX_HZ)),
+                "ui_opt_pre_contact_vel_scale_min": float(getattr(self, "optimization_pre_contact_velocity_scale_min", ui_defaults.DEFAULT_OPTIMIZATION_PRE_CONTACT_VELOCITY_SCALE_MIN)),
+                "ui_opt_pre_contact_vel_scale_max": float(getattr(self, "optimization_pre_contact_velocity_scale_max", ui_defaults.DEFAULT_OPTIMIZATION_PRE_CONTACT_VELOCITY_SCALE_MAX)),
                 "ui_opt_input_alpha_min": float(getattr(self, "optimization_input_alpha_min", ui_defaults.DEFAULT_OPTIMIZATION_INPUT_ALPHA_MIN)),
                 "ui_opt_input_alpha_max": float(getattr(self, "optimization_input_alpha_max", ui_defaults.DEFAULT_OPTIMIZATION_INPUT_ALPHA_MAX)),
             }

@@ -39,6 +39,11 @@ class PhysicsThreadControlLifecycleMixin:
             q, r = self.state.mpc_q, self.state.mpc_r
             lf = float(np.clip(float(self.state.mpc_lf), ui_defaults.MPC_LF_MIN, ui_defaults.MPC_LF_MAX))
             ld = float(np.clip(float(self.state.mpc_ld), ui_defaults.MPC_LD_MIN, ui_defaults.MPC_LD_MAX))
+            pre_contact_velocity_scale = float(np.clip(
+                float(getattr(self.state, "pre_contact_velocity_scale", ui_defaults.DEFAULT_PRE_CONTACT_VELOCITY_SCALE)),
+                ui_defaults.PRE_CONTACT_VELOCITY_SCALE_MIN,
+                ui_defaults.PRE_CONTACT_VELOCITY_SCALE_MAX,
+            ))
             self.state.mpc_lf = lf
             self.state.mpc_ld = ld
             target = self.state.target_force
@@ -69,6 +74,7 @@ class PhysicsThreadControlLifecycleMixin:
                 getattr(ui_defaults, "CONTROLLER_INPUT_FILTER_GAMMA_MAX", 1.0),
             ))
             self.state.controller_sampling_rate_hz = sampling_rate_hz
+            self.state.pre_contact_velocity_scale = pre_contact_velocity_scale
 
         with lock_ctx:
             self.controller_rate_hz = float(sampling_rate_hz)
@@ -83,6 +89,13 @@ class PhysicsThreadControlLifecycleMixin:
                 self.ctrl.L_f, self.ctrl.L_d = lf, ld
                 self.ctrl.nominal_observer_lf = float(lf)
                 self.ctrl.nominal_observer_ld = float(ld)
+
+            if self.ctrl is not None and hasattr(self.ctrl, "pre_contact_velocity_scale"):
+                self.ctrl.pre_contact_velocity_scale = float(pre_contact_velocity_scale)
+                if hasattr(self.ctrl, "nominal_pre_contact_velocity_scale"):
+                    self.ctrl.nominal_pre_contact_velocity_scale = float(pre_contact_velocity_scale)
+                if hasattr(self.ctrl, "_sync_intent_policy"):
+                    self.ctrl._sync_intent_policy()
 
         self._reset_direct_open_loop_state()
         self._effective_force_output_limit_value = float(max(1e-6, abs(float(getattr(self.ctrl, "output_limit", ui_defaults.DEFAULT_OUT_LIMIT)))))
@@ -146,6 +159,9 @@ class PhysicsThreadControlLifecycleMixin:
                 cached_cfg["controller_sampling_rate_hz"] = float(
                     cached_cfg.get("controller_sampling_rate_hz", getattr(self, "controller_rate_hz", ui_defaults.DEFAULT_CONTROLLER_SAMPLING_RATE_HZ))
                 )
+                cached_cfg["pre_contact_velocity_scale"] = float(
+                    getattr(self.state, "pre_contact_velocity_scale", ui_defaults.DEFAULT_PRE_CONTACT_VELOCITY_SCALE)
+                )
                 return cached_cfg
 
             input_filter_enabled = bool(getattr(self.state, "controller_input_filter_enabled", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ENABLED))
@@ -178,6 +194,11 @@ class PhysicsThreadControlLifecycleMixin:
             mpc_r = float(self.state.mpc_r)
             mpc_lf = float(np.clip(float(self.state.mpc_lf), ui_defaults.MPC_LF_MIN, ui_defaults.MPC_LF_MAX))
             mpc_ld = float(np.clip(float(self.state.mpc_ld), ui_defaults.MPC_LD_MIN, ui_defaults.MPC_LD_MAX))
+            pre_contact_velocity_scale = float(np.clip(
+                float(getattr(self.state, "pre_contact_velocity_scale", ui_defaults.DEFAULT_PRE_CONTACT_VELOCITY_SCALE)),
+                ui_defaults.PRE_CONTACT_VELOCITY_SCALE_MIN,
+                ui_defaults.PRE_CONTACT_VELOCITY_SCALE_MAX,
+            ))
             sampling_rate_hz = float(np.clip(
                 float(getattr(self.state, "controller_sampling_rate_hz", ui_defaults.DEFAULT_CONTROLLER_SAMPLING_RATE_HZ)),
                 ui_defaults.CONTROLLER_SAMPLING_RATE_MIN_HZ,
@@ -186,6 +207,7 @@ class PhysicsThreadControlLifecycleMixin:
             self.state.controller_sampling_rate_hz = sampling_rate_hz
             self.state.mpc_lf = mpc_lf
             self.state.mpc_ld = mpc_ld
+            self.state.pre_contact_velocity_scale = pre_contact_velocity_scale
 
         with lock_ctx:
             self.controller_rate_hz = float(sampling_rate_hz)
@@ -210,6 +232,12 @@ class PhysicsThreadControlLifecycleMixin:
                     self.ctrl.L_d = mpc_ld
                     self.ctrl.nominal_observer_lf = float(mpc_lf)
                     self.ctrl.nominal_observer_ld = float(mpc_ld)
+                if hasattr(self.ctrl, "pre_contact_velocity_scale"):
+                    self.ctrl.pre_contact_velocity_scale = float(pre_contact_velocity_scale)
+                if hasattr(self.ctrl, "nominal_pre_contact_velocity_scale"):
+                    self.ctrl.nominal_pre_contact_velocity_scale = float(pre_contact_velocity_scale)
+                if hasattr(self.ctrl, "_sync_intent_policy"):
+                    self.ctrl._sync_intent_policy()
             control_cfg = {
                 "target_force": target,
                 "control_type": ctrl_type,
@@ -223,6 +251,7 @@ class PhysicsThreadControlLifecycleMixin:
                 "balance_gain": bal_gain,
                 "cross_gain": cross_gain,
                 "controller_sampling_rate_hz": sampling_rate_hz,
+                "pre_contact_velocity_scale": pre_contact_velocity_scale,
             }
             self._optimization_control_cfg_cache = dict(control_cfg)
             return control_cfg

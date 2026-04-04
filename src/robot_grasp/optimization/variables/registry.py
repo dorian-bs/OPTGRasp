@@ -35,6 +35,7 @@ CONTROLLER_GENE_ORDER = (
     "mpc_lf",
     "mpc_ld",
     "mpc_horizon",
+    "pre_contact_velocity_scale",
     "controller_sampling_rate_hz",
     "controller_input_filter_method",
     "controller_input_filter_alpha",
@@ -52,6 +53,7 @@ CONTROLLER_GENE_LABELS = {
     "mpc_lf": "MPC L_f",
     "mpc_ld": "MPC L_d",
     "mpc_horizon": "MPC Horizon",
+    "pre_contact_velocity_scale": "Pre-Contact Closing Scale",
     "controller_sampling_rate_hz": "Sampling Freq (Hz)",
     "controller_input_filter_method": "Input Filter Method",
     "controller_input_filter_alpha": "Input Alpha",
@@ -68,6 +70,7 @@ CONTROLLER_NUMERIC_GENES = (
     "mpc_lf",
     "mpc_ld",
     "mpc_horizon",
+    "pre_contact_velocity_scale",
     "controller_sampling_rate_hz",
     "controller_input_filter_alpha",
     "controller_input_filter_beta",
@@ -91,6 +94,7 @@ def _controller_gene_specs():
         ControllerGeneSpec("mpc_lf", CONTROLLER_GENE_LABELS["mpc_lf"], "float"),
         ControllerGeneSpec("mpc_ld", CONTROLLER_GENE_LABELS["mpc_ld"], "float"),
         ControllerGeneSpec("mpc_horizon", CONTROLLER_GENE_LABELS["mpc_horizon"], "int"),
+        ControllerGeneSpec("pre_contact_velocity_scale", CONTROLLER_GENE_LABELS["pre_contact_velocity_scale"], "float"),
         ControllerGeneSpec("controller_sampling_rate_hz", CONTROLLER_GENE_LABELS["controller_sampling_rate_hz"], "float"),
         ControllerGeneSpec("controller_input_filter_method", CONTROLLER_GENE_LABELS["controller_input_filter_method"], "categorical"),
         ControllerGeneSpec("controller_input_filter_alpha", CONTROLLER_GENE_LABELS["controller_input_filter_alpha"], "float"),
@@ -140,6 +144,10 @@ def controller_gene_search_bounds():
         float(getattr(ui_defaults, "OPTIMIZATION_MPC_HORIZON_SEARCH_MIN", 1)),
         float(getattr(ui_defaults, "OPTIMIZATION_MPC_HORIZON_SEARCH_MAX", 2000)),
     )
+    out["pre_contact_velocity_scale"] = (
+        float(getattr(ui_defaults, "OPTIMIZATION_PRE_CONTACT_VELOCITY_SCALE_SEARCH_MIN", 0.01)),
+        float(getattr(ui_defaults, "OPTIMIZATION_PRE_CONTACT_VELOCITY_SCALE_SEARCH_MAX", 3.0)),
+    )
     out["controller_sampling_rate_hz"] = (
         float(getattr(ui_defaults, "OPTIMIZATION_CTRL_RATE_SEARCH_MIN_HZ", 0.1)),
         float(getattr(ui_defaults, "OPTIMIZATION_CTRL_RATE_SEARCH_MAX_HZ", 5000.0)),
@@ -172,6 +180,7 @@ def controller_default_fixed_values():
     defaults["mpc_lf"] = float(ui_defaults.DEFAULT_MPC_LF)
     defaults["mpc_ld"] = float(ui_defaults.DEFAULT_MPC_LD)
     defaults["mpc_horizon"] = int(ui_defaults.DEFAULT_MPC_HORIZON)
+    defaults["pre_contact_velocity_scale"] = float(ui_defaults.DEFAULT_PRE_CONTACT_VELOCITY_SCALE)
     defaults["controller_sampling_rate_hz"] = float(ui_defaults.DEFAULT_CONTROLLER_SAMPLING_RATE_HZ)
     defaults["controller_input_filter_method"] = str(
         ui_defaults.canonical_input_filter_method(

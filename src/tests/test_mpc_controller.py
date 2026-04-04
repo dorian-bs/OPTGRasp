@@ -465,6 +465,25 @@ class TestMPCSoftContactDetection(unittest.TestCase):
         self.assertLess(mpc.pre_contact_velocity_scale, 0.75)  # More careful approach
         self.assertLess(mpc.intent_policy.config.pre_contact_velocity_scale, 0.75)
 
+    def test_rigid_mode_restores_nominal_pre_contact_velocity_scale(self):
+        """Rigid-mode adaptation should restore the tuned nominal pre-contact scale."""
+        mpc = self._make_mpc()
+        nominal_scale = 1.4
+        mpc.pre_contact_velocity_scale = nominal_scale
+        mpc.nominal_pre_contact_velocity_scale = nominal_scale
+        mpc._sync_intent_policy()
+
+        mpc._update_observer_gains_for_mode(ContactMode.SOFT_ELASTIC)
+        self.assertLess(float(mpc.pre_contact_velocity_scale), float(nominal_scale))
+
+        mpc._update_observer_gains_for_mode(ContactMode.RIGID)
+        self.assertAlmostEqual(float(mpc.pre_contact_velocity_scale), float(nominal_scale), places=9)
+        self.assertAlmostEqual(
+            float(mpc.intent_policy.config.pre_contact_velocity_scale),
+            float(nominal_scale),
+            places=9,
+        )
+
     def test_contact_mode_debounce_rejects_single_rigid_outlier(self):
         """Soft mode should not flip to rigid on a single high rise-rate outlier."""
         mpc = self._make_mpc()
