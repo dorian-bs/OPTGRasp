@@ -121,6 +121,22 @@ class TestSharedStateControllerIO(unittest.TestCase):
                 state.set_last_used_xml("pincer/pincer_hanging.xml")
                 self.assertEqual(SharedState.get_last_used_xml(), "pincer/pincer_hanging.xml")
 
+    def test_save_and_load_controller_profile_preserves_negative_target_force(self):
+        """Validate profile round trip preserves signed target-force release intents."""
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            cfg_dir = Path(tmp_dir)
+            with mock.patch.object(shared_state_module, "CONTROLLER_CONFIG_DIR", cfg_dir):
+                state = SharedState()
+                state.save_name = "signed_target_profile"
+                state.target_force = -0.7
+
+                state.save_controller()
+
+                state.target_force = 0.4
+                state.load_controller("signed_target_profile")
+
+                self.assertAlmostEqual(state.target_force, -0.7)
+
     def test_sensor_preferences_persist_controller_type(self):
         """Validate sensor preferences persist controller type."""
         with tempfile.TemporaryDirectory() as tmp_dir:

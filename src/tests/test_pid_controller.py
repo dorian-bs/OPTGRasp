@@ -227,6 +227,26 @@ class TestPIDControllerPhaseHandling(unittest.TestCase):
         out = pid.update(0.6, dt=0.02)
         self.assertGreaterEqual(out, 0.0)
 
+    def test_release_phase_respects_contact_slew_limit(self):
+        """Release with contact should honor contact-scaled slew limits."""
+        pid = PIDController(kp=1.0, ki=0.0, kd=0.0, setpoint=-0.8, output_limit=0.8, max_velocity=2.5)
+        pid.release_target_threshold = -1e-6
+        pid.release_contact_threshold = 0.10
+        pid.release_contact_hysteresis = 0.02
+        pid.release_contact_confirm_steps = 1
+        pid.release_noise_force_floor = 0.0
+        pid.release_contact_filter_alpha = 1.0
+        pid.release_contact_velocity_scale = 0.2
+        pid.last_output = 0.3
+
+        dt = 0.02
+        out = pid.update(0.3, dt=dt, target_force=-0.8)
+        max_step = pid.max_velocity * dt * pid.release_contact_velocity_scale
+
+        self.assertLessEqual(abs(out - 0.3), max_step + 1e-9)
+        self.assertGreaterEqual(out, -pid.output_limit)
+        self.assertLessEqual(out, pid.output_limit)
+
 
 class TestPIDMPCReleaseParity(unittest.TestCase):
     """Matched release configuration should produce consistent PID/MPC release shaping."""
@@ -264,6 +284,36 @@ class TestPIDMPCReleaseParity(unittest.TestCase):
             self.assertAlmostEqual(pid_out, mpc_out, places=9)
 
         self.assertEqual(pid._release_in_contact, mpc._release_in_contact)
+
+    def test_low_positive_precontact_sequence_matches_mpc_under_noise(self):
+        """PID and MPC should keep matched low-force pre-contact behavior under noise."""
+        pid = PIDController(kp=1.0, ki=0.0, kd=0.0, setpoint=0.03, output_limit=0.8, max_velocity=2.5)
+        mpc = RobustGraspMPC(output_limit=0.8, max_velocity=2.5, soft_contact_enable=False)
+
+        for controller in (pid, mpc):
+            controller.pre_contact_force_threshold = 0.05
+            controller.zero_target_touch_threshold = 0.01
+            controller.low_force_target_threshold = 0.10
+            controller.low_force_precontact_output_ratio = 0.18
+            controller.pre_contact_velocity_scale = 1.0
+
+        dt = 0.02
+        max_step = pid.max_velocity * dt
+        prev_pid = float(pid.last_output)
+        prev_mpc = float(mpc.last_output)
+
+        noisy_measurements = [0.0, 0.018, 0.0, 0.022, 0.0, 0.04, 0.0, 0.024, 0.0, 0.021]
+        for measured in noisy_measurements:
+            pid_out = pid.update(measurement=measured, dt=dt, target_force=0.03)
+            mpc_out = mpc.update(current_force=measured, dt=dt, target_force=0.03)
+
+            self.assertAlmostEqual(pid_out, mpc_out, places=9)
+            self.assertGreaterEqual(pid_out, 0.0)
+            self.assertLessEqual(abs(pid_out - prev_pid), max_step + 1e-9)
+            self.assertLessEqual(abs(mpc_out - prev_mpc), max_step + 1e-9)
+
+            prev_pid = float(pid_out)
+            prev_mpc = float(mpc_out)
 
 class TestPIDControllerComponentDiagnostics(unittest.TestCase):
     """Verify P, I, D diagnostic attributes are populated."""

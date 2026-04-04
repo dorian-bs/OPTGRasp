@@ -114,6 +114,40 @@ class TestScenarioForceTargetSync(unittest.TestCase):
 
         self.assertAlmostEqual(loop.state.target_force, -0.4, places=6)
 
+    def test_clamps_positive_target_to_symmetric_scenario_limit(self):
+        """Validate positive scenario targets clamp to the same symmetric max-force limit."""
+        loop = _DummyLoop()
+        loop.state.scenario_max_force_n = 0.4
+        loop.scenario_player.scenario = SimpleNamespace(
+            target_force_times=np.array([0.0, 1.0], dtype=float),
+            target_force_values=np.array([3.0, 3.0], dtype=float),
+        )
+
+        loop._sync_target_force_from_scenario()
+
+        self.assertAlmostEqual(loop.state.target_force, 0.4, places=6)
+
+    def test_signed_interpolation_preserves_release_to_track_transition(self):
+        """Validate signed interpolation keeps negative/positive phases across zero crossing."""
+        loop = _DummyLoop()
+        loop.state.scenario_max_force_n = 2.0
+        loop.scenario_player.scenario = SimpleNamespace(
+            target_force_times=np.array([0.0, 1.0], dtype=float),
+            target_force_values=np.array([-1.0, 1.0], dtype=float),
+        )
+
+        loop.sys_time = 0.25
+        loop._sync_target_force_from_scenario()
+        release_target = float(loop.state.target_force)
+
+        loop.sys_time = 0.75
+        loop._sync_target_force_from_scenario()
+        track_target = float(loop.state.target_force)
+
+        self.assertLess(release_target, 0.0)
+        self.assertGreater(track_target, 0.0)
+        self.assertAlmostEqual(abs(release_target), abs(track_target), places=6)
+
     def test_manual_controller_mode_uses_configured_end_time_cutoff(self):
         """Validate manual controller mode uses configured end time cutoff."""
         loop = _DummyLoop()

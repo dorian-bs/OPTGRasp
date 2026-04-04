@@ -181,6 +181,26 @@ class TestMPCBasic(unittest.TestCase):
         out = mpc.update(current_force=0.6, dt=0.02, target_force=0.2)
         self.assertGreaterEqual(out, 0.0)
 
+    def test_release_phase_respects_contact_slew_limit(self):
+        """Release in contact should use contact-scaled slew and keep bounded output."""
+        mpc = self._make_mpc(output_limit=0.8, max_velocity=2.5, soft_contact_enable=False)
+        mpc.release_target_threshold = -1e-6
+        mpc.release_contact_threshold = 0.10
+        mpc.release_contact_hysteresis = 0.02
+        mpc.release_contact_confirm_steps = 1
+        mpc.release_noise_force_floor = 0.0
+        mpc.release_contact_filter_alpha = 1.0
+        mpc.release_contact_velocity_scale = 0.2
+        mpc.last_output = 0.3
+
+        dt = 0.02
+        out = mpc.update(current_force=0.3, dt=dt, target_force=-0.8)
+        max_step = mpc.max_velocity * dt * mpc.release_contact_velocity_scale
+
+        self.assertLessEqual(abs(out - 0.3), max_step + 1e-9)
+        self.assertGreaterEqual(out, -mpc.output_limit)
+        self.assertLessEqual(out, mpc.output_limit)
+
 
 class TestMPCPhaseSelection(unittest.TestCase):
     """Phase selection behavior delegated to force-intent policy."""
@@ -459,14 +479,21 @@ class TestMPCSoftContactDetection(unittest.TestCase):
             force += 0.0002
         self.assertEqual(mpc.contact_mode, ContactMode.SOFT_ELASTIC)
 
-        mpc.update(current_force=0.20, dt=0.02, target_force=0.2)
-        mpc.update(current_force=0.2001, dt=0.02, target_force=0.2)
-        self.assertEqual(mpc.contact_mode, ContactMode.SOFT_ELASTIC)
+        mode_history = []
+        force_trace = [0.0592, 0.0589, 0.0594, 0.0588, 0.0604, 0.0600, 0.0616, 0.0632]
+        for force in force_trace:
+            mpc.update(current_force=force, dt=0.02, target_force=0.2)
+            mode_history.append(mpc.contact_mode)
 
-        mpc.update(current_force=0.30, dt=0.02, target_force=0.2)
-        self.assertEqual(mpc.contact_mode, ContactMode.SOFT_ELASTIC)
-        mpc.update(current_force=0.45, dt=0.02, target_force=0.2)
-        self.assertEqual(mpc.contact_mode, ContactMode.RIGID)
+        # Single outliers and threshold jitter should not chatter the mode.
+        for mode in mode_history[:-1]:
+            self.assertEqual(mode, ContactMode.SOFT_ELASTIC)
+        self.assertEqual(mode_history[-1], ContactMode.RIGID)
+
+        switch_count = sum(
+            1 for prev, nxt in zip(mode_history, mode_history[1:]) if prev != nxt
+        )
+        self.assertEqual(switch_count, 1)
 
 
 class TestMPCSoftContactForceTracking(unittest.TestCase):
@@ -488,10 +515,12 @@ class TestMPCSoftContactForceTracking(unittest.TestCase):
         for _ in range(50):
             mpc_rigid.update(current_force=0.3, dt=0.02, target_force=target)
             mpc_soft.update(current_force=0.3, dt=0.02, target_force=target)
-        
-        # Both should reach similar final states, but soft converges smoother
-        self.assertIsNotNone(mpc_rigid.last_output)
-        self.assertIsNotNone(mpc_soft.last_output)
+
+        # Both paths should stay bounded and contact-seeking for positive targets.
+        self.assertLessEqual(abs(mpc_rigid.last_output), 0.5 + 1e-9)
+        self.assertLessEqual(abs(mpc_soft.last_output), 0.5 + 1e-9)
+        self.assertGreaterEqual(mpc_rigid.last_output, 0.0)
+        self.assertGreaterEqual(mpc_soft.last_output, 0.0)
 
 
 if __name__ == "__main__":

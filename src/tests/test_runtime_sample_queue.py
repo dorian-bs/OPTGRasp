@@ -111,6 +111,23 @@ class TestRuntimeSampleQueue(unittest.TestCase):
         self.assertAlmostEqual(ui.state.tactile_force_data["tactile_left_tip"][-1], 0.0)
         self.assertAlmostEqual(ui.state.torque_data["torque_left_j1"][-1], 0.0)
 
+    def test_drain_queue_preserves_signed_target_force_values(self):
+        """Validate queue drain preserves signed target-force samples for release traces."""
+        ui = _RuntimeQueueDummy()
+        ui.state.runtime_sample_queue.append(
+            {
+                "time": 0.75,
+                "target_force": -0.6,
+                "smart_force": 0.05,
+            }
+        )
+
+        with ui.state.lock:
+            drained = ui._drain_runtime_sample_queue_locked()
+
+        self.assertEqual(drained, 1)
+        self.assertAlmostEqual(ui.state.plot_data["target_force"][-1], -0.6)
+
     def test_plot_refresh_requires_new_sample_in_run_mode(self):
         """Validate plot refresh in run mode requires both new data and period elapse."""
         ui = _RuntimeQueueDummy()

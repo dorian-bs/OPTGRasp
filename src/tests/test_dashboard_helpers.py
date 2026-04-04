@@ -181,6 +181,29 @@ class TestDashboardHelpers(unittest.TestCase):
         self.assertGreaterEqual(float(item["end_time_s"]), float(getattr(ui_defaults, "SCENARIO_END_TIME_MIN_S", 0.25)))
         self.assertLessEqual(float(item["max_force_n"]), float(getattr(ui_defaults, "SCENARIO_MAX_FORCE_MAX_N", 25.0)))
 
+    def test_sanitize_scenario_runtime_tuning_clamps_negative_max_force(self):
+        """Validate sanitize scenario runtime tuning keeps max-force bounds positive."""
+        parsed = sanitize_scenario_runtime_tuning(
+            {
+                "lift_cycle": {"max_force_n": -5.0},
+            },
+            end_time_bounds=(
+                float(getattr(ui_defaults, "SCENARIO_END_TIME_MIN_S", 0.25)),
+                float(getattr(ui_defaults, "SCENARIO_END_TIME_MAX_S", 60.0)),
+            ),
+            max_force_bounds=(
+                float(getattr(ui_defaults, "SCENARIO_MAX_FORCE_MIN_N", 0.05)),
+                float(getattr(ui_defaults, "SCENARIO_MAX_FORCE_MAX_N", 25.0)),
+            ),
+        )
+
+        item = dict(parsed["lift_cycle"])
+        self.assertAlmostEqual(
+            float(item["max_force_n"]),
+            float(getattr(ui_defaults, "SCENARIO_MAX_FORCE_MIN_N", 0.05)),
+            places=6,
+        )
+
     def test_infer_position_target_bounds(self):
         """Validate infer position target bounds."""
         specs = [
