@@ -433,6 +433,7 @@ DEFAULT_SHOW_TORQUE_PLOT = True
 DEFAULT_SHOW_DIAG_PLOT = True
 DEFAULT_SHOW_FORCE_LOCATION_PLOT = True
 DEFAULT_SHOW_OPTIMIZATION_EVOLUTION_PLOT = False
+DEFAULT_SHOW_OPTIMIZATION_STAR_PLOT = False
 
 # 2x2 dashboard slot assignments. Each slot selects a plot key.
 PLOT_SLOT_KEYS = ("slot_1", "slot_2", "slot_3", "slot_4")
@@ -465,6 +466,9 @@ OPTIMIZATION_RESULT_TOP_K = 10
 DEFAULT_OPTIMIZATION_RUNTIME_SPEED_SCALE = 1.0
 OPTIMIZATION_RUNTIME_SPEED_SCALE_MIN = 0.25
 OPTIMIZATION_RUNTIME_SPEED_SCALE_MAX = 15.0
+DEFAULT_OPTIMIZATION_STAR_HISTORY_COUNT = 5
+OPTIMIZATION_STAR_HISTORY_COUNT_MIN = 1
+OPTIMIZATION_STAR_HISTORY_COUNT_MAX = 20
 DEFAULT_OPTIMIZATION_RENDER_DECOUPLE = True
 DEFAULT_OPTIMIZATION_RENDER_MAX_FPS = 20.0
 OPTIMIZATION_RENDER_MAX_FPS_MIN = 1.0
@@ -712,6 +716,7 @@ PLOT_DEFAULTS = {
     "show_diag_plot": DEFAULT_SHOW_DIAG_PLOT,
     "show_force_location_plot": DEFAULT_SHOW_FORCE_LOCATION_PLOT,
     "show_optimization_evolution_plot": DEFAULT_SHOW_OPTIMIZATION_EVOLUTION_PLOT,
+    "show_optimization_star_plot": DEFAULT_SHOW_OPTIMIZATION_STAR_PLOT,
 }
 
 PLOT_AXIS_DEFAULTS = {
@@ -747,6 +752,7 @@ OPTIMIZATION_DEFAULTS = {
     "elite_count": DEFAULT_OPTIMIZATION_ELITE_COUNT,
     "algorithm": DEFAULT_OPTIMIZATION_ALGORITHM,
     "runtime_speed_scale": DEFAULT_OPTIMIZATION_RUNTIME_SPEED_SCALE,
+    "star_history_count": DEFAULT_OPTIMIZATION_STAR_HISTORY_COUNT,
     "fidelity_profile": DEFAULT_OPTIMIZATION_FIDELITY_PROFILE,
     "use_noisy_measurement": DEFAULT_OPTIMIZATION_USE_NOISY_MEASUREMENT,
     "fitness": {
@@ -1032,6 +1038,7 @@ def optimization_preferences_defaults() -> dict[str, object]:
         "optimization_result_name": "",
         "optimization_run_headless": False,
         "optimization_evolution_use_moving_average": False,
+        "optimization_star_history_count": int(DEFAULT_OPTIMIZATION_STAR_HISTORY_COUNT),
         "optimization_sensor_model_strict_mode": True,
         "optimization_runtime_speed_scale": float(DEFAULT_OPTIMIZATION_RUNTIME_SPEED_SCALE),
         "optimization_fidelity_profile": str(DEFAULT_OPTIMIZATION_FIDELITY_PROFILE),

@@ -185,6 +185,7 @@ class UILayoutMixin:
             "plot_force_location",
             "plot_optimization",
             "plot_optimization_evolution",
+            "plot_optimization_star",
         ):
             if dpg.does_item_exist(plot_tag):
                 dpg.configure_item(plot_tag, width=metrics.plot_width, height=metrics.plot_height)
@@ -561,6 +562,7 @@ class UILayoutMixin:
                                         ("Controller Diagnostics", "ui_curve_section_diag", "show_diag_plot", "diag"),
                                         ("Optimization", "ui_curve_section_optimization", "show_optimization_plot", "optimization"),
                                         ("Optimization Evolution", "ui_curve_section_optimization_evolution", "show_optimization_evolution_plot", "optimization_evolution"),
+                                        ("Optimization Star", "ui_curve_section_optimization_star", "show_optimization_star_plot", "optimization_star"),
                                     ]
                                     for section_label, section_tag, state_attr, plot_key in curve_sections:
                                         with dpg.tree_node(
@@ -589,6 +591,10 @@ class UILayoutMixin:
                                                 dpg.add_separator()
                                                 dpg.add_text("Evolved Parameters", color=(180, 180, 180, 255))
                                                 dpg.add_group(tag=self._OPT_EVO_DYNAMIC_GROUP_TAG)
+                                            elif plot_key == "optimization_star":
+                                                dpg.add_separator()
+                                                dpg.add_text("Recent Batch Best Solutions", color=(180, 180, 180, 255))
+                                                dpg.add_group(tag=self._OPT_STAR_DYNAMIC_GROUP_TAG)
                                     dpg.add_separator()
                                     dpg.add_text("Plot Slots", color=(180, 180, 180, 255))
                                     slot_assignments = dict(getattr(self.state, "plot_slot_assignments", ui_defaults.DEFAULT_PLOT_SLOT_ASSIGNMENTS) or {})
@@ -1159,6 +1165,22 @@ class UILayoutMixin:
                                                 user_data="optimization_evolution_use_moving_average",
                                                 tag="ui_opt_evo_moving_avg",
                                             )
+                                            dpg.add_slider_int(
+                                                label="Star History Count",
+                                                default_value=int(
+                                                    getattr(
+                                                        self,
+                                                        "optimization_star_history_count",
+                                                        getattr(ui_defaults, "DEFAULT_OPTIMIZATION_STAR_HISTORY_COUNT", 5),
+                                                    )
+                                                ),
+                                                min_value=int(getattr(ui_defaults, "OPTIMIZATION_STAR_HISTORY_COUNT_MIN", 1)),
+                                                max_value=int(getattr(ui_defaults, "OPTIMIZATION_STAR_HISTORY_COUNT_MAX", 20)),
+                                                callback=self._set_optimization_param,
+                                                user_data="optimization_star_history_count",
+                                                width=compact_slider_w,
+                                                tag="ui_opt_star_history_count",
+                                            )
                                             with dpg.tree_node(label="Reset", default_open=False, tag="ui_opt_reset_tree"):
                                                 dpg.add_text("This resets all optimization parameters to defaults.", color=(180, 140, 140, 255), wrap=compact_slider_w)
                                                 dpg.add_button(
@@ -1673,6 +1695,13 @@ class UILayoutMixin:
                             dpg.add_plot_axis(dpg.mvYAxis, label="Normalized Value / Category Fraction", tag="y_axis_opt_evo")
                             dpg.set_axis_limits("x_axis_opt_evo", 1.0, 2.0)
                             dpg.set_axis_limits("y_axis_opt_evo", 0.0, 1.0)
+
+                        with dpg.plot(label="Optimization Quality Star (Recent Batch Best)", height=400, width=540, tag="plot_optimization_star", show=False):
+                            dpg.add_plot_legend(tag="legend_optimization_star", show=bool(getattr(self.state, "plot_show_legends", True)))
+                            dpg.add_plot_axis(dpg.mvXAxis, label="Quality Space X", tag="x_axis_opt_star")
+                            dpg.add_plot_axis(dpg.mvYAxis, label="Quality Space Y", tag="y_axis_opt_star")
+                            dpg.set_axis_limits("x_axis_opt_star", -1.15, 1.15)
+                            dpg.set_axis_limits("y_axis_opt_star", -1.15, 1.15)
 
     def _finalize_build(self):
         dpg.show_viewport()

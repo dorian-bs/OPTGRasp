@@ -4,6 +4,7 @@ Role in runtime architecture:
     Verifies deterministic behavior and regression contracts for runtime-critical modules.
 Key collaborators:
     - `robot_grasp.ui.dashboard.analysis.optimization.UIOptimizationMixin`
+    - `robot_grasp.ui.dashboard.analysis.plotting.UIPlottingMixin`
 Invariants and safety constraints:
     - Tests should encode deterministic and realism-critical contracts as explicit assertions.
     - Avoid brittle checks that depend on nondeterministic ordering or timing side effects.
@@ -14,6 +15,7 @@ import threading
 import unittest
 from types import SimpleNamespace
 
+from robot_grasp.ui.dashboard.analysis.plotting import UIPlottingMixin
 from robot_grasp.ui.dashboard.analysis.optimization import UIOptimizationMixin
 
 
@@ -105,6 +107,46 @@ class TestOptimizationEvolutionPlotData(unittest.TestCase):
         )
         self.assertEqual(ideal_frac, [1.0, 0.5])
         self.assertEqual(n1_frac, [0.0, 0.5])
+
+    def test_star_quality_normalization_inverts_penalties(self):
+        """Validate star quality normalization flips lower penalties to higher quality."""
+        qualities = UIPlottingMixin._optimization_star_quality_from_penalties(
+            [
+                [1.0, 2.0, 3.0],
+                [2.0, 1.0, 4.0],
+            ]
+        )
+
+        self.assertEqual(len(qualities), 2)
+        self.assertAlmostEqual(float(qualities[0][0]), 1.0, places=6)
+        self.assertAlmostEqual(float(qualities[1][0]), 0.0, places=6)
+        self.assertAlmostEqual(float(qualities[0][1]), 0.0, places=6)
+        self.assertAlmostEqual(float(qualities[1][1]), 1.0, places=6)
+
+    def test_star_quality_normalization_handles_nan_and_flat_axes(self):
+        """Validate star quality normalization handles NaN and zero-span axes deterministically."""
+        qualities = UIPlottingMixin._optimization_star_quality_from_penalties(
+            [
+                [float("nan"), 5.0],
+                [1.0, 5.0],
+            ]
+        )
+
+        self.assertAlmostEqual(float(qualities[0][0]), 0.0, places=6)
+        self.assertAlmostEqual(float(qualities[1][0]), 1.0, places=6)
+        self.assertAlmostEqual(float(qualities[0][1]), 1.0, places=6)
+        self.assertAlmostEqual(float(qualities[1][1]), 1.0, places=6)
+
+    def test_star_polygon_xy_returns_closed_polygon(self):
+        """Validate star polygon helper returns a closed path in normalized bounds."""
+        x_vals, y_vals = UIPlottingMixin._optimization_star_polygon_xy([0.2, 0.4, 0.6, 0.8, 1.0, 0.5])
+
+        self.assertEqual(len(x_vals), 7)
+        self.assertEqual(len(y_vals), 7)
+        self.assertAlmostEqual(float(x_vals[0]), float(x_vals[-1]), places=9)
+        self.assertAlmostEqual(float(y_vals[0]), float(y_vals[-1]), places=9)
+        self.assertTrue(all(abs(float(v)) <= 1.0 for v in x_vals))
+        self.assertTrue(all(abs(float(v)) <= 1.0 for v in y_vals))
 
 
 if __name__ == "__main__":

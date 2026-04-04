@@ -74,7 +74,7 @@ class TestDashboardHelpers(unittest.TestCase):
             },
             default_assignments=ui_defaults.DEFAULT_PLOT_SLOT_ASSIGNMENTS,
             slot_keys=ui_defaults.PLOT_SLOT_KEYS,
-            valid_plot_keys=["force", "adc", "torque", "diag", "optimization", "optimization_evolution", "force_location"],
+            valid_plot_keys=["force", "adc", "torque", "diag", "optimization", "optimization_evolution", "optimization_star", "force_location"],
         )
 
         self.assertEqual(set(assignments.keys()), set(ui_defaults.PLOT_SLOT_KEYS))

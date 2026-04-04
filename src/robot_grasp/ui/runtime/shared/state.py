@@ -186,6 +186,7 @@ class SharedState:
         self.show_diag_plot = ui_defaults.DEFAULT_SHOW_DIAG_PLOT
         self.show_force_location_plot = ui_defaults.DEFAULT_SHOW_FORCE_LOCATION_PLOT
         self.show_optimization_evolution_plot = bool(getattr(ui_defaults, "DEFAULT_SHOW_OPTIMIZATION_EVOLUTION_PLOT", False))
+        self.show_optimization_star_plot = bool(getattr(ui_defaults, "DEFAULT_SHOW_OPTIMIZATION_STAR_PLOT", False))
         self.plot_curve_visibility = {}
         self.plot_slot_assignments = dict(ui_defaults.DEFAULT_PLOT_SLOT_ASSIGNMENTS)
 
@@ -225,6 +226,7 @@ class SharedState:
         self.optimization_best_fitness = float("-inf")
         self.optimization_generation_history = collections.deque(maxlen=OPTIMIZATION_HISTORY_MAX_POINTS)
         self.optimization_best_history = collections.deque(maxlen=OPTIMIZATION_HISTORY_MAX_POINTS)
+        self.optimization_batch_best_history = collections.deque(maxlen=OPTIMIZATION_HISTORY_MAX_POINTS)
         self.optimization_best_candidates = []
         self.optimization_individual_index_history = collections.deque(maxlen=OPTIMIZATION_HISTORY_MAX_POINTS)
         self.optimization_evolved_numeric_history = {}
@@ -1192,6 +1194,8 @@ class SharedState:
                 "show_torque_plot": self.show_torque_plot,
                 "show_diag_plot": self.show_diag_plot,
                 "show_force_location_plot": bool(getattr(self, "show_force_location_plot", ui_defaults.DEFAULT_SHOW_FORCE_LOCATION_PLOT)),
+                "show_optimization_evolution_plot": bool(getattr(self, "show_optimization_evolution_plot", getattr(ui_defaults, "DEFAULT_SHOW_OPTIMIZATION_EVOLUTION_PLOT", False))),
+                "show_optimization_star_plot": bool(getattr(self, "show_optimization_star_plot", getattr(ui_defaults, "DEFAULT_SHOW_OPTIMIZATION_STAR_PLOT", False))),
                 "plot_curve_visibility": {
                     str(key): bool(value)
                     for key, value in dict(getattr(self, "plot_curve_visibility", {}) or {}).items()
@@ -1358,6 +1362,18 @@ class SharedState:
             self.show_torque_plot = data.get("show_torque_plot", ui_defaults.DEFAULT_SHOW_TORQUE_PLOT)
             self.show_diag_plot = data.get("show_diag_plot", ui_defaults.DEFAULT_SHOW_DIAG_PLOT)
             self.show_force_location_plot = bool(data.get("show_force_location_plot", ui_defaults.DEFAULT_SHOW_FORCE_LOCATION_PLOT))
+            self.show_optimization_evolution_plot = bool(
+                data.get(
+                    "show_optimization_evolution_plot",
+                    getattr(ui_defaults, "DEFAULT_SHOW_OPTIMIZATION_EVOLUTION_PLOT", False),
+                )
+            )
+            self.show_optimization_star_plot = bool(
+                data.get(
+                    "show_optimization_star_plot",
+                    getattr(ui_defaults, "DEFAULT_SHOW_OPTIMIZATION_STAR_PLOT", False),
+                )
+            )
             loaded_curve_visibility = data.get("plot_curve_visibility", None)
             if isinstance(loaded_curve_visibility, dict):
                 parsed_curve_visibility = {}

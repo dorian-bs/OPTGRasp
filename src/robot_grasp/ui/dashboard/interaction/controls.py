@@ -1722,6 +1722,13 @@ class UIControlsMixin:
                 ),
                 "ui_opt_run_headless": bool(getattr(self, "optimization_run_headless", False)),
                 "ui_opt_evo_moving_avg": bool(getattr(self, "optimization_evolution_use_moving_average", False)),
+                "ui_opt_star_history_count": int(
+                    getattr(
+                        self,
+                        "optimization_star_history_count",
+                        getattr(ui_defaults, "DEFAULT_OPTIMIZATION_STAR_HISTORY_COUNT", 5),
+                    )
+                ),
                 "ui_opt_use_noisy_measurement": bool(getattr(self, "optimization_use_noisy_measurement", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_USE_NOISY_MEASUREMENT", True))),
                 "ui_opt_algorithm": str(getattr(self, "optimization_algorithm", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_ALGORITHM", "ga_elite")) or getattr(ui_defaults, "DEFAULT_OPTIMIZATION_ALGORITHM", "ga_elite")),
                 "ui_opt_speed_scale": float(getattr(self, "optimization_runtime_speed_scale", ui_defaults.DEFAULT_OPTIMIZATION_RUNTIME_SPEED_SCALE)),

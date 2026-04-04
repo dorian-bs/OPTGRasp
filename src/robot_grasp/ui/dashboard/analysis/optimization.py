@@ -59,6 +59,7 @@ from robot_grasp.config.scenarios import (
 from robot_grasp.config.paths import CONTROLLER_CONFIG_DIR
 from robot_grasp.robotics.sensing import defaults as sensor_defaults
 import robot_grasp.ui.runtime.shared.defaults as ui_defaults
+from robot_grasp.ui.dashboard.interaction.controls import UIControlsMixin
 from robot_grasp.ui.dashboard.helpers.normalization import (
     clamp_float,
     clamp_int,
@@ -169,6 +170,13 @@ class UIOptimizationMixin:
             "optimization_result_name": str(getattr(self, "optimization_result_name", "") or ""),
             "optimization_run_headless": bool(getattr(self, "optimization_run_headless", False)),
             "optimization_evolution_use_moving_average": bool(getattr(self, "optimization_evolution_use_moving_average", False)),
+            "optimization_star_history_count": int(
+                getattr(
+                    self,
+                    "optimization_star_history_count",
+                    getattr(ui_defaults, "DEFAULT_OPTIMIZATION_STAR_HISTORY_COUNT", 5),
+                )
+            ),
             "optimization_runtime_speed_scale": float(getattr(self, "optimization_runtime_speed_scale", ui_defaults.DEFAULT_OPTIMIZATION_RUNTIME_SPEED_SCALE)),
             "optimization_fidelity_profile": str(
                 ui_defaults.canonical_optimization_fidelity_profile(
@@ -546,6 +554,7 @@ class UIOptimizationMixin:
             "optimization_elite_count",
             "optimization_mpc_horizon_min",
             "optimization_mpc_horizon_max",
+            "optimization_star_history_count",
         }
         if field not in int_fields:
             return False
@@ -565,6 +574,13 @@ class UIOptimizationMixin:
             value = self._normalize_optimization_parallel_workers(app_data, pop_size)
         elif field == "optimization_generations":
             value = clamp_int(app_data, ui_defaults.OPTIMIZATION_GENERATIONS_MIN, ui_defaults.OPTIMIZATION_GENERATIONS_MAX, value)
+        elif field == "optimization_star_history_count":
+            value = clamp_int(
+                app_data,
+                int(getattr(ui_defaults, "OPTIMIZATION_STAR_HISTORY_COUNT_MIN", 1)),
+                int(getattr(ui_defaults, "OPTIMIZATION_STAR_HISTORY_COUNT_MAX", 20)),
+                int(getattr(self, "optimization_star_history_count", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_STAR_HISTORY_COUNT", 5))),
+            )
         elif field == "optimization_mpc_horizon_min":
             value = clamp_int(
                 app_data,
@@ -592,6 +608,10 @@ class UIOptimizationMixin:
 
         if field == "optimization_pop_size" and bool(getattr(self, "optimization_evolution_use_moving_average", False)) and sync_ui:
             self._sync_optimization_evolution_plot_series()
+        if field == "optimization_star_history_count" and sync_ui:
+            if dpg.does_item_exist("ui_opt_star_history_count"):
+                dpg.set_value("ui_opt_star_history_count", int(value))
+            self._sync_optimization_star_plot_series()
         if field == "optimization_pop_size":
             self.optimization_parallel_workers = self._normalize_optimization_parallel_workers(
                 getattr(
@@ -1446,6 +1466,20 @@ class UIOptimizationMixin:
         scale = float(max(1e-6, float(speed_scale)))
         return float(max(0.4, (duration_s / scale) * 20.0))
 
+    def _parallel_preview_enabled(self):
+        """Allow preview evaluation only when a visible runtime is active."""
+
+        with self.state.lock:
+            headless_no_render = bool(getattr(self.state, "headless_no_render", False))
+        return bool(not headless_no_render)
+
+    @staticmethod
+    def _parallel_preview_should_run(batch_index, total_batches):
+        """Limit preview load to one representative batch per generation."""
+
+        _ = total_batches
+        return int(batch_index) == 0
+
     @staticmethod
     def _controller_compute_stage_ms(debug_info):
         """Extract controller compute duration estimate in milliseconds."""
@@ -1487,6 +1521,7 @@ class UIOptimizationMixin:
 
     def _evaluate_candidate(self, candidate, baseline_overrides, *, scenario_pool=None, rng=None):
         _ = rng
+        eval_wall_start_s = float(time.perf_counter())
         eval_scenarios = self._evaluation_scenario_sequence(candidate, scenario_pool)
 
         use_noisy_measurement = bool(
@@ -1552,7 +1587,12 @@ class UIOptimizationMixin:
 
             with self.state.lock:
                 if bool(getattr(self.state, "optimization_stop_requested", False)):
-                    return float("-inf"), {"stopped": True}
+                    eval_wall_s = float(max(0.0, time.perf_counter() - eval_wall_start_s))
+                    return float("-inf"), {
+                        "stopped": True,
+                        "eval_wall_s": float(eval_wall_s),
+                        "eval_wall_per_sim_s": float(0.0),
+                    }
 
             eval_scenario_id = str(eval_scenarios[idx])
             # Budget already represents the configured per-scenario evaluation window.
@@ -1582,7 +1622,14 @@ class UIOptimizationMixin:
             while True:
                 with self.state.lock:
                     if bool(getattr(self.state, "optimization_stop_requested", False)):
-                        return float("-inf"), {"stopped": True}
+                        eval_wall_s = float(max(0.0, time.perf_counter() - eval_wall_start_s))
+                        return float("-inf"), {
+                            "stopped": True,
+                            "eval_wall_s": float(eval_wall_s),
+                            "eval_wall_per_sim_s": float(
+                                eval_wall_s / max(1e-9, float(total_sim_elapsed))
+                            ),
+                        }
                     dbg = getattr(self.state, "debug_info", {}) or {}
                     dbg_seq = int(getattr(self.state, "optimization_debug_update_seq", 0) or 0)
                     sim_now = float(dbg.get("sim_time_s", 0.0) or 0.0)
@@ -1632,6 +1679,8 @@ class UIOptimizationMixin:
             active_idx = int((idx + 1) % len(eval_scenarios))
 
         if not force_errors:
+            eval_wall_s = float(max(0.0, time.perf_counter() - eval_wall_start_s))
+            eval_wall_per_sim_s = float(eval_wall_s / max(1e-9, float(total_sim_elapsed)))
             return -1e6, {
                 "mean_abs_error": float("inf"),
                 "mean_abs_ideal_input_gap": float("inf"),
@@ -1642,6 +1691,9 @@ class UIOptimizationMixin:
                 "eval_scenario_id": str(eval_scenarios[0]),
                 "eval_scenario_ids": list(eval_scenarios),
                 "scenario_rollovers": int(rolled_segments),
+                "eval_wall_s": float(eval_wall_s),
+                "eval_wall_per_sim_s": float(eval_wall_per_sim_s),
+                "eval_sample_count": int(len(force_errors)),
             }
 
         mean_error = float(np.mean(force_errors))
@@ -1690,6 +1742,8 @@ class UIOptimizationMixin:
             + (command_effort_weight * mean_abs_command)
             + (controller_compute_weight * mean_controller_compute_ms)
         ))
+        eval_wall_s = float(max(0.0, time.perf_counter() - eval_wall_start_s))
+        eval_wall_per_sim_s = float(eval_wall_s / max(1e-9, float(total_sim_elapsed)))
         return fitness, {
             "mean_abs_error": mean_error,
             "mean_abs_ideal_input_gap": mean_ideal_input_gap,
@@ -1708,6 +1762,9 @@ class UIOptimizationMixin:
             "eval_scenario_ids": list(eval_scenarios),
             "scenario_rollovers": int(rolled_segments),
             "eval_sim_covered_s": float(total_sim_elapsed),
+            "eval_wall_s": float(eval_wall_s),
+            "eval_wall_per_sim_s": float(eval_wall_per_sim_s),
+            "eval_sample_count": int(len(force_errors)),
         }
 
     def _random_candidate(
@@ -2101,6 +2158,15 @@ class UIOptimizationMixin:
             except Exception:
                 pass
 
+        def _safe_metric(raw_value):
+            try:
+                value = float(raw_value)
+            except (TypeError, ValueError):
+                return None
+            if not np.isfinite(value):
+                return None
+            return float(value)
+
         rng = random.Random()
         with self.state.lock:
             baseline = {
@@ -2192,6 +2258,7 @@ class UIOptimizationMixin:
             self.state.controller_input_filter_enabled = True
             self.state.optimization_generation_history.clear()
             self.state.optimization_best_history.clear()
+            self.state.optimization_batch_best_history.clear()
             self.state.optimization_best_candidates = []
 
         _emit_progress({
@@ -2424,6 +2491,19 @@ class UIOptimizationMixin:
         global_scored = []
         cma_state = {}
         worker_pool = None
+        run_wall_start_s = float(time.perf_counter())
+        worker_pool_init_wall_s = 0.0
+        parallel_preview_enabled = False
+        parallel_batch_count = 0
+        parallel_submit_wall_s = 0.0
+        parallel_future_wait_wall_s = 0.0
+        parallel_preview_eval_runs = 0
+        parallel_preview_eval_wall_s = 0.0
+        candidate_eval_wall_s_values = []
+        candidate_wall_per_sim_s_values = []
+        candidate_controller_compute_ms_values = []
+        worker_error_count = 0
+        generation_runtime_metrics = []
         display_first_batch_random = True
         previous_batch_best_candidate = None
         failed_exc = None
@@ -2435,11 +2515,14 @@ class UIOptimizationMixin:
                 worker_config["active_profile"] = str(
                     baseline.get("active_profile", ui_defaults.DEFAULT_CONTROLLER_CONFIG_FILENAME)
                 )
+                worker_pool_init_start_s = float(time.perf_counter())
                 worker_pool = ProcessPoolExecutor(
                     max_workers=int(parallel_workers),
                     initializer=_parallel_batch_worker_init,
                     initargs=(worker_config, dict(baseline)),
                 )
+                worker_pool_init_wall_s = float(max(0.0, time.perf_counter() - worker_pool_init_start_s))
+                parallel_preview_enabled = bool(self._parallel_preview_enabled())
             for gen_idx in range(1, generations + 1):
                 with self.state.lock:
                     if bool(getattr(self.state, "optimization_stop_requested", False)):
@@ -2448,6 +2531,16 @@ class UIOptimizationMixin:
                     self.state.optimization_status = f"running generation {gen_idx}/{generations}"
 
                 scored = []
+                generation_wall_start_s = float(time.perf_counter())
+                generation_parallel_batches = 0
+                generation_submit_wall_s = 0.0
+                generation_future_wait_wall_s = 0.0
+                generation_preview_eval_runs = 0
+                generation_preview_eval_wall_s = 0.0
+                generation_worker_error_start = int(worker_error_count)
+                generation_candidate_eval_wall_s_values = []
+                generation_candidate_wall_per_sim_s_values = []
+                generation_candidate_controller_compute_ms_values = []
                 if worker_pool is not None:
                     batch_size = int(max(1, int(parallel_workers)))
                     total_batches = int(max(1, len(population) // batch_size))
@@ -2462,15 +2555,24 @@ class UIOptimizationMixin:
                         if not batch_candidates:
                             continue
 
-                        preview_candidate = None
-                        if display_first_batch_random:
-                            preview_candidate = dict(rng.choice(batch_candidates))
-                            display_first_batch_random = False
-                        elif isinstance(previous_batch_best_candidate, dict) and previous_batch_best_candidate:
-                            preview_candidate = dict(previous_batch_best_candidate)
-                        else:
-                            preview_candidate = dict(rng.choice(batch_candidates))
+                        parallel_batch_count += 1
+                        generation_parallel_batches += 1
 
+                        preview_candidate = None
+                        should_preview = bool(
+                            parallel_preview_enabled
+                            and self._parallel_preview_should_run(batch_idx, total_batches)
+                        )
+                        if should_preview:
+                            if display_first_batch_random:
+                                preview_candidate = dict(rng.choice(batch_candidates))
+                                display_first_batch_random = False
+                            elif isinstance(previous_batch_best_candidate, dict) and previous_batch_best_candidate:
+                                preview_candidate = dict(previous_batch_best_candidate)
+                            else:
+                                preview_candidate = dict(rng.choice(batch_candidates))
+
+                        submit_start_s = float(time.perf_counter())
                         futures = [
                             worker_pool.submit(
                                 _parallel_batch_worker_evaluate,
@@ -2481,10 +2583,14 @@ class UIOptimizationMixin:
                             )
                             for candidate in batch_candidates
                         ]
+                        submit_elapsed_s = float(max(0.0, time.perf_counter() - submit_start_s))
+                        parallel_submit_wall_s += submit_elapsed_s
+                        generation_submit_wall_s += submit_elapsed_s
 
                         # Keep the visible runtime focused on one representative run while
                         # hidden worker processes score the full batch in parallel.
                         if preview_candidate:
+                            preview_start_s = float(time.perf_counter())
                             try:
                                 self._evaluate_candidate(
                                     preview_candidate,
@@ -2494,9 +2600,15 @@ class UIOptimizationMixin:
                                 )
                             except Exception:
                                 pass
+                            preview_elapsed_s = float(max(0.0, time.perf_counter() - preview_start_s))
+                            parallel_preview_eval_runs += 1
+                            generation_preview_eval_runs += 1
+                            parallel_preview_eval_wall_s += preview_elapsed_s
+                            generation_preview_eval_wall_s += preview_elapsed_s
 
                         batch_rows = []
                         for candidate, future in zip(batch_candidates, futures):
+                            wait_start_s = float(time.perf_counter())
                             try:
                                 worker_row = dict(future.result() or {})
                             except Exception as exc:
@@ -2505,6 +2617,9 @@ class UIOptimizationMixin:
                                     "fitness": float("-inf"),
                                     "metrics": {"worker_error": str(exc)},
                                 }
+                            wait_elapsed_s = float(max(0.0, time.perf_counter() - wait_start_s))
+                            parallel_future_wait_wall_s += wait_elapsed_s
+                            generation_future_wait_wall_s += wait_elapsed_s
 
                             row_candidate = dict(worker_row.get("candidate", {}) or dict(candidate))
                             row = {
@@ -2513,6 +2628,22 @@ class UIOptimizationMixin:
                                 "metrics": dict(worker_row.get("metrics", {}) or {}),
                                 "generation": gen_idx,
                             }
+                            row_metrics = dict(row.get("metrics", {}) or {})
+                            if str(row_metrics.get("worker_error", "") or "").strip():
+                                worker_error_count += 1
+                            eval_wall_s = _safe_metric(row_metrics.get("eval_wall_s", None))
+                            if eval_wall_s is not None:
+                                candidate_eval_wall_s_values.append(float(eval_wall_s))
+                                generation_candidate_eval_wall_s_values.append(float(eval_wall_s))
+                            eval_wall_per_sim_s = _safe_metric(row_metrics.get("eval_wall_per_sim_s", None))
+                            if eval_wall_per_sim_s is not None:
+                                candidate_wall_per_sim_s_values.append(float(eval_wall_per_sim_s))
+                                generation_candidate_wall_per_sim_s_values.append(float(eval_wall_per_sim_s))
+                            controller_compute_ms = _safe_metric(row_metrics.get("mean_controller_compute_ms", None))
+                            if controller_compute_ms is not None:
+                                candidate_controller_compute_ms_values.append(float(controller_compute_ms))
+                                generation_candidate_controller_compute_ms_values.append(float(controller_compute_ms))
+
                             batch_rows.append(row)
                             scored.append(row)
                             global_scored.append(row)
@@ -2525,7 +2656,18 @@ class UIOptimizationMixin:
 
                         if batch_rows:
                             batch_rows.sort(key=lambda r: float(r.get("fitness", float("-inf"))), reverse=True)
-                            previous_batch_best_candidate = dict(batch_rows[0].get("candidate", {}) or {})
+                            batch_best = dict(batch_rows[0] or {})
+                            previous_batch_best_candidate = dict(batch_best.get("candidate", {}) or {})
+                            with self.state.lock:
+                                self.state.optimization_batch_best_history.append(
+                                    {
+                                        "candidate": dict(batch_best.get("candidate", {}) or {}),
+                                        "fitness": float(batch_best.get("fitness", float("-inf"))),
+                                        "metrics": dict(batch_best.get("metrics", {}) or {}),
+                                        "generation": int(gen_idx),
+                                        "batch_index": int(batch_idx + 1),
+                                    }
+                                )
 
                         with self.state.lock:
                             if not bool(getattr(self.state, "optimization_stop_requested", False)):
@@ -2554,6 +2696,22 @@ class UIOptimizationMixin:
                             "metrics": dict(metrics or {}),
                             "generation": gen_idx,
                         }
+                        row_metrics = dict(row.get("metrics", {}) or {})
+                        if str(row_metrics.get("worker_error", "") or "").strip():
+                            worker_error_count += 1
+                        eval_wall_s = _safe_metric(row_metrics.get("eval_wall_s", None))
+                        if eval_wall_s is not None:
+                            candidate_eval_wall_s_values.append(float(eval_wall_s))
+                            generation_candidate_eval_wall_s_values.append(float(eval_wall_s))
+                        eval_wall_per_sim_s = _safe_metric(row_metrics.get("eval_wall_per_sim_s", None))
+                        if eval_wall_per_sim_s is not None:
+                            candidate_wall_per_sim_s_values.append(float(eval_wall_per_sim_s))
+                            generation_candidate_wall_per_sim_s_values.append(float(eval_wall_per_sim_s))
+                        controller_compute_ms = _safe_metric(row_metrics.get("mean_controller_compute_ms", None))
+                        if controller_compute_ms is not None:
+                            candidate_controller_compute_ms_values.append(float(controller_compute_ms))
+                            generation_candidate_controller_compute_ms_values.append(float(controller_compute_ms))
+
                         scored.append(row)
                         global_scored.append(row)
                         evaluated_individuals = self._record_optimization_individual_evolution(
@@ -2569,6 +2727,19 @@ class UIOptimizationMixin:
                 scored.sort(key=lambda r: float(r.get("fitness", float("-inf"))), reverse=True)
                 generation_best = float(scored[0]["fitness"])
                 generation_mean = float(np.mean([float(r["fitness"]) for r in scored]))
+
+                if worker_pool is None:
+                    generation_best_row = dict(scored[0] or {})
+                    with self.state.lock:
+                        self.state.optimization_batch_best_history.append(
+                            {
+                                "candidate": dict(generation_best_row.get("candidate", {}) or {}),
+                                "fitness": float(generation_best_row.get("fitness", float("-inf"))),
+                                "metrics": dict(generation_best_row.get("metrics", {}) or {}),
+                                "generation": int(gen_idx),
+                                "batch_index": 1,
+                            }
+                        )
 
                 with self.state.lock:
                     self.state.optimization_generation_history.append(float(generation_mean))
@@ -2586,6 +2757,27 @@ class UIOptimizationMixin:
                     "status": f"running generation {gen_idx}/{generations}",
                     "done": False,
                 })
+
+                generation_wall_s = float(max(0.0, time.perf_counter() - generation_wall_start_s))
+                generation_runtime_metrics.append(
+                    {
+                        "generation": int(gen_idx),
+                        "wall_s": float(generation_wall_s),
+                        "candidate_count": int(len(scored)),
+                        "mean_fitness": float(generation_mean),
+                        "best_fitness": float(generation_best),
+                        "parallel_batches": int(generation_parallel_batches),
+                        "submit_wall_s": float(generation_submit_wall_s),
+                        "future_wait_wall_s": float(generation_future_wait_wall_s),
+                        "preview_eval_runs": int(generation_preview_eval_runs),
+                        "preview_eval_wall_s": float(generation_preview_eval_wall_s),
+                        "worker_error_count": int(worker_error_count - generation_worker_error_start),
+                        "candidate_eval_wall_s_mean": float(np.mean(generation_candidate_eval_wall_s_values)) if generation_candidate_eval_wall_s_values else 0.0,
+                        "candidate_eval_wall_s_p95": float(np.percentile(generation_candidate_eval_wall_s_values, 95.0)) if generation_candidate_eval_wall_s_values else 0.0,
+                        "candidate_wall_per_sim_s_mean": float(np.mean(generation_candidate_wall_per_sim_s_values)) if generation_candidate_wall_per_sim_s_values else 0.0,
+                        "candidate_controller_compute_ms_mean": float(np.mean(generation_candidate_controller_compute_ms_values)) if generation_candidate_controller_compute_ms_values else 0.0,
+                    }
+                )
 
                 elites = [dict(item["candidate"]) for item in scored[:elite_count]]
                 if optimization_algorithm == "cmaes_cov":
@@ -2638,6 +2830,22 @@ class UIOptimizationMixin:
                 ]
 
             result_name = str(getattr(self, "optimization_result_name", "") or "").strip()
+            run_wall_s = float(max(0.0, time.perf_counter() - run_wall_start_s))
+            preview_overhead_pct = float(
+                (100.0 * parallel_preview_eval_wall_s / run_wall_s)
+                if run_wall_s > 1e-9
+                else 0.0
+            )
+            submit_overhead_pct = float(
+                (100.0 * parallel_submit_wall_s / run_wall_s)
+                if run_wall_s > 1e-9
+                else 0.0
+            )
+            future_wait_share_pct = float(
+                (100.0 * parallel_future_wait_wall_s / run_wall_s)
+                if run_wall_s > 1e-9
+                else 0.0
+            )
             payload = {
                 "run_config": {
                     "sensor_groups": sensor_groups,
@@ -2646,6 +2854,8 @@ class UIOptimizationMixin:
                     "population_size": pop_size,
                     "parallel_workers": int(parallel_workers),
                     "evaluation_backend": "process_pool_hidden" if worker_pool is not None else "single_runtime",
+                    "parallel_preview_enabled": bool(parallel_preview_enabled),
+                    "parallel_preview_policy": "first_batch_per_generation",
                     "generations": generations,
                     "eval_duration_s": float(sum(self._scenario_eval_budget_s(s) for s in scenarios)),
                     "eval_duration_mode": "scenario_end_time",
@@ -2722,8 +2932,44 @@ class UIOptimizationMixin:
                     }
                     for row in top_candidates
                 ],
+                "batch_best_candidates": [
+                    {
+                        "candidate": dict(row.get("candidate", {}) or {}),
+                        "fitness": float(row.get("fitness", float("-inf"))),
+                        "metrics": dict(row.get("metrics", {}) or {}),
+                        "generation": int(row.get("generation", 0) or 0),
+                        "batch_index": int(row.get("batch_index", 0) or 0),
+                    }
+                    for row in list(getattr(self.state, "optimization_batch_best_history", []))
+                ],
                 "generation_mean_fitness": [float(v) for v in list(getattr(self.state, "optimization_generation_history", []))],
                 "generation_best_fitness": [float(v) for v in list(getattr(self.state, "optimization_best_history", []))],
+                "runtime_metrics": {
+                    "schema_version": 1,
+                    "run_wall_s": float(run_wall_s),
+                    "worker_pool_init_wall_s": float(worker_pool_init_wall_s),
+                    "parallel_batch_count": int(parallel_batch_count),
+                    "parallel_submit_wall_s": float(parallel_submit_wall_s),
+                    "parallel_future_wait_wall_s": float(parallel_future_wait_wall_s),
+                    "parallel_preview_eval_runs": int(parallel_preview_eval_runs),
+                    "parallel_preview_eval_wall_s": float(parallel_preview_eval_wall_s),
+                    "parallel_preview_overhead_pct_of_run": float(preview_overhead_pct),
+                    "parallel_submit_overhead_pct_of_run": float(submit_overhead_pct),
+                    "parallel_future_wait_share_pct_of_run": float(future_wait_share_pct),
+                    "evaluated_candidate_count": int(len(global_scored)),
+                    "worker_error_count": int(worker_error_count),
+                    "worker_error_ratio": float(
+                        float(worker_error_count) / float(max(1, len(global_scored)))
+                    ),
+                    "candidate_eval_wall_s_mean": float(np.mean(candidate_eval_wall_s_values)) if candidate_eval_wall_s_values else 0.0,
+                    "candidate_eval_wall_s_p95": float(np.percentile(candidate_eval_wall_s_values, 95.0)) if candidate_eval_wall_s_values else 0.0,
+                    "candidate_wall_per_sim_s_mean": float(np.mean(candidate_wall_per_sim_s_values)) if candidate_wall_per_sim_s_values else 0.0,
+                    "candidate_controller_compute_ms_mean": float(np.mean(candidate_controller_compute_ms_values)) if candidate_controller_compute_ms_values else 0.0,
+                    "generation_metrics": [
+                        dict(entry)
+                        for entry in list(generation_runtime_metrics)
+                    ],
+                },
             }
             self.state.save_optimization_result(result_name, payload)
 
@@ -2999,6 +3245,7 @@ class UIOptimizationMixin:
         self.optimization_input_gamma_max = float(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_INPUT_GAMMA_MAX", 1.0))
         self.optimization_result_name = ""
         self.optimization_run_headless = False
+        self.optimization_star_history_count = int(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_STAR_HISTORY_COUNT", 5))
         self.optimization_sensor_model_strict_mode = True
         self.optimization_runtime_speed_scale = float(ui_defaults.DEFAULT_OPTIMIZATION_RUNTIME_SPEED_SCALE)
         self.optimization_fidelity_profile = str(
@@ -3094,6 +3341,13 @@ class UIOptimizationMixin:
             "optimization_input_gamma_max": float(getattr(self, "optimization_input_gamma_max", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_INPUT_GAMMA_MAX", 1.0))),
             "optimization_result_name": str(getattr(self, "optimization_result_name", "") or ""),
             "optimization_run_headless": bool(getattr(self, "optimization_run_headless", False)),
+            "optimization_star_history_count": int(
+                getattr(
+                    self,
+                    "optimization_star_history_count",
+                    getattr(ui_defaults, "DEFAULT_OPTIMIZATION_STAR_HISTORY_COUNT", 5),
+                )
+            ),
             "optimization_sensor_model_strict_mode": bool(getattr(self, "optimization_sensor_model_strict_mode", True)),
             "optimization_runtime_speed_scale": float(getattr(self, "optimization_runtime_speed_scale", ui_defaults.DEFAULT_OPTIMIZATION_RUNTIME_SPEED_SCALE)),
             "optimization_fidelity_profile": str(
@@ -3328,6 +3582,7 @@ class UIOptimizationMixin:
             self.state.optimization_best_fitness = float("-inf")
             self.state.optimization_generation_history.clear()
             self.state.optimization_best_history.clear()
+            self.state.optimization_batch_best_history.clear()
             self.state.optimization_status = f"headless started: {script_path.name}"
 
         popen_kwargs = {"cwd": str(repo_root)}
@@ -3383,6 +3638,9 @@ class UIOptimizationMixin:
         loaded = payload.get("best_candidates", [])
         if not isinstance(loaded, list):
             loaded = []
+        loaded_batch_best = payload.get("batch_best_candidates", [])
+        if not isinstance(loaded_batch_best, list):
+            loaded_batch_best = []
 
         normalized = []
         for row in loaded:
@@ -3397,11 +3655,40 @@ class UIOptimizationMixin:
                 }
             )
 
+        normalized_batch_best = []
+        for row in loaded_batch_best:
+            if not isinstance(row, dict):
+                continue
+            normalized_batch_best.append(
+                {
+                    "candidate": dict(row.get("candidate", {}) or {}),
+                    "fitness": float(row.get("fitness", float("-inf"))),
+                    "metrics": dict(row.get("metrics", {}) or {}),
+                    "generation": int(row.get("generation", 0) or 0),
+                    "batch_index": int(row.get("batch_index", 0) or 0),
+                }
+            )
+        if not normalized_batch_best and normalized:
+            # Backward compatibility for old result payloads without per-batch history.
+            normalized_batch_best = [
+                {
+                    "candidate": dict(row.get("candidate", {}) or {}),
+                    "fitness": float(row.get("fitness", float("-inf"))),
+                    "metrics": dict(row.get("metrics", {}) or {}),
+                    "generation": int(row.get("generation", 0) or 0),
+                    "batch_index": int(idx + 1),
+                }
+                for idx, row in enumerate(normalized)
+            ]
+
         with self.state.lock:
             self.state.optimization_best_candidates = normalized[: int(ui_defaults.OPTIMIZATION_RESULT_TOP_K)]
+            self.state.optimization_batch_best_history.clear()
+            self.state.optimization_batch_best_history.extend(normalized_batch_best)
             self.state.optimization_status = f"loaded {selected}"
 
         self._sync_optimization_best_candidate_combo()
+        self._sync_optimization_star_plot_series()
 
     def _sync_optimization_runtime_feedback(self):
         with self.state.lock:
@@ -3599,7 +3886,7 @@ class UIOptimizationMixin:
 _PARALLEL_BATCH_WORKER_CONTEXT = None
 
 
-class _ParallelBatchWorkerSession(UIOptimizationMixin):
+class _ParallelBatchWorkerSession(UIOptimizationMixin, UIControlsMixin):
     """Minimal non-DPG session reused by hidden process workers."""
 
     def __init__(self, state, config):
