@@ -2,8 +2,8 @@
 type: code-map-module
 module: robot_grasp.config.paths
 source_path: src/robot_grasp/config/paths.py
-generated_at: 2026-04-04T15:37:16.911215+00:00
-hotspot_score: 0.154545
+generated_at: 2026-04-05T00:08:43.818440+00:00
+hotspot_score: 0.150000
 instability: 0.000000
 in_cycle: 0
 intent_source: namespace
@@ -14,9 +14,9 @@ change_risk: high
 # robot_grasp.config.paths
 
 - Source file: `src/robot_grasp/config/paths.py`
-- In degree: 17
+- In degree: 18
 - Out degree: 0
-- Hotspot score: 0.154545
+- Hotspot score: 0.150000
 - Instability: 0.000000
 
 ## Module Intent
@@ -49,6 +49,7 @@ change_risk: high
 - [robot_grasp.optimization.headless_runner](robot_grasp__optimization__headless_runner.md) (weight 2; imports 1; calls 1; symbols: rglob)
 - [robot_grasp.ui.dashboard.interaction.controls](robot_grasp__ui__dashboard__interaction__controls.md) (weight 2; imports 2; calls 0)
 - [robot_grasp.ui.dashboard.interaction.runtime](robot_grasp__ui__dashboard__interaction__runtime.md) (weight 2; imports 1; calls 1; symbols: rglob)
+- [run.architecture.profile_parallel_optimization](run__architecture__profile_parallel_optimization.md) (weight 1; imports 1; calls 0)
 - [robot_grasp.config.runtime_logging](robot_grasp__config__runtime_logging.md) (weight 1; imports 1; calls 0)
 - [robot_grasp.config.xml.controls](robot_grasp__config__xml__controls.md) (weight 1; imports 1; calls 0)
 - [robot_grasp.config.xml.parser](robot_grasp__config__xml__parser.md) (weight 1; imports 1; calls 0)

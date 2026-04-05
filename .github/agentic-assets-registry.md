@@ -82,6 +82,7 @@ tags: [agentic, registry, governance]
 - `.github/hooks/scripts/post_tool_python_doc_gate.py`
 - `.github/hooks/scripts/post_tool_markdown_governance_gate.py`
 - `.github/hooks/scripts/post_tool_agentic_asset_integrity_gate.py`
+- `.github/hooks/scripts/post_tool_reference_memory_capture.py`
 - `.github/hooks/hook-surface.md`
 
 ## Workflows

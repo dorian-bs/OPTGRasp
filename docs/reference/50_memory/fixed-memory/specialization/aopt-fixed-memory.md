@@ -18,6 +18,7 @@ tags: [memory, fixed, aopt, orchestration]
 - Delegate to a specialist only when ownership is concentrated in one high-risk subsystem.
 - Structural changes in `.github` or `docs/reference` must update registries, mirrors, and vault indexes in the same change.
 - Cross-domain understanding should be promoted from evolving memory into fixed memory only after validation or repeated successful use.
+- `AOPT` owns the active-memory capture architecture, including generated ledgers, operational queues, and the legacy repo-memory manifest.
 
 ## Update Triggers
 
@@ -34,3 +35,4 @@ tags: [memory, fixed, aopt, orchestration]
 ## Data And Storage Implications
 
 - `AOPT` owns the cross-cutting memory index and should keep specialization memory links current when the vault structure changes.
+- `AOPT` should keep `/memories/repo` represented through the active-memory import catalog instead of treating it as a first-class canonical vault layer.

@@ -2,8 +2,8 @@
 type: code-map-module
 module: robot_grasp.robotics.sensing.defaults
 source_path: src/robot_grasp/robotics/sensing/defaults.py
-generated_at: 2026-04-04T15:37:16.911215+00:00
-hotspot_score: 0.109091
+generated_at: 2026-04-05T00:08:43.818440+00:00
+hotspot_score: 0.100000
 instability: 0.000000
 in_cycle: 0
 intent_source: namespace
@@ -16,7 +16,7 @@ change_risk: high
 - Source file: `src/robot_grasp/robotics/sensing/defaults.py`
 - In degree: 12
 - Out degree: 0
-- Hotspot score: 0.109091
+- Hotspot score: 0.100000
 - Instability: 0.000000
 
 ## Module Intent

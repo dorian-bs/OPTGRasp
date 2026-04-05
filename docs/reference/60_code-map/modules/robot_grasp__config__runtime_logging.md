@@ -2,8 +2,8 @@
 type: code-map-module
 module: robot_grasp.config.runtime_logging
 source_path: src/robot_grasp/config/runtime_logging.py
-generated_at: 2026-04-04T15:37:16.911215+00:00
-hotspot_score: 0.085168
+generated_at: 2026-04-05T00:08:43.818440+00:00
+hotspot_score: 0.080667
 instability: 0.166667
 in_cycle: 0
 intent_source: default
@@ -16,7 +16,7 @@ change_risk: medium
 - Source file: `src/robot_grasp/config/runtime_logging.py`
 - In degree: 5
 - Out degree: 1
-- Hotspot score: 0.085168
+- Hotspot score: 0.080667
 - Instability: 0.166667
 
 ## Module Intent

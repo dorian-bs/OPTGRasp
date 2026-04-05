@@ -3,7 +3,7 @@
     "PostToolUse": [
       {
         "type": "command",
-        "command": "PAYLOAD=\"$(cat)\"; REPO_ROOT=\"$(git rev-parse --show-toplevel)\"; PY_BIN=\"$REPO_ROOT/.venv/bin/python\"; if [ ! -x \"$PY_BIN\" ]; then PY_BIN=\"python3\"; fi; printf '%s' \"$PAYLOAD\" | \"$PY_BIN\" \"$REPO_ROOT/.github/hooks/scripts/post_tool_markdown_governance_gate.py\" && printf '%s' \"$PAYLOAD\" | \"$PY_BIN\" \"$REPO_ROOT/.github/hooks/scripts/post_tool_agentic_asset_integrity_gate.py\" && printf '%s' \"$PAYLOAD\" | \"$PY_BIN\" \"$REPO_ROOT/.github/hooks/scripts/post_tool_python_doc_gate.py\"",
+        "command": "PAYLOAD=\"$(cat)\"; REPO_ROOT=\"$(git rev-parse --show-toplevel)\"; PY_BIN=\"$REPO_ROOT/.venv/bin/python\"; if [ ! -x \"$PY_BIN\" ]; then PY_BIN=\"python3\"; fi; printf '%s' \"$PAYLOAD\" | \"$PY_BIN\" \"$REPO_ROOT/.github/hooks/scripts/post_tool_markdown_governance_gate.py\" && printf '%s' \"$PAYLOAD\" | \"$PY_BIN\" \"$REPO_ROOT/.github/hooks/scripts/post_tool_agentic_asset_integrity_gate.py\" && printf '%s' \"$PAYLOAD\" | \"$PY_BIN\" \"$REPO_ROOT/.github/hooks/scripts/post_tool_python_doc_gate.py\" && printf '%s' \"$PAYLOAD\" | \"$PY_BIN\" \"$REPO_ROOT/.github/hooks/scripts/post_tool_reference_memory_capture.py\"",
         "timeout": 300
       }
     ]

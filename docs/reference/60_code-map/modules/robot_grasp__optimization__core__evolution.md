@@ -2,8 +2,8 @@
 type: code-map-module
 module: robot_grasp.optimization.core.evolution
 source_path: src/robot_grasp/optimization/core/evolution.py
-generated_at: 2026-04-04T15:37:16.911215+00:00
-hotspot_score: 0.183246
+generated_at: 2026-04-05T00:08:43.818440+00:00
+hotspot_score: 0.175976
 instability: 0.571429
 in_cycle: 0
 intent_source: namespace
@@ -16,7 +16,7 @@ change_risk: medium
 - Source file: `src/robot_grasp/optimization/core/evolution.py`
 - In degree: 3
 - Out degree: 4
-- Hotspot score: 0.183246
+- Hotspot score: 0.175976
 - Instability: 0.571429
 
 ## Module Intent

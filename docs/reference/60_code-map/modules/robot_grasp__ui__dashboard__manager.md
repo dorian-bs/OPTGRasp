@@ -2,8 +2,8 @@
 type: code-map-module
 module: robot_grasp.ui.dashboard.manager
 source_path: src/robot_grasp/ui/dashboard/manager.py
-generated_at: 2026-04-04T15:37:16.911215+00:00
-hotspot_score: 0.519044
+generated_at: 2026-04-05T00:08:43.818440+00:00
+hotspot_score: 0.500333
 instability: 0.900000
 in_cycle: 0
 intent_source: namespace
@@ -16,7 +16,7 @@ change_risk: medium
 - Source file: `src/robot_grasp/ui/dashboard/manager.py`
 - In degree: 1
 - Out degree: 9
-- Hotspot score: 0.519044
+- Hotspot score: 0.500333
 - Instability: 0.900000
 
 ## Module Intent

@@ -2,8 +2,8 @@
 type: code-map-module
 module: robot_grasp.config.xml.controls
 source_path: src/robot_grasp/config/xml/controls.py
-generated_at: 2026-04-04T15:37:16.911215+00:00
-hotspot_score: 0.120918
+generated_at: 2026-04-05T00:08:43.818440+00:00
+hotspot_score: 0.115083
 instability: 0.500000
 in_cycle: 0
 intent_source: namespace
@@ -16,7 +16,7 @@ change_risk: high
 - Source file: `src/robot_grasp/config/xml/controls.py`
 - In degree: 2
 - Out degree: 2
-- Hotspot score: 0.120918
+- Hotspot score: 0.115083
 - Instability: 0.500000
 
 ## Module Intent

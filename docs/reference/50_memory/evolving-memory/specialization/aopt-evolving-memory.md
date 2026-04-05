@@ -16,11 +16,13 @@ tags: [memory, evolving, aopt, orchestration]
 - `AOPT` resolves repository rules, code-map context, shared memory context, and touched collaborators before editing.
 - It delegates to a specialist when the change is concentrated in a high-risk subsystem, otherwise it keeps the work end-to-end.
 - Structural changes in `.github` or `docs/reference` require simultaneous registry and mirror updates.
+- Hook-visible work now lands in generated active-memory ledgers and queues before any curated memory note is rewritten.
 
 ## Active Volatile Areas
 
 - How aggressively short machine-oriented repository memories should be promoted into the reference vault.
 - Where cross-domain work should stop using a single evolving note and split into multiple smaller ones.
+- How much metadata active-memory items need before the queue becomes more noise than signal.
 
 ## Promotion Candidates
 

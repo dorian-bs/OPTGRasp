@@ -15,10 +15,12 @@ Shared memory surfaces:
 
 - `.github/instructions/reference-memory-governance.instructions.md`
 - `docs/reference/50_memory/memory-system-index.md`
+- `docs/reference/50_memory/active-memory/`
 - `docs/reference/50_memory/evolving-memory/`
 - `docs/reference/50_memory/fixed-memory/`
 
 This layer gives every specialist a shared memory-formation contract while preserving domain ownership through specialization notes.
+`active-memory/` is the operational ingest plane, while evolving and fixed memory remain curated layers.
 
 ## Layer 1: Specialist Agents
 
@@ -60,7 +62,7 @@ Legacy `manual/sensor-controller-overhaul` remains archived for historical conte
 
 ## Layer 4: Hooks And Contract Tests
 
-Post-tool hooks now enforce three gate classes:
+Post-tool hooks now enforce four gate classes:
 
 1. Markdown governance:
    - metadata, naming, index registration, link validity
@@ -71,6 +73,10 @@ Post-tool hooks now enforce three gate classes:
 3. Python documentation and focused validation routing:
    - docstring contract checks
    - focused control/runtime/UI/sensor/optimization/governance test routing
+4. Reference-memory capture:
+   - active-memory ledger refresh
+   - operational queue refresh
+   - legacy repo-memory import catalog refresh
 
 Primary contract test:
 

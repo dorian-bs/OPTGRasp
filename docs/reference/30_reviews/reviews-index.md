@@ -25,6 +25,7 @@ Use dated, immutable snapshots per domain:
 
 - `architecture-review-YYYY-MM-DD.md`
 - `architecture-deep-dive-YYYY-MM-DD.md`
+- `architecture-audit-<topic>-YYYY-MM-DD.md`
 - `codebase-quality-review-YYYY-MM-DD.md`
 - `runtime-execution-performance-review-YYYY-MM-DD.md`
 - `ui-shared-state-review-YYYY-MM-DD.md`

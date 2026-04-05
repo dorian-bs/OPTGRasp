@@ -78,6 +78,7 @@ This note mirrors the authoritative `.github` agentic surfaces inside the refere
 - `.github/hooks/scripts/post_tool_markdown_governance_gate.py`
 - `.github/hooks/scripts/post_tool_agentic_asset_integrity_gate.py`
 - `.github/hooks/scripts/post_tool_python_doc_gate.py`
+- `.github/hooks/scripts/post_tool_reference_memory_capture.py`
 
 ## Governance Notes
 

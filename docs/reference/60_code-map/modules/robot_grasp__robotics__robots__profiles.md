@@ -2,8 +2,8 @@
 type: code-map-module
 module: robot_grasp.robotics.robots.profiles
 source_path: src/robot_grasp/robotics/robots/profiles.py
-generated_at: 2026-04-04T15:37:16.911215+00:00
-hotspot_score: 0.166891
+generated_at: 2026-04-05T00:08:43.818440+00:00
+hotspot_score: 0.138833
 instability: 0.100000
 in_cycle: 0
 intent_source: namespace
@@ -16,7 +16,7 @@ change_risk: medium
 - Source file: `src/robot_grasp/robotics/robots/profiles.py`
 - In degree: 9
 - Out degree: 1
-- Hotspot score: 0.166891
+- Hotspot score: 0.138833
 - Instability: 0.100000
 
 ## Module Intent

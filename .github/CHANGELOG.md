@@ -16,6 +16,16 @@ tags: [agentic, changelog, governance]
 - Follow-up:
 
 ## 2026-04-05
+- Change: Added a non-blocking reference-memory capture hook plus `run/architecture/reference_memory_pipeline.py` to project accepted edit events into generated active-memory ledgers and queues.
+- Why: The original memory rollout had fixed and evolving layers but no operational ingest plane, so recent work history kept living primarily in the external repo-memory backend.
+- Impact: Hook-visible work is now captured automatically into `docs/reference/50_memory/active-memory/` without auto-promoting it into durable guidance.
+- Follow-up: Keep capture deterministic, low-noise, and downstream of the structural quality gates.
+
+- Change: Added an active-memory contract and a legacy repo-memory import manifest to the reference-vault architecture.
+- Why: Existing `/memories/repo` notes needed an in-repo canonical representation that did not depend on mutating the external memory store.
+- Impact: The reference-memory system is now explicitly three-layer: active capture, evolving understanding, and fixed guidance.
+- Follow-up: Refresh the legacy import manifest whenever the external repo-memory corpus changes materially.
+
 - Change: Added shared reference-memory governance instruction plus a new `docs/reference/50_memory/` brain-like memory layer split into evolving and fixed memory.
 - Why: Specialist agents needed a canonical way to capture provisional process understanding separately from durable development and data-storage guidance.
 - Impact: Agents now have shared memory-update rules, per-domain memory notes, and a dedicated reference-vault structure for consolidation and reconsolidation.

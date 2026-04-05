@@ -2,9 +2,9 @@
 type: code-map-module
 module: robot_grasp.ui.dashboard.interaction.controls
 source_path: src/robot_grasp/ui/dashboard/interaction/controls.py
-generated_at: 2026-04-04T15:37:16.911215+00:00
-hotspot_score: 0.565374
-instability: 0.800000
+generated_at: 2026-04-05T00:08:43.818440+00:00
+hotspot_score: 0.500083
+instability: 0.750000
 in_cycle: 0
 intent_source: namespace
 sim_to_real_impact: supporting
@@ -14,10 +14,10 @@ change_risk: medium
 # robot_grasp.ui.dashboard.interaction.controls
 
 - Source file: `src/robot_grasp/ui/dashboard/interaction/controls.py`
-- In degree: 3
+- In degree: 4
 - Out degree: 12
-- Hotspot score: 0.565374
-- Instability: 0.800000
+- Hotspot score: 0.500083
+- Instability: 0.750000
 
 ## Module Intent
 
@@ -39,7 +39,7 @@ change_risk: medium
 
 ## Imports
 
-- [robot_grasp.ui.runtime.shared.defaults](robot_grasp__ui__runtime__shared__defaults.md) (weight 20; imports 1; calls 19; symbols: canonical_input_filter_method;mpc_q_to_log10;mpc_r_to_log10;mpc_q_from_log10;mpc_r_from_log10;canonical_object_material_preset;canonical_optimization_fidelity_profile;get)
+- [robot_grasp.ui.runtime.shared.defaults](robot_grasp__ui__runtime__shared__defaults.md) (weight 23; imports 1; calls 22; symbols: canonical_input_filter_method;canonical_force_command_mode;mpc_q_to_log10;mpc_r_to_log10;mpc_q_from_log10;mpc_r_from_log10;canonical_object_material_preset;canonical_optimization_fidelity_profile)
 - [robot_grasp.ui.dashboard.helpers.mapping](robot_grasp__ui__dashboard__helpers__mapping.md) (weight 10; imports 5; calls 5; symbols: sensor_sync_group_signature;sensor_sync_group_map;sensor_sync_representatives;synced_sensor_peers_for_source;sensor_row_label)
 - [robot_grasp.robotics.sensing.defaults](robot_grasp__robotics__sensing__defaults.md) (weight 7; imports 0; calls 7; symbols: canonical_tip_material_profile;canonical_tip_body_type;default_tip_material_profile_for_family;tip_material_profile_params)
 - [robot_grasp.robotics.control.inference.actuator_limits](robot_grasp__robotics__control__inference__actuator_limits.md) (weight 4; imports 2; calls 2; symbols: infer_pid_gain_bounds;infer_lift_target_bounds)
@@ -53,4 +53,5 @@ change_risk: medium
 ## Imported By
 
 - [robot_grasp.optimization.headless_runner](robot_grasp__optimization__headless_runner.md) (weight 1; imports 1; calls 0)
+- [robot_grasp.ui.dashboard.analysis.optimization](robot_grasp__ui__dashboard__analysis__optimization.md) (weight 1; imports 1; calls 0)
 - [robot_grasp.ui.dashboard.manager](robot_grasp__ui__dashboard__manager.md) (weight 1; imports 1; calls 0)

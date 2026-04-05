@@ -10,6 +10,7 @@ tags: [memory, evolving, process, llm]
 # Evolving Memory Index
 
 Evolving memory holds OPT's best current understanding of how the system behaves.
+It receives reviewed input from the active-memory layer rather than raw hook capture directly.
 These notes are allowed to move quickly, but they should stay evidence-linked and compact.
 
 ## Cross-Cutting Note
@@ -34,6 +35,7 @@ These notes are allowed to move quickly, but they should stay evidence-linked an
 
 ## Do Not Use This Layer For
 
+- raw hook capture that still belongs in active memory
 - raw session logs
 - duplicate changelog entries
 - final invariants that already belong in fixed memory

@@ -23,6 +23,16 @@ Keep entries short, factual, and decision-focused.
 
 ## 2026-04-05
 
+- Change: Added `50_memory/active-memory/` plus a hook-driven capture pipeline and a manifest-backed import catalog for the legacy `/memories/repo` corpus.
+- Why: The original two-layer memory system lacked an operational ingestion plane, so raw work history kept drifting into the external repo-memory backend instead of the canonical vault.
+- Impact: The vault now uses a three-layer memory model: active capture, evolving understanding, and fixed guidance.
+- Follow-up: Keep active-memory generated, low-noise, and explicitly downstream of structural quality gates.
+
+- Change: Added a dated architecture audit and a maintenance program for the reference-memory overhaul.
+- Why: The new memory architecture needed explicit evidence, rationale, and a reusable maintenance loop.
+- Impact: Future sessions now have both the architectural rationale and a prompt pack for continued upkeep.
+- Follow-up: Create new dated audits rather than rewriting the 2026-04-05 rationale note.
+
 - Change: Added `50_memory/` with explicit `evolving-memory/` and `fixed-memory/` subtrees plus cross-cutting and per-specialist memory notes.
 - Why: The reference vault needed a canonical brain-like memory layer that separates provisional process understanding from durable development and storage guidance.
 - Impact: Specialist agents now have one shared memory architecture inside `docs/reference`, with a clear promotion path from evolving knowledge into fixed guidance.

@@ -35,6 +35,7 @@ These notes should be stable enough to guide future work and small enough to sta
 
 ## Do Not Use This Layer For
 
+- hook-captured work that has not been reviewed yet
 - one-off observations
 - incomplete hypotheses
 - historical review narratives that belong in dated review notes

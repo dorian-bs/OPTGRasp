@@ -2,8 +2,8 @@
 type: code-map-module
 module: robot_grasp.robotics.control.force_intent
 source_path: src/robot_grasp/robotics/control/force_intent.py
-generated_at: 2026-04-04T15:37:16.911215+00:00
-hotspot_score: 0.123106
+generated_at: 2026-04-05T00:08:43.818440+00:00
+hotspot_score: 0.120833
 instability: 0.250000
 in_cycle: 1
 intent_source: namespace
@@ -16,7 +16,7 @@ change_risk: high
 - Source file: `src/robot_grasp/robotics/control/force_intent.py`
 - In degree: 3
 - Out degree: 1
-- Hotspot score: 0.123106
+- Hotspot score: 0.120833
 - Instability: 0.250000
 
 ## Module Intent
@@ -44,5 +44,5 @@ change_risk: high
 
 ## Imported By
 
-- [robot_grasp.robotics.control.mpc](robot_grasp__robotics__control__mpc.md) (weight 5; imports 3; calls 2; symbols: ForceIntentPolicy;ForceIntentPolicyConfig)
-- [robot_grasp.robotics.control.pid](robot_grasp__robotics__control__pid.md) (weight 5; imports 3; calls 2; symbols: ForceIntentPolicy;ForceIntentPolicyConfig)
+- [robot_grasp.robotics.control.mpc](robot_grasp__robotics__control__mpc.md) (weight 7; imports 4; calls 3; symbols: ReleaseContactState;ForceIntentPolicy;ForceIntentPolicyConfig)
+- [robot_grasp.robotics.control.pid](robot_grasp__robotics__control__pid.md) (weight 7; imports 4; calls 3; symbols: ReleaseContactState;ForceIntentPolicy;ForceIntentPolicyConfig)

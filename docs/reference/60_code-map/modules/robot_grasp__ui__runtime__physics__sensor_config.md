@@ -2,8 +2,8 @@
 type: code-map-module
 module: robot_grasp.ui.runtime.physics.sensor_config
 source_path: src/robot_grasp/ui/runtime/physics/sensor_config.py
-generated_at: 2026-04-04T15:37:16.911215+00:00
-hotspot_score: 0.193087
+generated_at: 2026-04-05T00:08:43.818440+00:00
+hotspot_score: 0.185667
 instability: 0.800000
 in_cycle: 0
 intent_source: namespace
@@ -16,7 +16,7 @@ change_risk: high
 - Source file: `src/robot_grasp/ui/runtime/physics/sensor_config.py`
 - In degree: 1
 - Out degree: 4
-- Hotspot score: 0.193087
+- Hotspot score: 0.185667
 - Instability: 0.800000
 
 ## Module Intent

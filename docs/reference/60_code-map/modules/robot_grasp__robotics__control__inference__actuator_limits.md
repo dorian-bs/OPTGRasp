@@ -2,9 +2,9 @@
 type: code-map-module
 module: robot_grasp.robotics.control.inference.actuator_limits
 source_path: src/robot_grasp/robotics/control/inference/actuator_limits.py
-generated_at: 2026-04-04T15:37:16.911215+00:00
-hotspot_score: 0.386364
-instability: 0.222222
+generated_at: 2026-04-05T00:08:43.818440+00:00
+hotspot_score: 0.343833
+instability: 0.200000
 in_cycle: 1
 intent_source: namespace
 sim_to_real_impact: critical
@@ -14,10 +14,10 @@ change_risk: high
 # robot_grasp.robotics.control.inference.actuator_limits
 
 - Source file: `src/robot_grasp/robotics/control/inference/actuator_limits.py`
-- In degree: 7
+- In degree: 8
 - Out degree: 2
-- Hotspot score: 0.386364
-- Instability: 0.222222
+- Hotspot score: 0.343833
+- Instability: 0.200000
 
 ## Module Intent
 
@@ -49,4 +49,5 @@ change_risk: high
 - [run.architecture.profile_runtime_pipeline](run__architecture__profile_runtime_pipeline.md) (weight 2; imports 1; calls 1; symbols: infer_lift_target_bounds)
 - [run.architecture.profile_runtime_ui_coupling](run__architecture__profile_runtime_ui_coupling.md) (weight 2; imports 1; calls 1; symbols: infer_lift_target_bounds)
 - [robot_grasp.optimization.headless_runner](robot_grasp__optimization__headless_runner.md) (weight 2; imports 1; calls 1; symbols: infer_lift_target_bounds)
+- [robot_grasp.ui.dashboard.analysis.optimization](robot_grasp__ui__dashboard__analysis__optimization.md) (weight 2; imports 1; calls 1; symbols: infer_lift_target_bounds)
 - [robot_grasp.ui.runtime.app](robot_grasp__ui__runtime__app.md) (weight 2; imports 1; calls 1; symbols: infer_lift_target_bounds)

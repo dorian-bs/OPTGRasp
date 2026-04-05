@@ -2,9 +2,9 @@
 type: code-map-module
 module: robot_grasp.optimization.headless_runner
 source_path: src/robot_grasp/optimization/headless_runner.py
-generated_at: 2026-04-04T15:37:16.911215+00:00
-hotspot_score: 0.485639
-instability: 0.818182
+generated_at: 2026-04-05T00:08:43.818440+00:00
+hotspot_score: 0.487750
+instability: 0.750000
 in_cycle: 0
 intent_source: module
 sim_to_real_impact: supporting
@@ -14,10 +14,10 @@ change_risk: medium
 # robot_grasp.optimization.headless_runner
 
 - Source file: `src/robot_grasp/optimization/headless_runner.py`
-- In degree: 2
+- In degree: 3
 - Out degree: 9
-- Hotspot score: 0.485639
-- Instability: 0.818182
+- Hotspot score: 0.487750
+- Instability: 0.750000
 
 ## Module Intent
 
@@ -47,4 +47,5 @@ change_risk: medium
 
 ## Imported By
 
+- [run.architecture.profile_parallel_optimization](run__architecture__profile_parallel_optimization.md) (weight 4; imports 2; calls 2; symbols: run_headless_optimization_batch;discover_optimizable_xmls)
 - [run.optimization.run_headless_optimization](run__optimization__run_headless_optimization.md) (weight 4; imports 2; calls 2; symbols: run_headless_optimization_batch;discover_optimizable_xmls)
