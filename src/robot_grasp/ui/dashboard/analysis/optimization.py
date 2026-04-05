@@ -1492,14 +1492,11 @@ class UIOptimizationMixin:
 
     @staticmethod
     def _parallel_preview_should_run(batch_index, total_batches):
-        """Run preview only on the first batch of each generation.
+        """Allow preview on every batch of each generation."""
 
-        Cuts preview overhead from O(batches_per_gen) to O(1) per generation
-        without changing the preview candidate selection logic.
-        """
-
+        _ = batch_index
         _ = total_batches
-        return int(batch_index) == 0
+        return True
 
     @staticmethod
     def _controller_compute_stage_ms(debug_info):
@@ -2608,150 +2605,164 @@ class UIOptimizationMixin:
                 generation_candidate_wall_per_sim_s_values = []
                 generation_candidate_controller_compute_ms_values = []
                 if worker_pool is not None:
-                    # Submit ALL candidates for this generation at once.
-                    # Eliminates batch-sequential barriers where one slow worker
-                    # stalls submission of subsequent batches.
                     gen_candidates = [dict(c) for c in population]
 
-                    parallel_batch_count += 1
-                    generation_parallel_batches += 1
+                    # Split into batches sized to the worker pool so every
+                    # batch gets its own preview simulation on the UI thread.
+                    batch_size = max(1, int(parallel_workers))
+                    batches = [
+                        gen_candidates[i : i + batch_size]
+                        for i in range(0, len(gen_candidates), batch_size)
+                    ]
+                    total_batches = len(batches)
 
-                    # Preview: run once per generation while workers evaluate.
-                    preview_candidate = None
-                    if parallel_preview_enabled:
-                        if display_first_batch_random:
-                            preview_candidate = dict(rng.choice(gen_candidates))
-                            display_first_batch_random = False
-                        elif isinstance(previous_batch_best_candidate, dict) and previous_batch_best_candidate:
-                            preview_candidate = dict(previous_batch_best_candidate)
-                        else:
-                            preview_candidate = dict(rng.choice(gen_candidates))
-
-                    submit_start_s = float(time.perf_counter())
-                    future_to_candidate = {}
-                    for candidate in gen_candidates:
-                        fut = worker_pool.submit(
-                            _parallel_batch_worker_evaluate,
-                            {
-                                "candidate": dict(candidate),
-                                "scenario_pool": list(scenarios),
-                            },
-                        )
-                        future_to_candidate[fut] = candidate
-                    submit_elapsed_s = float(max(0.0, time.perf_counter() - submit_start_s))
-                    parallel_submit_wall_s += submit_elapsed_s
-                    generation_submit_wall_s += submit_elapsed_s
-
-                    # Run preview evaluation concurrently while workers execute.
-                    if preview_candidate:
-                        preview_start_s = float(time.perf_counter())
-                        try:
-                            self._evaluate_candidate(
-                                preview_candidate,
-                                baseline["sensor_model_overrides"],
-                                scenario_pool=scenarios,
-                                rng=rng,
-                            )
-                        except Exception:
-                            pass
-                        preview_elapsed_s = float(max(0.0, time.perf_counter() - preview_start_s))
-                        parallel_preview_eval_runs += 1
-                        generation_preview_eval_runs += 1
-                        parallel_preview_eval_wall_s += preview_elapsed_s
-                        generation_preview_eval_wall_s += preview_elapsed_s
-
-                        # Pause the UI simulation while waiting for parallel
-                        # workers to finish so the shown sim does not keep
-                        # running past the preview evaluation window.
-                        with self.state.lock:
-                            self.state.mode = "pause"
-
-                    # Collect results incrementally via as_completed — no
-                    # batch-sequential stall.  Workers that finish early free
-                    # their slot for the executor to schedule the next queued
-                    # future, but all futures are already submitted.
                     gen_stop_requested = False
-                    for future in as_completed(future_to_candidate, timeout=worker_timeout_s):
-                        candidate = future_to_candidate[future]
-                        wait_start_s = float(time.perf_counter())
-                        try:
-                            worker_row = future.result() or {}
-                        except Exception as exc:
-                            worker_row = {
-                                "candidate": dict(candidate),
-                                "fitness": float("-inf"),
-                                "metrics": {"worker_error": str(exc)},
-                            }
-                        wait_elapsed_s = float(max(0.0, time.perf_counter() - wait_start_s))
-                        parallel_future_wait_wall_s += wait_elapsed_s
-                        generation_future_wait_wall_s += wait_elapsed_s
+                    for batch_idx, batch_candidates in enumerate(batches):
+                        if gen_stop_requested:
+                            break
 
-                        row_candidate = worker_row.get("candidate") or candidate
-                        row_metrics = worker_row.get("metrics") or {}
-                        row = {
-                            "candidate": row_candidate,
-                            "fitness": float(worker_row.get("fitness", float("-inf"))),
-                            "metrics": row_metrics,
-                            "generation": gen_idx,
-                        }
-                        if str(row_metrics.get("worker_error", "") or "").strip():
-                            worker_error_count += 1
-                        eval_wall_s = _safe_metric(row_metrics.get("eval_wall_s", None))
-                        if eval_wall_s is not None:
-                            candidate_eval_wall_s_values.append(float(eval_wall_s))
-                            generation_candidate_eval_wall_s_values.append(float(eval_wall_s))
-                        eval_wall_per_sim_s = _safe_metric(row_metrics.get("eval_wall_per_sim_s", None))
-                        if eval_wall_per_sim_s is not None:
-                            candidate_wall_per_sim_s_values.append(float(eval_wall_per_sim_s))
-                            generation_candidate_wall_per_sim_s_values.append(float(eval_wall_per_sim_s))
-                        controller_compute_ms = _safe_metric(row_metrics.get("mean_controller_compute_ms", None))
-                        if controller_compute_ms is not None:
-                            candidate_controller_compute_ms_values.append(float(controller_compute_ms))
-                            generation_candidate_controller_compute_ms_values.append(float(controller_compute_ms))
+                        parallel_batch_count += 1
+                        generation_parallel_batches += 1
 
-                        scored.append(row)
-                        _fitness = float(row.get("fitness", float("-inf")))
-                        if len(global_scored_heap) < global_scored_top_k:
-                            heapq.heappush(global_scored_heap, (_fitness, global_scored_insert_seq, row))
-                        elif _fitness > global_scored_heap[0][0]:
-                            heapq.heapreplace(global_scored_heap, (_fitness, global_scored_insert_seq, row))
-                        global_scored_insert_seq += 1
-                        evaluated_individuals = self._record_optimization_individual_evolution(
-                            dict(row_candidate),
-                            evolution_spec,
-                            evolution_category_counts,
-                            evaluated_individuals,
-                        )
-
-                        # Check stop between completions and propagate to workers.
                         with self.state.lock:
                             if bool(getattr(self.state, "optimization_stop_requested", False)):
                                 gen_stop_requested = True
-                                if worker_stop_event is not None:
-                                    worker_stop_event.set()
-                                # Cancel remaining queued futures.
-                                for remaining_future in future_to_candidate:
-                                    remaining_future.cancel()
                                 break
+                            self.state.optimization_status = (
+                                f"running generation {gen_idx}/{generations} "
+                                f"batch {batch_idx + 1}/{total_batches}"
+                            )
 
-                    # Record generation best for batch_best_history continuity.
-                    if scored:
-                        scored_this_gen = [r for r in scored if r.get("generation") == gen_idx]
-                        if scored_this_gen:
-                            scored_this_gen.sort(
+                        # Preview: run one simulation per batch while workers evaluate.
+                        preview_candidate = None
+                        if parallel_preview_enabled:
+                            if display_first_batch_random:
+                                preview_candidate = dict(rng.choice(batch_candidates))
+                                display_first_batch_random = False
+                            elif isinstance(previous_batch_best_candidate, dict) and previous_batch_best_candidate:
+                                preview_candidate = dict(previous_batch_best_candidate)
+                            else:
+                                preview_candidate = dict(rng.choice(batch_candidates))
+
+                        submit_start_s = float(time.perf_counter())
+                        future_to_candidate = {}
+                        for candidate in batch_candidates:
+                            fut = worker_pool.submit(
+                                _parallel_batch_worker_evaluate,
+                                {
+                                    "candidate": dict(candidate),
+                                    "scenario_pool": list(scenarios),
+                                },
+                            )
+                            future_to_candidate[fut] = candidate
+                        submit_elapsed_s = float(max(0.0, time.perf_counter() - submit_start_s))
+                        parallel_submit_wall_s += submit_elapsed_s
+                        generation_submit_wall_s += submit_elapsed_s
+
+                        # Run preview evaluation concurrently while workers execute.
+                        if preview_candidate:
+                            preview_start_s = float(time.perf_counter())
+                            try:
+                                self._evaluate_candidate(
+                                    preview_candidate,
+                                    baseline["sensor_model_overrides"],
+                                    scenario_pool=scenarios,
+                                    rng=rng,
+                                )
+                            except Exception:
+                                pass
+                            preview_elapsed_s = float(max(0.0, time.perf_counter() - preview_start_s))
+                            parallel_preview_eval_runs += 1
+                            generation_preview_eval_runs += 1
+                            parallel_preview_eval_wall_s += preview_elapsed_s
+                            generation_preview_eval_wall_s += preview_elapsed_s
+
+                            # Pause the UI simulation while waiting for parallel
+                            # workers to finish so the shown sim does not keep
+                            # running past the preview evaluation window.
+                            with self.state.lock:
+                                self.state.mode = "pause"
+
+                        # Collect results for this batch via as_completed.
+                        for future in as_completed(future_to_candidate, timeout=worker_timeout_s):
+                            candidate = future_to_candidate[future]
+                            wait_start_s = float(time.perf_counter())
+                            try:
+                                worker_row = future.result() or {}
+                            except Exception as exc:
+                                worker_row = {
+                                    "candidate": dict(candidate),
+                                    "fitness": float("-inf"),
+                                    "metrics": {"worker_error": str(exc)},
+                                }
+                            wait_elapsed_s = float(max(0.0, time.perf_counter() - wait_start_s))
+                            parallel_future_wait_wall_s += wait_elapsed_s
+                            generation_future_wait_wall_s += wait_elapsed_s
+
+                            row_candidate = worker_row.get("candidate") or candidate
+                            row_metrics = worker_row.get("metrics") or {}
+                            row = {
+                                "candidate": row_candidate,
+                                "fitness": float(worker_row.get("fitness", float("-inf"))),
+                                "metrics": row_metrics,
+                                "generation": gen_idx,
+                            }
+                            if str(row_metrics.get("worker_error", "") or "").strip():
+                                worker_error_count += 1
+                            eval_wall_s = _safe_metric(row_metrics.get("eval_wall_s", None))
+                            if eval_wall_s is not None:
+                                candidate_eval_wall_s_values.append(float(eval_wall_s))
+                                generation_candidate_eval_wall_s_values.append(float(eval_wall_s))
+                            eval_wall_per_sim_s = _safe_metric(row_metrics.get("eval_wall_per_sim_s", None))
+                            if eval_wall_per_sim_s is not None:
+                                candidate_wall_per_sim_s_values.append(float(eval_wall_per_sim_s))
+                                generation_candidate_wall_per_sim_s_values.append(float(eval_wall_per_sim_s))
+                            controller_compute_ms = _safe_metric(row_metrics.get("mean_controller_compute_ms", None))
+                            if controller_compute_ms is not None:
+                                candidate_controller_compute_ms_values.append(float(controller_compute_ms))
+                                generation_candidate_controller_compute_ms_values.append(float(controller_compute_ms))
+
+                            scored.append(row)
+                            _fitness = float(row.get("fitness", float("-inf")))
+                            if len(global_scored_heap) < global_scored_top_k:
+                                heapq.heappush(global_scored_heap, (_fitness, global_scored_insert_seq, row))
+                            elif _fitness > global_scored_heap[0][0]:
+                                heapq.heapreplace(global_scored_heap, (_fitness, global_scored_insert_seq, row))
+                            global_scored_insert_seq += 1
+                            evaluated_individuals = self._record_optimization_individual_evolution(
+                                dict(row_candidate),
+                                evolution_spec,
+                                evolution_category_counts,
+                                evaluated_individuals,
+                            )
+
+                            # Check stop between completions and propagate to workers.
+                            with self.state.lock:
+                                if bool(getattr(self.state, "optimization_stop_requested", False)):
+                                    gen_stop_requested = True
+                                    if worker_stop_event is not None:
+                                        worker_stop_event.set()
+                                    for remaining_future in future_to_candidate:
+                                        remaining_future.cancel()
+                                    break
+
+                        # Record batch best for preview candidate and history.
+                        batch_scored = [r for r in scored if r.get("generation") == gen_idx]
+                        if batch_scored:
+                            batch_scored.sort(
                                 key=lambda r: float(r.get("fitness", float("-inf"))),
                                 reverse=True,
                             )
-                            gen_best_row = scored_this_gen[0]
-                            previous_batch_best_candidate = gen_best_row.get("candidate") or {}
+                            batch_best_row = batch_scored[0]
+                            previous_batch_best_candidate = batch_best_row.get("candidate") or {}
                             with self.state.lock:
                                 self.state.optimization_batch_best_history.append(
                                     {
-                                        "candidate": dict(gen_best_row.get("candidate") or {}),
-                                        "fitness": float(gen_best_row.get("fitness", float("-inf"))),
-                                        "metrics": dict(gen_best_row.get("metrics") or {}),
+                                        "candidate": dict(batch_best_row.get("candidate") or {}),
+                                        "fitness": float(batch_best_row.get("fitness", float("-inf"))),
+                                        "metrics": dict(batch_best_row.get("metrics") or {}),
                                         "generation": int(gen_idx),
-                                        "batch_index": 1,
+                                        "batch_index": int(batch_idx + 1),
                                     }
                                 )
 

@@ -687,20 +687,6 @@ class UIPlottingMixin:
                 dpg.configure_item(legend_tag, show=show_legends)
 
     def _sync_optimization_evolution_plot_series(self):
-        with self.state.lock:
-            x_hist = [float(v) for v in list(getattr(self.state, "optimization_individual_index_history", []))]
-            numeric_hist = {
-                str(k): [float(v) for v in list(vals or [])]
-                for k, vals in dict(getattr(self.state, "optimization_evolved_numeric_history", {}) or {}).items()
-            }
-            categorical_hist = {
-                str(param): {
-                    str(category): [float(v) for v in list(fracs or [])]
-                    for category, fracs in dict(cat_map or {}).items()
-                }
-                for param, cat_map in dict(getattr(self.state, "optimization_evolved_categorical_fraction_history", {}) or {}).items()
-            }
-
         selected_controller_types = set()
         selected_filter_methods = set()
         _selected_controller_types_fn = getattr(self, "_selected_controller_types", None)
@@ -740,6 +726,72 @@ class UIPlottingMixin:
                 for v in list(getattr(ui_defaults, "CONTROLLER_INPUT_FILTER_METHOD_ITEMS", ("lpf", "abg")))
             }
 
+        use_moving_average = bool(getattr(self, "optimization_evolution_use_moving_average", False))
+        moving_avg_window = int(max(1, int(getattr(self, "optimization_pop_size", ui_defaults.DEFAULT_OPTIMIZATION_POPULATION_SIZE))))
+
+        def _finite_or_none(raw_value):
+            if raw_value is None:
+                return None
+            try:
+                value = float(raw_value)
+            except (TypeError, ValueError):
+                return None
+            if not np.isfinite(value):
+                return None
+            return float(value)
+
+        with self.state.lock:
+            x_hist_ref = getattr(self.state, "optimization_individual_index_history", [])
+            x_hist_len = int(len(x_hist_ref))
+            x_hist_last = _finite_or_none(x_hist_ref[-1] if x_hist_len > 0 else None)
+
+            numeric_meta = []
+            numeric_ref = dict(getattr(self.state, "optimization_evolved_numeric_history", {}) or {})
+            for key, vals in numeric_ref.items():
+                vals_seq = vals or ()
+                vals_len = int(len(vals_seq))
+                vals_last = _finite_or_none(vals_seq[-1] if vals_len > 0 else None)
+                numeric_meta.append((str(key), vals_len, vals_last))
+            numeric_meta.sort(key=lambda item: item[0])
+
+            categorical_meta = []
+            categorical_ref = dict(getattr(self.state, "optimization_evolved_categorical_fraction_history", {}) or {})
+            for param, cat_map in categorical_ref.items():
+                for category, fracs in dict(cat_map or {}).items():
+                    frac_seq = fracs or ()
+                    frac_len = int(len(frac_seq))
+                    frac_last = _finite_or_none(frac_seq[-1] if frac_len > 0 else None)
+                    categorical_meta.append((str(param), str(category), frac_len, frac_last))
+            categorical_meta.sort(key=lambda item: (item[0], item[1]))
+
+        evolution_signature = (
+            tuple(sorted(selected_controller_types)),
+            tuple(sorted(selected_filter_methods)),
+            bool(use_moving_average),
+            int(moving_avg_window),
+            int(x_hist_len),
+            x_hist_last,
+            tuple(numeric_meta),
+            tuple(categorical_meta),
+        )
+        if evolution_signature == getattr(self, "_optimization_evolution_signature", None):
+            return
+        self._optimization_evolution_signature = evolution_signature
+
+        with self.state.lock:
+            x_hist = [float(v) for v in list(getattr(self.state, "optimization_individual_index_history", []))]
+            numeric_hist = {
+                str(k): [float(v) for v in list(vals or [])]
+                for k, vals in dict(getattr(self.state, "optimization_evolved_numeric_history", {}) or {}).items()
+            }
+            categorical_hist = {
+                str(param): {
+                    str(category): [float(v) for v in list(fracs or [])]
+                    for category, fracs in dict(cat_map or {}).items()
+                }
+                for param, cat_map in dict(getattr(self.state, "optimization_evolved_categorical_fraction_history", {}) or {}).items()
+            }
+
         if "PID" not in selected_controller_types:
             numeric_hist = {k: vals for k, vals in numeric_hist.items() if not str(k).startswith("pid_")}
         if "MPC" not in selected_controller_types:
@@ -751,9 +803,6 @@ class UIPlottingMixin:
                 for k, vals in numeric_hist.items()
                 if str(k) not in {"controller_input_filter_beta", "controller_input_filter_gamma"}
             }
-
-        use_moving_average = bool(getattr(self, "optimization_evolution_use_moving_average", False))
-        moving_avg_window = int(max(1, int(getattr(self, "optimization_pop_size", ui_defaults.DEFAULT_OPTIMIZATION_POPULATION_SIZE))))
 
         if use_moving_average:
             numeric_hist = {

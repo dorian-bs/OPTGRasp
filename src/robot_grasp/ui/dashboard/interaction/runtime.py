@@ -137,6 +137,25 @@ class UIRuntimeMixin:
         self._plot_last_sample_seq = int(runtime_sample_seq)
         self._plot_last_refresh_wall_s = float(time.perf_counter() if now_wall_s is None else now_wall_s)
 
+    def _optimization_ui_refresh_hz(self):
+        with self.state.lock:
+            optimization_running = bool(getattr(self.state, "optimization_running", False))
+
+        if optimization_running:
+            hz = float(getattr(ui_defaults, "OPTIMIZATION_UI_REFRESH_RUNNING_HZ", 8.0))
+        else:
+            hz = float(getattr(ui_defaults, "OPTIMIZATION_UI_REFRESH_IDLE_HZ", 2.0))
+        return max(0.5, hz)
+
+    def _should_refresh_optimization_ui(self, now_wall_s=None):
+        now = float(time.perf_counter() if now_wall_s is None else now_wall_s)
+        min_period_s = float(1.0 / self._optimization_ui_refresh_hz())
+        last_refresh = float(getattr(self, "_optimization_ui_last_refresh_wall_s", 0.0) or 0.0)
+        if (now - last_refresh) < min_period_s:
+            return False
+        self._optimization_ui_last_refresh_wall_s = now
+        return True
+
     @staticmethod
     def _compute_ylim(values, auto_mode, manual_min, manual_max, pad_ratio=0.1):
         if not auto_mode:
@@ -863,10 +882,11 @@ class UIRuntimeMixin:
                 if debug_info and self._should_refresh_debug_panel():
                     self._update_debug_panel(debug_info)
 
-                self._update_optimization_plot_series()
-                self._sync_optimization_evolution_plot_series()
-                self._sync_optimization_star_plot_series()
-                self._sync_optimization_runtime_feedback()
+                if self._should_refresh_optimization_ui(now_wall_s=refresh_wall_s):
+                    self._update_optimization_plot_series()
+                    self._sync_optimization_evolution_plot_series()
+                    self._sync_optimization_star_plot_series()
+                    self._sync_optimization_runtime_feedback()
                 self._poll_camera_orbit()
                 self._apply_responsive_layout()
 
