@@ -22,6 +22,7 @@ from typing import Union
 import casadi as ca
 import numpy as np
 
+from robot_grasp.config.runtime_logging import log_event
 from robot_grasp.robotics.control.force_intent import (
     ForceControlPhase,
     ForceIntentPolicy,
@@ -135,6 +136,16 @@ class RobustGraspMPC:
         self._soft_contact_candidate_steps = 0
         self._rigid_contact_candidate_steps = 0
 
+        self._solver_signature: tuple[int, float] | None = None
+        self._rebuild_solver()
+
+    def _rebuild_solver(self) -> None:
+        """Build (or rebuild) the CasADi Opti QP graph and configure the solver.
+
+        Stores a ``_solver_signature`` so callers can skip redundant rebuilds.
+        Uses reference-based stiffness linearization so the problem is a proper QP.
+        """
+
         self.opti = ca.Opti()
 
         self.dU = self.opti.variable(self.N)
@@ -157,7 +168,8 @@ class RobustGraspMPC:
 
         u_k = self.u_curr_p
         for k in range(self.N):
-            stiffness = self.k0 + self.k1 * self.F_pred[k]
+            # Reference-based stiffness keeps the dynamics linear in dU → proper QP.
+            stiffness = self.k0 + self.k1 * self.f_ref_p[k]
             f_next = self.F_pred[k] + self.dt_p * (stiffness * self.dU[k] + (self.d_est_p / self.nominal_dt))
 
             self.opti.subject_to(self.F_pred[k + 1] == f_next)
@@ -182,8 +194,31 @@ class RobustGraspMPC:
         self.opti.minimize(cost)
 
         p_opts = {"expand": True, "print_time": False}
-        s_opts = {"max_iter": 100, "print_level": 0, "tol": 1e-3, "acceptable_tol": 1e-2}
-        self.opti.solver("ipopt", p_opts, s_opts)
+        try:
+            s_opts_qp: dict = {"printLevel": "none", "nWSR": 250}
+            self.opti.solver("qpoases", p_opts, s_opts_qp)
+        except Exception:
+            log_event(
+                logger,
+                logging.WARNING,
+                "mpc.solver_fallback",
+                "qpOASES unavailable, falling back to IPOPT",
+            )
+            s_opts_ipopt: dict = {"max_iter": 100, "print_level": 0, "tol": 1e-3, "acceptable_tol": 1e-2}
+            self.opti.solver("ipopt", p_opts, s_opts_ipopt)
+
+        self._solver_signature = (self.N, self.output_limit)
+
+    def update_solver_config(self, horizon: int | None = None, output_limit: float | None = None) -> None:
+        """Rebuild the Opti graph only when horizon or output_limit actually changed."""
+
+        if horizon is not None:
+            self.N = int(horizon)
+        if output_limit is not None:
+            self.output_limit = float(output_limit)
+        new_sig = (self.N, self.output_limit)
+        if new_sig != self._solver_signature:
+            self._rebuild_solver()
 
     def _sync_release_contact_cache(self) -> None:
         """Mirror canonical release-contact state into legacy attributes."""

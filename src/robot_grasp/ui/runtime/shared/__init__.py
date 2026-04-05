@@ -14,6 +14,6 @@ Invariants and safety constraints:
 
 from . import defaults
 from .camera import apply_camera_config_to_state
-from .state import SharedState
+from .state import PhysicsStateSnapshot, SharedState
 
-__all__ = ["SharedState", "defaults", "apply_camera_config_to_state"]
+__all__ = ["PhysicsStateSnapshot", "SharedState", "defaults", "apply_camera_config_to_state"]

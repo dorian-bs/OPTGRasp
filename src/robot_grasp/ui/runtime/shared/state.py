@@ -17,8 +17,10 @@ import logging
 import math
 import threading
 import collections
+from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
+from typing import Optional
 from robot_grasp.config.paths import CONTROLLER_CONFIG_DIR
 from robot_grasp.robotics.sensing import defaults as sensor_defaults
 import robot_grasp.ui.runtime.shared.defaults as ui_defaults
@@ -40,6 +42,97 @@ PROTECTED_SETUP_RECIPES = {ui_defaults.DEFAULT_SETUP_RECIPE_FILENAME}
 
 logger = logging.getLogger(__name__)
 
+
+@dataclass(frozen=True)
+class PhysicsStateSnapshot:
+    """Immutable point-in-time read of SharedState for one physics loop iteration.
+
+    Captured under a single lock acquisition by `SharedState.snapshot()` to
+    replace 13+ scattered lock acquisitions per physics tick.
+    """
+
+    speed_scale: float = 1.0
+    optimization_running: bool = False
+    optimization_stop_requested: bool = False
+    controller_type: str = "PID"
+    mpc_horizon: int = 4
+    mpc_q: float = 100.0
+    mpc_r: float = 1.0
+    mpc_lf: float = 0.3
+    mpc_ld: float = 0.1
+    target_force: float = 0.0
+    pid_kp: float = 0.02
+    pid_ki: float = 0.001
+    pid_kd: float = 0.002
+    out_limit: float = 0.9
+    max_vel: float = 2.5
+    pre_contact_velocity_scale: float = 1.0
+    sensor_model_overrides: dict = field(default_factory=dict)
+    sensor_model_strict_mode: bool = False
+    sensor_sign_mode: str = "auto"
+    sensor_sync_all_tips: bool = False
+    sensor_noise_master_enabled: bool = False
+    sensor_noise_white_enabled: bool = False
+    sensor_noise_pink_enabled: bool = False
+    sensor_noise_quantization_enabled: bool = False
+    sensor_noise_impulse_enabled: bool = False
+    sensor_noise_white_scale: float = 0.0
+    sensor_noise_pink_scale: float = 0.0
+    sensor_noise_quantization_scale: float = 0.0
+    sensor_noise_impulse_scale: float = 0.0
+    sensor_saturation_limits_enabled: bool = False
+    optimization_fidelity_profile: str = "faithful"
+    optimization_speed_scale: float = 15.0
+    sim_paused: bool = False
+    reset_flag: bool = False
+    mode: str = "run"
+    controller_input_filter_enabled: bool = True
+    controller_input_filter_method: str = "lpf"
+    controller_input_filter_alpha: float = 0.2
+    controller_input_filter_beta: float = 0.1
+    controller_input_filter_gamma: float = 0.01
+    controller_sampling_rate_hz: float = 50.0
+    control_mode: str = "Force"
+    force_command_mode: str = "Closed-loop"
+    topology_prox_weight: float = 0.4
+    topology_dist_weight: float = 0.6
+    topology_balance_gain: float = 0.12
+    topology_cross_coupling: float = 0.05
+    position_target: float = 0.0
+    lift_target: float = -0.035
+    xml_control_values: dict = field(default_factory=dict)
+    scenario_id: str = "squeeze_hold"
+    scenario_end_time_s: float = 8.0
+    scenario_max_force_n: float = 1.0
+    gravity_scale: float = 1.0
+    grasped_object_material_preset: str = "balanced"
+    grasped_object_material_override_params: object = None
+    headless_no_render: bool = False
+    render_w: int = 400
+    render_h: int = 400
+    camera_mode: str = "auto"
+    camera_id: int = 0
+    xml_file: str = ""
+    preserve_camera_on_reset: bool = False
+    params_version: int = 0
+
+
+class _NoOpLock:
+    """No-op context manager for single-threaded headless optimization workers."""
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        pass
+
+    def acquire(self, *args, **kwargs):
+        return True
+
+    def release(self, *args, **kwargs):
+        pass
+
+
 class SharedState:
     """Holds all user-adjustable runtime settings and live telemetry buffers.
 
@@ -47,8 +140,10 @@ class SharedState:
     this instance, and the physics thread consumes the same values each tick.
     """
 
-    def __init__(self):
-        self.lock = threading.Lock()
+    def __init__(self, *, headless: bool = False):
+        self.lock = _NoOpLock() if headless else threading.Lock()
+        self._headless = headless
+        self._params_version = 0
         # Simulation playback
         self.mode = ui_defaults.DEFAULT_MODE
         self.reset_flag = False
@@ -256,6 +351,80 @@ class SharedState:
             setattr(self, f"{axis_key}_auto_ylim", bool(getattr(ui_defaults, f"DEFAULT_{upper}_AUTO_YLIM")))
             setattr(self, f"{axis_key}_y_min", float(getattr(ui_defaults, f"DEFAULT_{upper}_Y_MIN")))
             setattr(self, f"{axis_key}_y_max", float(getattr(ui_defaults, f"DEFAULT_{upper}_Y_MAX")))
+
+    def _bump_params_version(self):
+        """Increment controller params version counter (call under lock)."""
+        self._params_version += 1
+
+    def snapshot(self) -> PhysicsStateSnapshot:
+        """Read all physics-relevant fields under a single lock acquisition."""
+        with self.lock:
+            return PhysicsStateSnapshot(
+                speed_scale=float(getattr(self, "optimization_speed_scale", 1.0) if self.optimization_running else 1.0),
+                optimization_running=bool(self.optimization_running),
+                optimization_stop_requested=bool(self.optimization_stop_requested),
+                controller_type=str(self.controller_type),
+                mpc_horizon=int(self.mpc_horizon),
+                mpc_q=float(self.mpc_q),
+                mpc_r=float(self.mpc_r),
+                mpc_lf=float(self.mpc_lf),
+                mpc_ld=float(self.mpc_ld),
+                target_force=float(self.target_force),
+                pid_kp=float(self.pid_kp),
+                pid_ki=float(self.pid_ki),
+                pid_kd=float(self.pid_kd),
+                out_limit=float(self.out_limit),
+                max_vel=float(self.max_vel),
+                pre_contact_velocity_scale=float(self.pre_contact_velocity_scale),
+                sensor_model_overrides=dict(self.sensor_model_overrides or {}),
+                sensor_model_strict_mode=bool(self.sensor_model_strict_mode),
+                sensor_sign_mode=str(self.sensor_sign_mode),
+                sensor_sync_all_tips=bool(self.sensor_sync_all_tips),
+                sensor_noise_master_enabled=bool(self.sensor_noise_master_enabled),
+                sensor_noise_white_enabled=bool(self.sensor_noise_white_enabled),
+                sensor_noise_pink_enabled=bool(self.sensor_noise_pink_enabled),
+                sensor_noise_quantization_enabled=bool(self.sensor_noise_quantization_enabled),
+                sensor_noise_impulse_enabled=bool(self.sensor_noise_impulse_enabled),
+                sensor_noise_white_scale=float(self.sensor_noise_white_scale),
+                sensor_noise_pink_scale=float(self.sensor_noise_pink_scale),
+                sensor_noise_quantization_scale=float(self.sensor_noise_quantization_scale),
+                sensor_noise_impulse_scale=float(self.sensor_noise_impulse_scale),
+                sensor_saturation_limits_enabled=bool(self.sensor_saturation_limits_enabled),
+                optimization_fidelity_profile=str(self.optimization_fidelity_profile),
+                optimization_speed_scale=float(self.optimization_speed_scale),
+                sim_paused=bool(getattr(self, "mode", "run") != "run"),
+                reset_flag=bool(self.reset_flag),
+                mode=str(self.mode),
+                controller_input_filter_enabled=bool(self.controller_input_filter_enabled),
+                controller_input_filter_method=str(self.controller_input_filter_method),
+                controller_input_filter_alpha=float(self.controller_input_filter_alpha),
+                controller_input_filter_beta=float(self.controller_input_filter_beta),
+                controller_input_filter_gamma=float(self.controller_input_filter_gamma),
+                controller_sampling_rate_hz=float(self.controller_sampling_rate_hz),
+                control_mode=str(self.control_mode),
+                force_command_mode=str(self.force_command_mode),
+                topology_prox_weight=float(self.topology_prox_weight),
+                topology_dist_weight=float(self.topology_dist_weight),
+                topology_balance_gain=float(self.topology_balance_gain),
+                topology_cross_coupling=float(self.topology_cross_coupling),
+                position_target=float(self.position_target),
+                lift_target=float(self.lift_target),
+                xml_control_values=dict(self.xml_control_values or {}),
+                scenario_id=str(self.scenario_id),
+                scenario_end_time_s=float(self.scenario_end_time_s),
+                scenario_max_force_n=float(self.scenario_max_force_n),
+                gravity_scale=float(self.gravity_scale),
+                grasped_object_material_preset=str(self.grasped_object_material_preset),
+                grasped_object_material_override_params=self.grasped_object_material_override_params,
+                headless_no_render=bool(self.headless_no_render),
+                render_w=int(self.render_w),
+                render_h=int(self.render_h),
+                camera_mode=str(self.camera_mode),
+                camera_id=int(self.camera_id),
+                xml_file=str(self.xml_file),
+                preserve_camera_on_reset=bool(self.preserve_camera_on_reset),
+                params_version=int(self._params_version),
+            )
 
     def _axis_limits_payload(self):
         payload = {}
@@ -795,6 +964,7 @@ class SharedState:
                 self.controller_sampling_rate_hz = float(self.mpc_controller_sampling_rate_hz)
             else:
                 self.controller_sampling_rate_hz = float(self.pid_controller_sampling_rate_hz)
+            self._bump_params_version()
 
     def save_sensor_preferences(self):
         """Persist sensor-selector preferences so they survive restarts."""
@@ -1566,6 +1736,7 @@ class SharedState:
             if str(self.plot_layout_preset) not in ui_defaults.PLOT_LAYOUT_PRESETS:
                 self.plot_layout_preset = ui_defaults.DEFAULT_PLOT_LAYOUT_PRESET
             self.save_name = Path(name).stem
+            self._bump_params_version()
         self._set_last_used_profile(name)
 
         logger.info(

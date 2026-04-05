@@ -63,6 +63,7 @@ MPC_DEFAULTS = {
     "r": 1.0,
     "lf": 0.3,
     "ld": 0.1,
+    "optimization_horizon_cap": 30,
 }
 
 MPC_BOUNDS = {
@@ -71,6 +72,7 @@ MPC_BOUNDS = {
     "lf": (0.0, 1.0),
     "ld": (0.0, 0.2),
     "horizon": (2, 12),
+    "optimization_horizon_cap": (5, 200),
 }
 
 # Runtime/controller limits
@@ -226,6 +228,9 @@ DEFAULT_MPC_LD = float(MPC_DEFAULTS["ld"])
 MPC_LF_MIN, MPC_LF_MAX = _float_bounds(tuple(MPC_BOUNDS["lf"]))
 MPC_LD_MIN, MPC_LD_MAX = _float_bounds(tuple(MPC_BOUNDS["ld"]))
 MPC_HORIZON_MIN, MPC_HORIZON_MAX = _int_bounds(tuple(MPC_BOUNDS["horizon"]))
+
+DEFAULT_OPTIMIZATION_MPC_HORIZON_CAP = int(MPC_DEFAULTS["optimization_horizon_cap"])
+OPTIMIZATION_MPC_HORIZON_CAP_MIN, OPTIMIZATION_MPC_HORIZON_CAP_MAX = _int_bounds(tuple(MPC_BOUNDS["optimization_horizon_cap"]))
 
 
 # Runtime limit aliases
