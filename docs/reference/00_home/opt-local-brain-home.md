@@ -28,10 +28,19 @@ This vault is structured for high-signal LLM execution: minimal files, explicit 
 
 ## Domain References
 
+- [Domain References](../10_domains/domains-index.md)
+- [Configuration and Scenario Setup](../10_domains/platform/configuration-scenario-setup.md)
+- [Defaults Surface](../10_domains/platform/defaults-surface.md)
+- [Robot Profiles and Actuator Mapping](../10_domains/platform/robot-profiles-actuator-mapping.md)
+- [Simulator Environment](../10_domains/platform/simulator-environment.md)
+- [Sensor Families and Calibration Pipeline](../10_domains/sensing/sensor-families-calibration-pipeline.md)
+- [N1 Equation Sheet](../10_domains/sensing/n1-equation-sheet.md)
+- [Control Architecture and Force Intent](../10_domains/control/control-architecture-force-intent.md)
+- [Physics Loop Determinism](../10_domains/runtime/physics-loop-determinism.md)
+- [Shared State and Persistence](../10_domains/runtime/shared-state-persistence.md)
+- [Optimization Orchestration](../10_domains/runtime/optimization-orchestration.md)
 - [Codebase Graph Analysis](../30_reviews/architecture/codebase-graph-analysis.md)
 - [Runtime Observability Contract](../30_reviews/architecture/runtime-observability-contract.md)
-- [Defaults Surface](../10_domains/platform/defaults-surface.md)
-- [N1 Equation Sheet](../10_domains/sensing/n1-equation-sheet.md)
 
 ## Programs and Reviews
 

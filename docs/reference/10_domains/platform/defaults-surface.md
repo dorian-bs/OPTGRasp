@@ -3,16 +3,32 @@ type: reference
 domain: platform
 status: active
 updated: 2026-04-05
-tags: [defaults, config, contracts]
+tags: [platform, defaults, config, contracts]
 ---
 
-# Defaults Reference
+# Defaults Surface
 
-Related:
+## Related
 
 - [Reference Home](../../00_home/opt-local-brain-home.md)
+- [Domain References](../domains-index.md)
 - [Control Modeling](../../../simulator-usage/control-modeling.md)
 - [Sensor Modeling](../../../simulator-usage/sensor-modeling.md)
+- [Shared State and Persistence](../runtime/shared-state-persistence.md)
+
+## Why This Note Exists
+
+OPT exposes many defaults through grouped Python modules instead of scattering them across UI callbacks, controller constructors, or sensor helpers.
+
+This note is the stable map for those grouped surfaces and the helper APIs that new code should prefer.
+
+## Primary Modules
+
+- `robot_grasp.robotics.control.defaults`
+- `robot_grasp.robotics.sensing.defaults`
+- `robot_grasp.ui.runtime.shared.defaults`
+
+## Surface
 
 This project now exposes defaults through three domain modules:
 
@@ -149,9 +165,20 @@ Runtime helpers also include object-material preset normalization:
 
 These should be used when applying object-contact behavior presets from UI or recipe payloads.
 
-## Usage Guidance
+## Usage and Extension Guidance
 
 - Prefer grouped dictionaries and helper functions in new code.
 - Keep using single constants only when a call site needs exactly one value.
 - Use `export_defaults()` in diagnostics, snapshots, and UI schema generation.
 - Avoid mutating grouped dictionaries in place; treat them as read-only configuration.
+
+## Guardrails
+
+- Keep grouped sections canonical and explicitly named.
+- Keep helper behavior deterministic and side-effect free.
+- Prefer canonical value normalization over compatibility aliases.
+- Keep the defaults layer as the owner of reusable configuration constants rather than duplicating them in runtime code.
+
+## Primary Tests
+
+- `src/tests/test_defaults_modules.py`

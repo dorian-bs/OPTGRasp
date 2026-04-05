@@ -23,6 +23,11 @@ Keep entries short, factual, and decision-focused.
 
 ## 2026-04-05
 
+- Change: Added `10_domains/domains-index.md` plus new subsystem notes for configuration/scenarios, simulator environment, robot profiles, sensing families, control architecture, physics-loop determinism, shared-state persistence, and optimization orchestration; also standardized `defaults-surface.md` and `n1-equation-sheet.md` to the same domain-note shape.
+- Why: The domain-reference layer was too sparse to explain the major codebase sections coherently, and the two existing notes did not yet establish a reusable convention for future notes.
+- Impact: `10_domains/` now works as an intentional subsystem-reference layer between simulator usage docs and generated code-map notes, with a clear note structure for future additions.
+- Follow-up: When adding or removing domain notes, update `domains-index.md`, `opt-local-brain-home.md`, and `VAULT-STRUCTURE.md` in the same change.
+
 - Change: Clarified `00_home/dataview-dashboard.md` as an optional Obsidian navigation aid, fixed stale home backlinks, and removed the empty legacy `10_domains/architecture/` directory.
 - Why: The reference layer was carrying obvious drift after the architecture-note move, which made the small domain-reference surface look less intentional and less trustworthy than it is.
 - Impact: Canonical reference notes now point at the real vault home, stale architecture navigation is gone, and the dashboard no longer overstates its importance in VS Code-first workflows.

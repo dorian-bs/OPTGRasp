@@ -9,13 +9,36 @@ tags: [sensing, n1, equations, force]
 
 # N1 Equation Sheet
 
-This sheet documents the N1 path from MuJoCo contact context to UI force/ADC curves.
-
-Related:
+## Related
 
 - [Reference Home](../../00_home/opt-local-brain-home.md)
+- [Domain References](../domains-index.md)
 - [Sensor Modeling](../../../simulator-usage/sensor-modeling.md)
+- [Sensor Families and Calibration Pipeline](./sensor-families-calibration-pipeline.md)
 - [Codebase Graph Analysis](../../30_reviews/architecture/codebase-graph-analysis.md)
+
+## Why This Note Exists
+
+This sheet documents the narrow mathematical contract for the N1 analytical sensing family from MuJoCo contact context to controller-facing force and UI ADC curves.
+
+Use this note when you need the N1 equations. Use the broader sensing-domain note when you need family selection, calibration, or XML-alignment context.
+
+## Primary Modules
+
+- `robot_grasp.robotics.sensing.models.AnalyticalPneumaticSensor`
+- `robot_grasp.robotics.sensing.factory`
+- `robot_grasp.ui.runtime.physics.mixins.sensor`
+
+## Where It Sits In The Sensor Stack
+
+N1 is one routed sensing family within the broader runtime stack:
+
+- `ideal` provides the baseline direct-force path
+- `P1` provides passive mechanical proxy behavior
+- `N1` provides the analytical depth/voltage/force path documented here
+- `A2` provides surrogate-artifact behavior
+
+At runtime, the factory resolves N1 from the normalized model name, the environment constructs the processor, and the sensor mixin turns per-channel outputs into the aggregate signals used by plots and control.
 
 ## Symbols
 
@@ -166,3 +189,15 @@ $$
 - flexcomp tip structure: deformation mechanics and contact response
 - touch site: sensing anchor and nearest-contact context source
 - N1 model: depth/context -> $V_i(t)$ -> inversion to $F_i(t)$ for control and plotting
+
+## Guardrails
+
+- Keep the N1 path aligned with the broader sensing family routing and tip XML defaults.
+- Keep no-contact gating, deadzone handling, and aggregation thresholds explicit.
+- Preserve controller-facing filtered force semantics when adjusting the raw channel model.
+
+## Primary Tests
+
+- `src/tests/test_sensor_physics_models.py`
+- `src/tests/test_sensor_channel_bounds.py`
+- `src/tests/test_sensor_sign_inference.py`
