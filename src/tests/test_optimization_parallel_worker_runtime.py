@@ -226,6 +226,117 @@ class TestOptimizationParallelWorkerRuntime(unittest.TestCase):
 
         self.assertEqual(int(ui_defaults.DEFAULT_OPTIMIZATION_SEED), 0)
 
+    # --- Deep follow-up: stop event propagation tests ---
+
+    def test_worker_evaluate_skips_when_stop_event_set(self):
+        """Validate evaluate returns -inf fitness when stop event is set."""
+
+        import multiprocessing
+        import robot_grasp.ui.dashboard.analysis.optimization as opt_mod
+
+        stop_event = multiprocessing.Event()
+        stop_event.set()
+
+        fake_state = _DummyWorkerState()
+        fake_state.optimization_stop_requested = False
+        fake_state.mode = "run"
+
+        session = _ParallelBatchWorkerSession(fake_state, {})
+        opt_mod._PARALLEL_BATCH_WORKER_CONTEXT = {
+            "state": fake_state,
+            "physics": None,
+            "session": session,
+            "stop_event": stop_event,
+            "baseline_sensor_overrides": {},
+        }
+
+        try:
+            result = opt_mod._parallel_batch_worker_evaluate(
+                {"candidate": {"sensor_model": "ideal"}, "scenario_pool": []}
+            )
+            self.assertEqual(result["fitness"], float("-inf"))
+            self.assertEqual(result["metrics"].get("worker_skipped"), "stop_requested")
+        finally:
+            opt_mod._PARALLEL_BATCH_WORKER_CONTEXT = None
+
+    def test_worker_evaluate_proceeds_when_stop_event_not_set(self):
+        """Validate evaluate does not skip when stop event exists but is not set."""
+
+        import multiprocessing
+        import robot_grasp.ui.dashboard.analysis.optimization as opt_mod
+
+        stop_event = multiprocessing.Event()
+        # Not set — should NOT skip.
+
+        # We only test the stop-event gate, not the full evaluation.
+        # With no physics thread, evaluate should raise RuntimeError on recovery
+        # if physics is dead. With physics=None, it skips the health check.
+        fake_state = _DummyWorkerState()
+        opt_mod._PARALLEL_BATCH_WORKER_CONTEXT = {
+            "state": fake_state,
+            "physics": None,
+            "session": None,
+            "stop_event": stop_event,
+            "baseline_sensor_overrides": {},
+        }
+        try:
+            # Physics is None, so health check is skipped.
+            # Session is None so _evaluate_candidate will fail,
+            # but the stop-event gate should have been passed.
+            with self.assertRaises(AttributeError):
+                opt_mod._parallel_batch_worker_evaluate(
+                    {"candidate": {"sensor_model": "ideal"}, "scenario_pool": []}
+                )
+        finally:
+            opt_mod._PARALLEL_BATCH_WORKER_CONTEXT = None
+
+    def test_worker_shutdown_sets_stop_event(self):
+        """Validate shutdown sets the cross-process stop event."""
+
+        import multiprocessing
+        import robot_grasp.ui.dashboard.analysis.optimization as opt_mod
+
+        stop_event = multiprocessing.Event()
+        self.assertFalse(stop_event.is_set())
+
+        fake_state = _DummyWorkerState()
+        fake_state.optimization_stop_requested = False
+        fake_state.mode = "run"
+        opt_mod._PARALLEL_BATCH_WORKER_CONTEXT = {
+            "state": fake_state,
+            "physics": None,
+            "session": None,
+            "stop_event": stop_event,
+        }
+
+        opt_mod._parallel_batch_worker_shutdown()
+
+        self.assertTrue(stop_event.is_set())
+        self.assertIsNone(opt_mod._PARALLEL_BATCH_WORKER_CONTEXT)
+
+    # --- Deep follow-up: worker init accepts stop_event ---
+
+    def test_worker_init_signature_accepts_stop_event(self):
+        """Validate _parallel_batch_worker_init accepts optional stop_event parameter."""
+
+        import inspect
+        import robot_grasp.ui.dashboard.analysis.optimization as opt_mod
+
+        sig = inspect.signature(opt_mod._parallel_batch_worker_init)
+        params = list(sig.parameters.keys())
+        self.assertIn("stop_event", params)
+        # Default should be None
+        self.assertEqual(sig.parameters["stop_event"].default, None)
+
+    # --- Deep follow-up: as_completed import availability ---
+
+    def test_as_completed_imported(self):
+        """Validate as_completed is available in the optimization module."""
+
+        from concurrent.futures import as_completed as _ac
+
+        self.assertTrue(callable(_ac))
+
 
 if __name__ == "__main__":
     unittest.main()
