@@ -968,6 +968,22 @@ class PhysicsThread(
                 with self.state.lock:
                     optimization_running = bool(getattr(self.state, "optimization_running", False))
 
+                # Event-driven fitness accumulation for optimization evaluation.
+                accumulator, eval_reached = self.state.check_eval_target(self.sys_time)
+                if accumulator is not None:
+                    accumulator.record_step(
+                        measured_force=smart_force,
+                        target_force=target,
+                        controller_output=grip_cmd,
+                        ideal_force=raw_ideal_force,
+                        controller_compute_ms=stage_times.get("controller_advance", 0.0) * 1000.0,
+                        elapsed_sim_time=self.sys_time - (self.state._eval_sim_start or self.sys_time),
+                    )
+                    if eval_reached:
+                        done_event = self.state._eval_done_event
+                        if done_event is not None:
+                            done_event.set()
+
                 if optimization_running:
                     should_publish = (batch_idx % publish_stride) == 0 or batch_idx == (sim_batches - 1)
                 else:

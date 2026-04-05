@@ -309,6 +309,12 @@ class SharedState:
         self.torque_data = {}
         self.debug_info = {}
 
+        # Event-driven evaluation signaling (physics thread → optimization)
+        self._eval_target_sim_time = None
+        self._eval_accumulator = None
+        self._eval_done_event = None
+        self._eval_sim_start = None
+
         # Optimization runtime and history
         self.optimization_running = False
         self.optimization_stop_requested = False
@@ -355,6 +361,37 @@ class SharedState:
     def _bump_params_version(self):
         """Increment controller params version counter (call under lock)."""
         self._params_version += 1
+
+    def start_eval(self, target_sim_time, accumulator, done_event):
+        """Install evaluation target for physics thread to check."""
+        with self.lock:
+            self._eval_target_sim_time = float(target_sim_time)
+            self._eval_accumulator = accumulator
+            self._eval_done_event = done_event
+            self._eval_sim_start = None
+
+    def clear_eval(self):
+        """Clear evaluation state after collection."""
+        with self.lock:
+            self._eval_target_sim_time = None
+            self._eval_accumulator = None
+            self._eval_done_event = None
+            self._eval_sim_start = None
+
+    def check_eval_target(self, current_sim_time):
+        """Check if eval target reached. Returns (accumulator, reached).
+
+        Called from physics thread hot path — reads without lock.
+        """
+        target = self._eval_target_sim_time
+        if target is None:
+            return None, False
+        if self._eval_sim_start is None:
+            self._eval_sim_start = current_sim_time
+        elapsed = current_sim_time - self._eval_sim_start
+        if elapsed >= target:
+            return self._eval_accumulator, True
+        return self._eval_accumulator, False
 
     def snapshot(self) -> PhysicsStateSnapshot:
         """Read all physics-relevant fields under a single lock acquisition."""

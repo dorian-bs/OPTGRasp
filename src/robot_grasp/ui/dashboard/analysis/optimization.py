@@ -1549,6 +1549,12 @@ class UIOptimizationMixin:
             return False
 
     def _evaluate_candidate(self, candidate, baseline_overrides, *, scenario_pool=None, rng=None):
+        """Dispatch candidate evaluation to event-driven or polling path."""
+        if getattr(self.state, '_headless', False):
+            return self._evaluate_candidate_event_driven(candidate, baseline_overrides, scenario_pool=scenario_pool, rng=rng)
+        return self._evaluate_candidate_polling(candidate, baseline_overrides, scenario_pool=scenario_pool, rng=rng)
+
+    def _evaluate_candidate_polling(self, candidate, baseline_overrides, *, scenario_pool=None, rng=None):
         _ = rng
         eval_wall_start_s = float(time.perf_counter())
         eval_scenarios = self._evaluation_scenario_sequence(candidate, scenario_pool)
@@ -1769,6 +1775,191 @@ class UIOptimizationMixin:
         ))
 
         # Maximize fitness by minimizing multi-objective penalties across tracking and control realism.
+        fitness = float(-(
+            (error_weight * mean_error)
+            + (ideal_input_weight * mean_ideal_input_gap)
+            + (overshoot_weight * mean_overshoot)
+            + (stability_weight * std_abs_error)
+            + (command_effort_weight * mean_abs_command)
+            + (controller_compute_weight * mean_controller_compute_ms)
+        ))
+        eval_wall_s = float(max(0.0, time.perf_counter() - eval_wall_start_s))
+        eval_wall_per_sim_s = float(eval_wall_s / max(1e-9, float(total_sim_elapsed)))
+        return fitness, {
+            "mean_abs_error": mean_error,
+            "mean_abs_ideal_input_gap": mean_ideal_input_gap,
+            "mean_overshoot": mean_overshoot,
+            "std_abs_error": std_abs_error,
+            "mean_abs_command": mean_abs_command,
+            "mean_controller_compute_ms": mean_controller_compute_ms,
+            "error_weight": error_weight,
+            "ideal_input_weight": ideal_input_weight,
+            "overshoot_weight": overshoot_weight,
+            "stability_weight": stability_weight,
+            "command_effort_weight": command_effort_weight,
+            "controller_compute_weight": controller_compute_weight,
+            "warmup_duration_s": float(warmup_duration),
+            "eval_scenario_id": str(eval_scenarios[0]),
+            "eval_scenario_ids": list(eval_scenarios),
+            "scenario_rollovers": int(rolled_segments),
+            "eval_sim_covered_s": float(total_sim_elapsed),
+            "eval_wall_s": float(eval_wall_s),
+            "eval_wall_per_sim_s": float(eval_wall_per_sim_s),
+            "eval_sample_count": int(len(force_errors)),
+        }
+
+    def _evaluate_candidate_event_driven(self, candidate, baseline_overrides, *, scenario_pool=None, rng=None):
+        """Event-driven candidate evaluation using inline FitnessAccumulator.
+
+        The physics thread records per-step metrics directly into the
+        accumulator and signals completion via a threading.Event, replacing
+        the sleep-based polling loop used in the UI path.
+        """
+        from robot_grasp.optimization.fitness_accumulator import FitnessAccumulator
+
+        _ = rng
+        eval_wall_start_s = float(time.perf_counter())
+        eval_scenarios = self._evaluation_scenario_sequence(candidate, scenario_pool)
+
+        speed_scale = float(np.clip(
+            float(getattr(self, "optimization_runtime_speed_scale", ui_defaults.DEFAULT_OPTIMIZATION_RUNTIME_SPEED_SCALE)),
+            ui_defaults.OPTIMIZATION_RUNTIME_SPEED_SCALE_MIN,
+            ui_defaults.OPTIMIZATION_RUNTIME_SPEED_SCALE_MAX,
+        ))
+        scenario_budgets = [self._scenario_eval_budget_s(scenario_id) for scenario_id in eval_scenarios]
+        eval_duration = float(max(1e-3, sum(float(v) for v in scenario_budgets)))
+        warmup_ratio = float(np.clip(
+            float(getattr(self, "optimization_fitness_warmup_ratio", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_WARMUP_RATIO", 0.30))),
+            getattr(ui_defaults, "OPTIMIZATION_FITNESS_WARMUP_RATIO_MIN", 0.0),
+            getattr(ui_defaults, "OPTIMIZATION_FITNESS_WARMUP_RATIO_MAX", 1.0),
+        ))
+        warmup_cap_s = float(np.clip(
+            float(getattr(self, "optimization_fitness_warmup_cap_s", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_WARMUP_CAP_S", 0.35))),
+            getattr(ui_defaults, "OPTIMIZATION_FITNESS_WARMUP_CAP_S_MIN", 0.0),
+            getattr(ui_defaults, "OPTIMIZATION_FITNESS_WARMUP_CAP_S_MAX", 5.0),
+        ))
+        warmup_duration = min(float(warmup_cap_s), float(warmup_ratio * eval_duration))
+
+        total_sim_elapsed = 0.0
+        rolled_segments = 0
+        all_accumulators = []
+
+        for idx, eval_scenario_id in enumerate(eval_scenarios):
+            budget_s = float(scenario_budgets[idx])
+            if budget_s <= 1e-6:
+                continue
+
+            external_stop_requested = bool(self._optimization_external_stop_requested())
+            with self.state.lock:
+                if external_stop_requested:
+                    self.state.optimization_stop_requested = True
+                if bool(getattr(self.state, "optimization_stop_requested", False)):
+                    self.state.clear_eval()
+                    eval_wall_s = float(max(0.0, time.perf_counter() - eval_wall_start_s))
+                    return float("-inf"), {
+                        "stopped": True,
+                        "eval_wall_s": float(eval_wall_s),
+                        "eval_wall_per_sim_s": 0.0,
+                    }
+
+            eval_candidate = dict(candidate)
+            eval_candidate["scenario_id"] = str(eval_scenario_id)
+            self._apply_candidate_to_runtime(eval_candidate, baseline_overrides, use_ui_reset=False)
+            if not self._wait_for_optimization_runtime_reset(timeout_s=12.0):
+                self.state.clear_eval()
+                raise RuntimeError(
+                    "Optimization runtime reset timed out. Strict sensor resolution likely rejected an invalid sensor model configuration."
+                )
+
+            # Warmup offset: only skip warmup for the first scenario segment.
+            segment_warmup = warmup_duration if total_sim_elapsed == 0.0 else 0.0
+            accumulator = FitnessAccumulator(warmup_sim_time=segment_warmup)
+            done_event = threading.Event()
+
+            self.state.start_eval(budget_s, accumulator, done_event)
+
+            wait_timeout = float(max(0.4, (budget_s / max(1e-6, speed_scale)) * 3.0))
+            completed = done_event.wait(timeout=wait_timeout)
+
+            self.state.clear_eval()
+
+            if completed:
+                total_sim_elapsed += budget_s
+            else:
+                total_sim_elapsed += budget_s * 0.5
+                rolled_segments += 1
+
+            all_accumulators.append(accumulator)
+
+        # Merge metrics from all scenario accumulators.
+        force_errors = []
+        ideal_input_gaps = []
+        overshoots = []
+        command_efforts = []
+        controller_compute_ms_values = []
+        for acc in all_accumulators:
+            force_errors.extend(acc.force_errors)
+            ideal_input_gaps.extend(acc.ideal_input_gaps)
+            overshoots.extend(acc.overshoots)
+            command_efforts.extend(acc.command_efforts)
+            controller_compute_ms_values.extend(acc.controller_compute_ms_values)
+
+        if not force_errors:
+            eval_wall_s = float(max(0.0, time.perf_counter() - eval_wall_start_s))
+            eval_wall_per_sim_s = float(eval_wall_s / max(1e-9, float(total_sim_elapsed)))
+            return -1e6, {
+                "mean_abs_error": float("inf"),
+                "mean_abs_ideal_input_gap": float("inf"),
+                "mean_overshoot": float("inf"),
+                "std_abs_error": float("inf"),
+                "mean_abs_command": float("inf"),
+                "mean_controller_compute_ms": float("inf"),
+                "eval_scenario_id": str(eval_scenarios[0]),
+                "eval_scenario_ids": list(eval_scenarios),
+                "scenario_rollovers": int(rolled_segments),
+                "eval_wall_s": float(eval_wall_s),
+                "eval_wall_per_sim_s": float(eval_wall_per_sim_s),
+                "eval_sample_count": 0,
+            }
+
+        mean_error = float(np.mean(force_errors))
+        mean_ideal_input_gap = float(np.mean(ideal_input_gaps)) if ideal_input_gaps else 0.0
+        mean_overshoot = float(np.mean(overshoots)) if overshoots else 0.0
+        std_abs_error = float(np.std(force_errors)) if len(force_errors) > 1 else 0.0
+        mean_abs_command = float(np.mean(command_efforts)) if command_efforts else 0.0
+        mean_controller_compute_ms = float(np.mean(controller_compute_ms_values)) if controller_compute_ms_values else 0.0
+
+        error_weight = float(np.clip(
+            float(getattr(self, "optimization_fitness_error_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_ERROR_WEIGHT", 1.0))),
+            getattr(ui_defaults, "OPTIMIZATION_FITNESS_ERROR_WEIGHT_MIN", 0.0),
+            getattr(ui_defaults, "OPTIMIZATION_FITNESS_ERROR_WEIGHT_MAX", 10.0),
+        ))
+        ideal_input_weight = float(np.clip(
+            float(getattr(self, "optimization_fitness_ideal_input_similarity_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_IDEAL_INPUT_SIMILARITY_WEIGHT", 0.35))),
+            getattr(ui_defaults, "OPTIMIZATION_FITNESS_IDEAL_INPUT_SIMILARITY_WEIGHT_MIN", 0.0),
+            getattr(ui_defaults, "OPTIMIZATION_FITNESS_IDEAL_INPUT_SIMILARITY_WEIGHT_MAX", 10.0),
+        ))
+        overshoot_weight = float(np.clip(
+            float(getattr(self, "optimization_fitness_overshoot_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_OVERSHOOT_WEIGHT", 0.60))),
+            getattr(ui_defaults, "OPTIMIZATION_FITNESS_OVERSHOOT_WEIGHT_MIN", 0.0),
+            getattr(ui_defaults, "OPTIMIZATION_FITNESS_OVERSHOOT_WEIGHT_MAX", 10.0),
+        ))
+        stability_weight = float(np.clip(
+            float(getattr(self, "optimization_fitness_stability_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_STABILITY_WEIGHT", 0.20))),
+            getattr(ui_defaults, "OPTIMIZATION_FITNESS_STABILITY_WEIGHT_MIN", 0.0),
+            getattr(ui_defaults, "OPTIMIZATION_FITNESS_STABILITY_WEIGHT_MAX", 10.0),
+        ))
+        command_effort_weight = float(np.clip(
+            float(getattr(self, "optimization_fitness_command_effort_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_COMMAND_EFFORT_WEIGHT", 0.05))),
+            getattr(ui_defaults, "OPTIMIZATION_FITNESS_COMMAND_EFFORT_WEIGHT_MIN", 0.0),
+            getattr(ui_defaults, "OPTIMIZATION_FITNESS_COMMAND_EFFORT_WEIGHT_MAX", 5.0),
+        ))
+        controller_compute_weight = float(np.clip(
+            float(getattr(self, "optimization_fitness_controller_compute_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_CONTROLLER_COMPUTE_WEIGHT", 0.0))),
+            getattr(ui_defaults, "OPTIMIZATION_FITNESS_CONTROLLER_COMPUTE_WEIGHT_MIN", 0.0),
+            getattr(ui_defaults, "OPTIMIZATION_FITNESS_CONTROLLER_COMPUTE_WEIGHT_MAX", 10.0),
+        ))
+
         fitness = float(-(
             (error_weight * mean_error)
             + (ideal_input_weight * mean_ideal_input_gap)
