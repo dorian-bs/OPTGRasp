@@ -11,6 +11,7 @@ Profiling-centered reviews for runtime throughput, cadence, and execution bottle
 
 ## Reports
 
+- [Optimization Throughput Audit (2026-04-05)](./optimization-throughput-audit-2026-04-05.md)
 - [Runtime Execution Performance Review (2026-04-03)](./runtime-execution-performance-review-2026-04-03.md)
 - [Runtime Execution Performance Deep Dive (2026-04-03)](./runtime-execution-performance-deep-dive-2026-04-03.md)
 
