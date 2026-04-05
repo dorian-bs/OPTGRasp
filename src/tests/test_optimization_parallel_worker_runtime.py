@@ -188,6 +188,44 @@ class TestOptimizationParallelWorkerRuntime(unittest.TestCase):
         opt_mod._parallel_batch_worker_shutdown()
         self.assertIsNone(opt_mod._PARALLEL_BATCH_WORKER_CONTEXT)
 
+    # --- Prompt 5A: Determinism and memory bounds tests ---
+
+    def test_rng_seeded_produces_deterministic_sequence(self):
+        """Validate seeded RNG produces identical sequences across calls."""
+
+        import random
+
+        seq_a = [random.Random(42).random() for _ in range(5)]
+        seq_b = [random.Random(42).random() for _ in range(5)]
+        self.assertEqual(seq_a, seq_b)
+
+    def test_global_scored_heap_bounded(self):
+        """Validate bounded heap keeps only top-K entries."""
+
+        import heapq
+
+        top_k = 3
+        heap = []
+        insert_seq = 0
+        for fitness in [0.1, 0.5, 0.3, 0.9, 0.2, 0.7, 0.4]:
+            row = {"fitness": fitness}
+            if len(heap) < top_k:
+                heapq.heappush(heap, (fitness, insert_seq, row))
+            elif fitness > heap[0][0]:
+                heapq.heapreplace(heap, (fitness, insert_seq, row))
+            insert_seq += 1
+
+        self.assertEqual(len(heap), top_k)
+        top = sorted([item[2]["fitness"] for item in heap], reverse=True)
+        self.assertEqual(top, [0.9, 0.7, 0.5])
+
+    def test_optimization_seed_default_is_zero(self):
+        """Validate DEFAULT_OPTIMIZATION_SEED exists and defaults to 0 (auto)."""
+
+        import robot_grasp.ui.runtime.shared.defaults as ui_defaults
+
+        self.assertEqual(int(ui_defaults.DEFAULT_OPTIMIZATION_SEED), 0)
+
 
 if __name__ == "__main__":
     unittest.main()

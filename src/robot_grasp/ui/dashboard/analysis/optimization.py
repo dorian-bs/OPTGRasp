@@ -18,6 +18,7 @@ import threading
 import time
 import json
 import collections
+import heapq
 import subprocess
 import sys
 import os
@@ -2170,6 +2171,10 @@ class UIOptimizationMixin:
             return float(value)
 
         rng = random.Random()
+        optimization_seed = int(getattr(self, "optimization_seed", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_SEED", 0)))
+        if optimization_seed != 0:
+            rng = random.Random(optimization_seed)
+            log_event("optimization.seeded_rng", seed=optimization_seed)
         with self.state.lock:
             baseline = {
                 "xml_file": str(getattr(self.state, "xml_file", ui_defaults.DEFAULT_XML_FILE) or ui_defaults.DEFAULT_XML_FILE),
@@ -2490,7 +2495,10 @@ class UIOptimizationMixin:
             for _ in range(pop_size)
         ]
 
-        global_scored = []
+        global_scored_top_k = int(ui_defaults.OPTIMIZATION_RESULT_TOP_K)
+        global_scored_heap = []  # min-heap of (fitness, insertion_order, row)
+        global_scored_insert_seq = 0
+        total_evaluated_count = 0
         cma_state = {}
         worker_pool = None
         run_wall_start_s = float(time.perf_counter())
@@ -2672,7 +2680,12 @@ class UIOptimizationMixin:
 
                             batch_rows.append(row)
                             scored.append(row)
-                            global_scored.append(row)
+                            _fitness = float(row.get("fitness", float("-inf")))
+                            if len(global_scored_heap) < global_scored_top_k:
+                                heapq.heappush(global_scored_heap, (_fitness, global_scored_insert_seq, row))
+                            elif _fitness > global_scored_heap[0][0]:
+                                heapq.heapreplace(global_scored_heap, (_fitness, global_scored_insert_seq, row))
+                            global_scored_insert_seq += 1
                             evaluated_individuals = self._record_optimization_individual_evolution(
                                 dict(row_candidate),
                                 evolution_spec,
@@ -2739,7 +2752,12 @@ class UIOptimizationMixin:
                             generation_candidate_controller_compute_ms_values.append(float(controller_compute_ms))
 
                         scored.append(row)
-                        global_scored.append(row)
+                        _fitness = float(row.get("fitness", float("-inf")))
+                        if len(global_scored_heap) < global_scored_top_k:
+                            heapq.heappush(global_scored_heap, (_fitness, global_scored_insert_seq, row))
+                        elif _fitness > global_scored_heap[0][0]:
+                            heapq.heapreplace(global_scored_heap, (_fitness, global_scored_insert_seq, row))
+                        global_scored_insert_seq += 1
                         evaluated_individuals = self._record_optimization_individual_evolution(
                             dict(candidate),
                             evolution_spec,
@@ -2749,6 +2767,8 @@ class UIOptimizationMixin:
 
                 if not scored:
                     break
+
+                total_evaluated_count += len(scored)
 
                 scored.sort(key=lambda r: float(r.get("fitness", float("-inf"))), reverse=True)
                 generation_best = float(scored[0]["fitness"])
@@ -2841,8 +2861,11 @@ class UIOptimizationMixin:
                         next_population.append(child)
                 population = next_population
 
-            global_scored.sort(key=lambda r: float(r.get("fitness", float("-inf"))), reverse=True)
-            top_candidates = global_scored[: int(ui_defaults.OPTIMIZATION_RESULT_TOP_K)]
+            top_candidates = sorted(
+                [item[2] for item in global_scored_heap],
+                key=lambda r: float(r.get("fitness", float("-inf"))),
+                reverse=True,
+            )
 
             with self.state.lock:
                 self.state.optimization_best_candidates = [
@@ -2888,6 +2911,7 @@ class UIOptimizationMixin:
                     "mutation_std_ratio": float(getattr(self, "optimization_mutation_std_ratio", ui_defaults.DEFAULT_OPTIMIZATION_MUTATION_STD_RATIO)),
                     "elite_count": elite_count,
                     "algorithm": str(optimization_algorithm),
+                    "seed": int(optimization_seed),
                     "use_noisy_measurement": bool(getattr(self, "optimization_use_noisy_measurement", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_USE_NOISY_MEASUREMENT", True))),
                     "fitness": {
                         "error_weight": float(getattr(self, "optimization_fitness_error_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_ERROR_WEIGHT", 1.0))),
@@ -2982,10 +3006,10 @@ class UIOptimizationMixin:
                     "parallel_preview_overhead_pct_of_run": float(preview_overhead_pct),
                     "parallel_submit_overhead_pct_of_run": float(submit_overhead_pct),
                     "parallel_future_wait_share_pct_of_run": float(future_wait_share_pct),
-                    "evaluated_candidate_count": int(len(global_scored)),
+                    "evaluated_candidate_count": int(total_evaluated_count),
                     "worker_error_count": int(worker_error_count),
                     "worker_error_ratio": float(
-                        float(worker_error_count) / float(max(1, len(global_scored)))
+                        float(worker_error_count) / float(max(1, total_evaluated_count))
                     ),
                     "candidate_eval_wall_s_mean": float(np.mean(candidate_eval_wall_s_values)) if candidate_eval_wall_s_values else 0.0,
                     "candidate_eval_wall_s_p95": float(np.percentile(candidate_eval_wall_s_values, 95.0)) if candidate_eval_wall_s_values else 0.0,
