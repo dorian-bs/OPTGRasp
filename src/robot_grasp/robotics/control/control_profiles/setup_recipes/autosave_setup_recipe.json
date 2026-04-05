@@ -7,7 +7,7 @@
       "gravity_scale": 1.0
     },
     "scenario": {
-      "scenario_id": "interaction_stress_long"
+      "scenario_id": "lift_cycle"
     },
     "controller_profile": {
       "profile_name": "default_config.json"

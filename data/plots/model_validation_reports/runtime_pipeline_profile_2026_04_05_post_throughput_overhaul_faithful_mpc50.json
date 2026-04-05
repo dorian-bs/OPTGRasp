@@ -1,0 +1,741 @@
+{
+  "created_at_epoch_s": 1775399365.336555,
+  "results": [
+    {
+      "speed_scale": 1.0,
+      "window_count": 66,
+      "avg_loop_hz": 887.9984415707477,
+      "avg_loop_ms": 1.155404790619966,
+      "avg_sim_seconds_per_wall_second": 17.759968831415595,
+      "avg_wall_seconds_per_sim_second": 0.05790560474111801,
+      "avg_compute_utilization_pct": 99.6880694841958,
+      "avg_sleep_share_pct": 0.07348635903155049,
+      "avg_optimization_effective_sim_rate": 17.759968831415595,
+      "avg_speed_efficiency": 17.759968831415595,
+      "avg_runtime_speed_efficiency_pct": 1775.9968831415592,
+      "avg_runtime_wall_seconds_per_sim_second": 0.05790560474111801,
+      "avg_controller_update_stride": 1.0,
+      "max_controller_update_stride": 1.0,
+      "avg_controller_effective_rate_hz": 50.0,
+      "avg_controller_last_dt_s": 0.02,
+      "avg_controller_update_lag_ratio": 1.0,
+      "avg_controller_period_error_pct": 0.0,
+      "avg_controller_period_quality_pct": 100.0,
+      "avg_controller_updates_per_wall_second_est": 887.9984415707796,
+      "avg_mujoco_sim_dt_s": 0.002,
+      "avg_mujoco_control_steps_per_batch": 10.0,
+      "avg_mujoco_batch_dt_s": 0.02,
+      "avg_mujoco_batches_per_wall_second_est": 887.9984415707796,
+      "avg_mujoco_substeps_per_wall_second_est": 8879.984415707797,
+      "avg_sample_queue_backlog": 0.0,
+      "max_sample_queue_backlog": 0.0,
+      "sample_queue_drop_count": 0,
+      "stage_avg_ms": {
+        "action_build": 0.023193476572303535,
+        "controller_advance": 0.7121142762336989,
+        "controller_measurement_publish": 0.0005042022938582567,
+        "controller_refresh": 0.005343414853665639,
+        "controller_snapshot": 0.0015683315907172256,
+        "env_step": 0.05768067330607646,
+        "observe": 0.2854800743300461,
+        "optimization_pace": 0.00030319656019341297,
+        "reset_apply": 0.000214043468830171,
+        "scenario_pause_check": 0.006740506464069253,
+        "scenario_sync": 0.0003433418804879601,
+        "scenario_target_sync": 0.0003331745583728671,
+        "sleep": 0.0005347805254683462,
+        "speed_scale": 0.007391493465657924,
+        "state_snapshot": 0.000499998978656632,
+        "telemetry_publish": 0.04566805829667966
+      },
+      "stage_share_pct": {
+        "action_build": 2.034884290450879,
+        "controller_advance": 60.984644978276556,
+        "controller_measurement_publish": 0.044204010915487806,
+        "controller_refresh": 0.46613723525717876,
+        "controller_snapshot": 0.13693017721143597,
+        "env_step": 5.081638494603516,
+        "observe": 25.14706760058157,
+        "optimization_pace": 0.0266429880008562,
+        "reset_apply": 0.018737430784837646,
+        "scenario_pause_check": 0.5916142405353553,
+        "scenario_sync": 0.03011610591462765,
+        "scenario_target_sync": 0.029265559210179436,
+        "sleep": 0.046843371030694296,
+        "speed_scale": 0.6515432186336656,
+        "state_snapshot": 0.04389019753229865,
+        "telemetry_publish": 4.008158816009981
+      },
+      "top_bottlenecks": [
+        {
+          "stage": "controller_advance",
+          "share_pct": 60.984644978276556
+        },
+        {
+          "stage": "observe",
+          "share_pct": 25.14706760058157
+        },
+        {
+          "stage": "env_step",
+          "share_pct": 5.081638494603516
+        },
+        {
+          "stage": "telemetry_publish",
+          "share_pct": 4.008158816009981
+        },
+        {
+          "stage": "action_build",
+          "share_pct": 2.034884290450879
+        },
+        {
+          "stage": "speed_scale",
+          "share_pct": 0.6515432186336656
+        }
+      ]
+    },
+    {
+      "speed_scale": 2.0,
+      "window_count": 66,
+      "avg_loop_hz": 409.77438334896016,
+      "avg_loop_ms": 2.470700145698569,
+      "avg_sim_seconds_per_wall_second": 16.390975333959314,
+      "avg_wall_seconds_per_sim_second": 0.061837528671107825,
+      "avg_compute_utilization_pct": 99.84880808457221,
+      "avg_sleep_share_pct": 0.03693147649520552,
+      "avg_optimization_effective_sim_rate": 16.390975333959314,
+      "avg_speed_efficiency": 8.195487666979657,
+      "avg_runtime_speed_efficiency_pct": 819.5487666979657,
+      "avg_runtime_wall_seconds_per_sim_second": 0.061837528671107825,
+      "avg_controller_update_stride": 1.0,
+      "max_controller_update_stride": 1.0,
+      "avg_controller_effective_rate_hz": 50.0,
+      "avg_controller_last_dt_s": 0.02,
+      "avg_controller_update_lag_ratio": 1.0,
+      "avg_controller_period_error_pct": 0.0,
+      "avg_controller_period_quality_pct": 100.0,
+      "avg_controller_updates_per_wall_second_est": 819.5487666979657,
+      "avg_mujoco_sim_dt_s": 0.002,
+      "avg_mujoco_control_steps_per_batch": 10.0,
+      "avg_mujoco_batch_dt_s": 0.02,
+      "avg_mujoco_batches_per_wall_second_est": 819.5487666979657,
+      "avg_mujoco_substeps_per_wall_second_est": 8195.487666979656,
+      "avg_sample_queue_backlog": 0.0,
+      "max_sample_queue_backlog": 0.0,
+      "sample_queue_drop_count": 0,
+      "stage_avg_ms": {
+        "action_build": 0.048230046866023016,
+        "controller_advance": 1.5655207398815423,
+        "controller_measurement_publish": 0.0010780383389727732,
+        "controller_refresh": 0.0060978389614540374,
+        "controller_snapshot": 0.0034627047933448777,
+        "env_step": 0.11959727804111542,
+        "observe": 0.5956933610713065,
+        "optimization_pace": 0.0003450449561697873,
+        "reset_apply": 0.00024622281533524847,
+        "scenario_pause_check": 0.007379340687211053,
+        "scenario_sync": 0.0003961883402268421,
+        "scenario_target_sync": 0.00080931173454361,
+        "sleep": 0.0005615764846402042,
+        "speed_scale": 0.008415369563289175,
+        "state_snapshot": 0.000569055801594978,
+        "telemetry_publish": 0.09853359356246515
+      },
+      "stage_share_pct": {
+        "action_build": 1.9611148687876176,
+        "controller_advance": 63.18544967878899,
+        "controller_measurement_publish": 0.04383044760648395,
+        "controller_refresh": 0.24717547173118054,
+        "controller_snapshot": 0.14031106136110122,
+        "env_step": 4.86646624425174,
+        "observe": 24.242868672537238,
+        "optimization_pace": 0.014031542829735,
+        "reset_apply": 0.010008417142808514,
+        "scenario_pause_check": 0.3005647677600617,
+        "scenario_sync": 0.016105258811120567,
+        "scenario_target_sync": 0.032850458488679186,
+        "sleep": 0.022899933665470523,
+        "speed_scale": 0.34152159395701526,
+        "state_snapshot": 0.02309268795241345,
+        "telemetry_publish": 3.9921473501730502
+      },
+      "top_bottlenecks": [
+        {
+          "stage": "controller_advance",
+          "share_pct": 63.18544967878899
+        },
+        {
+          "stage": "observe",
+          "share_pct": 24.242868672537238
+        },
+        {
+          "stage": "env_step",
+          "share_pct": 4.86646624425174
+        },
+        {
+          "stage": "telemetry_publish",
+          "share_pct": 3.9921473501730502
+        },
+        {
+          "stage": "action_build",
+          "share_pct": 1.9611148687876176
+        },
+        {
+          "stage": "speed_scale",
+          "share_pct": 0.34152159395701526
+        }
+      ]
+    },
+    {
+      "speed_scale": 4.0,
+      "window_count": 66,
+      "avg_loop_hz": 186.62776729700758,
+      "avg_loop_ms": 5.419928544111514,
+      "avg_sim_seconds_per_wall_second": 14.930221383761564,
+      "avg_wall_seconds_per_sim_second": 0.06778975681343097,
+      "avg_compute_utilization_pct": 99.91626707114561,
+      "avg_sleep_share_pct": 0.02313990485305004,
+      "avg_optimization_effective_sim_rate": 14.930221383761564,
+      "avg_speed_efficiency": 3.732555345940391,
+      "avg_runtime_speed_efficiency_pct": 373.2555345940391,
+      "avg_runtime_wall_seconds_per_sim_second": 0.06778975681343097,
+      "avg_controller_update_stride": 1.0,
+      "max_controller_update_stride": 1.0,
+      "avg_controller_effective_rate_hz": 50.0,
+      "avg_controller_last_dt_s": 0.02,
+      "avg_controller_update_lag_ratio": 1.0,
+      "avg_controller_period_error_pct": 0.0,
+      "avg_controller_period_quality_pct": 100.0,
+      "avg_controller_updates_per_wall_second_est": 746.5110691880782,
+      "avg_mujoco_sim_dt_s": 0.002,
+      "avg_mujoco_control_steps_per_batch": 10.0,
+      "avg_mujoco_batch_dt_s": 0.02,
+      "avg_mujoco_batches_per_wall_second_est": 746.5110691880782,
+      "avg_mujoco_substeps_per_wall_second_est": 7465.110691880783,
+      "avg_sample_queue_backlog": 0.0,
+      "max_sample_queue_backlog": 0.0,
+      "sample_queue_drop_count": 0,
+      "stage_avg_ms": {
+        "action_build": 0.10550709687069887,
+        "controller_advance": 3.527303042759777,
+        "controller_measurement_publish": 0.002416574413170262,
+        "controller_refresh": 0.008912548479992153,
+        "controller_snapshot": 0.007946950732142374,
+        "env_step": 0.25083591675810923,
+        "observe": 1.2513840548685167,
+        "optimization_pace": 0.0004814152164570517,
+        "reset_apply": 0.00036332315754738045,
+        "scenario_pause_check": 0.008922071889045206,
+        "scenario_sync": 0.0006266855015925067,
+        "scenario_target_sync": 0.0018613523162926097,
+        "sleep": 0.0007583620893943002,
+        "speed_scale": 0.009274945031475827,
+        "state_snapshot": 0.0008507210136164271,
+        "telemetry_publish": 0.2139090565006799
+      },
+      "stage_share_pct": {
+        "action_build": 1.9603297799229864,
+        "controller_advance": 64.84366615686592,
+        "controller_measurement_publish": 0.044925974735347325,
+        "controller_refresh": 0.16560390868294741,
+        "controller_snapshot": 0.1475963579098473,
+        "env_step": 4.662623726099881,
+        "observe": 23.24722789229566,
+        "optimization_pace": 0.008967646446470924,
+        "reset_apply": 0.006754546774163583,
+        "scenario_pause_check": 0.16598310736513944,
+        "scenario_sync": 0.011675006263503833,
+        "scenario_target_sync": 0.034453027385580655,
+        "sleep": 0.01417225840657912,
+        "speed_scale": 0.17285245337420907,
+        "state_snapshot": 0.015770755728595903,
+        "telemetry_publish": 3.9665272222112073
+      },
+      "top_bottlenecks": [
+        {
+          "stage": "controller_advance",
+          "share_pct": 64.84366615686592
+        },
+        {
+          "stage": "observe",
+          "share_pct": 23.24722789229566
+        },
+        {
+          "stage": "env_step",
+          "share_pct": 4.662623726099881
+        },
+        {
+          "stage": "telemetry_publish",
+          "share_pct": 3.9665272222112073
+        },
+        {
+          "stage": "action_build",
+          "share_pct": 1.9603297799229864
+        },
+        {
+          "stage": "speed_scale",
+          "share_pct": 0.17285245337420907
+        }
+      ]
+    },
+    {
+      "speed_scale": 8.0,
+      "window_count": 66,
+      "avg_loop_hz": 93.12814353538494,
+      "avg_loop_ms": 10.796222291174281,
+      "avg_sim_seconds_per_wall_second": 14.900502965662469,
+      "avg_wall_seconds_per_sim_second": 0.0674254231007609,
+      "avg_compute_utilization_pct": 100.05183240741691,
+      "avg_sleep_share_pct": 0.013507777564529172,
+      "avg_optimization_effective_sim_rate": 14.900502965662469,
+      "avg_speed_efficiency": 1.8625628707078086,
+      "avg_runtime_speed_efficiency_pct": 186.25628707078084,
+      "avg_runtime_wall_seconds_per_sim_second": 0.0674254231007609,
+      "avg_controller_update_stride": 1.0,
+      "max_controller_update_stride": 1.0,
+      "avg_controller_effective_rate_hz": 50.0,
+      "avg_controller_last_dt_s": 0.02,
+      "avg_controller_update_lag_ratio": 1.0,
+      "avg_controller_period_error_pct": 0.0,
+      "avg_controller_period_quality_pct": 100.0,
+      "avg_controller_updates_per_wall_second_est": 745.0251482831234,
+      "avg_mujoco_sim_dt_s": 0.002,
+      "avg_mujoco_control_steps_per_batch": 10.0,
+      "avg_mujoco_batch_dt_s": 0.02,
+      "avg_mujoco_batches_per_wall_second_est": 745.0251482831234,
+      "avg_mujoco_substeps_per_wall_second_est": 7450.251482831234,
+      "avg_sample_queue_backlog": 0.0,
+      "max_sample_queue_backlog": 0.0,
+      "sample_queue_drop_count": 0,
+      "stage_avg_ms": {
+        "action_build": 0.20934183403376058,
+        "controller_advance": 7.434120002545727,
+        "controller_measurement_publish": 0.0048412194595849065,
+        "controller_refresh": 0.010669610624416032,
+        "controller_snapshot": 0.016142377321525254,
+        "env_step": 0.5059879566943237,
+        "observe": 2.1025778683673098,
+        "optimization_pace": 0.0006205327191384133,
+        "reset_apply": 0.012130429356472981,
+        "scenario_pause_check": 0.009966793660864068,
+        "scenario_sync": 0.0007741009667275566,
+        "scenario_target_sync": 0.0036996370340607624,
+        "sleep": 0.0008322693656365417,
+        "speed_scale": 0.0122000028183436,
+        "state_snapshot": 0.001141923774517041,
+        "telemetry_publish": 0.41764558473901203
+      },
+      "stage_share_pct": {
+        "action_build": 1.946126704474289,
+        "controller_advance": 68.74876906321478,
+        "controller_measurement_publish": 0.04497294795115577,
+        "controller_refresh": 0.099249532284833,
+        "controller_snapshot": 0.1498818576333562,
+        "env_step": 4.704924378959814,
+        "observe": 19.55302146322151,
+        "optimization_pace": 0.005767688532683594,
+        "reset_apply": 0.10195929176127665,
+        "scenario_pause_check": 0.09271978127848286,
+        "scenario_sync": 0.007209168068090247,
+        "scenario_target_sync": 0.03434295930577683,
+        "sleep": 0.007740089031845577,
+        "speed_scale": 0.11324216787633624,
+        "state_snapshot": 0.01062876133156918,
+        "telemetry_publish": 3.881747095990983
+      },
+      "top_bottlenecks": [
+        {
+          "stage": "controller_advance",
+          "share_pct": 68.74876906321478
+        },
+        {
+          "stage": "observe",
+          "share_pct": 19.55302146322151
+        },
+        {
+          "stage": "env_step",
+          "share_pct": 4.704924378959814
+        },
+        {
+          "stage": "telemetry_publish",
+          "share_pct": 3.881747095990983
+        },
+        {
+          "stage": "action_build",
+          "share_pct": 1.946126704474289
+        },
+        {
+          "stage": "controller_snapshot",
+          "share_pct": 0.1498818576333562
+        }
+      ]
+    },
+    {
+      "speed_scale": 12.0,
+      "window_count": 66,
+      "avg_loop_hz": 64.83955133327541,
+      "avg_loop_ms": 15.546001207315406,
+      "avg_sim_seconds_per_wall_second": 15.561492319987092,
+      "avg_wall_seconds_per_sim_second": 0.06471287149320583,
+      "avg_compute_utilization_pct": 100.07161139682717,
+      "avg_sleep_share_pct": 0.008898353128577756,
+      "avg_optimization_effective_sim_rate": 15.561492319987092,
+      "avg_speed_efficiency": 1.296791026665591,
+      "avg_runtime_speed_efficiency_pct": 129.6791026665591,
+      "avg_runtime_wall_seconds_per_sim_second": 0.06471287149320583,
+      "avg_controller_update_stride": 1.0,
+      "max_controller_update_stride": 1.0,
+      "avg_controller_effective_rate_hz": 50.0,
+      "avg_controller_last_dt_s": 0.02,
+      "avg_controller_update_lag_ratio": 1.0,
+      "avg_controller_period_error_pct": 0.0,
+      "avg_controller_period_quality_pct": 100.0,
+      "avg_controller_updates_per_wall_second_est": 778.0746159993546,
+      "avg_mujoco_sim_dt_s": 0.002,
+      "avg_mujoco_control_steps_per_batch": 10.0,
+      "avg_mujoco_batch_dt_s": 0.02,
+      "avg_mujoco_batches_per_wall_second_est": 778.0746159993546,
+      "avg_mujoco_substeps_per_wall_second_est": 7780.746159993546,
+      "avg_sample_queue_backlog": 0.0,
+      "max_sample_queue_backlog": 0.0,
+      "sample_queue_drop_count": 0,
+      "stage_avg_ms": {
+        "action_build": 0.29363557306919225,
+        "controller_advance": 11.020607661534655,
+        "controller_measurement_publish": 0.006403091192748789,
+        "controller_refresh": 0.00953422717177895,
+        "controller_snapshot": 0.021237043526938015,
+        "env_step": 0.7258258309814342,
+        "observe": 2.992719958758786,
+        "optimization_pace": 0.0006013018592832522,
+        "reset_apply": 0.018815029228792,
+        "scenario_pause_check": 0.009239250199984533,
+        "scenario_sync": 0.0007194851600299813,
+        "scenario_target_sync": 0.005277386844344011,
+        "sleep": 0.0007842833192147017,
+        "speed_scale": 0.009276827963884767,
+        "state_snapshot": 0.0010193318175217392,
+        "telemetry_publish": 0.3572387991223289
+      },
+      "stage_share_pct": {
+        "action_build": 1.8963742929238259,
+        "controller_advance": 70.77376768712303,
+        "controller_measurement_publish": 0.04128679240762357,
+        "controller_refresh": 0.06140453920970235,
+        "controller_snapshot": 0.13670004600658683,
+        "env_step": 4.69511721192893,
+        "observe": 19.344394728106806,
+        "optimization_pace": 0.0038524658674037324,
+        "reset_apply": 0.1052822767837942,
+        "scenario_pause_check": 0.05967462765899043,
+        "scenario_sync": 0.004638690703778621,
+        "scenario_target_sync": 0.03395459597734827,
+        "sleep": 0.005045887261174023,
+        "speed_scale": 0.05989014859789188,
+        "state_snapshot": 0.0065490340628309605,
+        "telemetry_publish": 2.3010258310664136
+      },
+      "top_bottlenecks": [
+        {
+          "stage": "controller_advance",
+          "share_pct": 70.77376768712303
+        },
+        {
+          "stage": "observe",
+          "share_pct": 19.344394728106806
+        },
+        {
+          "stage": "env_step",
+          "share_pct": 4.69511721192893
+        },
+        {
+          "stage": "telemetry_publish",
+          "share_pct": 2.3010258310664136
+        },
+        {
+          "stage": "action_build",
+          "share_pct": 1.8963742929238259
+        },
+        {
+          "stage": "controller_snapshot",
+          "share_pct": 0.13670004600658683
+        }
+      ]
+    },
+    {
+      "speed_scale": 15.0,
+      "window_count": 66,
+      "avg_loop_hz": 55.30549506878299,
+      "avg_loop_ms": 18.190234756483797,
+      "avg_sim_seconds_per_wall_second": 16.59164852063583,
+      "avg_wall_seconds_per_sim_second": 0.06056379669439948,
+      "avg_compute_utilization_pct": 100.09452852546858,
+      "avg_sleep_share_pct": 0.007627831273030796,
+      "avg_optimization_effective_sim_rate": 16.59164852063583,
+      "avg_speed_efficiency": 1.1061099013757216,
+      "avg_runtime_speed_efficiency_pct": 110.61099013757217,
+      "avg_runtime_wall_seconds_per_sim_second": 0.06056379669439948,
+      "avg_controller_update_stride": 1.0,
+      "max_controller_update_stride": 1.0,
+      "avg_controller_effective_rate_hz": 50.0,
+      "avg_controller_last_dt_s": 0.02,
+      "avg_controller_update_lag_ratio": 1.0,
+      "avg_controller_period_error_pct": 0.0,
+      "avg_controller_period_quality_pct": 100.0,
+      "avg_controller_updates_per_wall_second_est": 829.5824260317913,
+      "avg_mujoco_sim_dt_s": 0.002,
+      "avg_mujoco_control_steps_per_batch": 10.0,
+      "avg_mujoco_batch_dt_s": 0.02,
+      "avg_mujoco_batches_per_wall_second_est": 829.5824260317913,
+      "avg_mujoco_substeps_per_wall_second_est": 8295.824260317913,
+      "avg_sample_queue_backlog": 0.0,
+      "max_sample_queue_backlog": 0.0,
+      "sample_queue_drop_count": 0,
+      "stage_avg_ms": {
+        "action_build": 0.3524791206687303,
+        "controller_advance": 12.763636407732088,
+        "controller_measurement_publish": 0.007575303444923934,
+        "controller_refresh": 0.009835602953529417,
+        "controller_snapshot": 0.025372447632426638,
+        "env_step": 0.8869661501791549,
+        "observe": 3.6101325159498248,
+        "optimization_pace": 0.0005923676577113736,
+        "reset_apply": 0.02509639116263858,
+        "scenario_pause_check": 0.009345444306584417,
+        "scenario_sync": 0.0006562336160349482,
+        "scenario_target_sync": 0.005878938710481717,
+        "sleep": 0.000791977805445933,
+        "speed_scale": 0.009431704549404623,
+        "state_snapshot": 0.0011825716399723612,
+        "telemetry_publish": 0.3943909336670934
+      },
+      "stage_share_pct": {
+        "action_build": 1.9455891823809328,
+        "controller_advance": 70.05142614631785,
+        "controller_measurement_publish": 0.04179141486290288,
+        "controller_refresh": 0.054335921696250934,
+        "controller_snapshot": 0.13997326410988611,
+        "env_step": 4.897417711156913,
+        "observe": 19.93817767677722,
+        "optimization_pace": 0.003260340190292021,
+        "reset_apply": 0.12368188733123052,
+        "scenario_pause_check": 0.051679299398082926,
+        "scenario_sync": 0.0036154902926040797,
+        "scenario_target_sync": 0.03244686499544267,
+        "sleep": 0.004367491082738775,
+        "speed_scale": 0.05210940446588774,
+        "state_snapshot": 0.006561976710681148,
+        "telemetry_publish": 2.1741821285516174
+      },
+      "top_bottlenecks": [
+        {
+          "stage": "controller_advance",
+          "share_pct": 70.05142614631785
+        },
+        {
+          "stage": "observe",
+          "share_pct": 19.93817767677722
+        },
+        {
+          "stage": "env_step",
+          "share_pct": 4.897417711156913
+        },
+        {
+          "stage": "telemetry_publish",
+          "share_pct": 2.1741821285516174
+        },
+        {
+          "stage": "action_build",
+          "share_pct": 1.9455891823809328
+        },
+        {
+          "stage": "controller_snapshot",
+          "share_pct": 0.13997326410988611
+        }
+      ]
+    },
+    {
+      "speed_scale": 20.0,
+      "window_count": 66,
+      "avg_loop_hz": 58.42324138175507,
+      "avg_loop_ms": 17.295360564276695,
+      "avg_sim_seconds_per_wall_second": 17.526972414527386,
+      "avg_wall_seconds_per_sim_second": 0.05760592079667031,
+      "avg_compute_utilization_pct": 100.08027748401574,
+      "avg_sleep_share_pct": 0.008129546360927276,
+      "avg_optimization_effective_sim_rate": 17.526972414527386,
+      "avg_speed_efficiency": 0.8763486207263692,
+      "avg_runtime_speed_efficiency_pct": 87.6348620726369,
+      "avg_runtime_wall_seconds_per_sim_second": 0.05760592079667031,
+      "avg_controller_update_stride": 1.0,
+      "max_controller_update_stride": 1.0,
+      "avg_controller_effective_rate_hz": 50.0,
+      "avg_controller_last_dt_s": 0.02,
+      "avg_controller_update_lag_ratio": 1.0,
+      "avg_controller_period_error_pct": 0.0,
+      "avg_controller_period_quality_pct": 100.0,
+      "avg_controller_updates_per_wall_second_est": 876.3486207263692,
+      "avg_mujoco_sim_dt_s": 0.002,
+      "avg_mujoco_control_steps_per_batch": 10.0,
+      "avg_mujoco_batch_dt_s": 0.02,
+      "avg_mujoco_batches_per_wall_second_est": 876.3486207263691,
+      "avg_mujoco_substeps_per_wall_second_est": 8763.486207263692,
+      "avg_sample_queue_backlog": 0.0,
+      "max_sample_queue_backlog": 0.0,
+      "sample_queue_drop_count": 0,
+      "stage_avg_ms": {
+        "action_build": 0.3532627936539814,
+        "controller_advance": 11.897163459786146,
+        "controller_measurement_publish": 0.007717117574097356,
+        "controller_refresh": 0.0093169954006787,
+        "controller_snapshot": 0.024678077829561152,
+        "env_step": 0.8872451073834119,
+        "observe": 3.6010485061884077,
+        "optimization_pace": 0.0005580152643652757,
+        "reset_apply": 0.01752578844817361,
+        "scenario_pause_check": 0.009206481382408137,
+        "scenario_sync": 0.0006692698071796932,
+        "scenario_target_sync": 0.00578428947941801,
+        "sleep": 0.0008512790621524138,
+        "speed_scale": 0.009850772105870459,
+        "state_snapshot": 0.000980004386933918,
+        "telemetry_publish": 0.3849488284857795
+      },
+      "stage_share_pct": {
+        "action_build": 2.054015599865142,
+        "controller_advance": 68.5880064776676,
+        "controller_measurement_publish": 0.044770015877798365,
+        "controller_refresh": 0.05411405471215263,
+        "controller_snapshot": 0.1435853467546272,
+        "env_step": 5.165600747432391,
+        "observe": 20.947349951166053,
+        "optimization_pace": 0.003244074208495005,
+        "reset_apply": 0.11079779351713438,
+        "scenario_pause_check": 0.05341337812423552,
+        "scenario_sync": 0.0038804158703175454,
+        "scenario_target_sync": 0.03356553368512577,
+        "sleep": 0.004885472152432271,
+        "speed_scale": 0.057332350588317586,
+        "state_snapshot": 0.0056897309523912705,
+        "telemetry_publish": 2.2377844804437323
+      },
+      "top_bottlenecks": [
+        {
+          "stage": "controller_advance",
+          "share_pct": 68.5880064776676
+        },
+        {
+          "stage": "observe",
+          "share_pct": 20.947349951166053
+        },
+        {
+          "stage": "env_step",
+          "share_pct": 5.165600747432391
+        },
+        {
+          "stage": "telemetry_publish",
+          "share_pct": 2.2377844804437323
+        },
+        {
+          "stage": "action_build",
+          "share_pct": 2.054015599865142
+        },
+        {
+          "stage": "controller_snapshot",
+          "share_pct": 0.1435853467546272
+        }
+      ]
+    },
+    {
+      "speed_scale": 30.0,
+      "window_count": 66,
+      "avg_loop_hz": 56.85167321322441,
+      "avg_loop_ms": 17.762490026301258,
+      "avg_sim_seconds_per_wall_second": 17.05550196396817,
+      "avg_wall_seconds_per_sim_second": 0.05915779132235616,
+      "avg_compute_utilization_pct": 100.06673176977844,
+      "avg_sleep_share_pct": 0.007678939826707897,
+      "avg_optimization_effective_sim_rate": 17.05550196396817,
+      "avg_speed_efficiency": 0.5685167321322723,
+      "avg_runtime_speed_efficiency_pct": 56.85167321322723,
+      "avg_runtime_wall_seconds_per_sim_second": 0.059157791322356164,
+      "avg_controller_update_stride": 1.0,
+      "max_controller_update_stride": 1.0,
+      "avg_controller_effective_rate_hz": 50.0,
+      "avg_controller_last_dt_s": 0.02,
+      "avg_controller_update_lag_ratio": 1.0,
+      "avg_controller_period_error_pct": 0.0,
+      "avg_controller_period_quality_pct": 100.0,
+      "avg_controller_updates_per_wall_second_est": 852.7750981984084,
+      "avg_mujoco_sim_dt_s": 0.002,
+      "avg_mujoco_control_steps_per_batch": 10.0,
+      "avg_mujoco_batch_dt_s": 0.02,
+      "avg_mujoco_batches_per_wall_second_est": 852.7750981984084,
+      "avg_mujoco_substeps_per_wall_second_est": 8527.750981984085,
+      "avg_sample_queue_backlog": 0.0,
+      "max_sample_queue_backlog": 0.0,
+      "sample_queue_drop_count": 0,
+      "stage_avg_ms": {
+        "action_build": 0.3431679175535045,
+        "controller_advance": 12.436782789911359,
+        "controller_measurement_publish": 0.007475050798878795,
+        "controller_refresh": 0.00939766748091462,
+        "controller_snapshot": 0.024636765710416394,
+        "env_step": 0.8788862674299833,
+        "observe": 3.5491613115449905,
+        "optimization_pace": 0.000579159992374327,
+        "reset_apply": 0.019066194439812546,
+        "scenario_pause_check": 0.008998817962100432,
+        "scenario_sync": 0.0006730217699900867,
+        "scenario_target_sync": 0.00589552638875937,
+        "sleep": 0.0007802387454314704,
+        "speed_scale": 0.00915851374555647,
+        "state_snapshot": 0.0010011752265484941,
+        "telemetry_publish": 0.3812843369673642
+      },
+      "stage_share_pct": {
+        "action_build": 1.9474600420609198,
+        "controller_advance": 69.7757999439649,
+        "controller_measurement_publish": 0.04243395795638848,
+        "controller_refresh": 0.053306440161451425,
+        "controller_snapshot": 0.13977275269937955,
+        "env_step": 4.990080262911969,
+        "observe": 20.155188237854574,
+        "optimization_pace": 0.003263717891553585,
+        "reset_apply": 0.09627273484369821,
+        "scenario_pause_check": 0.05104940043505777,
+        "scenario_sync": 0.003811670585906405,
+        "scenario_target_sync": 0.03338353213792657,
+        "sleep": 0.004415221935154311,
+        "speed_scale": 0.05193037900464103,
+        "state_snapshot": 0.005667655911954557,
+        "telemetry_publish": 2.161375094633758
+      },
+      "top_bottlenecks": [
+        {
+          "stage": "controller_advance",
+          "share_pct": 69.7757999439649
+        },
+        {
+          "stage": "observe",
+          "share_pct": 20.155188237854574
+        },
+        {
+          "stage": "env_step",
+          "share_pct": 4.990080262911969
+        },
+        {
+          "stage": "telemetry_publish",
+          "share_pct": 2.161375094633758
+        },
+        {
+          "stage": "action_build",
+          "share_pct": 1.9474600420609198
+        },
+        {
+          "stage": "controller_snapshot",
+          "share_pct": 0.13977275269937955
+        }
+      ]
+    }
+  ]
+}

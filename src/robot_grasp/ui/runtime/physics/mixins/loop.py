@@ -705,7 +705,28 @@ class PhysicsThreadLoopMixin:
             if runtime_perf_snapshot:
                 debug_payload["runtime_perf"] = dict(runtime_perf_snapshot)
         else:
-            debug_payload = None
+            # Minimal payload for profiling and runtime health even when full
+            # debug dict is disabled (e.g. optimization fidelity profile).
+            debug_payload = {
+                "sim_time_s": float(self.sys_time),
+                "controller_update_stride": int(controller_stride),
+                "controller_effective_rate_hz": float(controller_effective_rate_hz),
+                "controller_last_dt_s": float(controller_last_dt_s),
+                "controller_period_error_pct": float(controller_dt_error_pct),
+                "optimization_running": bool(optimization_running),
+                "optimization_speed_scale": float(optimization_speed_scale),
+                "optimization_effective_sim_rate": float(effective_sim_rate),
+                "optimization_speed_efficiency": float(
+                    effective_sim_rate / max(1e-9, float(optimization_speed_scale))
+                ),
+                "optimization_fidelity_profile": str(optimization_fidelity_profile),
+                "mujoco_sim_dt_s": float(mujoco_sim_dt_s),
+                "mujoco_control_steps_per_batch": int(mujoco_control_steps_per_batch),
+                "mujoco_batch_dt_s": float(mujoco_batch_dt_s),
+            }
+            debug_payload.update(runtime_health)
+            if runtime_perf_snapshot:
+                debug_payload["runtime_perf"] = dict(runtime_perf_snapshot)
 
         debug_event = None
         with self.state.lock:

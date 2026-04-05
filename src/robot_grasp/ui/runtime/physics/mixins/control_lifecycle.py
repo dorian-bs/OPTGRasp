@@ -109,7 +109,6 @@ class PhysicsThreadControlLifecycleMixin:
             try:
                 controller_period = float(self._controller_period_s())
                 self._controller_last_dt_s = float(controller_period)
-                self._controller_last_effective_period_s = float(controller_period)
                 self._controller_update_stride_current = 1
                 if hasattr(self, "_reset_controller_step_scheduler"):
                     self._reset_controller_step_scheduler()

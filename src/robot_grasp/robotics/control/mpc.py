@@ -193,16 +193,23 @@ class RobustGraspMPC:
 
         self.opti.minimize(cost)
 
-        p_opts = {"expand": True, "print_time": False}
+        p_opts = {"print_time": False}
         try:
-            s_opts_qp: dict = {"printLevel": "none", "nWSR": 250}
-            self.opti.solver("qpoases", p_opts, s_opts_qp)
+            s_opts_sqp: dict = {
+                "qpsol": "qpoases",
+                "print_header": False,
+                "print_iteration": False,
+                "print_time": False,
+                "max_iter": 20,
+                "qpsol_options": {"printLevel": "none", "nWSR": 250},
+            }
+            self.opti.solver("sqpmethod", s_opts_sqp)
         except Exception:
             log_event(
                 logger,
                 logging.WARNING,
                 "mpc.solver_fallback",
-                "qpOASES unavailable, falling back to IPOPT",
+                "sqpmethod+qpOASES unavailable, falling back to IPOPT",
             )
             s_opts_ipopt: dict = {"max_iter": 100, "print_level": 0, "tol": 1e-3, "acceptable_tol": 1e-2}
             self.opti.solver("ipopt", p_opts, s_opts_ipopt)

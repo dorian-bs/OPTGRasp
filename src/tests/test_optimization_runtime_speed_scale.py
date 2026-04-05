@@ -170,17 +170,6 @@ class TestOptimizationRuntimeSpeedScale(unittest.TestCase):
         self.assertGreaterEqual(s_10, 2)
         self.assertGreater(s_30, s_10)
 
-    def test_mpc_controller_stride_respects_fidelity_profile(self):
-        """Validate mpc controller stride respects fidelity profile."""
-        faithful_15 = PhysicsThread._optimization_controller_stride(15.0, "MPC", fidelity_profile="faithful")
-        balanced_15 = PhysicsThread._optimization_controller_stride(15.0, "MPC", fidelity_profile="balanced")
-        throughput_15 = PhysicsThread._optimization_controller_stride(15.0, "MPC", fidelity_profile="throughput")
-
-        self.assertEqual(faithful_15, 1)
-        self.assertGreaterEqual(balanced_15, 1)
-        self.assertGreaterEqual(throughput_15, balanced_15)
-        self.assertEqual(PhysicsThread._optimization_controller_stride(15.0, "PID", fidelity_profile="throughput"), 1)
-
     def test_fractional_control_scheduler_tracks_requested_period(self):
         """Validate fractional control scheduler tracks requested period."""
         state = SharedState()
@@ -192,10 +181,7 @@ class TestOptimizationRuntimeSpeedScale(unittest.TestCase):
         steps = []
         dts = []
         for _ in range(240):
-            nstep, sim_batch_dt, _effective_period_s, _stride, _profile = worker._next_control_batch_timing(
-                speed_scale=1.0,
-                control_type="PID",
-            )
+            nstep, sim_batch_dt = worker._next_control_batch_timing()
             steps.append(int(nstep))
             dts.append(float(sim_batch_dt))
 
@@ -203,7 +189,7 @@ class TestOptimizationRuntimeSpeedScale(unittest.TestCase):
         self.assertAlmostEqual(float(np.mean(dts)), 1.0 / 75.0, places=4)
 
     def test_sensor_noise_timing_scales_with_true_sim_batch_dt(self):
-        """Validate sensor noise timing scales with true sim batch dt."""
+        """Validate sensor noise timing uses sim batch dt (stride is always 1)."""
         state = SharedState()
         worker = PhysicsThread(state)
         worker.sim_dt = 0.002
@@ -213,21 +199,18 @@ class TestOptimizationRuntimeSpeedScale(unittest.TestCase):
         with state.lock:
             state.optimization_fidelity_profile = "throughput"
 
-        nstep, sim_batch_dt, _effective_period_s, _stride, _profile = worker._next_control_batch_timing(
-            speed_scale=15.0,
-            control_type="MPC",
-        )
+        nstep, sim_batch_dt = worker._next_control_batch_timing()
         worker._sensor_noise_sample_dt_s = float(sim_batch_dt)
         timing = worker._sensor_noise_timing()
 
-        self.assertEqual(int(nstep), 40)
-        self.assertAlmostEqual(float(sim_batch_dt), 0.08, places=6)
+        self.assertEqual(int(nstep), 10)
+        self.assertAlmostEqual(float(sim_batch_dt), 0.02, places=6)
         self.assertAlmostEqual(float(timing["dt_nominal"]), 1.0 / 50.0, places=6)
-        self.assertAlmostEqual(float(timing["dt_eff"]), 0.08, places=6)
-        self.assertAlmostEqual(float(timing["dt_ratio"]), 4.0, places=6)
+        self.assertAlmostEqual(float(timing["dt_eff"]), 0.02, places=6)
+        self.assertAlmostEqual(float(timing["dt_ratio"]), 1.0, places=6)
 
     def test_white_noise_std_scales_with_sim_dt_ratio(self):
-        """Validate white-noise standard deviation scales with sim dt ratio."""
+        """Validate white-noise std is constant across scales (stride always 1)."""
         state = SharedState()
         worker = PhysicsThread(state)
         worker.sim_dt = 0.002
@@ -244,20 +227,14 @@ class TestOptimizationRuntimeSpeedScale(unittest.TestCase):
         with state.lock:
             state.optimization_fidelity_profile = "faithful"
         worker._reset_controller_step_scheduler()
-        _nstep, base_dt, _eff, _stride, _profile = worker._next_control_batch_timing(
-            speed_scale=1.0,
-            control_type="MPC",
-        )
+        _nstep, base_dt = worker._next_control_batch_timing()
         worker._sensor_noise_sample_dt_s = float(base_dt)
         base_timing = worker._sensor_noise_timing()
 
         with state.lock:
             state.optimization_fidelity_profile = "throughput"
         worker._reset_controller_step_scheduler()
-        _nstep, fast_dt, _eff, _stride, _profile = worker._next_control_batch_timing(
-            speed_scale=15.0,
-            control_type="MPC",
-        )
+        _nstep, fast_dt = worker._next_control_batch_timing()
         worker._sensor_noise_sample_dt_s = float(fast_dt)
         fast_timing = worker._sensor_noise_timing()
 
@@ -291,7 +268,8 @@ class TestOptimizationRuntimeSpeedScale(unittest.TestCase):
         base_std = float(np.std(base_samples - scalar))
         fast_std = float(np.std(fast_samples - scalar))
         self.assertGreater(base_std, 0.0)
-        self.assertAlmostEqual(float(fast_std / base_std), 2.0, places=6)
+        # Stride is always 1, so batch dt and noise std are identical.
+        self.assertAlmostEqual(float(fast_std / base_std), 1.0, places=6)
 
     def test_diagnostics_gating_for_high_speed(self):
         """Validate diagnostics gating for high speed."""
