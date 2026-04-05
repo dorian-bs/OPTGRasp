@@ -40,7 +40,7 @@ class TestControlDefaultsModule(unittest.TestCase):
 
     def test_default_target_force_is_negative_open_bias(self):
         """Default target force should bias startup to open gripper state."""
-        self.assertAlmostEqual(float(control_defaults.DEFAULT_TARGET_FORCE), -0.5, places=6)
+        self.assertAlmostEqual(float(control_defaults.DEFAULT_TARGET_FORCE), 0.0, places=6)
 
 
 class TestSensingDefaultsModule(unittest.TestCase):

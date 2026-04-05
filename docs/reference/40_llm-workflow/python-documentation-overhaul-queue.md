@@ -167,3 +167,9 @@ Progress: 121/121 non-archived Python files updated to the canonical convention.
 129. [7-tests] src/tests/test_hook_markdown_and_agentic_integrity_gates.py
 130. [7-tests] src/tests/test_hook_python_doc_gate.py
 131. [7-tests] src/tests/test_hook_pipeline_contract.py
+132. [4-optimization-pipeline] src/robot_grasp/optimization/fitness_accumulator.py
+133. [7-tests] src/tests/test_contact_prefilter_fast_obs.py
+134. [7-tests] src/tests/test_force_intent_policy.py
+135. [7-tests] src/tests/test_optimization_event_driven_eval.py
+136. [7-tests] src/tests/test_optimization_parallel_worker_runtime.py
+137. [6-scripts-and-entrypoints] run/architecture/profile_parallel_optimization.py
