@@ -146,7 +146,7 @@ Reference material:
 
 - Reference brain home: [docs/reference/00_home/opt-local-brain-home.md](docs/reference/00_home/opt-local-brain-home.md)
 - Auto-generated code relationship map: [docs/reference/60_code-map/app-development-code-map.md](docs/reference/60_code-map/app-development-code-map.md)
-- Architecture graph generation: [docs/reference/10_domains/architecture/codebase-graph-analysis.md](docs/reference/10_domains/architecture/codebase-graph-analysis.md)
+- Architecture graph generation: [docs/reference/30_reviews/architecture/codebase-graph-analysis.md](docs/reference/30_reviews/architecture/codebase-graph-analysis.md)
 - Defaults surface by subsystem: [docs/reference/10_domains/platform/defaults-surface.md](docs/reference/10_domains/platform/defaults-surface.md)
 - N1 equation sheet: [docs/reference/10_domains/sensing/n1-equation-sheet.md](docs/reference/10_domains/sensing/n1-equation-sheet.md)
 - Modularization program: [docs/reference/20_programs/modularization/program.md](docs/reference/20_programs/modularization/program.md)

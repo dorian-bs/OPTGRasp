@@ -3,7 +3,7 @@ type: reference
 domain: sensing
 model_family: N1
 status: active
-updated: 2026-04-02
+updated: 2026-04-05
 tags: [sensing, n1, equations, force]
 ---
 
@@ -13,7 +13,7 @@ This sheet documents the N1 path from MuJoCo contact context to UI force/ADC cur
 
 Related:
 
-- [[../../00_home/INDEX|Reference Home]]
+- [Reference Home](../../00_home/opt-local-brain-home.md)
 - [Sensor Modeling](../../../simulator-usage/sensor-modeling.md)
 - [Codebase Graph Analysis](../../30_reviews/architecture/codebase-graph-analysis.md)
 

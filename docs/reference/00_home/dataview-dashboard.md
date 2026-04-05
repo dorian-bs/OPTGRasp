@@ -1,13 +1,14 @@
 ---
 type: dashboard
 status: active
-updated: 2026-04-02
+updated: 2026-04-05
 tags: [dataview, dashboard, llm, navigation]
 ---
 
 # Reference Dataview Dashboard
 
-Compact Dataview surfaces for fast LLM navigation across the app-development vault.
+Optional Obsidian-only Dataview surface for metadata-driven navigation across the app-development vault.
+It is a convenience page, not a canonical reference note, and can be ignored in VS Code-first workflows.
 
 ## Active Notes by Type
 

@@ -23,6 +23,11 @@ Keep entries short, factual, and decision-focused.
 
 ## 2026-04-05
 
+- Change: Clarified `00_home/dataview-dashboard.md` as an optional Obsidian navigation aid, fixed stale home backlinks, and removed the empty legacy `10_domains/architecture/` directory.
+- Why: The reference layer was carrying obvious drift after the architecture-note move, which made the small domain-reference surface look less intentional and less trustworthy than it is.
+- Impact: Canonical reference notes now point at the real vault home, stale architecture navigation is gone, and the dashboard no longer overstates its importance in VS Code-first workflows.
+- Follow-up: Keep `10_domains/` limited to stable technical contracts and remove any future empty or migrated subtrees in the same cleanup pass.
+
 - Change: Removed the `50_memory/` reference-memory subtree plus its dedicated maintenance program and architecture audit from active vault navigation.
 - Why: The memory workflow was intentionally paused and no longer belongs in the canonical vault structure.
 - Impact: Vault home and workflow indexes now route through code-map, reviews, programs, and `.github` governance without a separate in-vault memory layer.

@@ -3,7 +3,7 @@ type: review
 scope: dashboard-refactor
 status: snapshot
 review_date: 2026-04-02
-updated: 2026-04-02
+updated: 2026-04-05
 tags: [ui, dashboard, refactor, quality]
 ---
 
@@ -11,7 +11,7 @@ tags: [ui, dashboard, refactor, quality]
 
 Related:
 
-- [[../../00_home/INDEX|Reference Home]]
+- [Reference Home](../../00_home/opt-local-brain-home.md)
 - [Codebase Quality Review (2026-03-22)](../codebase-quality/codebase-quality-review-2026-03-22.md)
 - [Modularization Program](../../20_programs/modularization/program.md)
 

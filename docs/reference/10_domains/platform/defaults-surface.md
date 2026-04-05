@@ -2,7 +2,7 @@
 type: reference
 domain: platform
 status: active
-updated: 2026-04-02
+updated: 2026-04-05
 tags: [defaults, config, contracts]
 ---
 
@@ -10,7 +10,7 @@ tags: [defaults, config, contracts]
 
 Related:
 
-- [[../../00_home/INDEX|Reference Home]]
+- [Reference Home](../../00_home/opt-local-brain-home.md)
 - [Control Modeling](../../../simulator-usage/control-modeling.md)
 - [Sensor Modeling](../../../simulator-usage/sensor-modeling.md)
 

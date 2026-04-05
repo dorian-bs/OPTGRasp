@@ -3,7 +3,7 @@ type: review
 scope: codebase
 status: snapshot
 review_date: 2026-03-22
-updated: 2026-04-02
+updated: 2026-04-05
 tags: [quality, architecture, maintainability]
 ---
 
@@ -11,7 +11,7 @@ tags: [quality, architecture, maintainability]
 
 Related:
 
-- [[../../00_home/INDEX|Reference Home]]
+- [Reference Home](../../00_home/opt-local-brain-home.md)
 - [Dashboard Mixin Refactor Report (2026-04-02)](../ui-shared-state/dashboard-mixin-refactor-report-2026-04-02.md)
 - [Codebase Graph Analysis](../architecture/codebase-graph-analysis.md)
 
