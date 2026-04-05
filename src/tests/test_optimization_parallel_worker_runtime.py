@@ -55,6 +55,18 @@ class TestOptimizationParallelWorkerRuntime(unittest.TestCase):
 
         self.assertTrue(session._parallel_preview_should_run(0, 8))
 
+    # --- Prompt 3A: Preview throttling tests ---
+
+    def test_preview_runs_only_on_first_batch(self):
+        """Validate preview runs on batch 0 only, not subsequent batches."""
+
+        self.assertTrue(_ParallelBatchWorkerSession._parallel_preview_should_run(0, 4))
+        self.assertFalse(_ParallelBatchWorkerSession._parallel_preview_should_run(1, 4))
+        self.assertFalse(_ParallelBatchWorkerSession._parallel_preview_should_run(2, 4))
+        self.assertFalse(_ParallelBatchWorkerSession._parallel_preview_should_run(3, 4))
+        # Single batch case
+        self.assertTrue(_ParallelBatchWorkerSession._parallel_preview_should_run(0, 1))
+
     # --- Prompt 1A: Batch sizing and worker restriction tests ---
 
     def test_worker_factors_returns_full_range(self):
