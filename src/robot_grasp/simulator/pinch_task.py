@@ -14,6 +14,7 @@ Invariants and safety constraints:
 
 import hashlib
 import logging
+from collections import defaultdict
 from pathlib import Path
 import xml.etree.ElementTree as ET
 
@@ -214,6 +215,10 @@ class PinchTaskEnv:
         self._sensor_site_ids = {}
         self._sensor_site_body_ids = {}
         self._contact_scan_cache = {}
+        self._contact_scan_cache_time = None
+        self._step_contact_index = None
+        self._step_contact_index_time = None
+        self._step_contact_index_ncon = None
         self._soft_touch_sensor_names = _detect_soft_touch_sensor_names(xml_for_metadata)
         self.sensor_saturation_limits_enabled = bool(sensor_saturation_limits_enabled)
         self.sensor_strict_mode = bool(sensor_strict_mode)
@@ -379,6 +384,34 @@ class PinchTaskEnv:
                 self._sensor_site_ids[name] = -1
                 self._sensor_site_body_ids[name] = -1
 
+        self._build_sensor_descendant_sets()
+
+    def _build_sensor_descendant_sets(self):
+        """Pre-compute descendant body sets and reverse body-to-sensor map.
+
+        Called once at model init.  Enables O(n_contacts) per-step contact
+        routing instead of O(n_contacts × n_sensors) tree walks.
+        """
+        self._sensor_body_descendants = {}
+        for name, site_body_id in self._sensor_site_body_ids.items():
+            if site_body_id < 0:
+                continue
+            descendants = set()
+            for b in range(self.model.nbody):
+                if self._body_is_descendant(b, site_body_id):
+                    descendants.add(int(b))
+            self._sensor_body_descendants[name] = frozenset(descendants)
+
+        # Reverse map: body_id -> set of sensor names whose branch contains it.
+        self._body_to_sensors = {}
+        for name, descendants in self._sensor_body_descendants.items():
+            for body_id in descendants:
+                self._body_to_sensors.setdefault(body_id, set()).add(name)
+
+        # Invalidate per-step contact index cache.
+        self._step_contact_index = None
+        self._step_contact_index_time = None
+
     def _body_is_descendant(self, body_id: int, ancestor_id: int) -> bool:
         if body_id < 0 or ancestor_id < 0:
             return False
@@ -441,6 +474,80 @@ class PinchTaskEnv:
             return False
         return in_branch_1 or in_branch_2
 
+    def _get_step_contact_index(self):
+        """Return per-sensor contact index for current step. Built once, cached."""
+        try:
+            sim_time = float(getattr(self.data, "time", 0.0))
+        except (TypeError, ValueError):
+            sim_time = 0.0
+        ncon = int(getattr(self.data, "ncon", 0))
+        if (
+            self._step_contact_index is not None
+            and self._step_contact_index_time == sim_time
+            and self._step_contact_index_ncon == ncon
+        ):
+            return self._step_contact_index
+
+        sensor_contacts = defaultdict(list)
+        body_to_sensors = getattr(self, "_body_to_sensors", {})
+
+        for idx in range(ncon):
+            try:
+                contact = self.data.contact[idx]
+                geom1 = int(contact.geom1)
+                geom2 = int(contact.geom2)
+            except (TypeError, ValueError, IndexError, AttributeError):
+                continue
+
+            if geom1 < 0 and geom2 < 0:
+                continue
+
+            if geom1 < 0 or geom2 < 0:
+                # Flex-generated sentinel geom: route to sensors where the
+                # rigid-side body is NOT inside the sensor branch (external contact).
+                rigid_geom = geom2 if geom1 < 0 else geom1
+                try:
+                    rigid_body = int(self.model.geom_bodyid[rigid_geom])
+                except (TypeError, ValueError, IndexError, AttributeError):
+                    # Cannot determine body — include for all sensors that have
+                    # descendant sets (conservative).
+                    for name in self._sensor_body_descendants:
+                        sensor_contacts[name].append(idx)
+                    continue
+
+                # This contact touches ANY sensor whose branch does NOT contain
+                # the rigid body (external flex contact).
+                sensors_containing_rigid = body_to_sensors.get(rigid_body, set())
+                for name in self._sensor_body_descendants:
+                    if name not in sensors_containing_rigid:
+                        sensor_contacts[name].append(idx)
+                continue
+
+            try:
+                body1 = int(self.model.geom_bodyid[geom1])
+                body2 = int(self.model.geom_bodyid[geom2])
+            except (TypeError, ValueError, IndexError, AttributeError):
+                # Unknown bodies — include conservatively.
+                for name in self._sensor_body_descendants:
+                    sensor_contacts[name].append(idx)
+                continue
+
+            sensors1 = body_to_sensors.get(body1, set())
+            sensors2 = body_to_sensors.get(body2, set())
+            touching = sensors1 | sensors2
+            for name in touching:
+                in1 = name in sensors1
+                in2 = name in sensors2
+                # Skip internal branch contacts (both bodies inside sensor).
+                if in1 and in2:
+                    continue
+                sensor_contacts[name].append(idx)
+
+        self._step_contact_index = dict(sensor_contacts)
+        self._step_contact_index_time = sim_time
+        self._step_contact_index_ncon = ncon
+        return self._step_contact_index
+
     def _scan_contact_metrics_for_site(self, sensor_name: str, site_id: int) -> dict:
         """Collect nearest/weighted/force metrics in one contact pass for a site."""
 
@@ -466,6 +573,10 @@ class PinchTaskEnv:
         if ncon <= 0:
             return empty
 
+        # Use pre-filtered contact index when available (O(relevant) vs O(ncon)).
+        step_index = self._get_step_contact_index()
+        relevant_indices = step_index.get(str(sensor_name))
+
         site_body_id = int(self._sensor_site_body_ids.get(str(sensor_name), -1))
         try:
             site_pos = np.asarray(self.data.site_xpos[site_id], dtype=np.float64).reshape(3)
@@ -486,9 +597,17 @@ class PinchTaskEnv:
         contact_count = 0
         wrench = np.zeros(6, dtype=np.float64)
 
-        for idx in range(ncon):
-            if not self._contact_touches_site_branch(idx, site_body_id):
-                continue
+        if relevant_indices is not None:
+            # Fast path: iterate only pre-filtered contacts for this sensor.
+            contact_iter = relevant_indices
+        else:
+            # Fallback: iterate all contacts with per-contact branch check.
+            contact_iter = range(ncon)
+
+        for idx in contact_iter:
+            if relevant_indices is None:
+                if not self._contact_touches_site_branch(idx, site_body_id):
+                    continue
 
             contact = self.data.contact[idx]
             cpos = np.asarray(contact.pos[:3], dtype=np.float64).reshape(3)
@@ -627,6 +746,18 @@ class PinchTaskEnv:
             raw_force = 0.0
 
         site_id = int(self._sensor_site_ids.get(sensor_name, -1))
+
+        # Zero-force short-circuit: when zero raw force AND the pre-filtered
+        # contact index shows no contacts for this sensor, skip full scan.
+        ncon = int(getattr(self.data, "ncon", 0))
+        if ncon > 0 and raw_force < 1e-9:
+            step_index = self._get_step_contact_index()
+            sensor_contact_list = step_index.get(str(sensor_name), [])
+            if not sensor_contact_list:
+                if is_modeled_soft:
+                    return self._zero_modeled_contact_context()
+                return {}
+
         try:
             sim_time = float(getattr(self.data, "time", 0.0))
         except (TypeError, ValueError):
@@ -634,13 +765,19 @@ class PinchTaskEnv:
         cache_key = (
             str(sensor_name),
             int(site_id),
-            int(getattr(self.data, "ncon", 0)),
+            int(ncon),
             sim_time,
         )
+
+        # Accumulate cache entries across sensors within the same step.
+        if getattr(self, "_contact_scan_cache_time", None) != sim_time:
+            self._contact_scan_cache = {}
+            self._contact_scan_cache_time = sim_time
+
         contact_metrics = self._contact_scan_cache.get(cache_key)
         if not isinstance(contact_metrics, dict):
             contact_metrics = self._scan_contact_metrics_for_site(sensor_name, site_id)
-            self._contact_scan_cache = {cache_key: contact_metrics}
+            self._contact_scan_cache[cache_key] = contact_metrics
 
         contact_idx = int(contact_metrics.get("nearest_idx", -1))
         site_pos = contact_metrics.get("nearest_site_pos")
@@ -816,6 +953,44 @@ class PinchTaskEnv:
 
         for _ in range(steps):
             mujoco.mj_step(self.model, self.data)
+
+    def _all_sensors_ideal(self):
+        """Return True when every active sensor uses an ideal-family processor."""
+        for name in self.active_sensors:
+            family = self._sensor_family(name)
+            if family != "IDEAL":
+                return False
+        return True
+
+    def _get_observations_fast(self):
+        """Fast observation path for optimization with ideal sensors.
+
+        Skips contact context building, signal_vector calls, and debug dict
+        construction.  Returns only scalar readings and ideal forces needed
+        for fitness evaluation.  Caller must verify ideal-only prerequisite.
+        """
+        obs = {}
+        sensor_ideal_forces = {}
+        dt = float(getattr(self.model.opt, "timestep", 0.002))
+
+        for name in self.active_sensors:
+            sensor_id = int(self._sensor_ids.get(name, -1))
+            if sensor_id < 0:
+                continue
+            adr = self.model.sensor_adr[sensor_id]
+            dim = self.model.sensor_dim[sensor_id]
+
+            if dim == 1:
+                raw_scalar = float(self.data.sensordata[adr])
+                sensor_ideal_forces[name] = raw_scalar
+                reading = self.sensor_processors[name].read(raw_scalar, dt=dt, context=None)
+                obs[name] = reading
+            else:
+                obs[name] = self.data.sensordata[adr:adr + dim].copy()
+
+        if sensor_ideal_forces:
+            obs["__ideal_forces__"] = sensor_ideal_forces
+        return obs
 
     def _get_observations(self):
         """Extracts data from MuJoCo and applies the Sim2Real MATLAB filters."""

@@ -147,6 +147,33 @@ class PhysicsThreadSensorMixin:
 
         return float(out)
 
+    def _apply_sensor_noise_lite(self, channel, scalar_value, components=None, timing=None):
+        """Single white-noise component for optimization — skips pink/quant/impulse."""
+
+        value = float(scalar_value)
+        if components is None:
+            components = self._sensor_noise_component_config()
+        if (not isinstance(components, dict)) or (not any(bool(v.get("enabled", False)) for v in components.values())):
+            return value
+
+        white_cfg = components.get("white", {})
+        if not bool(white_cfg.get("enabled", False)):
+            return value
+
+        rng = getattr(self, "_noise_rng", None)
+        if rng is None:
+            return value
+
+        if timing is None:
+            timing = self._sensor_noise_timing()
+        sqrt_dt_ratio = float(timing["sqrt_dt_ratio"])
+
+        mag = max(1.0, abs(value))
+        sigma = float(white_cfg.get("scale", 0.0) * 0.03 * mag * sqrt_dt_ratio)
+        if sigma <= 0.0:
+            return value
+        return float(value + rng.normal(0.0, sigma))
+
     @staticmethod
     def _sensor_cfg_tip_radius_m(sensor_cfg):
         if not isinstance(sensor_cfg, dict):
@@ -586,14 +613,25 @@ class PhysicsThreadSensorMixin:
             scalar = obs_scalar(obs, channel)
             if scalar is None:
                 continue
-            noisy_scalar = float(
-                self._apply_sensor_measurement_noise(
-                    channel,
-                    scalar,
-                    components=noise_components,
-                    timing=noise_timing,
+            noise_mode = str(getattr(self, "_noise_mode", "full") or "full")
+            if noise_mode == "lite":
+                noisy_scalar = float(
+                    self._apply_sensor_noise_lite(
+                        channel,
+                        scalar,
+                        components=noise_components,
+                        timing=noise_timing,
+                    )
                 )
-            )
+            else:
+                noisy_scalar = float(
+                    self._apply_sensor_measurement_noise(
+                        channel,
+                        scalar,
+                        components=noise_components,
+                        timing=noise_timing,
+                    )
+                )
             tactile_adc[channel] = noisy_scalar
             ideal_force = self._ideal_tactile_force(channel, obs=obs)
             inferred_force = self._tactile_force_from_adc(channel, noisy_scalar)

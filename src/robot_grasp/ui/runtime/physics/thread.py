@@ -173,6 +173,8 @@ class PhysicsThread(
         self._opt_tp_prev_wall_s = None
         self._opt_tp_prev_sim_s = None
         self._opt_tp_ema_sim_per_wall = None
+        self._noise_mode = "full"
+        self._build_debug_dict = True
         self._runtime_perf_window_loops = 120
         self._runtime_perf_loop_count = 0
         self._runtime_perf_loop_time_s = 0.0
@@ -323,10 +325,19 @@ class PhysicsThread(
         return target, control_mode, xml_control_values, controller_override_active
 
     def _collect_force_observation_bundle(self):
-        obs = self.env._get_observations() if (self.env is not None) else {}
         with self.state.lock:
             optimization_running = bool(getattr(self.state, "optimization_running", False))
             speed_scale = float(getattr(self.state, "optimization_speed_scale", ui_defaults.DEFAULT_OPTIMIZATION_RUNTIME_SPEED_SCALE))
+
+        use_fast = (
+            optimization_running
+            and self.env is not None
+            and getattr(self.env, "_all_sensors_ideal", lambda: False)()
+        )
+        if use_fast:
+            obs = self.env._get_observations_fast()
+        else:
+            obs = self.env._get_observations() if (self.env is not None) else {}
         include_diagnostics = (not optimization_running) or self._optimization_diagnostics_enabled(speed_scale)
         (
             smart_force,
@@ -430,6 +441,53 @@ class PhysicsThread(
                 or getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FIDELITY_PROFILE", "faithful")
             )
         return str(ui_defaults.canonical_optimization_fidelity_profile(raw_profile))
+
+    def _effective_fidelity_profile(self):
+        """Auto-select optimization profile when optimization is running."""
+
+        with self.state.lock:
+            optimization_running = bool(getattr(self.state, "optimization_running", False))
+        if optimization_running:
+            user_profile = str(self._optimization_fidelity_profile())
+            if user_profile == "optimization":
+                return "optimization"
+            return user_profile
+        return str(self._optimization_fidelity_profile())
+
+    def _sync_fidelity_flags(self, fidelity_profile):
+        """Update noise mode and debug dict flags from active fidelity profile."""
+
+        profile = str(fidelity_profile or "faithful")
+        if profile == "optimization":
+            self._noise_mode = "lite"
+            with self.state.lock:
+                optimization_running = bool(getattr(self.state, "optimization_running", False))
+            self._build_debug_dict = not optimization_running
+        else:
+            self._noise_mode = "full"
+            self._build_debug_dict = True
+
+    def _reset_optimization_fidelity(self):
+        """Restore standard fidelity settings after optimization."""
+
+        self._noise_mode = "full"
+        self._build_debug_dict = True
+
+    def _fast_forward_warmup(self, warmup_sim_s):
+        """Run physics without controller or metrics for warmup settling."""
+
+        import mujoco as _mj
+        nsteps = int(max(0, round(float(warmup_sim_s) / max(1e-9, float(self.sim_dt)))))
+        for _ in range(nsteps):
+            _mj.mj_step(self.env.model, self.env.data)
+        _mj.mj_forward(self.env.model, self.env.data)
+        self.sys_time = float(self.env.data.time)
+
+    def _use_fast_forward_warmup(self):
+        """Return True when fast-forward warmup should replace counter-based warmup."""
+
+        profile = str(self._effective_fidelity_profile())
+        return profile == "optimization" and self.env is not None
 
     @staticmethod
     def _runtime_loop_sleep_s(speed_scale):
@@ -558,6 +616,8 @@ class PhysicsThread(
         scale = float(max(1.0, float(speed_scale)))
         if profile == "balanced":
             return int(max(1, round(scale / 8.0)))
+        if profile == "optimization":
+            return int(max(1, round(scale / 6.0)))
         return int(max(1, round(scale / 4.0)))
 
     def _controller_period_s(self):
@@ -871,7 +931,8 @@ class PhysicsThread(
 
             t_stage = time.perf_counter()
             speed_scale = float(self._optimization_speed_scale())
-            fidelity_profile = str(self._optimization_fidelity_profile())
+            fidelity_profile = str(self._effective_fidelity_profile())
+            self._sync_fidelity_flags(fidelity_profile)
             self._refresh_control_batch_steps(
                 speed_scale=speed_scale,
                 control_type=curr_ctrl,

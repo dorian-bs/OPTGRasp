@@ -106,6 +106,10 @@ class PhysicsThreadBootstrapMixin:
             self.control_steps = int(max(1, round((1.0 / float(self.control_rate)) / float(self.sim_dt))))
         self.sys_time = 0.0
         self._scenario_settle_started_at = None
-        self._post_reset_warmup_remaining = int(max(1, round(self.post_reset_warmup_s * self.control_rate)))
+        if hasattr(self, "_use_fast_forward_warmup") and self._use_fast_forward_warmup():
+            self._fast_forward_warmup(self.post_reset_warmup_s)
+            self._post_reset_warmup_remaining = 0
+        else:
+            self._post_reset_warmup_remaining = int(max(1, round(self.post_reset_warmup_s * self.control_rate)))
         self._reset_force_filter_state()
         self._reset_direct_open_loop_state()
