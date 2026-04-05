@@ -84,6 +84,7 @@ class FitnessAccumulator:
                 "std_abs_error": float("inf"),
                 "mean_abs_command": float("inf"),
                 "mean_controller_compute_ms": float("inf"),
+                "mean_abs_consecutive_diff": float("inf"),
                 "eval_sample_count": 0,
             }
         errors = np.array(self.force_errors)
@@ -94,6 +95,7 @@ class FitnessAccumulator:
             "mean_overshoot": float(np.mean(self.overshoots)) if self.overshoots else 0.0,
             "mean_abs_command": float(np.mean(self.command_efforts)) if self.command_efforts else 0.0,
             "mean_controller_compute_ms": float(np.mean(self.controller_compute_ms_values)) if self.controller_compute_ms_values else 0.0,
+            "mean_abs_consecutive_diff": float(np.mean(np.abs(np.diff(errors)))) if len(errors) > 1 else 0.0,
             "eval_sample_count": int(self.step_count),
         }
         return result

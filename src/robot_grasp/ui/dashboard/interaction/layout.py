@@ -990,7 +990,6 @@ class UILayoutMixin:
                                                 format="%.3f",
                                                 tag="ui_opt_fit_error_weight",
                                             )
-                                            dpg.add_text("Scales the penalty on force-tracking error. Higher values push the optimizer to prioritize target tracking.", color=(150, 150, 150, 255), wrap=compact_slider_w)
                                             dpg.add_slider_float(
                                                 label="Ideal/Input Similarity Weight",
                                                 default_value=float(getattr(self, "optimization_fitness_ideal_input_similarity_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_IDEAL_INPUT_SIMILARITY_WEIGHT", 0.35))),
@@ -1002,7 +1001,6 @@ class UILayoutMixin:
                                                 format="%.3f",
                                                 tag="ui_opt_fit_ideal_input_similarity_weight",
                                             )
-                                            dpg.add_text("Penalizes mismatch between ideal force and controller input aggregate, improving realism alignment.", color=(150, 150, 150, 255), wrap=compact_slider_w)
                                             dpg.add_slider_float(
                                                 label="Overshoot Weight",
                                                 default_value=float(getattr(self, "optimization_fitness_overshoot_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_OVERSHOOT_WEIGHT", 0.60))),
@@ -1014,7 +1012,6 @@ class UILayoutMixin:
                                                 format="%.3f",
                                                 tag="ui_opt_fit_overshoot_weight",
                                             )
-                                            dpg.add_text("Penalizes force above target magnitude (overshoot), reducing aggressive transients.", color=(150, 150, 150, 255), wrap=compact_slider_w)
                                             dpg.add_slider_float(
                                                 label="Stability Weight",
                                                 default_value=float(getattr(self, "optimization_fitness_stability_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_STABILITY_WEIGHT", 0.20))),
@@ -1026,7 +1023,6 @@ class UILayoutMixin:
                                                 format="%.3f",
                                                 tag="ui_opt_fit_stability_weight",
                                             )
-                                            dpg.add_text("Penalizes high variation in tracking error over time for smoother behavior.", color=(150, 150, 150, 255), wrap=compact_slider_w)
                                             dpg.add_slider_float(
                                                 label="Command Effort Weight",
                                                 default_value=float(getattr(self, "optimization_fitness_command_effort_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_COMMAND_EFFORT_WEIGHT", 0.05))),
@@ -1038,7 +1034,6 @@ class UILayoutMixin:
                                                 format="%.3f",
                                                 tag="ui_opt_fit_command_effort_weight",
                                             )
-                                            dpg.add_text("Penalizes large average grip command magnitude to prefer efficient control.", color=(150, 150, 150, 255), wrap=compact_slider_w)
                                             dpg.add_slider_float(
                                                 label="Controller Compute Weight",
                                                 default_value=float(getattr(self, "optimization_fitness_controller_compute_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_CONTROLLER_COMPUTE_WEIGHT", 0.0))),
@@ -1050,34 +1045,75 @@ class UILayoutMixin:
                                                 format="%.3f",
                                                 tag="ui_opt_fit_controller_compute_weight",
                                             )
-                                            dpg.add_text("Penalizes higher controller compute time (mean controller advance stage in ms) to prefer lower-cost settings.", color=(150, 150, 150, 255), wrap=compact_slider_w)
                                             dpg.add_slider_float(
-                                                label="Warmup Ratio",
-                                                default_value=float(getattr(self, "optimization_fitness_warmup_ratio", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_WARMUP_RATIO", 0.30))),
-                                                min_value=float(getattr(ui_defaults, "OPTIMIZATION_FITNESS_WARMUP_RATIO_MIN", 0.0)),
-                                                max_value=float(getattr(ui_defaults, "OPTIMIZATION_FITNESS_WARMUP_RATIO_MAX", 1.0)),
+                                                label="Noise Quality Weight",
+                                                default_value=float(getattr(self, "optimization_fitness_noise_quality_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_NOISE_QUALITY_WEIGHT", 0.15))),
+                                                min_value=float(getattr(ui_defaults, "OPTIMIZATION_FITNESS_NOISE_QUALITY_WEIGHT_MIN", 0.0)),
+                                                max_value=float(getattr(ui_defaults, "OPTIMIZATION_FITNESS_NOISE_QUALITY_WEIGHT_MAX", 10.0)),
                                                 callback=self._set_optimization_param,
-                                                user_data="optimization_fitness_warmup_ratio",
+                                                user_data="optimization_fitness_noise_quality_weight",
                                                 width=compact_slider_w,
                                                 format="%.3f",
-                                                tag="ui_opt_fit_warmup_ratio",
+                                                tag="ui_opt_fit_noise_quality_weight",
                                             )
-                                            dpg.add_text("Fraction of evaluation time ignored before scoring starts, to remove transient startup dynamics.", color=(150, 150, 150, 255), wrap=compact_slider_w)
                                             dpg.add_input_float(
-                                                label="Warmup Cap (s)",
-                                                default_value=float(getattr(self, "optimization_fitness_warmup_cap_s", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_WARMUP_CAP_S", 0.35))),
+                                                label="Warmup Skip (s)",
+                                                default_value=float(getattr(self, "optimization_fitness_warmup_skip_s", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_WARMUP_SKIP_S", 0.05))),
                                                 callback=self._set_optimization_param,
-                                                user_data="optimization_fitness_warmup_cap_s",
+                                                user_data="optimization_fitness_warmup_skip_s",
                                                 width=compact_slider_w,
                                                 format="%.3f",
-                                                tag="ui_opt_fit_warmup_cap",
+                                                tag="ui_opt_fit_warmup_skip",
                                             )
-                                            dpg.add_text("Absolute upper bound on warmup time. Effective warmup is min(cap, warmup_ratio * eval_duration).", color=(150, 150, 150, 255), wrap=compact_slider_w)
-                                            dpg.add_text(
-                                                "Current fitness: -(error_w*mean_abs_error + ideal_input_w*mean_abs(ideal-input) + overshoot_w*mean_overshoot + stability_w*std_abs_error + effort_w*mean_abs_cmd + compute_w*mean_controller_compute_ms)",
-                                                color=(170, 170, 170, 255),
-                                                wrap=compact_slider_w,
-                                            )
+                                            with dpg.tree_node(label="Parameter Reference", default_open=False, tag="ui_opt_fitness_ref_tree"):
+                                                dpg.add_text(
+                                                    "Error Weight: Scales penalty on force-tracking error (|target - measured|). "
+                                                    "Higher values push the optimizer to prioritize target tracking accuracy.",
+                                                    color=(150, 150, 150, 255), wrap=compact_slider_w,
+                                                )
+                                                dpg.add_text(
+                                                    "Ideal/Input Similarity Weight: Penalizes mismatch between ideal force model and "
+                                                    "controller input aggregate, improving physical realism alignment.",
+                                                    color=(150, 150, 150, 255), wrap=compact_slider_w,
+                                                )
+                                                dpg.add_text(
+                                                    "Overshoot Weight: Penalizes measured force exceeding target magnitude, "
+                                                    "reducing aggressive transients during contact.",
+                                                    color=(150, 150, 150, 255), wrap=compact_slider_w,
+                                                )
+                                                dpg.add_text(
+                                                    "Stability Weight: Penalizes high variation (std) in tracking error "
+                                                    "over time, encouraging smoother force control responses.",
+                                                    color=(150, 150, 150, 255), wrap=compact_slider_w,
+                                                )
+                                                dpg.add_text(
+                                                    "Command Effort Weight: Penalizes large average grip command magnitude "
+                                                    "to prefer energy-efficient control strategies.",
+                                                    color=(150, 150, 150, 255), wrap=compact_slider_w,
+                                                )
+                                                dpg.add_text(
+                                                    "Controller Compute Weight: Penalizes higher controller advance-stage "
+                                                    "compute time (ms) to prefer lower-cost settings.",
+                                                    color=(150, 150, 150, 255), wrap=compact_slider_w,
+                                                )
+                                                dpg.add_text(
+                                                    "Noise Quality Weight: Penalizes high-frequency jitter in force error "
+                                                    "(mean |error[i+1] - error[i]|). Higher values favor smoother, "
+                                                    "better-filtered measurement signals.",
+                                                    color=(150, 150, 150, 255), wrap=compact_slider_w,
+                                                )
+                                                dpg.add_text(
+                                                    "Warmup Skip (s): Fixed duration (sim seconds) at the start of each "
+                                                    "evaluation ignored before scoring begins, removing transient startup dynamics.",
+                                                    color=(150, 150, 150, 255), wrap=compact_slider_w,
+                                                )
+                                                dpg.add_text(
+                                                    "Fitness formula: -(error_w*mean_abs_error + ideal_input_w*mean_abs(ideal-input) "
+                                                    "+ overshoot_w*mean_overshoot + stability_w*std_abs_error "
+                                                    "+ effort_w*mean_abs_cmd + compute_w*mean_ctrl_compute_ms "
+                                                    "+ noise_w*mean_abs_consecutive_diff)",
+                                                    color=(170, 170, 170, 255), wrap=compact_slider_w,
+                                                )
 
                                     with dpg.tree_node(label="Run", default_open=True):
                                         with dpg.group(horizontal=True):

@@ -79,8 +79,8 @@ class _EvalDummyOptimization(UIOptimizationMixin):
         self.optimization_fitness_stability_weight = 0.0
         self.optimization_fitness_command_effort_weight = 0.0
         self.optimization_fitness_controller_compute_weight = 0.0
-        self.optimization_fitness_warmup_ratio = 0.0
-        self.optimization_fitness_warmup_cap_s = 0.0
+        self.optimization_fitness_noise_quality_weight = 0.0
+        self.optimization_fitness_warmup_skip_s = 0.0
         self.applied_scenarios = []
 
     def _apply_candidate_to_runtime(self, candidate, baseline_overrides, *, use_ui_reset):
