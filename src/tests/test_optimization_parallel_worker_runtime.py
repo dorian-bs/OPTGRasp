@@ -154,6 +154,40 @@ class TestOptimizationParallelWorkerRuntime(unittest.TestCase):
         worker_timeout = float(max(30.0, raw * 3.0))
         self.assertGreaterEqual(worker_timeout, 30.0)
 
+    # --- Prompt 4A: Worker lifecycle and cleanup tests ---
+
+    def test_worker_shutdown_clears_context(self):
+        """Validate _parallel_batch_worker_shutdown clears the global context."""
+
+        import robot_grasp.ui.dashboard.analysis.optimization as opt_mod
+
+        # Set up a fake context
+        fake_state = _DummyWorkerState()
+        fake_state.optimization_stop_requested = False
+        fake_state.mode = "run"
+        opt_mod._PARALLEL_BATCH_WORKER_CONTEXT = {
+            "state": fake_state,
+            "physics": None,
+            "session": None,
+        }
+        self.assertIsNotNone(opt_mod._PARALLEL_BATCH_WORKER_CONTEXT)
+
+        opt_mod._parallel_batch_worker_shutdown()
+
+        self.assertIsNone(opt_mod._PARALLEL_BATCH_WORKER_CONTEXT)
+        self.assertTrue(fake_state.optimization_stop_requested)
+        self.assertEqual(fake_state.mode, "pause")
+
+    def test_worker_shutdown_noop_when_no_context(self):
+        """Validate shutdown is safe when context is already None."""
+
+        import robot_grasp.ui.dashboard.analysis.optimization as opt_mod
+
+        opt_mod._PARALLEL_BATCH_WORKER_CONTEXT = None
+        # Should not raise
+        opt_mod._parallel_batch_worker_shutdown()
+        self.assertIsNone(opt_mod._PARALLEL_BATCH_WORKER_CONTEXT)
+
 
 if __name__ == "__main__":
     unittest.main()

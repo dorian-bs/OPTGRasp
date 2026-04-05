@@ -3040,7 +3040,7 @@ class UIOptimizationMixin:
         finally:
             if worker_pool is not None:
                 try:
-                    worker_pool.shutdown(wait=False, cancel_futures=True)
+                    worker_pool.shutdown(wait=True, cancel_futures=True)
                 except Exception:
                     pass
 
@@ -3960,6 +3960,30 @@ def _parallel_batch_worker_wait_for_reset(state, timeout_s=12.0):
     return False
 
 
+def _parallel_batch_worker_shutdown():
+    """Best-effort cleanup registered via atexit in each worker process."""
+
+    global _PARALLEL_BATCH_WORKER_CONTEXT
+    context = _PARALLEL_BATCH_WORKER_CONTEXT
+    if context is None:
+        return
+    _PARALLEL_BATCH_WORKER_CONTEXT = None
+    state = context.get("state")
+    physics = context.get("physics")
+    if state is not None:
+        try:
+            with state.lock:
+                state.optimization_stop_requested = True
+                state.mode = "pause"
+        except Exception:
+            pass
+    if physics is not None and physics.is_alive():
+        try:
+            physics.join(timeout=2.0)
+        except Exception:
+            pass
+
+
 def _parallel_batch_worker_init(config, baseline):
     global _PARALLEL_BATCH_WORKER_CONTEXT
 
@@ -4141,11 +4165,19 @@ def _parallel_batch_worker_init(config, baseline):
         },
     }
 
+    import atexit
+    atexit.register(_parallel_batch_worker_shutdown)
+
 
 def _parallel_batch_worker_evaluate(task_payload):
     context = dict(_PARALLEL_BATCH_WORKER_CONTEXT or {})
     if not context:
         raise RuntimeError("Parallel batch worker was not initialized.")
+
+    # Health check: verify PhysicsThread is still alive.
+    physics = context.get("physics")
+    if physics is not None and not physics.is_alive():
+        raise RuntimeError("Worker PhysicsThread died — cannot evaluate candidate.")
 
     payload = dict(task_payload or {})
     candidate = dict(payload.get("candidate", {}) or {})
