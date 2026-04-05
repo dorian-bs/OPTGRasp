@@ -28,6 +28,18 @@ class _DummyWorkerState:
 class TestOptimizationParallelWorkerRuntime(unittest.TestCase):
     """Validate parallel worker runtime helper and preview policy behavior."""
 
+    def test_worker_session_reports_external_stop_event(self):
+        """Validate worker session reads the cross-process stop event."""
+
+        import multiprocessing
+
+        stop_event = multiprocessing.Event()
+        session = _ParallelBatchWorkerSession(_DummyWorkerState(), {}, stop_event=stop_event)
+
+        self.assertFalse(session._optimization_external_stop_requested())
+        stop_event.set()
+        self.assertTrue(session._optimization_external_stop_requested())
+
     def test_worker_session_exposes_sensor_helper_methods(self):
         """Validate worker session inherits helper methods used during candidate apply."""
 

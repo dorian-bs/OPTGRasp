@@ -1540,6 +1540,17 @@ class UIOptimizationMixin:
 
         return 0.0
 
+    def _optimization_external_stop_requested(self):
+        """Return True when an out-of-band stop event has been signaled."""
+
+        stop_event = getattr(self, "_optimization_stop_event", None)
+        if stop_event is None:
+            return False
+        try:
+            return bool(stop_event.is_set())
+        except Exception:
+            return False
+
     def _evaluate_candidate(self, candidate, baseline_overrides, *, scenario_pool=None, rng=None):
         _ = rng
         eval_wall_start_s = float(time.perf_counter())
@@ -1606,7 +1617,10 @@ class UIOptimizationMixin:
             budget_s = float(pending_budgets[idx])
             pending_budgets[idx] = 0.0
 
+            external_stop_requested = bool(self._optimization_external_stop_requested())
             with self.state.lock:
+                if external_stop_requested:
+                    self.state.optimization_stop_requested = True
                 if bool(getattr(self.state, "optimization_stop_requested", False)):
                     eval_wall_s = float(max(0.0, time.perf_counter() - eval_wall_start_s))
                     return float("-inf"), {
@@ -1641,7 +1655,10 @@ class UIOptimizationMixin:
             last_debug_seq = -1
 
             while True:
+                external_stop_requested = bool(self._optimization_external_stop_requested())
                 with self.state.lock:
+                    if external_stop_requested:
+                        self.state.optimization_stop_requested = True
                     if bool(getattr(self.state, "optimization_stop_requested", False)):
                         eval_wall_s = float(max(0.0, time.perf_counter() - eval_wall_start_s))
                         return float("-inf"), {
@@ -2150,9 +2167,12 @@ class UIOptimizationMixin:
         reset_event = getattr(self.state, "optimization_runtime_reset_event", None)
         if isinstance(reset_event, threading.Event):
             while time.perf_counter() < deadline:
+                external_stop_requested = bool(self._optimization_external_stop_requested())
                 with self.state.lock:
                     if not bool(getattr(self.state, "reset_flag", False)):
                         return True
+                    if external_stop_requested:
+                        self.state.optimization_stop_requested = True
                     if bool(getattr(self.state, "optimization_stop_requested", False)):
                         return False
                 wait_s = min(0.05, max(1e-3, deadline - time.perf_counter()))
@@ -2162,9 +2182,12 @@ class UIOptimizationMixin:
             return False
 
         while time.perf_counter() < deadline:
+            external_stop_requested = bool(self._optimization_external_stop_requested())
             with self.state.lock:
                 if not bool(getattr(self.state, "reset_flag", False)):
                     return True
+                if external_stop_requested:
+                    self.state.optimization_stop_requested = True
                 if bool(getattr(self.state, "optimization_stop_requested", False)):
                     return False
             time.sleep(0.01)
@@ -2520,6 +2543,7 @@ class UIOptimizationMixin:
         cma_state = {}
         worker_pool = None
         worker_stop_event = None
+        self._optimization_stop_event = None
         run_wall_start_s = float(time.perf_counter())
         worker_pool_init_wall_s = 0.0
         parallel_preview_enabled = False
@@ -2556,6 +2580,7 @@ class UIOptimizationMixin:
                     baseline.get("active_profile", ui_defaults.DEFAULT_CONTROLLER_CONFIG_FILENAME)
                 )
                 worker_stop_event = multiprocessing.Event()
+                self._optimization_stop_event = worker_stop_event
                 worker_pool_init_start_s = float(time.perf_counter())
                 worker_pool = ProcessPoolExecutor(
                     max_workers=int(parallel_workers),
@@ -3086,6 +3111,7 @@ class UIOptimizationMixin:
             })
 
         finally:
+            self._optimization_stop_event = None
             if worker_stop_event is not None:
                 worker_stop_event.set()
             if worker_pool is not None:
@@ -3247,6 +3273,7 @@ class UIOptimizationMixin:
             )
 
         self._capture_optimization_current_run_params(headless=False)
+        self._optimization_stop_event = None
 
         self.optimization_worker_thread = threading.Thread(
             target=self._run_optimization_worker,
@@ -3265,6 +3292,13 @@ class UIOptimizationMixin:
                 if p is not None and p.poll() is None:
                     headless_active = True
                     break
+
+        stop_event = getattr(self, "_optimization_stop_event", None)
+        if stop_event is not None:
+            try:
+                stop_event.set()
+            except Exception:
+                pass
 
         if headless_active:
             self._terminate_headless_optimizations(wait_s=1.0, status_text="headless stopped by user")
@@ -3992,9 +4026,10 @@ _PARALLEL_BATCH_WORKER_CONTEXT = None
 class _ParallelBatchWorkerSession(UIOptimizationMixin, UIControlsMixin):
     """Minimal non-DPG session reused by hidden process workers."""
 
-    def __init__(self, state, config):
+    def __init__(self, state, config, stop_event=None):
         self.state = state
         self.available_xmls = []
+        self._optimization_stop_event = stop_event
 
         self.optimization_sensor_group_checkbox_tags = {}
         self.optimization_sensor_family_checkbox_tags = {}
@@ -4239,7 +4274,7 @@ def _parallel_batch_worker_init(config, baseline, stop_event=None):
     if not _parallel_batch_worker_wait_for_reset(state):
         raise RuntimeError("Parallel worker runtime reset timed out.")
 
-    session = _ParallelBatchWorkerSession(state, cfg)
+    session = _ParallelBatchWorkerSession(state, cfg, stop_event=stop_event)
     _PARALLEL_BATCH_WORKER_CONTEXT = {
         "state": state,
         "physics": physics,

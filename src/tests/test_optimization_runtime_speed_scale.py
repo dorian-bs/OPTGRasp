@@ -21,6 +21,7 @@ import numpy as np
 from robot_grasp.ui.dashboard.analysis.optimization import UIOptimizationMixin
 from robot_grasp.ui.runtime.physics.thread import PhysicsThread
 from robot_grasp.ui.runtime.shared import SharedState
+import robot_grasp.ui.runtime.shared.defaults as ui_defaults
 
 
 class TestOptimizationRuntimeSpeedScale(unittest.TestCase):
@@ -413,6 +414,57 @@ class TestOptimizationRuntimeSpeedScale(unittest.TestCase):
 
         dummy = _Dummy()
         self.assertFalse(dummy._wait_for_optimization_runtime_reset(timeout_s=0.2))
+
+    def test_wait_for_runtime_reset_stops_when_external_event_set(self):
+        """Validate wait for reset exits when external stop event is asserted."""
+
+        class _DummyState:
+            def __init__(self):
+                self.lock = threading.Lock()
+                self.reset_flag = True
+                self.optimization_stop_requested = False
+                self.optimization_runtime_reset_event = threading.Event()
+
+        class _Dummy(UIOptimizationMixin):
+            def __init__(self):
+                self.state = _DummyState()
+                self._optimization_stop_event = threading.Event()
+
+        dummy = _Dummy()
+        dummy._optimization_stop_event.set()
+
+        self.assertFalse(dummy._wait_for_optimization_runtime_reset(timeout_s=0.2))
+        with dummy.state.lock:
+            self.assertTrue(dummy.state.optimization_stop_requested)
+
+    def test_stop_optimization_sets_worker_stop_event(self):
+        """Validate stop callback signals worker stop event immediately."""
+
+        class _DummyState:
+            def __init__(self):
+                self.lock = threading.Lock()
+                self.optimization_stop_requested = False
+                self.optimization_status = "running"
+                self.optimization_speed_scale = 8.0
+
+        class _Dummy(UIOptimizationMixin):
+            def __init__(self):
+                self.state = _DummyState()
+                self.optimization_headless_process = None
+                self.optimization_headless_processes = []
+                self._optimization_stop_event = threading.Event()
+
+        dummy = _Dummy()
+        dummy._stop_optimization()
+
+        self.assertTrue(dummy._optimization_stop_event.is_set())
+        with dummy.state.lock:
+            self.assertTrue(dummy.state.optimization_stop_requested)
+            self.assertEqual(dummy.state.optimization_status, "stopping — applying best solution")
+            self.assertEqual(
+                float(dummy.state.optimization_speed_scale),
+                float(ui_defaults.DEFAULT_OPTIMIZATION_RUNTIME_SPEED_SCALE),
+            )
 
     def test_worker_reset_clears_optimization_events(self):
         """Validate worker reset clears optimization events."""
