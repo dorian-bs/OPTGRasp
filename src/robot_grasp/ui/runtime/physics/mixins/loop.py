@@ -603,105 +603,109 @@ class PhysicsThreadLoopMixin:
                 "ctrl_d": float(ctrl_last_d),
             }
 
-        debug_payload = {
-            "mode": str(control_mode),
-            "sim_time_s": float(self.sys_time),
-            "force_command_mode": str(force_command_mode),
-            "scenario_target_force_sign_contract": str(getattr(ui_defaults, "SCENARIO_TARGET_FORCE_SIGN_CONTRACT", "signed_symmetric")),
-            "controller": str(ctrl_type),
-            "target_force": float(target),
-            "smart_force": float(smart_force),
-            "raw_force_aggregate": float(raw_smart_force),
-            "raw_force_peak": float(raw_peak_force),
-            "ideal_force": float(raw_ideal_force),
-            "controller_input_filter_enabled": bool(getattr(self, "_smart_force_filter_enabled", True)),
-            "controller_input_filter_method": str(getattr(self, "_smart_force_filter_method", "lpf")),
-            "controller_input_filter_alpha": float(getattr(self, "_smart_force_alpha", 0.2)),
-            "controller_input_filter_beta": float(getattr(self, "_smart_force_beta", 0.10)),
-            "controller_input_filter_gamma": float(getattr(self, "_smart_force_gamma", 0.01)),
-            "controller_sampling_rate_hz": float(controller_sampling_rate_hz),
-            "controller_update_stride": int(controller_stride),
-            "controller_effective_rate_hz": float(controller_effective_rate_hz),
-            "controller_last_dt_s": float(controller_last_dt_s),
-            "controller_dt_abs_error_s": float(controller_dt_abs_error_s),
-            "controller_dt_error_pct": float(controller_dt_error_pct),
-            "controller_dt_error_ema_abs_s": float(controller_dt_error_ema_abs_s),
-            "controller_dt_error_max_s": float(controller_dt_error_max_s),
-            "optimization_fidelity_profile": str(optimization_fidelity_profile),
-            "physics_loop_rate_hz": float(1.0 / max(1e-9, mujoco_batch_dt_s)),
-            "mujoco_sim_dt_s": float(mujoco_sim_dt_s),
-            "mujoco_control_steps_per_batch": int(mujoco_control_steps_per_batch),
-            "mujoco_batch_dt_s": float(mujoco_batch_dt_s),
-            "open_loop_feedback_force": float(self._direct_open_loop_feedback_force),
-            "open_loop_target_met": bool(self._direct_open_loop_target_met),
-            "effective_force_output_limit": float(self._effective_force_output_limit_value),
-            "grip_cmd": float(grip_cmd),
-            "position_target": float(position_target),
-            "lift_target": float(control_cfg.get("lift_target", 0.0)),
-            "lift_cmd": float(self.lift_cmd_state if self.lift_cmd_state is not None else 0.0),
-            "lift_cmd_vel": float(self.lift_cmd_vel),
-            "lift_zero_offset": float(self.lift_zero_offset),
-            "gripper_force_sign": float(self.gripper_force_sign),
-            "tactile_force_sign": float(self.tactile_force_sign),
-            "sensor_sign_mode": str(sensor_sign_mode),
-            "gripper_topology": str(type(self.gripper_topology).__name__),
-            "scenario_id": str(self._active_scenario_id),
-            "active_tactile_channels": list(tactile_channels),
-            "tactile_adc_map": {k: float(v) for k, v in sorted((tactile_adc_map or {}).items())},
-            "tactile_force_map": {k: float(v) for k, v in sorted((tactile_force_map or {}).items())},
-            "tactile_ideal_force_map": {k: float(v) for k, v in sorted((tactile_ideal_force_map or {}).items())},
-            "force_location_est_xy": [est_x, est_y],
-            "force_location_ideal_xy": [ideal_x, ideal_y],
-            "force_location_radius": float(max(0.0, force_location_radius)),
-            "force_location_geom_radius": float(max(0.0, force_location_geom_radius)),
-            "force_location_geom_length": float(max(0.0, force_location_geom_length)),
-            "force_location_complex_channels": int(max(0, force_location_complex_channels)),
-            "force_location_has_estimate": bool(np.isfinite(est_x) and np.isfinite(est_y)),
-            "sensor_signal_summaries": {
-                str(k): {
-                    "dim": int(v.get("dim", 0)),
-                    "l2": float(v.get("l2", 0.0)),
-                    "mean": float(v.get("mean", 0.0)),
-                    "max_abs": float(v.get("max_abs", 0.0)),
-                }
-                for k, v in sorted((sensor_signal_summaries or {}).items())
-                if isinstance(v, dict)
-            },
-            "active_torque_channels": list(torque_channels),
-            "joint_offsets": dict(joint_offset_named),
-            # Compatibility summary (from `profile_detection_report` in init_env).
-            "compat_profile": str(self.compatibility_info.get("detected_profile_id") or "none"),
-            "compat_profile_resolved": bool(self.compatibility_info.get("profile_resolved", False)),
-            "compat_camera_profile": str(self.compatibility_info.get("camera_profile") or "workspace_default"),
-            "compat_fallback_defaults": bool(self.compatibility_info.get("using_fallback_defaults", True)),
-            "control_plugin_id": str(self.plugin_info.get("plugin_id") or "generic"),
-            "control_plugin_generic": bool(self.plugin_info.get("plugin_is_generic", True)),
-            "control_plugin_profile_match": bool(self.plugin_info.get("plugin_profile_match", False)),
-            "mpc_horizon_state": int(mpc_h_state),
-            "mpc_horizon_active": mpc_h_active,
-            "mpc_q_state": float(mpc_q_state),
-            "mpc_r_state": float(mpc_r_state),
-            "mpc_q_active": mpc_q_active,
-            "mpc_r_active": mpc_r_active,
-            "mpc_q_solver": mpc_q_solver,
-            "mpc_r_solver": mpc_r_solver,
-            "mpc_lf_state": float(mpc_lf_state),
-            "mpc_ld_state": float(mpc_ld_state),
-            "mpc_lf_active": mpc_lf_active,
-            "mpc_ld_active": mpc_ld_active,
-            "optimization_running": bool(optimization_running),
-            "optimization_speed_scale": float(optimization_speed_scale),
-            "optimization_render_decouple": bool(optimization_render_decouple),
-            "optimization_render_max_fps": float(optimization_render_max_fps),
-            "optimization_publish_stride": int(optimization_publish_stride),
-            "optimization_effective_sim_rate": float(effective_sim_rate),
-            "optimization_speed_efficiency": float(
-                effective_sim_rate / max(1e-9, float(optimization_speed_scale))
-            ),
-        }
-        debug_payload.update(runtime_health)
-        if runtime_perf_snapshot:
-            debug_payload["runtime_perf"] = dict(runtime_perf_snapshot)
+        build_debug = bool(getattr(self, "_build_debug_dict", True))
+        if build_debug:
+            debug_payload = {
+                "mode": str(control_mode),
+                "sim_time_s": float(self.sys_time),
+                "force_command_mode": str(force_command_mode),
+                "scenario_target_force_sign_contract": str(getattr(ui_defaults, "SCENARIO_TARGET_FORCE_SIGN_CONTRACT", "signed_symmetric")),
+                "controller": str(ctrl_type),
+                "target_force": float(target),
+                "smart_force": float(smart_force),
+                "raw_force_aggregate": float(raw_smart_force),
+                "raw_force_peak": float(raw_peak_force),
+                "ideal_force": float(raw_ideal_force),
+                "controller_input_filter_enabled": bool(getattr(self, "_smart_force_filter_enabled", True)),
+                "controller_input_filter_method": str(getattr(self, "_smart_force_filter_method", "lpf")),
+                "controller_input_filter_alpha": float(getattr(self, "_smart_force_alpha", 0.2)),
+                "controller_input_filter_beta": float(getattr(self, "_smart_force_beta", 0.10)),
+                "controller_input_filter_gamma": float(getattr(self, "_smart_force_gamma", 0.01)),
+                "controller_sampling_rate_hz": float(controller_sampling_rate_hz),
+                "controller_update_stride": int(controller_stride),
+                "controller_effective_rate_hz": float(controller_effective_rate_hz),
+                "controller_last_dt_s": float(controller_last_dt_s),
+                "controller_dt_abs_error_s": float(controller_dt_abs_error_s),
+                "controller_dt_error_pct": float(controller_dt_error_pct),
+                "controller_dt_error_ema_abs_s": float(controller_dt_error_ema_abs_s),
+                "controller_dt_error_max_s": float(controller_dt_error_max_s),
+                "optimization_fidelity_profile": str(optimization_fidelity_profile),
+                "physics_loop_rate_hz": float(1.0 / max(1e-9, mujoco_batch_dt_s)),
+                "mujoco_sim_dt_s": float(mujoco_sim_dt_s),
+                "mujoco_control_steps_per_batch": int(mujoco_control_steps_per_batch),
+                "mujoco_batch_dt_s": float(mujoco_batch_dt_s),
+                "open_loop_feedback_force": float(self._direct_open_loop_feedback_force),
+                "open_loop_target_met": bool(self._direct_open_loop_target_met),
+                "effective_force_output_limit": float(self._effective_force_output_limit_value),
+                "grip_cmd": float(grip_cmd),
+                "position_target": float(position_target),
+                "lift_target": float(control_cfg.get("lift_target", 0.0)),
+                "lift_cmd": float(self.lift_cmd_state if self.lift_cmd_state is not None else 0.0),
+                "lift_cmd_vel": float(self.lift_cmd_vel),
+                "lift_zero_offset": float(self.lift_zero_offset),
+                "gripper_force_sign": float(self.gripper_force_sign),
+                "tactile_force_sign": float(self.tactile_force_sign),
+                "sensor_sign_mode": str(sensor_sign_mode),
+                "gripper_topology": str(type(self.gripper_topology).__name__),
+                "scenario_id": str(self._active_scenario_id),
+                "active_tactile_channels": list(tactile_channels),
+                "tactile_adc_map": {k: float(v) for k, v in sorted((tactile_adc_map or {}).items())},
+                "tactile_force_map": {k: float(v) for k, v in sorted((tactile_force_map or {}).items())},
+                "tactile_ideal_force_map": {k: float(v) for k, v in sorted((tactile_ideal_force_map or {}).items())},
+                "force_location_est_xy": [est_x, est_y],
+                "force_location_ideal_xy": [ideal_x, ideal_y],
+                "force_location_radius": float(max(0.0, force_location_radius)),
+                "force_location_geom_radius": float(max(0.0, force_location_geom_radius)),
+                "force_location_geom_length": float(max(0.0, force_location_geom_length)),
+                "force_location_complex_channels": int(max(0, force_location_complex_channels)),
+                "force_location_has_estimate": bool(np.isfinite(est_x) and np.isfinite(est_y)),
+                "sensor_signal_summaries": {
+                    str(k): {
+                        "dim": int(v.get("dim", 0)),
+                        "l2": float(v.get("l2", 0.0)),
+                        "mean": float(v.get("mean", 0.0)),
+                        "max_abs": float(v.get("max_abs", 0.0)),
+                    }
+                    for k, v in sorted((sensor_signal_summaries or {}).items())
+                    if isinstance(v, dict)
+                },
+                "active_torque_channels": list(torque_channels),
+                "joint_offsets": dict(joint_offset_named),
+                # Compatibility summary (from `profile_detection_report` in init_env).
+                "compat_profile": str(self.compatibility_info.get("detected_profile_id") or "none"),
+                "compat_profile_resolved": bool(self.compatibility_info.get("profile_resolved", False)),
+                "compat_camera_profile": str(self.compatibility_info.get("camera_profile") or "workspace_default"),
+                "compat_fallback_defaults": bool(self.compatibility_info.get("using_fallback_defaults", True)),
+                "control_plugin_id": str(self.plugin_info.get("plugin_id") or "generic"),
+                "control_plugin_generic": bool(self.plugin_info.get("plugin_is_generic", True)),
+                "control_plugin_profile_match": bool(self.plugin_info.get("plugin_profile_match", False)),
+                "mpc_horizon_state": int(mpc_h_state),
+                "mpc_horizon_active": mpc_h_active,
+                "mpc_q_state": float(mpc_q_state),
+                "mpc_r_state": float(mpc_r_state),
+                "mpc_q_active": mpc_q_active,
+                "mpc_r_active": mpc_r_active,
+                "mpc_q_solver": mpc_q_solver,
+                "mpc_r_solver": mpc_r_solver,
+                "mpc_lf_state": float(mpc_lf_state),
+                "mpc_ld_state": float(mpc_ld_state),
+                "mpc_lf_active": mpc_lf_active,
+                "mpc_ld_active": mpc_ld_active,
+                "optimization_running": bool(optimization_running),
+                "optimization_speed_scale": float(optimization_speed_scale),
+                "optimization_render_decouple": bool(optimization_render_decouple),
+                "optimization_render_max_fps": float(optimization_render_max_fps),
+                "optimization_publish_stride": int(optimization_publish_stride),
+                "optimization_effective_sim_rate": float(effective_sim_rate),
+                "optimization_speed_efficiency": float(
+                    effective_sim_rate / max(1e-9, float(optimization_speed_scale))
+                ),
+            }
+            debug_payload.update(runtime_health)
+            if runtime_perf_snapshot:
+                debug_payload["runtime_perf"] = dict(runtime_perf_snapshot)
+        else:
+            debug_payload = None
 
         debug_event = None
         with self.state.lock:
@@ -714,7 +718,8 @@ class PhysicsThreadLoopMixin:
                 self.state.runtime_sample_seq = int(getattr(self.state, "runtime_sample_seq", 0)) + 1
 
             self.state.runtime_perf_snapshot = dict(runtime_perf_snapshot)
-            self.state.debug_info = debug_payload
+            if debug_payload is not None:
+                self.state.debug_info = debug_payload
             self.state.optimization_debug_update_seq = int(getattr(self.state, "optimization_debug_update_seq", 0)) + 1
             debug_event = getattr(self.state, "optimization_debug_update_event", None)
 
