@@ -504,10 +504,19 @@ class UIOptimizationMixin:
     def _optimization_parallel_worker_factors(pop_size):
         """Return all valid worker counts for a given population size."""
         pop = max(1, int(pop_size))
-        return list(range(1, pop + 1))
+        return [candidate for candidate in range(1, pop + 1) if int(pop % candidate) == 0]
 
     def _normalize_optimization_parallel_workers(self, raw_value, pop_size):
         pop = max(1, int(pop_size))
+        valid_values = self._optimization_parallel_worker_factors(pop)
+        if not valid_values:
+            return 1
+
+        worker_min = int(getattr(ui_defaults, "OPTIMIZATION_PARALLEL_WORKERS_MIN", 1))
+        valid_values = [int(v) for v in valid_values if int(v) >= int(worker_min)]
+        if not valid_values:
+            valid_values = [1]
+
         fallback = int(
             getattr(
                 self,
@@ -515,12 +524,19 @@ class UIOptimizationMixin:
                 getattr(ui_defaults, "DEFAULT_OPTIMIZATION_PARALLEL_WORKERS", 1),
             )
         )
-        return int(clamp_int(
+        requested = int(clamp_int(
             raw_value,
-            int(getattr(ui_defaults, "OPTIMIZATION_PARALLEL_WORKERS_MIN", 1)),
+            int(worker_min),
             pop,
             fallback,
         ))
+        if int(requested) in valid_values:
+            return int(requested)
+
+        lower_or_equal = [int(v) for v in valid_values if int(v) <= int(requested)]
+        if lower_or_equal:
+            return int(lower_or_equal[-1])
+        return int(valid_values[0])
 
     def _sync_optimization_parallel_workers_ui(self):
         pop_size = int(
@@ -2619,6 +2635,12 @@ class UIOptimizationMixin:
                         parallel_preview_eval_wall_s += preview_elapsed_s
                         generation_preview_eval_wall_s += preview_elapsed_s
 
+                        # Pause the UI simulation while waiting for parallel
+                        # workers to finish so the shown sim does not keep
+                        # running past the preview evaluation window.
+                        with self.state.lock:
+                            self.state.mode = "pause"
+
                     # Collect results incrementally via as_completed — no
                     # batch-sequential stall.  Workers that finish early free
                     # their slot for the executor to schedule the next queued
@@ -3072,79 +3094,106 @@ class UIOptimizationMixin:
                 except Exception:
                     pass
 
+            # When the user stopped the optimization and a best candidate
+            # exists, apply it to the runtime so the shown simulation resets
+            # to the best-found solution instead of restoring the baseline.
+            stopped_by_user = False
+            best_candidate_to_apply = None
             with self.state.lock:
-                self.state.sensor_model_overrides = dict(baseline["sensor_model_overrides"])
-                self.state.scenario_id = str(baseline["scenario_id"])
-                self.state.scenario_runtime_tuning = {
-                    str(k): dict(v)
-                    for k, v in dict(baseline.get("scenario_runtime_tuning", {}) or {}).items()
-                    if isinstance(k, str) and isinstance(v, dict)
-                }
-                self.state.scenario_end_time_s = float(
-                    baseline.get(
-                        "scenario_end_time_s",
-                        getattr(ui_defaults, "DEFAULT_SCENARIO_END_TIME_S", 8.0),
-                    )
-                )
-                self.state.grasped_object_material_preset = str(
-                    ui_defaults.canonical_object_material_preset(
-                        baseline.get("grasped_object_material_preset", getattr(ui_defaults, "DEFAULT_OBJECT_MATERIAL_PRESET", "balanced"))
-                    )
-                )
-                self.state.grasped_object_material_override_params = dict(
-                    baseline.get("grasped_object_material_override_params", {}) or {}
-                )
-                self.state.target_force = float(baseline["target_force"])
-                self.state.controller_type = str(baseline["controller_type"])
-                self.state.pid_kp = float(baseline["pid_kp"])
-                self.state.pid_ki = float(baseline["pid_ki"])
-                self.state.pid_kd = float(baseline["pid_kd"])
-                self.state.mpc_q = float(baseline["mpc_q"])
-                self.state.mpc_r = float(baseline["mpc_r"])
-                self.state.mpc_lf = float(baseline["mpc_lf"])
-                self.state.mpc_ld = float(baseline["mpc_ld"])
-                self.state.mpc_horizon = int(baseline["mpc_horizon"])
-                self.state.out_limit = float(baseline["out_limit"])
-                self.state.max_vel = float(baseline["max_vel"])
-                self.state.pre_contact_velocity_scale = float(baseline["pre_contact_velocity_scale"])
-                self.state.controller_sampling_rate_hz = float(baseline["controller_sampling_rate_hz"])
-                self.state.controller_input_filter_enabled = bool(baseline["controller_input_filter_enabled"])
-                self.state.controller_input_filter_method = str(
-                    ui_defaults.canonical_input_filter_method(
-                        baseline.get("controller_input_filter_method", getattr(ui_defaults, "DEFAULT_CONTROLLER_INPUT_FILTER_METHOD", "lpf"))
-                    )
-                )
-                self.state.controller_input_filter_alpha = float(baseline["controller_input_filter_alpha"])
-                self.state.controller_input_filter_beta = float(baseline.get("controller_input_filter_beta", getattr(ui_defaults, "DEFAULT_CONTROLLER_INPUT_FILTER_BETA", 0.10)))
-                self.state.controller_input_filter_gamma = float(baseline.get("controller_input_filter_gamma", getattr(ui_defaults, "DEFAULT_CONTROLLER_INPUT_FILTER_GAMMA", 0.01)))
-                self.state.pid_controller_input_filter_method = str(
-                    ui_defaults.canonical_input_filter_method(
-                        baseline.get("pid_controller_input_filter_method", getattr(ui_defaults, "DEFAULT_PID_CONTROLLER_INPUT_FILTER_METHOD", "lpf"))
-                    )
-                )
-                self.state.mpc_controller_input_filter_method = str(
-                    ui_defaults.canonical_input_filter_method(
-                        baseline.get("mpc_controller_input_filter_method", getattr(ui_defaults, "DEFAULT_MPC_CONTROLLER_INPUT_FILTER_METHOD", "abg"))
-                    )
-                )
-                self.state.pid_controller_input_filter_alpha = float(baseline.get("pid_controller_input_filter_alpha", ui_defaults.DEFAULT_PID_CONTROLLER_INPUT_FILTER_ALPHA))
-                self.state.mpc_controller_input_filter_alpha = float(baseline.get("mpc_controller_input_filter_alpha", ui_defaults.DEFAULT_MPC_CONTROLLER_INPUT_FILTER_ALPHA))
-                self.state.pid_controller_input_filter_beta = float(baseline.get("pid_controller_input_filter_beta", getattr(ui_defaults, "DEFAULT_PID_CONTROLLER_INPUT_FILTER_BETA", 0.10)))
-                self.state.mpc_controller_input_filter_beta = float(baseline.get("mpc_controller_input_filter_beta", getattr(ui_defaults, "DEFAULT_MPC_CONTROLLER_INPUT_FILTER_BETA", 0.18)))
-                self.state.pid_controller_input_filter_gamma = float(baseline.get("pid_controller_input_filter_gamma", getattr(ui_defaults, "DEFAULT_PID_CONTROLLER_INPUT_FILTER_GAMMA", 0.01)))
-                self.state.mpc_controller_input_filter_gamma = float(baseline.get("mpc_controller_input_filter_gamma", getattr(ui_defaults, "DEFAULT_MPC_CONTROLLER_INPUT_FILTER_GAMMA", 0.02)))
-                self.state.pid_controller_sampling_rate_hz = float(baseline.get("pid_controller_sampling_rate_hz", ui_defaults.DEFAULT_PID_CONTROLLER_SAMPLING_RATE_HZ))
-                self.state.mpc_controller_sampling_rate_hz = float(baseline.get("mpc_controller_sampling_rate_hz", ui_defaults.DEFAULT_MPC_CONTROLLER_SAMPLING_RATE_HZ))
-                self.state.topology_prox_weight = float(baseline["topology_prox_weight"])
-                self.state.topology_dist_weight = float(baseline["topology_dist_weight"])
-                self.state.topology_balance_gain = float(baseline["topology_balance_gain"])
-                self.state.topology_cross_coupling = float(baseline["topology_cross_coupling"])
-                self.state.sensor_model_strict_mode = bool(baseline["sensor_model_strict_mode"])
-                self.state.optimization_speed_scale = float(ui_defaults.DEFAULT_OPTIMIZATION_RUNTIME_SPEED_SCALE)
-                self.state.optimization_running = False
-                self.state.optimization_stop_requested = False
+                stopped_by_user = bool(getattr(self.state, "optimization_stop_requested", False))
+            if stopped_by_user and global_scored_heap:
+                best_entry = max(global_scored_heap, key=lambda item: float(item[0]))
+                best_candidate_to_apply = dict(best_entry[2].get("candidate", {}) or {})
 
-            self._request_worker_reset()
+            if best_candidate_to_apply and stopped_by_user:
+                # Apply the best-found candidate so the UI shows it running.
+                self._apply_candidate_to_runtime(
+                    best_candidate_to_apply,
+                    baseline["sensor_model_overrides"],
+                    use_ui_reset=True,
+                )
+                with self.state.lock:
+                    self.state.optimization_speed_scale = float(ui_defaults.DEFAULT_OPTIMIZATION_RUNTIME_SPEED_SCALE)
+                    self.state.optimization_running = False
+                    self.state.optimization_stop_requested = False
+                    best_fitness = float(best_entry[0])
+                    self.state.optimization_status = (
+                        f"stopped by user | best={best_fitness:.4f} applied"
+                    )
+            else:
+                with self.state.lock:
+                    self.state.sensor_model_overrides = dict(baseline["sensor_model_overrides"])
+                    self.state.scenario_id = str(baseline["scenario_id"])
+                    self.state.scenario_runtime_tuning = {
+                        str(k): dict(v)
+                        for k, v in dict(baseline.get("scenario_runtime_tuning", {}) or {}).items()
+                        if isinstance(k, str) and isinstance(v, dict)
+                    }
+                    self.state.scenario_end_time_s = float(
+                        baseline.get(
+                            "scenario_end_time_s",
+                            getattr(ui_defaults, "DEFAULT_SCENARIO_END_TIME_S", 8.0),
+                        )
+                    )
+                    self.state.grasped_object_material_preset = str(
+                        ui_defaults.canonical_object_material_preset(
+                            baseline.get("grasped_object_material_preset", getattr(ui_defaults, "DEFAULT_OBJECT_MATERIAL_PRESET", "balanced"))
+                        )
+                    )
+                    self.state.grasped_object_material_override_params = dict(
+                        baseline.get("grasped_object_material_override_params", {}) or {}
+                    )
+                    self.state.target_force = float(baseline["target_force"])
+                    self.state.controller_type = str(baseline["controller_type"])
+                    self.state.pid_kp = float(baseline["pid_kp"])
+                    self.state.pid_ki = float(baseline["pid_ki"])
+                    self.state.pid_kd = float(baseline["pid_kd"])
+                    self.state.mpc_q = float(baseline["mpc_q"])
+                    self.state.mpc_r = float(baseline["mpc_r"])
+                    self.state.mpc_lf = float(baseline["mpc_lf"])
+                    self.state.mpc_ld = float(baseline["mpc_ld"])
+                    self.state.mpc_horizon = int(baseline["mpc_horizon"])
+                    self.state.out_limit = float(baseline["out_limit"])
+                    self.state.max_vel = float(baseline["max_vel"])
+                    self.state.pre_contact_velocity_scale = float(baseline["pre_contact_velocity_scale"])
+                    self.state.controller_sampling_rate_hz = float(baseline["controller_sampling_rate_hz"])
+                    self.state.controller_input_filter_enabled = bool(baseline["controller_input_filter_enabled"])
+                    self.state.controller_input_filter_method = str(
+                        ui_defaults.canonical_input_filter_method(
+                            baseline.get("controller_input_filter_method", getattr(ui_defaults, "DEFAULT_CONTROLLER_INPUT_FILTER_METHOD", "lpf"))
+                        )
+                    )
+                    self.state.controller_input_filter_alpha = float(baseline["controller_input_filter_alpha"])
+                    self.state.controller_input_filter_beta = float(baseline.get("controller_input_filter_beta", getattr(ui_defaults, "DEFAULT_CONTROLLER_INPUT_FILTER_BETA", 0.10)))
+                    self.state.controller_input_filter_gamma = float(baseline.get("controller_input_filter_gamma", getattr(ui_defaults, "DEFAULT_CONTROLLER_INPUT_FILTER_GAMMA", 0.01)))
+                    self.state.pid_controller_input_filter_method = str(
+                        ui_defaults.canonical_input_filter_method(
+                            baseline.get("pid_controller_input_filter_method", getattr(ui_defaults, "DEFAULT_PID_CONTROLLER_INPUT_FILTER_METHOD", "lpf"))
+                        )
+                    )
+                    self.state.mpc_controller_input_filter_method = str(
+                        ui_defaults.canonical_input_filter_method(
+                            baseline.get("mpc_controller_input_filter_method", getattr(ui_defaults, "DEFAULT_MPC_CONTROLLER_INPUT_FILTER_METHOD", "abg"))
+                        )
+                    )
+                    self.state.pid_controller_input_filter_alpha = float(baseline.get("pid_controller_input_filter_alpha", ui_defaults.DEFAULT_PID_CONTROLLER_INPUT_FILTER_ALPHA))
+                    self.state.mpc_controller_input_filter_alpha = float(baseline.get("mpc_controller_input_filter_alpha", ui_defaults.DEFAULT_MPC_CONTROLLER_INPUT_FILTER_ALPHA))
+                    self.state.pid_controller_input_filter_beta = float(baseline.get("pid_controller_input_filter_beta", getattr(ui_defaults, "DEFAULT_PID_CONTROLLER_INPUT_FILTER_BETA", 0.10)))
+                    self.state.mpc_controller_input_filter_beta = float(baseline.get("mpc_controller_input_filter_beta", getattr(ui_defaults, "DEFAULT_MPC_CONTROLLER_INPUT_FILTER_BETA", 0.18)))
+                    self.state.pid_controller_input_filter_gamma = float(baseline.get("pid_controller_input_filter_gamma", getattr(ui_defaults, "DEFAULT_PID_CONTROLLER_INPUT_FILTER_GAMMA", 0.01)))
+                    self.state.mpc_controller_input_filter_gamma = float(baseline.get("mpc_controller_input_filter_gamma", getattr(ui_defaults, "DEFAULT_MPC_CONTROLLER_INPUT_FILTER_GAMMA", 0.02)))
+                    self.state.pid_controller_sampling_rate_hz = float(baseline.get("pid_controller_sampling_rate_hz", ui_defaults.DEFAULT_PID_CONTROLLER_SAMPLING_RATE_HZ))
+                    self.state.mpc_controller_sampling_rate_hz = float(baseline.get("mpc_controller_sampling_rate_hz", ui_defaults.DEFAULT_MPC_CONTROLLER_SAMPLING_RATE_HZ))
+                    self.state.topology_prox_weight = float(baseline["topology_prox_weight"])
+                    self.state.topology_dist_weight = float(baseline["topology_dist_weight"])
+                    self.state.topology_balance_gain = float(baseline["topology_balance_gain"])
+                    self.state.topology_cross_coupling = float(baseline["topology_cross_coupling"])
+                    self.state.sensor_model_strict_mode = bool(baseline["sensor_model_strict_mode"])
+                    self.state.optimization_speed_scale = float(ui_defaults.DEFAULT_OPTIMIZATION_RUNTIME_SPEED_SCALE)
+                    self.state.optimization_running = False
+                    self.state.optimization_stop_requested = False
+
+                self._request_worker_reset()
 
         if failed_exc is not None and bool(raise_on_failure):
             raise failed_exc
@@ -3225,7 +3274,7 @@ class UIOptimizationMixin:
             if headless_active:
                 self.state.optimization_status = "headless stopped by user"
             else:
-                self.state.optimization_status = "stop requested"
+                self.state.optimization_status = "stopping — applying best solution"
             self.state.optimization_speed_scale = float(ui_defaults.DEFAULT_OPTIMIZATION_RUNTIME_SPEED_SCALE)
 
     def _reset_optimization_profile_defaults(self, sender=None, app_data=None, user_data=None):
@@ -4169,6 +4218,9 @@ def _parallel_batch_worker_init(config, baseline, stop_event=None):
             float(getattr(ui_defaults, "OPTIMIZATION_RUNTIME_SPEED_SCALE_MIN", 0.25)),
             float(getattr(ui_defaults, "OPTIMIZATION_RUNTIME_SPEED_SCALE_MAX", 15.0)),
         ))
+        # Workers run at maximum speed — pacing is skipped for headless
+        # processes (see PhysicsThread._apply_optimization_runtime_pacing).
+        # Use the configured fidelity profile so controller quality is uniform.
         state.optimization_fidelity_profile = str(
             ui_defaults.canonical_optimization_fidelity_profile(
                 cfg.get(

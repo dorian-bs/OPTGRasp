@@ -69,20 +69,20 @@ class TestOptimizationParallelWorkerRuntime(unittest.TestCase):
 
     # --- Prompt 1A: Batch sizing and worker restriction tests ---
 
-    def test_worker_factors_returns_full_range(self):
-        """Validate worker count is any value in [1, pop_size], not just factors."""
+    def test_worker_factors_return_population_divisors(self):
+        """Validate worker choices include only divisors of population size."""
 
         session = _ParallelBatchWorkerSession(_DummyWorkerState(), {})
-        self.assertEqual(session._optimization_parallel_worker_factors(7), [1, 2, 3, 4, 5, 6, 7])
+        self.assertEqual(session._optimization_parallel_worker_factors(7), [1, 7])
         self.assertEqual(session._optimization_parallel_worker_factors(1), [1])
-        self.assertEqual(session._optimization_parallel_worker_factors(10), list(range(1, 11)))
+        self.assertEqual(session._optimization_parallel_worker_factors(10), [1, 2, 5, 10])
 
-    def test_normalize_workers_accepts_any_value(self):
-        """Validate normalization clamps without factor snapping."""
+    def test_normalize_workers_snaps_to_lower_divisor(self):
+        """Validate normalization snaps invalid worker counts down to valid divisors."""
 
         session = _ParallelBatchWorkerSession(_DummyWorkerState(), {})
-        self.assertEqual(session._normalize_optimization_parallel_workers(3, 7), 3)
-        self.assertEqual(session._normalize_optimization_parallel_workers(4, 10), 4)
+        self.assertEqual(session._normalize_optimization_parallel_workers(3, 7), 1)
+        self.assertEqual(session._normalize_optimization_parallel_workers(4, 10), 2)
         self.assertEqual(session._normalize_optimization_parallel_workers(0, 10), 1)
         self.assertEqual(session._normalize_optimization_parallel_workers(15, 10), 10)
 

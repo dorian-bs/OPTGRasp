@@ -53,6 +53,24 @@ class TestOptimizationRuntimeSpeedScale(unittest.TestCase):
         observed = PhysicsThread._runtime_loop_idle_sleep_s(4.0, optimization_running=True)
         self.assertAlmostEqual(float(observed), float(expected), places=9)
 
+    def test_runtime_idle_sleep_skipped_for_headless_workers(self):
+        """Headless workers skip idle sleep for maximum throughput."""
+        observed = PhysicsThread._runtime_loop_idle_sleep_s(
+            4.0, optimization_running=True, headless_no_render=True,
+        )
+        self.assertEqual(float(observed), 0.0)
+
+    def test_pacing_skipped_for_headless_workers(self):
+        """Headless workers skip optimization pacing sleep entirely."""
+        state = SharedState()
+        worker = PhysicsThread(state)
+        with state.lock:
+            state.headless_no_render = True
+            state.optimization_running = True
+            state.optimization_speed_scale = 4.0
+        sleep_s = worker._apply_optimization_runtime_pacing(4.0)
+        self.assertEqual(float(sleep_s), 0.0)
+
     def test_manual_telemetry_publish_cadence_gate(self):
         """Validate manual telemetry publish gate emits on cadence boundaries."""
         state = SharedState()

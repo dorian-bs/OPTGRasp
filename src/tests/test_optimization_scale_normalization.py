@@ -267,7 +267,7 @@ class TestOptimizationScaleNormalization(unittest.TestCase):
         self.assertEqual(ui.optimization_mpc_q_min, 7.5)
 
     def test_parallel_workers_are_snapped_to_population_factors(self):
-        """Validate parallel workers are clamped to [1, pop_size]."""
+        """Validate parallel workers snap down to valid population divisors."""
         ui = _DummyOptimizationBounds()
 
         ui._set_optimization_param(
@@ -281,12 +281,13 @@ class TestOptimizationScaleNormalization(unittest.TestCase):
             user_data="optimization_parallel_workers",
         )
 
-        self.assertEqual(int(ui.optimization_parallel_workers), 5)
+        self.assertEqual(int(ui.optimization_parallel_workers), 4)
         self.assertGreaterEqual(int(ui.optimization_parallel_workers), 1)
         self.assertLessEqual(int(ui.optimization_parallel_workers), int(ui.optimization_pop_size))
+        self.assertEqual(int(ui.optimization_pop_size) % int(ui.optimization_parallel_workers), 0)
 
     def test_parallel_workers_reclamp_after_population_change(self):
-        """Validate existing parallel workers are re-clamped when population changes."""
+        """Validate worker count remains a valid divisor after population change."""
         ui = _DummyOptimizationBounds()
 
         ui._set_optimization_param(
@@ -305,8 +306,9 @@ class TestOptimizationScaleNormalization(unittest.TestCase):
             user_data="optimization_pop_size",
         )
 
-        self.assertEqual(int(ui.optimization_parallel_workers), 8)
+        self.assertEqual(int(ui.optimization_parallel_workers), 5)
         self.assertLessEqual(int(ui.optimization_parallel_workers), int(ui.optimization_pop_size))
+        self.assertEqual(int(ui.optimization_pop_size) % int(ui.optimization_parallel_workers), 0)
 
 
 if __name__ == "__main__":

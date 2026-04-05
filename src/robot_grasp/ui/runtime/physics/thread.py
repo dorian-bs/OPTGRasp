@@ -439,15 +439,18 @@ class PhysicsThread(
         return float(max(2e-4, 0.005 / scale))
 
     @classmethod
-    def _runtime_loop_idle_sleep_s(cls, speed_scale, optimization_running):
+    def _runtime_loop_idle_sleep_s(cls, speed_scale, optimization_running, headless_no_render=False):
         """Return optional idle sleep for the runtime loop.
 
         Manual configuration testing should not incur fixed loop sleeps because
         they can force sim-time below wall-time on heavier robot/XML settings.
         Optimization mode keeps the historical sleep behavior and additional
         pacing so throughput control remains bounded and deterministic.
+        Headless workers skip all sleep for maximum throughput.
         """
 
+        if bool(headless_no_render):
+            return 0.0
         if not bool(optimization_running):
             return 0.0
         return float(cls._runtime_loop_sleep_s(speed_scale))
@@ -689,7 +692,15 @@ class PhysicsThread(
         return float(self._optimization_pacing_sleep_s(scale, sim_elapsed, wall_elapsed))
 
     def _apply_optimization_runtime_pacing(self, speed_scale):
-        """Sleep just enough to keep optimization runtime close to requested scale."""
+        """Sleep just enough to keep optimization runtime close to requested scale.
+
+        Headless workers skip pacing entirely for maximum throughput.
+        """
+
+        with self.state.lock:
+            headless_no_render = bool(getattr(self.state, "headless_no_render", False))
+        if headless_no_render:
+            return 0.0
 
         sleep_s = float(self._optimization_runtime_pacing_sleep_s(speed_scale))
         sleep_s = float(min(0.05, max(0.0, sleep_s)))
@@ -1001,7 +1012,8 @@ class PhysicsThread(
             t_stage = time.perf_counter()
             with self.state.lock:
                 optimization_running = bool(getattr(self.state, "optimization_running", False))
-            idle_sleep_s = float(self._runtime_loop_idle_sleep_s(speed_scale, optimization_running))
+                headless_no_render = bool(getattr(self.state, "headless_no_render", False))
+            idle_sleep_s = float(self._runtime_loop_idle_sleep_s(speed_scale, optimization_running, headless_no_render=headless_no_render))
             if idle_sleep_s > 1e-6:
                 time.sleep(idle_sleep_s)
             stage_times["sleep"] = stage_times.get("sleep", 0.0) + (time.perf_counter() - t_stage)
