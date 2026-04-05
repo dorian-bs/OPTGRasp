@@ -33,18 +33,6 @@ Before editing runtime behavior, load these modules in order:
 8. `src/robot_grasp/simulator/pinch_task.py`
 9. `src/robot_grasp/ui/dashboard/interaction/runtime.py`
 
-## Shared Memory Context
-
-Before editing or consolidating runtime understanding, load:
-
-1. `.github/instructions/reference-memory-governance.instructions.md`
-2. `docs/reference/50_memory/memory-system-index.md`
-3. `docs/reference/50_memory/active-memory/active-memory-index.md`
-4. `docs/reference/50_memory/fixed-memory/development-and-data-storage-guidelines.md`
-5. `docs/reference/50_memory/fixed-memory/specialization/runtime-fixed-memory.md`
-6. `docs/reference/50_memory/evolving-memory/cross-cutting-process-understanding.md`
-7. `docs/reference/50_memory/evolving-memory/specialization/runtime-evolving-memory.md`
-
 ## Runtime Loop Mental Model
 
 1. `PhysicsThread` composes mixins into one deterministic runtime loop:
@@ -88,11 +76,11 @@ Before editing or consolidating runtime understanding, load:
 3. Keep control/output fallback semantics bounded and visible.
 4. Keep structured runtime logging for runtime-critical paths.
 
-## Memory Update Contract
+## Documentation Update Contract
 
-1. Write changing lifecycle or cadence understanding into runtime evolving memory first.
-2. Promote runtime rules into fixed memory only when reset, scheduling, or queue behavior is clearly stable.
-3. Update adjacent UI, control, or optimization memory notes when runtime behavior changes their operating contract.
+1. Update runtime-facing docs or reviews only when cadence, reset, or queue contracts change materially.
+2. Keep adjacent UI, control, or optimization contract changes explicit in shared docs.
+3. Prefer dated reviews or program notes over introducing new long-lived workflow layers.
 
 ## Directional Change Policy
 

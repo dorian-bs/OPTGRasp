@@ -32,18 +32,6 @@ Before editing sensor behavior, load these modules in order:
 7. `src/robot_grasp/ui/runtime/physics/mixins/sensor.py`
 8. `src/robot_grasp/ui/dashboard/interaction/controls.py`
 
-## Shared Memory Context
-
-Before editing or consolidating sensor understanding, load:
-
-1. `.github/instructions/reference-memory-governance.instructions.md`
-2. `docs/reference/50_memory/memory-system-index.md`
-3. `docs/reference/50_memory/active-memory/active-memory-index.md`
-4. `docs/reference/50_memory/fixed-memory/development-and-data-storage-guidelines.md`
-5. `docs/reference/50_memory/fixed-memory/specialization/sensor-fixed-memory.md`
-6. `docs/reference/50_memory/evolving-memory/cross-cutting-process-understanding.md`
-7. `docs/reference/50_memory/evolving-memory/specialization/sensor-evolving-memory.md`
-
 ## Sensor Pipeline Mental Model
 
 1. Sensor configuration resolves through `build_sensor_processor`:
@@ -92,11 +80,11 @@ Before editing or consolidating sensor understanding, load:
 3. Preserve sensor saturation and bounds contracts.
 4. Avoid silent drift in channel-sign and calibration assumptions.
 
-## Memory Update Contract
+## Documentation Update Contract
 
-1. Record evolving sensor realism understanding in the sensor evolving-memory note.
-2. Promote only validation-backed sensing rules into fixed sensor memory.
-3. Update adjacent runtime or UI memory notes when sensor changes alter fallback, calibration, or persistence behavior outside the sensor module itself.
+1. Update sensing docs or reviews only when realism assumptions, fallback rules, or calibration contracts change materially.
+2. Keep adjacent runtime or UI impacts explicit when sensor changes alter persistence or operator-facing behavior.
+3. Prefer dated reviews or program notes over introducing new long-lived workflow layers.
 
 ## Directional Change Policy
 

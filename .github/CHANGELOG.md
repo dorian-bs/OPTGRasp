@@ -16,6 +16,11 @@ tags: [agentic, changelog, governance]
 - Follow-up:
 
 ## 2026-04-05
+- Change: Removed the experimental reference-memory workflow, including the capture hook, pipeline, dedicated instruction surface, and agent startup dependencies on `docs/reference/50_memory/`.
+- Why: The workflow added too much maintenance overhead for its current value and introduced fragile manifest-driven state that was easy to invalidate.
+- Impact: Hook execution is back to the three structural quality gates, agents now rely on code-map context plus relevant `/memories/repo` notes, and the reference-memory vault subtree is no longer part of active governance.
+- Follow-up: Reintroduce any future memory architecture only with an explicit rebuild path, fail-closed state handling, and a smaller maintenance surface.
+
 - Change: Added a non-blocking reference-memory capture hook plus `run/architecture/reference_memory_pipeline.py` to project accepted edit events into generated active-memory ledgers and queues.
 - Why: The original memory rollout had fixed and evolving layers but no operational ingest plane, so recent work history kept living primarily in the external repo-memory backend.
 - Impact: Hook-visible work is now captured automatically into `docs/reference/50_memory/active-memory/` without auto-promoting it into durable guidance.

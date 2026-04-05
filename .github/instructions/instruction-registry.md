@@ -11,7 +11,6 @@ tags: [instructions, registry, conventions]
 
 - `.github/instructions/python-documentation-convention.instructions.md`
 - `.github/instructions/agentic-toolkit-governance.instructions.md`
-- `.github/instructions/reference-memory-governance.instructions.md`
 
 ## Contract
 

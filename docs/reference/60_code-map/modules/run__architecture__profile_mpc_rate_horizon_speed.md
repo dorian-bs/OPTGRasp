@@ -2,7 +2,7 @@
 type: code-map-module
 module: run.architecture.profile_mpc_rate_horizon_speed
 source_path: run/architecture/profile_mpc_rate_horizon_speed.py
-generated_at: 2026-04-05T00:08:43.818440+00:00
+generated_at: 2026-04-05T09:43:49.043823+00:00
 hotspot_score: 0.204167
 instability: 1.000000
 in_cycle: 0

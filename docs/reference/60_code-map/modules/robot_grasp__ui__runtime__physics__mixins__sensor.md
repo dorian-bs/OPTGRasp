@@ -2,7 +2,7 @@
 type: code-map-module
 module: robot_grasp.ui.runtime.physics.mixins.sensor
 source_path: src/robot_grasp/ui/runtime/physics/mixins/sensor.py
-generated_at: 2026-04-05T00:08:43.818440+00:00
+generated_at: 2026-04-05T09:43:49.043823+00:00
 hotspot_score: 0.186167
 instability: 0.666667
 in_cycle: 0

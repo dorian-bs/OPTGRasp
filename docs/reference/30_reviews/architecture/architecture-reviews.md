@@ -13,7 +13,6 @@ Architecture-focused reports and contracts for dependency quality, coupling risk
 
 - [Codebase Graph Analysis](./codebase-graph-analysis.md)
 - [Runtime Observability Contract](./runtime-observability-contract.md)
-- [Reference Memory Architecture Audit (2026-04-05)](./reference-memory-architecture-audit-2026-04-05.md)
 
 ## Naming
 

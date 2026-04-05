@@ -9,18 +9,17 @@ tags: [llm, workflow, agents, skills, governance]
 
 This is the canonical architecture for OPT's specialist LLM development stack.
 
-## Layer 0: Shared Reference Memory
+## Layer 0: Shared Repository Context
 
-Shared memory surfaces:
+Shared startup surfaces:
 
-- `.github/instructions/reference-memory-governance.instructions.md`
-- `docs/reference/50_memory/memory-system-index.md`
-- `docs/reference/50_memory/active-memory/`
-- `docs/reference/50_memory/evolving-memory/`
-- `docs/reference/50_memory/fixed-memory/`
+- `AGENTS.md`
+- `.github/copilot-instructions.md`
+- `docs/reference/60_code-map/module-intent-registry.json`
+- `docs/reference/60_code-map/app-development-code-map.md`
+- relevant `/memories/repo` entries for the touched subsystem
 
-This layer gives every specialist a shared memory-formation contract while preserving domain ownership through specialization notes.
-`active-memory/` is the operational ingest plane, while evolving and fixed memory remain curated layers.
+This layer keeps startup context deterministic without requiring a dedicated in-repo memory workflow.
 
 ## Layer 1: Specialist Agents
 
@@ -62,7 +61,7 @@ Legacy `manual/sensor-controller-overhaul` remains archived for historical conte
 
 ## Layer 4: Hooks And Contract Tests
 
-Post-tool hooks now enforce four gate classes:
+Post-tool hooks now enforce three gate classes:
 
 1. Markdown governance:
    - metadata, naming, index registration, link validity
@@ -73,10 +72,6 @@ Post-tool hooks now enforce four gate classes:
 3. Python documentation and focused validation routing:
    - docstring contract checks
    - focused control/runtime/UI/sensor/optimization/governance test routing
-4. Reference-memory capture:
-   - active-memory ledger refresh
-   - operational queue refresh
-   - legacy repo-memory import catalog refresh
 
 Primary contract test:
 
@@ -114,8 +109,7 @@ Any structural update to agentic assets must synchronize:
 1. `.github/agentic-assets-registry.md`
 2. relevant sub-indexes (`agents`, `prompts`, `instructions`, `skills`)
 3. `docs/reference/40_llm-workflow/agentic-assets-registry.md`
-4. `docs/reference/50_memory/memory-system-index.md` and affected specialization memory notes when ownership or memory structure changes
-5. `.github/CHANGELOG.md`
+4. `.github/CHANGELOG.md`
 
 Run governance validation after structural updates:
 

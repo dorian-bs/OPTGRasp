@@ -41,28 +41,24 @@ class TestHookPipelineContract(unittest.TestCase):
         self.assertIsInstance(entry.get("command"), str)
 
     def test_pipeline_executes_specialized_gates_in_fail_fast_order(self) -> None:
-        """Require markdown -> integrity -> python-doc -> memory ordering in the hook chain."""
+        """Require markdown -> integrity -> python-doc ordering in the hook chain."""
         data = json.loads(HOOK_CONFIG_PATH.read_text(encoding="utf-8"))
         command = data["hooks"]["PostToolUse"][0]["command"]
 
         markdown_name = "post_tool_markdown_governance_gate.py"
         integrity_name = "post_tool_agentic_asset_integrity_gate.py"
         python_doc_name = "post_tool_python_doc_gate.py"
-        memory_name = "post_tool_reference_memory_capture.py"
 
         markdown_idx = command.find(markdown_name)
         integrity_idx = command.find(integrity_name)
         python_doc_idx = command.find(python_doc_name)
-        memory_idx = command.find(memory_name)
 
         self.assertGreaterEqual(markdown_idx, 0)
         self.assertGreaterEqual(integrity_idx, 0)
         self.assertGreaterEqual(python_doc_idx, 0)
-        self.assertGreaterEqual(memory_idx, 0)
         self.assertLess(markdown_idx, integrity_idx)
         self.assertLess(integrity_idx, python_doc_idx)
-        self.assertLess(python_doc_idx, memory_idx)
-        self.assertGreaterEqual(command.count("&&"), 3)
+        self.assertGreaterEqual(command.count("&&"), 2)
 
     def test_pipeline_command_uses_shared_payload_and_repo_python_fallback(self) -> None:
         """Require shared payload piping and deterministic interpreter fallback wiring."""
@@ -72,7 +68,7 @@ class TestHookPipelineContract(unittest.TestCase):
         self.assertIn('PAYLOAD="$(cat)"', command)
         self.assertIn('PY_BIN="$REPO_ROOT/.venv/bin/python"', command)
         self.assertIn('if [ ! -x "$PY_BIN" ]; then PY_BIN="python3"; fi', command)
-        self.assertGreaterEqual(command.count("printf '%s' \"$PAYLOAD\" |"), 4)
+        self.assertGreaterEqual(command.count("printf '%s' \"$PAYLOAD\" |"), 3)
 
     def test_pipeline_referenced_gate_scripts_exist(self) -> None:
         """Ensure every specialized hook script referenced by the pipeline exists."""
@@ -80,7 +76,6 @@ class TestHookPipelineContract(unittest.TestCase):
             REPO_ROOT / ".github" / "hooks" / "scripts" / "post_tool_markdown_governance_gate.py",
             REPO_ROOT / ".github" / "hooks" / "scripts" / "post_tool_agentic_asset_integrity_gate.py",
             REPO_ROOT / ".github" / "hooks" / "scripts" / "post_tool_python_doc_gate.py",
-            REPO_ROOT / ".github" / "hooks" / "scripts" / "post_tool_reference_memory_capture.py",
         )
         for script_path in expected_scripts:
             self.assertTrue(script_path.exists(), f"Missing hook script: {script_path}")

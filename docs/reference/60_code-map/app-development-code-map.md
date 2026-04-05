@@ -11,13 +11,13 @@ Auto-generated module relationship notes for Obsidian graph exploration.
 
 ## Snapshot
 
-- Generated at: 2026-04-05T00:08:43.818440+00:00
-- Modules: 62
+- Generated at: 2026-04-05T09:43:49.043823+00:00
+- Modules: 61
 - Directed edges: 139
 - Modules in cycles: 4
 - Intent registry loaded: yes
 - Modules with module-level intent: 8
-- Modules with namespace-level intent: 52
+- Modules with namespace-level intent: 51
 - Modules using default intent: 2
 
 ## Top Hotspots

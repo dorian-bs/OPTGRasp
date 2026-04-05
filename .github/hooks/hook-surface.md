@@ -14,7 +14,6 @@ tags: [hooks, quality-gates, governance]
 - `.github/hooks/scripts/post_tool_markdown_governance_gate.py`
 - `.github/hooks/scripts/post_tool_agentic_asset_integrity_gate.py`
 - `.github/hooks/scripts/post_tool_python_doc_gate.py`
-- `.github/hooks/scripts/post_tool_reference_memory_capture.py`
 
 ## Coverage
 
@@ -22,7 +21,6 @@ tags: [hooks, quality-gates, governance]
 - Agentic linkage integrity: prompt-agent wiring, campaign-folder alignment, agent default skill/prompt references.
 - Python documentation: docstring contracts and targeted runtime/UI tests for touched paths.
   For package `__init__.py` files, a non-empty module docstring is required, but section headers are optional.
-- Reference memory capture: refreshes active-memory ledgers, queues, consolidation backlogs, and legacy import catalogs after accepted edit events.
 
 ## Manual Validation
 
@@ -30,5 +28,4 @@ tags: [hooks, quality-gates, governance]
 python .github/hooks/scripts/post_tool_markdown_governance_gate.py < payload.json
 python .github/hooks/scripts/post_tool_agentic_asset_integrity_gate.py < payload.json
 python .github/hooks/scripts/post_tool_python_doc_gate.py < payload.json
-python .github/hooks/scripts/post_tool_reference_memory_capture.py < payload.json
 ```

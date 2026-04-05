@@ -23,6 +23,11 @@ Keep entries short, factual, and decision-focused.
 
 ## 2026-04-05
 
+- Change: Removed the `50_memory/` reference-memory subtree plus its dedicated maintenance program and architecture audit from active vault navigation.
+- Why: The memory workflow was intentionally paused and no longer belongs in the canonical vault structure.
+- Impact: Vault home and workflow indexes now route through code-map, reviews, programs, and `.github` governance without a separate in-vault memory layer.
+- Follow-up: Reintroduce a memory architecture only if it has a smaller and better-defined maintenance surface.
+
 - Change: Added `50_memory/active-memory/` plus a hook-driven capture pipeline and a manifest-backed import catalog for the legacy `/memories/repo` corpus.
 - Why: The original two-layer memory system lacked an operational ingestion plane, so raw work history kept drifting into the external repo-memory backend instead of the canonical vault.
 - Impact: The vault now uses a three-layer memory model: active capture, evolving understanding, and fixed guidance.

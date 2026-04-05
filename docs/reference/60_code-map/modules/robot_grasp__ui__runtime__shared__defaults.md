@@ -2,7 +2,7 @@
 type: code-map-module
 module: robot_grasp.ui.runtime.shared.defaults
 source_path: src/robot_grasp/ui/runtime/shared/defaults.py
-generated_at: 2026-04-05T00:08:43.818440+00:00
+generated_at: 2026-04-05T09:43:49.043823+00:00
 hotspot_score: 0.338859
 instability: 0.076923
 in_cycle: 0

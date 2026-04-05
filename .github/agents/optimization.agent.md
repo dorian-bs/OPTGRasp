@@ -31,18 +31,6 @@ Before editing optimization behavior, load these modules in order:
 6. `src/robot_grasp/config/scenarios/runtime.py`
 7. `run/optimization/run_headless_optimization.py`
 
-## Shared Memory Context
-
-Before editing or consolidating optimization understanding, load:
-
-1. `.github/instructions/reference-memory-governance.instructions.md`
-2. `docs/reference/50_memory/memory-system-index.md`
-3. `docs/reference/50_memory/active-memory/active-memory-index.md`
-4. `docs/reference/50_memory/fixed-memory/development-and-data-storage-guidelines.md`
-5. `docs/reference/50_memory/fixed-memory/specialization/optimization-fixed-memory.md`
-6. `docs/reference/50_memory/evolving-memory/cross-cutting-process-understanding.md`
-7. `docs/reference/50_memory/evolving-memory/specialization/optimization-evolving-memory.md`
-
 ## Optimization Mental Model
 
 1. Preference and search-space assembly is UI-driven but reusable:
@@ -85,11 +73,11 @@ Before editing or consolidating optimization understanding, load:
 3. Maintain worker-thread safety for UI-coupled optimization paths.
 4. Preserve output schema for downstream analysis scripts.
 
-## Memory Update Contract
+## Documentation Update Contract
 
-1. Capture evolving search and artifact understanding in optimization evolving memory.
-2. Promote only stable schema and reproducibility rules into fixed optimization memory.
-3. Update adjacent runtime, UI, or control memory notes when optimization changes redefine their shared contract surfaces.
+1. Update optimization docs or reviews only when schemas, reproducibility rules, or artifact contracts change materially.
+2. Keep adjacent runtime, UI, or control impacts explicit when optimization changes redefine shared behavior.
+3. Prefer dated reviews or program notes over introducing new long-lived workflow layers.
 
 ## Directional Change Policy
 

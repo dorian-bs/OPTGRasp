@@ -19,10 +19,9 @@ OPT is realism-first: preserve physically meaningful sensing/control behavior so
    - `docs/reference/60_code-map/module-intent-registry.json`
    - Generated per-module intent in `docs/reference/60_code-map/modules/*.md`
 
-2. Memory layer
-   - `docs/reference/50_memory/memory-system-index.md`
-   - `docs/reference/50_memory/evolving-memory/`
-   - `docs/reference/50_memory/fixed-memory/`
+2. Decision layer
+   - relevant `/memories/repo` entries for the touched subsystem
+   - relevant `docs/reference/30_reviews/` and `docs/reference/20_programs/` notes when they add signal
 
 3. Structure layer
    - `run/architecture/analyze_codebase_graph.py`
@@ -38,7 +37,7 @@ OPT is realism-first: preserve physically meaningful sensing/control behavior so
 ## Fast Reliable Loop
 
 1. Resolve touched modules from code map notes.
-2. Read fixed-memory and evolving-memory context for the touched domain.
+2. Read the most relevant repo-memory notes, reviews, or program notes for the touched domain when they add signal.
 3. Read module guardrails and realism impact before editing.
 4. Implement smallest coherent change batch.
 5. Emit structured log events on runtime-critical paths.

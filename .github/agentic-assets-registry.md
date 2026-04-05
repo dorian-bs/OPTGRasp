@@ -62,7 +62,6 @@ tags: [agentic, registry, governance]
 
 - `.github/instructions/agentic-toolkit-governance.instructions.md`
 - `.github/instructions/python-documentation-convention.instructions.md`
-- `.github/instructions/reference-memory-governance.instructions.md`
 - `.github/instructions/instruction-registry.md`
 - `.github/instructions/instruction-surface.md`
 
@@ -82,7 +81,6 @@ tags: [agentic, registry, governance]
 - `.github/hooks/scripts/post_tool_python_doc_gate.py`
 - `.github/hooks/scripts/post_tool_markdown_governance_gate.py`
 - `.github/hooks/scripts/post_tool_agentic_asset_integrity_gate.py`
-- `.github/hooks/scripts/post_tool_reference_memory_capture.py`
 - `.github/hooks/hook-surface.md`
 
 ## Workflows

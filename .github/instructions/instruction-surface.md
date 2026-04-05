@@ -13,7 +13,6 @@ Instruction files define file-type conventions that guide editing behavior.
 
 - Python documentation convention in `.github/instructions/python-documentation-convention.instructions.md`
 - Agentic toolkit governance convention in `.github/instructions/agentic-toolkit-governance.instructions.md`
-- Reference-memory governance convention in `.github/instructions/reference-memory-governance.instructions.md`
 
 ## Governance
 

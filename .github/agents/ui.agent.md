@@ -33,18 +33,6 @@ Before editing UI/shared-state behavior, load these modules in order:
 8. `src/robot_grasp/ui/runtime/shared/state.py`
 9. `src/robot_grasp/ui/runtime/physics/thread.py`
 
-## Shared Memory Context
-
-Before editing or consolidating UI/shared-state understanding, load:
-
-1. `.github/instructions/reference-memory-governance.instructions.md`
-2. `docs/reference/50_memory/memory-system-index.md`
-3. `docs/reference/50_memory/active-memory/active-memory-index.md`
-4. `docs/reference/50_memory/fixed-memory/development-and-data-storage-guidelines.md`
-5. `docs/reference/50_memory/fixed-memory/specialization/ui-fixed-memory.md`
-6. `docs/reference/50_memory/evolving-memory/cross-cutting-process-understanding.md`
-7. `docs/reference/50_memory/evolving-memory/specialization/ui-evolving-memory.md`
-
 ## Dashboard Mental Model
 
 ### Layout Surfaces
@@ -115,11 +103,11 @@ Before editing or consolidating UI/shared-state understanding, load:
 3. Preserve persistence schema compatibility or version schema changes explicitly.
 4. Keep UI control naming contracts stable and test-covered.
 
-## Memory Update Contract
+## Documentation Update Contract
 
-1. Capture shifting UI callback, persistence, or shared-state understanding in UI evolving memory first.
-2. Promote only stable UI/shared-state invariants into fixed UI memory.
-3. Update adjacent runtime or optimization memory notes when UI changes alter their operator-facing contract or stored schema.
+1. Update UI/shared-state docs or reviews only when callback behavior, persistence schema, or operator-facing contracts change materially.
+2. Keep adjacent runtime or optimization impacts explicit when shared contracts move.
+3. Prefer dated reviews or program notes over introducing new long-lived workflow layers.
 
 ## Directional Change Policy
 

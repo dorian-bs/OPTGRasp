@@ -31,18 +31,6 @@ Before editing control behavior, load these modules in order:
 6. `src/robot_grasp/ui/runtime/physics/mixins/actuation.py`
 7. `src/robot_grasp/ui/dashboard/interaction/controls.py`
 
-## Shared Memory Context
-
-Before editing or consolidating control understanding, load:
-
-1. `.github/instructions/reference-memory-governance.instructions.md`
-2. `docs/reference/50_memory/memory-system-index.md`
-3. `docs/reference/50_memory/active-memory/active-memory-index.md`
-4. `docs/reference/50_memory/fixed-memory/development-and-data-storage-guidelines.md`
-5. `docs/reference/50_memory/fixed-memory/specialization/control-fixed-memory.md`
-6. `docs/reference/50_memory/evolving-memory/cross-cutting-process-understanding.md`
-7. `docs/reference/50_memory/evolving-memory/specialization/control-evolving-memory.md`
-
 ## Control Mental Model
 
 1. `ForceIntentPolicy` is the shared phase and command-shaping layer:
@@ -96,11 +84,11 @@ Before editing or consolidating control understanding, load:
 3. Avoid hidden compatibility branches in runtime-critical paths.
 4. Add structured logging for any runtime-critical new path.
 
-## Memory Update Contract
+## Documentation Update Contract
 
-1. Write unstable controller learning into the control evolving-memory note.
-2. Promote stable controller invariants into fixed control memory only after focused validation or repeated use.
-3. Update adjacent runtime, UI, or optimization memory notes when control changes alter their contract surfaces.
+1. Update control-facing docs or reviews only when controller behavior or contract surfaces change materially.
+2. Keep cross-domain impacts explicit when runtime, UI, or optimization behavior is affected.
+3. Prefer dated reviews or program notes over introducing new long-lived workflow layers.
 
 ## Directional Change Policy
 
