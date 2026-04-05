@@ -230,13 +230,13 @@ Default output:
 - `runtime_metrics.run_wall_s`:
   total optimization-worker wall time for the run.
 - `runtime_metrics.parallel_batch_count`:
-  number of parallel batches executed (`population_size / workers` per generation).
+  number of parallel batches executed (`ceil(population_size / workers)` per generation).
 - `runtime_metrics.parallel_submit_overhead_pct_of_run`:
   coordinator submit overhead share.
 - `runtime_metrics.parallel_future_wait_share_pct_of_run`:
   share spent waiting for worker results (high value means workers are the bottleneck, not orchestration).
 - `runtime_metrics.parallel_preview_overhead_pct_of_run`:
-  share spent on preview-only candidate evaluation.
+  share spent on preview-only candidate evaluation (runs once per generation, first batch only).
 - `runtime_metrics.candidate_eval_wall_s_mean`:
   mean wall time per candidate evaluation inside worker runtimes.
 - `runtime_metrics.candidate_wall_per_sim_s_mean`:
@@ -245,6 +245,18 @@ Default output:
   mean controller-compute stage estimate sampled during candidate evaluation.
 - `runtime_metrics.worker_error_ratio`:
   fraction of candidates that failed in workers; must remain zero for valid optimization outcomes.
+
+### Parallel Worker Count Policy
+
+Any worker count in `[1, population_size]` is valid. The previous factor-only restriction
+(only exact divisors of population size) was removed on 2026-04-05. Partial final batches
+are handled correctly via ceiling division.
+
+### Reproducibility
+
+Set `optimization_seed` to a nonzero integer for deterministic optimization (same populations,
+mutations, and elite selections). Default `optimization_seed=0` uses system entropy (non-deterministic).
+When seed is set, the value is recorded in the result payload under `run_config.seed`.
 
 ### Empirical Bottleneck Snapshot (2026-04-04)
 
