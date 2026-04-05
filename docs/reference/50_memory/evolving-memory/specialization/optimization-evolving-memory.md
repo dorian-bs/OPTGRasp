@@ -16,8 +16,14 @@ tags: [memory, evolving, optimization, reproducibility]
 - Optimization preferences are assembled in UI or headless flows, then mapped into deterministic candidate-generation and evaluation behavior.
 - Runtime-backed evaluation remains the core execution path for both interactive and headless optimization.
 - Result artifacts, evolution traces, and progress payloads are part of the contract, not incidental debug output.
+- Hook-captured optimization edits land in the [Optimization Work Queue](../../active-memory/operational-queues/optimization-work-queue.md) before consolidation into this note.
 
-## Active Volatile Areas
+## Verified Anchors
+
+- Candidate sampling and normalization are deterministic under fixed seed and config.
+- Result-schema payloads are contract-bearing and versioned explicitly.
+
+## Active Uncertainties
 
 - Fidelity and throughput controls that affect runtime pace without drifting result semantics.
 - Preview behavior and worker diagnostics when parallel evaluation policies evolve.

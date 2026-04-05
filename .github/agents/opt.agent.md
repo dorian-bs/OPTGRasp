@@ -37,6 +37,7 @@ Before making edits, load these in order:
 6. Shared reference-memory context:
    - .github/instructions/reference-memory-governance.instructions.md
    - docs/reference/50_memory/memory-system-index.md
+   - docs/reference/50_memory/active-memory/active-memory-index.md
    - docs/reference/50_memory/fixed-memory/development-and-data-storage-guidelines.md
    - docs/reference/50_memory/fixed-memory/specialization/aopt-fixed-memory.md
    - docs/reference/50_memory/evolving-memory/cross-cutting-process-understanding.md

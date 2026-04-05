@@ -18,7 +18,12 @@ tags: [memory, evolving, aopt, orchestration]
 - Structural changes in `.github` or `docs/reference` require simultaneous registry and mirror updates.
 - Hook-visible work now lands in generated active-memory ledgers and queues before any curated memory note is rewritten.
 
-## Active Volatile Areas
+## Verified Anchors
+
+- The three-layer memory model (active → evolving → fixed) is structurally wired end-to-end and backed by hook, pipeline, and governance infrastructure.
+- Agent startup context loading order is stable: operating contract → code-map → workflow docs → documentation convention → repo decisions → reference-memory context including active-memory.
+
+## Active Uncertainties
 
 - How aggressively short machine-oriented repository memories should be promoted into the reference vault.
 - Where cross-domain work should stop using a single evolving note and split into multiple smaller ones.

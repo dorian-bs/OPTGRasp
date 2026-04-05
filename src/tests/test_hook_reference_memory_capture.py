@@ -222,5 +222,57 @@ class TestReferenceMemoryPipelineRender(unittest.TestCase):
             )
 
 
+class TestReferenceMemoryStateManagement(unittest.TestCase):
+    """Validate dedup and rotation behavior for captured work items."""
+
+    def test_full_history_dedup_rejects_non_consecutive_duplicate(self) -> None:
+        """A duplicate signature is rejected even when other items separate it from the original."""
+        with _temporary_git_repo() as repo:
+            _, pipeline_path = _install_pipeline(repo)
+            module = _load_pipeline_module(pipeline_path)
+
+            item_a = {"signature": "aaa111", "work_id": "rm-a", "captured_at": "2026-04-05T10:00:00Z"}
+            item_b = {"signature": "bbb222", "work_id": "rm-b", "captured_at": "2026-04-05T10:01:00Z"}
+            item_a_dup = {"signature": "aaa111", "work_id": "rm-a-dup", "captured_at": "2026-04-05T10:02:00Z"}
+
+            self.assertTrue(module._append_work_item(repo, item_a))
+            self.assertTrue(module._append_work_item(repo, item_b))
+            self.assertFalse(module._append_work_item(repo, item_a_dup))
+
+            state = json.loads((repo / module.CAPTURE_STATE_PATH).read_text(encoding="utf-8"))
+            self.assertEqual(len(state["items"]), 2)
+
+    def test_rotation_archives_oldest_items_when_limit_exceeded(self) -> None:
+        """Items beyond MAX_ACTIVE_ITEMS are moved to a dated archive file."""
+        with _temporary_git_repo() as repo:
+            _, pipeline_path = _install_pipeline(repo)
+            module = _load_pipeline_module(pipeline_path)
+
+            original_max = module.MAX_ACTIVE_ITEMS
+            try:
+                module.MAX_ACTIVE_ITEMS = 5
+
+                for i in range(7):
+                    item = {
+                        "signature": f"sig-{i:03d}",
+                        "work_id": f"rm-{i:03d}",
+                        "captured_at": f"2026-04-05T10:{i:02d}:00Z",
+                    }
+                    module._append_work_item(repo, item)
+
+                state = json.loads((repo / module.CAPTURE_STATE_PATH).read_text(encoding="utf-8"))
+                self.assertEqual(len(state["items"]), 5)
+
+                archive_dir = repo / module.ARCHIVE_DIR
+                self.assertTrue(archive_dir.exists())
+                archive_files = list(archive_dir.glob("*.json"))
+                self.assertEqual(len(archive_files), 1)
+
+                archive = json.loads(archive_files[0].read_text(encoding="utf-8"))
+                self.assertEqual(len(archive["items"]), 2)
+            finally:
+                module.MAX_ACTIVE_ITEMS = original_max
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -13,6 +13,8 @@ tags: [memory, fixed, guidelines, governance]
 Fixed memory holds OPT's consolidated knowledge.
 These notes should be stable enough to guide future work and small enough to stay readable during startup context loading.
 
+This is the third layer of the [three-layer memory model](../memory-system-index.md): active-memory captures hook-visible work, evolving-memory holds provisional understanding, and fixed-memory stores validated durable guidance.
+
 ## Cross-Cutting Guidance
 
 - [Development And Data Storage Guidelines](./development-and-data-storage-guidelines.md)

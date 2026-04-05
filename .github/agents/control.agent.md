@@ -37,10 +37,11 @@ Before editing or consolidating control understanding, load:
 
 1. `.github/instructions/reference-memory-governance.instructions.md`
 2. `docs/reference/50_memory/memory-system-index.md`
-3. `docs/reference/50_memory/fixed-memory/development-and-data-storage-guidelines.md`
-4. `docs/reference/50_memory/fixed-memory/specialization/control-fixed-memory.md`
-5. `docs/reference/50_memory/evolving-memory/cross-cutting-process-understanding.md`
-6. `docs/reference/50_memory/evolving-memory/specialization/control-evolving-memory.md`
+3. `docs/reference/50_memory/active-memory/active-memory-index.md`
+4. `docs/reference/50_memory/fixed-memory/development-and-data-storage-guidelines.md`
+5. `docs/reference/50_memory/fixed-memory/specialization/control-fixed-memory.md`
+6. `docs/reference/50_memory/evolving-memory/cross-cutting-process-understanding.md`
+7. `docs/reference/50_memory/evolving-memory/specialization/control-evolving-memory.md`
 
 ## Control Mental Model
 

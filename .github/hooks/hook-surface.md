@@ -1,7 +1,7 @@
 ---
 type: reference
 status: active
-updated: 2026-04-04
+updated: 2026-04-05
 tags: [hooks, quality-gates, governance]
 ---
 

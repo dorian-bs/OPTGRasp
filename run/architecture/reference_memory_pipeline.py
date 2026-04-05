@@ -48,12 +48,15 @@ EDIT_TOOL_NAMES = {
 
 ACTIVE_MEMORY_ROOT = Path("docs/reference/50_memory/active-memory")
 STATE_DIR = ACTIVE_MEMORY_ROOT / "state"
+ARCHIVE_DIR = STATE_DIR / "archive"
 CAPTURE_STATE_PATH = STATE_DIR / "captured-work-items.json"
 LEGACY_MANIFEST_PATH = STATE_DIR / "legacy-repo-memory-manifest.json"
 CAPTURE_LEDGER_DIR = ACTIVE_MEMORY_ROOT / "capture-ledgers"
 QUEUE_DIR = ACTIVE_MEMORY_ROOT / "operational-queues"
 CONSOLIDATION_DIR = ACTIVE_MEMORY_ROOT / "consolidation"
 LEGACY_DIR = ACTIVE_MEMORY_ROOT / "legacy-repo-memory"
+
+MAX_ACTIVE_ITEMS = 200
 
 IGNORED_CAPTURE_PATH_PREFIXES = (
     "docs/reference/50_memory/active-memory/",
@@ -491,13 +494,42 @@ def _build_work_item(repo_root: Path, payload: dict[str, object]) -> dict[str, o
 def _append_work_item(repo_root: Path, item: dict[str, object]) -> bool:
     state = _read_json(repo_root / CAPTURE_STATE_PATH, {"items": [], "schema_version": 1, "updated": _today_iso()})
     items = list(state.get("items", []))
-    if items and isinstance(items[-1], dict) and items[-1].get("signature") == item.get("signature"):
+    new_signature = item.get("signature")
+    if any(isinstance(existing, dict) and existing.get("signature") == new_signature for existing in items):
         return False
     items.append(item)
+    if len(items) > MAX_ACTIVE_ITEMS:
+        items = _rotate_items(repo_root, items)
     state["items"] = items
     state["updated"] = _today_iso()
     _write_json(repo_root / CAPTURE_STATE_PATH, state)
     return True
+
+
+def _rotate_items(repo_root: Path, items: list[dict[str, object]]) -> list[dict[str, object]]:
+    """Archive older items to keep active state bounded.
+
+    Keeps the newest MAX_ACTIVE_ITEMS items in the active list and
+    writes the rest into a dated JSON archive file.
+    """
+    sorted_items = _sort_items_desc(items)
+    keep = sorted_items[:MAX_ACTIVE_ITEMS]
+    archive = sorted_items[MAX_ACTIVE_ITEMS:]
+    if not archive:
+        return keep
+
+    archive_dir = repo_root / ARCHIVE_DIR
+    archive_dir.mkdir(parents=True, exist_ok=True)
+    archive_path = archive_dir / f"{_today_iso()}-archived-items.json"
+
+    existing_archive = _read_json(archive_path, {"items": [], "schema_version": 1, "archived_at": _today_iso()})
+    existing_items = list(existing_archive.get("items", []))
+    existing_items.extend(archive)
+    existing_archive["items"] = existing_items
+    existing_archive["archived_at"] = _today_iso()
+    _write_json(archive_path, existing_archive)
+
+    return keep
 
 
 def _escape_cell(value: object) -> str:
