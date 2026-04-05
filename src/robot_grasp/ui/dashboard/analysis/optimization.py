@@ -12,6 +12,7 @@ Invariants and safety constraints:
     - Keep runtime state transitions explicit and deterministic across reset/start/stop operations.
 """
 
+import math
 import random
 import threading
 import time
@@ -497,8 +498,9 @@ class UIOptimizationMixin:
 
     @staticmethod
     def _optimization_parallel_worker_factors(pop_size):
+        """Return all valid worker counts for a given population size."""
         pop = max(1, int(pop_size))
-        return [factor for factor in range(1, pop + 1) if (pop % factor) == 0]
+        return list(range(1, pop + 1))
 
     def _normalize_optimization_parallel_workers(self, raw_value, pop_size):
         pop = max(1, int(pop_size))
@@ -509,17 +511,12 @@ class UIOptimizationMixin:
                 getattr(ui_defaults, "DEFAULT_OPTIMIZATION_PARALLEL_WORKERS", 1),
             )
         )
-        parsed = clamp_int(
+        return int(clamp_int(
             raw_value,
             int(getattr(ui_defaults, "OPTIMIZATION_PARALLEL_WORKERS_MIN", 1)),
             pop,
             fallback,
-        )
-        factors = self._optimization_parallel_worker_factors(pop)
-        if parsed in factors:
-            return int(parsed)
-        lower = [factor for factor in factors if factor <= parsed]
-        return int(lower[-1] if lower else factors[0])
+        ))
 
     def _sync_optimization_parallel_workers_ui(self):
         pop_size = int(
@@ -529,7 +526,7 @@ class UIOptimizationMixin:
                 ui_defaults.DEFAULT_OPTIMIZATION_POPULATION_SIZE,
             )
         )
-        factors = self._optimization_parallel_worker_factors(pop_size)
+        valid_values = self._optimization_parallel_worker_factors(pop_size)
         current = self._normalize_optimization_parallel_workers(
             getattr(
                 self,
@@ -542,7 +539,7 @@ class UIOptimizationMixin:
         if dpg.does_item_exist("ui_opt_parallel_workers"):
             dpg.configure_item(
                 "ui_opt_parallel_workers",
-                items=[str(v) for v in factors],
+                items=[str(v) for v in valid_values],
             )
             dpg.set_value("ui_opt_parallel_workers", str(current))
 
@@ -2544,7 +2541,7 @@ class UIOptimizationMixin:
                 generation_candidate_controller_compute_ms_values = []
                 if worker_pool is not None:
                     batch_size = int(max(1, int(parallel_workers)))
-                    total_batches = int(max(1, len(population) // batch_size))
+                    total_batches = int(max(1, math.ceil(len(population) / batch_size)))
                     for batch_idx in range(total_batches):
                         with self.state.lock:
                             if bool(getattr(self.state, "optimization_stop_requested", False)):

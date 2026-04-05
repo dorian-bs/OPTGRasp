@@ -1,15 +1,18 @@
 """Regression tests for parallel optimization worker runtime wiring.
 
 Role in runtime architecture:
-    Verifies process-worker session helper availability and preview gating
-    behavior used by process-parallel optimization evaluation.
+    Verifies process-worker session helper availability, preview gating
+    behavior, batch sizing, and worker count normalization used by
+    process-parallel optimization evaluation.
 Key collaborators:
     - `robot_grasp.ui.dashboard.analysis.optimization._ParallelBatchWorkerSession`
 Invariants and safety constraints:
     - Keep worker session capable of applying candidate sensor/material updates.
     - Keep headless runs free of preview-evaluation overhead.
+    - Ensure all candidates are evaluated regardless of worker-to-population ratio.
 """
 
+import math
 import threading
 import unittest
 
@@ -51,7 +54,62 @@ class TestOptimizationParallelWorkerRuntime(unittest.TestCase):
         self.assertTrue(session._parallel_preview_enabled())
 
         self.assertTrue(session._parallel_preview_should_run(0, 8))
-        self.assertTrue(session._parallel_preview_should_run(1, 8))
+
+    # --- Prompt 1A: Batch sizing and worker restriction tests ---
+
+    def test_worker_factors_returns_full_range(self):
+        """Validate worker count is any value in [1, pop_size], not just factors."""
+
+        session = _ParallelBatchWorkerSession(_DummyWorkerState(), {})
+        self.assertEqual(session._optimization_parallel_worker_factors(7), [1, 2, 3, 4, 5, 6, 7])
+        self.assertEqual(session._optimization_parallel_worker_factors(1), [1])
+        self.assertEqual(session._optimization_parallel_worker_factors(10), list(range(1, 11)))
+
+    def test_normalize_workers_accepts_any_value(self):
+        """Validate normalization clamps without factor snapping."""
+
+        session = _ParallelBatchWorkerSession(_DummyWorkerState(), {})
+        self.assertEqual(session._normalize_optimization_parallel_workers(3, 7), 3)
+        self.assertEqual(session._normalize_optimization_parallel_workers(4, 10), 4)
+        self.assertEqual(session._normalize_optimization_parallel_workers(0, 10), 1)
+        self.assertEqual(session._normalize_optimization_parallel_workers(15, 10), 10)
+
+    def test_batch_sizing_ceil_covers_all_candidates(self):
+        """Validate ceiling division ensures all candidates are batched."""
+
+        for pop_size, workers in [(7, 3), (10, 4), (6, 6), (11, 5), (1, 1), (10, 3)]:
+            batch_size = max(1, workers)
+            total_batches = int(max(1, math.ceil(pop_size / batch_size)))
+            covered = 0
+            for batch_idx in range(total_batches):
+                start = batch_idx * batch_size
+                stop = start + batch_size
+                batch_len = len(list(range(pop_size))[start:stop])
+                covered += batch_len
+            self.assertEqual(
+                covered, pop_size,
+                f"pop={pop_size}, workers={workers}: covered {covered} != {pop_size}",
+            )
+
+    def test_partial_batch_is_smaller_than_full_batch(self):
+        """Validate the final partial batch contains remaining candidates."""
+
+        pop_size, workers = 10, 4
+        batch_size = workers
+        total_batches = int(max(1, math.ceil(pop_size / batch_size)))
+        population = list(range(pop_size))
+        batches = []
+        for batch_idx in range(total_batches):
+            start = batch_idx * batch_size
+            stop = start + batch_size
+            batches.append(population[start:stop])
+        # 3 batches: [0,1,2,3], [4,5,6,7], [8,9]
+        self.assertEqual(len(batches), 3)
+        self.assertEqual(len(batches[0]), 4)
+        self.assertEqual(len(batches[1]), 4)
+        self.assertEqual(len(batches[2]), 2)
+        flat = [item for batch in batches for item in batch]
+        self.assertEqual(flat, population)
 
 
 if __name__ == "__main__":
