@@ -12,6 +12,8 @@ Invariants and safety constraints:
 """
 
 
+import hashlib
+import logging
 from pathlib import Path
 import xml.etree.ElementTree as ET
 
@@ -22,6 +24,19 @@ import re
 from robot_grasp.config.paths import DATA_DIR
 from robot_grasp.robotics.sensing import defaults as sensor_defaults
 from robot_grasp.robotics.sensing.factory import build_sensor_processor
+
+logger = logging.getLogger(__name__)
+
+# Module-level MjModel cache. MjModel is immutable after compilation,
+# so reusing it across PinchTaskEnv instances within the same process is safe.
+# MjData must always be freshly allocated.
+_model_cache: dict[str, "mujoco.MjModel"] = {}
+_MODEL_CACHE_MAX_SIZE = 4
+
+
+def clear_model_cache() -> None:
+    """Clear the compiled MjModel cache. Call on optimization stop."""
+    _model_cache.clear()
 
 
 def _is_relative_path(path_value):
@@ -127,6 +142,37 @@ def _detect_soft_touch_sensor_names(xml_string):
 class PinchTaskEnv:
     """Environment wrapper used by runtime and validation workflows."""
 
+    @staticmethod
+    def _load_or_cache_model(xml_string):
+        """Reuse compiled MjModel when XML content is unchanged.
+
+        MjModel is immutable after compilation — sharing it across resets is safe.
+        MjData is always freshly allocated.
+
+        Returns:
+            (model, data, model_was_new)
+        """
+        xml_hash = hashlib.md5(xml_string.encode()).hexdigest()
+        cached = _model_cache.get(xml_hash)
+        if cached is not None:
+            data = mujoco.MjData(cached)
+            logger.debug(
+                "MjModel cache hit",
+                extra={"event": "mjmodel_cache_hit", "xml_hash": xml_hash[:12]},
+            )
+            return cached, data, False
+
+        model = mujoco.MjModel.from_xml_string(xml_string)
+        if len(_model_cache) >= _MODEL_CACHE_MAX_SIZE:
+            _model_cache.pop(next(iter(_model_cache)))
+        _model_cache[xml_hash] = model
+        data = mujoco.MjData(model)
+        logger.debug(
+            "MjModel cache miss — compiled new model",
+            extra={"event": "mjmodel_cache_miss", "xml_hash": xml_hash[:12], "cache_size": len(_model_cache)},
+        )
+        return model, data, True
+
     def __init__(
         self,
         xml_string,
@@ -136,22 +182,27 @@ class PinchTaskEnv:
         load_from_path=False,
         ideal_force_clip_n=200.0,
         sensor_strict_mode=False,
+        sensor_processor_cache=None,
     ):
         """
         sensor_config is a dictionary
         Example: {"tactile_left_tip": "N1", "tactile_right_tip": "G1", "torque_left_j1": "ideal"}
+
+        sensor_processor_cache: optional SensorProcessorCache to reuse loaded
+            processors across resets instead of re-building them.
         """
+        self._model_is_new = True
         if load_from_path and xml_path:
             self.model = mujoco.MjModel.from_xml_path(str(xml_path))
+            self.data = mujoco.MjData(self.model)
             try:
                 xml_for_metadata = Path(xml_path).expanduser().read_text(encoding="utf-8")
             except (OSError, RuntimeError, TypeError, ValueError):
                 xml_for_metadata = ""
         else:
             effective_xml = _prepare_xml_string_for_loading(xml_string, xml_path=xml_path)
-            self.model = mujoco.MjModel.from_xml_string(effective_xml)
+            self.model, self.data, self._model_is_new = self._load_or_cache_model(effective_xml)
             xml_for_metadata = effective_xml
-        self.data = mujoco.MjData(self.model)
         
         self.active_sensors = list(sensor_config.keys())
 
@@ -173,13 +224,22 @@ class PinchTaskEnv:
             self._ideal_force_clip_n = None
 
         for s_name, config_val in sensor_config.items():
-            processor, normalized_cfg, default_ctx = build_sensor_processor(
-                sensor_name=s_name,
-                config_value=config_val,
-                data_dir=DATA_DIR,
-                saturate_limits=self.sensor_saturation_limits_enabled,
-                strict_mode=self.sensor_strict_mode,
-            )
+            if sensor_processor_cache is not None:
+                processor, normalized_cfg, default_ctx = sensor_processor_cache.get_or_build(
+                    sensor_name=s_name,
+                    config_value=config_val,
+                    data_dir=DATA_DIR,
+                    saturate_limits=self.sensor_saturation_limits_enabled,
+                    strict_mode=self.sensor_strict_mode,
+                )
+            else:
+                processor, normalized_cfg, default_ctx = build_sensor_processor(
+                    sensor_name=s_name,
+                    config_value=config_val,
+                    data_dir=DATA_DIR,
+                    saturate_limits=self.sensor_saturation_limits_enabled,
+                    strict_mode=self.sensor_strict_mode,
+                )
             self.sensor_processors[s_name] = processor
             self.sensor_configs[s_name] = normalized_cfg
             self._default_sensor_context[s_name] = dict(default_ctx)

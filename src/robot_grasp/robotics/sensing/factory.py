@@ -15,6 +15,7 @@ Invariants and safety constraints:
 
 from __future__ import annotations
 
+import logging
 import warnings
 from pathlib import Path
 from typing import Any, Mapping
@@ -26,6 +27,8 @@ from robot_grasp.robotics.sensing.models import (
     PassiveMechanicalSensor,
     SurrogateSensor,
 )
+
+logger = logging.getLogger(__name__)
 
 
 _PASSIVE_SENSOR_FAMILIES = sensor_defaults.PASSIVE_SENSOR_FAMILIES
@@ -341,3 +344,64 @@ def build_sensor_processor(
         normalized_cfg,
         infer_default_sensor_context(sensor_defaults.DEFAULT_SENSOR_MODEL),
     )
+
+
+class SensorProcessorCache:
+    """Caches sensor processors to avoid re-loading neural net weights on reset.
+
+    Each entry is keyed by (sensor_name, canonical_model, config_items, saturate, strict).
+    On cache hit the processor is reset() to clear observation state while keeping
+    loaded model artifacts (e.g. surrogate network weights).
+
+    Lifecycle: create per-worker, call clear() on optimization stop.
+    """
+
+    def __init__(self):
+        self._cache: dict[tuple, tuple] = {}
+
+    @staticmethod
+    def _make_key(sensor_name, config_value, saturate_limits, strict_mode):
+        if isinstance(config_value, Mapping):
+            cfg_items = tuple(sorted((str(k), str(v)) for k, v in config_value.items()))
+        else:
+            cfg_items = (str(config_value),)
+        return (str(sensor_name), cfg_items, bool(saturate_limits), bool(strict_mode))
+
+    def get_or_build(self, sensor_name, config_value, data_dir, saturate_limits=True, strict_mode=False):
+        """Return cached (processor, normalized_cfg, default_ctx) or build new."""
+        key = self._make_key(sensor_name, config_value, saturate_limits, strict_mode)
+        cached = self._cache.get(key)
+        if cached is not None:
+            processor, normalized_cfg, default_ctx = cached
+            if hasattr(processor, "reset"):
+                processor.reset()
+            logger.debug(
+                "Sensor processor cache hit",
+                extra={
+                    "event": "sensor_processor_cache_hit",
+                    "sensor_name": str(sensor_name),
+                },
+            )
+            return processor, normalized_cfg, default_ctx
+
+        result = build_sensor_processor(
+            sensor_name=sensor_name,
+            config_value=config_value,
+            data_dir=data_dir,
+            saturate_limits=saturate_limits,
+            strict_mode=strict_mode,
+        )
+        self._cache[key] = result
+        logger.debug(
+            "Sensor processor cache miss",
+            extra={
+                "event": "sensor_processor_cache_miss",
+                "sensor_name": str(sensor_name),
+                "cache_size": len(self._cache),
+            },
+        )
+        return result
+
+    def clear(self):
+        """Clear cache. Call on optimization stop."""
+        self._cache.clear()

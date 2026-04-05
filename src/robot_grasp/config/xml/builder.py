@@ -10,10 +10,54 @@ Invariants and safety constraints:
 """
 
 
+import hashlib
+import logging
 from typing import Iterable, Mapping, Any
 import xml.etree.ElementTree as ET
 
 from .tip_injection import inject_modeled_tip_blocks
+
+logger = logging.getLogger(__name__)
+
+# Content-addressable XML build cache. Keys are derived from all inputs
+# that determine the XML output. FIFO eviction when size exceeds max.
+_xml_build_cache: dict[str, str] = {}
+_XML_CACHE_MAX_SIZE = 4
+
+
+def _freeze_mapping(mapping: Mapping[str, Any] | None) -> tuple:
+    """Convert a potentially nested mapping to a hashable tuple representation."""
+    if mapping is None:
+        return ()
+    items = []
+    for k in sorted(mapping.keys()):
+        v = mapping[k]
+        if isinstance(v, Mapping):
+            items.append((str(k), _freeze_mapping(v)))
+        else:
+            items.append((str(k), str(v)))
+    return tuple(items)
+
+
+def _make_xml_cache_key(
+    base_xml_path: str,
+    active_sensors: frozenset[str],
+    sensor_config: Mapping[str, Any] | None,
+    object_material_params: Mapping[str, Any] | None,
+) -> str:
+    """Build a content-addressable cache key from all XML-determining inputs."""
+    raw = (
+        str(base_xml_path),
+        tuple(sorted(active_sensors)),
+        _freeze_mapping(sensor_config),
+        _freeze_mapping(object_material_params),
+    )
+    return hashlib.sha256(repr(raw).encode()).hexdigest()
+
+
+def clear_xml_cache() -> None:
+    """Clear the XML build cache. Call on optimization stop."""
+    _xml_build_cache.clear()
 
 
 def _filter_sensor_block(sensor_block: ET.Element | None, active_sensors: set[str]) -> None:
@@ -78,15 +122,35 @@ def build_active_xml(
 ) -> str:
     """Build active XML with selected sensors and optional tip-block injection."""
 
+    active_sensor_set = frozenset(str(name) for name in active_sensors if str(name))
+    cache_key = _make_xml_cache_key(base_xml_path, active_sensor_set, sensor_config, object_material_params)
+
+    cached = _xml_build_cache.get(cache_key)
+    if cached is not None:
+        logger.debug(
+            "XML build cache hit",
+            extra={"event": "xml_build_cache_hit", "cache_key": cache_key[:12]},
+        )
+        return cached
+
     tree = ET.parse(base_xml_path)
     root = tree.getroot()
-    active_sensor_set = {str(name) for name in active_sensors if str(name)}
 
-    _filter_sensor_block(root.find("sensor"), active_sensor_set)
+    _filter_sensor_block(root.find("sensor"), set(active_sensor_set))
 
     if isinstance(sensor_config, Mapping):
         inject_modeled_tip_blocks(root, sensor_config=sensor_config)
 
     _inject_object_material_params(root, object_material_params)
 
-    return ET.tostring(root, encoding="unicode")
+    result = ET.tostring(root, encoding="unicode")
+
+    if len(_xml_build_cache) >= _XML_CACHE_MAX_SIZE:
+        _xml_build_cache.pop(next(iter(_xml_build_cache)))
+    _xml_build_cache[cache_key] = result
+
+    logger.debug(
+        "XML build cache miss",
+        extra={"event": "xml_build_cache_miss", "cache_key": cache_key[:12], "cache_size": len(_xml_build_cache)},
+    )
+    return result

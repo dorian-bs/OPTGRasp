@@ -28,6 +28,7 @@ from robot_grasp.config.scenarios import (
     infer_sensor_force_signs,
 )
 from robot_grasp.robotics.control.inference.topology import infer_gripper_topology
+from robot_grasp.robotics.sensing.factory import SensorProcessorCache
 from robot_grasp.robotics.sensing.utils import (
     available_sensor_names_from_xml,
     sensor_force_bounds,
@@ -43,6 +44,24 @@ logger = logging.getLogger(__name__)
 
 class PhysicsThreadEnvMixin:
     """Implement environment bootstrap utilities for the physics thread."""
+
+    _sensor_processor_cache: SensorProcessorCache | None = None
+
+    def _get_sensor_processor_cache(self) -> SensorProcessorCache | None:
+        """Return an active SensorProcessorCache during optimization, else None."""
+        if getattr(self, "_sensor_processor_cache", None) is None:
+            self._sensor_processor_cache = SensorProcessorCache()
+        return self._sensor_processor_cache
+
+    def _clear_runtime_caches(self) -> None:
+        """Clear all runtime caches. Call when optimization stops or XML changes."""
+        from robot_grasp.config.xml.builder import clear_xml_cache
+        from robot_grasp.simulator.pinch_task import clear_model_cache
+
+        clear_xml_cache()
+        clear_model_cache()
+        if self._sensor_processor_cache is not None:
+            self._sensor_processor_cache.clear()
 
     @staticmethod
     def _quat_mul_wxyz(q1, q2):
@@ -226,6 +245,7 @@ class PhysicsThreadEnvMixin:
                 or getattr(self.state, "validation_running", False)
                 or getattr(self.state, "headless_no_render", False)
             )
+            is_optimization = bool(getattr(self.state, "optimization_running", False))
         object_material_preset = ui_defaults.canonical_object_material_preset(object_material_preset)
         if object_material_override:
             object_material_params = dict(object_material_override)
@@ -237,6 +257,7 @@ class PhysicsThreadEnvMixin:
             sensor_config=active_config,
             object_material_params=object_material_params,
         )
+        sp_cache = self._get_sensor_processor_cache() if is_optimization else None
         if has_include:
             self.env = PinchTaskEnv(
                 xml_string,
@@ -245,6 +266,7 @@ class PhysicsThreadEnvMixin:
                 sensor_saturation_limits_enabled=sensor_saturation_limits_enabled,
                 load_from_path=True,
                 sensor_strict_mode=strict_sensor_mode,
+                sensor_processor_cache=sp_cache,
             )
         else:
             self.env = PinchTaskEnv(
@@ -253,6 +275,7 @@ class PhysicsThreadEnvMixin:
                 xml_path=xml_path,
                 sensor_saturation_limits_enabled=sensor_saturation_limits_enabled,
                 sensor_strict_mode=strict_sensor_mode,
+                sensor_processor_cache=sp_cache,
             )
 
     def _refresh_sensor_signs(self, xml_rel_path):

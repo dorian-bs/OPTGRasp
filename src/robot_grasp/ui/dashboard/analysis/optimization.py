@@ -3423,6 +3423,15 @@ class UIOptimizationMixin:
 
                 self._request_worker_reset()
 
+            # Clear optimization caches after shutdown.
+            try:
+                from robot_grasp.config.xml.builder import clear_xml_cache
+                from robot_grasp.simulator.pinch_task import clear_model_cache
+                clear_xml_cache()
+                clear_model_cache()
+            except Exception:
+                pass
+
         if failed_exc is not None and bool(raise_on_failure):
             raise failed_exc
 
@@ -4282,6 +4291,16 @@ def _parallel_batch_worker_shutdown():
     if context is None:
         return
     _PARALLEL_BATCH_WORKER_CONTEXT = None
+
+    # Clear worker-local caches before exit.
+    try:
+        from robot_grasp.config.xml.builder import clear_xml_cache
+        from robot_grasp.simulator.pinch_task import clear_model_cache
+        clear_xml_cache()
+        clear_model_cache()
+    except Exception:
+        pass
+
     stop_event = context.get("stop_event")
     if stop_event is not None:
         try:
