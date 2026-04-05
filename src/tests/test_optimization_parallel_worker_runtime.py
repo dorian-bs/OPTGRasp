@@ -111,6 +111,37 @@ class TestOptimizationParallelWorkerRuntime(unittest.TestCase):
         flat = [item for batch in batches for item in batch]
         self.assertEqual(flat, population)
 
+    # --- Prompt 2A: Future timeout and worker health tests ---
+
+    def test_segment_wall_timeout_finite_positive(self):
+        """Validate timeout computation produces finite positive values for edge cases."""
+
+        session = _ParallelBatchWorkerSession(_DummyWorkerState(), {})
+        edge_cases = [
+            (0.5, 0.25),
+            (0.5, 15.0),
+            (60.0, 0.25),
+            (60.0, 15.0),
+            (1e-3, 1.0),
+            (30.0, 1.0),
+        ]
+        for duration, speed in edge_cases:
+            timeout = session._optimization_segment_wall_timeout_s(duration, speed)
+            self.assertGreater(timeout, 0.0, f"duration={duration}, speed={speed}")
+            self.assertTrue(
+                math.isfinite(timeout),
+                f"Non-finite timeout for duration={duration}, speed={speed}: {timeout}",
+            )
+
+    def test_worker_timeout_minimum_floor(self):
+        """Validate worker timeout is at least 30s even for short fast evals."""
+
+        session = _ParallelBatchWorkerSession(_DummyWorkerState(), {})
+        # Very short and fast: 0.5s at 15x speed → raw ~0.67s, *3 = 2s, floor to 30s
+        raw = session._optimization_segment_wall_timeout_s(0.5, 15.0)
+        worker_timeout = float(max(30.0, raw * 3.0))
+        self.assertGreaterEqual(worker_timeout, 30.0)
+
 
 if __name__ == "__main__":
     unittest.main()

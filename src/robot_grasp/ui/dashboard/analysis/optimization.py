@@ -58,6 +58,7 @@ from robot_grasp.config.scenarios import (
     scenario_label_to_id,
 )
 from robot_grasp.config.paths import CONTROLLER_CONFIG_DIR
+from robot_grasp.config.runtime_logging import log_event
 from robot_grasp.robotics.sensing import defaults as sensor_defaults
 import robot_grasp.ui.runtime.shared.defaults as ui_defaults
 from robot_grasp.ui.dashboard.interaction.controls import UIControlsMixin
@@ -2505,6 +2506,17 @@ class UIOptimizationMixin:
         display_first_batch_random = True
         previous_batch_best_candidate = None
         failed_exc = None
+
+        # Compute per-worker wall timeout for future collection (Prompt 2A).
+        scenario_budgets = [self._scenario_eval_budget_s(s) for s in scenarios]
+        total_budget_s = float(max(1e-3, sum(float(v) for v in scenario_budgets)))
+        speed_scale = float(np.clip(
+            float(getattr(self, "optimization_runtime_speed_scale", ui_defaults.DEFAULT_OPTIMIZATION_RUNTIME_SPEED_SCALE)),
+            ui_defaults.OPTIMIZATION_RUNTIME_SPEED_SCALE_MIN,
+            ui_defaults.OPTIMIZATION_RUNTIME_SPEED_SCALE_MAX,
+        ))
+        worker_timeout_s = float(max(30.0, self._optimization_segment_wall_timeout_s(total_budget_s, speed_scale) * 3.0))
+
         try:
             if int(parallel_workers) > 1:
                 worker_config = dict(self._optimization_preferences_payload())
@@ -2608,7 +2620,20 @@ class UIOptimizationMixin:
                         for candidate, future in zip(batch_candidates, futures):
                             wait_start_s = float(time.perf_counter())
                             try:
-                                worker_row = dict(future.result() or {})
+                                worker_row = dict(future.result(timeout=worker_timeout_s) or {})
+                            except TimeoutError:
+                                log_event(
+                                    "optimization.worker_timeout",
+                                    severity="warning",
+                                    timeout_s=worker_timeout_s,
+                                    batch_idx=batch_idx,
+                                    generation=gen_idx,
+                                )
+                                worker_row = {
+                                    "candidate": dict(candidate),
+                                    "fitness": float("-inf"),
+                                    "metrics": {"worker_error": f"TimeoutError after {worker_timeout_s:.1f}s"},
+                                }
                             except Exception as exc:
                                 worker_row = {
                                     "candidate": dict(candidate),
