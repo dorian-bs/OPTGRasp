@@ -199,6 +199,7 @@ class RobustGraspMPC:
                 "qpsol": "qpoases",
                 "print_header": False,
                 "print_iteration": False,
+                "print_status": False,
                 "print_time": False,
                 "max_iter": 20,
                 "qpsol_options": {"printLevel": "none", "nWSR": 250},
