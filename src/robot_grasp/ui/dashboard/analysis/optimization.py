@@ -309,6 +309,7 @@ class UIOptimizationMixin:
                 self.state.runtime_sample_seq = 0
                 self.state.runtime_sample_drop_count = 0
             self.state.debug_info = {}
+            self.state.optimization_preview_done = False
             self.state.mode = "run"
             self.state.preserve_camera_on_reset = True
             self.state.reset_flag = True
@@ -1640,6 +1641,11 @@ class UIOptimizationMixin:
                     "Optimization runtime reset timed out. Strict sensor resolution likely rejected an invalid sensor model configuration."
                 )
 
+            # Require at least one post-reset telemetry update before
+            # anchoring segment timing to avoid stale pre-reset samples.
+            with self.state.lock:
+                post_reset_debug_seq = int(getattr(self.state, "optimization_debug_update_seq", 0) or 0)
+
             wall_deadline = time.perf_counter() + self._optimization_segment_wall_timeout_s(
                 sub_segment_duration,
                 speed_scale,
@@ -1675,6 +1681,16 @@ class UIOptimizationMixin:
                     grip_cmd = abs(float(dbg.get("grip_cmd", 0.0) or 0.0))
 
                 if sim_start is None:
+                    if dbg_seq <= post_reset_debug_seq:
+                        if time.perf_counter() >= wall_deadline:
+                            hit_wall_deadline = True
+                            break
+                        if isinstance(debug_event, threading.Event):
+                            debug_event.wait(timeout=poll_sleep_s)
+                            debug_event.clear()
+                        else:
+                            time.sleep(poll_sleep_s)
+                        continue
                     sim_start = sim_now
                 sim_elapsed = max(0.0, sim_now - sim_start)
 
@@ -2866,6 +2882,7 @@ class UIOptimizationMixin:
                         # Run preview evaluation concurrently while workers execute.
                         if preview_candidate:
                             preview_start_s = float(time.perf_counter())
+                            preview_completed = False
                             try:
                                 self._evaluate_candidate(
                                     preview_candidate,
@@ -2873,6 +2890,7 @@ class UIOptimizationMixin:
                                     scenario_pool=scenarios,
                                     rng=rng,
                                 )
+                                preview_completed = True
                             except Exception:
                                 pass
                             preview_elapsed_s = float(max(0.0, time.perf_counter() - preview_start_s))
@@ -2881,11 +2899,11 @@ class UIOptimizationMixin:
                             parallel_preview_eval_wall_s += preview_elapsed_s
                             generation_preview_eval_wall_s += preview_elapsed_s
 
-                            # Pause the UI simulation while waiting for parallel
-                            # workers to finish so the shown sim does not keep
-                            # running past the preview evaluation window.
-                            with self.state.lock:
-                                self.state.mode = "pause"
+                            # Pause preview at scenario boundary from the physics
+                            # thread instead of hard toggling mode here.
+                            if preview_completed:
+                                with self.state.lock:
+                                    self.state.optimization_preview_done = True
 
                         # Collect results for this batch via as_completed.
                         for future in as_completed(future_to_candidate, timeout=worker_timeout_s):
@@ -3357,6 +3375,7 @@ class UIOptimizationMixin:
                     self.state.optimization_speed_scale = float(ui_defaults.DEFAULT_OPTIMIZATION_RUNTIME_SPEED_SCALE)
                     self.state.optimization_running = False
                     self.state.optimization_stop_requested = False
+                    self.state.optimization_preview_done = False
                     best_fitness = float(best_entry[0])
                     self.state.optimization_status = (
                         f"stopped by user | best={best_fitness:.4f} applied"
@@ -3433,6 +3452,7 @@ class UIOptimizationMixin:
                     self.state.optimization_speed_scale = float(ui_defaults.DEFAULT_OPTIMIZATION_RUNTIME_SPEED_SCALE)
                     self.state.optimization_running = False
                     self.state.optimization_stop_requested = False
+                    self.state.optimization_preview_done = False
 
                 self._request_worker_reset()
 
@@ -3490,6 +3510,7 @@ class UIOptimizationMixin:
                 ui_defaults.OPTIMIZATION_RUNTIME_SPEED_SCALE_MIN,
                 ui_defaults.OPTIMIZATION_RUNTIME_SPEED_SCALE_MAX,
             ))
+            self.state.optimization_preview_done = False
             self.state.optimization_fidelity_profile = str(
                 ui_defaults.canonical_optimization_fidelity_profile(
                     getattr(self, "optimization_fidelity_profile", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FIDELITY_PROFILE", "faithful"))
@@ -3529,6 +3550,7 @@ class UIOptimizationMixin:
 
         with self.state.lock:
             self.state.optimization_stop_requested = True
+            self.state.optimization_preview_done = False
             if headless_active:
                 self.state.optimization_status = "headless stopped by user"
             else:

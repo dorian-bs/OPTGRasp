@@ -67,7 +67,9 @@ python run/optimization/run_headless_optimization.py \
 
 ## Runtime Profiling for Speed-Scale Tuning
 
-Entrypoint: `run/architecture/profile_runtime_pipeline.py`
+Canonical entrypoint: `run/architecture/profile_unified.py --suite scaling`
+
+Compatibility wrapper (legacy CLI): `run/architecture/profile_runtime_pipeline.py`
 
 Purpose:
 
@@ -78,19 +80,19 @@ Purpose:
 ### Example
 
 ```bash
-python run/architecture/profile_runtime_pipeline.py \
-  --controller-type MPC \
+python run/architecture/profile_unified.py \
+  --suite scaling \
+  --controller MPC \
   --controller-rate-hz 50 \
   --fidelity-profile faithful \
   --scales 1,2,4,8,12,15 \
-  --warmup-wall-s 0.8 \
-  --sample-wall-s 2.2 \
-  --poll-s 0.05
+  --warmup 0.8 \
+  --duration 2.2
 ```
 
 Recommended for refactor comparisons:
 
-- pin `--controller-type` and `--controller-rate-hz` so pre/post runs stay apples-to-apples
+- pin `--controller` and `--controller-rate-hz` so pre/post runs stay apples-to-apples
 - keep the same XML and speed-scale list across artifacts
 
 Default output:
@@ -273,7 +275,9 @@ Observed for `MPC`, `N1`, `manual_hold`, speed-scale `x12`, population `8`, gene
 
 ## Runtime UI Coupling Profiling
 
-Entrypoint: `run/architecture/profile_runtime_ui_coupling.py`
+Canonical entrypoint: `run/architecture/profile_unified.py --suite ui`
+
+Compatibility wrapper (legacy CLI): `run/architecture/profile_runtime_ui_coupling.py`
 
 Purpose:
 
@@ -283,12 +287,13 @@ Purpose:
 Example:
 
 ```bash
-python run/architecture/profile_runtime_ui_coupling.py \
-  --controller-type MPC \
+python run/architecture/profile_unified.py \
+  --suite ui \
+  --controller MPC \
   --controller-rate-hz 50 \
   --fidelity-profile faithful \
-  --scale 15 \
-  --ui-update-hz 60
+  --duration 4 \
+  --warmup 1.2
 ```
 
 Key outputs per variant:

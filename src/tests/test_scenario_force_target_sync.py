@@ -33,6 +33,7 @@ class _DummyLoop(PhysicsThreadLoopMixin):
             lock=threading.Lock(),
             control_mode=ui_defaults.DEFAULT_CONTROL_MODE,
             optimization_running=False,
+            optimization_preview_done=False,
             target_force=0.0,
             scenario_end_time_s=float(getattr(ui_defaults, "DEFAULT_SCENARIO_END_TIME_S", 8.0)),
             scenario_max_force_n=float(getattr(ui_defaults, "DEFAULT_SCENARIO_MAX_FORCE_N", 1.0)),
@@ -229,6 +230,45 @@ class TestScenarioForceTargetSync(unittest.TestCase):
         )
 
         self.assertFalse(should_pause)
+
+    def test_optimization_preview_done_pauses_at_scenario_boundary(self):
+        """Validate optimization preview pause request waits for scenario boundary."""
+        loop = _DummyLoop()
+        loop.state.optimization_running = True
+        loop.state.optimization_preview_done = True
+
+        loop.sys_time = 7.5
+        early_pause = loop._scenario_should_pause(
+            scenario_t_max=8.0,
+            target=0.2,
+            smart_force=0.2,
+            peak_force=0.2,
+        )
+        self.assertFalse(early_pause)
+
+        loop.sys_time = 8.0
+        boundary_pause = loop._scenario_should_pause(
+            scenario_t_max=8.0,
+            target=0.2,
+            smart_force=0.2,
+            peak_force=0.2,
+        )
+        self.assertTrue(boundary_pause)
+
+    def test_optimization_preview_done_pauses_without_scenario_max(self):
+        """Validate preview pause request pauses when no scenario max time is available."""
+        loop = _DummyLoop()
+        loop.state.optimization_running = True
+        loop.state.optimization_preview_done = True
+
+        should_pause = loop._scenario_should_pause(
+            scenario_t_max=None,
+            target=0.2,
+            smart_force=0.2,
+            peak_force=0.2,
+        )
+
+        self.assertTrue(should_pause)
 
 
 if __name__ == "__main__":

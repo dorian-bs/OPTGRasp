@@ -456,6 +456,7 @@ class TestOptimizationRuntimeSpeedScale(unittest.TestCase):
                 self.runtime_sample_seq = 7
                 self.runtime_sample_drop_count = 3
                 self.debug_info = {"sim_time_s": 1.23}
+                self.optimization_preview_done = True
                 self.mode = "pause"
                 self.preserve_camera_on_reset = False
                 self.reset_flag = False
@@ -475,6 +476,7 @@ class TestOptimizationRuntimeSpeedScale(unittest.TestCase):
         self.assertEqual(dummy.state.mode, "run")
         self.assertFalse(dummy.state.optimization_runtime_reset_event.is_set())
         self.assertFalse(dummy.state.optimization_debug_update_event.is_set())
+        self.assertFalse(dummy.state.optimization_preview_done)
         self.assertEqual(len(dummy.state.plot_data["time"]), 0)
         self.assertEqual(len(dummy.state.torque_data["torque"]), 0)
         self.assertEqual(len(dummy.state.tactile_data["tip"]), 0)

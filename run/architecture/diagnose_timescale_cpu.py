@@ -1,224 +1,150 @@
-"""Diagnose CPU usage invariance across optimization speed scales.
+"""Compatibility CPU-timescale diagnosis backed by `profile_unified`.
 
-Measures actual thread-CPU-time (not wall-clock) to expose whether higher
-speed scales translate into more compute work per wall second, or whether
-the thread stays CPU-bound at all scales.
+Role in runtime architecture:
+    Preserves the historical `diagnose_timescale_cpu.py` entrypoint while
+    delegating CPU/sim/wall measurements to unified profiling helpers.
+Key collaborators:
+    - `run.architecture.profile_unified`
+    - `robot_grasp.ui.runtime.physics.PhysicsThread`
+Invariants and safety constraints:
+    - Keep scenario reset explicit between scale samples.
+    - Keep diagnostics deterministic for fixed XML/scales.
 """
 
 from __future__ import annotations
 
+import argparse
 import json
-import os
-import threading
 import time
 from pathlib import Path
 
-# Ensure headless MuJoCo — no GPU context.
-# Let MuJoCo use default GL context.
-
-from robot_grasp.config.paths import ASSETS_DIR
-from robot_grasp.robotics.control.inference.actuator_limits import infer_lift_target_bounds
 from robot_grasp.ui.runtime.physics import PhysicsThread
-from robot_grasp.ui.runtime.shared import SharedState
-import robot_grasp.ui.runtime.shared.defaults as ui_defaults
+
+import profile_unified as unified
 
 
-def _discover_first_xml() -> str:
-    for xml_path in sorted(ASSETS_DIR.rglob("*.xml")):
-        rel = xml_path.relative_to(ASSETS_DIR).as_posix()
-        if any(rel.startswith(p) for p in ("mujoco_menagerie/", "pincer/more_finger", "pincer/unused", "robotiq_2f85", "validation")):
+def _resolve_xml(xml_arg: str) -> str:
+    xml_candidates = unified.discover_xmls()
+    if not xml_candidates:
+        raise RuntimeError("No XML files discovered under data/assets.")
+    xml_rel = str(xml_arg or xml_candidates[0]).strip()
+    if xml_rel not in xml_candidates:
+        raise ValueError(f"Unknown XML '{xml_rel}'.")
+    return xml_rel
+
+
+def _parse_scales(csv_text: str) -> list[float]:
+    scales: list[float] = []
+    for token in str(csv_text or "").split(","):
+        token = str(token).strip()
+        if not token:
             continue
-        return rel
-    raise RuntimeError("No suitable XML found.")
+        scales.append(float(token))
+    if not scales:
+        raise ValueError("No speed scales provided.")
+    return scales
 
 
-def _wait_for_sim(state: SharedState, timeout_s: float = 15.0) -> None:
-    deadline = time.perf_counter() + timeout_s
-    while time.perf_counter() < deadline:
-        with state.lock:
-            dbg = dict(getattr(state, "debug_info", {}) or {})
-            sim_time = float(dbg.get("sim_time_s", 0.0) or 0.0)
-        if sim_time > 0.02:
-            return
-        time.sleep(0.05)
-    raise RuntimeError("Physics runtime did not start in time.")
-
-
-def _reset_and_wait(state: SharedState, timeout_s: float = 10.0) -> None:
-    with state.lock:
-        state.reset_flag = True
-    deadline = time.perf_counter() + timeout_s
-    while time.perf_counter() < deadline:
-        with state.lock:
-            if not bool(getattr(state, "reset_flag", False)):
-                return
-        time.sleep(0.02)
-    raise RuntimeError("Reset did not complete.")
-
-
-def _get_thread_cpu_time(thread: threading.Thread) -> float:
-    """Get CPU time consumed by a specific thread (Linux/macOS)."""
-    try:
-        tid = thread.native_id
-        if tid is not None:
-            # Use pthread_getcpuclockid via ctypes on macOS,
-            # or fall back to process-level time.
-            return time.thread_time()
-    except (AttributeError, OSError):
-        pass
-    return time.thread_time()
-
-
-def measure_scale(
-    state: SharedState,
-    worker: PhysicsThread,
-    scale: float,
-    warmup_s: float = 1.5,
-    measure_s: float = 4.0,
-) -> dict:
-    """Run at a given speed scale and collect CPU/wall metrics."""
-
-    with state.lock:
-        state.mode = "run"
-        state.optimization_running = True
-        state.optimization_speed_scale = float(scale)
-
-    _reset_and_wait(state)
-
-    # Warmup — let the runtime stabilize.
-    time.sleep(warmup_s)
-
-    # Snapshot BEFORE measurement.
-    with state.lock:
-        dbg_before = dict(getattr(state, "debug_info", {}) or {})
-        sim_time_before = float(dbg_before.get("sim_time_s", 0.0) or 0.0)
-
-    wall_before = time.perf_counter()
-    proc_before = time.process_time()  # Total process CPU time (all threads).
-
-    # Let the runtime run for the measurement window.
-    time.sleep(measure_s)
-
-    wall_after = time.perf_counter()
-    proc_after = time.process_time()
-
-    with state.lock:
-        dbg_after = dict(getattr(state, "debug_info", {}) or {})
-        sim_time_after = float(dbg_after.get("sim_time_s", 0.0) or 0.0)
-        runtime_perf = dict(dbg_after.get("runtime_perf", {}) or {})
-
-    wall_elapsed = wall_after - wall_before
-    cpu_elapsed = proc_after - proc_before
-    sim_elapsed = sim_time_after - sim_time_before
-
-    # Stage breakdown from runtime telemetry.
-    stage_avg_ms = dict(runtime_perf.get("stage_avg_ms", {}) or {})
-    stage_share_pct = dict(runtime_perf.get("stage_share_pct", {}) or {})
-
-    sim_per_wall = sim_elapsed / max(1e-9, wall_elapsed)
-    cpu_per_wall = cpu_elapsed / max(1e-9, wall_elapsed)
-    cpu_per_sim = cpu_elapsed / max(1e-9, sim_elapsed)
-
-    return {
-        "speed_scale": float(scale),
-        "wall_elapsed_s": round(wall_elapsed, 4),
-        "cpu_elapsed_s": round(cpu_elapsed, 4),
-        "sim_elapsed_s": round(sim_elapsed, 4),
-        "sim_per_wall": round(sim_per_wall, 3),
-        "cpu_per_wall_ratio": round(cpu_per_wall, 4),
-        "cpu_per_sim_second": round(cpu_per_sim, 4),
-        "cpu_utilization_pct": round(100.0 * cpu_per_wall, 2),
-        "loop_rate_hz": float(runtime_perf.get("loop_rate_hz", 0.0) or 0.0),
-        "compute_utilization_pct": float(runtime_perf.get("compute_utilization_pct", 0.0) or 0.0),
-        "sleep_share_pct": float(runtime_perf.get("sleep_share_pct", 0.0) or 0.0),
-        "stage_avg_ms": {k: round(float(v), 3) for k, v in sorted(stage_avg_ms.items())},
-        "stage_share_pct": {k: round(float(v), 2) for k, v in sorted(stage_share_pct.items())},
-    }
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        description="Diagnose CPU usage invariance across optimization speed scales."
+    )
+    parser.add_argument("--xml", type=str, default="", help="XML relative path under data/assets.")
+    parser.add_argument("--scales", type=str, default="1,2,4,8,15")
+    parser.add_argument("--warmup-s", type=float, default=1.5)
+    parser.add_argument("--measure-s", type=float, default=5.0)
+    parser.add_argument("--headless-scale", type=float, default=15.0)
+    parser.add_argument("--controller", type=str, default="PID", help="PID or MPC")
+    parser.add_argument(
+        "--fidelity-profile",
+        type=str,
+        default="faithful",
+        help="Optimization runtime fidelity profile.",
+    )
+    parser.add_argument(
+        "--output",
+        type=str,
+        default="data/plots/model_validation_reports/timescale_cpu_diagnosis.json",
+    )
+    return parser.parse_args()
 
 
 def main() -> int:
-    xml_rel = _discover_first_xml()
-    print(f"[diag] Using XML: {xml_rel}")
+    args = parse_args()
 
-    state = SharedState()
-    state.headless_no_render = False  # Keep rendering to match UI behavior
-    state.mode = "run"
-    state.xml_file = xml_rel
-    state.scenario_id = "manual_hold"
-    state.target_force = 1.0
-    state.position_target = 0.0
-    state.lift_target = 0.0
-    state.optimization_fidelity_profile = str(
-        ui_defaults.canonical_optimization_fidelity_profile("faithful")
+    xml_rel = _resolve_xml(str(args.xml or ""))
+    scales = _parse_scales(str(args.scales or ""))
+
+    controller = str(args.controller or "PID").strip().upper()
+    if controller not in {"PID", "MPC"}:
+        raise ValueError("--controller must be PID or MPC")
+
+    state = unified._build_shared_state(
+        xml_rel,
+        controller_type=controller,
+        headless=False,
+        speed_scale=1.0,
+        fidelity_profile=str(args.fidelity_profile or "faithful"),
     )
 
-    state.lift_target_min, state.lift_target_max = infer_lift_target_bounds(xml_rel)
-
     worker = PhysicsThread(state)
+    worker.daemon = True
     worker.start()
-    _wait_for_sim(state)
-    print("[diag] Runtime started.\n")
 
-    scales = [1.0, 2.0, 4.0, 8.0, 15.0]
-    results = []
+    try:
+        unified._wait_for_runtime(state)
+        print(f"[diag] Runtime started for XML: {xml_rel}")
 
-    for scale in scales:
-        print(f"[diag] Measuring scale={scale:.1f}x ...")
-        result = measure_scale(state, worker, scale, warmup_s=1.5, measure_s=5.0)
-        results.append(result)
+        results: list[dict] = []
+        for scale in scales:
+            row = unified.measure_cpu_at_scale(
+                state,
+                float(scale),
+                warmup_s=float(args.warmup_s),
+                measure_s=float(args.measure_s),
+            )
+            results.append(row)
+            print(
+                f"[diag] scale={scale:.1f}x "
+                f"sim/wall={row['sim_per_wall']:.2f} "
+                f"cpu/wall={row['cpu_per_wall']:.3f} "
+                f"cpu_util={row['cpu_util_pct']:.1f}%"
+            )
 
-        print(f"  wall={result['wall_elapsed_s']:.2f}s  "
-              f"cpu={result['cpu_elapsed_s']:.2f}s  "
-              f"sim={result['sim_elapsed_s']:.2f}s  "
-              f"sim/wall={result['sim_per_wall']:.2f}x  "
-              f"cpu/wall={result['cpu_per_wall_ratio']:.3f}  "
-              f"cpu_util={result['cpu_utilization_pct']:.1f}%  "
-              f"sleep_share={result['sleep_share_pct']:.1f}%")
+        with state.lock:
+            state.headless_no_render = True
 
-    # Now also measure headless (no render, no sleep, no pacing).
-    print(f"\n[diag] Measuring HEADLESS (no throttle) ...")
-    with state.lock:
-        state.headless_no_render = True
-    headless_result = measure_scale(state, worker, scale=15.0, warmup_s=1.5, measure_s=5.0)
-    headless_result["label"] = "headless_max"
-    results.append(headless_result)
-    print(f"  wall={headless_result['wall_elapsed_s']:.2f}s  "
-          f"cpu={headless_result['cpu_elapsed_s']:.2f}s  "
-          f"sim={headless_result['sim_elapsed_s']:.2f}s  "
-          f"sim/wall={headless_result['sim_per_wall']:.2f}x  "
-          f"cpu/wall={headless_result['cpu_per_wall_ratio']:.3f}  "
-          f"cpu_util={headless_result['cpu_utilization_pct']:.1f}%")
+        headless_row = unified.measure_cpu_at_scale(
+            state,
+            float(args.headless_scale),
+            warmup_s=float(args.warmup_s),
+            measure_s=float(args.measure_s),
+        )
+        headless_row["label"] = "headless_no_render"
+        results.append(headless_row)
+        print(
+            f"[diag] headless scale={float(args.headless_scale):.1f}x "
+            f"sim/wall={headless_row['sim_per_wall']:.2f} "
+            f"cpu/wall={headless_row['cpu_per_wall']:.3f}"
+        )
+    finally:
+        with state.lock:
+            state.mode = "quit"
+        worker.join(timeout=5.0)
 
-    print("\n" + "=" * 80)
-    print("DIAGNOSIS SUMMARY")
-    print("=" * 80)
+    payload = {
+        "created_at_epoch_s": float(time.time()),
+        "xml": str(xml_rel),
+        "controller": str(controller),
+        "fidelity_profile": str(getattr(state, "optimization_fidelity_profile", "")),
+        "results": results,
+    }
 
-    # Key analysis: does CPU/wall ratio stay constant?
-    cpu_at_1x = next((r for r in results if r["speed_scale"] == 1.0), None)
-    cpu_at_max = next((r for r in results if r["speed_scale"] == 15.0 and "label" not in r), None)
-
-    if cpu_at_1x and cpu_at_max:
-        print(f"\n  At 1x:  CPU/wall = {cpu_at_1x['cpu_per_wall_ratio']:.3f}  "
-              f"(sleep_share={cpu_at_1x['sleep_share_pct']:.1f}%)")
-        print(f"  At 15x: CPU/wall = {cpu_at_max['cpu_per_wall_ratio']:.3f}  "
-              f"(sleep_share={cpu_at_max['sleep_share_pct']:.1f}%)")
-        ratio_change = cpu_at_max['cpu_per_wall_ratio'] / max(1e-9, cpu_at_1x['cpu_per_wall_ratio'])
-        print(f"  CPU ratio change: {ratio_change:.2f}x")
-        if ratio_change < 1.3:
-            print("\n  >>> CONFIRMED: CPU usage does NOT scale with speed_scale.")
-            print("      The physics thread is CPU-bound at all scales.")
-            print("      Higher speed_scale does more batches per loop BUT the pacing")
-            print("      sleep shrinks proportionally, keeping total CPU near 100%.")
-        else:
-            print(f"\n  CPU ratio DID change by {ratio_change:.2f}x across scales.")
-
-    # Save results.
-    out_path = Path("data/plots/model_validation_reports/timescale_cpu_diagnosis.json")
+    out_path = Path(str(args.output)).resolve()
     out_path.parent.mkdir(parents=True, exist_ok=True)
     with out_path.open("w", encoding="utf-8") as f:
-        json.dump({"timestamp": time.time(), "results": results}, f, indent=2)
-    print(f"\n[diag] Results saved to {out_path}")
-
+        json.dump(payload, f, indent=2)
+    print(f"[diag] wrote {out_path}")
     return 0
 
 

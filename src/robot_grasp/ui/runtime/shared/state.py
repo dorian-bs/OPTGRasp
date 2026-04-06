@@ -54,6 +54,7 @@ class PhysicsStateSnapshot:
     speed_scale: float = 1.0
     optimization_running: bool = False
     optimization_stop_requested: bool = False
+    optimization_preview_done: bool = False
     controller_type: str = "PID"
     mpc_horizon: int = 4
     mpc_q: float = 100.0
@@ -318,6 +319,7 @@ class SharedState:
         # Optimization runtime and history
         self.optimization_running = False
         self.optimization_stop_requested = False
+        self.optimization_preview_done = False
         self.optimization_runtime_reset_event = threading.Event()
         self.optimization_runtime_reset_event.set()
         self.optimization_debug_update_event = threading.Event()
@@ -400,6 +402,7 @@ class SharedState:
                 speed_scale=float(getattr(self, "optimization_speed_scale", 1.0) if self.optimization_running else 1.0),
                 optimization_running=bool(self.optimization_running),
                 optimization_stop_requested=bool(self.optimization_stop_requested),
+                optimization_preview_done=bool(getattr(self, "optimization_preview_done", False)),
                 controller_type=str(self.controller_type),
                 mpc_horizon=int(self.mpc_horizon),
                 mpc_q=float(self.mpc_q),

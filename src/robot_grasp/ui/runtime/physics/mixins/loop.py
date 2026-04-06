@@ -276,10 +276,17 @@ class PhysicsThreadLoopMixin:
         with self.state.lock:
             control_mode = str(getattr(self.state, "control_mode", ui_defaults.DEFAULT_CONTROL_MODE) or ui_defaults.DEFAULT_CONTROL_MODE)
             optimization_running = bool(getattr(self.state, "optimization_running", False))
+            optimization_preview_done = bool(getattr(self.state, "optimization_preview_done", False))
 
-        # During optimization, scripted scenario boundaries are evaluation boundaries,
-        # not UI pause boundaries. Pausing here can stall candidate timing.
+        # During optimization, only pause when a completed preview requests a
+        # boundary hold while background workers continue evaluation.
         if optimization_running:
+            if not optimization_preview_done:
+                self._scenario_settle_started_at = None
+                return False
+            if (scenario_t_max is None) or (float(self.sys_time) >= float(scenario_t_max)):
+                self._scenario_settle_started_at = None
+                return True
             self._scenario_settle_started_at = None
             return False
 

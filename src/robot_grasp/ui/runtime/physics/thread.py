@@ -810,6 +810,7 @@ class PhysicsThread(
 
         with self.state.lock:
             self.state.mode = "pause"
+            self.state.optimization_preview_done = False
         self.capture_frame()
         return True
 

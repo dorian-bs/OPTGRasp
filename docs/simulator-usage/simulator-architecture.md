@@ -86,8 +86,8 @@ Control/stepping diagnostics in `debug_info` include:
 - `runtime_perf_compute_utilization_pct`, `runtime_perf_sleep_share_pct`
 - `runtime_perf_top_stage`, `runtime_perf_top_stage_share_pct`
 
-Use `run/architecture/profile_runtime_pipeline.py` to generate reproducible
-profiling snapshots across optimization speed scales.
+Use `run/architecture/profile_unified.py --suite scaling` to generate
+reproducible profiling snapshots across optimization speed scales.
 
 ## Boot Sequence
 
