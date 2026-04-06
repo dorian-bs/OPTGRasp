@@ -458,6 +458,18 @@ class PhysicsThreadLoopMixin:
                         self.state.runtime_sample_drop_count = int(getattr(self.state, "runtime_sample_drop_count", 0)) + 1
                     runtime_queue.append(sample_payload)
                     self.state.runtime_sample_seq = int(getattr(self.state, "runtime_sample_seq", 0)) + 1
+                # Workers with headless_no_render=True use the polling evaluator
+                # (_evaluate_candidate_polling), which reads debug_info["sim_time_s"]
+                # to track scenario progress. Without this update the polling loop
+                # never sees time advancing and runs until wall_deadline, creating
+                # a visible freeze gap after scenario end.
+                self.state.debug_info = {
+                    "sim_time_s": float(self.sys_time),
+                    "target_force": float(target),
+                    "smart_force": float(smart_force),
+                    "ideal_force": float(raw_ideal_force),
+                    "grip_cmd": float(grip_cmd),
+                }
                 self.state.optimization_debug_update_seq = int(getattr(self.state, "optimization_debug_update_seq", 0)) + 1
                 debug_event = getattr(self.state, "optimization_debug_update_event", None)
             if debug_event is not None:
