@@ -1,0 +1,433 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="134" viewBox="0 0 1200 134" font-family="monospace" font-size="11">
+<rect width="100%" height="100%" fill="#f8f8f8"/>
+<text x="600" y="16" text-anchor="middle" font-size="14" font-weight="bold" fill="#333">OPT Runtime Flame Graph</text>
+<g><title>all (100.0%, 12.896s)</title><rect x="0.0" y="76.0" width="1199.5" height="17" fill="rgb(233,97,48)" rx="1"/>
+<text x="2.0" y="89.0" fill="#000">all</text>
+</g>
+<g><title>thread.py:_apply_optimization_runtime_pacing (36.5%, 4.705s)</title><rect x="0.0" y="58.0" width="437.3" height="17" fill="rgb(239,159,51)" rx="1"/>
+<text x="2.0" y="71.0" fill="#000">thread.py:_apply_optimization_runtime_pacing</text>
+</g>
+<g><title>~:<built-in method time.sleep> (32.3%, 4.164s)</title><rect x="0.0" y="40.0" width="387.0" height="17" fill="rgb(251,131,40)" rx="1"/>
+<text x="2.0" y="53.0" fill="#000">~:<built-in method time.sleep></text>
+</g>
+<g><title>~:<built-in method mujoco._render.mjr_readPixels> (1.6%, 0.206s)</title><rect x="387.5" y="40.0" width="18.6" height="17" fill="rgb(213,99,35)" rx="1"/>
+</g>
+<g><title>loop.py:capture_frame (0.8%, 0.107s)</title><rect x="406.6" y="40.0" width="9.5" height="17" fill="rgb(244,146,33)" rx="1"/>
+</g>
+<g><title>loop.py:_append_plot_and_debug (0.6%, 0.080s)</title><rect x="416.6" y="40.0" width="7.0" height="17" fill="rgb(214,90,54)" rx="1"/>
+</g>
+<g><title>thread.py:_optimization_runtime_pacing_sleep_s (0.2%, 0.022s)</title><rect x="424.0" y="40.0" width="1.6" height="17" fill="rgb(204,140,44)" rx="1"/>
+</g>
+<g><title>thread.py:_record_runtime_perf (0.2%, 0.022s)</title><rect x="426.1" y="40.0" width="1.5" height="17" fill="rgb(227,104,51)" rx="1"/>
+</g>
+<g><title>thread.py:_apply_optimization_runtime_pacing (0.1%, 0.017s)</title><rect x="428.1" y="40.0" width="1.0" height="17" fill="rgb(239,159,51)" rx="1"/>
+</g>
+<g><title>thread.py:_advance_controller_with_sim_time (0.1%, 0.011s)</title><rect x="429.7" y="40.0" width="0.5" height="17" fill="rgb(230,88,40)" rx="1"/>
+</g>
+<g><title>thread.py:_collect_force_observation_bundle (0.1%, 0.008s)</title><rect x="430.7" y="40.0" width="0.5" height="17" fill="rgb(238,101,54)" rx="1"/>
+</g>
+<g><title>~:<built-in method time.perf_counter> (0.1%, 0.007s)</title><rect x="431.5" y="40.0" width="0.5" height="17" fill="rgb(229,158,30)" rx="1"/>
+</g>
+<g><title>thread.py:_next_control_batch_timing (0.0%, 0.006s)</title><rect x="432.1" y="40.0" width="0.5" height="17" fill="rgb(205,105,50)" rx="1"/>
+</g>
+<g><title>thread.py:_step_env_action (0.0%, 0.006s)</title><rect x="432.7" y="40.0" width="0.5" height="17" fill="rgb(249,148,62)" rx="1"/>
+</g>
+<g><title>thread.py:_refresh_control_batch_steps (0.0%, 0.005s)</title><rect x="433.3" y="40.0" width="0.5" height="17" fill="rgb(216,80,60)" rx="1"/>
+</g>
+<g><title>threading.py:_bootstrap (23.2%, 2.993s)</title><rect x="437.8" y="58.0" width="278.0" height="17" fill="rgb(231,151,68)" rx="1"/>
+<text x="439.8" y="71.0" fill="#000">threading.py:_bootstrap</text>
+</g>
+<g><title>~:<built-in method time.sleep> (20.5%, 2.642s)</title><rect x="437.8" y="40.0" width="245.4" height="17" fill="rgb(251,131,40)" rx="1"/>
+<text x="439.8" y="53.0" fill="#000">~:<built-in method time.sleep></text>
+</g>
+<g><title>loop.py:capture_frame (1.1%, 0.141s)</title><rect x="683.7" y="40.0" width="12.6" height="17" fill="rgb(244,146,33)" rx="1"/>
+</g>
+<g><title>loop.py:_append_plot_and_debug (0.6%, 0.078s)</title><rect x="696.9" y="40.0" width="6.7" height="17" fill="rgb(214,90,54)" rx="1"/>
+</g>
+<g><title>thread.py:_record_runtime_perf (0.2%, 0.023s)</title><rect x="704.1" y="40.0" width="1.7" height="17" fill="rgb(227,104,51)" rx="1"/>
+</g>
+<g><title>thread.py:_apply_optimization_runtime_pacing (0.2%, 0.023s)</title><rect x="706.3" y="40.0" width="1.6" height="17" fill="rgb(239,159,51)" rx="1"/>
+</g>
+<g><title>thread.py:_advance_controller_with_sim_time (0.1%, 0.011s)</title><rect x="708.4" y="40.0" width="0.5" height="17" fill="rgb(230,88,40)" rx="1"/>
+</g>
+<g><title>thread.py:_collect_force_observation_bundle (0.1%, 0.008s)</title><rect x="709.4" y="40.0" width="0.5" height="17" fill="rgb(238,101,54)" rx="1"/>
+</g>
+<g><title>thread.py:_step_env_action (0.1%, 0.008s)</title><rect x="710.2" y="40.0" width="0.5" height="17" fill="rgb(249,148,62)" rx="1"/>
+</g>
+<g><title>~:<built-in method time.perf_counter> (0.1%, 0.007s)</title><rect x="710.9" y="40.0" width="0.5" height="17" fill="rgb(229,158,30)" rx="1"/>
+</g>
+<g><title>thread.py:_next_control_batch_timing (0.1%, 0.006s)</title><rect x="711.6" y="40.0" width="0.5" height="17" fill="rgb(205,105,50)" rx="1"/>
+</g>
+<g><title>thread.py:_refresh_control_batch_steps (0.0%, 0.006s)</title><rect x="712.2" y="40.0" width="0.5" height="17" fill="rgb(216,80,60)" rx="1"/>
+</g>
+<g><title>renderer.py:render (11.1%, 1.427s)</title><rect x="716.3" y="58.0" width="132.3" height="17" fill="rgb(212,91,54)" rx="1"/>
+<text x="718.3" y="71.0" fill="#000">renderer.py:render</text>
+</g>
+<g><title>~:<built-in method mujoco._render.mjr_render> (4.4%, 0.570s)</title><rect x="716.3" y="40.0" width="52.6" height="17" fill="rgb(246,95,44)" rx="1"/>
+<text x="718.3" y="53.0" fill="#000">~:<buil..</text>
+</g>
+<g><title>~:<built-in method time.sleep> (3.4%, 0.442s)</title><rect x="769.4" y="40.0" width="40.6" height="17" fill="rgb(251,131,40)" rx="1"/>
+<text x="771.4" y="53.0" fill="#000">~:<bu..</text>
+</g>
+<g><title>~:<built-in method mujoco._render.mjr_readPixels> (2.8%, 0.359s)</title><rect x="810.5" y="40.0" width="32.9" height="17" fill="rgb(213,99,35)" rx="1"/>
+<text x="812.5" y="53.0" fill="#000">~:<b..</text>
+</g>
+<g><title>loop.py:capture_frame (0.1%, 0.013s)</title><rect x="843.9" y="40.0" width="0.7" height="17" fill="rgb(244,146,33)" rx="1"/>
+</g>
+<g><title>numeric.py:ones (0.1%, 0.012s)</title><rect x="845.1" y="40.0" width="0.7" height="17" fill="rgb(234,149,39)" rx="1"/>
+</g>
+<g><title>~:<method 'flatten' of 'numpy.ndarray' objects> (0.1%, 0.010s)</title><rect x="846.3" y="40.0" width="0.5" height="17" fill="rgb(213,115,34)" rx="1"/>
+</g>
+<g><title>loop.py:_append_plot_and_debug (0.0%, 0.006s)</title><rect x="847.2" y="40.0" width="0.5" height="17" fill="rgb(214,90,54)" rx="1"/>
+</g>
+<g><title>loop.py:capture_frame (5.2%, 0.665s)</title><rect x="849.1" y="58.0" width="61.4" height="17" fill="rgb(244,146,33)" rx="1"/>
+<text x="851.1" y="71.0" fill="#000">loop.py:..</text>
+</g>
+<g><title>~:<built-in method time.sleep> (1.9%, 0.241s)</title><rect x="849.1" y="40.0" width="21.9" height="17" fill="rgb(251,131,40)" rx="1"/>
+<text x="851.1" y="53.0" fill="#000">~:<..</text>
+</g>
+<g><title>~:<built-in method mujoco._render.mjr_readPixels> (1.3%, 0.170s)</title><rect x="871.5" y="40.0" width="15.4" height="17" fill="rgb(213,99,35)" rx="1"/>
+</g>
+<g><title>loop.py:capture_frame (1.0%, 0.134s)</title><rect x="887.3" y="40.0" width="12.0" height="17" fill="rgb(244,146,33)" rx="1"/>
+</g>
+<g><title>~:<built-in method mujoco._render.mjr_render> (0.5%, 0.061s)</title><rect x="899.8" y="40.0" width="5.2" height="17" fill="rgb(246,95,44)" rx="1"/>
+</g>
+<g><title>renderer.py:render (0.1%, 0.016s)</title><rect x="905.5" y="40.0" width="1.0" height="17" fill="rgb(212,91,54)" rx="1"/>
+</g>
+<g><title>numeric.py:ones (0.1%, 0.011s)</title><rect x="906.9" y="40.0" width="0.5" height="17" fill="rgb(234,149,39)" rx="1"/>
+</g>
+<g><title>~:<method 'flatten' of 'numpy.ndarray' objects> (0.1%, 0.010s)</title><rect x="907.9" y="40.0" width="0.5" height="17" fill="rgb(213,115,34)" rx="1"/>
+</g>
+<g><title>thread.py:_step_env_action (4.9%, 0.631s)</title><rect x="911.0" y="58.0" width="58.2" height="17" fill="rgb(249,148,62)" rx="1"/>
+<text x="913.0" y="71.0" fill="#000">thread.p..</text>
+</g>
+<g><title>~:<built-in method time.sleep> (4.3%, 0.550s)</title><rect x="911.0" y="40.0" width="50.7" height="17" fill="rgb(251,131,40)" rx="1"/>
+<text x="913.0" y="53.0" fill="#000">~:<buil..</text>
+</g>
+<g><title>loop.py:_append_plot_and_debug (0.3%, 0.044s)</title><rect x="962.2" y="40.0" width="3.6" height="17" fill="rgb(214,90,54)" rx="1"/>
+</g>
+<g><title>pinch_task.py:step_physics (0.1%, 0.011s)</title><rect x="966.2" y="40.0" width="0.5" height="17" fill="rgb(251,115,47)" rx="1"/>
+</g>
+<g><title>sensor.py:_compute_force_observation (2.1%, 0.277s)</title><rect x="969.7" y="58.0" width="25.3" height="17" fill="rgb(253,102,38)" rx="1"/>
+<text x="971.7" y="71.0" fill="#000">sen..</text>
+</g>
+<g><title>sensor.py:_apply_sensor_measurement_noise (0.9%, 0.120s)</title><rect x="969.7" y="40.0" width="10.7" height="17" fill="rgb(225,104,36)" rx="1"/>
+</g>
+<g><title>sensor.py:_sensor_noise_component_config (0.2%, 0.023s)</title><rect x="980.9" y="40.0" width="1.7" height="17" fill="rgb(247,99,54)" rx="1"/>
+</g>
+<g><title>_linalg.py:norm (0.1%, 0.015s)</title><rect x="983.1" y="40.0" width="0.9" height="17" fill="rgb(200,93,52)" rx="1"/>
+</g>
+<g><title>sensor.py:_aggregate_tactile_force (0.1%, 0.012s)</title><rect x="984.5" y="40.0" width="0.6" height="17" fill="rgb(203,136,53)" rx="1"/>
+</g>
+<g><title>sensor.py:_ideal_tactile_force (0.1%, 0.010s)</title><rect x="985.6" y="40.0" width="0.5" height="17" fill="rgb(220,81,62)" rx="1"/>
+</g>
+<g><title>sensor.py:_stabilize_smart_force (0.1%, 0.009s)</title><rect x="986.5" y="40.0" width="0.5" height="17" fill="rgb(200,100,44)" rx="1"/>
+</g>
+<g><title>fromnumeric.py:mean (0.1%, 0.009s)</title><rect x="987.3" y="40.0" width="0.5" height="17" fill="rgb(238,83,35)" rx="1"/>
+</g>
+<g><title>sensor.py:_tactile_force_from_adc (0.1%, 0.009s)</title><rect x="988.2" y="40.0" width="0.5" height="17" fill="rgb(248,100,62)" rx="1"/>
+</g>
+<g><title>sensor.py:_sensor_noise_timing (0.1%, 0.008s)</title><rect x="989.0" y="40.0" width="0.5" height="17" fill="rgb(209,126,46)" rx="1"/>
+</g>
+<g><title>sensor.py:_nominal_force_location_geom_radius_m (0.1%, 0.008s)</title><rect x="989.7" y="40.0" width="0.5" height="17" fill="rgb(241,143,43)" rx="1"/>
+</g>
+<g><title>utils.py:obs_scalar (0.1%, 0.008s)</title><rect x="990.5" y="40.0" width="0.5" height="17" fill="rgb(242,139,46)" rx="1"/>
+</g>
+<g><title>sensor.py:_weighted_xy (0.1%, 0.007s)</title><rect x="991.2" y="40.0" width="0.5" height="17" fill="rgb(245,85,37)" rx="1"/>
+</g>
+<g><title>fromnumeric.py:max (0.0%, 0.006s)</title><rect x="991.9" y="40.0" width="0.5" height="17" fill="rgb(216,82,36)" rx="1"/>
+</g>
+<g><title>thread.py:_collect_force_observation_bundle (2.1%, 0.274s)</title><rect x="995.5" y="58.0" width="25.0" height="17" fill="rgb(238,101,54)" rx="1"/>
+<text x="997.5" y="71.0" fill="#000">thr..</text>
+</g>
+<g><title>pinch_task.py:_get_observations (1.3%, 0.164s)</title><rect x="995.5" y="40.0" width="14.8" height="17" fill="rgb(248,93,31)" rx="1"/>
+</g>
+<g><title>sensor.py:_compute_force_observation (0.8%, 0.102s)</title><rect x="1010.8" y="40.0" width="9.0" height="17" fill="rgb(253,102,38)" rx="1"/>
+</g>
+<g><title>loop.py:_append_plot_and_debug (1.4%, 0.183s)</title><rect x="1021.0" y="58.0" width="16.5" height="17" fill="rgb(214,90,54)" rx="1"/>
+</g>
+<g><title>loop.py:_runtime_derived_metrics (0.4%, 0.052s)</title><rect x="1021.0" y="40.0" width="4.3" height="17" fill="rgb(233,83,31)" rx="1"/>
+</g>
+<g><title>utils.py:torque_scalar (0.4%, 0.046s)</title><rect x="1025.8" y="40.0" width="3.8" height="17" fill="rgb(202,125,38)" rx="1"/>
+</g>
+<g><title>~:<built-in method builtins.getattr> (0.2%, 0.027s)</title><rect x="1030.1" y="40.0" width="2.0" height="17" fill="rgb(244,135,38)" rx="1"/>
+</g>
+<g><title>~:<method 'get' of 'dict' objects> (0.1%, 0.013s)</title><rect x="1032.6" y="40.0" width="0.8" height="17" fill="rgb(220,114,52)" rx="1"/>
+</g>
+<g><title>utils.py:obs_scalar (0.1%, 0.007s)</title><rect x="1033.9" y="40.0" width="0.5" height="17" fill="rgb(242,139,46)" rx="1"/>
+</g>
+<g><title>threading.py:set (0.0%, 0.006s)</title><rect x="1034.6" y="40.0" width="0.5" height="17" fill="rgb(219,142,57)" rx="1"/>
+</g>
+<g><title>~:<built-in method builtins.max> (0.0%, 0.006s)</title><rect x="1035.1" y="40.0" width="0.5" height="17" fill="rgb(217,125,32)" rx="1"/>
+</g>
+<g><title>pinch_task.py:_get_observations (1.4%, 0.176s)</title><rect x="1038.0" y="58.0" width="15.9" height="17" fill="rgb(248,93,31)" rx="1"/>
+</g>
+<g><title>pinch_task.py:_build_contact_context (0.6%, 0.075s)</title><rect x="1038.0" y="40.0" width="6.5" height="17" fill="rgb(249,136,33)" rx="1"/>
+</g>
+<g><title>models.py:read (0.3%, 0.035s)</title><rect x="1044.9" y="40.0" width="2.8" height="17" fill="rgb(240,112,69)" rx="1"/>
+</g>
+<g><title>~:<method 'copy' of 'numpy.ndarray' objects> (0.1%, 0.017s)</title><rect x="1048.2" y="40.0" width="1.0" height="17" fill="rgb(246,95,49)" rx="1"/>
+</g>
+<g><title>~:<method 'get' of 'dict' objects> (0.1%, 0.011s)</title><rect x="1049.7" y="40.0" width="0.5" height="17" fill="rgb(220,114,52)" rx="1"/>
+</g>
+<g><title>models.py:signal_vector (0.1%, 0.007s)</title><rect x="1050.7" y="40.0" width="0.5" height="17" fill="rgb(242,132,41)" rx="1"/>
+</g>
+<g><title>~:<method 'update' of 'dict' objects> (0.1%, 0.007s)</title><rect x="1051.4" y="40.0" width="0.5" height="17" fill="rgb(231,109,30)" rx="1"/>
+</g>
+<g><title>~:<method 'reshape' of 'numpy.ndarray' objects> (0.1%, 0.007s)</title><rect x="1052.0" y="40.0" width="0.5" height="17" fill="rgb(203,85,33)" rx="1"/>
+</g>
+<g><title>pinch_task.py:step_physics (1.0%, 0.133s)</title><rect x="1054.4" y="58.0" width="11.8" height="17" fill="rgb(251,115,47)" rx="1"/>
+</g>
+<g><title>~:<built-in method mujoco._functions.mj_step> (0.8%, 0.106s)</title><rect x="1054.4" y="40.0" width="9.4" height="17" fill="rgb(204,121,39)" rx="1"/>
+</g>
+<g><title>~:<built-in method time.sleep> (0.1%, 0.008s)</title><rect x="1064.2" y="40.0" width="0.5" height="17" fill="rgb(251,131,40)" rx="1"/>
+</g>
+<g><title>loop.py:_append_plot_and_debug (0.1%, 0.007s)</title><rect x="1064.9" y="40.0" width="0.5" height="17" fill="rgb(214,90,54)" rx="1"/>
+</g>
+<g><title>pinch_task.py:_build_contact_context (0.6%, 0.078s)</title><rect x="1066.7" y="58.0" width="6.7" height="17" fill="rgb(249,136,33)" rx="1"/>
+</g>
+<g><title>pinch_task.py:_scan_contact_metrics_for_site (0.2%, 0.023s)</title><rect x="1066.7" y="40.0" width="1.7" height="17" fill="rgb(253,92,34)" rx="1"/>
+</g>
+<g><title>~:<built-in method builtins.getattr> (0.1%, 0.015s)</title><rect x="1068.9" y="40.0" width="0.9" height="17" fill="rgb(244,135,38)" rx="1"/>
+</g>
+<g><title>~:<method 'get' of 'dict' objects> (0.1%, 0.013s)</title><rect x="1070.3" y="40.0" width="0.7" height="17" fill="rgb(220,114,52)" rx="1"/>
+</g>
+<g><title>thread.py:_build_action_and_offsets (0.6%, 0.071s)</title><rect x="1073.9" y="58.0" width="6.1" height="17" fill="rgb(217,115,31)" rx="1"/>
+</g>
+<g><title>runtime.py:sample (0.3%, 0.039s)</title><rect x="1073.9" y="40.0" width="3.1" height="17" fill="rgb(252,81,40)" rx="1"/>
+</g>
+<g><title>actuation.py:_apply_gripper_topology_control (0.1%, 0.009s)</title><rect x="1077.5" y="40.0" width="0.5" height="17" fill="rgb(229,110,66)" rx="1"/>
+</g>
+<g><title>actuation.py:_apply_lift_command (0.1%, 0.008s)</title><rect x="1078.4" y="40.0" width="0.5" height="17" fill="rgb(239,87,31)" rx="1"/>
+</g>
+<g><title>actuation.py:_neutralize_force_mode_gripper_action (0.1%, 0.007s)</title><rect x="1079.1" y="40.0" width="0.5" height="17" fill="rgb(219,80,31)" rx="1"/>
+</g>
+<g><title>actuation.py:_named_joint_offsets (0.1%, 0.007s)</title><rect x="1079.7" y="40.0" width="0.5" height="17" fill="rgb(225,146,39)" rx="1"/>
+</g>
+<g><title>fromnumeric.py:_wrapfunc (0.5%, 0.065s)</title><rect x="1080.6" y="58.0" width="5.6" height="17" fill="rgb(210,113,58)" rx="1"/>
+</g>
+<g><title>fromnumeric.py:_wrapit (0.3%, 0.044s)</title><rect x="1080.6" y="40.0" width="3.6" height="17" fill="rgb(250,132,34)" rx="1"/>
+</g>
+<g><title>~:<method 'argmax' of 'numpy.ndarray' objects> (0.1%, 0.012s)</title><rect x="1084.6" y="40.0" width="0.6" height="17" fill="rgb(226,92,55)" rx="1"/>
+</g>
+<g><title>~:<built-in method builtins.getattr> (0.1%, 0.007s)</title><rect x="1085.8" y="40.0" width="0.5" height="17" fill="rgb(244,135,38)" rx="1"/>
+</g>
+<g><title>~:<method 'acquire' of '_thread.lock' objects> (0.5%, 0.061s)</title><rect x="1086.7" y="58.0" width="5.2" height="17" fill="rgb(243,150,64)" rx="1"/>
+</g>
+<g><title>threading.py:_bootstrap (0.5%, 0.061s)</title><rect x="1086.7" y="40.0" width="5.2" height="17" fill="rgb(231,151,68)" rx="1"/>
+</g>
+<g><title>_methods.py:_mean (0.4%, 0.057s)</title><rect x="1092.4" y="58.0" width="4.8" height="17" fill="rgb(224,99,60)" rx="1"/>
+</g>
+<g><title>~:<method 'reduce' of 'numpy.ufunc' objects> (0.2%, 0.023s)</title><rect x="1092.4" y="40.0" width="1.7" height="17" fill="rgb(244,114,67)" rx="1"/>
+</g>
+<g><title>_methods.py:_count_reduce_items (0.2%, 0.023s)</title><rect x="1094.5" y="40.0" width="1.6" height="17" fill="rgb(252,138,64)" rx="1"/>
+</g>
+<g><title>thread.py:_advance_controller_with_sim_time (0.3%, 0.044s)</title><rect x="1097.7" y="58.0" width="3.6" height="17" fill="rgb(230,88,40)" rx="1"/>
+</g>
+<g><title>control_lifecycle.py:sync_controller_params (0.2%, 0.022s)</title><rect x="1097.7" y="40.0" width="1.5" height="17" fill="rgb(200,119,51)" rx="1"/>
+</g>
+<g><title>actuation.py:_compute_gripper_commands (0.1%, 0.013s)</title><rect x="1099.7" y="40.0" width="0.7" height="17" fill="rgb(202,148,36)" rx="1"/>
+</g>
+<g><title>actuation.py:_compute_gripper_commands (0.3%, 0.044s)</title><rect x="1101.8" y="58.0" width="3.6" height="17" fill="rgb(202,148,36)" rx="1"/>
+</g>
+<g><title>pid.py:update (0.2%, 0.026s)</title><rect x="1101.8" y="40.0" width="2.0" height="17" fill="rgb(229,107,34)" rx="1"/>
+</g>
+<g><title>actuation.py:_effective_force_output_limit (0.1%, 0.015s)</title><rect x="1104.3" y="40.0" width="0.9" height="17" fill="rgb(224,83,65)" rx="1"/>
+</g>
+<g><title>~:<method 'clip' of 'numpy.ndarray' objects> (0.3%, 0.040s)</title><rect x="1105.9" y="58.0" width="3.2" height="17" fill="rgb(207,148,34)" rx="1"/>
+</g>
+<g><title>_methods.py:_clip (0.3%, 0.040s)</title><rect x="1105.9" y="40.0" width="3.2" height="17" fill="rgb(233,89,62)" rx="1"/>
+</g>
+<g><title>fromnumeric.py:_wrapit (0.3%, 0.037s)</title><rect x="1109.6" y="58.0" width="3.0" height="17" fill="rgb(250,132,34)" rx="1"/>
+</g>
+<g><title>~:<method 'clip' of 'numpy.ndarray' objects> (0.1%, 0.010s)</title><rect x="1109.6" y="40.0" width="0.5" height="17" fill="rgb(207,148,34)" rx="1"/>
+</g>
+<g><title>~:<method 'round' of 'numpy.ndarray' objects> (0.1%, 0.009s)</title><rect x="1110.5" y="40.0" width="0.5" height="17" fill="rgb(254,87,37)" rx="1"/>
+</g>
+<g><title>~:<method 'as_arrays' of 'numpy._core._multiarray_umath._array_converter' objects> (0.1%, 0.007s)</title><rect x="1111.3" y="40.0" width="0.5" height="17" fill="rgb(210,114,31)" rx="1"/>
+</g>
+<g><title>~:<method 'wrap' of 'numpy._core._multiarray_umath._array_converter' objects> (0.1%, 0.007s)</title><rect x="1112.0" y="40.0" width="0.5" height="17" fill="rgb(206,155,59)" rx="1"/>
+</g>
+<g><title>force_intent.py:sync_from_source (0.3%, 0.036s)</title><rect x="1113.0" y="58.0" width="2.9" height="17" fill="rgb(232,127,64)" rx="1"/>
+</g>
+<g><title>force_intent.py:sync_config_from (0.3%, 0.036s)</title><rect x="1113.0" y="40.0" width="2.9" height="17" fill="rgb(211,124,62)" rx="1"/>
+</g>
+<g><title>_function_base_impl.py:interp (0.3%, 0.035s)</title><rect x="1116.4" y="58.0" width="2.7" height="17" fill="rgb(249,120,63)" rx="1"/>
+</g>
+<g><title>~:<built-in method numpy._core._multiarray_umath.interp> (0.2%, 0.025s)</title><rect x="1116.4" y="40.0" width="1.8" height="17" fill="rgb(200,113,58)" rx="1"/>
+</g>
+<g><title>_type_check_impl.py:iscomplexobj (0.0%, 0.006s)</title><rect x="1118.7" y="40.0" width="0.5" height="17" fill="rgb(213,114,38)" rx="1"/>
+</g>
+<g><title>sensor.py:_apply_sensor_measurement_noise (0.3%, 0.035s)</title><rect x="1119.6" y="58.0" width="2.7" height="17" fill="rgb(225,104,36)" rx="1"/>
+</g>
+<g><title>~:<method 'get' of 'dict' objects> (0.1%, 0.012s)</title><rect x="1119.6" y="40.0" width="0.6" height="17" fill="rgb(220,114,52)" rx="1"/>
+</g>
+<g><title>utils.py:torque_scalar (0.3%, 0.035s)</title><rect x="1122.9" y="58.0" width="2.7" height="17" fill="rgb(202,125,38)" rx="1"/>
+</g>
+<g><title>fromnumeric.py:argmax (0.1%, 0.012s)</title><rect x="1122.9" y="40.0" width="0.6" height="17" fill="rgb(206,93,40)" rx="1"/>
+</g>
+<g><title>~:<method 'flatten' of 'numpy.ndarray' objects> (0.1%, 0.012s)</title><rect x="1124.0" y="40.0" width="0.6" height="17" fill="rgb(213,115,34)" rx="1"/>
+</g>
+<g><title>~:<built-in method numpy.array> (0.1%, 0.009s)</title><rect x="1125.1" y="40.0" width="0.5" height="17" fill="rgb(230,137,59)" rx="1"/>
+</g>
+<g><title>fromnumeric.py:mean (0.3%, 0.033s)</title><rect x="1126.1" y="58.0" width="2.6" height="17" fill="rgb(238,83,35)" rx="1"/>
+</g>
+<g><title>_methods.py:_mean (0.3%, 0.033s)</title><rect x="1126.1" y="40.0" width="2.6" height="17" fill="rgb(224,99,60)" rx="1"/>
+</g>
+<g><title>actuation.py:_effective_force_output_limit (0.2%, 0.032s)</title><rect x="1129.2" y="58.0" width="2.5" height="17" fill="rgb(224,83,65)" rx="1"/>
+</g>
+<g><title>actuation.py:_gripper_control_indices (0.1%, 0.018s)</title><rect x="1129.2" y="40.0" width="1.2" height="17" fill="rgb(220,149,35)" rx="1"/>
+</g>
+<g><title>actuation.py:_actuator_is_ctrl_limited (0.1%, 0.010s)</title><rect x="1130.9" y="40.0" width="0.5" height="17" fill="rgb(208,84,32)" rx="1"/>
+</g>
+<g><title>force_intent.py:sync_config_from (0.2%, 0.030s)</title><rect x="1132.2" y="58.0" width="2.2" height="17" fill="rgb(211,124,62)" rx="1"/>
+</g>
+<g><title>~:<built-in method builtins.hasattr> (0.1%, 0.011s)</title><rect x="1132.2" y="40.0" width="0.5" height="17" fill="rgb(215,120,30)" rx="1"/>
+</g>
+<g><title>~:<method 'append' of 'list' objects> (0.1%, 0.009s)</title><rect x="1133.2" y="40.0" width="0.5" height="17" fill="rgb(230,132,34)" rx="1"/>
+</g>
+<g><title>~:<built-in method builtins.getattr> (0.1%, 0.008s)</title><rect x="1134.0" y="40.0" width="0.5" height="17" fill="rgb(244,135,38)" rx="1"/>
+</g>
+<g><title>sensor.py:_stabilize_smart_force (0.2%, 0.028s)</title><rect x="1134.9" y="58.0" width="2.1" height="17" fill="rgb(200,100,44)" rx="1"/>
+</g>
+<g><title>sensor.py:_apply_robust_lpf_force_filter (0.2%, 0.022s)</title><rect x="1134.9" y="40.0" width="1.6" height="17" fill="rgb(217,138,64)" rx="1"/>
+</g>
+<g><title>actuation.py:_topology_joint_offsets (0.2%, 0.027s)</title><rect x="1137.6" y="58.0" width="2.0" height="17" fill="rgb(228,101,63)" rx="1"/>
+</g>
+<g><title>actuation.py:distribute_side_command (0.2%, 0.021s)</title><rect x="1137.6" y="40.0" width="1.5" height="17" fill="rgb(233,155,62)" rx="1"/>
+</g>
+<g><title>models.py:read (0.2%, 0.026s)</title><rect x="1140.0" y="58.0" width="1.9" height="17" fill="rgb(240,112,69)" rx="1"/>
+</g>
+<g><title>~:<built-in method numpy.asarray> (0.1%, 0.007s)</title><rect x="1140.0" y="40.0" width="0.5" height="17" fill="rgb(227,138,58)" rx="1"/>
+</g>
+<g><title>runtime.py:sample (0.2%, 0.025s)</title><rect x="1142.4" y="58.0" width="1.8" height="17" fill="rgb(252,81,40)" rx="1"/>
+</g>
+<g><title>_function_base_impl.py:interp (0.1%, 0.019s)</title><rect x="1142.4" y="40.0" width="1.3" height="17" fill="rgb(249,120,63)" rx="1"/>
+</g>
+<g><title>pid.py:update (0.2%, 0.024s)</title><rect x="1144.8" y="58.0" width="1.8" height="17" fill="rgb(229,107,34)" rx="1"/>
+</g>
+<g><title>fromnumeric.py:clip (0.1%, 0.008s)</title><rect x="1144.8" y="40.0" width="0.5" height="17" fill="rgb(244,147,34)" rx="1"/>
+</g>
+<g><title>fromnumeric.py:clip (0.2%, 0.023s)</title><rect x="1147.0" y="58.0" width="1.7" height="17" fill="rgb(244,147,34)" rx="1"/>
+</g>
+<g><title>fromnumeric.py:_wrapfunc (0.2%, 0.023s)</title><rect x="1147.0" y="40.0" width="1.7" height="17" fill="rgb(210,113,58)" rx="1"/>
+</g>
+<g><title>sensor.py:_apply_robust_lpf_force_filter (0.2%, 0.022s)</title><rect x="1149.2" y="58.0" width="1.5" height="17" fill="rgb(217,138,64)" rx="1"/>
+</g>
+<g><title>sensor.py:_controller_filter_force_context (0.1%, 0.012s)</title><rect x="1149.2" y="40.0" width="0.7" height="17" fill="rgb(218,145,45)" rx="1"/>
+</g>
+<g><title>loop.py:_scenario_max_time (0.2%, 0.022s)</title><rect x="1151.2" y="58.0" width="1.5" height="17" fill="rgb(253,108,41)" rx="1"/>
+</g>
+<g><title>loop.py:_scenario_runtime_tuning (0.1%, 0.017s)</title><rect x="1151.2" y="40.0" width="1.1" height="17" fill="rgb(235,85,40)" rx="1"/>
+</g>
+<g><title>utils.py:obs_scalar (0.2%, 0.021s)</title><rect x="1153.2" y="58.0" width="1.5" height="17" fill="rgb(242,139,46)" rx="1"/>
+</g>
+<g><title>~:<method 'flatten' of 'numpy.ndarray' objects> (0.1%, 0.016s)</title><rect x="1153.2" y="40.0" width="1.0" height="17" fill="rgb(213,115,34)" rx="1"/>
+</g>
+<g><title>~:<built-in method numpy.array> (0.0%, 0.005s)</title><rect x="1154.7" y="40.0" width="0.5" height="17" fill="rgb(230,137,59)" rx="1"/>
+</g>
+<g><title>thread.py:_record_runtime_perf (0.1%, 0.019s)</title><rect x="1155.2" y="58.0" width="1.3" height="17" fill="rgb(227,104,51)" rx="1"/>
+</g>
+<g><title>~:<method 'get' of 'dict' objects> (0.1%, 0.010s)</title><rect x="1155.2" y="40.0" width="0.5" height="17" fill="rgb(220,114,52)" rx="1"/>
+</g>
+<g><title>~:<built-in method builtins.max> (0.1%, 0.007s)</title><rect x="1156.1" y="40.0" width="0.5" height="17" fill="rgb(217,125,32)" rx="1"/>
+</g>
+<g><title>_linalg.py:norm (0.1%, 0.018s)</title><rect x="1157.0" y="58.0" width="1.2" height="17" fill="rgb(200,93,52)" rx="1"/>
+</g>
+<g><title>~:<method 'dot' of 'numpy.ndarray' objects> (0.1%, 0.011s)</title><rect x="1157.0" y="40.0" width="0.5" height="17" fill="rgb(242,111,33)" rx="1"/>
+</g>
+<g><title>loop.py:_runtime_derived_metrics (0.1%, 0.016s)</title><rect x="1158.7" y="58.0" width="1.0" height="17" fill="rgb(233,83,31)" rx="1"/>
+</g>
+<g><title>loop.py:_safe_ratio (0.1%, 0.009s)</title><rect x="1158.7" y="40.0" width="0.5" height="17" fill="rgb(253,148,50)" rx="1"/>
+</g>
+<g><title>sensor.py:_tactile_force_from_adc (0.1%, 0.015s)</title><rect x="1160.2" y="58.0" width="0.9" height="17" fill="rgb(248,100,62)" rx="1"/>
+</g>
+<g><title>models.py:infer_force (0.1%, 0.014s)</title><rect x="1160.2" y="40.0" width="0.8" height="17" fill="rgb(200,112,47)" rx="1"/>
+</g>
+<g><title>sensor.py:_sensor_noise_component_config (0.1%, 0.014s)</title><rect x="1161.6" y="58.0" width="0.8" height="17" fill="rgb(247,99,54)" rx="1"/>
+</g>
+<g><title>~:<built-in method builtins.getattr> (0.1%, 0.010s)</title><rect x="1161.6" y="40.0" width="0.5" height="17" fill="rgb(244,135,38)" rx="1"/>
+</g>
+<g><title>thread.py:_maybe_pause_after_scenario (0.1%, 0.014s)</title><rect x="1163.0" y="58.0" width="0.8" height="17" fill="rgb(221,143,34)" rx="1"/>
+</g>
+<g><title>loop.py:_scenario_max_time (0.1%, 0.011s)</title><rect x="1163.0" y="40.0" width="0.5" height="17" fill="rgb(253,108,41)" rx="1"/>
+</g>
+<g><title>thread.py:_optimization_fidelity_profile (0.1%, 0.013s)</title><rect x="1164.3" y="58.0" width="0.7" height="17" fill="rgb(201,154,64)" rx="1"/>
+</g>
+<g><title>defaults.py:canonical_optimization_fidelity_profile (0.1%, 0.008s)</title><rect x="1164.3" y="40.0" width="0.5" height="17" fill="rgb(235,124,44)" rx="1"/>
+</g>
+<g><title>sensor.py:_aggregate_tactile_force (0.1%, 0.012s)</title><rect x="1165.4" y="58.0" width="0.6" height="17" fill="rgb(203,136,53)" rx="1"/>
+</g>
+<g><title>fromnumeric.py:mean (0.0%, 0.006s)</title><rect x="1165.4" y="40.0" width="0.5" height="17" fill="rgb(238,83,35)" rx="1"/>
+</g>
+<g><title>thread.py:_optimization_speed_scale (0.1%, 0.012s)</title><rect x="1166.6" y="58.0" width="0.6" height="17" fill="rgb(200,116,40)" rx="1"/>
+</g>
+<g><title>fromnumeric.py:clip (0.1%, 0.008s)</title><rect x="1166.6" y="40.0" width="0.5" height="17" fill="rgb(244,147,34)" rx="1"/>
+</g>
+<g><title>pinch_task.py:_scan_contact_metrics_for_site (0.1%, 0.012s)</title><rect x="1167.7" y="58.0" width="0.6" height="17" fill="rgb(253,92,34)" rx="1"/>
+</g>
+<g><title>thread.py:_next_control_batch_timing (0.1%, 0.012s)</title><rect x="1168.8" y="58.0" width="0.6" height="17" fill="rgb(205,105,50)" rx="1"/>
+</g>
+<g><title>fromnumeric.py:_wrapreduction (0.1%, 0.011s)</title><rect x="1169.8" y="58.0" width="0.6" height="17" fill="rgb(216,86,67)" rx="1"/>
+</g>
+<g><title>~:<method 'reduce' of 'numpy.ufunc' objects> (0.1%, 0.010s)</title><rect x="1169.8" y="40.0" width="0.5" height="17" fill="rgb(244,114,67)" rx="1"/>
+</g>
+<g><title>actuation.py:_neutralize_force_mode_gripper_action (0.1%, 0.011s)</title><rect x="1170.9" y="58.0" width="0.5" height="17" fill="rgb(219,80,31)" rx="1"/>
+</g>
+<g><title>actuation.py:_gripper_control_indices (0.1%, 0.011s)</title><rect x="1170.9" y="40.0" width="0.5" height="17" fill="rgb(220,149,35)" rx="1"/>
+</g>
+<g><title>thread.py:_optimization_runtime_pacing_sleep_s (0.1%, 0.011s)</title><rect x="1172.0" y="58.0" width="0.5" height="17" fill="rgb(204,140,44)" rx="1"/>
+</g>
+<g><title>actuation.py:_apply_gripper_topology_control (0.1%, 0.011s)</title><rect x="1173.0" y="58.0" width="0.5" height="17" fill="rgb(229,110,66)" rx="1"/>
+</g>
+<g><title>actuation.py:_topology_joint_offsets (0.1%, 0.010s)</title><rect x="1173.0" y="40.0" width="0.5" height="17" fill="rgb(228,101,63)" rx="1"/>
+</g>
+<g><title>models.py:infer_force (0.1%, 0.011s)</title><rect x="1174.0" y="58.0" width="0.5" height="17" fill="rgb(200,112,47)" rx="1"/>
+</g>
+<g><title>control_lifecycle.py:sync_controller_params (0.1%, 0.010s)</title><rect x="1175.0" y="58.0" width="0.5" height="17" fill="rgb(200,119,51)" rx="1"/>
+</g>
+<g><title>~:<built-in method builtins.getattr> (0.1%, 0.007s)</title><rect x="1175.0" y="40.0" width="0.5" height="17" fill="rgb(244,135,38)" rx="1"/>
+</g>
+<g><title>loop.py:_scenario_runtime_tuning (0.1%, 0.010s)</title><rect x="1176.0" y="58.0" width="0.5" height="17" fill="rgb(235,85,40)" rx="1"/>
+</g>
+<g><title>fromnumeric.py:max (0.1%, 0.010s)</title><rect x="1176.9" y="58.0" width="0.5" height="17" fill="rgb(216,82,36)" rx="1"/>
+</g>
+<g><title>fromnumeric.py:_wrapreduction (0.1%, 0.010s)</title><rect x="1176.9" y="40.0" width="0.5" height="17" fill="rgb(216,86,67)" rx="1"/>
+</g>
+<g><title>thread.py:_should_capture_frame (0.1%, 0.009s)</title><rect x="1177.8" y="58.0" width="0.5" height="17" fill="rgb(249,93,31)" rx="1"/>
+</g>
+<g><title>actuation.py:_gripper_control_indices (0.1%, 0.009s)</title><rect x="1178.7" y="58.0" width="0.5" height="17" fill="rgb(220,149,35)" rx="1"/>
+</g>
+<g><title>models.py:signal_vector (0.1%, 0.009s)</title><rect x="1179.6" y="58.0" width="0.5" height="17" fill="rgb(242,132,41)" rx="1"/>
+</g>
+<g><title>thread.py:_refresh_control_batch_steps (0.1%, 0.008s)</title><rect x="1180.4" y="58.0" width="0.5" height="17" fill="rgb(216,80,60)" rx="1"/>
+</g>
+<g><title>fromnumeric.py:argmax (0.1%, 0.008s)</title><rect x="1181.2" y="58.0" width="0.5" height="17" fill="rgb(206,93,40)" rx="1"/>
+</g>
+<g><title>fromnumeric.py:_wrapfunc (0.1%, 0.008s)</title><rect x="1181.2" y="40.0" width="0.5" height="17" fill="rgb(210,113,58)" rx="1"/>
+</g>
+<g><title>fromnumeric.py:round (0.1%, 0.008s)</title><rect x="1181.9" y="58.0" width="0.5" height="17" fill="rgb(248,117,67)" rx="1"/>
+</g>
+<g><title>fromnumeric.py:_wrapfunc (0.1%, 0.008s)</title><rect x="1181.9" y="40.0" width="0.5" height="17" fill="rgb(210,113,58)" rx="1"/>
+</g>
+<g><title>env.py:_post_env_reset_updates (0.0%, 0.006s)</title><rect x="1182.7" y="58.0" width="0.5" height="17" fill="rgb(227,131,67)" rx="1"/>
+</g>
+<g><title>pinch_task.py:_surface_projection_xy (0.0%, 0.006s)</title><rect x="1183.2" y="58.0" width="0.5" height="17" fill="rgb(223,124,55)" rx="1"/>
+</g>
+<g><title>models.py:_coerce_depth_from_context (0.0%, 0.006s)</title><rect x="1183.8" y="58.0" width="0.5" height="17" fill="rgb(243,125,51)" rx="1"/>
+</g>
+<g><title>typing.py:__subclasscheck__ (0.0%, 0.006s)</title><rect x="1184.3" y="58.0" width="0.5" height="17" fill="rgb(231,158,30)" rx="1"/>
+</g>
+<g><title>thread.py:_optimization_sim_batches (0.0%, 0.006s)</title><rect x="1184.8" y="58.0" width="0.5" height="17" fill="rgb(246,88,38)" rx="1"/>
+</g>
+<g><title>thread.py:_optimization_speed_scale (0.0%, 0.006s)</title><rect x="1184.8" y="40.0" width="0.5" height="17" fill="rgb(200,116,40)" rx="1"/>
+</g>
+<g><title>thread.py:_effective_fidelity_profile (0.0%, 0.006s)</title><rect x="1185.4" y="58.0" width="0.5" height="17" fill="rgb(246,154,60)" rx="1"/>
+</g>
+<g><title>renderer.py:update_scene (0.0%, 0.005s)</title><rect x="1185.9" y="58.0" width="0.5" height="17" fill="rgb(214,112,36)" rx="1"/>
+</g>
+<g><title>~:<built-in method mujoco._functions.mjv_updateScene> (0.0%, 0.005s)</title><rect x="1185.9" y="40.0" width="0.5" height="17" fill="rgb(254,112,43)" rx="1"/>
+</g>
+<g><title>defaults.py:canonical_optimization_fidelity_profile (0.0%, 0.005s)</title><rect x="1186.4" y="58.0" width="0.5" height="17" fill="rgb(235,124,44)" rx="1"/>
+</g>
+</svg>

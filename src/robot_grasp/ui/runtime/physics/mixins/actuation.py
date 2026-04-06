@@ -120,6 +120,15 @@ class PhysicsThreadActuationMixin:
             self.additional_gripper_dirs = []
             self._actuator_name_cache = {}
 
+    def _actuator_name_fallback(self, idx: int) -> str:
+        """Resolve actuator name via mj_id2name when cache is unavailable."""
+        env = getattr(self, "env", None)
+        model = getattr(env, "model", None) if env else None
+        if model is None:
+            return f"act_{idx}"
+        name = mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_ACTUATOR, idx)
+        return name if name else f"act_{idx}"
+
     def _infer_additional_gripper_dir(self, actuator_name: str) -> float:
         name = str(actuator_name or "").lower()
 
@@ -167,7 +176,8 @@ class PhysicsThreadActuationMixin:
             if idx in assigned:
                 continue
 
-            name = self._actuator_name_cache.get(idx, "")
+            cache = getattr(self, "_actuator_name_cache", {})
+            name = cache.get(idx) or self._actuator_name_fallback(idx)
             lname = name.lower()
             if not lname or lname.startswith("act_"):
                 continue
@@ -453,10 +463,10 @@ class PhysicsThreadActuationMixin:
             dirs = dirs + [last] * (len(indices) - len(dirs))
         dir_map = {int(i): float(v) for i, v in zip(indices, dirs)}
 
-        cache = self._actuator_name_cache
+        cache = getattr(self, "_actuator_name_cache", {})
         grouped = {}
         for idx in indices:
-            name = cache.get(int(idx), f"act_{idx}")
+            name = cache.get(int(idx)) or self._actuator_name_fallback(int(idx))
             key = self._multi_finger_key(name, int(idx))
             grouped.setdefault(key, []).append(int(idx))
 
@@ -464,7 +474,9 @@ class PhysicsThreadActuationMixin:
         for key in sorted(grouped.keys()):
             sorted_indices = sorted(
                 grouped[key],
-                key=lambda i: self._actuator_joint_rank(cache.get(int(i), "")),
+                key=lambda i: self._actuator_joint_rank(
+                    cache.get(int(i)) or self._actuator_name_fallback(int(i))
+                ),
             )
             sorted_dirs = [float(dir_map.get(int(i), 1.0)) for i in sorted_indices]
             out.append((str(key), sorted_indices, sorted_dirs))
@@ -670,5 +682,8 @@ class PhysicsThreadActuationMixin:
         return joint_offsets
 
     def _named_joint_offsets(self, joint_offsets):
-        cache = self._actuator_name_cache
-        return {cache.get(idx, f"act_{idx}"): float(delta) for idx, delta in joint_offsets.items()}
+        cache = getattr(self, "_actuator_name_cache", {})
+        return {
+            (cache.get(idx) or self._actuator_name_fallback(idx)): float(delta)
+            for idx, delta in joint_offsets.items()
+        }

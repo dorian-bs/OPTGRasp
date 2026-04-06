@@ -1,0 +1,1473 @@
+~:<built-in method builtins.issubclass>;<frozen abc>:__subclasscheck__ 2165
+runtime.py:_normalized_sensor_key;__init__.py:sub 5
+pinch_task.py:_is_right_tip_sensor;__init__.py:split 561
+threading.py:_bootstrap;~:<method 'disable' of '_lsprof.Profiler' objects> 71
+thread.py:_step_env_action;~:<built-in method math.isfinite> 1
+sensor.py:_apply_robust_lpf_force_filter;~:<built-in method math.isfinite> 772
+loop.py:_append_plot_and_debug;~:<built-in method math.isfinite> 603
+sensor.py:_sensor_noise_timing;~:<built-in method math.sqrt> 1156
+sensor.py:_apply_sensor_measurement_noise;~:<built-in method math.sqrt> 1126
+builder.py:_freeze_mapping;~:<method 'append' of 'list' objects> 3
+pinch_task.py:_get_step_contact_index;~:<method 'append' of 'list' objects> 318
+actuation.py:_effective_force_output_limit;~:<method 'append' of 'list' objects> 1722
+actuation.py:_gripper_control_indices;~:<method 'append' of 'list' objects> 3802
+loop.py:_scenario_max_time;~:<method 'append' of 'list' objects> 659
+_local.py:__init__;~:<method 'append' of 'list' objects> 1
+force_intent.py:sync_config_from;~:<method 'append' of 'list' objects> 8927
+bootstrap.py:init_env;~:<method 'append' of 'list' objects> 4
+env.py:_apply_object_pose_noise;~:<method 'append' of 'list' objects> 1
+_local.py:__init__;~:<method 'extend' of 'list' objects> 1
+<frozen posixpath>:realpath;~:<method 'pop' of 'list' objects> 1
+~:<built-in method _io.open>;~:<method 'get' of 'dict' objects> 1
+threading.py:_bootstrap;~:<method 'get' of 'dict' objects> 4598
+fromnumeric.py:argmax;~:<method 'get' of 'dict' objects> 1
+parser.py:parse_xml_root;~:<method 'get' of 'dict' objects> 1
+ElementTree.py:parse;~:<method 'get' of 'dict' objects> 1
+defaults.py:default_tip_material_profile_for_family;~:<method 'get' of 'dict' objects> 1
+profiles.py:resolve_robot_profile;~:<method 'get' of 'dict' objects> 1
+profiles.py:sensor_rules_for_xml;~:<method 'get' of 'dict' objects> 1
+defaults.py:object_material_preset_params;~:<method 'get' of 'dict' objects> 1
+catalog.py:resolve_scenario_id;~:<method 'get' of 'dict' objects> 1
+thread.py:_build_action_and_offsets;~:<method 'get' of 'dict' objects> 1
+profiles.py:_camera_profile;~:<method 'get' of 'dict' objects> 1
+actuation.py:_named_joint_offsets;~:<method 'get' of 'dict' objects> 2057
+factory.py:_coerce_channel;~:<method 'get' of 'dict' objects> 1
+models.py:_coerce_depth_from_context;~:<method 'get' of 'dict' objects> 1093
+sensor.py:<genexpr>;~:<method 'get' of 'dict' objects> 1041
+renderer.py:__init__;~:<method 'get' of 'dict' objects> 2
+pinch_task.py:_get_step_contact_index;~:<method 'get' of 'dict' objects> 215
+camera.py:apply_camera_config_to_state;~:<method 'get' of 'dict' objects> 1
+pinch_task.py:_build_contact_context;~:<method 'get' of 'dict' objects> 12942
+env.py:_post_env_reset_updates;~:<method 'get' of 'dict' objects> 1
+pinch_task.py:_sensor_tip_radius_m;~:<method 'get' of 'dict' objects> 508
+thread.py:_control_snapshot;~:<method 'get' of 'dict' objects> 1606
+thread.py:_step_env_action;~:<method 'get' of 'dict' objects> 504
+thread.py:_collect_force_observation_bundle;~:<method 'get' of 'dict' objects> 9
+thread.py:_optimization_runtime_pacing_sleep_s;~:<method 'get' of 'dict' objects> 625
+factory.py:build_sensor_processor;~:<method 'get' of 'dict' objects> 4
+actuation.py:_compute_gripper_commands;~:<method 'get' of 'dict' objects> 593
+pinch_task.py:_build_sensor_classification_cache;~:<method 'get' of 'dict' objects> 1
+pinch_task.py:step_physics;~:<method 'get' of 'dict' objects> 472
+loop.py:_scenario_runtime_tuning;~:<method 'get' of 'dict' objects> 2392
+sensor.py:_build_channel_classification_cache;~:<method 'get' of 'dict' objects> 1
+loop.py:_scenario_max_time;~:<method 'get' of 'dict' objects> 528
+sensor_config.py:normalize_sensor_config;~:<method 'get' of 'dict' objects> 1
+sensor.py:_ideal_tactile_force;~:<method 'get' of 'dict' objects> 3441
+loop.py:_append_plot_and_debug;~:<method 'get' of 'dict' objects> 13479
+profile_unified.py:_wait_for_runtime;~:<method 'get' of 'dict' objects> 1
+_function_base_impl.py:interp;~:<method 'get' of 'dict' objects> 1
+control_lifecycle.py:sync_controller_params;~:<method 'get' of 'dict' objects> 1026
+builder.py:build_active_xml;~:<method 'get' of 'dict' objects> 1
+renderer.py:render;~:<method 'get' of 'dict' objects> 589
+pinch_task.py:_scan_contact_metrics_for_site;~:<method 'get' of 'dict' objects> 176
+utils.py:torque_scalar;~:<method 'get' of 'dict' objects> 1
+sensor_config.py:build_active_sensor_config;~:<method 'get' of 'dict' objects> 1
+loop.py:_runtime_derived_metrics;~:<method 'get' of 'dict' objects> 2094
+pinch_task.py:_get_observations;~:<method 'get' of 'dict' objects> 10595
+thread.py:_apply_optimization_runtime_pacing;~:<method 'get' of 'dict' objects> 4555
+thread.py:_record_runtime_perf;~:<method 'get' of 'dict' objects> 9708
+factory.py:get_or_build;~:<method 'get' of 'dict' objects> 1
+pinch_task.py:reset;~:<method 'get' of 'dict' objects> 2
+pinch_task.py:_load_or_cache_model;~:<method 'get' of 'dict' objects> 1
+pinch_task.py:_sensor_tip_length_m;~:<method 'get' of 'dict' objects> 358
+pinch_task.py:_sensor_surface_half_length_m;~:<method 'get' of 'dict' objects> 512
+sensor.py:_compute_force_observation;~:<method 'get' of 'dict' objects> 3326
+loop.py:capture_frame;~:<method 'get' of 'dict' objects> 232
+sensor.py:_apply_sensor_measurement_noise;~:<method 'get' of 'dict' objects> 12068
+sensor.py:_tactile_force_from_adc;~:<method 'get' of 'dict' objects> 1028
+sensor.py:_adc_zero_baseline;~:<method 'get' of 'dict' objects> 1
+pinch_task.py:_build_contact_context;~:<method 'setdefault' of 'dict' objects> 2
+thread.py:_collect_force_observation_bundle;~:<method 'setdefault' of 'dict' objects> 2
+factory.py:build_sensor_processor;~:<method 'setdefault' of 'dict' objects> 1
+sensor_config.py:build_active_sensor_config;~:<method 'setdefault' of 'dict' objects> 1
+pinch_task.py:_get_observations;~:<method 'setdefault' of 'dict' objects> 3044
+pinch_task.py:_build_sensor_descendant_sets;~:<method 'setdefault' of 'dict' objects> 1
+sensor_config.py:normalize_sensor_config;~:<method 'pop' of 'dict' objects> 1
+ElementTree.py:parse;~:<method 'keys' of 'dict' objects> 1
+builder.py:_freeze_mapping;~:<method 'keys' of 'dict' objects> 1
+runtime.py:sample;~:<method 'keys' of 'dict' objects> 897
+thread.py:_collect_force_observation_bundle;~:<method 'keys' of 'dict' objects> 2
+pinch_task.py:__init__;~:<method 'keys' of 'dict' objects> 1
+_function_base_impl.py:interp;~:<method 'keys' of 'dict' objects> 1
+sensor_config.py:build_active_sensor_config;~:<method 'keys' of 'dict' objects> 1
+defaults.py:canonical_tip_body_type;~:<method 'items' of 'dict' objects> 1
+runtime_logging.py:log_event;~:<method 'items' of 'dict' objects> 1
+profiles.py:_profile_token_hits;~:<method 'items' of 'dict' objects> 1
+actuation.py:_named_joint_offsets;~:<method 'items' of 'dict' objects> 516
+factory.py:_make_key;~:<method 'items' of 'dict' objects> 1
+runtime.py:sample;~:<method 'items' of 'dict' objects> 721
+actuation.py:_apply_gripper_topology_control;~:<method 'items' of 'dict' objects> 657
+thread.py:_step_env_action;~:<method 'items' of 'dict' objects> 4
+pinch_task.py:__init__;~:<method 'items' of 'dict' objects> 1
+sensor.py:_build_channel_classification_cache;~:<method 'items' of 'dict' objects> 1
+sensor_config.py:normalize_sensor_config;~:<method 'items' of 'dict' objects> 1
+sensor.py:_weighted_xy;~:<method 'items' of 'dict' objects> 1128
+loop.py:_append_plot_and_debug;~:<method 'items' of 'dict' objects> 3629
+_function_base_impl.py:interp;~:<method 'items' of 'dict' objects> 1
+fromnumeric.py:_wrapreduction;~:<method 'items' of 'dict' objects> 1558
+sensor_config.py:build_active_sensor_config;~:<method 'items' of 'dict' objects> 1
+loop.py:_runtime_derived_metrics;~:<method 'items' of 'dict' objects> 716
+thread.py:_record_runtime_perf;~:<method 'items' of 'dict' objects> 1305
+pinch_task.py:_build_sensor_descendant_sets;~:<method 'items' of 'dict' objects> 1
+env.py:_apply_sensor_state_buffers;~:<method 'values' of 'dict' objects> 1
+pinch_task.py:step_physics;~:<method 'values' of 'dict' objects> 1
+thread.py:_record_runtime_perf;~:<method 'values' of 'dict' objects> 15
+sensor.py:_compute_force_observation;~:<method 'values' of 'dict' objects> 2056
+sensor.py:_apply_sensor_measurement_noise;~:<method 'values' of 'dict' objects> 1599
+pinch_task.py:_build_contact_context;~:<method 'update' of 'dict' objects> 7
+thread.py:_step_env_action;~:<method 'update' of 'dict' objects> 5
+thread.py:_collect_force_observation_bundle;~:<method 'update' of 'dict' objects> 7
+actuation.py:_topology_joint_offsets;~:<method 'update' of 'dict' objects> 2022
+loop.py:_append_plot_and_debug;~:<method 'update' of 'dict' objects> 4665
+pinch_task.py:_get_observations;~:<method 'update' of 'dict' objects> 6548
+actuation.py:_gripper_control_indices;~:<method 'add' of 'set' objects> 4493
+pinch_task.py:_build_sensor_descendant_sets;~:<method 'add' of 'set' objects> 2
+actuation.py:_refresh_additional_gripper_actuators;~:<method 'update' of 'set' objects> 2
+_local.py:__new__;~:<built-in method __new__ of type object at 0x1035ebcf0> 3
+builder.py:_make_xml_cache_key;~:<method 'encode' of 'str' objects> 1
+pinch_task.py:_load_or_cache_model;~:<method 'encode' of 'str' objects> 1
+parser.py:read_custom_numerics;~:<method 'split' of 'str' objects> 1
+<frozen posixpath>:realpath;~:<method 'split' of 'str' objects> 1
+_local.py:_parse_path;~:<method 'split' of 'str' objects> 3
+_local.py:_format_parsed_parts;~:<method 'join' of 'str' objects> 2
+bootstrap.py:init_env;~:<method 'join' of 'str' objects> 1
+ElementTree.py:parse;~:<method 'lower' of 'str' objects> 1
+defaults.py:canonical_sensor_model_name;~:<method 'lower' of 'str' objects> 2
+defaults.py:canonical_tip_body_type;~:<method 'lower' of 'str' objects> 1
+topology.py:_name_rank;~:<method 'lower' of 'str' objects> 1
+presets.py:<genexpr>;~:<method 'lower' of 'str' objects> 1
+profiles.py:_has_any_token;~:<method 'lower' of 'str' objects> 5
+defaults.py:canonical_input_filter_method;~:<method 'lower' of 'str' objects> 803
+control_plugins.py:<genexpr>;~:<method 'lower' of 'str' objects> 1
+control_plugins.py:_xml_match_score;~:<method 'lower' of 'str' objects> 1
+defaults.py:canonical_object_material_preset;~:<method 'lower' of 'str' objects> 1
+runtime.py:_normalized_sensor_key;~:<method 'lower' of 'str' objects> 3
+pinch_task.py:_is_right_tip_sensor;~:<method 'lower' of 'str' objects> 119
+presets.py:recommended_model_for_sensor;~:<method 'lower' of 'str' objects> 1
+defaults.py:canonical_optimization_fidelity_profile;~:<method 'lower' of 'str' objects> 2729
+actuation.py:<genexpr>;~:<method 'lower' of 'str' objects> 2
+actuation.py:<genexpr>;~:<method 'lower' of 'str' objects> 1
+pinch_task.py:<genexpr>;~:<method 'lower' of 'str' objects> 1
+env.py:<genexpr>;~:<method 'lower' of 'str' objects> 2
+sensor_config.py:<genexpr>;~:<method 'lower' of 'str' objects> 3
+sensor_config.py:<genexpr>;~:<method 'lower' of 'str' objects> 1
+sensor_config.py:<genexpr>;~:<method 'lower' of 'str' objects> 1
+profiles.py:_xml_signature_blob;~:<method 'lower' of 'str' objects> 1
+factory.py:build_sensor_processor;~:<method 'lower' of 'str' objects> 1
+env.py:_refresh_sensor_signs;~:<method 'lower' of 'str' objects> 1
+ElementTree.py:write;~:<method 'lower' of 'str' objects> 1
+parser.py:read_custom_numerics;~:<method 'lower' of 'str' objects> 1
+ElementTree.py:_get_writer;~:<method 'lower' of 'str' objects> 1
+parser.py:read_custom_numeric;~:<method 'lower' of 'str' objects> 1
+topology.py:infer_gripper_topology;~:<method 'lower' of 'str' objects> 1
+presets.py:auto_sensor_overrides_for_xml;~:<method 'lower' of 'str' objects> 1
+actuation.py:_detect_actuator_layout;~:<method 'lower' of 'str' objects> 1
+bootstrap.py:init_env;~:<method 'lower' of 'str' objects> 13
+env.py:_apply_object_pose_noise;~:<method 'lower' of 'str' objects> 1
+defaults.py:canonical_tip_body_type;~:<method 'strip' of 'str' objects> 1
+defaults.py:canonical_input_filter_method;~:<method 'strip' of 'str' objects> 879
+control_plugins.py:_xml_match_score;~:<method 'strip' of 'str' objects> 1
+defaults.py:canonical_object_material_preset;~:<method 'strip' of 'str' objects> 1
+defaults.py:canonical_force_command_mode;~:<method 'strip' of 'str' objects> 1459
+catalog.py:resolve_scenario_id;~:<method 'strip' of 'str' objects> 1
+runtime.py:_normalized_sensor_key;~:<method 'strip' of 'str' objects> 1
+pinch_task.py:_is_right_tip_sensor;~:<method 'strip' of 'str' objects> 115
+defaults.py:canonical_optimization_fidelity_profile;~:<method 'strip' of 'str' objects> 2654
+pinch_task.py:_is_relative_path;~:<method 'strip' of 'str' objects> 4
+pinch_task.py:<genexpr>;~:<method 'strip' of 'str' objects> 1
+profiles.py:_xml_signature_blob;~:<method 'strip' of 'str' objects> 1
+pinch_task.py:_detect_soft_touch_sensor_names;~:<method 'strip' of 'str' objects> 1
+env.py:_refresh_sensor_signs;~:<method 'strip' of 'str' objects> 1
+sensor_config.py:normalize_sensor_config;~:<method 'strip' of 'str' objects> 1
+parser.py:read_custom_numerics;~:<method 'strip' of 'str' objects> 3
+parser.py:read_custom_numeric;~:<method 'strip' of 'str' objects> 1
+sensor_config.py:build_active_sensor_config;~:<method 'strip' of 'str' objects> 1
+pinch_task.py:_walk_body;~:<method 'strip' of 'str' objects> 1
+bootstrap.py:init_env;~:<method 'strip' of 'str' objects> 13
+defaults.py:canonical_sensor_model_name;~:<method 'upper' of 'str' objects> 1
+ElementTree.py:parse;~:<method 'startswith' of 'str' objects> 1
+<frozen posixpath>:realpath;~:<method 'startswith' of 'str' objects> 1
+<frozen posixpath>:join;~:<method 'startswith' of 'str' objects> 1
+topology.py:infer_gripper_topology;~:<method 'startswith' of 'str' objects> 1
+<frozen posixpath>:join;~:<method 'endswith' of 'str' objects> 1
+loop.py:_safe_ratio;~:<built-in method builtins.abs> 2148
+actuation.py:normalize_pair;~:<built-in method builtins.abs> 804
+sensor.py:<genexpr>;~:<built-in method builtins.abs> 760
+control_lifecycle.py:init_controllers;~:<built-in method builtins.abs> 1
+actuation.py:_effective_force_output_limit;~:<built-in method builtins.abs> 667
+thread.py:_optimization_runtime_pacing_sleep_s;~:<built-in method builtins.abs> 752
+thread.py:_advance_controller_with_sim_time;~:<built-in method builtins.abs> 444
+models.py:infer_force;~:<built-in method builtins.abs> 1541
+pinch_task.py:_surface_projection_xy;~:<built-in method builtins.abs> 89
+loop.py:_append_plot_and_debug;~:<built-in method builtins.abs> 434
+pid.py:update;~:<built-in method builtins.abs> 604
+loop.py:_runtime_derived_metrics;~:<built-in method builtins.abs> 536
+sensor.py:_apply_sensor_measurement_noise;~:<built-in method builtins.abs> 1069
+profiles.py:_has_any_token;~:<built-in method builtins.any> 18
+presets.py:recommended_model_for_sensor;~:<built-in method builtins.any> 1
+sensor_config.py:xml_has_include;~:<built-in method builtins.any> 1
+env.py:_apply_sensor_state_buffers;~:<built-in method builtins.any> 3
+actuation.py:_effective_force_output_limit;~:<built-in method builtins.any> 714
+presets.py:auto_sensor_overrides_for_xml;~:<built-in method builtins.any> 1
+sensor_config.py:build_active_sensor_config;~:<built-in method builtins.any> 5
+pinch_task.py:_walk_body;~:<built-in method builtins.any> 2
+env.py:_apply_object_pose_noise;~:<built-in method builtins.any> 1
+sensor.py:_apply_sensor_measurement_noise;~:<built-in method builtins.any> 3141
+thread.py:_step_env_action;~:<built-in method builtins.callable> 482
+contextlib.py:__init__;~:<built-in method builtins.getattr> 1
+threading.py:_bootstrap;~:<built-in method builtins.getattr> 894
+fromnumeric.py:_wrapit;~:<built-in method builtins.getattr> 4905
+fromnumeric.py:argmax;~:<built-in method builtins.getattr> 1
+fromnumeric.py:_wrapfunc;~:<built-in method builtins.getattr> 7173
+thread.py:_build_action_and_offsets;~:<built-in method builtins.getattr> 1
+thread.py:_effective_fidelity_profile;~:<built-in method builtins.getattr> 489
+actuation.py:_named_joint_offsets;~:<built-in method builtins.getattr> 1346
+thread.py:_optimization_fidelity_profile;~:<built-in method builtins.getattr> 3254
+actuation.py:_plugin_gripper_tokens;~:<built-in method builtins.getattr> 1
+actuation.py:_plugin_tactile_tokens;~:<built-in method builtins.getattr> 1
+thread.py:_controller_period_s;~:<built-in method builtins.getattr> 2676
+env.py:_get_sensor_processor_cache;~:<built-in method builtins.getattr> 1
+renderer.py:__init__;~:<built-in method builtins.getattr> 1
+runtime.py:infer_sensor_force_signs;~:<built-in method builtins.getattr> 1
+env.py:_apply_sensor_state_buffers;~:<built-in method builtins.getattr> 1
+pinch_task.py:_get_step_contact_index;~:<built-in method builtins.getattr> 824
+control_lifecycle.py:init_controllers;~:<built-in method builtins.getattr> 3
+pinch_task.py:_build_contact_context;~:<built-in method builtins.getattr> 14719
+env.py:_post_env_reset_updates;~:<built-in method builtins.getattr> 1
+thread.py:_control_snapshot;~:<built-in method builtins.getattr> 457
+thread.py:_step_env_action;~:<built-in method builtins.getattr> 1395
+thread.py:_collect_force_observation_bundle;~:<built-in method builtins.getattr> 2107
+thread.py:_should_capture_frame;~:<built-in method builtins.getattr> 4266
+thread.py:_optimization_runtime_pacing_sleep_s;~:<built-in method builtins.getattr> 1902
+env.py:_create_env_instance;~:<built-in method builtins.getattr> 1
+actuation.py:_compute_gripper_commands;~:<built-in method builtins.getattr> 1017
+sensor.py:_apply_robust_lpf_force_filter;~:<built-in method builtins.getattr> 4000
+env.py:_refresh_sensor_signs;~:<built-in method builtins.getattr> 1
+pinch_task.py:step_physics;~:<built-in method builtins.getattr> 87
+loop.py:_scenario_runtime_tuning;~:<built-in method builtins.getattr> 4774
+loop.py:_sync_target_force_from_scenario;~:<built-in method builtins.getattr> 1941
+sensor.py:_build_channel_classification_cache;~:<built-in method builtins.getattr> 1
+sensor.py:_stabilize_smart_force;~:<built-in method builtins.getattr> 1778
+loop.py:_scenario_max_time;~:<built-in method builtins.getattr> 2191
+sensor.py:_controller_filter_force_context;~:<built-in method builtins.getattr> 1112
+loop.py:_append_plot_and_debug;~:<built-in method builtins.getattr> 26683
+ElementTree.py:_get_writer;~:<built-in method builtins.getattr> 1
+profile_unified.py:_wait_for_runtime;~:<built-in method builtins.getattr> 1
+force_intent.py:sync_config_from;~:<built-in method builtins.getattr> 7815
+control_lifecycle.py:sync_controller_params;~:<built-in method builtins.getattr> 6996
+renderer.py:render;~:<built-in method builtins.getattr> 73
+pinch_task.py:_scan_contact_metrics_for_site;~:<built-in method builtins.getattr> 2282
+utils.py:torque_scalar;~:<built-in method builtins.getattr> 2
+sensor_config.py:build_active_sensor_config;~:<built-in method builtins.getattr> 1
+pinch_task.py:_get_observations;~:<built-in method builtins.getattr> 2132
+loop.py:_scenario_should_pause;~:<built-in method builtins.getattr> 999
+thread.py:_apply_optimization_runtime_pacing;~:<built-in method builtins.getattr> 1747
+thread.py:_optimization_speed_scale;~:<built-in method builtins.getattr> 2301
+sensor.py:_active_tactile_channels;~:<built-in method builtins.getattr> 729
+thread.py:_record_runtime_perf;~:<built-in method builtins.getattr> 14
+loop.py:_loop_state_snapshot;~:<built-in method builtins.getattr> 1439
+pinch_task.py:reset;~:<built-in method builtins.getattr> 1
+sensor.py:_sensor_noise_timing;~:<built-in method builtins.getattr> 1572
+sensor.py:_channel_uses_surrogate_family;~:<built-in method builtins.getattr> 1121
+sensor.py:_sensor_noise_component_config;~:<built-in method builtins.getattr> 10057
+sensor.py:_nominal_force_location_geom_radius_m;~:<built-in method builtins.getattr> 1709
+sensor.py:_nominal_force_location_geom_length_m;~:<built-in method builtins.getattr> 680
+sensor.py:_is_complex_force_location_channel;~:<built-in method builtins.getattr> 1747
+bootstrap.py:init_env;~:<built-in method builtins.getattr> 1
+env.py:_apply_object_pose_noise;~:<built-in method builtins.getattr> 1
+sensor.py:_compute_force_observation;~:<built-in method builtins.getattr> 1305
+loop.py:capture_frame;~:<built-in method builtins.getattr> 1296
+sensor.py:_apply_sensor_measurement_noise;~:<built-in method builtins.getattr> 2370
+sensor.py:_adc_zero_baseline;~:<built-in method builtins.getattr> 1
+ElementTree.py:iselement;~:<built-in method builtins.hasattr> 1
+control_lifecycle.py:init_controllers;~:<built-in method builtins.hasattr> 1
+pinch_task.py:_build_contact_context;~:<built-in method builtins.hasattr> 3
+thread.py:_collect_force_observation_bundle;~:<built-in method builtins.hasattr> 3
+actuation.py:_compute_gripper_commands;~:<built-in method builtins.hasattr> 681
+pinch_task.py:step_physics;~:<built-in method builtins.hasattr> 1
+ElementTree.py:parse;~:<built-in method builtins.hasattr> 1
+profile_unified.py:_wait_for_runtime;~:<built-in method builtins.hasattr> 1
+_methods.py:_mean;~:<built-in method builtins.hasattr> 3213
+force_intent.py:sync_config_from;~:<built-in method builtins.hasattr> 10760
+control_lifecycle.py:sync_controller_params;~:<built-in method builtins.hasattr> 1
+pinch_task.py:_get_observations;~:<built-in method builtins.hasattr> 4524
+thread.py:_apply_optimization_runtime_pacing;~:<built-in method builtins.hasattr> 1
+pinch_task.py:reset;~:<built-in method builtins.hasattr> 1
+sensor.py:_adc_zero_baseline;~:<built-in method builtins.hasattr> 3
+force_intent.py:sync_config_from;~:<built-in method builtins.hash> 2001
+<frozen posixpath>:_get_sep;~:<built-in method builtins.isinstance> 1
+typing.py:__subclasscheck__;~:<built-in method builtins.isinstance> 1985
+__init__.py:log;~:<built-in method builtins.isinstance> 1
+builder.py:_freeze_mapping;~:<built-in method builtins.isinstance> 8
+factory.py:_make_key;~:<built-in method builtins.isinstance> 1
+models.py:_coerce_depth_from_context;~:<built-in method builtins.isinstance> 3810
+renderer.py:update_scene;~:<built-in method builtins.isinstance> 84
+camera.py:apply_camera_config_to_state;~:<built-in method builtins.isinstance> 1
+pinch_task.py:_build_contact_context;~:<built-in method builtins.isinstance> 3316
+actuation.py:_apply_gripper_topology_control;~:<built-in method builtins.isinstance> 474
+pinch_task.py:_sensor_tip_radius_m;~:<built-in method builtins.isinstance> 384
+thread.py:_step_env_action;~:<built-in method builtins.isinstance> 1
+thread.py:_collect_force_observation_bundle;~:<built-in method builtins.isinstance> 1
+actuation.py:_refresh_additional_gripper_actuators;~:<built-in method builtins.isinstance> 1
+factory.py:build_sensor_processor;~:<built-in method builtins.isinstance> 3
+actuation.py:_gripper_control_indices;~:<built-in method builtins.isinstance> 798
+actuation.py:_topology_joint_offsets;~:<built-in method builtins.isinstance> 1143
+pinch_task.py:_build_sensor_classification_cache;~:<built-in method builtins.isinstance> 1
+loop.py:_scenario_runtime_tuning;~:<built-in method builtins.isinstance> 839
+sensor_config.py:normalize_sensor_config;~:<built-in method builtins.isinstance> 1
+sensor.py:_weighted_xy;~:<built-in method builtins.isinstance> 1263
+sensor.py:_ideal_tactile_force;~:<built-in method builtins.isinstance> 1433
+ElementTree.py:_serialize_xml;~:<built-in method builtins.isinstance> 32
+ElementTree.py:_namespaces;~:<built-in method builtins.isinstance> 28
+loop.py:_append_plot_and_debug;~:<built-in method builtins.isinstance> 3071
+force_intent.py:_coerce_config_value;~:<built-in method builtins.isinstance> 2
+__init__.py:_compile;~:<built-in method builtins.isinstance> 311
+_local.py:__init__;~:<built-in method builtins.isinstance> 3
+_methods.py:_mean;~:<built-in method builtins.isinstance> 2463
+<frozen posixpath>:realpath;~:<built-in method builtins.isinstance> 1
+pid.py:update;~:<built-in method builtins.isinstance> 730
+pinch_task.py:_scan_contact_metrics_for_site;~:<built-in method builtins.isinstance> 1
+sensor_config.py:build_active_sensor_config;~:<built-in method builtins.isinstance> 1
+pinch_task.py:_get_observations;~:<built-in method builtins.isinstance> 1972
+actuation.py:distribute_side_command;~:<built-in method builtins.isinstance> 736
+pinch_task.py:_sensor_tip_length_m;~:<built-in method builtins.isinstance> 329
+pinch_task.py:_sensor_surface_half_length_m;~:<built-in method builtins.isinstance> 335
+sensor.py:_compute_force_observation;~:<built-in method builtins.isinstance> 3365
+sensor.py:_apply_sensor_measurement_noise;~:<built-in method builtins.isinstance> 747
+typing.py:__subclasscheck__;~:<built-in method builtins.issubclass> 3738
+_linalg.py:isComplexType;~:<built-in method builtins.issubclass> 901
+_type_check_impl.py:iscomplexobj;~:<built-in method builtins.issubclass> 1831
+_methods.py:_mean;~:<built-in method builtins.issubclass> 3876
+_linalg.py:norm;~:<built-in method builtins.issubclass> 1184
+threading.py:notify_all;~:<built-in method builtins.len> 429
+_local.py:_raw_path;~:<built-in method builtins.len> 1
+camera.py:apply_camera_config_to_state;~:<built-in method builtins.len> 1
+thread.py:_step_env_action;~:<built-in method builtins.len> 1
+loop.py:_scenario_max_time;~:<built-in method builtins.len> 672
+ElementTree.py:_serialize_xml;~:<built-in method builtins.len> 2
+__init__.py:__init__;~:<built-in method builtins.len> 1
+loop.py:_append_plot_and_debug;~:<built-in method builtins.len> 789
+<frozen posixpath>:realpath;~:<built-in method builtins.len> 1
+topology.py:infer_gripper_topology;~:<built-in method builtins.len> 1
+presets.py:auto_sensor_overrides_for_xml;~:<built-in method builtins.len> 1
+actuation.py:distribute_side_command;~:<built-in method builtins.len> 1559
+thread.py:_record_runtime_perf;~:<built-in method builtins.len> 9
+factory.py:get_or_build;~:<built-in method builtins.len> 1
+threading.py:join;~:<built-in method builtins.max> 1
+threading.py:_bootstrap;~:<built-in method builtins.max> 216
+force_intent.py:enforce_tracking_output_bounds;~:<built-in method builtins.max> 308
+thread.py:_optimization_pacing_sleep_s;~:<built-in method builtins.max> 1501
+thread.py:_runtime_loop_sleep_s;~:<built-in method builtins.max> 723
+models.py:_clip_voltage;~:<built-in method builtins.max> 1478
+factory.py:_coerce_channel;~:<built-in method builtins.max> 1
+models.py:_coerce_depth_from_context;~:<built-in method builtins.max> 825
+sensor.py:_aggregate_tactile_force;~:<built-in method builtins.max> 1561
+thread.py:_optimization_diagnostics_enabled;~:<built-in method builtins.max> 413
+thread.py:_optimization_publish_stride;~:<built-in method builtins.max> 864
+thread.py:_controller_period_s;~:<built-in method builtins.max> 1179
+~:<built-in method mujoco._functions.mj_contactForce>;~:<built-in method builtins.max> 1
+renderer.py:__init__;~:<built-in method builtins.max> 1
+runtime.py:sample;~:<built-in method builtins.max> 473
+control_lifecycle.py:init_controllers;~:<built-in method builtins.max> 1
+pinch_task.py:_build_contact_context;~:<built-in method builtins.max> 2503
+thread.py:_next_control_batch_timing;~:<built-in method builtins.max> 1398
+env.py:_post_env_reset_updates;~:<built-in method builtins.max> 1
+thread.py:_step_env_action;~:<built-in method builtins.max> 447
+actuation.py:_effective_force_output_limit;~:<built-in method builtins.max> 677
+actuation.py:_torque_default_bounds_from_model;~:<built-in method builtins.max> 1
+thread.py:_should_capture_frame;~:<built-in method builtins.max> 477
+thread.py:_optimization_runtime_pacing_sleep_s;~:<built-in method builtins.max> 1689
+thread.py:_advance_controller_with_sim_time;~:<built-in method builtins.max> 1986
+actuation.py:_compute_gripper_commands;~:<built-in method builtins.max> 386
+models.py:read;~:<built-in method builtins.max> 2268
+models.py:infer_force;~:<built-in method builtins.max> 723
+pinch_task.py:_surface_projection_xy;~:<built-in method builtins.max> 130
+sensor.py:_apply_robust_lpf_force_filter;~:<built-in method builtins.max> 2463
+pinch_task.py:step_physics;~:<built-in method builtins.max> 409
+models.py:__init__;~:<built-in method builtins.max> 1
+loop.py:_scenario_runtime_tuning;~:<built-in method builtins.max> 756
+sensor.py:_stabilize_smart_force;~:<built-in method builtins.max> 737
+loop.py:_scenario_max_time;~:<built-in method builtins.max> 859
+sensor_config.py:normalize_sensor_config;~:<built-in method builtins.max> 1
+sensor.py:_controller_filter_force_context;~:<built-in method builtins.max> 3263
+force_intent.py:precontact_command;~:<built-in method builtins.max> 596
+loop.py:_append_plot_and_debug;~:<built-in method builtins.max> 5775
+defaults.py:default_sensor_config_entry;~:<built-in method builtins.max> 1
+renderer.py:render;~:<built-in method builtins.max> 20
+pid.py:update;~:<built-in method builtins.max> 984
+pinch_task.py:_scan_contact_metrics_for_site;~:<built-in method builtins.max> 175
+presets.py:auto_sensor_overrides_for_xml;~:<built-in method builtins.max> 1
+sensor_config.py:build_active_sensor_config;~:<built-in method builtins.max> 1
+loop.py:_runtime_derived_metrics;~:<built-in method builtins.max> 3450
+pinch_task.py:_get_observations;~:<built-in method builtins.max> 2
+thread.py:_apply_optimization_runtime_pacing;~:<built-in method builtins.max> 623
+actuation.py:distribute_side_command;~:<built-in method builtins.max> 1126
+thread.py:_refresh_control_batch_steps;~:<built-in method builtins.max> 2353
+thread.py:_record_runtime_perf;~:<built-in method builtins.max> 7182
+pinch_task.py:reset;~:<built-in method builtins.max> 1
+sensor.py:_sensor_noise_timing;~:<built-in method builtins.max> 1401
+sensor.py:_sensor_noise_component_config;~:<built-in method builtins.max> 1521
+sensor.py:_compute_force_observation;~:<built-in method builtins.max> 3501
+loop.py:capture_frame;~:<built-in method builtins.max> 91
+sensor.py:_apply_sensor_measurement_noise;~:<built-in method builtins.max> 4594
+models.py:read;~:<built-in method builtins.min> 55
+sensor.py:_apply_robust_lpf_force_filter;~:<built-in method builtins.min> 2084
+loop.py:_scenario_runtime_tuning;~:<built-in method builtins.min> 1016
+sensor.py:_controller_filter_force_context;~:<built-in method builtins.min> 443
+force_intent.py:precontact_command;~:<built-in method builtins.min> 492
+loop.py:_runtime_derived_metrics;~:<built-in method builtins.min> 476
+thread.py:_apply_optimization_runtime_pacing;~:<built-in method builtins.min> 478
+sensor.py:_sensor_noise_timing;~:<built-in method builtins.min> 472
+sensor.py:_sensor_noise_component_config;~:<built-in method builtins.min> 2081
+sensor.py:_apply_sensor_measurement_noise;~:<built-in method builtins.min> 2877
+contextlib.py:__enter__;~:<built-in method builtins.next> 1
+contextlib.py:__exit__;~:<built-in method builtins.next> 1
+builder.py:_make_xml_cache_key;~:<built-in method builtins.repr> 13
+thread.py:_optimization_publish_stride;~:<built-in method builtins.round> 653
+thread.py:_next_control_batch_timing;~:<built-in method builtins.round> 4287
+thread.py:_refresh_control_batch_steps;~:<built-in method builtins.round> 1244
+pinch_task.py:reset;~:<built-in method builtins.round> 1
+force_intent.py:sync_config_from;~:<built-in method builtins.setattr> 1
+builder.py:_make_xml_cache_key;~:<built-in method builtins.sorted> 1
+builder.py:_freeze_mapping;~:<built-in method builtins.sorted> 2
+profiles.py:infer_sensor_layout;~:<built-in method builtins.sorted> 1
+factory.py:_make_key;~:<built-in method builtins.sorted> 6
+env.py:_apply_sensor_state_buffers;~:<built-in method builtins.sorted> 1
+thread.py:_step_env_action;~:<built-in method builtins.sorted> 5
+loop.py:_append_plot_and_debug;~:<built-in method builtins.sorted> 5012
+topology.py:infer_gripper_topology;~:<built-in method builtins.sorted> 2
+presets.py:auto_sensor_overrides_for_xml;~:<built-in method builtins.sorted> 1
+profiles.py:_split_torque_by_side;~:<built-in method builtins.sorted> 1
+sensor_config.py:build_active_sensor_config;~:<built-in method builtins.sorted> 2
+thread.py:_record_runtime_perf;~:<built-in method builtins.sorted> 162
+control_plugins.py:_xml_match_score;~:<built-in method builtins.sum> 1
+thread.py:_record_runtime_perf;~:<built-in method builtins.sum> 146
+_local.py:_parse_path;~:<built-in method sys.intern> 14
+_local.py:stat;~:<built-in method posix.stat> 22
+<frozen posixpath>:realpath;~:<built-in method posix.lstat> 19
+_local.py:_parse_path;~:<built-in method posix._path_splitroot_ex> 3
+_local.py:__init__;~:<built-in method posix.fspath> 1
+<frozen posixpath>:realpath;~:<built-in method posix.fspath> 1
+<frozen posixpath>:join;~:<built-in method posix.fspath> 1
+thread.py:_step_env_action;~:<method 'append' of 'collections.deque' objects> 4
+loop.py:_append_plot_and_debug;~:<method 'append' of 'collections.deque' objects> 2726
+threading.py:wait;~:<method 'append' of 'collections.deque' objects> 1
+env.py:_apply_sensor_state_buffers;~:<method 'clear' of 'collections.deque' objects> 1
+threading.py:notify;~:<method 'remove' of 'collections.deque' objects> 1
+ElementTree.py:parse;~:<built-in method _io.open> 131
+ElementTree.py:parse;~:<method 'close' of '_io.BufferedReader' objects> 11
+profile_unified.py:_wait_for_runtime;~:<method 'close' of '_io.BufferedReader' objects> 2
+thread.py:_apply_optimization_runtime_pacing;~:<method 'close' of '_io.BufferedReader' objects> 1
+ElementTree.py:tostring;~:<method 'getvalue' of '_io.StringIO' objects> 1
+ElementTree.py:_serialize_xml;~:<method 'write' of '_io.StringIO' objects> 37
+__init__.py:sub;~:<method 'sub' of 're.Pattern' objects> 5
+__init__.py:split;~:<method 'split' of 're.Pattern' objects> 1045
+threading.py:start;~:<built-in method _thread.start_joinable_thread> 18
+threading.py:wait;~:<built-in method _thread.allocate_lock> 1
+threading.py:current_thread;~:<built-in method _thread.get_ident> 1
+threading.py:_set_ident;~:<built-in method _thread.get_ident> 1
+threading.py:_set_native_id;~:<built-in method _thread.get_native_id> 1
+threading.py:join;~:<method 'join' of '_thread._ThreadHandle' objects> 1
+threading.py:_is_owned;~:<method 'acquire' of '_thread.lock' objects> 978
+threading.py:_acquire_restore;~:<method 'acquire' of '_thread.lock' objects> 1
+threading.py:wait;~:<method 'acquire' of '_thread.lock' objects> 9
+threading.py:_release_save;~:<method 'release' of '_thread.lock' objects> 1
+threading.py:notify;~:<method 'release' of '_thread.lock' objects> 1
+threading.py:__enter__;~:<method '__enter__' of '_thread.lock' objects> 780
+~:<built-in method time.sleep>;~:<method '__exit__' of '_thread.lock' objects> 7
+threading.py:_bootstrap;~:<method '__exit__' of '_thread.lock' objects> 327
+threading.py:__exit__;~:<method '__exit__' of '_thread.lock' objects> 392
+fromnumeric.py:argmax;~:<method '__exit__' of '_thread.lock' objects> 1
+fromnumeric.py:_wrapfunc;~:<method '__exit__' of '_thread.lock' objects> 1
+__init__.py:make_current;~:<method '__exit__' of '_thread.lock' objects> 1
+thread.py:_controller_snapshot;~:<method '__exit__' of '_thread.lock' objects> 389
+thread.py:_build_action_and_offsets;~:<method '__exit__' of '_thread.lock' objects> 1
+thread.py:_effective_fidelity_profile;~:<method '__exit__' of '_thread.lock' objects> 441
+thread.py:_optimization_fidelity_profile;~:<method '__exit__' of '_thread.lock' objects> 1205
+loop.py:_wait_for_xml_selection;~:<method '__exit__' of '_thread.lock' objects> 1
+thread.py:_publish_controller_measurement;~:<method '__exit__' of '_thread.lock' objects> 448
+~:<built-in method mujoco._render.mjr_readPixels>;~:<method '__exit__' of '_thread.lock' objects> 1
+~:<built-in method mujoco._render.mjr_render>;~:<method '__exit__' of '_thread.lock' objects> 4
+renderer.py:__init__;~:<method '__exit__' of '_thread.lock' objects> 1
+renderer.py:update_scene;~:<method '__exit__' of '_thread.lock' objects> 1
+env.py:_apply_sensor_state_buffers;~:<method '__exit__' of '_thread.lock' objects> 1
+camera.py:apply_camera_config_to_state;~:<method '__exit__' of '_thread.lock' objects> 1
+control_lifecycle.py:init_controllers;~:<method '__exit__' of '_thread.lock' objects> 1
+env.py:_post_env_reset_updates;~:<method '__exit__' of '_thread.lock' objects> 1
+thread.py:_control_snapshot;~:<method '__exit__' of '_thread.lock' objects> 397
+thread.py:_step_env_action;~:<method '__exit__' of '_thread.lock' objects> 198
+thread.py:_collect_force_observation_bundle;~:<method '__exit__' of '_thread.lock' objects> 394
+thread.py:_should_capture_frame;~:<method '__exit__' of '_thread.lock' objects> 432
+thread.py:_optimization_runtime_pacing_sleep_s;~:<method '__exit__' of '_thread.lock' objects> 478
+thread.py:_advance_controller_with_sim_time;~:<method '__exit__' of '_thread.lock' objects> 1002
+env.py:_create_env_instance;~:<method '__exit__' of '_thread.lock' objects> 1
+env.py:_refresh_sensor_signs;~:<method '__exit__' of '_thread.lock' objects> 1
+pinch_task.py:step_physics;~:<method '__exit__' of '_thread.lock' objects> 34
+loop.py:_scenario_runtime_tuning;~:<method '__exit__' of '_thread.lock' objects> 437
+sensor.py:_controller_filter_force_context;~:<method '__exit__' of '_thread.lock' objects> 546
+~:<built-in method mujoco._functions.mj_step>;~:<method '__exit__' of '_thread.lock' objects> 1
+loop.py:_append_plot_and_debug;~:<method '__exit__' of '_thread.lock' objects> 1389
+profile_unified.py:_wait_for_runtime;~:<method '__exit__' of '_thread.lock' objects> 1
+control_lifecycle.py:sync_controller_params;~:<method '__exit__' of '_thread.lock' objects> 523
+renderer.py:render;~:<method '__exit__' of '_thread.lock' objects> 76
+utils.py:torque_scalar;~:<method '__exit__' of '_thread.lock' objects> 1
+sensor_config.py:build_active_sensor_config;~:<method '__exit__' of '_thread.lock' objects> 1
+pinch_task.py:_get_observations;~:<method '__exit__' of '_thread.lock' objects> 1
+loop.py:_scenario_should_pause;~:<method '__exit__' of '_thread.lock' objects> 434
+thread.py:_apply_optimization_runtime_pacing;~:<method '__exit__' of '_thread.lock' objects> 1119
+thread.py:_optimization_speed_scale;~:<method '__exit__' of '_thread.lock' objects> 844
+thread.py:_record_runtime_perf;~:<method '__exit__' of '_thread.lock' objects> 4
+loop.py:_loop_state_snapshot;~:<method '__exit__' of '_thread.lock' objects> 562
+pinch_task.py:reset;~:<method '__exit__' of '_thread.lock' objects> 1
+sensor.py:_sensor_noise_component_config;~:<method '__exit__' of '_thread.lock' objects> 544
+bootstrap.py:init_env;~:<method '__exit__' of '_thread.lock' objects> 1
+env.py:_apply_object_pose_noise;~:<method '__exit__' of '_thread.lock' objects> 1
+loop.py:capture_frame;~:<method '__exit__' of '_thread.lock' objects> 183
+threading.py:start;~:<method '__exit__' of '_thread.RLock' objects> 1
+threading.py:_bootstrap;~:<built-in method time.sleep> 2642198
+fromnumeric.py:argmax;~:<built-in method time.sleep> 1
+thread.py:_build_action_and_offsets;~:<built-in method time.sleep> 1701
+renderer.py:__init__;~:<built-in method time.sleep> 1
+env.py:_post_env_reset_updates;~:<built-in method time.sleep> 1
+thread.py:_step_env_action;~:<built-in method time.sleep> 549903
+pinch_task.py:step_physics;~:<built-in method time.sleep> 7509
+profile_unified.py:_wait_for_runtime;~:<built-in method time.sleep> 1
+renderer.py:render;~:<built-in method time.sleep> 441712
+utils.py:torque_scalar;~:<built-in method time.sleep> 1
+pinch_task.py:_get_observations;~:<built-in method time.sleep> 1
+thread.py:_apply_optimization_runtime_pacing;~:<built-in method time.sleep> 4163970
+loop.py:capture_frame;~:<built-in method time.sleep> 240513
+~:<built-in method _io.open>;~:<built-in method time.perf_counter> 1
+threading.py:_bootstrap;~:<built-in method time.perf_counter> 7205
+fromnumeric.py:argmax;~:<built-in method time.perf_counter> 1
+thread.py:_build_action_and_offsets;~:<built-in method time.perf_counter> 1
+thread.py:_reset_runtime_perf_window;~:<built-in method time.perf_counter> 1
+renderer.py:__init__;~:<built-in method time.perf_counter> 3
+pinch_task.py:_build_contact_context;~:<built-in method time.perf_counter> 4
+env.py:_post_env_reset_updates;~:<built-in method time.perf_counter> 2
+thread.py:_step_env_action;~:<built-in method time.perf_counter> 750
+thread.py:_collect_force_observation_bundle;~:<built-in method time.perf_counter> 3
+thread.py:_should_capture_frame;~:<built-in method time.perf_counter> 460
+thread.py:_optimization_runtime_pacing_sleep_s;~:<built-in method time.perf_counter> 549
+pinch_task.py:step_physics;~:<built-in method time.perf_counter> 681
+loop.py:_append_plot_and_debug;~:<built-in method time.perf_counter> 601
+profile_unified.py:_wait_for_runtime;~:<built-in method time.perf_counter> 1
+_function_base_impl.py:interp;~:<built-in method time.perf_counter> 1
+renderer.py:render;~:<built-in method time.perf_counter> 811
+pinch_task.py:_scan_contact_metrics_for_site;~:<built-in method time.perf_counter> 1
+utils.py:torque_scalar;~:<built-in method time.perf_counter> 2
+pinch_task.py:_get_observations;~:<built-in method time.perf_counter> 3
+thread.py:_apply_optimization_runtime_pacing;~:<built-in method time.perf_counter> 7193
+thread.py:_record_runtime_perf;~:<built-in method time.perf_counter> 492
+pinch_task.py:reset;~:<built-in method time.perf_counter> 3
+loop.py:capture_frame;~:<built-in method time.perf_counter> 362
+<frozen abc>:__subclasscheck__;~:<built-in method _abc._abc_subclasscheck> 2770
+<frozen posixpath>:realpath;~:<built-in method _stat.S_ISLNK> 1
+<frozen posixpath>:join;<frozen posixpath>:_get_sep 1
+typing.py:__instancecheck__;typing.py:__subclasscheck__ 4969
+ElementTree.py:write;contextlib.py:__enter__ 1
+contextlib.py:helper;contextlib.py:__init__ 1
+ElementTree.py:write;contextlib.py:helper 1
+threading.py:start;threading.py:wait 2
+_local.py:parent;_local.py:drive 1
+_local.py:__str__;_local.py:drive 9
+_local.py:expanduser;_local.py:drive 1
+_local.py:parent;_local.py:root 1
+_local.py:__str__;_local.py:root 1
+_local.py:expanduser;_local.py:root 1
+~:<built-in method builtins.isinstance>;typing.py:__instancecheck__ 3654
+thread.py:_step_env_action;threading.py:join 1
+~:<method 'acquire' of '_thread.lock' objects>;threading.py:_bootstrap 61477
+threading.py:join;threading.py:current_thread 1
+_abc.py:with_segments;_local.py:__init__ 3
+parser.py:asset_xml_path;_local.py:__init__ 7
+pinch_task.py:_prepare_xml_string_for_loading;_local.py:__init__ 1
+pinch_task.py:_prepare_xml_string_for_loading;_local.py:resolve 2
+threading.py:notify;threading.py:_is_owned 1427
+threading.py:wait;threading.py:_is_owned 1
+pinch_task.py:_prepare_xml_string_for_loading;_local.py:parent 1
+_abc.py:with_segments;_local.py:__new__ 2
+parser.py:asset_xml_path;_local.py:__new__ 4
+pinch_task.py:_prepare_xml_string_for_loading;_local.py:__new__ 1
+threading.py:wait;threading.py:__enter__ 1
+threading.py:set;threading.py:__enter__ 1372
+threading.py:set;threading.py:__exit__ 1356
+ElementTree.py:parse;threading.py:__exit__ 1
+threading.py:wait;threading.py:_release_save 1
+ElementTree.py:parse;threading.py:_acquire_restore 1
+threading.py:join;threading.py:is_set 1
+threading.py:start;threading.py:is_set 1
+threading.py:_set_ident 1
+threading.py:_set_native_id 1
+_local.py:resolve;_abc.py:with_segments 1
+_local.py:__truediv__;_abc.py:with_segments 4
+_local.py:_from_parsed_string;_abc.py:with_segments 1
+threading.py:notify_all;threading.py:notify 1854
+threading.py:set;threading.py:notify_all 2378
+threading.py:start;threading.py:daemon 1
+parser.py:asset_xml_path;_local.py:__truediv__ 2
+_local.py:_from_parsed_parts;_local.py:_from_parsed_string 1
+_local.py:__fspath__;_local.py:__str__ 16
+parser.py:parse_xml_root;_local.py:__str__ 1
+thread.py:_step_env_action;threading.py:set 5
+loop.py:_append_plot_and_debug;threading.py:set 5855
+parser.py:parse_xml_root;_abc.py:exists 8
+~:<built-in method posix.stat>;_local.py:__fspath__ 2
+~:<built-in method posix.fspath>;_local.py:__fspath__ 1
+_local.py:parent;_local.py:_from_parsed_parts 1
+builder.py:build_active_xml;__init__.py:debug 1
+factory.py:get_or_build;__init__.py:debug 1
+pinch_task.py:_load_or_cache_model;__init__.py:debug 1
+_local.py:__str__;_local.py:_format_parsed_parts 3
+_local.py:_from_parsed_parts;_local.py:_format_parsed_parts 1
+_abc.py:exists;_local.py:stat 8
+_local.py:drive;_local.py:_raw_path 6
+_local.py:parent;_local.py:_tail 1
+_local.py:__str__;_local.py:_tail 1
+runtime_logging.py:log_event;__init__.py:log 2
+fromnumeric.py:_wrapfunc;fromnumeric.py:_wrapit 43572
+utils.py:torque_scalar;fromnumeric.py:argmax 11988
+numeric.py:ones;multiarray.py:copyto 125
+control_lifecycle.py:init_controllers;fromnumeric.py:_clip_dispatcher 1
+actuation.py:_init_lift_command_state;fromnumeric.py:_clip_dispatcher 1
+thread.py:_should_capture_frame;fromnumeric.py:_clip_dispatcher 481
+pinch_task.py:_surface_projection_xy;fromnumeric.py:_clip_dispatcher 73
+models.py:__init__;fromnumeric.py:_clip_dispatcher 1
+control_lifecycle.py:sync_controller_params;fromnumeric.py:_clip_dispatcher 1
+pid.py:update;fromnumeric.py:_clip_dispatcher 1280
+thread.py:_optimization_speed_scale;fromnumeric.py:_clip_dispatcher 1038
+actuation.py:_apply_lift_command;fromnumeric.py:_clip_dispatcher 468
+env.py:_apply_object_pose_noise;fromnumeric.py:_clip_dispatcher 1
+sensor.py:_apply_sensor_measurement_noise;fromnumeric.py:round 4047
+fromnumeric.py:argmax;fromnumeric.py:_wrapfunc 8243
+fromnumeric.py:round;fromnumeric.py:_wrapfunc 7823
+fromnumeric.py:clip;fromnumeric.py:_wrapfunc 23463
+sensor.py:_aggregate_tactile_force;fromnumeric.py:mean 5506
+sensor.py:_compute_force_observation;fromnumeric.py:mean 8806
+thread.py:_step_env_action;numeric.py:ones 3106
+env.py:_refresh_sensor_signs;numeric.py:ones 21
+pinch_task.py:step_physics;numeric.py:ones 154
+renderer.py:render;numeric.py:ones 12365
+utils.py:torque_scalar;numeric.py:ones 1
+thread.py:_apply_optimization_runtime_pacing;numeric.py:ones 356
+loop.py:capture_frame;numeric.py:ones 10696
+utils.py:torque_scalar;fromnumeric.py:_argmax_dispatcher 1963
+actuation.py:_torque_default_bounds_from_model;fromnumeric.py:_max_dispatcher 1
+sensor.py:_compute_force_observation;fromnumeric.py:_max_dispatcher 898
+sensor.py:_apply_sensor_measurement_noise;fromnumeric.py:_round_dispatcher 1015
+actuation.py:_torque_default_bounds_from_model;fromnumeric.py:max 1
+sensor.py:_compute_force_observation;fromnumeric.py:max 5962
+sensor.py:_aggregate_tactile_force;fromnumeric.py:_mean_dispatcher 865
+sensor.py:_compute_force_observation;fromnumeric.py:_mean_dispatcher 1068
+_linalg.py:norm;_linalg.py:isComplexType 2353
+pinch_task.py:_build_contact_context;_linalg.py:_norm_dispatcher 71
+pinch_task.py:step_physics;_linalg.py:_norm_dispatcher 1
+pinch_task.py:_scan_contact_metrics_for_site;_linalg.py:_norm_dispatcher 74
+pinch_task.py:_get_observations;_linalg.py:_norm_dispatcher 1
+env.py:_apply_object_pose_noise;_linalg.py:_norm_dispatcher 1
+sensor.py:_compute_force_observation;_linalg.py:_norm_dispatcher 941
+env.py:_post_env_reset_updates;_twodim_base_impl.py:flipud 2
+pinch_task.py:step_physics;_twodim_base_impl.py:flipud 101
+renderer.py:render;_twodim_base_impl.py:flipud 572
+pinch_task.py:_scan_contact_metrics_for_site;_twodim_base_impl.py:flipud 3
+thread.py:_apply_optimization_runtime_pacing;_twodim_base_impl.py:flipud 762
+loop.py:capture_frame;_twodim_base_impl.py:flipud 226
+runtime.py:sample;_function_base_impl.py:_interp_dispatcher 2043
+_function_base_impl.py:interp;_function_base_impl.py:_interp_dispatcher 1
+renderer.py:__init__;~:<built-in method _ctypes.byref> 1
+__init__.py:__init__;~:<built-in method _ctypes.byref> 1
+env.py:_post_env_reset_updates;_twodim_base_impl.py:_flip_dispatcher 1
+pinch_task.py:step_physics;_twodim_base_impl.py:_flip_dispatcher 12
+renderer.py:render;_twodim_base_impl.py:_flip_dispatcher 71
+pinch_task.py:_scan_contact_metrics_for_site;_twodim_base_impl.py:_flip_dispatcher 1
+thread.py:_apply_optimization_runtime_pacing;_twodim_base_impl.py:_flip_dispatcher 73
+loop.py:capture_frame;_twodim_base_impl.py:_flip_dispatcher 21
+_function_base_impl.py:interp;_type_check_impl.py:iscomplexobj 5670
+_function_base_impl.py:interp;_type_check_impl.py:_is_type_dispatcher 1940
+fromnumeric.py:_wrapfunc;~:<method 'clip' of 'numpy.generic' objects> 2568
+fromnumeric.py:_wrapit;~:<method 'as_arrays' of 'numpy._core._multiarray_umath._array_converter' objects> 6914
+fromnumeric.py:_wrapit;~:<method 'wrap' of 'numpy._core._multiarray_umath._array_converter' objects> 6536
+fromnumeric.py:_wrapfunc;~:<method 'argmax' of 'numpy.ndarray' objects> 12119
+fromnumeric.py:_wrapit;~:<method 'clip' of 'numpy.ndarray' objects> 9623
+fromnumeric.py:_wrapfunc;~:<method 'clip' of 'numpy.ndarray' objects> 1
+pinch_task.py:_build_contact_context;~:<method 'copy' of 'numpy.ndarray' objects> 10
+thread.py:_collect_force_observation_bundle;~:<method 'copy' of 'numpy.ndarray' objects> 13
+pinch_task.py:_surface_projection_xy;~:<method 'copy' of 'numpy.ndarray' objects> 153
+renderer.py:render;~:<method 'copy' of 'numpy.ndarray' objects> 527
+pinch_task.py:_get_observations;~:<method 'copy' of 'numpy.ndarray' objects> 16521
+_linalg.py:norm;~:<method 'dot' of 'numpy.ndarray' objects> 10910
+~:<built-in method time.sleep>;~:<method 'flatten' of 'numpy.ndarray' objects> 2246
+utils.py:obs_scalar;~:<method 'flatten' of 'numpy.ndarray' objects> 15821
+~:<built-in method mujoco._render.mjr_readPixels>;~:<method 'flatten' of 'numpy.ndarray' objects> 308
+~:<built-in method mujoco._render.mjr_render>;~:<method 'flatten' of 'numpy.ndarray' objects> 1522
+~:<built-in method mujoco._functions.mj_contactForce>;~:<method 'flatten' of 'numpy.ndarray' objects> 1
+thread.py:_step_env_action;~:<method 'flatten' of 'numpy.ndarray' objects> 4128
+~:<built-in method mujoco._functions.mj_step>;~:<method 'flatten' of 'numpy.ndarray' objects> 468
+renderer.py:render;~:<method 'flatten' of 'numpy.ndarray' objects> 9823
+utils.py:torque_scalar;~:<method 'flatten' of 'numpy.ndarray' objects> 11984
+thread.py:_apply_optimization_runtime_pacing;~:<method 'flatten' of 'numpy.ndarray' objects> 474
+loop.py:capture_frame;~:<method 'flatten' of 'numpy.ndarray' objects> 10273
+_linalg.py:norm;~:<method 'ravel' of 'numpy.ndarray' objects> 2975
+pinch_task.py:_build_contact_context;~:<method 'reshape' of 'numpy.ndarray' objects> 111
+thread.py:_collect_force_observation_bundle;~:<method 'reshape' of 'numpy.ndarray' objects> 5
+models.py:read;~:<method 'reshape' of 'numpy.ndarray' objects> 3314
+models.py:infer_force;~:<method 'reshape' of 'numpy.ndarray' objects> 2777
+pinch_task.py:_surface_projection_xy;~:<method 'reshape' of 'numpy.ndarray' objects> 247
+pinch_task.py:step_physics;~:<method 'reshape' of 'numpy.ndarray' objects> 1
+sensor.py:_build_channel_classification_cache;~:<method 'reshape' of 'numpy.ndarray' objects> 1
+pinch_task.py:_scan_contact_metrics_for_site;~:<method 'reshape' of 'numpy.ndarray' objects> 726
+pinch_task.py:_get_observations;~:<method 'reshape' of 'numpy.ndarray' objects> 6530
+env.py:_apply_object_pose_noise;~:<method 'reshape' of 'numpy.ndarray' objects> 1
+sensor.py:_compute_force_observation;~:<method 'reshape' of 'numpy.ndarray' objects> 2383
+fromnumeric.py:_wrapit;~:<method 'round' of 'numpy.ndarray' objects> 9413
+utils.py:obs_scalar;~:<built-in method numpy.array> 5400
+sensor.py:_aggregate_tactile_force;~:<built-in method numpy.array> 4362
+models.py:signal_vector;~:<built-in method numpy.array> 4922
+pinch_task.py:_build_contact_context;~:<built-in method numpy.array> 439
+thread.py:_step_env_action;~:<built-in method numpy.array> 1
+actuation.py:_torque_default_bounds_from_model;~:<built-in method numpy.array> 1
+actuation.py:_compute_lift_zero_offset;~:<built-in method numpy.array> 1
+pinch_task.py:_scan_contact_metrics_for_site;~:<built-in method numpy.array> 3
+utils.py:torque_scalar;~:<built-in method numpy.array> 8511
+actuation.py:_detect_actuator_layout;~:<built-in method numpy.array> 2
+pinch_task.py:_get_observations;~:<built-in method numpy.array> 2
+actuation.py:_refresh_lift_control_bounds;~:<built-in method numpy.array> 1
+env.py:_quat_mul_wxyz;~:<built-in method numpy.array> 1
+env.py:_apply_object_pose_noise;~:<built-in method numpy.array> 1
+loop.py:capture_frame;~:<built-in method numpy.array> 642
+models.py:read;~:<built-in method numpy.asarray> 3685
+models.py:_clip_force;~:<built-in method numpy.asarray> 1640
+~:<built-in method mujoco._functions.mj_contactForce>;~:<built-in method numpy.asarray> 1
+pinch_task.py:_build_contact_context;~:<built-in method numpy.asarray> 218
+thread.py:_step_env_action;~:<built-in method numpy.asarray> 1
+thread.py:_collect_force_observation_bundle;~:<built-in method numpy.asarray> 2
+models.py:read;~:<built-in method numpy.asarray> 3597
+models.py:infer_force;~:<built-in method numpy.asarray> 2316
+pinch_task.py:_surface_projection_xy;~:<built-in method numpy.asarray> 83
+pinch_task.py:step_physics;~:<built-in method numpy.asarray> 1
+sensor.py:_build_channel_classification_cache;~:<built-in method numpy.asarray> 1
+_function_base_impl.py:interp;~:<built-in method numpy.asarray> 2131
+_linalg.py:norm;~:<built-in method numpy.asarray> 1066
+pinch_task.py:_scan_contact_metrics_for_site;~:<built-in method numpy.asarray> 580
+pinch_task.py:_get_observations;~:<built-in method numpy.asarray> 3438
+env.py:_apply_object_pose_noise;~:<built-in method numpy.asarray> 1
+sensor.py:_compute_force_observation;~:<built-in method numpy.asarray> 1415
+_twodim_base_impl.py:flipud;~:<built-in method numpy.asanyarray> 192
+_methods.py:_mean;~:<built-in method numpy.asanyarray> 1983
+models.py:signal_vector;~:<built-in method numpy.zeros> 3857
+runtime.py:sample;~:<built-in method numpy.zeros> 1791
+pinch_task.py:_build_contact_context;~:<built-in method numpy.zeros> 207
+thread.py:_step_env_action;~:<built-in method numpy.zeros> 1
+sensor.py:_weighted_xy;~:<built-in method numpy.zeros> 2491
+pinch_task.py:_scan_contact_metrics_for_site;~:<built-in method numpy.zeros> 389
+pinch_task.py:_get_observations;~:<built-in method numpy.zeros> 1
+numeric.py:ones;~:<built-in method numpy.empty> 1474
+renderer.py:render;~:<built-in method numpy.empty> 2045
+loop.py:capture_frame;~:<built-in method numpy.empty> 5
+_function_base_impl.py:interp;~:<built-in method numpy._core._multiarray_umath.interp> 25051
+_methods.py:_count_reduce_items;~:<built-in method numpy.lib.array_utils.normalize_axis_index> 2479
+_methods.py:_mean;~:<method 'reduce' of 'numpy.ufunc' objects> 23124
+fromnumeric.py:_wrapreduction;~:<method 'reduce' of 'numpy.ufunc' objects> 9828
+pinch_task.py:_load_or_cache_model;~:<built-in method _hashlib.openssl_md5> 7
+builder.py:_make_xml_cache_key;~:<built-in method _hashlib.openssl_sha256> 4
+builder.py:_make_xml_cache_key;~:<method 'hexdigest' of '_hashlib.HASH' objects> 1
+pinch_task.py:_load_or_cache_model;~:<method 'hexdigest' of '_hashlib.HASH' objects> 1
+builder.py:build_active_xml;builder.py:<genexpr> 1
+pinch_task.py:_detect_soft_touch_sensor_names;~:<method 'get' of 'xml.etree.ElementTree.Element' objects> 1
+pinch_task.py:_prepare_xml_string_for_loading;~:<method 'get' of 'xml.etree.ElementTree.Element' objects> 5
+parser.py:read_custom_numerics;~:<method 'get' of 'xml.etree.ElementTree.Element' objects> 3
+utils.py:available_sensor_names_from_xml;~:<method 'get' of 'xml.etree.ElementTree.Element' objects> 1
+pinch_task.py:_walk_body;~:<method 'get' of 'xml.etree.ElementTree.Element' objects> 1
+bootstrap.py:init_env;~:<method 'get' of 'xml.etree.ElementTree.Element' objects> 15
+pinch_task.py:_detect_soft_touch_sensor_names;~:<method 'find' of 'xml.etree.ElementTree.Element' objects> 1
+parser.py:read_custom_numerics;~:<method 'find' of 'xml.etree.ElementTree.Element' objects> 1
+utils.py:available_sensor_names_from_xml;~:<method 'find' of 'xml.etree.ElementTree.Element' objects> 1
+pinch_task.py:_detect_soft_touch_sensor_names;~:<method 'findall' of 'xml.etree.ElementTree.Element' objects> 1
+parser.py:read_custom_numerics;~:<method 'findall' of 'xml.etree.ElementTree.Element' objects> 1
+pinch_task.py:_walk_body;~:<method 'findall' of 'xml.etree.ElementTree.Element' objects> 1
+pinch_task.py:_prepare_xml_string_for_loading;~:<method 'iter' of 'xml.etree.ElementTree.Element' objects> 1
+ElementTree.py:_namespaces;~:<method 'iter' of 'xml.etree.ElementTree.Element' objects> 1
+bootstrap.py:init_env;~:<method 'iter' of 'xml.etree.ElementTree.Element' objects> 1
+ElementTree.py:_serialize_xml;~:<method 'items' of 'xml.etree.ElementTree.Element' objects> 6
+ElementTree.py:_namespaces;~:<method 'items' of 'xml.etree.ElementTree.Element' objects> 6
+ElementTree.py:XML;~:<method 'feed' of 'xml.etree.ElementTree.XMLParser' objects> 129
+ElementTree.py:XML;~:<method 'close' of 'xml.etree.ElementTree.XMLParser' objects> 1
+ElementTree.py:parse;~:<method '_parse_whole' of 'xml.etree.ElementTree.XMLParser' objects> 558
+profile_unified.py:_wait_for_runtime;~:<method '_parse_whole' of 'xml.etree.ElementTree.XMLParser' objects> 91
+thread.py:_apply_optimization_runtime_pacing;~:<method '_parse_whole' of 'xml.etree.ElementTree.XMLParser' objects> 81
+topology.py:infer_gripper_topology;topology.py:_actuator_name 1
+pid.py:_sync_intent_policy;force_intent.py:sync_from_source 2628
+ElementTree.py:__init__;ElementTree.py:iselement 1
+builder.py:build_active_xml;builder.py:_make_xml_cache_key 5
+pid.py:update;force_intent.py:select_phase 3214
+ElementTree.py:_serialize_xml;ElementTree.py:_escape_cdata 6
+pid.py:_apply_open_loop_phase;force_intent.py:apply_open_loop_bookkeeping 508
+force_intent.py:select_phase;force_intent.py:is_release_target 2012
+pid.py:update;force_intent.py:enforce_tracking_output_bounds 1755
+runtime.py:infer_sensor_force_signs;parser.py:parse_xml_root 1
+profiles.py:_xml_signature_blob;parser.py:parse_xml_root 1
+parser.py:read_custom_numeric;parser.py:parse_xml_root 6
+runtime.py:infer_gripper_force_sign;parser.py:parse_xml_root 1
+pid.py:__init__;force_intent.py:__init__ 1
+parser.py:parse_xml_root;ElementTree.py:parse 15
+sensor_config.py:xml_has_include;ElementTree.py:parse 2
+utils.py:available_sensor_names_from_xml;ElementTree.py:parse 2
+ElementTree.py:parse;ElementTree.py:__init__ 1
+ElementTree.py:tostring;ElementTree.py:__init__ 1
+presets.py:sensor_preset_for_model;presets.py:_base_preset 2
+runtime.py:infer_robot_binding;<string>:__init__ 1
+presets.py:_tip_params_for_model;defaults.py:default_tip_material_profile_for_family 1
+topology.py:infer_gripper_topology;topology.py:_default_side_signs 1
+parser.py:parse_xml_root;ElementTree.py:getroot 1
+sensor_config.py:xml_has_include;ElementTree.py:getroot 1
+ElementTree.py:parse;ElementTree.py:getroot 1
+profiles.py:profile_detection_report;ElementTree.py:getroot 1
+utils.py:available_sensor_names_from_xml;ElementTree.py:getroot 1
+defaults.py:default_sensor_config_entry;defaults.py:default_processor_for_model 1
+sensor_config.py:build_active_sensor_config;defaults.py:default_processor_for_model 1
+__init__.py:make_current;cgl.py:checked_func 3745
+renderer.py:__init__;cgl.py:checked_func 348
+__init__.py:__init__;cgl.py:checked_func 1
+renderer.py:render;cgl.py:checked_func 11
+builder.py:_make_xml_cache_key;builder.py:_freeze_mapping 5
+builder.py:_freeze_mapping;builder.py:_freeze_mapping 16
+pinch_task.py:_prepare_xml_string_for_loading;ElementTree.py:tostring 3
+pinch_task.py:_detect_soft_touch_sensor_names;ElementTree.py:XML 2
+pinch_task.py:_prepare_xml_string_for_loading;ElementTree.py:XML 3
+profiles.py:sensor_rules_for_xml;profiles.py:resolve_robot_profile 1
+profiles.py:default_camera_for_xml;profiles.py:resolve_robot_profile 1
+control_plugins.py:plugin_detection_report;profiles.py:resolve_robot_profile 1
+defaults.py:default_processor_for_model;defaults.py:canonical_sensor_model_name 2
+presets.py:sensor_preset_for_model;defaults.py:canonical_sensor_model_name 1
+factory.py:build_sensor_processor;defaults.py:canonical_sensor_model_name 2
+defaults.py:default_sensor_config_entry;defaults.py:canonical_sensor_model_name 1
+factory.py:infer_default_sensor_context;defaults.py:canonical_sensor_model_name 2
+sensor_config.py:normalize_sensor_config;defaults.py:canonical_tip_body_type 1
+parser.py:parse_xml_root;parser.py:asset_xml_path 10
+topology.py:infer_gripper_topology;topology.py:_topology_mode_override 1
+control_lifecycle.py:init_controllers;pid.py:_sync_intent_policy 1
+control_lifecycle.py:sync_controller_params;pid.py:_sync_intent_policy 1
+pid.py:update;pid.py:_sync_intent_policy 2035
+env.py:_init_renderer;__init__.py:make_current 1
+renderer.py:render;__init__.py:make_current 1056
+topology.py:<lambda>;topology.py:_name_rank 1
+topology.py:<lambda>;topology.py:_name_rank 1
+~:<built-in method builtins.sorted>;topology.py:<lambda> 1
+~:<built-in method builtins.sorted>;topology.py:<lambda> 1
+~:<built-in method builtins.max>;thread.py:<lambda> 83
+control_lifecycle.py:init_controllers;thread.py:_reset_controller_step_scheduler 1
+env.py:_post_env_reset_updates;thread.py:_reset_controller_step_scheduler 1
+topology.py:_default_side_signs;topology.py:_read_xml_custom_numeric 13
+topology.py:_topology_mode_override;topology.py:_read_xml_custom_numeric 10
+pid.py:update;pid.py:_apply_open_loop_phase 964
+bootstrap.py:init_env;runtime_logging.py:log_event 3
+~:<built-in method builtins.any>;presets.py:<genexpr> 1
+profiles.py:infer_sensor_layout;profiles.py:sensor_rules_for_xml 1
+profiles.py:infer_sensor_layout;profiles.py:_has_any_token 9
+profiles.py:_split_torque_by_side;profiles.py:_has_any_token 16
+env.py:_create_env_instance;defaults.py:object_material_preset_params 1
+control_lifecycle.py:init_controllers;defaults.py:canonical_input_filter_method 1
+sensor.py:_stabilize_smart_force;defaults.py:canonical_input_filter_method 3602
+control_lifecycle.py:sync_controller_params;defaults.py:canonical_input_filter_method 1
+runtime.py:configure;catalog.py:get_scenario 1
+ElementTree.py:parse;runtime.py:_sgn 1
+threading.py:_bootstrap;thread.py:_controller_snapshot 1342
+renderer.py:__init__;thread.py:_controller_snapshot 1
+pinch_task.py:_build_contact_context;thread.py:_controller_snapshot 1
+env.py:_post_env_reset_updates;thread.py:_controller_snapshot 1
+thread.py:_step_env_action;thread.py:_controller_snapshot 39
+thread.py:_collect_force_observation_bundle;thread.py:_controller_snapshot 2
+pinch_task.py:step_physics;thread.py:_controller_snapshot 77
+renderer.py:render;thread.py:_controller_snapshot 109
+thread.py:_apply_optimization_runtime_pacing;thread.py:_controller_snapshot 1163
+pinch_task.py:reset;thread.py:_controller_snapshot 1
+loop.py:capture_frame;thread.py:_controller_snapshot 26
+~:<built-in method builtins.sum>;control_plugins.py:<genexpr> 1
+control_plugins.py:plugin_detection_report;control_plugins.py:_xml_match_score 1
+pid.py:__init__;pid.py:_sync_release_contact_cache 1
+defaults.py:object_material_preset_params;defaults.py:canonical_object_material_preset 1
+env.py:_create_env_instance;defaults.py:canonical_object_material_preset 1
+loop.py:_append_plot_and_debug;defaults.py:canonical_force_command_mode 1975
+control_lifecycle.py:sync_controller_params;defaults.py:canonical_force_command_mode 1849
+env.py:_apply_default_camera_if_needed;catalog.py:default_camera_for_xml 1
+env.py:_apply_sensor_state_buffers;utils.py:sensor_measurement_bounds 1
+env.py:_apply_sensor_state_buffers;utils.py:sensor_force_bounds 1
+catalog.py:get_scenario;catalog.py:resolve_scenario_id 1
+runtime.py:configure;catalog.py:resolve_scenario_id 1
+loop.py:capture_frame;runtime.py:configure 3
+profiles.py:_profile_token_hits 10
+loop.py:_append_plot_and_debug;utils.py:obs_scalar 7497
+sensor.py:_compute_force_observation;utils.py:obs_scalar 7956
+threading.py:_bootstrap;thread.py:_build_action_and_offsets 4790
+renderer.py:__init__;thread.py:_build_action_and_offsets 6
+pinch_task.py:_build_contact_context;thread.py:_build_action_and_offsets 21
+env.py:_post_env_reset_updates;thread.py:_build_action_and_offsets 2
+thread.py:_step_env_action;thread.py:_build_action_and_offsets 162
+thread.py:_collect_force_observation_bundle;thread.py:_build_action_and_offsets 7
+pinch_task.py:step_physics;thread.py:_build_action_and_offsets 299
+renderer.py:render;thread.py:_build_action_and_offsets 444
+thread.py:_apply_optimization_runtime_pacing;thread.py:_build_action_and_offsets 4673
+pinch_task.py:reset;thread.py:_build_action_and_offsets 4
+loop.py:capture_frame;thread.py:_build_action_and_offsets 114
+threading.py:_bootstrap;thread.py:_effective_fidelity_profile 1877
+thread.py:_use_fast_forward_warmup;thread.py:_effective_fidelity_profile 1
+renderer.py:__init__;thread.py:_effective_fidelity_profile 1
+pinch_task.py:_build_contact_context;thread.py:_effective_fidelity_profile 1
+env.py:_post_env_reset_updates;thread.py:_effective_fidelity_profile 1
+thread.py:_step_env_action;thread.py:_effective_fidelity_profile 64
+pinch_task.py:step_physics;thread.py:_effective_fidelity_profile 118
+renderer.py:render;thread.py:_effective_fidelity_profile 167
+thread.py:_apply_optimization_runtime_pacing;thread.py:_effective_fidelity_profile 1858
+pinch_task.py:reset;thread.py:_effective_fidelity_profile 1
+loop.py:capture_frame;thread.py:_effective_fidelity_profile 43
+presets.py:auto_sensor_overrides_for_xml;profiles.py:infer_sensor_layout 3
+sensor_config.py:build_active_sensor_config;profiles.py:infer_sensor_layout 6
+ElementTree.py:parse;runtime.py:_normalized_sensor_key 5
+threading.py:_bootstrap;state.py:check_eval_target 252
+thread.py:_build_action_and_offsets;state.py:check_eval_target 1
+renderer.py:__init__;state.py:check_eval_target 1
+env.py:_post_env_reset_updates;state.py:check_eval_target 1
+thread.py:_step_env_action;state.py:check_eval_target 135
+pinch_task.py:step_physics;state.py:check_eval_target 16
+renderer.py:render;state.py:check_eval_target 21
+utils.py:torque_scalar;state.py:check_eval_target 1
+pinch_task.py:_get_observations;state.py:check_eval_target 1
+thread.py:_apply_optimization_runtime_pacing;state.py:check_eval_target 251
+pinch_task.py:reset;state.py:check_eval_target 1
+loop.py:capture_frame;state.py:check_eval_target 14
+thread.py:_optimization_runtime_pacing_sleep_s;thread.py:_optimization_pacing_sleep_s 5166
+loop.py:_runtime_derived_metrics;loop.py:_safe_ratio 8660
+pinch_task.py:_build_sensor_descendant_sets;pinch_task.py:_body_is_descendant 28
+pinch_task.py:_surface_projection_xy;pinch_task.py:_is_right_tip_sensor 1120
+~:<built-in method builtins.any>;profiles.py:<genexpr> 14
+presets.py:_base_preset;presets.py:_tip_params_for_model 1
+~:<built-in method builtins.any>;presets.py:<genexpr> 1
+~:<built-in method builtins.sum>;thread.py:<genexpr> 94
+presets.py:auto_sensor_overrides_for_xml;presets.py:recommended_model_for_sensor 1
+thread.py:_optimization_fidelity_profile;defaults.py:canonical_optimization_fidelity_profile 8130
+thread.py:_refresh_control_batch_steps;defaults.py:canonical_optimization_fidelity_profile 2060
+catalog.py:default_camera_for_xml;profiles.py:default_camera_for_xml 1
+runtime.py:configure;runtime.py:infer_robot_binding 4
+presets.py:sensor_preset_for_model;presets.py:_analytical_defaults 1
+presets.py:auto_sensor_overrides_for_xml;presets.py:sensor_preset_for_model 2
+profiles.py:default_camera_for_xml;profiles.py:_camera_profile 1
+runtime.py:infer_robot_binding;profiles.py:infer_binding_spec 1
+pinch_task.py:reset;thread.py:_reset_force_filter_state 1
+thread.py:_runtime_loop_idle_sleep_s;thread.py:_runtime_loop_sleep_s 2229
+actuation.py:_plugin_gripper_tokens;actuation.py:<genexpr> 5
+actuation.py:_plugin_tactile_tokens;actuation.py:<genexpr> 2
+pinch_task.py:_prepare_xml_string_for_loading;pinch_task.py:_is_relative_path 9
+thread.py:_build_action_and_offsets;actuation.py:_named_joint_offsets 6834
+runtime.py:sample;actuation.py:_named_joint_offsets 2
+sensor_config.py:build_active_sensor_config;sensor_config.py:xml_has_include 1
+threading.py:_bootstrap;thread.py:_sync_scenario_runtime_state 1082
+renderer.py:__init__;thread.py:_sync_scenario_runtime_state 1
+pinch_task.py:_build_contact_context;thread.py:_sync_scenario_runtime_state 1
+env.py:_post_env_reset_updates;thread.py:_sync_scenario_runtime_state 1
+thread.py:_step_env_action;thread.py:_sync_scenario_runtime_state 34
+pinch_task.py:step_physics;thread.py:_sync_scenario_runtime_state 62
+renderer.py:render;thread.py:_sync_scenario_runtime_state 115
+thread.py:_apply_optimization_runtime_pacing;thread.py:_sync_scenario_runtime_state 1119
+pinch_task.py:reset;thread.py:_sync_scenario_runtime_state 1
+loop.py:capture_frame;thread.py:_sync_scenario_runtime_state 25
+~:<built-in method builtins.any>;pinch_task.py:<genexpr> 6
+pinch_task.py:_build_contact_context;models.py:read 7
+thread.py:_collect_force_observation_bundle;models.py:read 8
+pinch_task.py:_get_observations;models.py:read 8348
+thread.py:_effective_fidelity_profile;thread.py:_optimization_fidelity_profile 4609
+thread.py:_next_control_batch_timing;thread.py:_optimization_fidelity_profile 3910
+thread.py:_advance_controller_with_sim_time;thread.py:_optimization_fidelity_profile 3991
+thread.py:_refresh_control_batch_steps;thread.py:_optimization_fidelity_profile 2
+env.py:_post_env_reset_updates;thread.py:_reset_runtime_perf_window 1
+pinch_task.py:_all_sensors_ideal;pinch_task.py:_sensor_family 1456
+threading.py:_bootstrap;thread.py:_optimization_sim_batches 927
+renderer.py:__init__;thread.py:_optimization_sim_batches 1
+pinch_task.py:_build_contact_context;thread.py:_optimization_sim_batches 1
+env.py:_post_env_reset_updates;thread.py:_optimization_sim_batches 1
+thread.py:_step_env_action;thread.py:_optimization_sim_batches 32
+pinch_task.py:step_physics;thread.py:_optimization_sim_batches 59
+renderer.py:render;thread.py:_optimization_sim_batches 80
+thread.py:_apply_optimization_runtime_pacing;thread.py:_optimization_sim_batches 878
+pinch_task.py:reset;thread.py:_optimization_sim_batches 1
+loop.py:capture_frame;thread.py:_optimization_sim_batches 19
+threading.py:_bootstrap;thread.py:_maybe_pause_after_scenario 1354
+fromnumeric.py:argmax;thread.py:_maybe_pause_after_scenario 1
+thread.py:_build_action_and_offsets;thread.py:_maybe_pause_after_scenario 1
+renderer.py:__init__;thread.py:_maybe_pause_after_scenario 2
+env.py:_post_env_reset_updates;thread.py:_maybe_pause_after_scenario 1
+thread.py:_step_env_action;thread.py:_maybe_pause_after_scenario 837
+pinch_task.py:step_physics;thread.py:_maybe_pause_after_scenario 146
+renderer.py:render;thread.py:_maybe_pause_after_scenario 166
+utils.py:torque_scalar;thread.py:_maybe_pause_after_scenario 2
+pinch_task.py:_get_observations;thread.py:_maybe_pause_after_scenario 4
+thread.py:_apply_optimization_runtime_pacing;thread.py:_maybe_pause_after_scenario 1451
+loop.py:capture_frame;thread.py:_maybe_pause_after_scenario 510
+models.py:read;models.py:_clip_voltage 3311
+models.py:infer_force;models.py:_clip_voltage 3172
+control_lifecycle.py:init_controllers;control_lifecycle.py:_invalidate_optimization_control_cfg_cache 1
+control_lifecycle.py:init_controllers;thread.py:_reset_direct_open_loop_state 1
+pinch_task.py:reset;thread.py:_reset_direct_open_loop_state 1
+~:<built-in method builtins.any>;sensor_config.py:<genexpr> 1
+pinch_task.py:_build_contact_context;models.py:signal_vector 3
+thread.py:_collect_force_observation_bundle;models.py:signal_vector 3
+sensor.py:_build_channel_classification_cache;models.py:signal_vector 1
+pinch_task.py:_get_observations;models.py:signal_vector 3647
+actuation.py:_refresh_additional_gripper_actuators;actuation.py:_plugin_gripper_tokens 1
+loop.py:capture_frame;actuation.py:_plugin_gripper_tokens 2
+env.py:_resolve_active_sensor_config;actuation.py:_plugin_tactile_tokens 1
+env.py:_apply_sensor_state_buffers;actuation.py:_plugin_tactile_tokens 1
+thread.py:_build_action_and_offsets;actuation.py:_neutralize_force_mode_gripper_action 6844
+runtime.py:sample;actuation.py:_neutralize_force_mode_gripper_action 3
+factory.py:build_sensor_processor;factory.py:_coerce_channel 2
+env.py:_resolve_active_sensor_config 15
+pinch_task.py:reset;env.py:_apply_default_camera_if_needed 2
+factory.py:get_or_build;factory.py:_make_key 6
+models.py:read;models.py:_coerce_depth_from_context 5272
+loop.py:_wait_for_xml_selection 1
+thread.py:_sync_scenario_runtime_state;loop.py:_sync_scenario_if_needed 728
+sensor.py:_compute_force_observation;sensor.py:_aggregate_tactile_force 11994
+pinch_task.py:step_physics;models.py:reset 1
+thread.py:_collect_force_observation_bundle;thread.py:_optimization_diagnostics_enabled 1881
+renderer.py:render;thread.py:_optimization_diagnostics_enabled 1
+pinch_task.py:_get_observations;thread.py:_optimization_diagnostics_enabled 1
+thread.py:_apply_optimization_runtime_pacing;thread.py:_optimization_diagnostics_enabled 1
+pinch_task.py:reset;thread.py:_use_fast_forward_warmup 1
+~:<built-in method builtins.any>;env.py:<genexpr> 6
+pinch_task.py:_build_contact_context;models.py:signal_vector 2
+thread.py:_collect_force_observation_bundle;models.py:signal_vector 2
+sensor.py:_build_channel_classification_cache;models.py:signal_vector 1
+pinch_task.py:_get_observations;models.py:signal_vector 3330
+thread.py:_collect_force_observation_bundle;pinch_task.py:_all_sensors_ideal 2635
+~:<built-in method builtins.any>;sensor_config.py:<genexpr> 9
+pinch_task.py:step_physics;models.py:reset 1
+threading.py:_bootstrap;thread.py:_publish_controller_measurement 1289
+renderer.py:__init__;thread.py:_publish_controller_measurement 1
+pinch_task.py:_build_contact_context;thread.py:_publish_controller_measurement 2
+env.py:_post_env_reset_updates;thread.py:_publish_controller_measurement 1
+thread.py:_step_env_action;thread.py:_publish_controller_measurement 42
+thread.py:_collect_force_observation_bundle;thread.py:_publish_controller_measurement 2
+pinch_task.py:step_physics;thread.py:_publish_controller_measurement 90
+renderer.py:render;thread.py:_publish_controller_measurement 130
+thread.py:_apply_optimization_runtime_pacing;thread.py:_publish_controller_measurement 1252
+pinch_task.py:reset;thread.py:_publish_controller_measurement 1
+loop.py:capture_frame;thread.py:_publish_controller_measurement 33
+threading.py:_bootstrap;thread.py:_runtime_loop_idle_sleep_s 856
+fromnumeric.py:argmax;thread.py:_runtime_loop_idle_sleep_s 1
+thread.py:_build_action_and_offsets;thread.py:_runtime_loop_idle_sleep_s 1
+renderer.py:__init__;thread.py:_runtime_loop_idle_sleep_s 1
+env.py:_post_env_reset_updates;thread.py:_runtime_loop_idle_sleep_s 1
+thread.py:_step_env_action;thread.py:_runtime_loop_idle_sleep_s 480
+pinch_task.py:step_physics;thread.py:_runtime_loop_idle_sleep_s 89
+renderer.py:render;thread.py:_runtime_loop_idle_sleep_s 101
+utils.py:torque_scalar;thread.py:_runtime_loop_idle_sleep_s 1
+pinch_task.py:_get_observations;thread.py:_runtime_loop_idle_sleep_s 1
+thread.py:_apply_optimization_runtime_pacing;thread.py:_runtime_loop_idle_sleep_s 923
+loop.py:capture_frame;thread.py:_runtime_loop_idle_sleep_s 304
+threading.py:_bootstrap;thread.py:_optimization_publish_stride 1333
+renderer.py:__init__;thread.py:_optimization_publish_stride 1
+pinch_task.py:_build_contact_context;thread.py:_optimization_publish_stride 1
+env.py:_post_env_reset_updates;thread.py:_optimization_publish_stride 1
+thread.py:_step_env_action;thread.py:_optimization_publish_stride 46
+pinch_task.py:step_physics;thread.py:_optimization_publish_stride 89
+renderer.py:render;thread.py:_optimization_publish_stride 127
+thread.py:_apply_optimization_runtime_pacing;thread.py:_optimization_publish_stride 1271
+pinch_task.py:reset;thread.py:_optimization_publish_stride 1
+loop.py:capture_frame;thread.py:_optimization_publish_stride 30
+factory.py:build_sensor_processor;models.py:__init__ 1
+actuation.py:_effective_force_output_limit;actuation.py:_actuator_is_ctrl_limited 10020
+~:<method 'update' of 'set' objects>;actuation.py:<genexpr> 1
+~:<method 'update' of 'set' objects>;actuation.py:<genexpr> 1
+~:<built-in method builtins.any>;env.py:<genexpr> 1
+control_lifecycle.py:init_controllers;thread.py:_controller_period_s 1
+thread.py:_next_control_batch_timing;thread.py:_controller_period_s 2021
+thread.py:_advance_controller_with_sim_time;thread.py:_controller_period_s 2223
+thread.py:_refresh_control_batch_steps;thread.py:_controller_period_s 2680
+pinch_task.py:_build_contact_context;pinch_task.py:_is_n1_soft_touch_sensor 4872
+pinch_task.py:_build_contact_context;pinch_task.py:_is_modeled_soft_touch_sensor 3694
+thread.py:_collect_force_observation_bundle;pinch_task.py:_is_modeled_soft_touch_sensor 3
+pinch_task.py:_get_observations;pinch_task.py:_is_modeled_soft_touch_sensor 3648
+threading.py:_bootstrap;thread.py:_sync_fidelity_flags 555
+renderer.py:__init__;thread.py:_sync_fidelity_flags 1
+pinch_task.py:_build_contact_context;thread.py:_sync_fidelity_flags 1
+env.py:_post_env_reset_updates;thread.py:_sync_fidelity_flags 1
+thread.py:_step_env_action;thread.py:_sync_fidelity_flags 16
+pinch_task.py:step_physics;thread.py:_sync_fidelity_flags 34
+renderer.py:render;thread.py:_sync_fidelity_flags 65
+thread.py:_apply_optimization_runtime_pacing;thread.py:_sync_fidelity_flags 561
+pinch_task.py:reset;thread.py:_sync_fidelity_flags 1
+loop.py:capture_frame;thread.py:_sync_fidelity_flags 13
+models.py:read;models.py:_clip_force 4086
+actuation.py:_topology_joint_offsets;actuation.py:normalize_pair 2301
+env.py:_create_env_instance;env.py:_get_sensor_processor_cache 1
+~:<built-in method builtins.sorted>;factory.py:<genexpr> 8
+~:<built-in method builtins.any>;sensor.py:<genexpr> 3379
+~:<built-in method builtins.max>;sensor.py:<genexpr> 3180
+env.py:_get_sensor_processor_cache;factory.py:__init__ 1
+sensor_config.py:build_active_sensor_config;sensor_config.py:<genexpr> 1
+sensor_config.py:build_active_sensor_config;sensor_config.py:<genexpr> 1
+env.py:_init_renderer;~:<built-in method mujoco._render.mjr_setBuffer> 6
+env.py:_post_env_reset_updates;~:<built-in method mujoco._render.mjr_readPixels> 5373
+pinch_task.py:step_physics;~:<built-in method mujoco._render.mjr_readPixels> 3424
+renderer.py:render;~:<built-in method mujoco._render.mjr_readPixels> 358876
+thread.py:_apply_optimization_runtime_pacing;~:<built-in method mujoco._render.mjr_readPixels> 205579
+loop.py:capture_frame;~:<built-in method mujoco._render.mjr_readPixels> 170339
+renderer.py:render;~:<built-in method mujoco._render.mjr_render> 570204
+loop.py:capture_frame;~:<built-in method mujoco._render.mjr_render> 60892
+pinch_task.py:_refresh_sensor_metadata;~:<built-in method mujoco._functions.mj_name2id> 12
+topology.py:_actuator_name;~:<built-in method mujoco._functions.mj_id2name> 6
+actuation.py:_detect_actuator_layout;~:<built-in method mujoco._functions.mj_id2name> 12
+env.py:_apply_object_pose_noise;~:<built-in method mujoco._functions.mj_id2name> 6
+pinch_task.py:_build_contact_context;~:<built-in method mujoco._functions.mj_contactForce> 1240
+thread.py:_step_env_action;~:<built-in method mujoco._functions.mj_contactForce> 1
+pinch_task.py:step_physics;~:<built-in method mujoco._functions.mj_contactForce> 3
+pinch_task.py:_scan_contact_metrics_for_site;~:<built-in method mujoco._functions.mj_contactForce> 1573
+pinch_task.py:_get_observations;~:<built-in method mujoco._functions.mj_contactForce> 7
+runtime.py:infer_sensor_force_signs;~:<built-in method mujoco._functions.mjv_defaultCamera> 3
+renderer.py:update_scene;~:<built-in method mujoco._functions.mjv_updateScene> 5415
+env.py:_init_renderer;renderer.py:__init__ 1
+loop.py:capture_frame;renderer.py:update_scene 4100
+env.py:_refresh_sensor_signs;runtime.py:infer_sensor_force_signs 1
+profiles.py:profile_detection_report;profiles.py:_xml_signature_blob 1
+env.py:_apply_sensor_state_buffers 17
+pinch_task.py:_build_contact_context;pinch_task.py:_get_step_contact_index 2745
+pinch_task.py:_scan_contact_metrics_for_site;pinch_task.py:_get_step_contact_index 4325
+thread.py:_build_action_and_offsets;runtime.py:sample 38513
+env.py:_apply_default_camera_if_needed;camera.py:apply_camera_config_to_state 2
+env.py:_post_env_reset_updates;control_lifecycle.py:init_controllers 17
+pinch_task.py:_build_contact_context;pinch_task.py:_build_contact_context 118
+thread.py:_collect_force_observation_bundle;pinch_task.py:_build_contact_context 88
+pinch_task.py:_get_observations;pinch_task.py:_build_contact_context 75160
+threading.py:_bootstrap;thread.py:_next_control_batch_timing 6497
+renderer.py:__init__;thread.py:_next_control_batch_timing 2
+pinch_task.py:_build_contact_context;thread.py:_next_control_batch_timing 6
+env.py:_post_env_reset_updates;thread.py:_next_control_batch_timing 2
+thread.py:_step_env_action;thread.py:_next_control_batch_timing 223
+pinch_task.py:step_physics;thread.py:_next_control_batch_timing 438
+renderer.py:render;thread.py:_next_control_batch_timing 596
+thread.py:_apply_optimization_runtime_pacing;thread.py:_next_control_batch_timing 6433
+pinch_task.py:reset;thread.py:_next_control_batch_timing 2
+loop.py:capture_frame;thread.py:_next_control_batch_timing 150
+thread.py:_build_action_and_offsets;actuation.py:_apply_gripper_topology_control 9142
+runtime.py:sample;actuation.py:_apply_gripper_topology_control 4
+pinch_task.py:__init__;pinch_task.py:_detect_soft_touch_sensor_names 9
+env.py:_refresh_sensor_signs;env.py:_post_env_reset_updates 1
+pinch_task.py:_build_contact_context;pinch_task.py:_sensor_tip_radius_m 787
+thread.py:_step_env_action;pinch_task.py:_sensor_tip_radius_m 2
+pinch_task.py:_surface_projection_xy;pinch_task.py:_sensor_tip_radius_m 1222
+pinch_task.py:_scan_contact_metrics_for_site;pinch_task.py:_sensor_tip_radius_m 5
+pinch_task.py:_get_observations;pinch_task.py:_sensor_tip_radius_m 3
+threading.py:_bootstrap;thread.py:_control_snapshot 2989
+renderer.py:__init__;thread.py:_control_snapshot 1
+pinch_task.py:_build_contact_context;thread.py:_control_snapshot 3
+env.py:_post_env_reset_updates;thread.py:_control_snapshot 1
+thread.py:_step_env_action;thread.py:_control_snapshot 102
+thread.py:_collect_force_observation_bundle;thread.py:_control_snapshot 5
+pinch_task.py:step_physics;thread.py:_control_snapshot 201
+renderer.py:render;thread.py:_control_snapshot 280
+thread.py:_apply_optimization_runtime_pacing;thread.py:_control_snapshot 2835
+pinch_task.py:reset;thread.py:_control_snapshot 1
+loop.py:capture_frame;thread.py:_control_snapshot 68
+threading.py:_bootstrap;thread.py:_step_env_action 7733
+thread.py:_build_action_and_offsets;thread.py:_step_env_action 2
+renderer.py:__init__;thread.py:_step_env_action 2
+pinch_task.py:_build_contact_context;thread.py:_step_env_action 1
+env.py:_post_env_reset_updates;thread.py:_step_env_action 1
+thread.py:_step_env_action;thread.py:_step_env_action 3662
+thread.py:_collect_force_observation_bundle;thread.py:_step_env_action 1
+pinch_task.py:step_physics;thread.py:_step_env_action 284
+renderer.py:render;thread.py:_step_env_action 182
+thread.py:_apply_optimization_runtime_pacing;thread.py:_step_env_action 6370
+pinch_task.py:reset;thread.py:_step_env_action 9
+loop.py:capture_frame;thread.py:_step_env_action 2707
+loop.py:capture_frame;actuation.py:_init_lift_command_state 4
+actuation.py:_compute_gripper_commands;actuation.py:_effective_force_output_limit 14551
+loop.py:capture_frame;actuation.py:_torque_default_bounds_from_model 5
+loop.py:capture_frame;actuation.py:_compute_lift_zero_offset 1
+threading.py:_bootstrap;thread.py:_collect_force_observation_bundle 8352
+renderer.py:__init__;thread.py:_collect_force_observation_bundle 8
+pinch_task.py:_build_contact_context;thread.py:_collect_force_observation_bundle 11
+env.py:_post_env_reset_updates;thread.py:_collect_force_observation_bundle 7
+thread.py:_step_env_action;thread.py:_collect_force_observation_bundle 299
+pinch_task.py:step_physics;thread.py:_collect_force_observation_bundle 541
+renderer.py:render;thread.py:_collect_force_observation_bundle 790
+thread.py:_apply_optimization_runtime_pacing;thread.py:_collect_force_observation_bundle 8181
+pinch_task.py:reset;thread.py:_collect_force_observation_bundle 3
+loop.py:capture_frame;thread.py:_collect_force_observation_bundle 261
+threading.py:_bootstrap;thread.py:_should_capture_frame 5315
+thread.py:_build_action_and_offsets;thread.py:_should_capture_frame 15
+renderer.py:__init__;thread.py:_should_capture_frame 2
+env.py:_post_env_reset_updates;thread.py:_should_capture_frame 2
+thread.py:_step_env_action;thread.py:_should_capture_frame 2857
+pinch_task.py:step_physics;thread.py:_should_capture_frame 448
+renderer.py:render;thread.py:_should_capture_frame 357
+utils.py:torque_scalar;thread.py:_should_capture_frame 10
+pinch_task.py:_get_observations;thread.py:_should_capture_frame 7
+thread.py:_apply_optimization_runtime_pacing;thread.py:_should_capture_frame 5252
+pinch_task.py:reset;thread.py:_should_capture_frame 3
+loop.py:capture_frame;thread.py:_should_capture_frame 343
+thread.py:_apply_optimization_runtime_pacing;thread.py:_optimization_runtime_pacing_sleep_s 22380
+threading.py:_bootstrap;thread.py:_advance_controller_with_sim_time 11138
+renderer.py:__init__;thread.py:_advance_controller_with_sim_time 9
+pinch_task.py:_build_contact_context;thread.py:_advance_controller_with_sim_time 14
+env.py:_post_env_reset_updates;thread.py:_advance_controller_with_sim_time 14
+thread.py:_step_env_action;thread.py:_advance_controller_with_sim_time 381
+thread.py:_collect_force_observation_bundle;thread.py:_advance_controller_with_sim_time 19
+pinch_task.py:step_physics;thread.py:_advance_controller_with_sim_time 756
+renderer.py:render;thread.py:_advance_controller_with_sim_time 1064
+thread.py:_apply_optimization_runtime_pacing;thread.py:_advance_controller_with_sim_time 10954
+pinch_task.py:reset;thread.py:_advance_controller_with_sim_time 5
+loop.py:capture_frame;thread.py:_advance_controller_with_sim_time 278
+loop.py:capture_frame;actuation.py:_refresh_additional_gripper_actuators 6
+factory.py:get_or_build;factory.py:build_sensor_processor 26
+actuation.py:_neutralize_force_mode_gripper_action;actuation.py:_gripper_control_indices 11235
+actuation.py:_effective_force_output_limit;actuation.py:_gripper_control_indices 18422
+env.py:_create_env_instance 8
+actuation.py:_apply_gripper_topology_control;actuation.py:_topology_joint_offsets 9968
+thread.py:_advance_controller_with_sim_time;actuation.py:_compute_gripper_commands 12642
+pinch_task.py:_build_contact_context;models.py:read 19
+thread.py:_collect_force_observation_bundle;models.py:read 22
+pinch_task.py:_get_observations;models.py:read 26697
+pinch_task.py:__init__;pinch_task.py:_prepare_xml_string_for_loading 25
+sensor.py:_tactile_force_from_adc;models.py:infer_force 14413
+pinch_task.py:__init__;pinch_task.py:_refresh_sensor_metadata 24
+env.py:_create_env_instance;pinch_task.py:__init__ 28
+pinch_task.py:_build_contact_context;pinch_task.py:_surface_projection_xy 3961
+thread.py:_step_env_action;pinch_task.py:_surface_projection_xy 11
+pinch_task.py:_scan_contact_metrics_for_site;pinch_task.py:_surface_projection_xy 34
+pinch_task.py:_get_observations;pinch_task.py:_surface_projection_xy 13
+sensor.py:_stabilize_smart_force;sensor.py:_apply_robust_lpf_force_filter 22121
+threading.py:_bootstrap;control_lifecycle.py:_apply_pending_reset 263
+renderer.py:__init__;control_lifecycle.py:_apply_pending_reset 1
+pinch_task.py:_build_contact_context;control_lifecycle.py:_apply_pending_reset 1
+env.py:_post_env_reset_updates;control_lifecycle.py:_apply_pending_reset 1
+thread.py:_step_env_action;control_lifecycle.py:_apply_pending_reset 12
+pinch_task.py:step_physics;control_lifecycle.py:_apply_pending_reset 14
+renderer.py:render;control_lifecycle.py:_apply_pending_reset 21
+thread.py:_apply_optimization_runtime_pacing;control_lifecycle.py:_apply_pending_reset 258
+pinch_task.py:reset;control_lifecycle.py:_apply_pending_reset 1
+loop.py:capture_frame;control_lifecycle.py:_apply_pending_reset 4
+threading.py:_bootstrap;control_lifecycle.py:_maybe_refresh_controller 496
+renderer.py:__init__;control_lifecycle.py:_maybe_refresh_controller 1
+pinch_task.py:_build_contact_context;control_lifecycle.py:_maybe_refresh_controller 1
+env.py:_post_env_reset_updates;control_lifecycle.py:_maybe_refresh_controller 1
+thread.py:_step_env_action;control_lifecycle.py:_maybe_refresh_controller 18
+pinch_task.py:step_physics;control_lifecycle.py:_maybe_refresh_controller 31
+renderer.py:render;control_lifecycle.py:_maybe_refresh_controller 46
+thread.py:_apply_optimization_runtime_pacing;control_lifecycle.py:_maybe_refresh_controller 485
+pinch_task.py:reset;control_lifecycle.py:_maybe_refresh_controller 1
+loop.py:capture_frame;control_lifecycle.py:_maybe_refresh_controller 11
+env.py:_refresh_sensor_signs 7
+runtime.py:infer_sensor_force_signs;env.py:_init_renderer 1
+pinch_task.py:__init__;pinch_task.py:_build_sensor_classification_cache 8
+thread.py:_step_env_action;pinch_task.py:step_physics 10687
+factory.py:build_sensor_processor;models.py:__init__ 4
+loop.py:_scenario_max_time;loop.py:_scenario_runtime_tuning 16815
+threading.py:_bootstrap;loop.py:_sync_target_force_from_scenario 1043
+renderer.py:__init__;loop.py:_sync_target_force_from_scenario 1
+pinch_task.py:_build_contact_context;loop.py:_sync_target_force_from_scenario 1
+env.py:_post_env_reset_updates;loop.py:_sync_target_force_from_scenario 1
+thread.py:_step_env_action;loop.py:_sync_target_force_from_scenario 37
+pinch_task.py:step_physics;loop.py:_sync_target_force_from_scenario 75
+renderer.py:render;loop.py:_sync_target_force_from_scenario 103
+thread.py:_apply_optimization_runtime_pacing;loop.py:_sync_target_force_from_scenario 1007
+pinch_task.py:reset;loop.py:_sync_target_force_from_scenario 1
+loop.py:capture_frame;loop.py:_sync_target_force_from_scenario 24
+sensor.py:_build_channel_classification_cache 15
+sensor.py:_compute_force_observation;sensor.py:_stabilize_smart_force 9124
+thread.py:_maybe_pause_after_scenario;loop.py:_scenario_max_time 10775
+sensor_config.py:build_active_sensor_config;sensor_config.py:normalize_sensor_config 15
+sensor.py:_compute_force_observation;sensor.py:_weighted_xy 7261
+sensor.py:_apply_robust_lpf_force_filter;sensor.py:_controller_filter_force_context 12456
+sensor.py:_compute_force_observation;sensor.py:_ideal_tactile_force 9702
+ElementTree.py:_serialize_xml;ElementTree.py:_serialize_xml 154
+ElementTree.py:write;ElementTree.py:_serialize_xml 8
+pid.py:update;force_intent.py:precontact_command 4369
+ElementTree.py:parse;ElementTree.py:parse 32
+ElementTree.py:tostring;ElementTree.py:write 9
+ElementTree.py:write;ElementTree.py:_namespaces 62
+pinch_task.py:step_physics;~:<built-in method mujoco._functions.mj_step> 106109
+pinch_task.py:reset;~:<built-in method mujoco._functions.mj_forward> 1
+env.py:_apply_object_pose_noise;~:<built-in method mujoco._functions.mj_forward> 1
+pinch_task.py:reset;~:<built-in method mujoco._functions.mj_resetData> 4
+ElementTree.py:parse;parser.py:read_custom_numerics 3
+parser.py:read_custom_numeric;parser.py:read_custom_numerics 14
+runtime.py:infer_gripper_force_sign;parser.py:read_custom_numerics 3
+renderer.py:__init__;__init__.py:__init__ 1
+threading.py:_bootstrap;loop.py:_append_plot_and_debug 77712
+thread.py:_build_action_and_offsets;loop.py:_append_plot_and_debug 91
+renderer.py:__init__;loop.py:_append_plot_and_debug 43
+env.py:_post_env_reset_updates;loop.py:_append_plot_and_debug 35
+thread.py:_step_env_action;loop.py:_append_plot_and_debug 43703
+pinch_task.py:step_physics;loop.py:_append_plot_and_debug 7277
+renderer.py:render;loop.py:_append_plot_and_debug 5745
+utils.py:torque_scalar;loop.py:_append_plot_and_debug 167
+pinch_task.py:_get_observations;loop.py:_append_plot_and_debug 159
+thread.py:_apply_optimization_runtime_pacing;loop.py:_append_plot_and_debug 80228
+pinch_task.py:reset;loop.py:_append_plot_and_debug 57
+loop.py:capture_frame;loop.py:_append_plot_and_debug 5294
+force_intent.py:sync_config_from;force_intent.py:_coerce_config_value 5
+~:<built-in method builtins.next>;ElementTree.py:_get_writer 1
+__init__.py:sub;__init__.py:_compile 2
+__init__.py:split;__init__.py:_compile 500
+profiles.py:_xml_signature_blob;profile_unified.py:_wait_for_runtime 1
+threading.py:start 7
+_local.py:__init__;_local.py:__init__ 14
+~:<method 'clip' of 'numpy.generic' objects>;_methods.py:_clip 2863
+~:<method 'clip' of 'numpy.ndarray' objects>;_methods.py:_clip 39651
+fromnumeric.py:mean;_methods.py:_mean 33324
+runtime.py:sample;_function_base_impl.py:interp 19130
+_function_base_impl.py:interp;_function_base_impl.py:interp 5
+_local.py:resolve;<frozen posixpath>:realpath 8
+ElementTree.py:write;contextlib.py:__exit__ 1
+threading.py:wait;threading.py:wait 3
+__init__.py:debug;__init__.py:isEnabledFor 1
+__init__.py:log;__init__.py:isEnabledFor 1
+pinch_task.py:_prepare_xml_string_for_loading;_local.py:expanduser 1
+_local.py:drive;_local.py:_parse_path 21
+fromnumeric.py:max;fromnumeric.py:_wrapreduction 9969
+control_lifecycle.py:init_controllers;fromnumeric.py:clip 3
+actuation.py:_init_lift_command_state;fromnumeric.py:clip 1
+thread.py:_should_capture_frame;fromnumeric.py:clip 3366
+pinch_task.py:_surface_projection_xy;fromnumeric.py:clip 525
+models.py:__init__;fromnumeric.py:clip 1
+control_lifecycle.py:sync_controller_params;fromnumeric.py:clip 3
+pid.py:update;fromnumeric.py:clip 8356
+thread.py:_optimization_speed_scale;fromnumeric.py:clip 7676
+actuation.py:_apply_lift_command;fromnumeric.py:clip 3282
+env.py:_apply_object_pose_noise;fromnumeric.py:clip 1
+_methods.py:_mean;_methods.py:_count_reduce_items 22510
+pinch_task.py:_build_contact_context;_linalg.py:norm 963
+pinch_task.py:step_physics;_linalg.py:norm 2
+pinch_task.py:_scan_contact_metrics_for_site;_linalg.py:norm 1297
+pinch_task.py:_get_observations;_linalg.py:norm 9
+env.py:_apply_object_pose_noise;_linalg.py:norm 4
+sensor.py:_compute_force_observation;_linalg.py:norm 15059
+_local.py:_raw_path;<frozen posixpath>:join 14
+force_intent.py:sync_from_source;force_intent.py:sync_config_from 36102
+thread.py:_advance_controller_with_sim_time;control_lifecycle.py:sync_controller_params 21744
+ElementTree.py:_namespaces;ElementTree.py:add_qname 7
+env.py:_create_env_instance;builder.py:build_active_xml 5
+ElementTree.py:_serialize_xml;ElementTree.py:_escape_attrib 27
+presets.py:_base_preset;defaults.py:default_sensor_config_entry 1
+sensor_config.py:build_active_sensor_config;defaults.py:default_sensor_config_entry 1
+topology.py:_read_xml_custom_numeric;parser.py:read_custom_numeric 9
+loop.py:capture_frame;topology.py:infer_gripper_topology 14
+_abc.py:exists;renderer.py:render 1
+thread.py:_step_env_action;renderer.py:render 4437
+loop.py:capture_frame;renderer.py:render 15613
+control_lifecycle.py:init_controllers;pid.py:__init__ 11
+actuation.py:_compute_gripper_commands;pid.py:update 26464
+pinch_task.py:_build_contact_context;pinch_task.py:_scan_contact_metrics_for_site 23319
+env.py:_refresh_sensor_signs;runtime.py:infer_gripper_force_sign 2
+bootstrap.py:init_env;profiles.py:profile_detection_report 1
+sensor_config.py:build_active_sensor_config;presets.py:auto_sensor_overrides_for_xml 9
+control_plugins.py:plugin_detection_report 2
+profiles.py:infer_sensor_layout;profiles.py:_split_torque_by_side 8
+thread.py:_step_env_action;utils.py:torque_scalar 93
+loop.py:_append_plot_and_debug;utils.py:torque_scalar 46489
+env.py:_resolve_active_sensor_config;utils.py:available_sensor_names_from_xml 4
+env.py:_resolve_active_sensor_config;sensor_config.py:build_active_sensor_config 35
+thread.py:_step_env_action;loop.py:_runtime_derived_metrics 54
+loop.py:_append_plot_and_debug;loop.py:_runtime_derived_metrics 51913
+loop.py:capture_frame;actuation.py:_detect_actuator_layout 19
+thread.py:_collect_force_observation_bundle;pinch_task.py:_get_observations 164020
+pinch_task.py:step_physics;pinch_task.py:_get_observations 41
+thread.py:_maybe_pause_after_scenario;loop.py:_scenario_should_pause 3303
+~:<built-in method _io.open>;thread.py:_apply_optimization_runtime_pacing 1
+threading.py:_bootstrap;thread.py:_apply_optimization_runtime_pacing 22679
+thread.py:_step_env_action;thread.py:_apply_optimization_runtime_pacing 161
+pinch_task.py:step_physics;thread.py:_apply_optimization_runtime_pacing 308
+_function_base_impl.py:interp;thread.py:_apply_optimization_runtime_pacing 1
+renderer.py:render;thread.py:_apply_optimization_runtime_pacing 727
+pinch_task.py:_scan_contact_metrics_for_site;thread.py:_apply_optimization_runtime_pacing 1
+thread.py:_apply_optimization_runtime_pacing;thread.py:_apply_optimization_runtime_pacing 16574
+pinch_task.py:reset;thread.py:_apply_optimization_runtime_pacing 3
+loop.py:capture_frame;thread.py:_apply_optimization_runtime_pacing 4167
+actuation.py:_topology_joint_offsets;actuation.py:distribute_side_command 21069
+threading.py:_bootstrap;thread.py:_refresh_control_batch_steps 5563
+renderer.py:__init__;thread.py:_refresh_control_batch_steps 3
+control_lifecycle.py:init_controllers;thread.py:_refresh_control_batch_steps 2
+pinch_task.py:_build_contact_context;thread.py:_refresh_control_batch_steps 5
+env.py:_post_env_reset_updates;thread.py:_refresh_control_batch_steps 1
+thread.py:_step_env_action;thread.py:_refresh_control_batch_steps 193
+pinch_task.py:step_physics;thread.py:_refresh_control_batch_steps 369
+control_lifecycle.py:sync_controller_params;thread.py:_refresh_control_batch_steps 2
+renderer.py:render;thread.py:_refresh_control_batch_steps 572
+thread.py:_apply_optimization_runtime_pacing;thread.py:_refresh_control_batch_steps 5469
+pinch_task.py:reset;thread.py:_refresh_control_batch_steps 6
+loop.py:capture_frame;thread.py:_refresh_control_batch_steps 130
+loop.py:capture_frame;actuation.py:_refresh_lift_control_bounds 4
+threading.py:_bootstrap;thread.py:_optimization_speed_scale 4579
+thread.py:_optimization_sim_batches;thread.py:_optimization_speed_scale 5713
+renderer.py:__init__;thread.py:_optimization_speed_scale 2
+pinch_task.py:_build_contact_context;thread.py:_optimization_speed_scale 3
+env.py:_post_env_reset_updates;thread.py:_optimization_speed_scale 1
+thread.py:_step_env_action;thread.py:_optimization_speed_scale 145
+pinch_task.py:step_physics;thread.py:_optimization_speed_scale 256
+renderer.py:render;thread.py:_optimization_speed_scale 441
+thread.py:_apply_optimization_runtime_pacing;thread.py:_optimization_speed_scale 5062
+pinch_task.py:reset;thread.py:_optimization_speed_scale 2
+loop.py:capture_frame;thread.py:_optimization_speed_scale 122
+sensor.py:_compute_force_observation;sensor.py:_active_tactile_channels 4155
+threading.py:_bootstrap;thread.py:_record_runtime_perf 23328
+renderer.py:__init__;thread.py:_record_runtime_perf 25
+pinch_task.py:_build_contact_context;thread.py:_record_runtime_perf 19
+thread.py:_step_env_action;thread.py:_record_runtime_perf 953
+pinch_task.py:step_physics;thread.py:_record_runtime_perf 1331
+renderer.py:render;thread.py:_record_runtime_perf 1904
+thread.py:_apply_optimization_runtime_pacing;thread.py:_record_runtime_perf 21699
+pinch_task.py:reset;thread.py:_record_runtime_perf 10
+loop.py:capture_frame;thread.py:_record_runtime_perf 477
+env.py:_apply_object_pose_noise;env.py:_quat_mul_wxyz 3
+pinch_task.py:_detect_soft_touch_sensor_names;pinch_task.py:_walk_body 3
+pinch_task.py:_walk_body;pinch_task.py:_walk_body 3
+factory.py:build_sensor_processor;factory.py:infer_default_sensor_context 4
+pinch_task.py:__init__;factory.py:get_or_build 15
+threading.py:_bootstrap;loop.py:_loop_state_snapshot 2541
+renderer.py:__init__;loop.py:_loop_state_snapshot 3
+pinch_task.py:_build_contact_context;loop.py:_loop_state_snapshot 3
+env.py:_post_env_reset_updates;loop.py:_loop_state_snapshot 1
+thread.py:_step_env_action;loop.py:_loop_state_snapshot 105
+pinch_task.py:step_physics;loop.py:_loop_state_snapshot 132
+renderer.py:render;loop.py:_loop_state_snapshot 213
+thread.py:_apply_optimization_runtime_pacing;loop.py:_loop_state_snapshot 2470
+pinch_task.py:reset;loop.py:_loop_state_snapshot 1
+loop.py:capture_frame;loop.py:_loop_state_snapshot 58
+env.py:_post_env_reset_updates;pinch_task.py:reset 1
+sensor.py:_compute_force_observation;sensor.py:_sensor_noise_timing 8478
+sensor.py:_compute_force_observation;sensor.py:_channel_uses_surrogate_family 3250
+thread.py:_build_action_and_offsets;actuation.py:_apply_lift_command 7727
+runtime.py:sample;actuation.py:_apply_lift_command 4
+thread.py:_build_action_and_offsets;actuation.py:_apply_position_mode_xml_controls 535
+runtime.py:sample;actuation.py:_apply_position_mode_xml_controls 1
+pinch_task.py:__init__;pinch_task.py:_load_or_cache_model 237
+pinch_task.py:_sensor_surface_half_length_m;pinch_task.py:_sensor_tip_length_m 1425
+pinch_task.py:_build_contact_context;pinch_task.py:_sensor_surface_half_length_m 1276
+thread.py:_step_env_action;pinch_task.py:_sensor_surface_half_length_m 3
+pinch_task.py:_surface_projection_xy;pinch_task.py:_sensor_surface_half_length_m 2187
+pinch_task.py:_scan_contact_metrics_for_site;pinch_task.py:_sensor_surface_half_length_m 8
+pinch_task.py:_get_observations;pinch_task.py:_sensor_surface_half_length_m 4
+pinch_task.py:_refresh_sensor_metadata;pinch_task.py:_build_sensor_descendant_sets 20
+sensor.py:_compute_force_observation;sensor.py:_sensor_noise_component_config 23106
+sensor.py:_compute_force_observation;sensor.py:_nominal_force_location_geom_radius_m 7979
+sensor.py:_compute_force_observation;sensor.py:_nominal_force_location_geom_length_m 4720
+sensor.py:_nominal_force_location_geom_radius_m;sensor.py:_is_complex_force_location_channel 2534
+sensor.py:_nominal_force_location_geom_length_m;sensor.py:_is_complex_force_location_channel 1942
+sensor.py:_compute_force_observation;sensor.py:_is_complex_force_location_channel 208
+bootstrap.py:init_env 51
+thread.py:_step_env_action;env.py:_apply_object_pose_noise 1
+thread.py:_collect_force_observation_bundle;sensor.py:_compute_force_observation 102452
+renderer.py:render;sensor.py:_compute_force_observation 50
+pinch_task.py:_get_observations;sensor.py:_compute_force_observation 85
+thread.py:_apply_optimization_runtime_pacing;sensor.py:_compute_force_observation 49
+threading.py:_bootstrap;loop.py:capture_frame 141249
+env.py:_post_env_reset_updates;loop.py:capture_frame 484
+thread.py:_step_env_action;loop.py:capture_frame 82
+pinch_task.py:step_physics;loop.py:capture_frame 69
+renderer.py:render;loop.py:capture_frame 13283
+thread.py:_apply_optimization_runtime_pacing;loop.py:capture_frame 107132
+pinch_task.py:reset;loop.py:capture_frame 1
+loop.py:capture_frame;loop.py:capture_frame 134296
+sensor.py:_compute_force_observation;sensor.py:_apply_sensor_measurement_noise 120408
+sensor.py:_compute_force_observation;sensor.py:_tactile_force_from_adc 8656
+thread.py:_collect_force_observation_bundle;sensor.py:_adc_zero_baseline 10

@@ -1,0 +1,58 @@
+         3332308 function calls (3317041 primitive calls) in 13.065 seconds
+
+   Ordered by: cumulative time
+   List reduced from 453 to 50 due to restriction <50>
+
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+        1    0.066    0.066   13.065   13.065 /opt/homebrew/Cellar/python@3.13/3.13.7/Frameworks/Python.framework/Versions/3.13/lib/python3.13/threading.py:1000(_bootstrap)
+2497/2145    0.077    0.000    4.605    0.002 /Users/dorianbesson/EDOC/OPT/src/robot_grasp/ui/runtime/physics/thread.py:701(_apply_optimization_runtime_pacing)
+  498/484    0.454    0.001    2.267    0.005 /Users/dorianbesson/EDOC/OPT/src/robot_grasp/ui/runtime/physics/mixins/loop.py:169(capture_frame)
+  498/489    0.040    0.000    1.458    0.003 /Users/dorianbesson/EDOC/OPT/.venv/lib/python3.13/site-packages/mujoco/renderer.py:129(render)
+2497/2496    0.019    0.000    1.246    0.000 /Users/dorianbesson/EDOC/OPT/src/robot_grasp/ui/runtime/physics/thread.py:326(_collect_force_observation_bundle)
+2497/2400    0.021    0.000    0.875    0.000 /Users/dorianbesson/EDOC/OPT/src/robot_grasp/ui/runtime/physics/thread.py:771(_step_env_action)
+     2497    0.101    0.000    0.720    0.000 /Users/dorianbesson/EDOC/OPT/src/robot_grasp/ui/runtime/physics/mixins/sensor.py:628(_compute_force_observation)
+  498/494    0.675    0.001    0.677    0.001 {built-in method mujoco._render.mjr_readPixels}
+  498/496    0.509    0.001    0.510    0.001 {built-in method mujoco._render.mjr_render}
+ 4181/415    8.319    0.002    0.498    0.001 {built-in method time.sleep}
+2498/2497    0.163    0.000    0.492    0.000 /Users/dorianbesson/EDOC/OPT/src/robot_grasp/simulator/pinch_task.py:1034(_get_observations)
+     2496    0.211    0.000    0.484    0.000 /Users/dorianbesson/EDOC/OPT/src/robot_grasp/ui/runtime/physics/mixins/loop.py:374(_append_plot_and_debug)
+     2497    0.026    0.000    0.296    0.000 /Users/dorianbesson/EDOC/OPT/src/robot_grasp/ui/runtime/physics/thread.py:718(_advance_controller_with_sim_time)
+2496/2399    0.014    0.000    0.250    0.000 /Users/dorianbesson/EDOC/OPT/src/robot_grasp/simulator/pinch_task.py:975(step_physics)
+     2497    0.012    0.000    0.223    0.000 /Users/dorianbesson/EDOC/OPT/src/robot_grasp/ui/runtime/physics/mixins/actuation.py:592(_compute_gripper_commands)
+2497/2496    0.011    0.000    0.222    0.000 /Users/dorianbesson/EDOC/OPT/src/robot_grasp/ui/runtime/physics/thread.py:389(_build_action_and_offsets)
+     4994    0.118    0.000    0.190    0.000 /Users/dorianbesson/EDOC/OPT/src/robot_grasp/ui/runtime/physics/mixins/sensor.py:92(_apply_sensor_measurement_noise)
+    34837    0.040    0.000    0.184    0.000 /Users/dorianbesson/EDOC/OPT/.venv/lib/python3.13/site-packages/numpy/_core/fromnumeric.py:48(_wrapfunc)
+12490/12485    0.071    0.000    0.169    0.000 /Users/dorianbesson/EDOC/OPT/src/robot_grasp/simulator/pinch_task.py:778(_build_contact_context)
+     2497    0.026    0.000    0.157    0.000 /Users/dorianbesson/EDOC/OPT/src/robot_grasp/robotics/control/pid.py:151(update)
+    17363    0.022    0.000    0.150    0.000 /Users/dorianbesson/EDOC/OPT/.venv/lib/python3.13/site-packages/numpy/_core/fromnumeric.py:2207(clip)
+   553401    0.139    0.000    0.139    0.000 {built-in method builtins.getattr}
+2496/2399    0.135    0.000    0.135    0.000 {built-in method mujoco._functions.mj_step}
+    20595    0.043    0.000    0.121    0.000 /Users/dorianbesson/EDOC/OPT/.venv/lib/python3.13/site-packages/numpy/_core/fromnumeric.py:38(_wrapit)
+     9988    0.014    0.000    0.105    0.000 /Users/dorianbesson/EDOC/OPT/.venv/lib/python3.13/site-packages/numpy/_core/fromnumeric.py:3699(mean)
+2497/2496    0.038    0.000    0.096    0.000 /Users/dorianbesson/EDOC/OPT/src/robot_grasp/config/scenarios/runtime.py:145(sample)
+    19968    0.043    0.000    0.096    0.000 /Users/dorianbesson/EDOC/OPT/src/robot_grasp/robotics/sensing/utils.py:81(torque_scalar)
+     9988    0.031    0.000    0.091    0.000 /Users/dorianbesson/EDOC/OPT/.venv/lib/python3.13/site-packages/numpy/_core/_methods.py:115(_mean)
+   428757    0.089    0.000    0.089    0.000 {method 'get' of 'dict' objects}
+     4994    0.017    0.000    0.080    0.000 /Users/dorianbesson/EDOC/OPT/src/robot_grasp/ui/runtime/physics/thread.py:422(_optimization_speed_scale)
+     4996    0.026    0.000    0.069    0.000 /Users/dorianbesson/EDOC/OPT/src/robot_grasp/robotics/sensing/models.py:186(read)
+     2496    0.049    0.000    0.068    0.000 /Users/dorianbesson/EDOC/OPT/src/robot_grasp/ui/runtime/physics/thread.py:229(_record_runtime_perf)
+     2496    0.051    0.000    0.068    0.000 /Users/dorianbesson/EDOC/OPT/src/robot_grasp/ui/runtime/physics/mixins/loop.py:41(_runtime_derived_metrics)
+     2499    0.002    0.000    0.066    0.000 /Users/dorianbesson/EDOC/OPT/src/robot_grasp/robotics/control/pid.py:123(_sync_intent_policy)
+   384975    0.061    0.000    0.065    0.000 {built-in method builtins.max}
+     2499    0.003    0.000    0.063    0.000 /Users/dorianbesson/EDOC/OPT/src/robot_grasp/robotics/control/force_intent.py:119(sync_from_source)
+     2497    0.009    0.000    0.063    0.000 /Users/dorianbesson/EDOC/OPT/src/robot_grasp/ui/runtime/physics/mixins/sensor.py:748(_stabilize_smart_force)
+     2499    0.034    0.000    0.061    0.000 /Users/dorianbesson/EDOC/OPT/src/robot_grasp/robotics/control/force_intent.py:124(sync_config_from)
+30452/29901    0.057    0.000    0.057    0.000 {method 'flatten' of 'numpy.ndarray' objects}
+     4994    0.011    0.000    0.057    0.000 /Users/dorianbesson/EDOC/OPT/src/robot_grasp/ui/runtime/physics/mixins/sensor.py:460(_aggregate_tactile_force)
+        1    0.000    0.000    0.055    0.055 /Users/dorianbesson/EDOC/OPT/run/architecture/profile_unified.py:94(_wait_for_runtime)
+12485/12480    0.018    0.000    0.053    0.000 /Users/dorianbesson/EDOC/OPT/.venv/lib/python3.13/site-packages/numpy/lib/_function_base_impl.py:1538(interp)
+    15602    0.010    0.000    0.051    0.000 {method 'clip' of 'numpy.ndarray' objects}
+     2497    0.014    0.000    0.051    0.000 /Users/dorianbesson/EDOC/OPT/src/robot_grasp/ui/runtime/physics/mixins/actuation.py:292(_effective_force_output_limit)
+     2497    0.009    0.000    0.050    0.000 /Users/dorianbesson/EDOC/OPT/src/robot_grasp/ui/runtime/physics/mixins/actuation.py:666(_apply_gripper_topology_control)
+     2496    0.004    0.000    0.049    0.000 /Users/dorianbesson/EDOC/OPT/src/robot_grasp/ui/runtime/physics/thread.py:801(_maybe_pause_after_scenario)
+145609/135443    0.029    0.000    0.046    0.000 {built-in method builtins.isinstance}
+     2497    0.021    0.000    0.046    0.000 /Users/dorianbesson/EDOC/OPT/src/robot_grasp/ui/runtime/physics/mixins/sensor.py:584(_apply_robust_lpf_force_filter)
+    17363    0.044    0.000    0.044    0.000 /Users/dorianbesson/EDOC/OPT/.venv/lib/python3.13/site-packages/numpy/_core/_methods.py:96(_clip)
+     2496    0.014    0.000    0.041    0.000 /Users/dorianbesson/EDOC/OPT/src/robot_grasp/ui/runtime/physics/thread.py:515(_should_capture_frame)
+
+

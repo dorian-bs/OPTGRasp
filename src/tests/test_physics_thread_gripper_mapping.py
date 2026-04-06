@@ -452,14 +452,12 @@ class TestPhysicsThreadGripperMapping(unittest.TestCase):
             8: "cmd_back_j2",
         }
 
-        with mock.patch(
-            "robot_grasp.ui.runtime.physics.mixins.actuation.mujoco.mj_id2name",
-            side_effect=lambda _model, _obj, idx: name_map.get(int(idx), ""),
-        ):
-            offsets = worker._topology_joint_offsets(
-                1.0,
-                {"prox_weight": 0.4, "dist_weight": 0.6},
-            )
+        worker._actuator_name_cache = dict(name_map)
+
+        offsets = worker._topology_joint_offsets(
+            1.0,
+            {"prox_weight": 0.4, "dist_weight": 0.6},
+        )
 
         self.assertAlmostEqual(offsets[1], -0.4)
         self.assertAlmostEqual(offsets[2], -0.6)
