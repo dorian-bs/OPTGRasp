@@ -1,0 +1,327 @@
+\documentclass[11pt, a4paper]{article}
+
+%% ── Packages ──────────────────────────────────────────────────────────
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{amsmath}
+\usepackage{siunitx}
+\usepackage{tikz}
+\usepackage{pgfplots}
+\usepackage{fancyhdr}
+\usepackage{tcolorbox}
+\usepackage{enumitem}
+\usepackage{multicol}
+
+\pgfplotsset{compat=1.18}
+\hypersetup{colorlinks=true, linkcolor=blue!60!black, urlcolor=blue!50!black}
+
+%% ── Header / Footer ──────────────────────────────────────────────────
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small OPT Performance Report}
+\fancyhead[R]{\small\thepage}
+\fancyfoot[C]{\small Generated April 06, 2026}
+
+%% ── Title ─────────────────────────────────────────────────────────────
+\title{%
+    \vspace{-1cm}
+    {\LARGE\bfseries OPT Simulator — Performance Profile Report}\\[0.3cm]
+    {\large Runtime Pipeline Flame Graph \& Stage-Level Analysis}
+}
+\author{Automated Profiling System}
+\date{April 06, 2026}
+
+\begin{document}
+\maketitle
+\tableofcontents
+\newpage
+
+%% ══════════════════════════════════════════════════════════════════════
+\section{Executive Summary}
+%% ══════════════════════════════════════════════════════════════════════
+
+\begin{tcolorbox}[colback=blue!3, colframe=blue!40!black, title=Key Findings]
+\begin{itemize}[nosep]
+    \item \textbf{Scenario profiled:} \texttt{pincer/two\_finger/pincer\_hanging.xml}
+    \item \textbf{Profiling duration:} 10\,s wall-clock
+    \item \textbf{Loop rate:} 4362.7\,Hz (mean 0.23\,ms per loop)
+    \item \textbf{Real-time factor:} 45.64$\times$ (sim-seconds per wall-second)
+    \item \textbf{Compute utilization:} 98.7\%
+    \item \textbf{Primary bottleneck:} \texttt{observe} (0.130\,ms, 57.4\% of loop)
+\end{itemize}
+\end{tcolorbox}
+
+\subsection{Runtime Architecture Overview}
+
+The OPT simulator executes a tight physics--control--sensing loop on a dedicated
+\texttt{PhysicsThread}. Each iteration follows this pipeline:
+
+\begin{enumerate}[nosep]
+    \item \textbf{State snapshot} — Atomic read of UI/shared state under lock.
+    \item \textbf{Reset / controller refresh} — Handle pending resets and controller-type swaps.
+    \item \textbf{Scenario sync \& fidelity config} — Load scenario targets, speed scale, and fidelity profile.
+    \item \textbf{Batched control loop} (1--$N$ sub-steps per frame):
+        \begin{enumerate}[nosep]
+            \item Observation collection (sensor read $+$ contact metrics $+$ filtering).
+            \item Controller measurement publish (thread-safe force buffer).
+            \item Controller advance (PID or MPC \texttt{step()}).
+            \item Action build (scenario $+$ controller $+$ topology distribution).
+            \item Environment step (\texttt{mujoco.mj\_step()} $\times$ \texttt{nstep}).
+            \item Telemetry recording (stride-gated).
+        \end{enumerate}
+    \item \textbf{Rendering} — Conditional frame capture.
+    \item \textbf{Idle \& pacing} — Wall-clock sleep and optimization throttling.
+    \item \textbf{Performance recording} — Rolling window perf snapshot.
+\end{enumerate}
+
+%% ══════════════════════════════════════════════════════════════════════
+\section{Stage-Level Timing Analysis}
+%% ══════════════════════════════════════════════════════════════════════
+
+\subsection{Per-Stage Mean Duration}
+
+Table~\ref{tab:stages} reports the mean and standard deviation of each pipeline
+stage measured over multiple runtime performance windows during the profiling session.
+
+\begin{table}[H]
+\centering
+\caption{Per-stage execution time statistics.}
+\label{tab:stages}
+\begin{tabular}{lrrr}
+    \toprule
+    \textbf{Stage} & \textbf{Mean (ms)} & \textbf{Std (ms)} & \textbf{Share} \\
+    \midrule
+    observe & 0.1304 & 0.0029 & 57.4\% \\
+    controller\_advance & 0.0190 & 0.0005 & 8.4\% \\
+    action\_build & 0.0173 & 0.0005 & 7.6\% \\
+    telemetry\_publish & 0.0170 & 0.0005 & 7.5\% \\
+    env\_step & 0.0166 & 0.0005 & 7.3\% \\
+    scenario\_target\_sync & 0.0079 & 0.0002 & 3.5\% \\
+    speed\_scale & 0.0058 & 0.0002 & 2.5\% \\
+    scenario\_pause\_check & 0.0055 & 0.0002 & 2.4\% \\
+    controller\_snapshot & 0.0009 & 0.0000 & 0.4\% \\
+    sleep & 0.0004 & 0.0000 & 0.2\% \\
+    state\_snapshot & 0.0004 & 0.0000 & 0.2\% \\
+    controller\_measurement\_publish & 0.0004 & 0.0000 & 0.2\% \\
+    scenario\_sync & 0.0003 & 0.0000 & 0.1\% \\
+    optimization\_pace & 0.0002 & 0.0000 & 0.1\% \\
+    controller\_refresh & 0.0001 & 0.0000 & 0.1\% \\
+    reset\_apply & 0.0001 & 0.0000 & 0.1\% \\
+    \midrule
+    \textbf{Total compute} & \textbf{0.222} & --- & --- \\
+    \textbf{Total idle} & \textbf{0.001} & --- & --- \\
+    \bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Time Budget Decomposition}
+
+For a clearer engineering view, we decompose the per-loop compute budget into
+four functional categories:
+
+\begin{table}[H]
+\centering
+\caption{Functional time budget per loop iteration.}
+\label{tab:budget}
+\begin{tabular}{lrr}
+    \toprule
+    \textbf{Category} & \textbf{Time (ms)} & \textbf{Share (\%)} \\
+    \midrule
+    Physics (\texttt{env\_step}) & 0.017 & 7.5 \\
+    Sensing (\texttt{observe}) & 0.130 & 58.8 \\
+    Control (\texttt{controller\_advance + snapshot}) & 0.020 & 9.0 \\
+    Overhead (remaining stages) & 0.055 & 24.7 \\
+    \midrule
+    \textbf{Total compute} & \textbf{0.222} & \textbf{100.0} \\
+    \bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Visual: Stage Duration Bar Chart}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.92\textwidth]{stage_bar_chart.png}
+    \caption{Horizontal bar chart of mean per-stage execution time with standard deviation error bars.}
+    \label{fig:bar}
+\end{figure}
+
+\subsection{Visual: Stage Share Pie Chart}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.75\textwidth]{stage_pie_chart.png}
+    \caption{Pie chart showing the percentage share of each pipeline stage within a single loop iteration.}
+    \label{fig:pie}
+\end{figure}
+
+\subsection{Visual: Stacked Loop Breakdown}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.95\textwidth]{stage_stacked_bar.png}
+    \caption{Stacked horizontal bar showing one representative loop iteration decomposed into stages.}
+    \label{fig:stacked}
+\end{figure}
+
+%% ══════════════════════════════════════════════════════════════════════
+\section{Flame Graph}
+%% ══════════════════════════════════════════════════════════════════════
+
+The flame graph below visualizes the hierarchical call tree weighted by execution time.
+Each horizontal bar represents a function; wider bars indicate more time spent.
+The $y$-axis represents call depth (callers at the bottom, callees stacked above).
+
+\begin{figure}[H]
+    \centering
+    \fbox{\includegraphics[width=0.95\textwidth]{flamegraph.svg}}
+    \caption{Flame graph of the OPT runtime pipeline generated from cProfile data.
+    Hover over bars in the SVG version for exact timing and percentages.}
+    \label{fig:flame}
+\end{figure}
+
+\noindent The interactive pyinstrument call-tree is available as a separate HTML artifact:\\
+\texttt{pyinstrument\_calltree.html}
+
+%% ══════════════════════════════════════════════════════════════════════
+\section{cProfile — Top Functions}
+%% ══════════════════════════════════════════════════════════════════════
+
+Table~\ref{tab:cprofile} lists the top~20 functions by cumulative time from
+\texttt{cProfile}. ``Own time'' is the time spent in the function body excluding
+callees; ``cumulative'' includes all downstream calls.
+
+\begin{table}[H]
+\centering
+\caption{Top 20 functions by cumulative execution time (cProfile).}
+\label{tab:cprofile}
+\small
+\begin{tabular}{lrrr}
+    \toprule
+    \textbf{Function} & \textbf{Calls} & \textbf{Own (s)} & \textbf{Cumulative (s)} \\
+    \midrule
+    actuation.py:\_named\_joint\_offsets & 23716 & 0.0359 & 15.1912 \\
+    \textasciitilde{}:<built-in method mujoco.\_functions.mj\_id2name> & 94874 & 0.3887 & 15.1538 \\
+    thread.py:\_collect\_force\_observation\_bundle & 23716 & 0.0666 & 9.0152 \\
+    thread.py:\_step\_env\_action & 23715 & 0.1861 & 5.0171 \\
+    sensor.py:\_compute\_force\_observation & 23716 & 0.3976 & 4.9976 \\
+    pinch\_task.py:\_get\_observations & 23717 & 0.5713 & 3.7089 \\
+    defaults.py:infer\_sensor\_family & 521788 & 0.2184 & 2.8726 \\
+    defaults.py:sensor\_model\_stem & 521828 & 0.4374 & 2.5629 \\
+    pinch\_task.py:\_sensor\_family & 379471 & 0.1801 & 2.2899 \\
+    pinch\_task.py:\_build\_contact\_context & 118585 & 0.2520 & 1.8957 \\
+    fromnumeric.py:clip & 593604 & 0.2580 & 1.5941 \\
+    fromnumeric.py:\_wrapfunc & 641036 & 0.2843 & 1.4385 \\
+    pinch\_task.py:\_is\_modeled\_soft\_touch\_sensor & 237170 & 0.0515 & 1.3967 \\
+    thread.py:\_advance\_controller\_with\_sim\_time & 23716 & 0.0890 & 1.3474 \\
+    \_abc.py:stem & 521828 & 0.1377 & 1.3065 \\
+    loop.py:\_append\_plot\_and\_debug & 23715 & 0.5921 & 1.1217 \\
+    \_local.py:name & 521828 & 0.0802 & 1.1209 \\
+    fromnumeric.py:\_wrapit & 640594 & 0.4001 & 1.1159 \\
+    thread.py:\_build\_action\_and\_offsets & 23717 & 0.0373 & 1.1010 \\
+    actuation.py:\_compute\_gripper\_commands & 23716 & 0.0404 & 1.0802 \\
+    \bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.92\textwidth]{cprofile_top_functions.png}
+    \caption{Top functions by cumulative time (red) overlaid with own time (blue).}
+    \label{fig:cprofile}
+\end{figure}
+
+%% ══════════════════════════════════════════════════════════════════════
+\section{Performance Metrics Summary}
+%% ══════════════════════════════════════════════════════════════════════
+
+\begin{table}[H]
+\centering
+\caption{Aggregate runtime performance metrics.}
+\label{tab:metrics}
+\begin{tabular}{lr}
+    \toprule
+    \textbf{Metric} & \textbf{Value} \\
+    \midrule
+    Loop rate & 4362.7\,Hz \\
+    Mean loop duration & 0.227\,ms \\
+    Sim-seconds per wall-second & 45.636 \\
+    Compute utilization & 98.7\% \\
+    Idle share (sleep + pacing) & 0.3\% \\
+    Physics time share & 7.3\% of loop \\
+    Sensing time share & 57.4\% of loop \\
+    Control time share & 8.8\% of loop \\
+    \bottomrule
+\end{tabular}
+\end{table}
+
+%% ══════════════════════════════════════════════════════════════════════
+\section{Interpretation \& Recommendations}
+%% ══════════════════════════════════════════════════════════════════════
+
+\subsection{Bottleneck Analysis}
+
+\begin{tcolorbox}[colback=red!3, colframe=red!50!black, title=Primary Bottleneck]
+The \texttt{observe} stage consumes 57.4\% of each
+loop iteration (0.130\,ms mean).
+This stage may benefit from optimization or reduced call frequency.
+\end{tcolorbox}
+
+\subsection{Optimization Opportunities}
+
+\begin{enumerate}
+    \item \textbf{Physics batching:} Increasing \texttt{nstep} per \texttt{mj\_step} call
+          reduces per-step overhead at the cost of control bandwidth.
+    \item \textbf{Sensor pipeline:} Contact metric computation can be expensive with many
+          geom pairs. Pre-filtering via descendant body masks reduces scan cost.
+    \item \textbf{Telemetry gating:} During optimization, increasing the publish stride
+          reduces telemetry overhead proportionally.
+    \item \textbf{Controller stride:} For MPC, the QP solve can be amortized across multiple
+          physics steps via the controller update stride mechanism.
+\end{enumerate}
+
+\subsection{Methodology}
+
+\begin{itemize}[nosep]
+    \item \textbf{Stage timing:} Collected from OPT's built-in \texttt{\_record\_runtime\_perf()}
+          infrastructure, which accumulates per-stage wall-clock deltas over rolling
+          120-loop windows.
+    \item \textbf{cProfile:} Python's deterministic profiler, capturing every function
+          call/return for exact call counts and cumulative time.
+    \item \textbf{pyinstrument:} Statistical sampling profiler capturing the call tree
+          at \SI{1}{\milli\second} intervals for a representative view of hot paths.
+    \item \textbf{Flame graph:} Generated from cProfile caller/callee data converted
+          to Brendan Gregg's folded-stack format.
+\end{itemize}
+
+%% ══════════════════════════════════════════════════════════════════════
+\section{Appendix: Environment}
+%% ══════════════════════════════════════════════════════════════════════
+
+\begin{table}[H]
+\centering
+\begin{tabular}{ll}
+    \toprule
+    \textbf{Item} & \textbf{Value} \\
+    \midrule
+    Python & 3.13.7 \\
+    Platform & darwin \\
+    Date & April 06, 2026 \\
+    Scenario XML & \texttt{pincer/two\_finger/pincer\_hanging.xml} \\
+    Profiling wall-time & 10\,s \\
+    Controller & PID \\
+    Fidelity profile & faithful \\
+    \bottomrule
+\end{tabular}
+\end{table}
+
+\end{document}
