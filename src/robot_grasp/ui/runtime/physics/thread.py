@@ -955,6 +955,7 @@ class PhysicsThread(
 
                 with self.state.lock:
                     optimization_running = bool(getattr(self.state, "optimization_running", False))
+                    headless_no_render = bool(getattr(self.state, "headless_no_render", False))
 
                 # Event-driven fitness accumulation for optimization evaluation.
                 accumulator, eval_reached = self.state.check_eval_target(self.sys_time)
@@ -998,6 +999,7 @@ class PhysicsThread(
                         force_location_geom_radius=force_location_geom_radius,
                         force_location_geom_length=force_location_geom_length,
                         force_location_complex_channels=force_location_complex_channels,
+                        headless_optimization=bool(optimization_running and headless_no_render),
                     )
                     stage_times["telemetry_publish"] = stage_times.get("telemetry_publish", 0.0) + (time.perf_counter() - t_stage)
                 

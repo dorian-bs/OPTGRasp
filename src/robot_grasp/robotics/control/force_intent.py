@@ -12,6 +12,7 @@ Invariants and safety constraints:
 
 from dataclasses import dataclass
 from enum import Enum
+import math
 
 import numpy as np
 
@@ -77,6 +78,7 @@ class ForceIntentPolicy:
 
     def __init__(self, config: ForceIntentPolicyConfig | None = None):
         self.config = config if config is not None else ForceIntentPolicyConfig()
+        self._last_source_hash: int | None = None
 
     @staticmethod
     def _coerce_config_value(template, value):
@@ -120,15 +122,28 @@ class ForceIntentPolicy:
         self.sync_config_from(source, fields=fields)
 
     def sync_config_from(self, source, fields: tuple[str, ...] | None = None):
-        """Copy runtime intent parameters from a controller-like source object."""
+        """Copy runtime intent parameters from a controller-like source object.
+
+        Uses a hash-based dirty flag to skip redundant syncs when source
+        values have not changed — this function is called every physics step
+        but field values change only on user interaction or scenario switch.
+        """
 
         cfg = self.config
         field_names = FORCE_INTENT_CONFIG_FIELDS if fields is None else tuple(fields)
+
+        # Build a lightweight hash of source field values.
+        source_values = []
         for field in field_names:
-            if not hasattr(source, field):
-                continue
+            if hasattr(source, field):
+                source_values.append((field, getattr(source, field)))
+        source_hash = hash(tuple(source_values))
+        if source_hash == self._last_source_hash:
+            return
+        self._last_source_hash = source_hash
+
+        for field, value in source_values:
             current = getattr(cfg, field)
-            value = getattr(source, field)
             setattr(cfg, field, self._coerce_config_value(current, value))
 
     def apply_open_loop_bookkeeping(self, controller, target_f0: float, current_force: float, command_du: float, new_output: float):
@@ -147,7 +162,7 @@ class ForceIntentPolicy:
 
         noise_floor = max(0.0, float(self.config.release_noise_force_floor))
         measured = max(0.0, float(current_force) - noise_floor)
-        alpha = float(np.clip(self.config.release_contact_filter_alpha, 0.0, 1.0))
+        alpha = float(max(0.0, min(1.0, self.config.release_contact_filter_alpha)))
         state.filtered_force = (alpha * measured) + ((1.0 - alpha) * float(state.filtered_force))
 
         threshold = max(0.0, float(self.config.release_contact_threshold))
@@ -224,15 +239,15 @@ class ForceIntentPolicy:
                 ramp = 1.0
             else:
                 span = low_force_threshold - near_zero_threshold
-                ramp = float(np.clip((target - near_zero_threshold) / span, 0.0, 1.0))
-            min_ratio = float(np.clip(self.config.low_force_precontact_output_ratio, 0.0, 1.0)) * ramp
+                ramp = float(max(0.0, min(1.0, (target - near_zero_threshold) / span)))
+            min_ratio = float(max(0.0, min(1.0, self.config.low_force_precontact_output_ratio))) * ramp
             # Keep the low-force close floor continuous above threshold to avoid
             # larger positive targets producing weaker pre-contact closure.
             desired_cmd = max(desired_cmd, float(output_limit) * min_ratio)
 
         max_du = (float(max_velocity) * float(self.config.pre_contact_velocity_scale)) * float(dt)
-        command_du = float(np.clip(desired_cmd - float(last_output), -max_du, max_du))
-        new_output = float(np.clip(float(last_output) + command_du, -float(output_limit), float(output_limit)))
+        command_du = float(max(-max_du, min(max_du, desired_cmd - float(last_output))))
+        new_output = float(max(-float(output_limit), min(float(output_limit), float(last_output) + command_du)))
         return command_du, new_output
 
     def enforce_tracking_output_bounds(self, output: float, target_f0: float):
@@ -249,13 +264,13 @@ class ForceIntentPolicy:
         target = float(target_f0)
         near_zero_release = float(self.config.release_target_threshold) <= target <= float(self.config.zero_target_touch_threshold)
         if near_zero_release:
-            return float(np.clip(self.config.zero_target_release_open_ratio, 0.0, 1.0))
+            return float(max(0.0, min(1.0, self.config.zero_target_release_open_ratio)))
 
         scale = max(1e-6, float(self.config.release_full_scale_force))
-        norm = float(np.clip(abs(target) / scale, 0.0, 1.0))
-        eased = float(1.0 - np.exp(-float(self.config.release_curve_gain) * norm))
+        norm = float(max(0.0, min(1.0, abs(target) / scale)))
+        eased = float(1.0 - math.exp(-float(self.config.release_curve_gain) * norm))
         ratio = float(self.config.release_base_open) + (float(self.config.release_extra_open) * eased)
-        return float(np.clip(ratio, 0.0, 1.0))
+        return float(max(0.0, min(1.0, ratio)))
 
     def release_command(
         self,
@@ -276,18 +291,18 @@ class ForceIntentPolicy:
             in_contact = max(0.0, float(current_force)) > float(self.config.release_contact_threshold)
         else:
             in_contact = bool(contact_override)
-        velocity_scale = float(np.clip(self.config.release_contact_velocity_scale, 0.0, 1.0)) if in_contact else 1.0
+        velocity_scale = float(max(0.0, min(1.0, self.config.release_contact_velocity_scale))) if in_contact else 1.0
         max_du = float(max_velocity) * float(dt) * float(velocity_scale)
 
         desired_change = desired_open - float(last_output)
-        command_du = float(np.clip(desired_change, -max_du, max_du))
+        command_du = float(max(-max_du, min(max_du, desired_change)))
 
         updated_output = float(last_output) + command_du
         # Keep hold-nonnegative semantics only for explicit negative release targets.
         if in_contact and bool(self.config.release_hold_nonnegative) and float(target_f0) < float(self.config.release_target_threshold):
             updated_output = max(0.0, updated_output)
 
-        new_output = float(np.clip(updated_output, -float(output_limit), float(output_limit)))
+        new_output = float(max(-float(output_limit), min(float(output_limit), updated_output)))
         return command_du, new_output, in_contact
 
     def low_force_velocity_limit(self, max_velocity: float, target_f0: float):
@@ -340,15 +355,15 @@ class ForceIntentPolicy:
             desired_cmd = float(last_output)
         else:
             force_scale = max(1e-6, float(self.config.pre_contact_force_scale))
-            ratio = float(np.clip(target / force_scale, 0.0, 1.0))
+            ratio = float(max(0.0, min(1.0, target / force_scale)))
             desired_cmd = ratio * output_limit
 
         max_du = float(max(0.0, float(max_velocity)) * max(0.0, float(dt)))
-        command_du = float(np.clip(desired_cmd - float(last_output), -max_du, max_du))
+        command_du = float(max(-max_du, min(max_du, desired_cmd - float(last_output))))
 
         updated_output = float(last_output) + command_du
         if target >= tol:
             updated_output = max(0.0, updated_output)
 
-        new_output = float(np.clip(updated_output, -output_limit, output_limit))
+        new_output = float(max(-output_limit, min(output_limit, updated_output)))
         return command_du, new_output, target_met

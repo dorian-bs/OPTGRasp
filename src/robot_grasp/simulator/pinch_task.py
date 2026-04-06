@@ -250,9 +250,40 @@ class PinchTaskEnv:
             self._default_sensor_context[s_name] = dict(default_ctx)
 
         self._refresh_sensor_metadata()
+        self._build_sensor_classification_cache()
+
+    def _build_sensor_classification_cache(self):
+        """Pre-compute per-sensor family and soft-touch classification dicts."""
+        family_cache = {}
+        is_soft_touch_cache = {}
+        is_n1_cache = {}
+        for name in self.sensor_configs:
+            cfg = self.sensor_configs.get(str(name), {})
+            model_name = (
+                cfg.get("model", sensor_defaults.DEFAULT_SENSOR_MODEL)
+                if isinstance(cfg, dict)
+                else sensor_defaults.DEFAULT_SENSOR_MODEL
+            )
+            family = sensor_defaults.infer_sensor_family(model_name)
+            family_cache[str(name)] = family
+            is_soft_touch_cache[str(name)] = (
+                str(name) in self._soft_touch_sensor_names
+                and family in {"P1", "N1", "A2"}
+            )
+            is_n1_cache[str(name)] = (
+                family == "N1"
+                and str(name) in self._soft_touch_sensor_names
+            )
+        self._family_cache = family_cache
+        self._is_soft_touch_cache = is_soft_touch_cache
+        self._is_n1_cache = is_n1_cache
 
     def _sensor_family(self, sensor_name: str) -> str:
-        cfg = self.sensor_configs.get(str(sensor_name), {})
+        cached = self._family_cache
+        key = str(sensor_name)
+        if key in cached:
+            return cached[key]
+        cfg = self.sensor_configs.get(key, {})
         model_name = (
             cfg.get("model", sensor_defaults.DEFAULT_SENSOR_MODEL)
             if isinstance(cfg, dict)
@@ -261,15 +292,23 @@ class PinchTaskEnv:
         return sensor_defaults.infer_sensor_family(model_name)
 
     def _is_n1_soft_touch_sensor(self, sensor_name: str) -> bool:
+        cached = self._is_n1_cache
+        key = str(sensor_name)
+        if key in cached:
+            return cached[key]
         return (
             self._sensor_family(sensor_name) == "N1"
-            and str(sensor_name) in self._soft_touch_sensor_names
+            and key in self._soft_touch_sensor_names
         )
 
     def _is_modeled_soft_touch_sensor(self, sensor_name: str) -> bool:
+        cached = self._is_soft_touch_cache
+        key = str(sensor_name)
+        if key in cached:
+            return cached[key]
         family = self._sensor_family(sensor_name)
         return (
-            str(sensor_name) in self._soft_touch_sensor_names
+            key in self._soft_touch_sensor_names
             and family in {"P1", "N1", "A2"}
         )
 

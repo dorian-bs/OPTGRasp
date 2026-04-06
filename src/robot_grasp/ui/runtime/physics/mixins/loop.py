@@ -12,6 +12,7 @@ Invariants and safety constraints:
     - Keep frame publishing and SharedState interactions lock-safe.
 """
 
+import math
 import time
 
 import numpy as np
@@ -146,17 +147,21 @@ class PhysicsThreadLoopMixin:
         if not isinstance(item, dict):
             item = {}
         max_force = float(item.get("max_force_n", active_max_force))
-        max_force = float(np.clip(
-            max_force,
+        max_force = float(max(
             float(getattr(ui_defaults, "SCENARIO_MAX_FORCE_MIN_N", 0.05)),
-            float(getattr(ui_defaults, "SCENARIO_MAX_FORCE_MAX_N", 25.0)),
+            min(
+                float(getattr(ui_defaults, "SCENARIO_MAX_FORCE_MAX_N", 25.0)),
+                max_force,
+            ),
         ))
 
         raw_end = item.get("end_time_s", active_end)
-        end_time = float(np.clip(
-            float(raw_end),
+        end_time = float(max(
             float(getattr(ui_defaults, "SCENARIO_END_TIME_MIN_S", 0.25)),
-            float(getattr(ui_defaults, "SCENARIO_END_TIME_MAX_S", 60.0)),
+            min(
+                float(getattr(ui_defaults, "SCENARIO_END_TIME_MAX_S", 60.0)),
+                float(raw_end),
+            ),
         ))
 
         return {"end_time_s": end_time, "max_force_n": max_force}
@@ -196,7 +201,7 @@ class PhysicsThreadLoopMixin:
 
             if use_fixed:
                 max_cam = max(0, self.env.model.ncam - 1)
-                cam_id = int(np.clip(camera_id, 0, max_cam))
+                cam_id = max(0, min(max_cam, int(camera_id)))
                 self.renderer.update_scene(self.env.data, camera=cam_id)
             else:
                 self.renderer.update_scene(self.env.data, camera=self.free_camera)
@@ -387,15 +392,75 @@ class PhysicsThreadLoopMixin:
         force_location_geom_radius,
         force_location_geom_length,
         force_location_complex_channels,
+        headless_optimization=False,
     ):
         """Append runtime traces and publish a UI-consumable debug snapshot.
 
-        Compatibility keys included here are displayed in the Debug panel to help
-        users understand whether a robot XML matched a known profile or used
-        generic fallback defaults.
+        When headless_optimization is True, skips the full debug dict construction
+        and controller lock reads. Only the sample queue is populated (needed for
+        fitness evaluation). debug_info on SharedState is NOT updated in this path.
         """
         ctrl_type = control_cfg["control_type"]
         control_mode = control_cfg["control_mode"]
+
+        # --- Headless optimization fast path ---
+        # Skip controller lock reads, state reads, and debug dict construction.
+        # Only populate the sample queue for fitness evaluation.
+        if headless_optimization:
+            ctrl_lock = getattr(self, "_controller_lock", None)
+            if ctrl_lock is not None:
+                with ctrl_lock:
+                    ctrl_ref = self.ctrl
+                    ctrl_last_error = float(getattr(ctrl_ref, "last_error", 0.0)) if ctrl_ref is not None else 0.0
+                    ctrl_last_output = float(getattr(ctrl_ref, "last_output", 0.0)) if ctrl_ref is not None else 0.0
+                    ctrl_last_p = float(getattr(ctrl_ref, "last_p", 0.0)) if ctrl_ref is not None else 0.0
+                    ctrl_last_i = float(getattr(ctrl_ref, "last_i", 0.0)) if ctrl_ref is not None else 0.0
+                    ctrl_last_d = float(getattr(ctrl_ref, "last_d", 0.0)) if ctrl_ref is not None else 0.0
+            else:
+                ctrl_ref = self.ctrl
+                ctrl_last_error = float(getattr(ctrl_ref, "last_error", 0.0)) if ctrl_ref is not None else 0.0
+                ctrl_last_output = float(getattr(ctrl_ref, "last_output", 0.0)) if ctrl_ref is not None else 0.0
+                ctrl_last_p = float(getattr(ctrl_ref, "last_p", 0.0)) if ctrl_ref is not None else 0.0
+                ctrl_last_i = float(getattr(ctrl_ref, "last_i", 0.0)) if ctrl_ref is not None else 0.0
+                ctrl_last_d = float(getattr(ctrl_ref, "last_d", 0.0)) if ctrl_ref is not None else 0.0
+
+            sample_payload = {
+                "time": float(self.sys_time),
+                "target_force": float(target),
+                "smart_force": float(smart_force),
+                "raw_smart_force": float(raw_smart_force),
+                "raw_peak_force": float(raw_peak_force),
+                "raw_ideal_force": float(raw_ideal_force),
+                "force_loc_est_xy": [float("nan"), float("nan")],
+                "force_loc_ideal_xy": [float("nan"), float("nan")],
+                "tactile_raw_map": {},
+                "tactile_noisy_map": {str(k): float(v) for k, v in dict(tactile_adc_map or {}).items()},
+                "tactile_force_map": {str(k): float(v) for k, v in dict(tactile_force_map or {}).items()},
+                "torque_map": {},
+                "ctrl_error": float(ctrl_last_error),
+                "ctrl_total": float(ctrl_last_output),
+                "ctrl_p": float(ctrl_last_p),
+                "ctrl_i": float(ctrl_last_i),
+                "ctrl_d": float(ctrl_last_d),
+            }
+            with self.state.lock:
+                runtime_queue = getattr(self.state, "runtime_sample_queue", None)
+                if runtime_queue is not None:
+                    queue_maxlen = getattr(runtime_queue, "maxlen", None)
+                    if (queue_maxlen is not None) and (len(runtime_queue) >= int(queue_maxlen)):
+                        self.state.runtime_sample_drop_count = int(getattr(self.state, "runtime_sample_drop_count", 0)) + 1
+                    runtime_queue.append(sample_payload)
+                    self.state.runtime_sample_seq = int(getattr(self.state, "runtime_sample_seq", 0)) + 1
+                self.state.optimization_debug_update_seq = int(getattr(self.state, "optimization_debug_update_seq", 0)) + 1
+                debug_event = getattr(self.state, "optimization_debug_update_event", None)
+            if debug_event is not None:
+                try:
+                    debug_event.set()
+                except Exception:
+                    pass
+            return
+
+        # --- Full telemetry path (UI mode or non-headless optimization) ---
         force_command_mode = str(
             ui_defaults.canonical_force_command_mode(
                 control_cfg.get("force_command_mode", ui_defaults.DEFAULT_FORCE_COMMAND_MODE)
@@ -658,7 +723,7 @@ class PhysicsThreadLoopMixin:
                 "force_location_geom_radius": float(max(0.0, force_location_geom_radius)),
                 "force_location_geom_length": float(max(0.0, force_location_geom_length)),
                 "force_location_complex_channels": int(max(0, force_location_complex_channels)),
-                "force_location_has_estimate": bool(np.isfinite(est_x) and np.isfinite(est_y)),
+                "force_location_has_estimate": bool(math.isfinite(est_x) and math.isfinite(est_y)),
                 "sensor_signal_summaries": {
                     str(k): {
                         "dim": int(v.get("dim", 0)),

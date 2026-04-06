@@ -12,6 +12,8 @@ Invariants and safety constraints:
 """
 
 
+import math
+
 import numpy as np
 import mujoco
 
@@ -29,22 +31,25 @@ class PhysicsThreadSensorMixin:
 
         nominal_dt = float(max(1e-6, getattr(self, "_sensor_noise_nominal_dt_s", 1.0 / max(1e-3, getattr(self, "control_rate", 50.0)))))
         sample_dt = float(getattr(self, "_sensor_noise_sample_dt_s", nominal_dt))
-        dt_eff = float(np.clip(sample_dt, 0.25 * nominal_dt, 4.0 * nominal_dt))
+        dt_eff = float(max(0.25 * nominal_dt, min(4.0 * nominal_dt, sample_dt)))
         dt_ratio = float(dt_eff / nominal_dt)
         return {
             "dt_eff": dt_eff,
             "dt_nominal": nominal_dt,
             "dt_ratio": dt_ratio,
-            "sqrt_dt_ratio": float(np.sqrt(max(1e-9, dt_ratio))),
+            "sqrt_dt_ratio": float(math.sqrt(max(1e-9, dt_ratio))),
         }
 
     def _channel_uses_surrogate_family(self, channel):
-        channel_key = str(channel or "")
-        if not channel_key:
+        ch = str(channel or "")
+        if not ch:
             return False
-        cfg = dict(getattr(self, "active_sensor_config", {}) or {}).get(channel_key, {})
+        cached = getattr(self, "_surrogate_channels", None)
+        if cached is not None:
+            return ch in cached
+        cfg = dict(getattr(self, "active_sensor_config", {}) or {}).get(ch, {})
         family = sensor_defaults.infer_sensor_family(str(dict(cfg or {}).get("model", "ideal") or "ideal"))
-        return family in set(sensor_defaults.SURROGATE_SENSOR_FAMILIES)
+        return family in sensor_defaults.SURROGATE_SENSOR_FAMILIES
 
     @staticmethod
     def _surrogate_force_from_noisy_reading(clean_reading, noisy_reading, ideal_force):
@@ -67,7 +72,7 @@ class PhysicsThreadSensorMixin:
 
         ratio = float(noisy / clean)
         # Keep ratio bounded to avoid rare impulse outliers dominating control.
-        ratio = float(np.clip(ratio, -3.0, 3.0))
+        ratio = float(max(-3.0, min(3.0, ratio)))
         return float(ideal * ratio)
 
     def _sensor_noise_component_config(self):
@@ -80,7 +85,7 @@ class PhysicsThreadSensorMixin:
                     scale = float(getattr(self.state, f"sensor_noise_{key}_scale", 0.0))
                 except (TypeError, ValueError):
                     scale = 0.0
-                scale = float(np.clip(scale, ui_defaults.SENSOR_NOISE_SCALE_MIN, ui_defaults.SENSOR_NOISE_SCALE_MAX))
+                scale = float(max(ui_defaults.SENSOR_NOISE_SCALE_MIN, min(ui_defaults.SENSOR_NOISE_SCALE_MAX, scale)))
                 out[key] = {"enabled": bool(master_enabled and enabled), "scale": scale}
         return out
 
@@ -116,9 +121,9 @@ class PhysicsThreadSensorMixin:
             if sigma > 0.0:
                 prev = float(getattr(self, "_sensor_noise_states", {}).get(channel_key, 0.0))
                 nominal_decay = 0.98
-                decay = float(np.clip(nominal_decay ** dt_ratio, 0.0, 0.999999))
+                decay = float(max(0.0, min(0.999999, nominal_decay ** dt_ratio)))
                 denom = max(1e-9, 1.0 - (nominal_decay ** 2))
-                innovation_scale = float(np.sqrt(max(1e-9, (1.0 - (decay ** 2)) / denom)))
+                innovation_scale = float(math.sqrt(max(1e-9, (1.0 - (decay ** 2)) / denom)))
                 nxt = (decay * prev) + float(rng.normal(0.0, sigma * 0.2 * innovation_scale))
                 self._sensor_noise_states[channel_key] = float(nxt)
                 out = float(out + nxt)
@@ -138,7 +143,7 @@ class PhysicsThreadSensorMixin:
                 sigma = float(i_scale * 0.03 * mag * sqrt_dt_ratio)
                 p_nominal = min(0.03, 0.002 + (0.02 * i_scale))
                 p_impulse = float(1.0 - ((1.0 - p_nominal) ** dt_ratio))
-                p_impulse = float(np.clip(p_impulse, 0.0, 1.0))
+                p_impulse = float(max(0.0, min(1.0, p_impulse)))
                 if float(rng.uniform(0.0, 1.0)) < p_impulse:
                     sign = -1.0 if float(rng.uniform(0.0, 1.0)) < 0.5 else 1.0
                     out = float(out + (sign * 3.0 * sigma))
@@ -232,7 +237,7 @@ class PhysicsThreadSensorMixin:
             cfg = active_cfg.get(str(ch), {}) if isinstance(active_cfg, dict) else {}
             radii.append(float(self._sensor_cfg_tip_radius_m(cfg)))
         if radii:
-            return float(np.mean(np.asarray(radii, dtype=np.float64)))
+            return float(sum(radii) / len(radii))
         return 0.5 * float(sensor_defaults.DEFAULT_TIP_DIAMETER_M)
 
     @staticmethod
@@ -292,24 +297,24 @@ class PhysicsThreadSensorMixin:
             cfg = active_cfg.get(str(ch), {}) if isinstance(active_cfg, dict) else {}
             lengths.append(float(self._sensor_cfg_projection_length_m(cfg)))
         if lengths:
-            return float(np.mean(np.asarray(lengths, dtype=np.float64)))
+            return float(sum(lengths) / len(lengths))
         return float(sensor_defaults.DEFAULT_TIP_LENGTH_M)
 
     def _is_complex_force_location_channel(self, channel):
         ch = str(channel or "")
         if not ch:
             return False
-
+        cached = getattr(self, "_complex_channels", None)
+        if cached is not None:
+            return ch in cached
         active_cfg = dict(getattr(self, "active_sensor_config", {}) or {})
         cfg = active_cfg.get(ch, {}) if isinstance(active_cfg, dict) else {}
         family = sensor_defaults.infer_sensor_family(str(cfg.get("model", "ideal") or "ideal"))
-        if family in set(sensor_defaults.SURROGATE_SENSOR_FAMILIES):
+        if family in sensor_defaults.SURROGATE_SENSOR_FAMILIES:
             return True
-
         processor = getattr(getattr(self, "env", None), "sensor_processors", {}).get(ch)
         if processor is None:
             return False
-
         try:
             sig = np.asarray(processor.signal_vector(), dtype=np.float64).reshape(-1)
             if sig.size > 1:
@@ -317,6 +322,30 @@ class PhysicsThreadSensorMixin:
         except Exception:
             pass
         return False
+
+    def _build_channel_classification_cache(self):
+        """Pre-compute surrogate and complex channel sets for the current scenario."""
+        surrogate_set = set()
+        complex_set = set()
+        active_cfg = dict(getattr(self, "active_sensor_config", {}) or {})
+        for ch_key, cfg in active_cfg.items():
+            ch = str(ch_key)
+            model_name = str(dict(cfg or {}).get("model", "ideal") or "ideal")
+            family = sensor_defaults.infer_sensor_family(model_name)
+            if family in sensor_defaults.SURROGATE_SENSOR_FAMILIES:
+                surrogate_set.add(ch)
+                complex_set.add(ch)
+                continue
+            processor = getattr(getattr(self, "env", None), "sensor_processors", {}).get(ch)
+            if processor is not None:
+                try:
+                    sig = np.asarray(processor.signal_vector(), dtype=np.float64).reshape(-1)
+                    if sig.size > 1:
+                        complex_set.add(ch)
+                except Exception:
+                    pass
+        self._surrogate_channels = frozenset(surrogate_set)
+        self._complex_channels = frozenset(complex_set)
 
     @staticmethod
     def _weighted_xy(contact_xy_by_channel, weight_map):
@@ -467,12 +496,12 @@ class PhysicsThreadSensorMixin:
         rate_hz = float(max(1e-3, float(getattr(self, "controller_rate_hz", 50.0))))
         nominal_dt = float(1.0 / rate_hz)
         dt_raw = float(getattr(self, "_controller_last_dt_s", nominal_dt))
-        dt = float(np.clip(dt_raw, 0.25 * nominal_dt, 4.0 * nominal_dt))
+        dt = float(max(0.25 * nominal_dt, min(4.0 * nominal_dt, dt_raw)))
         gain_dt = float(max(nominal_dt, dt))
 
-        alpha = float(np.clip(getattr(self, "_smart_force_alpha", 0.2), 0.0, 1.0))
-        beta = float(np.clip(getattr(self, "_smart_force_beta", 0.10), 0.0, 1.0))
-        gamma = float(np.clip(getattr(self, "_smart_force_gamma", 0.01), 0.0, 1.0))
+        alpha = float(max(0.0, min(1.0, getattr(self, "_smart_force_alpha", 0.2))))
+        beta = float(max(0.0, min(1.0, getattr(self, "_smart_force_beta", 0.10))))
+        gamma = float(max(0.0, min(1.0, getattr(self, "_smart_force_gamma", 0.01))))
 
         initialized = bool(getattr(self, "_smart_force_filter_initialized", False))
         if not initialized:
@@ -486,11 +515,11 @@ class PhysicsThreadSensorMixin:
         v_prev = float(getattr(self, "_smart_force_velocity", 0.0))
         a_prev = float(getattr(self, "_smart_force_acceleration", 0.0))
 
-        if not np.isfinite(x_prev):
+        if not math.isfinite(x_prev):
             x_prev = float(raw)
-        if not np.isfinite(v_prev):
+        if not math.isfinite(v_prev):
             v_prev = 0.0
-        if not np.isfinite(a_prev):
+        if not math.isfinite(a_prev):
             a_prev = 0.0
 
         ctx = self._controller_filter_force_context(raw=raw, peak=peak, x_prev=x_prev)
@@ -502,9 +531,9 @@ class PhysicsThreadSensorMixin:
         vel_cap = float(force_cap / max(1e-6, nominal_dt))
         acc_cap = float(vel_cap / max(1e-6, nominal_dt))
 
-        x_prev = float(np.clip(x_prev, 0.0, force_cap))
-        v_prev = float(np.clip(v_prev, -vel_cap, vel_cap))
-        a_prev = float(np.clip(a_prev, -acc_cap, acc_cap))
+        x_prev = float(max(0.0, min(force_cap, x_prev)))
+        v_prev = float(max(-vel_cap, min(vel_cap, v_prev)))
+        a_prev = float(max(-acc_cap, min(acc_cap, a_prev)))
 
         # Damp momentum near zero-contact phases to avoid rebound spikes.
         if raw <= zero_force_eps:
@@ -519,8 +548,8 @@ class PhysicsThreadSensorMixin:
 
         x_pred = x_prev + (v_prev * dt) + (0.5 * a_prev * dt * dt)
         v_pred = v_prev + (a_prev * dt)
-        x_pred = float(np.clip(x_pred, 0.0, force_cap))
-        v_pred = float(np.clip(v_pred, -vel_cap, vel_cap))
+        x_pred = float(max(0.0, min(force_cap, x_pred)))
+        v_pred = float(max(-vel_cap, min(vel_cap, v_pred)))
 
         residual = float(raw - x_pred)
         residual_soft = float(innovation_scale * np.tanh(residual / max(1e-9, innovation_scale)))
@@ -537,27 +566,27 @@ class PhysicsThreadSensorMixin:
         # Bound per-step movement in filtered force so outliers cannot inject
         # unrealistic force jumps into closed-loop control.
         step_cap = float(max(0.02, (0.08 + 0.42 * alpha) * force_ref))
-        x_new = float(np.clip(x_new, x_prev - step_cap, x_prev + step_cap))
+        x_new = float(max(x_prev - step_cap, min(x_prev + step_cap, x_new)))
 
-        if not np.isfinite(x_new):
+        if not math.isfinite(x_new):
             x_new = raw
-        if not np.isfinite(v_new):
+        if not math.isfinite(v_new):
             v_new = 0.0
-        if not np.isfinite(a_new):
+        if not math.isfinite(a_new):
             a_new = 0.0
 
-        self._smart_force_filtered = float(np.clip(x_new, 0.0, force_cap))
-        self._smart_force_velocity = float(np.clip(v_new, -vel_cap, vel_cap))
-        self._smart_force_acceleration = float(np.clip(a_new, -acc_cap, acc_cap))
+        self._smart_force_filtered = float(max(0.0, min(force_cap, x_new)))
+        self._smart_force_velocity = float(max(-vel_cap, min(vel_cap, v_new)))
+        self._smart_force_acceleration = float(max(-acc_cap, min(acc_cap, a_new)))
         self._smart_force_filter_initialized = True
         return float(self._smart_force_filtered)
 
     def _apply_robust_lpf_force_filter(self, raw, peak):
         """Robust single-state filter with bounded innovation and slew."""
 
-        alpha = float(np.clip(getattr(self, "_smart_force_alpha", 0.2), 0.0, 1.0))
-        beta = float(np.clip(getattr(self, "_smart_force_beta", 0.10), 0.0, 1.0))
-        gamma = float(np.clip(getattr(self, "_smart_force_gamma", 0.01), 0.0, 1.0))
+        alpha = float(max(0.0, min(1.0, getattr(self, "_smart_force_alpha", 0.2))))
+        beta = float(max(0.0, min(1.0, getattr(self, "_smart_force_beta", 0.10))))
+        gamma = float(max(0.0, min(1.0, getattr(self, "_smart_force_gamma", 0.01))))
 
         initialized = bool(getattr(self, "_smart_force_filter_initialized", False))
         if not initialized:
@@ -568,7 +597,7 @@ class PhysicsThreadSensorMixin:
             return float(raw)
 
         prev = float(getattr(self, "_smart_force_filtered", raw))
-        if not np.isfinite(prev):
+        if not math.isfinite(prev):
             prev = float(raw)
 
         ctx = self._controller_filter_force_context(raw=raw, peak=peak, x_prev=prev)
@@ -584,8 +613,8 @@ class PhysicsThreadSensorMixin:
         # Gamma controls a hard per-step slew cap to keep optimization search
         # stable even under adversarial/noisy candidates.
         slew_cap = float(max(0.02, (0.04 + 0.96 * gamma) * force_ref))
-        candidate = float(np.clip(candidate, prev - slew_cap, prev + slew_cap))
-        candidate = float(np.clip(candidate, 0.0, force_cap))
+        candidate = float(max(prev - slew_cap, min(prev + slew_cap, candidate)))
+        candidate = float(max(0.0, min(force_cap, candidate)))
 
         if raw <= zero_force_eps and candidate <= zero_force_eps:
             candidate = 0.0
@@ -752,9 +781,9 @@ class PhysicsThreadSensorMixin:
         if method == "robust_lpf":
             return float(self._apply_robust_lpf_force_filter(raw, peak))
 
-        alpha = float(np.clip(getattr(self, "_smart_force_alpha", 0.2), 0.0, 1.0))
+        alpha = float(max(0.0, min(1.0, getattr(self, "_smart_force_alpha", 0.2))))
         prev = float(getattr(self, "_smart_force_filtered", raw))
-        if not np.isfinite(prev):
+        if not math.isfinite(prev):
             prev = float(raw)
         self._smart_force_filtered = float((alpha * raw) + ((1.0 - alpha) * prev))
         self._smart_force_velocity = 0.0

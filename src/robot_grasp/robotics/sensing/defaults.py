@@ -12,6 +12,7 @@ Invariants and safety constraints:
 
 
 from copy import deepcopy
+import functools
 import math
 from pathlib import Path
 from typing import Mapping, Sequence
@@ -398,15 +399,28 @@ def export_defaults() -> dict[str, object]:
     return {name: deepcopy(values) for name, values in DEFAULTS_SECTIONS.items()}
 
 
+@functools.lru_cache(maxsize=64)
 def sensor_model_stem(model_name: str) -> str:
     """Return normalized model stem without path/extension or sensor_ prefix."""
 
-    stem = Path(str(model_name or "").strip()).stem
-    if stem.lower().startswith("sensor_"):
-        stem = stem[len("sensor_") :]
-    return stem
+    raw = str(model_name or "").strip()
+    # Strip directory component.
+    slash_pos = raw.rfind("/")
+    if slash_pos >= 0:
+        raw = raw[slash_pos + 1:]
+    bslash_pos = raw.rfind("\\")
+    if bslash_pos >= 0:
+        raw = raw[bslash_pos + 1:]
+    # Strip extension.
+    dot_pos = raw.rfind(".")
+    if dot_pos > 0:
+        raw = raw[:dot_pos]
+    if raw.lower().startswith("sensor_"):
+        raw = raw[len("sensor_"):]
+    return raw
 
 
+@functools.lru_cache(maxsize=64)
 def infer_sensor_family(model_name: str) -> str:
     """Infer model family token (IDEAL/P1/N1/A2/...) from a model string."""
 

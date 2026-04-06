@@ -82,6 +82,7 @@ class PhysicsThreadActuationMixin:
         self.additional_gripper_dirs = []
         self.actuator_name_to_idx = {}
         self.actuator_ctrl_bounds = {}
+        self._actuator_name_cache = {}
 
         if self.env is None or self.env.model is None:
             return
@@ -90,6 +91,8 @@ class PhysicsThreadActuationMixin:
             nu = int(self.env.model.nu)
             for idx in range(nu):
                 name = mujoco.mj_id2name(self.env.model, mujoco.mjtObj.mjOBJ_ACTUATOR, idx)
+                canonical = name if name else f"act_{idx}"
+                self._actuator_name_cache[idx] = canonical
                 lname = str(name or "").lower()
                 if name:
                     self.actuator_name_to_idx[str(name)] = int(idx)
@@ -104,8 +107,7 @@ class PhysicsThreadActuationMixin:
             if nu < 5:
                 gripper_tokens = self._plugin_gripper_tokens()
                 for idx in range(nu):
-                    name = mujoco.mj_id2name(self.env.model, mujoco.mjtObj.mjOBJ_ACTUATOR, idx)
-                    lname = str(name or "").lower()
+                    lname = str(self._actuator_name_cache.get(idx, "")).lower()
                     if any(tok in lname for tok in gripper_tokens):
                         self.gripper_actuator_idx = idx
                         break
@@ -116,6 +118,7 @@ class PhysicsThreadActuationMixin:
             self.gripper_actuator_idx = None
             self.additional_gripper_indices = []
             self.additional_gripper_dirs = []
+            self._actuator_name_cache = {}
 
     def _infer_additional_gripper_dir(self, actuator_name: str) -> float:
         name = str(actuator_name or "").lower()
@@ -164,9 +167,9 @@ class PhysicsThreadActuationMixin:
             if idx in assigned:
                 continue
 
-            name = mujoco.mj_id2name(self.env.model, mujoco.mjtObj.mjOBJ_ACTUATOR, idx)
-            lname = str(name or "").lower()
-            if not lname:
+            name = self._actuator_name_cache.get(idx, "")
+            lname = name.lower()
+            if not lname or lname.startswith("act_"):
                 continue
             if not any(tok in lname for tok in gripper_tokens):
                 continue
@@ -450,19 +453,18 @@ class PhysicsThreadActuationMixin:
             dirs = dirs + [last] * (len(indices) - len(dirs))
         dir_map = {int(i): float(v) for i, v in zip(indices, dirs)}
 
+        cache = self._actuator_name_cache
         grouped = {}
         for idx in indices:
-            name = mujoco.mj_id2name(self.env.model, mujoco.mjtObj.mjOBJ_ACTUATOR, int(idx))
-            key = self._multi_finger_key(str(name or ""), int(idx))
+            name = cache.get(int(idx), f"act_{idx}")
+            key = self._multi_finger_key(name, int(idx))
             grouped.setdefault(key, []).append(int(idx))
 
         out = []
         for key in sorted(grouped.keys()):
             sorted_indices = sorted(
                 grouped[key],
-                key=lambda i: self._actuator_joint_rank(
-                    str(mujoco.mj_id2name(self.env.model, mujoco.mjtObj.mjOBJ_ACTUATOR, int(i)) or "")
-                ),
+                key=lambda i: self._actuator_joint_rank(cache.get(int(i), "")),
             )
             sorted_dirs = [float(dir_map.get(int(i), 1.0)) for i in sorted_indices]
             out.append((str(key), sorted_indices, sorted_dirs))
@@ -668,9 +670,5 @@ class PhysicsThreadActuationMixin:
         return joint_offsets
 
     def _named_joint_offsets(self, joint_offsets):
-        joint_offset_named = {}
-        for idx, delta in joint_offsets.items():
-            act_name = mujoco.mj_id2name(self.env.model, mujoco.mjtObj.mjOBJ_ACTUATOR, idx)
-            key = act_name if act_name else f"act_{idx}"
-            joint_offset_named[key] = float(delta)
-        return joint_offset_named
+        cache = self._actuator_name_cache
+        return {cache.get(idx, f"act_{idx}"): float(delta) for idx, delta in joint_offsets.items()}

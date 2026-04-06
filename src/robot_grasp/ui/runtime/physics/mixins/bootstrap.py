@@ -83,6 +83,7 @@ class PhysicsThreadBootstrapMixin:
             xml_path,
             sensor_saturation_limits_enabled=sensor_saturation_limits_enabled,
         )
+        self._build_channel_classification_cache()
         self._refresh_sensor_signs(xml_rel_path)
         if bool(getattr(self.state, "headless_no_render", False)):
             self.renderer = None
