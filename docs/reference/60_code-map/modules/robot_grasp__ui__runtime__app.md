@@ -2,8 +2,8 @@
 type: code-map-module
 module: robot_grasp.ui.runtime.app
 source_path: src/robot_grasp/ui/runtime/app.py
-generated_at: 2026-04-05T09:43:49.043823+00:00
-hotspot_score: 0.278333
+generated_at: 2026-04-06T23:39:31.881204+00:00
+hotspot_score: 0.281667
 instability: 0.833333
 in_cycle: 0
 intent_source: default
@@ -16,7 +16,7 @@ change_risk: medium
 - Source file: `src/robot_grasp/ui/runtime/app.py`
 - In degree: 1
 - Out degree: 5
-- Hotspot score: 0.278333
+- Hotspot score: 0.281667
 - Instability: 0.833333
 
 ## Module Intent

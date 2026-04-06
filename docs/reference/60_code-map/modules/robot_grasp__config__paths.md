@@ -2,7 +2,7 @@
 type: code-map-module
 module: robot_grasp.config.paths
 source_path: src/robot_grasp/config/paths.py
-generated_at: 2026-04-05T09:43:49.043823+00:00
+generated_at: 2026-04-06T23:39:31.881204+00:00
 hotspot_score: 0.150000
 instability: 0.000000
 in_cycle: 0
@@ -42,10 +42,10 @@ change_risk: high
 
 ## Imported By
 
+- [run.architecture.profile_unified](run__architecture__profile_unified.md) (weight 3; imports 2; calls 1; symbols: rglob)
 - [run.model_validation.train_a2_surrogate](run__model_validation__train_a2_surrogate.md) (weight 3; imports 3; calls 0)
+- [run.architecture.profile_max_timescale](run__architecture__profile_max_timescale.md) (weight 2; imports 2; calls 0)
 - [run.architecture.profile_mpc_rate_horizon_speed](run__architecture__profile_mpc_rate_horizon_speed.md) (weight 2; imports 1; calls 1; symbols: rglob)
-- [run.architecture.profile_runtime_pipeline](run__architecture__profile_runtime_pipeline.md) (weight 2; imports 1; calls 1; symbols: rglob)
-- [run.architecture.profile_runtime_ui_coupling](run__architecture__profile_runtime_ui_coupling.md) (weight 2; imports 1; calls 1; symbols: rglob)
 - [robot_grasp.optimization.headless_runner](robot_grasp__optimization__headless_runner.md) (weight 2; imports 1; calls 1; symbols: rglob)
 - [robot_grasp.ui.dashboard.interaction.controls](robot_grasp__ui__dashboard__interaction__controls.md) (weight 2; imports 2; calls 0)
 - [robot_grasp.ui.dashboard.interaction.runtime](robot_grasp__ui__dashboard__interaction__runtime.md) (weight 2; imports 1; calls 1; symbols: rglob)

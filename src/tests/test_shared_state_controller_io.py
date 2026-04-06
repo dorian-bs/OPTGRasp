@@ -246,8 +246,8 @@ class TestSharedStateControllerIO(unittest.TestCase):
             self.assertTrue(bool(components["impulse"].get("enabled")))
             self.assertAlmostEqual(float(components["impulse"].get("scale")), 0.4)
 
-    def test_sensor_preferences_load_legacy_single_noise_to_components(self):
-        """Validate sensor preferences load legacy single noise to components."""
+    def test_sensor_preferences_load_old_payload_without_components_uses_defaults(self):
+        """Validate old payloads without sensor_noise_components get defaults."""
         with tempfile.TemporaryDirectory() as tmp_dir:
             cfg_dir = Path(tmp_dir)
             prefs_path = cfg_dir / ".ui_sensor_preferences.json"
@@ -262,13 +262,11 @@ class TestSharedStateControllerIO(unittest.TestCase):
 
             with mock.patch.object(shared_state_module, "CONTROLLER_CONFIG_DIR", cfg_dir):
                 state = SharedState()
+                # Old single-noise fields are loaded as-is
                 self.assertEqual(state.sensor_noise_type, "pink")
                 self.assertAlmostEqual(state.sensor_noise_scale, 0.66)
-                self.assertFalse(bool(getattr(state, "sensor_noise_white_enabled", False)))
-                self.assertTrue(bool(getattr(state, "sensor_noise_pink_enabled", False)))
-                self.assertAlmostEqual(float(getattr(state, "sensor_noise_pink_scale", 0.0)), 0.66)
-                self.assertFalse(bool(getattr(state, "sensor_noise_quantization_enabled", False)))
-                self.assertFalse(bool(getattr(state, "sensor_noise_impulse_enabled", False)))
+                # But component state stays at defaults (no migration)
+                self.assertFalse(bool(getattr(state, "sensor_noise_pink_enabled", False)))
 
     def test_sensor_preferences_component_only_payload_derives_legacy_noise_summary(self):
         """Validate sensor preferences component only payload derives legacy noise summary."""

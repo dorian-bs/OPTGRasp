@@ -20,7 +20,7 @@ Primary review targets:
 
 Profiler entrypoint:
 
-- `run/architecture/profile_runtime_pipeline.py`
+- `run/architecture/profile_unified.py --suite scaling`
 
 Baseline artifact (before refactor):
 
@@ -33,11 +33,12 @@ Post-refactor artifact (control + stepping focused):
 Runtime profile command used:
 
 ```bash
-python run/architecture/profile_runtime_pipeline.py \
+python run/architecture/profile_unified.py \
+  --suite scaling \
   --xml pincer/two_finger/pincer_hanging.xml \
   --scales 1,2,4,8,12,15 \
-  --warmup-wall-s 0.8 \
-  --sample-wall-s 2.2 \
+  --warmup 0.8 \
+  --duration 2.2 \
   --poll-s 0.05
 ```
 

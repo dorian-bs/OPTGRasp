@@ -66,7 +66,7 @@ python -m pytest \
 Run the profiler with the same parameters as the baseline:
 
 ```bash
-python run/architecture/generate_flamegraph_report.py --duration 10 --warmup 3
+python run/architecture/profile_unified.py --suite headless --duration 10 --warmup 3
 ```
 
 This generates updated artifacts in `data/plots/performance_profile/`.

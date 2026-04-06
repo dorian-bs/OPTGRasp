@@ -410,6 +410,38 @@ def profile_speed_scale(
     }
 
 
+def _normalize_scale_payload(payload: dict) -> dict:
+    out = dict(payload)
+    sim_per_wall = float(out.get("avg_sim_per_wall", 0.0) or 0.0)
+    out.setdefault("avg_sim_seconds_per_wall_second", sim_per_wall)
+    out.setdefault(
+        "avg_wall_seconds_per_sim_second",
+        (1.0 / max(1e-9, sim_per_wall)) if sim_per_wall > 0.0 else 0.0,
+    )
+    out.setdefault("avg_compute_utilization_pct", float(out.get("avg_compute_util_pct", 0.0) or 0.0))
+    out.setdefault("avg_optimization_effective_sim_rate", float(out.get("avg_effective_sim_rate", 0.0) or 0.0))
+    out.setdefault("avg_controller_update_stride", float(out.get("avg_controller_stride", 1.0) or 1.0))
+    out.setdefault("avg_controller_effective_rate_hz", float(out.get("avg_controller_rate_hz", 0.0) or 0.0))
+    out.setdefault(
+        "avg_controller_period_error_pct",
+        float(out.get("avg_controller_period_err_pct", 0.0) or 0.0),
+    )
+
+    backlog = float(out.get("sample_queue_backlog", 0.0) or 0.0)
+    out.setdefault("avg_sample_queue_backlog", backlog)
+    out.setdefault("max_sample_queue_backlog", backlog)
+    out.setdefault("sample_queue_drop_count", int(out.get("sample_queue_drop_count", 0) or 0))
+
+    if "top_bottlenecks" not in out:
+        stage_share = dict(out.get("stage_share_pct", {}) or {})
+        ranked = sorted(stage_share.items(), key=lambda item: float(item[1]), reverse=True)
+        out["top_bottlenecks"] = [
+            {"stage": str(stage), "share_pct": float(share)}
+            for stage, share in ranked[:6]
+        ]
+    return out
+
+
 # ═══════════════════════════════════════════════════════════════════════════
 #  Module E — UI-coupling profiling (from profile_runtime_ui_coupling)
 # ═══════════════════════════════════════════════════════════════════════════
@@ -577,6 +609,19 @@ def profile_ui_coupling(
         "ui_max_work_ms": float(max(ui_stats["work_ms"]) if ui_stats["work_ms"] else 0.0),
         "stage_share_pct": stage_share,
     }
+
+
+def _normalize_ui_payload(payload: dict, variant_name: str) -> dict:
+    out = dict(payload)
+    out["variant"] = str(variant_name)
+
+    sim_per_wall = float(out.get("avg_sim_per_wall", 0.0) or 0.0)
+    out.setdefault("avg_sim_seconds_per_wall_second", sim_per_wall)
+    out.setdefault("avg_compute_utilization_pct", float(out.get("avg_compute_util_pct", 0.0) or 0.0))
+    out.setdefault("avg_sample_queue_backlog", float(out.get("avg_queue_backlog", 0.0) or 0.0))
+    out.setdefault("max_sample_queue_backlog", float(out.get("max_queue_backlog", 0.0) or 0.0))
+    out.setdefault("sample_queue_drop_count", int(out.get("queue_drop_count", 0) or 0))
+    return out
 
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -1033,9 +1078,17 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--controller-rate-hz", type=float, default=0.0)
     parser.add_argument("--duration", type=float, default=10.0)
     parser.add_argument("--warmup", type=float, default=3.0)
+    parser.add_argument("--poll-s", type=float, default=0.05,
+                        help="Runtime telemetry poll interval in seconds")
     parser.add_argument("--suite", type=str, default="full",
                         choices=["full", "headless", "ui", "scaling", "quick"])
     parser.add_argument("--scales", type=str, default="1,2,4,8,12,15")
+    parser.add_argument("--scale", type=float, default=15.0,
+                        help="Optimization speed scale used by --suite ui")
+    parser.add_argument("--ui-update-hz", type=float, default=60.0,
+                        help="Synthetic UI consumer rate for --suite ui")
+    parser.add_argument("--cpu-headless-scale", type=float, default=15.0,
+                        help="Additional headless-no-render CPU diagnosis scale for --suite scaling")
     parser.add_argument("--fidelity-profile", type=str, default="")
     parser.add_argument("--skip-cprofile", action="store_true")
     parser.add_argument("--skip-pyinstrument", action="store_true")
@@ -1105,6 +1158,7 @@ def main() -> int:
     print(f"[{step}] Collecting stage-level timings (headless)...")
     snapshots = collect_stage_timings(
         xml_rel, warmup_s=args.warmup, sample_s=args.duration,
+        poll_s=args.poll_s,
         controller_type=controller, fidelity_profile=fidelity,
         controller_rate_hz=args.controller_rate_hz,
     )
@@ -1168,10 +1222,18 @@ def main() -> int:
 
             scale_results = []
             for s in scales:
-                r = profile_speed_scale(state, s, warmup_s=1.2, sample_s=3.5)
+                r = _normalize_scale_payload(
+                    profile_speed_scale(
+                        state,
+                        s,
+                        warmup_s=args.warmup,
+                        sample_s=args.duration,
+                        poll_s=args.poll_s,
+                    )
+                )
                 scale_results.append(r)
                 print(f"    scale={s:.0f}x loop_hz={r['avg_loop_hz']:.0f} "
-                      f"sim/wall={r['avg_sim_per_wall']:.2f} "
+                      f"sim/wall={r['avg_sim_seconds_per_wall_second']:.2f} "
                       f"eff={r['avg_speed_efficiency']:.3f}")
 
             results["speed_scaling"] = scale_results
@@ -1181,10 +1243,29 @@ def main() -> int:
             print(f"[{step}] CPU timescale diagnosis...")
             cpu_results = []
             for s in scales:
-                r = measure_cpu_at_scale(state, s, warmup_s=1.5, measure_s=4.0)
+                r = measure_cpu_at_scale(
+                    state,
+                    s,
+                    warmup_s=args.warmup,
+                    measure_s=args.duration,
+                )
                 cpu_results.append(r)
                 print(f"    scale={s:.0f}x cpu/wall={r['cpu_per_wall']:.3f} "
                       f"cpu_util={r['cpu_util_pct']:.1f}%")
+
+            with state.lock:
+                state.headless_no_render = True
+            headless_row = measure_cpu_at_scale(
+                state,
+                float(args.cpu_headless_scale),
+                warmup_s=args.warmup,
+                measure_s=args.duration,
+            )
+            headless_row["label"] = "headless_no_render"
+            cpu_results.append(headless_row)
+            print(f"    headless scale={float(args.cpu_headless_scale):.0f}x "
+                  f"cpu/wall={headless_row['cpu_per_wall']:.3f} "
+                  f"cpu_util={headless_row['cpu_util_pct']:.1f}%")
 
             results["cpu_diagnosis"] = cpu_results
 
@@ -1199,7 +1280,7 @@ def main() -> int:
 
         state = _build_shared_state(
             xml_rel, controller_type=controller, headless=False,
-            speed_scale=15.0, fidelity_profile=fidelity,
+            speed_scale=args.scale, fidelity_profile=fidelity,
             controller_rate_hz=args.controller_rate_hz,
         )
         thread = PhysicsThread(state)
@@ -1208,21 +1289,31 @@ def main() -> int:
         _wait_for_runtime(state)
 
         variants = [
-            {"name": "render_none", "headless": False, "ui_mode": "none"},
-            {"name": "render_drain", "headless": False, "ui_mode": "drain"},
-            {"name": "render_materialize", "headless": False, "ui_mode": "materialize"},
+            {"name": "physics_headless_no_render", "headless": True, "ui_mode": "none"},
+            {"name": "render_no_ui_consumer", "headless": False, "ui_mode": "none"},
+            {"name": "render_ui_drain_only", "headless": False, "ui_mode": "drain"},
+            {"name": "render_ui_drain_and_materialize", "headless": False, "ui_mode": "materialize"},
         ]
 
         coupling_results = []
         for v in variants:
-            r = profile_ui_coupling(
-                state, scale=15.0, fidelity_profile=fidelity,
-                headless_no_render=v["headless"], ui_mode=v["ui_mode"],
-                warmup_s=1.2, sample_s=4.0,
+            r = _normalize_ui_payload(
+                profile_ui_coupling(
+                    state,
+                    scale=args.scale,
+                    fidelity_profile=fidelity,
+                    headless_no_render=v["headless"],
+                    ui_mode=v["ui_mode"],
+                    ui_update_hz=args.ui_update_hz,
+                    warmup_s=args.warmup,
+                    sample_s=args.duration,
+                    poll_s=args.poll_s,
+                ),
+                v["name"],
             )
             coupling_results.append(r)
-            print(f"    {r['variant']}: sim/wall={r['avg_sim_per_wall']:.2f} "
-                  f"drops={r['queue_drop_count']} ui_ms={r['ui_avg_work_ms']:.3f}")
+            print(f"    {r['variant']}: sim/wall={r['avg_sim_seconds_per_wall_second']:.2f} "
+                  f"drops={r['sample_queue_drop_count']} ui_ms={r['ui_avg_work_ms']:.3f}")
 
         results["ui_coupling"] = coupling_results
 
@@ -1245,6 +1336,7 @@ def main() -> int:
         dpg_result = profile_with_dearpygui(
             xml_rel, controller_type=controller, speed_scale=1.0,
             fidelity_profile=fidelity, warmup_s=args.warmup, sample_s=args.duration,
+            poll_s=args.poll_s,
         )
         results["dearpygui_live"] = dpg_result
         dpg_agg = dpg_result.get("aggregate", {})

@@ -213,9 +213,12 @@ python -m pytest src/tests/test_force_intent_policy.py -q
 python -m pytest src/tests/test_optimization_fitness_components.py -q
 
 # Runtime profiling comparison (before/after)
-python run/architecture/profile_runtime_pipeline.py \
-  --controller-type MPC --scales 1,4,8,15 \
-  --warmup-wall-s 0.8 --sample-wall-s 2.2
+python run/architecture/profile_unified.py \
+   --suite scaling \
+   --controller MPC \
+   --scales 1,4,8,15 \
+   --warmup 0.8 \
+   --duration 2.2
 ```
 
 ## Exit Criteria

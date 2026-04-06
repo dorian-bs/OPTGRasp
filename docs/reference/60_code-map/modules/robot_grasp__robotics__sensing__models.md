@@ -2,8 +2,8 @@
 type: code-map-module
 module: robot_grasp.robotics.sensing.models
 source_path: src/robot_grasp/robotics/sensing/models.py
-generated_at: 2026-04-05T09:43:49.043823+00:00
-hotspot_score: 0.079167
+generated_at: 2026-04-06T23:39:31.881204+00:00
+hotspot_score: 0.073958
 instability: 0.500000
 in_cycle: 0
 intent_source: module
@@ -16,7 +16,7 @@ change_risk: high
 - Source file: `src/robot_grasp/robotics/sensing/models.py`
 - In degree: 1
 - Out degree: 1
-- Hotspot score: 0.079167
+- Hotspot score: 0.073958
 - Instability: 0.500000
 
 ## Module Intent

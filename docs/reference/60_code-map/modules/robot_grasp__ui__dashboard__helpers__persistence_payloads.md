@@ -2,8 +2,8 @@
 type: code-map-module
 module: robot_grasp.ui.dashboard.helpers.persistence_payloads
 source_path: src/robot_grasp/ui/dashboard/helpers/persistence_payloads.py
-generated_at: 2026-04-05T09:43:49.043823+00:00
-hotspot_score: 0.118167
+generated_at: 2026-04-06T23:39:31.881204+00:00
+hotspot_score: 0.108248
 instability: 0.666667
 in_cycle: 0
 intent_source: namespace
@@ -16,7 +16,7 @@ change_risk: medium
 - Source file: `src/robot_grasp/ui/dashboard/helpers/persistence_payloads.py`
 - In degree: 1
 - Out degree: 2
-- Hotspot score: 0.118167
+- Hotspot score: 0.108248
 - Instability: 0.666667
 
 ## Module Intent

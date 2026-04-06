@@ -79,7 +79,7 @@ Evidence:
 
 - [docs/simulator-usage/simulator-architecture.md](../../../simulator-usage/simulator-architecture.md)
 - [docs/simulator-usage/optimization-and-validation.md](../../../simulator-usage/optimization-and-validation.md)
-- [run/architecture/profile_runtime_pipeline.py](../../../../run/architecture/profile_runtime_pipeline.py)
+- [run/architecture/profile_unified.py](../../../../run/architecture/profile_unified.py)
 
 ### 3. Control modeling guardrails are explicit and test-backed
 

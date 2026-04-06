@@ -12,14 +12,17 @@
     <node id="run.architecture.export_obsidian_module_map">
       <data key="d0">run/architecture/export_obsidian_module_map.py</data>
     </node>
+    <node id="run.architecture.profile_max_timescale">
+      <data key="d0">run/architecture/profile_max_timescale.py</data>
+    </node>
     <node id="run.architecture.profile_mpc_rate_horizon_speed">
       <data key="d0">run/architecture/profile_mpc_rate_horizon_speed.py</data>
     </node>
-    <node id="run.architecture.profile_runtime_pipeline">
-      <data key="d0">run/architecture/profile_runtime_pipeline.py</data>
+    <node id="run.architecture.profile_parallel_optimization">
+      <data key="d0">run/architecture/profile_parallel_optimization.py</data>
     </node>
-    <node id="run.architecture.profile_runtime_ui_coupling">
-      <data key="d0">run/architecture/profile_runtime_ui_coupling.py</data>
+    <node id="run.architecture.profile_unified">
+      <data key="d0">run/architecture/profile_unified.py</data>
     </node>
     <node id="run.model_validation.train_a2_surrogate">
       <data key="d0">run/model_validation/train_a2_surrogate.py</data>
@@ -77,6 +80,9 @@
     </node>
     <node id="robot_grasp.optimization.core.evolution">
       <data key="d0">src/robot_grasp/optimization/core/evolution.py</data>
+    </node>
+    <node id="robot_grasp.optimization.fitness_accumulator">
+      <data key="d0">src/robot_grasp/optimization/fitness_accumulator.py</data>
     </node>
     <node id="robot_grasp.optimization.headless_runner">
       <data key="d0">src/robot_grasp/optimization/headless_runner.py</data>
@@ -252,6 +258,42 @@
     <node id="robot_grasp.ui.runtime.shared.state">
       <data key="d0">src/robot_grasp/ui/runtime/shared/state.py</data>
     </node>
+    <edge source="run.architecture.profile_max_timescale" target="robot_grasp.config.paths">
+      <data key="d1">2</data>
+      <data key="d2">0</data>
+      <data key="d3">2</data>
+      <data key="d4" />
+    </edge>
+    <edge source="run.architecture.profile_max_timescale" target="robot_grasp.optimization.headless_runner">
+      <data key="d1">2</data>
+      <data key="d2">1</data>
+      <data key="d3">3</data>
+      <data key="d4">run_headless_optimization_batch</data>
+    </edge>
+    <edge source="run.architecture.profile_max_timescale" target="robot_grasp.robotics.control.inference.actuator_limits">
+      <data key="d1">1</data>
+      <data key="d2">1</data>
+      <data key="d3">2</data>
+      <data key="d4">infer_lift_target_bounds</data>
+    </edge>
+    <edge source="run.architecture.profile_max_timescale" target="robot_grasp.ui.runtime.physics">
+      <data key="d1">1</data>
+      <data key="d2">1</data>
+      <data key="d3">2</data>
+      <data key="d4">PhysicsThread</data>
+    </edge>
+    <edge source="run.architecture.profile_max_timescale" target="robot_grasp.ui.runtime.shared">
+      <data key="d1">1</data>
+      <data key="d2">1</data>
+      <data key="d3">2</data>
+      <data key="d4">SharedState</data>
+    </edge>
+    <edge source="run.architecture.profile_max_timescale" target="robot_grasp.ui.runtime.shared.defaults">
+      <data key="d1">1</data>
+      <data key="d2">4</data>
+      <data key="d3">5</data>
+      <data key="d4">canonical_optimization_fidelity_profile;optimization_preferences_defaults</data>
+    </edge>
     <edge source="run.architecture.profile_mpc_rate_horizon_speed" target="robot_grasp.config.paths">
       <data key="d1">1</data>
       <data key="d2">1</data>
@@ -282,65 +324,59 @@
       <data key="d3">5</data>
       <data key="d4">canonical_optimization_fidelity_profile</data>
     </edge>
-    <edge source="run.architecture.profile_runtime_pipeline" target="robot_grasp.config.paths">
+    <edge source="run.architecture.profile_parallel_optimization" target="robot_grasp.config.paths">
       <data key="d1">1</data>
-      <data key="d2">1</data>
-      <data key="d3">2</data>
-      <data key="d4">rglob</data>
+      <data key="d2">0</data>
+      <data key="d3">1</data>
+      <data key="d4" />
     </edge>
-    <edge source="run.architecture.profile_runtime_pipeline" target="robot_grasp.robotics.control.inference.actuator_limits">
-      <data key="d1">1</data>
-      <data key="d2">1</data>
-      <data key="d3">2</data>
-      <data key="d4">infer_lift_target_bounds</data>
+    <edge source="run.architecture.profile_parallel_optimization" target="robot_grasp.optimization.headless_runner">
+      <data key="d1">2</data>
+      <data key="d2">2</data>
+      <data key="d3">4</data>
+      <data key="d4">run_headless_optimization_batch;discover_optimizable_xmls</data>
     </edge>
-    <edge source="run.architecture.profile_runtime_pipeline" target="robot_grasp.ui.runtime.physics">
-      <data key="d1">1</data>
-      <data key="d2">1</data>
-      <data key="d3">2</data>
-      <data key="d4">PhysicsThread</data>
-    </edge>
-    <edge source="run.architecture.profile_runtime_pipeline" target="robot_grasp.ui.runtime.shared">
-      <data key="d1">1</data>
-      <data key="d2">1</data>
-      <data key="d3">2</data>
-      <data key="d4">SharedState</data>
-    </edge>
-    <edge source="run.architecture.profile_runtime_pipeline" target="robot_grasp.ui.runtime.shared.defaults">
+    <edge source="run.architecture.profile_parallel_optimization" target="robot_grasp.ui.runtime.shared.defaults">
       <data key="d1">1</data>
       <data key="d2">2</data>
       <data key="d3">3</data>
-      <data key="d4">canonical_optimization_fidelity_profile</data>
+      <data key="d4">optimization_preferences_defaults;canonical_optimization_fidelity_profile</data>
     </edge>
-    <edge source="run.architecture.profile_runtime_ui_coupling" target="robot_grasp.config.paths">
-      <data key="d1">1</data>
+    <edge source="run.architecture.profile_unified" target="robot_grasp.config.paths">
+      <data key="d1">2</data>
       <data key="d2">1</data>
-      <data key="d3">2</data>
+      <data key="d3">3</data>
       <data key="d4">rglob</data>
     </edge>
-    <edge source="run.architecture.profile_runtime_ui_coupling" target="robot_grasp.robotics.control.inference.actuator_limits">
-      <data key="d1">1</data>
-      <data key="d2">1</data>
-      <data key="d3">2</data>
-      <data key="d4">infer_lift_target_bounds</data>
-    </edge>
-    <edge source="run.architecture.profile_runtime_ui_coupling" target="robot_grasp.ui.runtime.physics">
-      <data key="d1">1</data>
-      <data key="d2">1</data>
-      <data key="d3">2</data>
-      <data key="d4">PhysicsThread</data>
-    </edge>
-    <edge source="run.architecture.profile_runtime_ui_coupling" target="robot_grasp.ui.runtime.shared">
-      <data key="d1">1</data>
-      <data key="d2">1</data>
-      <data key="d3">2</data>
-      <data key="d4">SharedState</data>
-    </edge>
-    <edge source="run.architecture.profile_runtime_ui_coupling" target="robot_grasp.ui.runtime.shared.defaults">
+    <edge source="run.architecture.profile_unified" target="robot_grasp.robotics.control.inference.actuator_limits">
       <data key="d1">1</data>
       <data key="d2">2</data>
       <data key="d3">3</data>
+      <data key="d4">infer_lift_target_bounds</data>
+    </edge>
+    <edge source="run.architecture.profile_unified" target="robot_grasp.ui.runtime.physics">
+      <data key="d1">1</data>
+      <data key="d2">6</data>
+      <data key="d3">7</data>
+      <data key="d4">PhysicsThread</data>
+    </edge>
+    <edge source="run.architecture.profile_unified" target="robot_grasp.ui.runtime.shared">
+      <data key="d1">1</data>
+      <data key="d2">2</data>
+      <data key="d3">3</data>
+      <data key="d4">SharedState</data>
+    </edge>
+    <edge source="run.architecture.profile_unified" target="robot_grasp.ui.runtime.shared.defaults">
+      <data key="d1">1</data>
+      <data key="d2">3</data>
+      <data key="d3">4</data>
       <data key="d4">canonical_optimization_fidelity_profile</data>
+    </edge>
+    <edge source="run.architecture.profile_unified" target="robot_grasp.ui.dashboard">
+      <data key="d1">1</data>
+      <data key="d2">2</data>
+      <data key="d3">3</data>
+      <data key="d4">discover_xmls;UIManager</data>
     </edge>
     <edge source="run.model_validation.train_a2_surrogate" target="robot_grasp.config.paths">
       <data key="d1">3</data>
@@ -684,11 +720,17 @@
       <data key="d3">2</data>
       <data key="d4">read_custom_numeric</data>
     </edge>
+    <edge source="robot_grasp.robotics.control.mpc" target="robot_grasp.config.runtime_logging">
+      <data key="d1">1</data>
+      <data key="d2">1</data>
+      <data key="d3">2</data>
+      <data key="d4">log_event</data>
+    </edge>
     <edge source="robot_grasp.robotics.control.mpc" target="robot_grasp.robotics.control.force_intent">
-      <data key="d1">3</data>
-      <data key="d2">2</data>
-      <data key="d3">5</data>
-      <data key="d4">ForceIntentPolicy;ForceIntentPolicyConfig</data>
+      <data key="d1">4</data>
+      <data key="d2">3</data>
+      <data key="d3">7</data>
+      <data key="d4">ReleaseContactState;ForceIntentPolicy;ForceIntentPolicyConfig</data>
     </edge>
     <edge source="robot_grasp.robotics.control.mpc" target="robot_grasp.robotics.control">
       <data key="d1">1</data>
@@ -697,10 +739,10 @@
       <data key="d4" />
     </edge>
     <edge source="robot_grasp.robotics.control.pid" target="robot_grasp.robotics.control.force_intent">
-      <data key="d1">3</data>
-      <data key="d2">2</data>
-      <data key="d3">5</data>
-      <data key="d4">ForceIntentPolicy;ForceIntentPolicyConfig</data>
+      <data key="d1">4</data>
+      <data key="d2">3</data>
+      <data key="d3">7</data>
+      <data key="d4">ReleaseContactState;ForceIntentPolicy;ForceIntentPolicyConfig</data>
     </edge>
     <edge source="robot_grasp.robotics.control.pid" target="robot_grasp.robotics.control">
       <data key="d1">1</data>
@@ -824,8 +866,8 @@
     </edge>
     <edge source="robot_grasp.simulator.pinch_task" target="robot_grasp.robotics.sensing.defaults">
       <data key="d1">0</data>
-      <data key="d2">1</data>
-      <data key="d3">1</data>
+      <data key="d2">2</data>
+      <data key="d3">2</data>
       <data key="d4">infer_sensor_family</data>
     </edge>
     <edge source="robot_grasp.ui" target="robot_grasp.ui.dashboard">
@@ -871,16 +913,22 @@
       <data key="d4">controller_default_fixed_values;controller_gene_items;normalize_controller_fixed_defaults</data>
     </edge>
     <edge source="robot_grasp.ui.dashboard.analysis.optimization" target="robot_grasp.config.scenarios">
-      <data key="d1">4</data>
-      <data key="d2">10</data>
-      <data key="d3">14</data>
-      <data key="d4">scenario_label_to_id;scenario_id_to_label;list_scenario_labels;get_scenario</data>
+      <data key="d1">5</data>
+      <data key="d2">11</data>
+      <data key="d3">16</data>
+      <data key="d4">scenario_label_to_id;scenario_id_to_label;list_scenario_labels;default_scenario_for_xml;get_scenario</data>
     </edge>
     <edge source="robot_grasp.ui.dashboard.analysis.optimization" target="robot_grasp.config.paths">
       <data key="d1">1</data>
       <data key="d2">0</data>
       <data key="d3">1</data>
       <data key="d4" />
+    </edge>
+    <edge source="robot_grasp.ui.dashboard.analysis.optimization" target="robot_grasp.config.runtime_logging">
+      <data key="d1">1</data>
+      <data key="d2">2</data>
+      <data key="d3">3</data>
+      <data key="d4">log_event</data>
     </edge>
     <edge source="robot_grasp.ui.dashboard.analysis.optimization" target="robot_grasp.robotics.sensing">
       <data key="d1">1</data>
@@ -890,15 +938,57 @@
     </edge>
     <edge source="robot_grasp.ui.dashboard.analysis.optimization" target="robot_grasp.ui.runtime.shared.defaults">
       <data key="d1">1</data>
-      <data key="d2">31</data>
-      <data key="d3">32</data>
-      <data key="d4">canonical_input_filter_method;canonical_object_material_preset;canonical_optimization_fidelity_profile;object_material_continuous_from_preset;object_material_params_from_continuous</data>
+      <data key="d2">37</data>
+      <data key="d3">38</data>
+      <data key="d4">canonical_input_filter_method;canonical_object_material_preset;canonical_optimization_fidelity_profile;object_material_continuous_from_preset;optimization_preferences_defaults;object_material_params_from_continuous</data>
+    </edge>
+    <edge source="robot_grasp.ui.dashboard.analysis.optimization" target="robot_grasp.ui.dashboard.interaction.controls">
+      <data key="d1">1</data>
+      <data key="d2">0</data>
+      <data key="d3">1</data>
+      <data key="d4" />
     </edge>
     <edge source="robot_grasp.ui.dashboard.analysis.optimization" target="robot_grasp.ui.dashboard.helpers.normalization">
       <data key="d1">3</data>
-      <data key="d2">8</data>
-      <data key="d3">11</data>
+      <data key="d2">10</data>
+      <data key="d3">13</data>
       <data key="d4">clamp_int;normalize_range_pair;clamp_float</data>
+    </edge>
+    <edge source="robot_grasp.ui.dashboard.analysis.optimization" target="robot_grasp.robotics.control.inference.actuator_limits">
+      <data key="d1">1</data>
+      <data key="d2">1</data>
+      <data key="d3">2</data>
+      <data key="d4">infer_lift_target_bounds</data>
+    </edge>
+    <edge source="robot_grasp.ui.dashboard.analysis.optimization" target="robot_grasp.ui.runtime.physics">
+      <data key="d1">2</data>
+      <data key="d2">2</data>
+      <data key="d3">4</data>
+      <data key="d4">PhysicsThread</data>
+    </edge>
+    <edge source="robot_grasp.ui.dashboard.analysis.optimization" target="robot_grasp.ui.runtime.shared">
+      <data key="d1">1</data>
+      <data key="d2">1</data>
+      <data key="d3">2</data>
+      <data key="d4">SharedState</data>
+    </edge>
+    <edge source="robot_grasp.ui.dashboard.analysis.optimization" target="robot_grasp.optimization.fitness_accumulator">
+      <data key="d1">1</data>
+      <data key="d2">1</data>
+      <data key="d3">2</data>
+      <data key="d4">FitnessAccumulator</data>
+    </edge>
+    <edge source="robot_grasp.ui.dashboard.analysis.optimization" target="robot_grasp.config.xml.builder">
+      <data key="d1">2</data>
+      <data key="d2">2</data>
+      <data key="d3">4</data>
+      <data key="d4">clear_xml_cache</data>
+    </edge>
+    <edge source="robot_grasp.ui.dashboard.analysis.optimization" target="robot_grasp.simulator.pinch_task">
+      <data key="d1">2</data>
+      <data key="d2">2</data>
+      <data key="d3">4</data>
+      <data key="d4">clear_model_cache</data>
     </edge>
     <edge source="robot_grasp.ui.dashboard.analysis.optimization" target="robot_grasp.robotics.sensing.defaults">
       <data key="d1">0</data>
@@ -1028,9 +1118,9 @@
     </edge>
     <edge source="robot_grasp.ui.dashboard.interaction.controls" target="robot_grasp.ui.runtime.shared.defaults">
       <data key="d1">1</data>
-      <data key="d2">19</data>
-      <data key="d3">20</data>
-      <data key="d4">canonical_input_filter_method;mpc_q_to_log10;mpc_r_to_log10;mpc_q_from_log10;mpc_r_from_log10;canonical_object_material_preset;canonical_optimization_fidelity_profile;get</data>
+      <data key="d2">22</data>
+      <data key="d3">23</data>
+      <data key="d4">canonical_input_filter_method;canonical_force_command_mode;mpc_q_to_log10;mpc_r_to_log10;mpc_q_from_log10;mpc_r_from_log10;canonical_object_material_preset;canonical_optimization_fidelity_profile</data>
     </edge>
     <edge source="robot_grasp.ui.dashboard.interaction.controls" target="robot_grasp.ui.dashboard.helpers.bounds">
       <data key="d1">1</data>
@@ -1188,6 +1278,12 @@
       <data key="d3">4</data>
       <data key="d4">SharedState;get_last_used_xml;get_last_used_profile</data>
     </edge>
+    <edge source="robot_grasp.ui.runtime.app" target="robot_grasp.ui.runtime.shared.defaults">
+      <data key="d1">1</data>
+      <data key="d2">0</data>
+      <data key="d3">1</data>
+      <data key="d4" />
+    </edge>
     <edge source="robot_grasp.ui.runtime.physics" target="robot_grasp.ui.runtime.physics.thread">
       <data key="d1">1</data>
       <data key="d2">0</data>
@@ -1286,9 +1382,9 @@
     </edge>
     <edge source="robot_grasp.ui.runtime.physics.mixins.control_lifecycle" target="robot_grasp.ui.runtime.shared.defaults">
       <data key="d1">1</data>
-      <data key="d2">2</data>
-      <data key="d3">3</data>
-      <data key="d4">canonical_input_filter_method</data>
+      <data key="d2">3</data>
+      <data key="d3">4</data>
+      <data key="d4">canonical_input_filter_method;canonical_force_command_mode</data>
     </edge>
     <edge source="robot_grasp.ui.runtime.physics.mixins.env" target="robot_grasp.config.paths">
       <data key="d1">1</data>
@@ -1297,16 +1393,16 @@
       <data key="d4" />
     </edge>
     <edge source="robot_grasp.ui.runtime.physics.mixins.env" target="robot_grasp.config.xml.builder">
-      <data key="d1">1</data>
-      <data key="d2">1</data>
-      <data key="d3">2</data>
-      <data key="d4">build_active_xml</data>
+      <data key="d1">2</data>
+      <data key="d2">2</data>
+      <data key="d3">4</data>
+      <data key="d4">clear_xml_cache;build_active_xml</data>
     </edge>
     <edge source="robot_grasp.ui.runtime.physics.mixins.env" target="robot_grasp.simulator.pinch_task">
-      <data key="d1">1</data>
-      <data key="d2">2</data>
-      <data key="d3">3</data>
-      <data key="d4">PinchTaskEnv</data>
+      <data key="d1">2</data>
+      <data key="d2">3</data>
+      <data key="d3">5</data>
+      <data key="d4">PinchTaskEnv;clear_model_cache</data>
     </edge>
     <edge source="robot_grasp.ui.runtime.physics.mixins.env" target="robot_grasp.config.scenarios">
       <data key="d1">3</data>
@@ -1319,6 +1415,12 @@
       <data key="d2">1</data>
       <data key="d3">2</data>
       <data key="d4">infer_gripper_topology</data>
+    </edge>
+    <edge source="robot_grasp.ui.runtime.physics.mixins.env" target="robot_grasp.robotics.sensing.factory">
+      <data key="d1">1</data>
+      <data key="d2">1</data>
+      <data key="d3">2</data>
+      <data key="d4">SensorProcessorCache</data>
     </edge>
     <edge source="robot_grasp.ui.runtime.physics.mixins.env" target="robot_grasp.robotics.sensing.utils">
       <data key="d1">3</data>
@@ -1352,9 +1454,9 @@
     </edge>
     <edge source="robot_grasp.ui.runtime.physics.mixins.loop" target="robot_grasp.ui.runtime.shared.defaults">
       <data key="d1">1</data>
-      <data key="d2">0</data>
-      <data key="d3">1</data>
-      <data key="d4" />
+      <data key="d2">2</data>
+      <data key="d3">3</data>
+      <data key="d4">clamp_scenario_target_force;canonical_force_command_mode</data>
     </edge>
     <edge source="robot_grasp.ui.runtime.physics.mixins.sensor" target="robot_grasp.robotics.sensing">
       <data key="d1">1</data>
@@ -1376,8 +1478,8 @@
     </edge>
     <edge source="robot_grasp.ui.runtime.physics.mixins.sensor" target="robot_grasp.robotics.sensing.defaults">
       <data key="d1">0</data>
-      <data key="d2">2</data>
-      <data key="d3">2</data>
+      <data key="d2">3</data>
+      <data key="d3">3</data>
       <data key="d4">infer_sensor_family</data>
     </edge>
     <edge source="robot_grasp.ui.runtime.physics.sensor_config" target="robot_grasp.robotics.robots.profiles">
@@ -1460,8 +1562,8 @@
     </edge>
     <edge source="robot_grasp.ui.runtime.physics.thread" target="robot_grasp.ui.runtime.shared.defaults">
       <data key="d1">1</data>
-      <data key="d2">5</data>
-      <data key="d3">6</data>
+      <data key="d2">4</data>
+      <data key="d3">5</data>
       <data key="d4">canonical_optimization_fidelity_profile;canonical_input_filter_method</data>
     </edge>
     <edge source="robot_grasp.ui.runtime.shared" target="robot_grasp.ui.runtime.shared.camera">
@@ -1471,9 +1573,9 @@
       <data key="d4" />
     </edge>
     <edge source="robot_grasp.ui.runtime.shared" target="robot_grasp.ui.runtime.shared.state">
-      <data key="d1">1</data>
+      <data key="d1">2</data>
       <data key="d2">0</data>
-      <data key="d3">1</data>
+      <data key="d3">2</data>
       <data key="d4" />
     </edge>
     <edge source="robot_grasp.ui.runtime.shared.defaults" target="robot_grasp.robotics.control.defaults">
@@ -1504,7 +1606,7 @@
       <data key="d1">1</data>
       <data key="d2">31</data>
       <data key="d3">32</data>
-      <data key="d4">get;canonical_input_filter_method;canonical_object_material_preset;optimization_preferences_defaults;canonical_optimization_fidelity_profile</data>
+      <data key="d4">get;canonical_input_filter_method;canonical_object_material_preset;optimization_preferences_defaults;canonical_optimization_fidelity_profile;canonical_force_command_mode</data>
     </edge>
     <edge source="robot_grasp.ui.runtime.shared.state" target="robot_grasp.robotics.sensing.defaults">
       <data key="d1">0</data>

@@ -27,8 +27,6 @@ import robot_grasp.ui.runtime.shared.defaults as ui_defaults
 
 PLOT_HISTORY_MAX_POINTS = max(512, int(getattr(ui_defaults, "PLOT_HISTORY_MAX_POINTS", 10000)))
 OPTIMIZATION_HISTORY_MAX_POINTS = max(128, int(getattr(ui_defaults, "OPTIMIZATION_HISTORY_MAX_POINTS", 500)))
-# Backward compatibility alias for legacy references.
-MAX_HISTORY = OPTIMIZATION_HISTORY_MAX_POINTS
 RUNTIME_SAMPLE_QUEUE_MAXLEN = max(256, int(getattr(ui_defaults, "RUNTIME_SAMPLE_QUEUE_MAXLEN", 2048)))
 CONTROLLER_CONFIG_SCHEMA_VERSION = 1
 SETUP_RECIPE_SCHEMA_VERSION = 1
@@ -887,14 +885,6 @@ class SharedState:
                     setattr(self, f"sensor_noise_{key}_enabled", enabled)
                     setattr(self, f"sensor_noise_{key}_scale", scale)
                 self.sensor_noise_type, self.sensor_noise_scale = self._primary_sensor_noise_component()
-            else:
-                # Backward compatibility: map legacy single-noise selector/scale.
-                for key in ui_defaults.SENSOR_NOISE_COMPONENT_KEYS:
-                    setattr(self, f"sensor_noise_{key}_enabled", False)
-                    setattr(self, f"sensor_noise_{key}_scale", float(ui_defaults.SENSOR_NOISE_COMPONENT_DEFAULT_SCALE.get(key, 0.0)))
-                if self.sensor_noise_type in set(ui_defaults.SENSOR_NOISE_COMPONENT_KEYS) and self.sensor_noise_scale > 0.0:
-                    setattr(self, f"sensor_noise_{self.sensor_noise_type}_enabled", True)
-                    setattr(self, f"sensor_noise_{self.sensor_noise_type}_scale", float(self.sensor_noise_scale))
 
             raw_noise_master = data.get("sensor_noise_master_enabled", None)
             if raw_noise_master is None:
@@ -908,26 +898,22 @@ class SharedState:
             if raw_controller_type in ui_defaults.CONTROLLER_TYPES:
                 self.controller_type = raw_controller_type
             self.controller_input_filter_enabled = bool(data.get("controller_input_filter_enabled", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ENABLED))
-            legacy_raw_method = data.get("controller_input_filter_method", None)
             raw_pid_method = data.get(
                 "pid_controller_input_filter_method",
-                legacy_raw_method if self.controller_type == "PID" else ui_defaults.DEFAULT_PID_CONTROLLER_INPUT_FILTER_METHOD,
+                ui_defaults.DEFAULT_PID_CONTROLLER_INPUT_FILTER_METHOD,
             )
             raw_mpc_method = data.get(
                 "mpc_controller_input_filter_method",
-                legacy_raw_method if self.controller_type == "MPC" else ui_defaults.DEFAULT_MPC_CONTROLLER_INPUT_FILTER_METHOD,
+                ui_defaults.DEFAULT_MPC_CONTROLLER_INPUT_FILTER_METHOD,
             )
             self.pid_controller_input_filter_method = ui_defaults.canonical_input_filter_method(raw_pid_method)
             self.mpc_controller_input_filter_method = ui_defaults.canonical_input_filter_method(raw_mpc_method)
-            legacy_raw_alpha = data.get("controller_input_filter_alpha", None)
-            raw_pid_alpha = data.get("pid_controller_input_filter_alpha", legacy_raw_alpha if self.controller_type == "PID" else ui_defaults.DEFAULT_PID_CONTROLLER_INPUT_FILTER_ALPHA)
-            raw_mpc_alpha = data.get("mpc_controller_input_filter_alpha", legacy_raw_alpha if self.controller_type == "MPC" else ui_defaults.DEFAULT_MPC_CONTROLLER_INPUT_FILTER_ALPHA)
-            legacy_raw_beta = data.get("controller_input_filter_beta", None)
-            raw_pid_beta = data.get("pid_controller_input_filter_beta", legacy_raw_beta if self.controller_type == "PID" else ui_defaults.DEFAULT_PID_CONTROLLER_INPUT_FILTER_BETA)
-            raw_mpc_beta = data.get("mpc_controller_input_filter_beta", legacy_raw_beta if self.controller_type == "MPC" else ui_defaults.DEFAULT_MPC_CONTROLLER_INPUT_FILTER_BETA)
-            legacy_raw_gamma = data.get("controller_input_filter_gamma", None)
-            raw_pid_gamma = data.get("pid_controller_input_filter_gamma", legacy_raw_gamma if self.controller_type == "PID" else ui_defaults.DEFAULT_PID_CONTROLLER_INPUT_FILTER_GAMMA)
-            raw_mpc_gamma = data.get("mpc_controller_input_filter_gamma", legacy_raw_gamma if self.controller_type == "MPC" else ui_defaults.DEFAULT_MPC_CONTROLLER_INPUT_FILTER_GAMMA)
+            raw_pid_alpha = data.get("pid_controller_input_filter_alpha", ui_defaults.DEFAULT_PID_CONTROLLER_INPUT_FILTER_ALPHA)
+            raw_mpc_alpha = data.get("mpc_controller_input_filter_alpha", ui_defaults.DEFAULT_MPC_CONTROLLER_INPUT_FILTER_ALPHA)
+            raw_pid_beta = data.get("pid_controller_input_filter_beta", ui_defaults.DEFAULT_PID_CONTROLLER_INPUT_FILTER_BETA)
+            raw_mpc_beta = data.get("mpc_controller_input_filter_beta", ui_defaults.DEFAULT_MPC_CONTROLLER_INPUT_FILTER_BETA)
+            raw_pid_gamma = data.get("pid_controller_input_filter_gamma", ui_defaults.DEFAULT_PID_CONTROLLER_INPUT_FILTER_GAMMA)
+            raw_mpc_gamma = data.get("mpc_controller_input_filter_gamma", ui_defaults.DEFAULT_MPC_CONTROLLER_INPUT_FILTER_GAMMA)
             try:
                 self.pid_controller_input_filter_alpha = float(raw_pid_alpha)
             except (TypeError, ValueError):
@@ -982,9 +968,8 @@ class SharedState:
                 self.controller_input_filter_beta = float(self.pid_controller_input_filter_beta)
                 self.controller_input_filter_gamma = float(self.pid_controller_input_filter_gamma)
 
-            legacy_raw_rate = data.get("controller_sampling_rate_hz", None)
-            raw_pid_rate = data.get("pid_controller_sampling_rate_hz", legacy_raw_rate if self.controller_type == "PID" else ui_defaults.DEFAULT_PID_CONTROLLER_SAMPLING_RATE_HZ)
-            raw_mpc_rate = data.get("mpc_controller_sampling_rate_hz", legacy_raw_rate if self.controller_type == "MPC" else ui_defaults.DEFAULT_MPC_CONTROLLER_SAMPLING_RATE_HZ)
+            raw_pid_rate = data.get("pid_controller_sampling_rate_hz", ui_defaults.DEFAULT_PID_CONTROLLER_SAMPLING_RATE_HZ)
+            raw_mpc_rate = data.get("mpc_controller_sampling_rate_hz", ui_defaults.DEFAULT_MPC_CONTROLLER_SAMPLING_RATE_HZ)
             try:
                 self.pid_controller_sampling_rate_hz = float(raw_pid_rate)
             except (TypeError, ValueError):

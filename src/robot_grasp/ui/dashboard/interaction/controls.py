@@ -309,7 +309,7 @@ class UIControlsMixin:
         elif field in {"sensor_noise_type", "sensor_noise_scale", "object_noise_scale", "grasped_object_material_preset"} or field.startswith("sensor_noise_"):
             if field.startswith("sensor_noise_") and field not in {"sensor_noise_type", "sensor_noise_scale"}:
                 with self.state.lock:
-                    noise_type, noise_scale = self._primary_sensor_noise_component()
+                    noise_type, noise_scale = self.state._primary_sensor_noise_component()
                     self.state.sensor_noise_type = str(noise_type)
                     self.state.sensor_noise_scale = float(noise_scale)
             self.state.save_sensor_preferences()
@@ -383,42 +383,11 @@ class UIControlsMixin:
             master_enabled = bool(getattr(self.state, "sensor_noise_master_enabled", getattr(ui_defaults, "DEFAULT_SENSOR_NOISE_MASTER_ENABLED", False)))
         self._set_ui_value_if_exists("ui_noise_all_enabled", master_enabled)
 
-    def _primary_sensor_noise_component(self):
-        """Resolve the legacy single-noise summary from component state.
-
-        SharedState provides `_primary_sensor_noise_component`, but unit tests
-        may use lightweight state doubles without that helper.
-        """
-        resolver = getattr(self.state, "_primary_sensor_noise_component", None)
-        if callable(resolver):
-            try:
-                noise_type, noise_scale = resolver()
-                return str(noise_type), float(noise_scale)
-            except Exception:
-                logger.debug("primary_sensor_noise_component_failed")
-
-        selected_type = str(getattr(ui_defaults, "DEFAULT_SENSOR_NOISE_TYPE", "white"))
-        selected_scale = float(getattr(ui_defaults, "DEFAULT_SENSOR_NOISE_SCALE", 0.0))
-        best_scale = -1.0
-        for key in ui_defaults.SENSOR_NOISE_COMPONENT_KEYS:
-            enabled = bool(getattr(self.state, f"sensor_noise_{key}_enabled", False))
-            try:
-                scale = float(getattr(self.state, f"sensor_noise_{key}_scale", 0.0))
-            except (TypeError, ValueError):
-                scale = 0.0
-            if enabled and scale >= best_scale:
-                best_scale = scale
-                selected_type = str(key)
-                selected_scale = float(scale)
-        if best_scale < 0.0:
-            selected_scale = 0.0
-        return selected_type, selected_scale
-
     def _set_all_sensor_noise_components_enabled(self, sender=None, app_data=None, user_data=None):
         enabled = bool(app_data)
         with self.state.lock:
             self.state.sensor_noise_master_enabled = bool(enabled)
-            noise_type, noise_scale = self._primary_sensor_noise_component()
+            noise_type, noise_scale = self.state._primary_sensor_noise_component()
             self.state.sensor_noise_type = str(noise_type)
             self.state.sensor_noise_scale = float(noise_scale)
         self._set_ui_value_if_exists("ui_noise_all_enabled", enabled)

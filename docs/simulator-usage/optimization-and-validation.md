@@ -69,8 +69,6 @@ python run/optimization/run_headless_optimization.py \
 
 Canonical entrypoint: `run/architecture/profile_unified.py --suite scaling`
 
-Compatibility wrapper (legacy CLI): `run/architecture/profile_runtime_pipeline.py`
-
 Purpose:
 
 - quantify where runtime time is spent per loop stage
@@ -87,7 +85,8 @@ python run/architecture/profile_unified.py \
   --fidelity-profile faithful \
   --scales 1,2,4,8,12,15 \
   --warmup 0.8 \
-  --duration 2.2
+  --duration 2.2 \
+  --poll-s 0.05
 ```
 
 Recommended for refactor comparisons:
@@ -95,11 +94,12 @@ Recommended for refactor comparisons:
 - pin `--controller` and `--controller-rate-hz` so pre/post runs stay apples-to-apples
 - keep the same XML and speed-scale list across artifacts
 
-Default output:
+Default output directory:
 
-- `data/plots/model_validation_reports/runtime_pipeline_profile_2026_04_03.json`
+- `data/plots/performance_profile/run_<timestamp>/`
 
-The JSON contains per-scale:
+The machine-readable payload is written to `unified_profile_results.json`.
+Within that payload, `speed_scaling[]` contains per-scale:
 
 - loop rate and loop latency
 - simulated-seconds per wall-second
@@ -111,6 +111,9 @@ The JSON contains per-scale:
 - estimated MuJoCo throughput (`mujoco_batches_per_wall_second_est`, `mujoco_substeps_per_wall_second_est`)
 - runtime bottleneck summary (`runtime_perf_top_stage`, `runtime_perf_top_stage_share_pct`)
 - queue/drop diagnostics for telemetry transport
+
+Related `cpu_diagnosis[]` rows capture CPU/wall/sim ratios for the same scale list,
+plus an extra `headless_no_render` measurement at `--cpu-headless-scale`.
 
 ### Runtime Metric Glossary
 
@@ -277,8 +280,6 @@ Observed for `MPC`, `N1`, `manual_hold`, speed-scale `x12`, population `8`, gene
 
 Canonical entrypoint: `run/architecture/profile_unified.py --suite ui`
 
-Compatibility wrapper (legacy CLI): `run/architecture/profile_runtime_ui_coupling.py`
-
 Purpose:
 
 - isolate render and UI dataflow impact on optimization throughput
@@ -292,9 +293,13 @@ python run/architecture/profile_unified.py \
   --controller MPC \
   --controller-rate-hz 50 \
   --fidelity-profile faithful \
+  --scale 15 \
   --duration 4 \
-  --warmup 1.2
+  --warmup 1.2 \
+  --poll-s 0.05
 ```
+
+Results are written to `unified_profile_results.json` under `ui_coupling[]`.
 
 Key outputs per variant:
 

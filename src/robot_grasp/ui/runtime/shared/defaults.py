@@ -112,13 +112,13 @@ OBJECT_MATERIAL_PRESET_PARAMS = {
 def canonical_object_material_preset(preset_name):
     """Execute canonical object material preset."""
     raw = str(preset_name or "").strip().lower()
-    if raw in {"", "default", "base", "balanced"}:
+    if raw in {"", "balanced"}:
         return DEFAULT_OBJECT_MATERIAL_PRESET
-    if raw in {"grippy", "soft_grippy", "grippy_soft"}:
+    if raw in {"grippy_soft"}:
         return OBJECT_MATERIAL_PRESET_GRIPPY_SOFT
-    if raw in {"slippery", "hard_slippery", "slippery_hard"}:
+    if raw in {"slippery_hard"}:
         return OBJECT_MATERIAL_PRESET_SLIPPERY_HARD
-    if raw in {"human", "human_touch", "skin_like"}:
+    if raw in {"human_touch"}:
         return OBJECT_MATERIAL_PRESET_HUMAN_TOUCH
     if raw in set(OBJECT_MATERIAL_PRESET_OPTIONS):
         return raw
@@ -909,11 +909,11 @@ def canonical_input_filter_method(method_name: str) -> str:
     """Return canonical controller input filter method token."""
 
     token = str(method_name or DEFAULT_CONTROLLER_INPUT_FILTER_METHOD).strip().lower()
-    if token in {"ema", "ewma", "lowpass", "lpf"}:
+    if token in {"ema", "lpf"}:
         return "lpf"
-    if token in {"ab", "abf", "abg", "alpha_beta", "alpha-beta", "alpha_beta_gamma", "alpha-beta-gamma"}:
+    if token in {"abg", "alpha_beta_gamma"}:
         return "abg"
-    if token in {"robust", "robust_lpf", "robust-lpf", "robust_ema", "robust-ema", "huber_ema", "huber-ema", "cma", "cmaes", "cma_safe", "cma-safe"}:
+    if token in {"robust_lpf"}:
         return "robust_lpf"
     if token in CONTROLLER_INPUT_FILTER_METHODS:
         return token
@@ -924,13 +924,13 @@ def canonical_optimization_fidelity_profile(profile_name: str) -> str:
     """Return canonical optimization runtime fidelity profile token."""
 
     token = str(profile_name or DEFAULT_OPTIMIZATION_FIDELITY_PROFILE).strip().lower()
-    if token in {"faithful", "realistic", "accuracy", "accurate", "best"}:
+    if token in {"faithful", "realistic"}:
         return "faithful"
-    if token in {"balanced", "balance", "default", "medium"}:
+    if token in {"balanced"}:
         return "balanced"
-    if token in {"throughput", "fast", "speed", "cheap", "performance"}:
+    if token in {"throughput", "fast"}:
         return "throughput"
-    if token in {"optimization", "headless", "batch", "batch_eval"}:
+    if token in {"optimization", "headless"}:
         return "optimization"
     if token in OPTIMIZATION_FIDELITY_PROFILES:
         return token

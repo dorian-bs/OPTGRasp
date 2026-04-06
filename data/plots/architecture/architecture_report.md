@@ -1,6 +1,6 @@
 # Codebase Interconnection Report
 
-Generated (UTC): 2026-04-04T15:45:52.567259+00:00
+Generated (UTC): 2026-04-06T23:39:39.489040+00:00
 
 ## Scope
 
@@ -9,29 +9,29 @@ Generated (UTC): 2026-04-04T15:45:52.567259+00:00
 
 ## Summary
 
-- Modules analyzed: **82**
-- Internal directed edges: **210**
+- Modules analyzed: **84**
+- Internal directed edges: **226**
 - Cyclic components (size > 1): **1**
 - Modules in cycles: **6**
-- Inter-community edges: **90**
-- Community modularity: **0.488**
+- Inter-community edges: **97**
+- Community modularity: **0.473**
 
 ## Hotspot Modules (Highest Change-Amplification Risk)
 
 | Rank | Module | In | Out | Betweenness | Instability | In Cycle | Hotspot Score |
 |---:|---|---:|---:|---:|---:|---:|---:|
-| 1 | robot_grasp.ui.runtime.physics.thread | 1 | 10 | 0.0314 | 0.909 | 0 | 0.7583 |
-| 2 | robot_grasp.ui.dashboard.interaction.controls | 3 | 12 | 0.0145 | 0.800 | 0 | 0.5654 |
-| 3 | robot_grasp.ui.dashboard.manager | 1 | 9 | 0.0162 | 0.900 | 0 | 0.5190 |
-| 4 | robot_grasp.ui.runtime.physics.mixins.env | 2 | 9 | 0.0159 | 0.818 | 0 | 0.5163 |
-| 5 | robot_grasp.optimization.headless_runner | 2 | 9 | 0.0138 | 0.818 | 0 | 0.4856 |
-| 6 | robot_grasp.ui.runtime.physics | 5 | 1 | 0.0270 | 0.167 | 0 | 0.4710 |
-| 7 | robot_grasp.robotics.control | 4 | 4 | 0.0156 | 0.500 | 1 | 0.4433 |
-| 8 | robot_grasp.robotics.control.inference.actuator_limits | 7 | 2 | 0.0146 | 0.222 | 1 | 0.3864 |
-| 9 | robot_grasp.ui.runtime.shared.defaults | 22 | 2 | 0.0090 | 0.083 | 0 | 0.3787 |
-| 10 | robot_grasp.ui.dashboard.analysis.optimization | 3 | 8 | 0.0045 | 0.727 | 0 | 0.3309 |
-| 11 | robot_grasp.config.scenarios | 7 | 3 | 0.0108 | 0.300 | 0 | 0.3111 |
-| 12 | robot_grasp.ui.runtime.app | 1 | 4 | 0.0085 | 0.800 | 0 | 0.2942 |
+| 1 | robot_grasp.ui.dashboard.analysis.optimization | 3 | 16 | 0.0270 | 0.842 | 0 | 0.7260 |
+| 2 | robot_grasp.ui.runtime.physics.thread | 1 | 10 | 0.0331 | 0.909 | 0 | 0.7055 |
+| 3 | robot_grasp.ui.dashboard.manager | 1 | 9 | 0.0260 | 0.900 | 0 | 0.5926 |
+| 4 | robot_grasp.optimization.headless_runner | 4 | 9 | 0.0222 | 0.692 | 0 | 0.5449 |
+| 5 | robot_grasp.ui.dashboard.interaction.controls | 4 | 12 | 0.0168 | 0.750 | 0 | 0.5241 |
+| 6 | robot_grasp.ui.runtime.physics | 6 | 1 | 0.0299 | 0.143 | 0 | 0.4860 |
+| 7 | robot_grasp.ui.runtime.physics.mixins.env | 2 | 10 | 0.0139 | 0.833 | 0 | 0.4457 |
+| 8 | robot_grasp.robotics.control | 4 | 4 | 0.0172 | 0.500 | 1 | 0.4296 |
+| 9 | robot_grasp.robotics.control.inference.actuator_limits | 8 | 2 | 0.0164 | 0.200 | 1 | 0.3903 |
+| 10 | robot_grasp.ui.runtime.shared.defaults | 24 | 2 | 0.0091 | 0.077 | 0 | 0.3631 |
+| 11 | robot_grasp.ui.dashboard | 3 | 1 | 0.0184 | 0.250 | 0 | 0.3153 |
+| 12 | robot_grasp.ui.runtime.app | 1 | 5 | 0.0082 | 0.833 | 0 | 0.2817 |
 
 ## Strongly Connected Components (Cycles)
 

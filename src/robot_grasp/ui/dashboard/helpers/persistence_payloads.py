@@ -128,10 +128,7 @@ def build_full_setup_recipe_payload(
 
 
 def parse_setup_recipe_pieces(recipe: Any) -> SetupRecipePieces:
-    """Extract recipe pieces from strict schema payloads.
-
-    Legacy top-level payloads without `pieces` are not supported.
-    """
+    """Extract recipe pieces from strict schema payloads."""
     recipe_map = dict(recipe or {}) if isinstance(recipe, Mapping) else {}
     pieces = recipe_map.get("pieces", {})
     if not isinstance(pieces, Mapping):

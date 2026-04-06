@@ -2,9 +2,9 @@
 type: code-map-module
 module: robot_grasp.ui.dashboard.analysis.optimization
 source_path: src/robot_grasp/ui/dashboard/analysis/optimization.py
-generated_at: 2026-04-05T09:43:49.043823+00:00
-hotspot_score: 0.570250
-instability: 0.800000
+generated_at: 2026-04-06T23:39:31.881204+00:00
+hotspot_score: 0.725970
+instability: 0.842105
 in_cycle: 0
 intent_source: namespace
 sim_to_real_impact: supporting
@@ -15,9 +15,9 @@ change_risk: medium
 
 - Source file: `src/robot_grasp/ui/dashboard/analysis/optimization.py`
 - In degree: 3
-- Out degree: 12
-- Hotspot score: 0.570250
-- Instability: 0.800000
+- Out degree: 16
+- Hotspot score: 0.725970
+- Instability: 0.842105
 
 ## Module Intent
 
@@ -44,7 +44,11 @@ change_risk: medium
 - [robot_grasp.ui.dashboard.helpers.normalization](robot_grasp__ui__dashboard__helpers__normalization.md) (weight 13; imports 3; calls 10; symbols: clamp_int;normalize_range_pair;clamp_float)
 - [robot_grasp.optimization.variables.registry](robot_grasp__optimization__variables__registry.md) (weight 12; imports 7; calls 5; symbols: controller_default_fixed_values;controller_gene_items;normalize_controller_fixed_defaults)
 - [robot_grasp.robotics.sensing.defaults](robot_grasp__robotics__sensing__defaults.md) (weight 10; imports 0; calls 10; symbols: canonical_tip_material_profile;canonical_tip_body_type)
+- [robot_grasp.config.xml.builder](robot_grasp__config__xml__builder.md) (weight 4; imports 2; calls 2; symbols: clear_xml_cache)
+- [robot_grasp.simulator.pinch_task](robot_grasp__simulator__pinch_task.md) (weight 4; imports 2; calls 2; symbols: clear_model_cache)
+- [robot_grasp.config.runtime_logging](robot_grasp__config__runtime_logging.md) (weight 3; imports 1; calls 2; symbols: log_event)
 - [robot_grasp.robotics.control.inference.actuator_limits](robot_grasp__robotics__control__inference__actuator_limits.md) (weight 2; imports 1; calls 1; symbols: infer_lift_target_bounds)
+- [robot_grasp.optimization.fitness_accumulator](robot_grasp__optimization__fitness_accumulator.md) (weight 2; imports 1; calls 1; symbols: FitnessAccumulator)
 - [robot_grasp.config.paths](robot_grasp__config__paths.md) (weight 1; imports 1; calls 0)
 - [robot_grasp.ui.dashboard.interaction.controls](robot_grasp__ui__dashboard__interaction__controls.md) (weight 1; imports 1; calls 0)
 

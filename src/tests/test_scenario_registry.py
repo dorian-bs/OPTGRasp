@@ -63,17 +63,12 @@ class TestScenarioRegistryLookup(unittest.TestCase):
 
 
 class TestScenarioIdResolution(unittest.TestCase):
-    """Alias resolution and fallback behavior."""
+    """Id resolution and fallback behavior."""
 
     def test_direct_id(self):
         """Validate direct id."""
         self.assertEqual(resolve_scenario_id("lift_cycle"), "lift_cycle")
         self.assertEqual(resolve_scenario_id("squeeze_hold"), "squeeze_hold")
-
-    def test_legacy_alias(self):
-        """Validate legacy alias."""
-        self.assertEqual(resolve_scenario_id("bench_lift"), "lift_cycle")
-        self.assertEqual(resolve_scenario_id("squeezing"), "squeeze_hold")
 
     def test_unknown_id_falls_back_to_manual_hold(self):
         """Validate unknown id falls back to manual hold."""

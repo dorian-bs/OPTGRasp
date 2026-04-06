@@ -2,8 +2,8 @@
 type: code-map-module
 module: robot_grasp.ui.dashboard.interaction.controls
 source_path: src/robot_grasp/ui/dashboard/interaction/controls.py
-generated_at: 2026-04-05T09:43:49.043823+00:00
-hotspot_score: 0.500083
+generated_at: 2026-04-06T23:39:31.881204+00:00
+hotspot_score: 0.524080
 instability: 0.750000
 in_cycle: 0
 intent_source: namespace
@@ -16,7 +16,7 @@ change_risk: medium
 - Source file: `src/robot_grasp/ui/dashboard/interaction/controls.py`
 - In degree: 4
 - Out degree: 12
-- Hotspot score: 0.500083
+- Hotspot score: 0.524080
 - Instability: 0.750000
 
 ## Module Intent

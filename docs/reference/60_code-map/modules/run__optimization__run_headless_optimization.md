@@ -2,8 +2,8 @@
 type: code-map-module
 module: run.optimization.run_headless_optimization
 source_path: run/optimization/run_headless_optimization.py
-generated_at: 2026-04-05T09:43:49.043823+00:00
-hotspot_score: 0.141667
+generated_at: 2026-04-06T23:39:31.881204+00:00
+hotspot_score: 0.131250
 instability: 1.000000
 in_cycle: 0
 intent_source: namespace
@@ -16,7 +16,7 @@ change_risk: medium
 - Source file: `run/optimization/run_headless_optimization.py`
 - In degree: 0
 - Out degree: 2
-- Hotspot score: 0.141667
+- Hotspot score: 0.131250
 - Instability: 1.000000
 
 ## Module Intent

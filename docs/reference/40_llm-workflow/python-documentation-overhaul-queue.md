@@ -48,9 +48,7 @@ Progress: 121/121 non-archived Python files updated to the canonical convention.
 10. [6-scripts-and-entrypoints] data/zarchival/experiments/visualize.py
 11. [6-scripts-and-entrypoints] data/zarchival/src/sensor_data_extract.py
 12. [6-scripts-and-entrypoints] run/architecture/analyze_codebase_graph.py
-13. [6-scripts-and-entrypoints] run/architecture/diagnose_timescale_cpu.py
 14. [6-scripts-and-entrypoints] run/architecture/export_obsidian_module_map.py
-15. [6-scripts-and-entrypoints] run/architecture/generate_flamegraph_report.py
 16. [6-scripts-and-entrypoints] run/architecture/profile_unified.py
 17. [1-config-and-constants] src/robot_grasp/__init__.py
 18. [1-config-and-constants] src/robot_grasp/config/paths.py
@@ -132,8 +130,6 @@ Progress: 121/121 non-archived Python files updated to the canonical convention.
 94. [7-tests] src/tests/test_runtime_sample_queue.py
 95. [7-tests] src/tests/test_ui_previous_run_time_alignment.py
 96. [6-scripts-and-entrypoints] run/architecture/profile_mpc_rate_horizon_speed.py
-97. [6-scripts-and-entrypoints] run/architecture/profile_runtime_pipeline.py
-98. [6-scripts-and-entrypoints] run/architecture/profile_runtime_ui_coupling.py
 99. [6-scripts-and-entrypoints] run/optimization/run_headless_optimization.py
 100. [6-scripts-and-entrypoints] run/testing_ui/run_ui.py
 101. [4-optimization-pipeline] src/robot_grasp/optimization/__init__.py

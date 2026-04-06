@@ -131,42 +131,26 @@ TIP_MATERIAL_PROFILE_BY_FAMILY = {
 }
 
 _TIP_MATERIAL_PROFILE_ALIASES = {
-    TIP_MATERIAL_PROFILE_BALANCED: {"default", "benchmark", "balanced", "ideal"},
+    TIP_MATERIAL_PROFILE_BALANCED: {"balanced", "ideal"},
     TIP_MATERIAL_PROFILE_PASSIVE_STRUCTURAL: {
-        "passive",
         "passive_structural",
-        "passive-structural",
         "p1",
     },
     TIP_MATERIAL_PROFILE_FORCE_TRACKING: {
-        "force",
         "force_tracking",
-        "force-tracking",
-        "precision",
-        "rigid",
         "n1",
     },
     TIP_MATERIAL_PROFILE_SOFT_BIOMIMETIC: {
-        "soft",
         "soft_biomimetic",
-        "soft-biomimetic",
-        "compliant",
-        "gel",
         "a2",
     },
-    TIP_MATERIAL_PROFILE_HUMAN_TOUCH: {"human", "human_touch", "human-touch", "interactive"},
+    TIP_MATERIAL_PROFILE_HUMAN_TOUCH: {"human_touch"},
 }
 
 _TIP_BODY_ALIASES = {
-    TIP_BODY_TYPE_FLEXCOMP: {"flex", "flexcomp", "flex_comp", "deformable", "true_soft"},
+    TIP_BODY_TYPE_FLEXCOMP: {"flexcomp"},
     TIP_BODY_TYPE_BASIC_SOFT: {
-        "basic",
         "basic_soft",
-        "basic-soft",
-        "soft_basic",
-        "primitive",
-        "geom",
-        "geoms",
     },
 }
 

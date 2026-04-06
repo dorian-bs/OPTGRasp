@@ -140,11 +140,11 @@ class TestDashboardMixinCharacterization(unittest.TestCase):
 
         self.assertEqual(str(method), "abg")
 
-    def test_controls_normalize_callback_value_canonicalizes_robust_filter_alias(self):
-        """Validate controls normalize callback value canonicalizes robust filter alias."""
+    def test_controls_normalize_callback_value_canonicalizes_robust_filter(self):
+        """Validate controls normalize callback value canonicalizes robust filter."""
         ui = _DummyControls()
 
-        method = ui._normalize_callback_value("controller_input_filter_method", "cma_safe")
+        method = ui._normalize_callback_value("controller_input_filter_method", "robust_lpf")
 
         self.assertEqual(str(method), "robust_lpf")
 

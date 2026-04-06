@@ -141,22 +141,6 @@ class UIManager(
                 continue
             setattr(self, field_name, _cast_like(default_value, opt_prefs[field_name]))
 
-        # Backward-compatibility migration: older saved optimization preferences
-        # may omit newer controller filter genes, which prevents their evolution
-        # traces from being recorded and shown in the evolution graph.
-        selected_genes = set(self._selected_gene_set(getattr(self, "optimization_controller_genes_text", "")))
-        if selected_genes:
-            for gene in (
-                "pre_contact_velocity_scale",
-                "controller_input_filter_method",
-                "controller_input_filter_beta",
-                "controller_input_filter_gamma",
-            ):
-                selected_genes.add(gene)
-            self.optimization_controller_genes_text = ",".join(
-                [gene for gene in self._CONTROLLER_GENE_ORDER if gene in selected_genes]
-            )
-
         with self.state.lock:
             self._startup_controller_profile = str(getattr(self.state, "active_profile", ui_defaults.DEFAULT_CONTROLLER_CONFIG_FILENAME) or ui_defaults.DEFAULT_CONTROLLER_CONFIG_FILENAME)
             startup_controller_type = str(getattr(self.state, "controller_type", ui_defaults.DEFAULT_CONTROLLER_TYPE) or ui_defaults.DEFAULT_CONTROLLER_TYPE)

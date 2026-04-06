@@ -76,9 +76,12 @@ Run the pipeline profiler at multiple speed scales:
 ```bash
 # Before baseline (should already exist from pre-overhaul measurement)
 # After all optimizations:
-python run/architecture/profile_runtime_pipeline.py \
-  --controller-type MPC --scales 1,4,8,15,30 \
-  --warmup-wall-s 0.8 --sample-wall-s 3.0
+python run/architecture/profile_unified.py \
+  --suite scaling \
+  --controller MPC \
+  --scales 1,4,8,15,30 \
+  --warmup 0.8 \
+  --duration 3.0
 ```
 
 Collect and compare:

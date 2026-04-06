@@ -2,7 +2,7 @@
 type: code-map-module
 module: robot_grasp.ui.dashboard.helpers.bounds
 source_path: src/robot_grasp/ui/dashboard/helpers/bounds.py
-generated_at: 2026-04-05T09:43:49.043823+00:00
+generated_at: 2026-04-06T23:39:31.881204+00:00
 hotspot_score: 0.016667
 instability: 0.000000
 in_cycle: 0

@@ -87,6 +87,6 @@ it must:
 
 Each prompt includes inline `pytest` commands. Prompt 7 runs:
 1. Full test suite regression check.
-2. Re-profile with `generate_flamegraph_report.py` to measure improvement.
+2. Re-profile with `profile_unified.py --suite headless` to measure improvement.
 3. Comparison table of before/after hotspot timings.
 4. Fitness ranking equivalence check (if optimization-mode changes).

@@ -2,8 +2,8 @@
 type: code-map-module
 module: robot_grasp.ui.runtime.physics.mixins.control_lifecycle
 source_path: src/robot_grasp/ui/runtime/physics/mixins/control_lifecycle.py
-generated_at: 2026-04-05T09:43:49.043823+00:00
-hotspot_score: 0.166167
+generated_at: 2026-04-06T23:39:31.881204+00:00
+hotspot_score: 0.162498
 instability: 0.600000
 in_cycle: 0
 intent_source: namespace
@@ -16,7 +16,7 @@ change_risk: high
 - Source file: `src/robot_grasp/ui/runtime/physics/mixins/control_lifecycle.py`
 - In degree: 2
 - Out degree: 3
-- Hotspot score: 0.166167
+- Hotspot score: 0.162498
 - Instability: 0.600000
 
 ## Module Intent

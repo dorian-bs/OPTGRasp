@@ -2,8 +2,8 @@
 type: code-map-module
 module: robot_grasp.ui.runtime.shared.defaults
 source_path: src/robot_grasp/ui/runtime/shared/defaults.py
-generated_at: 2026-04-05T09:43:49.043823+00:00
-hotspot_score: 0.338859
+generated_at: 2026-04-06T23:39:31.881204+00:00
+hotspot_score: 0.363138
 instability: 0.076923
 in_cycle: 0
 intent_source: namespace
@@ -16,7 +16,7 @@ change_risk: high
 - Source file: `src/robot_grasp/ui/runtime/shared/defaults.py`
 - In degree: 24
 - Out degree: 2
-- Hotspot score: 0.338859
+- Hotspot score: 0.363138
 - Instability: 0.076923
 
 ## Module Intent
@@ -45,18 +45,18 @@ change_risk: high
 ## Imported By
 
 - [robot_grasp.ui.dashboard.analysis.optimization](robot_grasp__ui__dashboard__analysis__optimization.md) (weight 38; imports 1; calls 37; symbols: canonical_input_filter_method;canonical_object_material_preset;canonical_optimization_fidelity_profile;object_material_continuous_from_preset;optimization_preferences_defaults;object_material_params_from_continuous)
-- [robot_grasp.ui.runtime.shared.state](robot_grasp__ui__runtime__shared__state.md) (weight 33; imports 1; calls 32; symbols: get;canonical_input_filter_method;canonical_object_material_preset;optimization_preferences_defaults;canonical_optimization_fidelity_profile;canonical_force_command_mode)
+- [robot_grasp.ui.runtime.shared.state](robot_grasp__ui__runtime__shared__state.md) (weight 32; imports 1; calls 31; symbols: get;canonical_input_filter_method;canonical_object_material_preset;optimization_preferences_defaults;canonical_optimization_fidelity_profile;canonical_force_command_mode)
 - [robot_grasp.ui.dashboard.interaction.controls](robot_grasp__ui__dashboard__interaction__controls.md) (weight 23; imports 1; calls 22; symbols: canonical_input_filter_method;canonical_force_command_mode;mpc_q_to_log10;mpc_r_to_log10;mpc_q_from_log10;mpc_r_from_log10;canonical_object_material_preset;canonical_optimization_fidelity_profile)
 - [robot_grasp.ui.dashboard.interaction.layout](robot_grasp__ui__dashboard__interaction__layout.md) (weight 9; imports 1; calls 8; symbols: get;mpc_q_to_log10;mpc_r_to_log10;canonical_optimization_fidelity_profile)
-- [robot_grasp.ui.runtime.physics.thread](robot_grasp__ui__runtime__physics__thread.md) (weight 6; imports 1; calls 5; symbols: canonical_optimization_fidelity_profile;canonical_input_filter_method)
+- [run.architecture.profile_max_timescale](run__architecture__profile_max_timescale.md) (weight 5; imports 1; calls 4; symbols: canonical_optimization_fidelity_profile;optimization_preferences_defaults)
 - [run.architecture.profile_mpc_rate_horizon_speed](run__architecture__profile_mpc_rate_horizon_speed.md) (weight 5; imports 1; calls 4; symbols: canonical_optimization_fidelity_profile)
+- [robot_grasp.ui.runtime.physics.thread](robot_grasp__ui__runtime__physics__thread.md) (weight 5; imports 1; calls 4; symbols: canonical_optimization_fidelity_profile;canonical_input_filter_method)
+- [run.architecture.profile_unified](run__architecture__profile_unified.md) (weight 4; imports 1; calls 3; symbols: canonical_optimization_fidelity_profile)
 - [robot_grasp.optimization.core.evolution](robot_grasp__optimization__core__evolution.md) (weight 4; imports 1; calls 3; symbols: canonical_input_filter_method;optimization_preferences_defaults)
 - [robot_grasp.ui.dashboard.analysis.persistence](robot_grasp__ui__dashboard__analysis__persistence.md) (weight 4; imports 1; calls 3; symbols: canonical_input_filter_method;get)
 - [robot_grasp.ui.dashboard.analysis.plotting](robot_grasp__ui__dashboard__analysis__plotting.md) (weight 4; imports 1; calls 3; symbols: canonical_input_filter_method;get)
 - [robot_grasp.ui.runtime.physics.mixins.control_lifecycle](robot_grasp__ui__runtime__physics__mixins__control_lifecycle.md) (weight 4; imports 1; calls 3; symbols: canonical_input_filter_method;canonical_force_command_mode)
 - [run.architecture.profile_parallel_optimization](run__architecture__profile_parallel_optimization.md) (weight 3; imports 1; calls 2; symbols: optimization_preferences_defaults;canonical_optimization_fidelity_profile)
-- [run.architecture.profile_runtime_pipeline](run__architecture__profile_runtime_pipeline.md) (weight 3; imports 1; calls 2; symbols: canonical_optimization_fidelity_profile)
-- [run.architecture.profile_runtime_ui_coupling](run__architecture__profile_runtime_ui_coupling.md) (weight 3; imports 1; calls 2; symbols: canonical_optimization_fidelity_profile)
 - [robot_grasp.optimization.variables.registry](robot_grasp__optimization__variables__registry.md) (weight 3; imports 1; calls 2; symbols: canonical_input_filter_method)
 - [robot_grasp.ui.runtime.physics.mixins.env](robot_grasp__ui__runtime__physics__mixins__env.md) (weight 3; imports 1; calls 2; symbols: canonical_object_material_preset;object_material_preset_params)
 - [robot_grasp.ui.runtime.physics.mixins.loop](robot_grasp__ui__runtime__physics__mixins__loop.md) (weight 3; imports 1; calls 2; symbols: clamp_scenario_target_force;canonical_force_command_mode)

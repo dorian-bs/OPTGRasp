@@ -4058,19 +4058,6 @@ class UIOptimizationMixin:
                     "batch_index": int(row.get("batch_index", 0) or 0),
                 }
             )
-        if not normalized_batch_best and normalized:
-            # Backward compatibility for old result payloads without per-batch history.
-            normalized_batch_best = [
-                {
-                    "candidate": dict(row.get("candidate", {}) or {}),
-                    "fitness": float(row.get("fitness", float("-inf"))),
-                    "metrics": dict(row.get("metrics", {}) or {}),
-                    "generation": int(row.get("generation", 0) or 0),
-                    "batch_index": int(idx + 1),
-                }
-                for idx, row in enumerate(normalized)
-            ]
-
         with self.state.lock:
             self.state.optimization_best_candidates = normalized[: int(ui_defaults.OPTIMIZATION_RESULT_TOP_K)]
             self.state.optimization_batch_best_history.clear()

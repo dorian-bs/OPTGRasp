@@ -2,8 +2,8 @@
 type: code-map-module
 module: robot_grasp.robotics.sensing.tip_xml_library
 source_path: src/robot_grasp/robotics/sensing/tip_xml_library.py
-generated_at: 2026-04-05T09:43:49.043823+00:00
-hotspot_score: 0.148833
+generated_at: 2026-04-06T23:39:31.881204+00:00
+hotspot_score: 0.134204
 instability: 0.750000
 in_cycle: 0
 intent_source: namespace
@@ -16,7 +16,7 @@ change_risk: high
 - Source file: `src/robot_grasp/robotics/sensing/tip_xml_library.py`
 - In degree: 1
 - Out degree: 3
-- Hotspot score: 0.148833
+- Hotspot score: 0.134204
 - Instability: 0.750000
 
 ## Module Intent

@@ -51,12 +51,15 @@ Key limiters now:
 Command pattern used (reproducible):
 
 ```bash
-python run/architecture/profile_runtime_pipeline.py \
-  --controller-type MPC \
+python run/architecture/profile_unified.py \
+  --suite scaling \
+  --controller MPC \
   --controller-rate-hz 50 \
   --fidelity-profile faithful \
   --scales 1,2,4,8,12,15,20,30 \
-  --output data/plots/model_validation_reports/runtime_pipeline_profile_2026_04_03_faithful_post_refactor_mpc50.json
+  --warmup 0.8 \
+  --duration 2.2 \
+  --poll-s 0.05
 ```
 
 Equivalent runs were executed for `balanced` and `throughput`.
@@ -66,12 +69,15 @@ Equivalent runs were executed for `balanced` and `throughput`.
 Command pattern used:
 
 ```bash
-python run/architecture/profile_runtime_ui_coupling.py \
-  --controller-type MPC \
+python run/architecture/profile_unified.py \
+  --suite ui \
+  --controller MPC \
   --controller-rate-hz 50 \
   --fidelity-profile faithful \
   --scale 15 \
-  --output data/plots/model_validation_reports/runtime_ui_coupling_profile_2026_04_03_scale15_mpc50_faithful.json
+  --warmup 1.2 \
+  --duration 4 \
+  --poll-s 0.05
 ```
 
 This profiler compares:
@@ -240,13 +246,12 @@ Impact:
 
 Files:
 
-- run/architecture/profile_runtime_pipeline.py
-- run/architecture/profile_runtime_ui_coupling.py
+- run/architecture/profile_unified.py
 
 Changes:
 
-- added explicit `--controller-type` and `--controller-rate-hz` overrides for reproducible comparisons
-- added dedicated UI-coupling profiler to isolate render vs queue/materialization effects
+- added explicit controller, timing, and polling overrides for reproducible comparisons
+- folded runtime scaling and UI-coupling profiling into dedicated unified-profiler suites
 
 ## Validation
 

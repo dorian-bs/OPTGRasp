@@ -27,7 +27,7 @@ This note covers the orchestration layer, not the mathematical details of every 
 - `robot_grasp.optimization.core.evolution`
 - `robot_grasp.optimization.variables.registry`
 - `run/optimization/run_headless_optimization.py`
-- `run/architecture/profile_runtime_pipeline.py`
+- `run/architecture/profile_unified.py`
 - `run/architecture/profile_parallel_optimization.py`
 
 ## Core Flow

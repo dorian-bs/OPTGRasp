@@ -251,21 +251,12 @@ SCENARIO_LABEL_TO_ID: Dict[str, str] = {
     SCENARIO_REGISTRY[s_id].label: s_id for s_id in SCENARIO_IDS
 }
 
-LEGACY_SCENARIO_ALIASES: Dict[str, str] = {
-    "bench_lift": "lift_cycle",
-    "bench_lift_pos": "lift_cycle",
-    "bench_squeeze_hold": "squeeze_hold",
-    "squeezing": "squeeze_hold",
-}
-
-
 def resolve_scenario_id(scenario_id: str) -> str:
-    """Resolve scenario id with legacy alias support and safe fallback."""
+    """Resolve scenario id with safe fallback to manual_hold."""
 
     raw_id = str(scenario_id or "").strip()
-    normalized = LEGACY_SCENARIO_ALIASES.get(raw_id, raw_id)
-    if normalized in SCENARIO_REGISTRY:
-        return normalized
+    if raw_id in SCENARIO_REGISTRY:
+        return raw_id
     return "manual_hold"
 
 

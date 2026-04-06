@@ -2,8 +2,8 @@
 type: code-map-module
 module: robot_grasp.robotics.control.force_intent
 source_path: src/robot_grasp/robotics/control/force_intent.py
-generated_at: 2026-04-05T09:43:49.043823+00:00
-hotspot_score: 0.120833
+generated_at: 2026-04-06T23:39:31.881204+00:00
+hotspot_score: 0.115625
 instability: 0.250000
 in_cycle: 1
 intent_source: namespace
@@ -16,7 +16,7 @@ change_risk: high
 - Source file: `src/robot_grasp/robotics/control/force_intent.py`
 - In degree: 3
 - Out degree: 1
-- Hotspot score: 0.120833
+- Hotspot score: 0.115625
 - Instability: 0.250000
 
 ## Module Intent

@@ -23,14 +23,11 @@ Use this first for runtime performance audits. It covers:
 - `profile_mpc_rate_horizon_speed.py`
   - MPC rate/horizon/speed interaction sweep
 
-## Compatibility Wrappers
+## Canonical Suites
 
-These scripts are retained for historical command compatibility and now delegate
-to shared unified helpers:
-
-- `profile_runtime_pipeline.py`
-- `profile_runtime_ui_coupling.py`
-- `diagnose_timescale_cpu.py`
-- `generate_flamegraph_report.py`
-
-For new work, prefer invoking `profile_unified.py` directly.
+- `profile_unified.py --suite headless`
+  - stage timing, cProfile, flamegraph artifacts, and pyinstrument call tree
+- `profile_unified.py --suite scaling`
+  - speed-scale sweep plus CPU diagnosis
+- `profile_unified.py --suite ui`
+  - UI coupling variants plus optional DearPyGUI live comparison

@@ -2,8 +2,8 @@
 type: code-map-module
 module: robot_grasp.robotics.control.pid
 source_path: src/robot_grasp/robotics/control/pid.py
-generated_at: 2026-04-05T09:43:49.043823+00:00
-hotspot_score: 0.172583
+generated_at: 2026-04-06T23:39:31.881204+00:00
+hotspot_score: 0.165897
 instability: 0.500000
 in_cycle: 1
 intent_source: module
@@ -16,7 +16,7 @@ change_risk: medium
 - Source file: `src/robot_grasp/robotics/control/pid.py`
 - In degree: 2
 - Out degree: 2
-- Hotspot score: 0.172583
+- Hotspot score: 0.165897
 - Instability: 0.500000
 
 ## Module Intent

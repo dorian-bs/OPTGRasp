@@ -2,8 +2,8 @@
 type: code-map-module
 module: robot_grasp.ui.runtime.physics.mixins.sensor
 source_path: src/robot_grasp/ui/runtime/physics/mixins/sensor.py
-generated_at: 2026-04-05T09:43:49.043823+00:00
-hotspot_score: 0.186167
+generated_at: 2026-04-06T23:39:31.881204+00:00
+hotspot_score: 0.169307
 instability: 0.666667
 in_cycle: 0
 intent_source: namespace
@@ -16,7 +16,7 @@ change_risk: high
 - Source file: `src/robot_grasp/ui/runtime/physics/mixins/sensor.py`
 - In degree: 2
 - Out degree: 4
-- Hotspot score: 0.186167
+- Hotspot score: 0.169307
 - Instability: 0.666667
 
 ## Module Intent
@@ -40,9 +40,9 @@ change_risk: high
 
 ## Imports
 
+- [robot_grasp.robotics.sensing.defaults](robot_grasp__robotics__sensing__defaults.md) (weight 3; imports 0; calls 3; symbols: infer_sensor_family)
 - [robot_grasp.robotics.sensing.utils](robot_grasp__robotics__sensing__utils.md) (weight 2; imports 1; calls 1; symbols: obs_scalar)
 - [robot_grasp.ui.runtime.shared.defaults](robot_grasp__ui__runtime__shared__defaults.md) (weight 2; imports 1; calls 1; symbols: canonical_input_filter_method)
-- [robot_grasp.robotics.sensing.defaults](robot_grasp__robotics__sensing__defaults.md) (weight 2; imports 0; calls 2; symbols: infer_sensor_family)
 
 ## Imported By
 

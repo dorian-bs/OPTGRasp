@@ -2,8 +2,8 @@
 type: code-map-module
 module: robot_grasp.ui.dashboard.analysis.plotting
 source_path: src/robot_grasp/ui/dashboard/analysis/plotting.py
-generated_at: 2026-04-05T09:43:49.043823+00:00
-hotspot_score: 0.154917
+generated_at: 2026-04-06T23:39:31.881204+00:00
+hotspot_score: 0.148181
 instability: 0.600000
 in_cycle: 0
 intent_source: namespace
@@ -16,7 +16,7 @@ change_risk: medium
 - Source file: `src/robot_grasp/ui/dashboard/analysis/plotting.py`
 - In degree: 2
 - Out degree: 3
-- Hotspot score: 0.154917
+- Hotspot score: 0.148181
 - Instability: 0.600000
 
 ## Module Intent

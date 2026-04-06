@@ -167,13 +167,14 @@ python -m pytest \
 
 Runtime profiling:
 ```bash
-python run/architecture/profile_runtime_pipeline.py \
-  --controller-type MPC \
+python run/architecture/profile_unified.py \
+  --suite scaling \
+  --controller MPC \
   --controller-rate-hz 50 \
   --fidelity-profile faithful \
   --scales 1,2,4,8,12,15 \
-  --warmup-wall-s 0.8 \
-  --sample-wall-s 2.2 \
+  --warmup 0.8 \
+  --duration 2.2 \
   --poll-s 0.05
 ```
 

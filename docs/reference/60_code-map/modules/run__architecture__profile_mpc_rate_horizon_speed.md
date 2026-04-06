@@ -2,8 +2,8 @@
 type: code-map-module
 module: run.architecture.profile_mpc_rate_horizon_speed
 source_path: run/architecture/profile_mpc_rate_horizon_speed.py
-generated_at: 2026-04-05T09:43:49.043823+00:00
-hotspot_score: 0.204167
+generated_at: 2026-04-06T23:39:31.881204+00:00
+hotspot_score: 0.178125
 instability: 1.000000
 in_cycle: 0
 intent_source: namespace
@@ -16,7 +16,7 @@ change_risk: low
 - Source file: `run/architecture/profile_mpc_rate_horizon_speed.py`
 - In degree: 0
 - Out degree: 5
-- Hotspot score: 0.204167
+- Hotspot score: 0.178125
 - Instability: 1.000000
 
 ## Module Intent
