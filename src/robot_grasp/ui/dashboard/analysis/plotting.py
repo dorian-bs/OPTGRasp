@@ -839,9 +839,6 @@ class UIPlottingMixin:
             else:
                 categorical_hist["controller_input_filter_method"] = filtered
 
-        # Keep scenario evolution out of this plot to reduce categorical clutter.
-        categorical_hist.pop("scenario_id", None)
-
         numeric_order = [
             "young",
             "damping",
@@ -866,7 +863,6 @@ class UIPlottingMixin:
 
         categorical_param_order = [
             "family",
-            "scenario_id",
             "sensor_group",
             "controller_type",
             "controller_input_filter_method",
@@ -1585,8 +1581,6 @@ class UIPlottingMixin:
             "s_prev_d",
             "s_prev_adc_mean",
             "s_prev_torque_mean",
-            "s_opt_best",
-            "s_opt_avg",
         ):
             if dpg.does_item_exist(tag):
                 dpg.set_value(tag, empty_xy)
@@ -1607,33 +1601,7 @@ class UIPlottingMixin:
             if dpg.does_item_exist(tag):
                 dpg.set_value(tag, empty_xy)
 
-        for tag in dict(getattr(self, "dynamic_opt_numeric_tags", {}) or {}).values():
-            if dpg.does_item_exist(tag):
-                dpg.delete_item(tag)
-        self.dynamic_opt_numeric_tags = {}
-
-        for tag in dict(getattr(self, "dynamic_opt_categorical_tags", {}) or {}).values():
-            if dpg.does_item_exist(tag):
-                dpg.delete_item(tag)
-        self.dynamic_opt_categorical_tags = {}
-
-        for chk_tag in dict(getattr(self, "dynamic_opt_evolution_curve_checks", {}) or {}).values():
-            if dpg.does_item_exist(chk_tag):
-                dpg.delete_item(chk_tag)
-        self.dynamic_opt_evolution_curve_checks = {}
-
-        for tag in dict(getattr(self, "dynamic_opt_star_tags", {}) or {}).values():
-            if dpg.does_item_exist(tag):
-                dpg.delete_item(tag)
-        self.dynamic_opt_star_tags = {}
-
-        for chk_tag in dict(getattr(self, "dynamic_opt_star_curve_checks", {}) or {}).values():
-            if dpg.does_item_exist(chk_tag):
-                dpg.delete_item(chk_tag)
-        self.dynamic_opt_star_curve_checks = {}
-
         self._last_plotted_t = None
-        self._optimization_star_signature = None
 
     @staticmethod
     def _mean_series_by_time(channel_data):

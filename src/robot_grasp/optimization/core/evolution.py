@@ -88,9 +88,6 @@ def build_optimization_evolution_spec(
     if bool(material_cfg.get("enabled", True)) and (len(list(families or [])) > 1):
         categorical_values["family"] = [str(v) for v in list(families or [])]
 
-    if len(list(scenarios or [])) > 1:
-        categorical_values["scenario_id"] = [str(v) for v in list(scenarios or [])]
-
     sensor_group_tokens = ["+".join(sorted([str(v) for v in list(group or [])])) for group in list(sensor_groups or [])]
     sensor_group_tokens = [tok for tok in sensor_group_tokens if tok]
     if len(sensor_group_tokens) > 1:
@@ -140,9 +137,10 @@ def build_optimization_evolution_spec(
     }
 
 
-def record_optimization_individual_evolution(state, candidate, spec, category_counts, evaluated_count):
+def record_optimization_individual_evolution(state, candidate, spec, category_counts, evaluated_count, pop_size=1):
     """Execute record optimization individual evolution."""
     total = int(evaluated_count) + 1
+    window_n = max(1, int(pop_size))
     numeric_bounds = dict(spec.get("numeric_bounds", {}) or {})
     categorical_values = dict(spec.get("categorical_values", {}) or {})
 
@@ -155,6 +153,7 @@ def record_optimization_individual_evolution(state, candidate, spec, category_co
 
         numeric_hist = dict(getattr(state, "optimization_evolved_numeric_history", {}) or {})
         categorical_hist = dict(getattr(state, "optimization_evolved_categorical_fraction_history", {}) or {})
+        window_hist = dict(getattr(state, "optimization_evolved_categorical_window_history", {}) or {})
 
         for key, (lo_v, hi_v) in numeric_bounds.items():
             series = numeric_hist.get(key)
@@ -164,25 +163,28 @@ def record_optimization_individual_evolution(state, candidate, spec, category_co
             series.append(float(normalize_to_unit(candidate.get(key, lo_v), lo_v, hi_v)))
 
         for key, categories in categorical_values.items():
-            counts_for_key = category_counts.setdefault(key, {})
-            for category in list(categories or []):
-                counts_for_key.setdefault(str(category), 0)
-
             chosen = candidate_category_value(key, candidate)
-            counts_for_key.setdefault(str(chosen), 0)
-            counts_for_key[str(chosen)] += 1
+            window = window_hist.get(key)
+            if window is None:
+                window = collections.deque(maxlen=window_n)
+                window_hist[key] = window
+            window.append(str(chosen))
+            n_window = len(window)
 
             key_hist = dict(categorical_hist.get(key, {}) or {})
-            for category, count in counts_for_key.items():
+            all_categories = sorted(set(list(categories or [])) | {str(chosen)})
+            for category in all_categories:
                 series = key_hist.get(category)
                 if series is None:
                     series = collections.deque(maxlen=maxlen)
                     key_hist[category] = series
-                series.append(float(count) / float(total))
+                count_in_window = sum(1 for v in window if v == str(category))
+                series.append(float(count_in_window) / float(n_window))
             categorical_hist[key] = key_hist
 
         state.optimization_evolved_numeric_history = numeric_hist
         state.optimization_evolved_categorical_fraction_history = categorical_hist
+        state.optimization_evolved_categorical_window_history = window_hist
 
     return total
 

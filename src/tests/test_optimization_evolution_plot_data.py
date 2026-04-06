@@ -27,6 +27,7 @@ class _DummyOptimizationEvolution(UIOptimizationMixin):
             optimization_individual_index_history=collections.deque(maxlen=500),
             optimization_evolved_numeric_history={},
             optimization_evolved_categorical_fraction_history={},
+            optimization_evolved_categorical_window_history={},
         )
 
 
@@ -63,7 +64,7 @@ class TestOptimizationEvolutionPlotData(unittest.TestCase):
         self.assertIn("mpc_horizon", spec["numeric_bounds"])
 
         self.assertIn("family", spec["categorical_values"])
-        self.assertIn("scenario_id", spec["categorical_values"])
+        self.assertNotIn("scenario_id", spec["categorical_values"])
         self.assertIn("sensor_group", spec["categorical_values"])
         self.assertIn("controller_type", spec["categorical_values"])
 
@@ -87,12 +88,14 @@ class TestOptimizationEvolutionPlotData(unittest.TestCase):
             spec,
             category_counts,
             0,
+            2,
         )
         count = ui._record_optimization_individual_evolution(
             {"young": 3000.0, "family": "N1"},
             spec,
             category_counts,
             count,
+            2,
         )
 
         self.assertEqual(count, 2)

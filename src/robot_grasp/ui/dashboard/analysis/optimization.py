@@ -1239,13 +1239,14 @@ class UIOptimizationMixin:
             controller_cfg=controller_cfg,
         )
 
-    def _record_optimization_individual_evolution(self, candidate, spec, category_counts, evaluated_count):
+    def _record_optimization_individual_evolution(self, candidate, spec, category_counts, evaluated_count, pop_size=1):
         return record_optimization_individual_evolution(
             self.state,
             candidate,
             spec,
             category_counts,
             evaluated_count,
+            pop_size,
         )
 
     @staticmethod
@@ -2703,6 +2704,12 @@ class UIOptimizationMixin:
         }
         evaluated_individuals = 0
 
+        pop_size = int(np.clip(
+            int(getattr(self, "optimization_pop_size", ui_defaults.DEFAULT_OPTIMIZATION_POPULATION_SIZE)),
+            ui_defaults.OPTIMIZATION_POPULATION_SIZE_MIN,
+            ui_defaults.OPTIMIZATION_POPULATION_SIZE_MAX,
+        ))
+
         with self.state.lock:
             maxlen = int(getattr(self.state.optimization_generation_history, "maxlen", 500) or 500)
             self.state.optimization_individual_index_history = collections.deque(maxlen=maxlen)
@@ -2717,12 +2724,10 @@ class UIOptimizationMixin:
                 }
                 for param, categories in dict(evolution_spec.get("categorical_values", {}) or {}).items()
             }
-
-        pop_size = int(np.clip(
-            int(getattr(self, "optimization_pop_size", ui_defaults.DEFAULT_OPTIMIZATION_POPULATION_SIZE)),
-            ui_defaults.OPTIMIZATION_POPULATION_SIZE_MIN,
-            ui_defaults.OPTIMIZATION_POPULATION_SIZE_MAX,
-        ))
+            self.state.optimization_evolved_categorical_window_history = {
+                str(param): collections.deque(maxlen=pop_size)
+                for param in dict(evolution_spec.get("categorical_values", {}) or {}).keys()
+            }
         generations = int(np.clip(
             int(getattr(self, "optimization_generations", ui_defaults.DEFAULT_OPTIMIZATION_GENERATIONS)),
             ui_defaults.OPTIMIZATION_GENERATIONS_MIN,
@@ -2956,6 +2961,7 @@ class UIOptimizationMixin:
                                 evolution_spec,
                                 evolution_category_counts,
                                 evaluated_individuals,
+                                pop_size,
                             )
 
                             # Check stop between completions and propagate to workers.
@@ -3045,6 +3051,7 @@ class UIOptimizationMixin:
                             evolution_spec,
                             evolution_category_counts,
                             evaluated_individuals,
+                            pop_size,
                         )
 
                 if not scored:
