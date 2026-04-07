@@ -1,5 +1,18 @@
 #!/usr/bin/env python3
-"""Consolidated post-tool quality gate: markdown governance, agentic asset integrity, Python docs."""
+"""Consolidated post-tool quality gate: markdown governance, agentic asset integrity, Python docs.
+
+Role in runtime architecture:
+    Run as a PostToolUse hook after every edit-class tool invocation.  Validate
+    markdown frontmatter for agentic assets and check Python documentation quality
+    (module docstrings, banned placeholders, type annotations).  Pytest routing
+    was removed to reduce per-edit latency — tests should be run explicitly via
+    the /validate skill or manual pytest invocation.
+Key collaborators:
+    - ``.github/hooks/python-documentation-quality.json`` (pipeline config)
+Invariants and safety constraints:
+    - Must fail-open on internal errors (exit 0) to avoid blocking development.
+    - Must exit 2 with diagnostic message to block policy-violating edits.
+"""
 
 from __future__ import annotations
 
@@ -44,45 +57,6 @@ BANNED_DOCSTRING_RE = re.compile(
 # Legacy type annotation pattern — Optional[X] should be X | None.
 OPTIONAL_IMPORT_RE = re.compile(r"\bOptional\[")
 UNION_IMPORT_RE = re.compile(r"\bUnion\[")
-
-_T = "src/tests/"
-_S = "src/robot_grasp/"
-
-TEST_SUITES: list[tuple[tuple[str, ...], tuple[str, ...]]] = [
-    (  # control
-        (f"{_S}robotics/control/", f"{_S}simulator/", f"{_S}ui/runtime/physics/",
-         f"{_S}config/scenarios/", f"{_S}config/xml/"),
-        (f"{_T}test_mpc_controller.py", f"{_T}test_pid_controller.py",
-         f"{_T}test_controller_lifecycle_mpc_horizon_refresh.py",
-         f"{_T}test_runtime_sample_queue.py"),
-    ),
-    (  # ui
-        (f"{_S}ui/dashboard/", f"{_S}ui/runtime/shared/", "run/testing_ui/"),
-        (f"{_T}test_shared_state_controller_io.py", f"{_T}test_dashboard_helpers.py",
-         f"{_T}test_dashboard_mixin_characterization.py"),
-    ),
-    (  # sensor
-        (f"{_S}robotics/sensing/", f"{_S}simulator/", f"{_S}config/xml/"),
-        (f"{_T}test_sensor_presets.py", f"{_T}test_sensor_physics_models.py",
-         f"{_T}test_sensor_channel_bounds.py", f"{_T}test_sensor_sign_inference.py",
-         f"{_T}test_pinch_task_xml_paths.py"),
-    ),
-    (  # optimization
-        (f"{_S}optimization/", "run/optimization/", "run/model_validation/"),
-        (f"{_T}test_optimization_runtime_speed_scale.py",
-         f"{_T}test_optimization_scale_normalization.py",
-         f"{_T}test_optimization_fitness_components.py",
-         f"{_T}test_optimization_scenario_sampling.py",
-         f"{_T}test_optimization_evolution_plot_data.py"),
-    ),
-    (  # agentic
-        (".github/hooks/", ".github/agents/", ".github/prompts/",
-         ".github/skills/", ".github/instructions/",
-         ".github/agentic-assets-registry.md"),
-        (f"{_T}test_agentic_markdown_governance_contract.py",
-         f"{_T}test_hook_markdown_and_agentic_integrity_gates.py"),
-    ),
-]
 
 PATH_LIKE_KEYS: set[str] = {
     "file", "filepath", "file_path", "path", "target", "targetfile", "target_file", "uri",
@@ -427,29 +401,6 @@ def _check_python_docs(repo_root: Path, py_files: list[str]) -> list[str]:
     return fails
 
 
-def _select_pytest_targets(files: list[str]) -> list[str]:
-    targets: list[str] = []
-    for prefixes, tests in TEST_SUITES:
-        if any(f.startswith(p) for f in files for p in prefixes):
-            for t in tests:
-                if t not in targets:
-                    targets.append(t)
-    return targets
-
-
-def _run_pytests(repo_root: Path, targets: list[str]) -> tuple[bool, str]:
-    if not targets:
-        return True, ""
-    proc = subprocess.run(
-        [sys.executable, "-m", "pytest", *targets, "-q"],
-        cwd=repo_root, capture_output=True, text=True,
-    )
-    if proc.returncode == 0:
-        return True, proc.stdout.strip()
-    output = (proc.stdout + "\n" + proc.stderr).strip()
-    return False, output[-12000:] if len(output) > 12000 else output
-
-
 def main() -> int:
     payload = _read_hook_payload()
     if not payload or not _is_edit_event(payload):
@@ -478,21 +429,6 @@ def main() -> int:
             print(f"  - {f}")
         return 2
 
-    # Focused pytest routing (only after docs pass)
-    if py_files:
-        targets = _select_pytest_targets(py_files)
-        ok, output = _run_pytests(repo_root, targets)
-        if not ok:
-            print("Targeted pytest validation failed:")
-            print(output)
-            return 2
-        if targets:
-            print("Gate passed. Focused tests executed:")
-            for t in targets:
-                print(f"  - {t}")
-            return 0
-
-    print("Post-tool gate passed.")
     return 0
 
 
