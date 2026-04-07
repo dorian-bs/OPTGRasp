@@ -105,6 +105,7 @@ class TestOptimizationRuntimeSpeedScale(unittest.TestCase):
         with state.lock:
             state.headless_no_render = False
             state.optimization_running = True
+            state.optimization_capture_frames = True
             state.optimization_render_decouple = True
             state.optimization_render_max_fps = 5.0
 
@@ -121,6 +122,7 @@ class TestOptimizationRuntimeSpeedScale(unittest.TestCase):
         with state.lock:
             state.headless_no_render = False
             state.optimization_running = True
+            state.optimization_capture_frames = True
             state.optimization_render_decouple = False
             state.optimization_render_max_fps = 1.0
 

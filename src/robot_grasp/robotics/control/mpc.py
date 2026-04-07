@@ -90,6 +90,9 @@ class RobustGraspMPC:
         self.last_dU = None
         self.was_releasing = False
 
+        self._optimization_solver_mode = False
+        self._last_lam_g = None
+
         control_defaults._apply_force_intent_defaults(self)
         self.nominal_pre_contact_velocity_scale = float(self.pre_contact_velocity_scale)
 
@@ -107,7 +110,7 @@ class RobustGraspMPC:
         self._soft_contact_candidate_steps = 0
         self._rigid_contact_candidate_steps = 0
 
-        self._solver_signature: tuple[int, float] | None = None
+        self._solver_signature: tuple[int, float, bool] | None = None
         self._rebuild_solver()
 
     def _rebuild_solver(self) -> None:
@@ -166,15 +169,30 @@ class RobustGraspMPC:
 
         p_opts = {"print_time": False}
         try:
-            s_opts_sqp: dict = {
-                "qpsol": "qpoases",
-                "print_header": False,
-                "print_iteration": False,
-                "print_status": False,
-                "print_time": False,
-                "max_iter": 20,
-                "qpsol_options": {"printLevel": "none", "nWSR": 250},
-            }
+            if self._optimization_solver_mode:
+                s_opts_sqp: dict = {
+                    "qpsol": "qpoases",
+                    "print_header": False,
+                    "print_iteration": False,
+                    "print_status": False,
+                    "print_time": False,
+                    "max_iter": 10,
+                    "qpsol_options": {
+                        "printLevel": "none",
+                        "nWSR": 100,
+                        "enableCholeskyRefactorisation": 1,
+                    },
+                }
+            else:
+                s_opts_sqp: dict = {
+                    "qpsol": "qpoases",
+                    "print_header": False,
+                    "print_iteration": False,
+                    "print_status": False,
+                    "print_time": False,
+                    "max_iter": 20,
+                    "qpsol_options": {"printLevel": "none", "nWSR": 250},
+                }
             self.opti.solver("sqpmethod", s_opts_sqp)
         except Exception:
             log_event(
@@ -186,7 +204,8 @@ class RobustGraspMPC:
             s_opts_ipopt: dict = {"max_iter": 100, "print_level": 0, "tol": 1e-3, "acceptable_tol": 1e-2}
             self.opti.solver("ipopt", p_opts, s_opts_ipopt)
 
-        self._solver_signature = (self.N, self.output_limit)
+        self._solver_signature = (self.N, self.output_limit, self._optimization_solver_mode)
+        self._last_lam_g = None
 
     def update_solver_config(self, horizon: int | None = None, output_limit: float | None = None) -> None:
         """Rebuild the Opti graph only when horizon or output_limit actually changed."""
@@ -195,9 +214,33 @@ class RobustGraspMPC:
             self.N = int(horizon)
         if output_limit is not None:
             self.output_limit = float(output_limit)
-        new_sig = (self.N, self.output_limit)
+        new_sig = (self.N, self.output_limit, self._optimization_solver_mode)
         if new_sig != self._solver_signature:
             self._rebuild_solver()
+
+    def configure_for_optimization(self, enabled: bool) -> None:
+        """Activate or deactivate optimization-tuned solver strategy.
+
+        When *enabled*, the SQP/qpOASES solver uses reduced iteration limits
+        and incremental Cholesky refactorisation for faster QP convergence.
+        Force-control outputs remain bounded by ``output_limit`` regardless
+        of solver configuration (invariant #2).
+
+        Args:
+            enabled: ``True`` to activate optimization solver mode.
+        """
+        new_mode = bool(enabled)
+        if new_mode == self._optimization_solver_mode:
+            return
+        self._optimization_solver_mode = new_mode
+        self._last_lam_g = None
+        self._rebuild_solver()
+        log_event(
+            logger,
+            logging.INFO,
+            "mpc.optimization_solver_mode",
+            "optimization solver mode %s" % ("enabled" if new_mode else "disabled"),
+        )
 
     def _sync_intent_policy(self):
         """Copy runtime fields into the shared intent policy."""
@@ -508,14 +551,38 @@ class RobustGraspMPC:
         except (RuntimeError, TypeError, ValueError):
             self.opti.set_initial(self.dU, np.zeros(self.N))
 
+        # Warm-start F_pred from shifted previous solution.
+        try:
+            prev_f = self.opti.debug.value(self.F_pred)
+            if isinstance(prev_f, np.ndarray) and len(prev_f) > 1:
+                shifted_f = np.append(prev_f[1:], prev_f[-1])
+            else:
+                shifted_f = np.full(self.N + 1, float(self.F_est))
+            shifted_f[0] = float(self.F_est)
+            self.opti.set_initial(self.F_pred, shifted_f)
+        except (RuntimeError, TypeError, ValueError):
+            self.opti.set_initial(self.F_pred, np.full(self.N + 1, float(self.F_est)))
+
+        # Warm-start constraint multipliers from previous solution.
+        if self._last_lam_g is not None:
+            try:
+                self.opti.set_initial(self.opti.lam_g, self._last_lam_g)
+            except (RuntimeError, TypeError, ValueError):
+                pass
+
         try:
             sol = self.opti.solve()
             du_vals = np.array(sol.value(self.dU)).flatten()
             optimal_du = float(du_vals[0])
+            try:
+                self._last_lam_g = np.array(sol.value(self.opti.lam_g)).flatten()
+            except (RuntimeError, TypeError, ValueError):
+                self._last_lam_g = None
         except (RuntimeError, TypeError, ValueError, IndexError):
             fallback_err = float(f_ref_horizon[0] - current_force)
             optimal_du = float(np.clip(0.05 * fallback_err, -max_du, max_du))
             logger.debug("MPC solve failed, using proportional fallback (err=%.4f)", fallback_err)
+            self._last_lam_g = None
 
         prev_output = float(self.last_output)
         raw_output = prev_output + float(optimal_du) * dt_eff

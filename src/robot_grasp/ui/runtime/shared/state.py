@@ -342,6 +342,9 @@ class SharedState:
         self.optimization_render_max_fps = float(
             getattr(ui_defaults, "DEFAULT_OPTIMIZATION_RENDER_MAX_FPS", 20.0)
         )
+        self.optimization_capture_frames = bool(
+            getattr(ui_defaults, "DEFAULT_OPTIMIZATION_CAPTURE_FRAMES", False)
+        )
         self.optimization_fidelity_profile = str(
             ui_defaults.canonical_optimization_fidelity_profile(
                 getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FIDELITY_PROFILE", "faithful")

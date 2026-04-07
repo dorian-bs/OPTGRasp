@@ -75,6 +75,7 @@ class PhysicsThreadControlLifecycleMixin:
             ))
             self.state.controller_sampling_rate_hz = sampling_rate_hz
             self.state.pre_contact_velocity_scale = pre_contact_velocity_scale
+            optimization_running = bool(getattr(self.state, "optimization_running", False))
 
         with lock_ctx:
             self.controller_rate_hz = float(sampling_rate_hz)
@@ -89,6 +90,8 @@ class PhysicsThreadControlLifecycleMixin:
                 self.ctrl.L_f, self.ctrl.L_d = lf, ld
                 self.ctrl.nominal_observer_lf = float(lf)
                 self.ctrl.nominal_observer_ld = float(ld)
+                if hasattr(self.ctrl, "configure_for_optimization"):
+                    self.ctrl.configure_for_optimization(optimization_running)
 
             if self.ctrl is not None and hasattr(self.ctrl, "pre_contact_velocity_scale"):
                 self.ctrl.pre_contact_velocity_scale = float(pre_contact_velocity_scale)
@@ -231,6 +234,8 @@ class PhysicsThreadControlLifecycleMixin:
                     self.ctrl.L_d = mpc_ld
                     self.ctrl.nominal_observer_lf = float(mpc_lf)
                     self.ctrl.nominal_observer_ld = float(mpc_ld)
+                    if hasattr(self.ctrl, "configure_for_optimization"):
+                        self.ctrl.configure_for_optimization(optimization_running)
                 if hasattr(self.ctrl, "pre_contact_velocity_scale"):
                     self.ctrl.pre_contact_velocity_scale = float(pre_contact_velocity_scale)
                 if hasattr(self.ctrl, "nominal_pre_contact_velocity_scale"):

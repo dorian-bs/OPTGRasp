@@ -513,11 +513,21 @@ class PhysicsThread(
         return float(cls._runtime_loop_sleep_s(speed_scale))
 
     def _should_capture_frame(self):
-        """Gate render cadence during optimization so simulation can run faster."""
+        """Gate render cadence during optimization so simulation can run faster.
+
+        When optimization is running and ``optimization_capture_frames`` is
+        False (the default), frame capture is skipped entirely — avoiding both
+        ``mjr_render`` and ``mjr_readPixels``.  Setting
+        ``optimization_capture_frames = True`` on SharedState re-enables
+        capture with the existing rate-limit / decouple logic for debugging.
+        """
 
         with self.state.lock:
             headless_no_render = bool(getattr(self.state, "headless_no_render", False))
             optimization_running = bool(getattr(self.state, "optimization_running", False))
+            optimization_capture_frames = bool(
+                getattr(self.state, "optimization_capture_frames", False)
+            )
             render_decouple = bool(
                 getattr(
                     self.state,
@@ -535,6 +545,12 @@ class PhysicsThread(
 
         if headless_no_render:
             return False
+
+        # In optimization mode, skip frame capture entirely unless the debug
+        # override flag ``optimization_capture_frames`` is explicitly set.
+        if optimization_running and not optimization_capture_frames:
+            return False
+
         if (not optimization_running) or (not render_decouple):
             self._optimization_last_render_wall_s = float(time.perf_counter())
             return True

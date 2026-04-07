@@ -450,6 +450,48 @@ class PhysicsThreadLoopMixin:
                 "ctrl_i": float(ctrl_last_i),
                 "ctrl_d": float(ctrl_last_d),
             }
+            # --- Headless runtime_perf and derived metrics ---
+            # Profiler scripts and the sample queue evaluator consume
+            # debug_info["runtime_perf"] and derived metrics even in headless
+            # mode.  Computing them here is a single dict copy plus a
+            # classmethod call — negligible cost.
+            runtime_perf_snapshot = dict(getattr(self, "_runtime_perf_snapshot", {}) or {})
+
+            with self.state.lock:
+                headless_speed_scale = float(
+                    getattr(self.state, "optimization_speed_scale", ui_defaults.DEFAULT_OPTIMIZATION_RUNTIME_SPEED_SCALE)
+                )
+            perf_sim_rate = float(runtime_perf_snapshot.get("sim_seconds_per_wall_second", 0.0) or 0.0)
+            headless_effective_sim_rate = float(perf_sim_rate if perf_sim_rate > 0.0 else max(0.0, headless_speed_scale))
+
+            headless_controller_rate_hz = float(getattr(self, "controller_rate_hz", 50.0))
+            headless_controller_stride = int(max(1, int(getattr(self, "_controller_update_stride_current", 1))))
+            headless_controller_last_dt_s = float(getattr(self, "_controller_last_dt_s", 1.0 / max(1e-3, headless_controller_rate_hz)))
+            headless_mujoco_sim_dt_s = float(getattr(self, "sim_dt", 0.002))
+            headless_mujoco_steps = int(max(1, int(getattr(self, "control_steps", 1))))
+
+            runtime_health = self._runtime_derived_metrics(
+                optimization_speed_scale=headless_speed_scale,
+                effective_sim_rate=headless_effective_sim_rate,
+                controller_sampling_rate_hz=headless_controller_rate_hz,
+                controller_stride=headless_controller_stride,
+                controller_last_dt_s=headless_controller_last_dt_s,
+                mujoco_sim_dt_s=headless_mujoco_sim_dt_s,
+                mujoco_control_steps_per_batch=headless_mujoco_steps,
+                runtime_perf_snapshot=runtime_perf_snapshot,
+            )
+
+            headless_debug_payload = {
+                "sim_time_s": float(self.sys_time),
+                "target_force": float(target),
+                "smart_force": float(smart_force),
+                "ideal_force": float(raw_ideal_force),
+                "grip_cmd": float(grip_cmd),
+            }
+            headless_debug_payload.update(runtime_health)
+            if runtime_perf_snapshot:
+                headless_debug_payload["runtime_perf"] = dict(runtime_perf_snapshot)
+
             with self.state.lock:
                 runtime_queue = getattr(self.state, "runtime_sample_queue", None)
                 if runtime_queue is not None:
@@ -463,13 +505,8 @@ class PhysicsThreadLoopMixin:
                 # to track scenario progress. Without this update the polling loop
                 # never sees time advancing and runs until wall_deadline, creating
                 # a visible freeze gap after scenario end.
-                self.state.debug_info = {
-                    "sim_time_s": float(self.sys_time),
-                    "target_force": float(target),
-                    "smart_force": float(smart_force),
-                    "ideal_force": float(raw_ideal_force),
-                    "grip_cmd": float(grip_cmd),
-                }
+                self.state.runtime_perf_snapshot = dict(runtime_perf_snapshot)
+                self.state.debug_info = headless_debug_payload
                 self.state.optimization_debug_update_seq = int(getattr(self.state, "optimization_debug_update_seq", 0)) + 1
                 debug_event = getattr(self.state, "optimization_debug_update_event", None)
             if debug_event is not None:
