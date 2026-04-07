@@ -1,8 +1,8 @@
 """Canonical repository filesystem paths used across OPT runtime flows.
 
 Role in runtime architecture:
-    Defines deterministic absolute paths for assets, sensor data, output plots,
-    and controller profile persistence.
+  Defines deterministic absolute paths for assets, sensor data, output plots,
+  and runtime persistence artifacts (profiles and optimization results).
 Key collaborators:
     - `robot_grasp.config.runtime_logging._resolve_log_file_path` resolves
       relative log destinations against `ROOT_DIR`.
@@ -27,12 +27,15 @@ DATA_ROOT_DIR = ROOT_DIR / "data"
 # Define absolute paths to key directories
 ASSETS_DIR = DATA_ROOT_DIR / "assets"
 DATA_DIR = DATA_ROOT_DIR / "sensor_models"
-ARCHIVAL_DIR = DATA_ROOT_DIR / "zarchival"
 CONFIG_DIR = ROOT_DIR / "src" / "robot_grasp" / "config"
-CONTROLLER_CONFIG_DIR = ROOT_DIR / "src" / "robot_grasp" / "robotics" / "control" / "control_profiles"
+RUNTIME_PERSISTENCE_DIR = DATA_ROOT_DIR / "control_profiles"
+OPTIMIZATION_RESULTS_DIR = DATA_ROOT_DIR / "optimization_results"
+# Backward-compatible alias used by existing runtime/UI modules.
+CONTROLLER_CONFIG_DIR = RUNTIME_PERSISTENCE_DIR
 PLOTS_DIR = DATA_ROOT_DIR / "plots"
 
 # Make sure standard output directories exist
 DATA_ROOT_DIR.mkdir(parents=True, exist_ok=True)
 PLOTS_DIR.mkdir(parents=True, exist_ok=True)
-CONTROLLER_CONFIG_DIR.mkdir(parents=True, exist_ok=True)
+RUNTIME_PERSISTENCE_DIR.mkdir(parents=True, exist_ok=True)
+OPTIMIZATION_RESULTS_DIR.mkdir(parents=True, exist_ok=True)

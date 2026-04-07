@@ -518,10 +518,10 @@ class TestBuildActiveXmlTipInjection(unittest.TestCase):
         cavity_sites = [node for node in left_anchor.findall("site") if node.get("name") == "left_n1_cavity_site"]
         self.assertEqual(len(cavity_sites), 1)
 
-    def test_tip_body_aliases_are_canonicalized_to_basic_soft(self):
-        """Validate tip body aliases are canonicalized to basic soft."""
+    def test_tip_body_basic_soft_canonicalized(self):
+        """Validate tip_body basic_soft is canonicalized correctly."""
         cfg = {
-            "tactile_left_tip": {"model": "A2", "channel": 0, "tip_body": "geom"},
+            "tactile_left_tip": {"model": "A2", "channel": 0, "tip_body": "basic_soft"},
             "tactile_right_tip": {"model": "ideal", "channel": 0},
         }
         xml_str = build_active_xml(

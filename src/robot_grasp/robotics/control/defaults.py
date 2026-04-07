@@ -167,7 +167,7 @@ def default_tuning_for_controller(controller_type: str) -> dict[str, float]:
 
 
 # ---------------------------------------------------------------------------
-# Compatibility aliases
+# Convenience constants extracted from catalog dictionaries
 # ---------------------------------------------------------------------------
 
 def _float_bounds(pair: tuple[float, float]) -> tuple[float, float]:

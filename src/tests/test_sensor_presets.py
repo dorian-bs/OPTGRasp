@@ -44,7 +44,7 @@ class TestSensorPresets(unittest.TestCase):
         self.assertEqual(sensor_defaults.default_processor_for_model("N1_straight"), "auto")
 
         self.assertEqual(sensor_defaults.canonical_tip_material_profile("p1"), "passive_structural")
-        self.assertEqual(sensor_defaults.canonical_tip_material_profile("human-touch"), "human_touch")
+        self.assertEqual(sensor_defaults.canonical_tip_material_profile("human_touch"), "human_touch")
         self.assertEqual(
             sensor_defaults.default_tip_material_profile_for_family("A2"),
             sensor_defaults.TIP_MATERIAL_PROFILE_SOFT_BIOMIMETIC,

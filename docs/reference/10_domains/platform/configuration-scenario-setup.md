@@ -40,7 +40,7 @@ If this layer becomes loose, the rest of the codebase starts drifting into path-
 - `data/assets` XML assets
 - `data/sensor_models` calibration and surrogate data
 - `data/plots` runtime and validation outputs
-- controller profile persistence under `src/robot_grasp/robotics/control/control_profiles`
+- runtime persistence under `data/control_profiles` and `data/optimization_results`
 
 This module is intentionally small because many entrypoints depend on it indirectly through runtime, optimization, XML parsing, and logging.
 

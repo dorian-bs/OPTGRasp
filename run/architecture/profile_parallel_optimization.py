@@ -6,7 +6,7 @@ Role in runtime architecture:
 Key collaborators:
     - `robot_grasp.optimization.headless_runner.discover_optimizable_xmls`
     - `robot_grasp.optimization.headless_runner.run_headless_optimization_batch`
-    - `robot_grasp.config.paths.CONTROLLER_CONFIG_DIR`
+    - `robot_grasp.config.paths.OPTIMIZATION_RESULTS_DIR`
     - `robot_grasp.ui.runtime.shared.defaults.optimization_preferences_defaults`
 Invariants and safety constraints:
     - Keep worker-count sweeps deterministic for fixed XML/config inputs.
@@ -21,7 +21,7 @@ import statistics
 import time
 from pathlib import Path
 
-from robot_grasp.config.paths import CONTROLLER_CONFIG_DIR
+from robot_grasp.config.paths import OPTIMIZATION_RESULTS_DIR
 from robot_grasp.optimization.headless_runner import (
     discover_optimizable_xmls,
     run_headless_optimization_batch,
@@ -88,7 +88,7 @@ def _parse_workers(raw_workers):
 
 
 def _load_payload(result_file):
-    path = CONTROLLER_CONFIG_DIR / "optimization_results" / str(result_file)
+    path = OPTIMIZATION_RESULTS_DIR / str(result_file)
     with path.open("r", encoding="utf-8") as f:
         return json.load(f)
 

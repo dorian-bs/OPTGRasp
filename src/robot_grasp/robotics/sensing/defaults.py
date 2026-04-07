@@ -149,9 +149,7 @@ _TIP_MATERIAL_PROFILE_ALIASES = {
 
 _TIP_BODY_ALIASES = {
     TIP_BODY_TYPE_FLEXCOMP: {"flexcomp"},
-    TIP_BODY_TYPE_BASIC_SOFT: {
-        "basic_soft",
-    },
+    TIP_BODY_TYPE_BASIC_SOFT: {"basic_soft"},
 }
 
 DEFAULT_SENSOR_SIGN_MODE = "normalized"

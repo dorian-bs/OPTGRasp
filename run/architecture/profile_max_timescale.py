@@ -399,12 +399,12 @@ def _run_batch_case(
 
     runtime_metrics: dict = {}
     if rows:
-        from robot_grasp.config.paths import CONTROLLER_CONFIG_DIR
+        from robot_grasp.config.paths import OPTIMIZATION_RESULTS_DIR
         row = dict(rows[0])
         result_file = str(row.get("result_file", "") or "")
         if result_file:
             try:
-                rpath = CONTROLLER_CONFIG_DIR / "optimization_results" / result_file
+                rpath = OPTIMIZATION_RESULTS_DIR / result_file
                 payload = json.loads(rpath.read_text(encoding="utf-8"))
                 runtime_metrics = dict(payload.get("runtime_metrics", {}) or {})
             except Exception:

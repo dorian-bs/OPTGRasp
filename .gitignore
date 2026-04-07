@@ -42,5 +42,5 @@ workspace/**/mpc_nn_weights.pth
 **/.obsidian/cache/
 
 # Optimization saved artifacts
-src/robot_grasp/robotics/control/control_profiles/optimization_results/
-src/robot_grasp/robotics/control/control_profiles/.ui_optimization_preferences.json
+data/optimization_results/
+data/control_profiles/.ui_optimization_preferences.json

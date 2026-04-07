@@ -11,7 +11,7 @@ Status: completed (non-archived scope)
 Generated: 2026-04-04
 Source: import-graph topological order with deterministic cycle fallback
 Completion: 2026-04-04
-Scope note: Archived code under data/zarchival is excluded per user request.
+Scope note: Archived code paths have been deleted.
 Progress: 121/121 non-archived Python files updated to the canonical convention.
 
 ## Ordering Method
@@ -37,17 +37,7 @@ Progress: 121/121 non-archived Python files updated to the canonical convention.
 ## Canonical One-by-One Processing Queue
 
 1. [6-scripts-and-entrypoints] .github/hooks/scripts/post_tool_python_doc_gate.py
-2. [6-scripts-and-entrypoints] data/zarchival/experiments/llm_test_files/plot_mpc.py
-3. [6-scripts-and-entrypoints] data/zarchival/experiments/llm_test_files/scratch.py
-4. [6-scripts-and-entrypoints] data/zarchival/experiments/llm_test_files/test_mpc_run.py
-5. [6-scripts-and-entrypoints] data/zarchival/experiments/llm_test_files/test_pid_run.py
-6. [6-scripts-and-entrypoints] data/zarchival/experiments/mujotest.py
-7. [6-scripts-and-entrypoints] data/zarchival/experiments/optimize.py
-8. [6-scripts-and-entrypoints] data/zarchival/experiments/optimize_pid.py
-9. [6-scripts-and-entrypoints] data/zarchival/experiments/pincer_test.py
-10. [6-scripts-and-entrypoints] data/zarchival/experiments/visualize.py
-11. [6-scripts-and-entrypoints] data/zarchival/src/sensor_data_extract.py
-12. [6-scripts-and-entrypoints] run/architecture/analyze_codebase_graph.py
+2. [6-scripts-and-entrypoints] run/architecture/analyze_codebase_graph.py
 14. [6-scripts-and-entrypoints] run/architecture/export_obsidian_module_map.py
 16. [6-scripts-and-entrypoints] run/architecture/profile_unified.py
 17. [1-config-and-constants] src/robot_grasp/__init__.py

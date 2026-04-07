@@ -15,8 +15,8 @@ This guide covers controller tuning, profile inference, and XML onboarding.
 
 Primary persistence locations:
 
-- controller profiles: `src/robot_grasp/robotics/control/control_profiles/*.json`
-- setup recipes: `src/robot_grasp/robotics/control/control_profiles/setup_recipes/*.json`
+- controller profiles: `data/control_profiles/*.json`
+- setup recipes: `data/control_profiles/setup_recipes/*.json`
 - runtime pointers and UI preferences: JSON files managed by `SharedState`
 
 Last-used pointers are persisted for profile, XML, and setup recipe. Plot, sensor, and optimization preferences are also persisted.

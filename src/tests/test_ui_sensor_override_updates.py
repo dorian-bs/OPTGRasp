@@ -27,9 +27,27 @@ class _DummyState:
             "tactile_right_tip": {"model": "N1", "channel": 0, "tip_material_profile": "force_tracking"},
         }
         self.sensor_noise_master_enabled = False
+        self.sensor_noise_type = ui_defaults.DEFAULT_SENSOR_NOISE_TYPE
+        self.sensor_noise_scale = ui_defaults.DEFAULT_SENSOR_NOISE_SCALE
         for key in ui_defaults.SENSOR_NOISE_COMPONENT_KEYS:
             setattr(self, f"sensor_noise_{key}_enabled", False)
+            setattr(self, f"sensor_noise_{key}_scale", float(ui_defaults.SENSOR_NOISE_COMPONENT_DEFAULT_SCALE.get(key, 0.0)))
         self.save_sensor_preferences_calls = 0
+
+    def _primary_sensor_noise_component(self):
+        """Return single-noise summary derived from component settings."""
+        selected_type = str(ui_defaults.DEFAULT_SENSOR_NOISE_TYPE)
+        selected_scale = float(ui_defaults.DEFAULT_SENSOR_NOISE_SCALE)
+        for key in ui_defaults.SENSOR_NOISE_COMPONENT_KEYS:
+            enabled = bool(getattr(self, f"sensor_noise_{key}_enabled", False))
+            try:
+                scale = float(getattr(self, f"sensor_noise_{key}_scale", 0.0))
+            except (TypeError, ValueError):
+                scale = 0.0
+            if enabled and scale > selected_scale:
+                selected_type = str(key)
+                selected_scale = float(scale)
+        return selected_type, float(selected_scale)
 
     def save_sensor_preferences(self):
         """Record and acknowledge sensor-preference persistence requests."""

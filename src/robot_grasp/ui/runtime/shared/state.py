@@ -4,6 +4,7 @@ Role in runtime architecture:
     Defines cross-thread runtime state contracts shared between UI and physics threads.
 Key collaborators:
     - `robot_grasp.config.paths.CONTROLLER_CONFIG_DIR`
+    - `robot_grasp.config.paths.OPTIMIZATION_RESULTS_DIR`
     - `robot_grasp.robotics.sensing.defaults`
     - `robot_grasp.ui.runtime.shared.defaults`
 Invariants and safety constraints:
@@ -21,7 +22,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 from typing import Optional
-from robot_grasp.config.paths import CONTROLLER_CONFIG_DIR
+from robot_grasp.config.paths import CONTROLLER_CONFIG_DIR, OPTIMIZATION_RESULTS_DIR
 from robot_grasp.robotics.sensing import defaults as sensor_defaults
 import robot_grasp.ui.runtime.shared.defaults as ui_defaults
 
@@ -517,7 +518,7 @@ class SharedState:
     @staticmethod
     def _optimization_results_dir():
         """Return the optimization-result directory, creating it if needed."""
-        path = CONTROLLER_CONFIG_DIR / "optimization_results"
+        path = OPTIMIZATION_RESULTS_DIR
         path.mkdir(parents=True, exist_ok=True)
         return path
 

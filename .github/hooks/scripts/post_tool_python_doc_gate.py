@@ -182,7 +182,7 @@ def _relative_paths(lines: Iterable[str]) -> set[str]:
     out: set[str] = set()
     for line in lines:
         clean = line.strip().replace("\\", "/")
-        if clean and clean.endswith(".py") and not clean.startswith("zarchival/"):
+        if clean and clean.endswith(".py"):
             out.add(clean)
     return out
 
@@ -195,8 +195,6 @@ def _normalize_path_to_repo(repo_root: Path, candidate: str) -> str | None:
     as_path = Path(text)
     if not as_path.is_absolute():
         rel = text[2:] if text.startswith("./") else text
-        if rel.startswith("zarchival/"):
-            return None
         return rel
 
     try:
@@ -204,10 +202,7 @@ def _normalize_path_to_repo(repo_root: Path, candidate: str) -> str | None:
     except (ValueError, OSError):
         return None
 
-    rel_text = str(rel).replace("\\", "/")
-    if rel_text.startswith("zarchival/"):
-        return None
-    return rel_text
+    return str(rel).replace("\\", "/")
 
 
 def _extract_repo_files_from_payload(payload: dict, repo_root: Path) -> list[str]:
@@ -233,7 +228,7 @@ def _extract_repo_files_from_payload(payload: dict, repo_root: Path) -> list[str
         as_path = Path(text)
         if not as_path.is_absolute():
             rel = text[2:] if text.startswith("./") else text
-            if not rel or rel.startswith("zarchival/"):
+            if not rel:
                 return None
             return rel
 
@@ -242,10 +237,7 @@ def _extract_repo_files_from_payload(payload: dict, repo_root: Path) -> list[str
         except (ValueError, OSError):
             return None
 
-        rel_text = str(rel).replace("\\", "/")
-        if rel_text.startswith("zarchival/"):
-            return None
-        return rel_text
+        return str(rel).replace("\\", "/")
 
     def walk(obj: object) -> None:
         if isinstance(obj, dict):
