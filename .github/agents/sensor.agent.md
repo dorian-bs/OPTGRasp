@@ -37,6 +37,7 @@ Read `docs/sensing.md` and these source modules:
 - Keep saturation, clipping, and bounds handling visible and test-covered.
 - Avoid silent sign/units drift across model read and inverse-force inference paths.
 - When adding sensor parameters, wire defaults, normalization, persistence, and UI controls together.
+- All new/modified code must follow `CLAUDE.md > Python Conventions`: imperative docstrings (never "Execute X"), full type annotations with `X | None` syntax, file-specific module docstrings.
 
 ## Hand-Off Protocol
 Hand off to Runtime when sensor mixin behavior changes affect stepping.

@@ -43,6 +43,7 @@ Read `docs/architecture.md` and these source modules:
 - Keep lock-safe SharedState access boundaries explicit.
 - Keep control/output fallback semantics bounded and visible.
 - Use structured logging for runtime-critical paths.
+- All new/modified code must follow `CLAUDE.md > Python Conventions`: imperative docstrings (never "Execute X"), full type annotations with `X | None` syntax, file-specific module docstrings.
 
 ## Hand-Off Protocol
 Hand off to Control when force-loop semantics need review.

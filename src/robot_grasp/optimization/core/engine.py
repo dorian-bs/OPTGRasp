@@ -17,15 +17,18 @@ Invariants and safety constraints:
 
 from __future__ import annotations
 
+import logging
 from typing import Any, Sequence
 
 import numpy as np
 
+from robot_grasp.config.runtime_logging import log_event
 from robot_grasp.optimization.core import defaults as opt_defaults
 from robot_grasp.optimization.core.evolution import (
     candidate_to_vector,
     clip_candidate,
     continuous_gene_specs,
+    covariance_condition_number,
     psd_covariance,
     sample_uniform,
     vector_to_candidate,
@@ -37,6 +40,8 @@ from robot_grasp.optimization.variables.registry import (
     controller_default_fixed_values,
 )
 from robot_grasp.robotics.sensing import defaults as sensor_defaults
+
+logger = logging.getLogger(__name__)
 
 
 # ---------------------------------------------------------------------------
@@ -493,3 +498,163 @@ def resolve_cma_params(source: object) -> dict[str, float]:
             "OPTIMIZATION_CMA_CATEGORY_MUTATION_PROB_MAX",
         ),
     }
+
+
+# ---------------------------------------------------------------------------
+# Convergence detection and early stopping
+# ---------------------------------------------------------------------------
+
+# Conservative defaults — easily disabled by setting patience to a very
+# large value or min_generations above the total generation budget.
+CONVERGENCE_FITNESS_TOLERANCE: float = 1e-4
+CONVERGENCE_PATIENCE: int = 5
+CONVERGENCE_MAX_CONDITION_NUMBER: float = 1e6
+CONVERGENCE_MIN_GENERATIONS: int = 10
+
+
+class ConvergenceDetector:
+    """Track rolling fitness improvement and covariance health for early stopping.
+
+    The detector fires when **all** of the following hold for *patience*
+    consecutive generations:
+
+    1. ``abs(best_fitness[gen] - best_fitness[gen - window]) < fitness_tolerance``
+       where *window* equals *patience*.
+    2. The covariance condition number ``kappa < max_condition_number``
+       (i.e. the search distribution is not degenerate).
+    3. At least *min_generations* have elapsed.
+
+    Parameters:
+        fitness_tolerance: Minimum absolute fitness improvement to count
+            as progress.  Default ``1e-4``.
+        patience: Number of consecutive stagnant generations required
+            before triggering early stop.  Also used as the rolling
+            look-back window.  Default ``5``.
+        max_condition_number: Upper bound on covariance condition number;
+            early stop is blocked while the distribution is more
+            ill-conditioned than this.  Default ``1e6``.
+        min_generations: Minimum number of generations that must complete
+            before early stopping is eligible.  Default ``10``.
+    """
+
+    def __init__(
+        self,
+        *,
+        fitness_tolerance: float = CONVERGENCE_FITNESS_TOLERANCE,
+        patience: int = CONVERGENCE_PATIENCE,
+        max_condition_number: float = CONVERGENCE_MAX_CONDITION_NUMBER,
+        min_generations: int = CONVERGENCE_MIN_GENERATIONS,
+    ) -> None:
+        self._fitness_tolerance = float(max(0.0, fitness_tolerance))
+        self._patience = int(max(1, patience))
+        self._max_condition_number = float(max(1.0, max_condition_number))
+        self._min_generations = int(max(0, min_generations))
+
+        self._best_fitness_history: list[float] = []
+        self._stagnant_streak: int = 0
+
+    # -- public query properties ---------------------------------------------
+
+    @property
+    def fitness_tolerance(self) -> float:
+        """Active fitness tolerance threshold."""
+        return self._fitness_tolerance
+
+    @property
+    def patience(self) -> int:
+        """Number of consecutive stagnant generations required."""
+        return self._patience
+
+    @property
+    def max_condition_number(self) -> float:
+        """Upper bound on covariance condition number."""
+        return self._max_condition_number
+
+    @property
+    def min_generations(self) -> int:
+        """Minimum generations before early stop eligibility."""
+        return self._min_generations
+
+    @property
+    def stagnant_streak(self) -> int:
+        """Current number of consecutive stagnant generations."""
+        return self._stagnant_streak
+
+    @property
+    def generations_recorded(self) -> int:
+        """Number of generations recorded so far."""
+        return len(self._best_fitness_history)
+
+    # -- core logic ----------------------------------------------------------
+
+    def update(
+        self,
+        generation: int,
+        best_fitness: float,
+        cma_state: dict[str, Any] | None = None,
+    ) -> bool:
+        """Record a generation result and return whether to early-stop.
+
+        Args:
+            generation: Zero-based generation index.
+            best_fitness: Best fitness value observed this generation.
+            cma_state: CMA-ES state dict containing ``"cov"`` (the
+                current covariance matrix).  When ``None`` or missing
+                ``"cov"``, the covariance check is treated as passing.
+
+        Returns:
+            ``True`` if the optimization should stop early.
+        """
+
+        best_fitness = float(best_fitness)
+        self._best_fitness_history.append(best_fitness)
+
+        # --- Minimum generation gate ----------------------------------------
+        if int(generation) < self._min_generations:
+            self._stagnant_streak = 0
+            return False
+
+        # --- Rolling fitness improvement ------------------------------------
+        window = self._patience
+        history_len = len(self._best_fitness_history)
+        if history_len <= window:
+            self._stagnant_streak = 0
+            return False
+
+        past_fitness = self._best_fitness_history[history_len - 1 - window]
+        delta = abs(best_fitness - past_fitness)
+        if delta < self._fitness_tolerance:
+            self._stagnant_streak += 1
+        else:
+            self._stagnant_streak = 0
+
+        if self._stagnant_streak < self._patience:
+            return False
+
+        # --- Covariance health check ----------------------------------------
+        if cma_state is not None:
+            cov = cma_state.get("cov")
+            if cov is not None:
+                kappa = covariance_condition_number(cov)
+                if kappa >= self._max_condition_number:
+                    # Covariance is degenerate — do not stop yet.
+                    return False
+
+        # --- All conditions met — emit log and signal stop ------------------
+        log_event(
+            logger,
+            logging.INFO,
+            "cmaes_early_stop",
+            "CMA-ES early stopping triggered",
+            generation=int(generation),
+            stagnant_streak=int(self._stagnant_streak),
+            fitness_tolerance=float(self._fitness_tolerance),
+            delta_fitness=float(delta),
+            best_fitness=float(best_fitness),
+        )
+        return True
+
+    def reset(self) -> None:
+        """Clear internal state for a new optimization run."""
+        self._best_fitness_history.clear()
+        self._stagnant_streak = 0

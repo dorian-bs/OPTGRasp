@@ -35,6 +35,7 @@ Read `docs/control.md` and these source modules:
 - Preserve deterministic phase transitions, especially near-zero release.
 - When adding a control parameter, wire all surfaces: defaults, runtime sync, UI bindings, optimization bounds.
 - Treat force-intent as shared policy — avoid divergent PID/MPC semantics unless explicitly justified.
+- All new/modified code must follow `CLAUDE.md > Python Conventions`: imperative docstrings (never "Execute X"), full type annotations with `X | None` syntax, file-specific module docstrings.
 
 ## Hand-Off Protocol
 Hand off to Runtime when changes affect physics loop timing.

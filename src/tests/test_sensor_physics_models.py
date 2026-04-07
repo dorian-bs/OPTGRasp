@@ -29,6 +29,7 @@ from robot_grasp.robotics.sensing.factory import (
 from robot_grasp.robotics.sensing.models import (
     AnalyticalPneumaticSensor,
     IdealSensor,
+    PassiveMechanicalSensor,
     SurrogateSensor,
 )
 
@@ -36,7 +37,7 @@ from robot_grasp.robotics.sensing.models import (
 class TestSensorPhysicsModels(unittest.TestCase):
     """Validate sensor factory routing and model-family classification for all sensor types."""
     def test_factory_routes_passive_p1(self):
-        """Validate factory routes passive p1."""
+        """Validate factory routes passive p1 to PassiveMechanicalSensor."""
         with tempfile.TemporaryDirectory() as tmp_dir:
             sensor, cfg, ctx = build_sensor_processor(
                 sensor_name="tactile_left_tip",
@@ -45,7 +46,7 @@ class TestSensorPhysicsModels(unittest.TestCase):
                 saturate_limits=False,
             )
 
-        self.assertIsInstance(sensor, IdealSensor)
+        self.assertIsInstance(sensor, PassiveMechanicalSensor)
         self.assertEqual(str(cfg.get("model")), "P1")
         self.assertEqual(int(cfg.get("channel", -1)), 2)
         self.assertEqual(str(cfg.get("processor")), "passive")
@@ -397,6 +398,101 @@ class TestSensorPhysicsModels(unittest.TestCase):
         self.assertTrue(infer_is_passive_model("P1"))
         ctx = infer_default_sensor_context("N1")
         self.assertEqual(ctx.get("benchmark_mode"), "analytical")
+
+
+class TestPassiveMechanicalSensor(unittest.TestCase):
+    """Validate P1 passive mechanical sensor compliance, hysteresis, saturation, and reset."""
+
+    def test_p1_compliance_attenuates_step_input(self):
+        """Step force applied to a fresh sensor produces a sensed force that undershoots."""
+        sensor = PassiveMechanicalSensor(
+            saturate_limits=False,
+            saturation_ceiling_n=1000.0,  # High ceiling to isolate compliance behavior
+        )
+        # Apply a step force from 0 to 5 N.
+        sensed = float(sensor.read(5.0))
+        # With alpha ~0.70 and prev_sensed=0, sensed should be ~3.5 (< 5.0).
+        self.assertGreater(sensed, 0.0)
+        self.assertLess(sensed, 5.0)
+        # After many steps the sensor should converge toward the applied force.
+        for _ in range(200):
+            sensed = float(sensor.read(5.0))
+        self.assertAlmostEqual(sensed, 5.0, places=1)
+
+    def test_p1_hysteresis_loop_area_positive(self):
+        """Loading and unloading paths must enclose a non-zero area (energy dissipation)."""
+        sensor = PassiveMechanicalSensor(
+            saturate_limits=False,
+            saturation_ceiling_n=100.0,  # High ceiling to avoid saturation interference
+        )
+        n_steps = 50
+        forces_up = [float(i) / n_steps * 10.0 for i in range(n_steps + 1)]
+        forces_down = list(reversed(forces_up))
+
+        loading_path = []
+        for f in forces_up:
+            loading_path.append(float(sensor.read(f)))
+
+        unloading_path = []
+        for f in forces_down:
+            unloading_path.append(float(sensor.read(f)))
+
+        # Compute area between loading and unloading curves using the
+        # trapezoidal rule. The hysteresis loop encloses positive area
+        # because unloading lags behind loading.
+        #
+        # We compare sensed values at the same applied-force levels.
+        # loading_path[i] corresponds to force_up[i] (ascending).
+        # unloading_path[i] corresponds to force_down[i] = force_up[n_steps - i] (descending).
+        # So unloading at the same force level as loading[i] is unloading_path[n_steps - i].
+        area = 0.0
+        for i in range(n_steps):
+            f0 = forces_up[i]
+            f1 = forces_up[i + 1]
+            load_avg = 0.5 * (loading_path[i] + loading_path[i + 1])
+            # Unloading at same force levels (reversed index)
+            unload_avg = 0.5 * (
+                unloading_path[n_steps - i] + unloading_path[n_steps - i - 1]
+            )
+            area += abs(unload_avg - load_avg) * (f1 - f0)
+
+        self.assertGreater(area, 0.0, "Hysteresis loop must enclose positive area")
+
+    def test_p1_saturation_clips_at_material_ceiling(self):
+        """Forces far above the saturation ceiling must be soft-clamped below the ceiling."""
+        ceiling = 10.0
+        sensor = PassiveMechanicalSensor(
+            saturate_limits=False,
+            saturation_ceiling_n=ceiling,
+        )
+        # Apply a very large force and let the sensor settle.
+        for _ in range(300):
+            sensed = float(sensor.read(1000.0))
+        # tanh(1000/10) is effectively 1.0, so sensed converges to ceiling.
+        self.assertLessEqual(sensed, ceiling + 0.01)
+        self.assertGreater(sensed, ceiling * 0.95)
+
+    def test_p1_reset_clears_hysteresis_state(self):
+        """After reset(), the sensor must behave identically to a freshly constructed one."""
+        sensor = PassiveMechanicalSensor(saturate_limits=False)
+        # Drive state
+        for _ in range(20):
+            sensor.read(5.0)
+        self.assertGreater(sensor._prev_sensed, 0.0)
+        self.assertGreater(sensor._prev_force, 0.0)
+
+        # Reset
+        sensor.reset()
+        self.assertEqual(sensor._prev_sensed, 0.0)
+        self.assertEqual(sensor._prev_force, 0.0)
+
+        # First read after reset must match a fresh sensor
+        fresh = PassiveMechanicalSensor(saturate_limits=False)
+        self.assertAlmostEqual(
+            float(sensor.read(5.0)),
+            float(fresh.read(5.0)),
+            places=12,
+        )
 
 
 if __name__ == "__main__":

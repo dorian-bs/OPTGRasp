@@ -50,6 +50,7 @@ from robot_grasp.optimization.core.fitness import (
     resolve_fitness_weights,
 )
 from robot_grasp.optimization.core.engine import (
+    ConvergenceDetector,
     cmaes_next_population as _cmaes_next_population_impl,
     evaluation_scenario_sequence as _evaluation_scenario_sequence_impl,
     mutate_candidate as _mutate_candidate_impl,
@@ -2315,6 +2316,22 @@ class UIOptimizationMixin:
         global_scored_insert_seq = 0
         total_evaluated_count = 0
         cma_state = {}
+        convergence_detector = ConvergenceDetector(
+            fitness_tolerance=float(getattr(
+                self, "optimization_convergence_fitness_tolerance",
+                ConvergenceDetector.__init__.__defaults__[0] if ConvergenceDetector.__init__.__defaults__ else 1e-4,
+            ) if hasattr(self, "optimization_convergence_fitness_tolerance") else 1e-4),
+            patience=int(getattr(
+                self, "optimization_convergence_patience", 5,
+            ) if hasattr(self, "optimization_convergence_patience") else 5),
+            max_condition_number=float(getattr(
+                self, "optimization_convergence_max_condition_number", 1e6,
+            ) if hasattr(self, "optimization_convergence_max_condition_number") else 1e6),
+            min_generations=int(getattr(
+                self, "optimization_convergence_min_generations", 10,
+            ) if hasattr(self, "optimization_convergence_min_generations") else 10),
+        )
+        early_stopped = False
         worker_pool = None
         worker_stop_event = None
         self._optimization_stop_event = None
@@ -2663,6 +2680,26 @@ class UIOptimizationMixin:
                         "candidate_controller_compute_ms_mean": float(np.mean(generation_candidate_controller_compute_ms_values)) if generation_candidate_controller_compute_ms_values else 0.0,
                     }
                 )
+
+                # -- Convergence detection and early stopping ----------------
+                if convergence_detector.update(gen_idx, generation_best, cma_state):
+                    early_stopped = True
+                    with self.state.lock:
+                        self.state.optimization_status = (
+                            f"early stop at generation {gen_idx}/{generations} "
+                            f"(fitness stagnant for {convergence_detector.stagnant_streak} generations)"
+                        )
+                    _emit_progress({
+                        "generation": int(gen_idx),
+                        "generations": int(generations),
+                        "generation_mean": float(generation_mean),
+                        "generation_best": float(generation_best),
+                        "best_fitness": float(new_best),
+                        "status": f"early stop at generation {gen_idx}",
+                        "done": True,
+                        "early_stopped": True,
+                    })
+                    break
 
                 elites = [dict(item["candidate"]) for item in scored[:elite_count]]
                 if optimization_algorithm == "cmaes_cov":

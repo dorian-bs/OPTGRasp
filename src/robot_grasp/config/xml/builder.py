@@ -10,8 +10,10 @@ Invariants and safety constraints:
 """
 
 
+import collections
 import hashlib
 import logging
+import threading
 from typing import Iterable, Mapping, Any
 import xml.etree.ElementTree as ET
 
@@ -19,9 +21,10 @@ logger = logging.getLogger(__name__)
 
 __all__ = ["build_active_xml", "clear_xml_cache"]
 
-# Content-addressable XML build cache. Keys are derived from all inputs
-# that determine the XML output. FIFO eviction when size exceeds max.
-_xml_build_cache: dict[str, str] = {}
+# Content-addressable XML build cache with LRU eviction.
+# Thread-safe via _xml_cache_lock; OrderedDict tracks access order.
+_xml_build_cache: collections.OrderedDict[str, str] = collections.OrderedDict()
+_xml_cache_lock = threading.Lock()
 _XML_CACHE_MAX_SIZE = 4
 
 
@@ -57,7 +60,8 @@ def _make_xml_cache_key(
 
 def clear_xml_cache() -> None:
     """Clear the XML build cache. Call on optimization stop."""
-    _xml_build_cache.clear()
+    with _xml_cache_lock:
+        _xml_build_cache.clear()
 
 
 def _filter_sensor_block(sensor_block: ET.Element | None, active_sensors: set[str]) -> None:
@@ -125,13 +129,16 @@ def build_active_xml(
     active_sensor_set = frozenset(str(name) for name in active_sensors if str(name))
     cache_key = _make_xml_cache_key(base_xml_path, active_sensor_set, sensor_config, object_material_params)
 
-    cached = _xml_build_cache.get(cache_key)
-    if cached is not None:
-        logger.debug(
-            "XML build cache hit",
-            extra={"event": "xml_build_cache_hit", "cache_key": cache_key[:12]},
-        )
-        return cached
+    with _xml_cache_lock:
+        cached = _xml_build_cache.get(cache_key)
+        if cached is not None:
+            # Move to end for LRU ordering.
+            _xml_build_cache.move_to_end(cache_key)
+            logger.debug(
+                "XML build cache hit",
+                extra={"event": "xml_build_cache_hit", "cache_key": cache_key[:12]},
+            )
+            return cached
 
     tree = ET.parse(base_xml_path)
     root = tree.getroot()
@@ -147,9 +154,14 @@ def build_active_xml(
 
     result = ET.tostring(root, encoding="unicode")
 
-    if len(_xml_build_cache) >= _XML_CACHE_MAX_SIZE:
-        _xml_build_cache.pop(next(iter(_xml_build_cache)))
-    _xml_build_cache[cache_key] = result
+    with _xml_cache_lock:
+        if cache_key in _xml_build_cache:
+            # Another thread may have inserted while we were building.
+            _xml_build_cache.move_to_end(cache_key)
+        else:
+            while len(_xml_build_cache) >= _XML_CACHE_MAX_SIZE:
+                _xml_build_cache.popitem(last=False)  # Evict LRU (oldest)
+            _xml_build_cache[cache_key] = result
 
     logger.debug(
         "XML build cache miss",

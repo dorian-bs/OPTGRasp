@@ -123,8 +123,11 @@ Use `robot_grasp.config.runtime_logging`:
 - Env: `OPT_LOG_LEVEL` (default INFO), `OPT_LOG_FORMAT` (text/json), `OPT_LOG_FILE`, `OPT_RUN_ID`
 
 ## Python Conventions
-- Module docstrings: include "Role in runtime architecture:", "Key collaborators:", "Invariants and safety constraints:" (except `__init__.py` and test files)
-- Public functions/classes/methods need docstrings
+- **Module docstrings**: one-line summary + "Role in runtime architecture:", "Key collaborators:", "Invariants and safety constraints:" — content must be file-specific, not boilerplate (`__init__.py`: one-sentence minimum; test files: one-line scope identifier)
+- **Class docstrings**: imperative one-line summary + purpose/lifecycle — never "Implement X behavior"
+- **Function/method docstrings**: imperative mood ("Compute X", not "Computes" or "Execute X"), Google-style Args/Returns/Raises — public and protected required; private only when >15 lines or non-obvious
+- **Type annotations**: all parameters and return types annotated; use `X | None` not `Optional[X]`
+- **No type duplication**: types live in signatures, not repeated in docstrings
 - Use structured logging, not print()
 
 ## Known Issues

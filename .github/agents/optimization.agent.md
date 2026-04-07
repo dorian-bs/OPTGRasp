@@ -36,6 +36,7 @@ Read `docs/optimization.md` and these source modules:
 - Keep UI-coupled worker behavior thread-safe and queue-safe.
 - Keep headless and UI-backed evaluation semantics aligned unless intentionally split and documented.
 - Document expected metric shifts when changing objectives, weights, or sampling.
+- All new/modified code must follow `CLAUDE.md > Python Conventions`: imperative docstrings (never "Execute X"), full type annotations with `X | None` syntax, file-specific module docstrings.
 
 ## Hand-Off Protocol
 Hand off to Runtime when evaluation loop changes affect physics stepping.

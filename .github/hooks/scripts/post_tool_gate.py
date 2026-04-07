@@ -35,6 +35,16 @@ REQUIRED_MODULE_DOC_SECTIONS = (
     "Invariants and safety constraints:",
 )
 
+# Banned docstring patterns — auto-generated placeholders that provide zero value.
+BANNED_DOCSTRING_RE = re.compile(
+    r"^(Execute\s+\w|Implement\s+\w+.*\bbehavior\b)",
+    re.IGNORECASE,
+)
+
+# Legacy type annotation pattern — Optional[X] should be X | None.
+OPTIONAL_IMPORT_RE = re.compile(r"\bOptional\[")
+UNION_IMPORT_RE = re.compile(r"\bUnion\[")
+
 _T = "src/tests/"
 _S = "src/robot_grasp/"
 
@@ -351,15 +361,49 @@ def _check_python_docs(repo_root: Path, py_files: list[str]) -> list[str]:
                 if section not in mod_doc:
                     fails.append(f"{rel}: module docstring missing section '{section}'")
 
+        # Check for banned Optional[X] / Union[X, Y] in source (not in test files)
+        if not is_test:
+            for line_no, line in enumerate(source.splitlines(), 1):
+                stripped = line.strip()
+                # Skip import lines and comments
+                if stripped.startswith(("#", "from typing import", "import typing")):
+                    continue
+                if OPTIONAL_IMPORT_RE.search(line):
+                    fails.append(f"{rel}:{line_no}: use 'X | None' instead of 'Optional[X]'")
+                    break  # one warning per file
+                if UNION_IMPORT_RE.search(line):
+                    fails.append(f"{rel}:{line_no}: use 'X | Y' instead of 'Union[X, Y]'")
+                    break  # one warning per file
+
         for node in tree.body:
             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 if is_test and node.name.startswith("test_"):
                     continue
                 if not node.name.startswith("_") and not ast.get_docstring(node, clean=False):
                     fails.append(f"{rel}:{node.lineno}: public function '{node.name}' missing docstring")
+                # Check for banned placeholder docstrings on public functions
+                if not node.name.startswith("_"):
+                    doc = ast.get_docstring(node, clean=True)
+                    if doc and BANNED_DOCSTRING_RE.match(doc.strip()):
+                        fails.append(
+                            f"{rel}:{node.lineno}: function '{node.name}' has banned placeholder docstring"
+                        )
+                # Check for missing return type annotation on public/protected functions
+                if not is_test and not node.name.startswith("__"):
+                    if node.returns is None:
+                        fails.append(
+                            f"{rel}:{node.lineno}: function '{node.name}' missing return type annotation"
+                        )
             elif isinstance(node, ast.ClassDef):
                 if not node.name.startswith("_") and not ast.get_docstring(node, clean=False):
                     fails.append(f"{rel}:{node.lineno}: public class '{node.name}' missing docstring")
+                # Check for banned placeholder docstrings on classes
+                if not node.name.startswith("_"):
+                    doc = ast.get_docstring(node, clean=True)
+                    if doc and BANNED_DOCSTRING_RE.match(doc.strip()):
+                        fails.append(
+                            f"{rel}:{node.lineno}: class '{node.name}' has banned placeholder docstring"
+                        )
                 for member in node.body:
                     if isinstance(member, (ast.FunctionDef, ast.AsyncFunctionDef)):
                         name = member.name
@@ -368,6 +412,17 @@ def _check_python_docs(repo_root: Path, py_files: list[str]) -> list[str]:
                         if not ast.get_docstring(member, clean=False):
                             fails.append(
                                 f"{rel}:{member.lineno}: public method '{node.name}.{name}' missing docstring"
+                            )
+                        # Check banned placeholders on public methods
+                        doc = ast.get_docstring(member, clean=True)
+                        if doc and BANNED_DOCSTRING_RE.match(doc.strip()):
+                            fails.append(
+                                f"{rel}:{member.lineno}: method '{node.name}.{name}' has banned placeholder docstring"
+                            )
+                        # Check return type annotation on public methods
+                        if not is_test and member.returns is None:
+                            fails.append(
+                                f"{rel}:{member.lineno}: method '{node.name}.{name}' missing return type annotation"
                             )
     return fails
 

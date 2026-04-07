@@ -6,6 +6,7 @@ Key collaborators:
     - `robot_grasp.robotics.sensing.defaults`
     - `robot_grasp.robotics.sensing.models.AnalyticalPneumaticSensor`
     - `robot_grasp.robotics.sensing.models.IdealSensor`
+    - `robot_grasp.robotics.sensing.models.PassiveMechanicalSensor`
 Invariants and safety constraints:
     - Keep sensing behavior grounded in calibration-driven model assumptions.
     - Preserve explicit saturation and fallback behavior for modeled and idealized paths.
@@ -23,6 +24,7 @@ from . import defaults as sensor_defaults
 from robot_grasp.robotics.sensing.models import (
     AnalyticalPneumaticSensor,
     IdealSensor,
+    PassiveMechanicalSensor,
     SurrogateSensor,
 )
 
@@ -183,16 +185,47 @@ def build_sensor_processor(
         )
 
     if requested_model in _PASSIVE_SENSOR_FAMILIES:
-        normalized_cfg.setdefault("processor", "passive")
-        return (
-            IdealSensor(
-                saturate_limits=saturate_limits,
-                min_force_n=min_force_n,
-                max_force_n=max_force_n,
+        passive_cfg = normalized_cfg.get("passive_mechanical", {})
+        if not isinstance(passive_cfg, Mapping):
+            passive_cfg = {}
+
+        processor = PassiveMechanicalSensor(
+            saturate_limits=saturate_limits,
+            young_modulus_pa=float(
+                passive_cfg.get(
+                    "young_modulus_pa",
+                    sensor_defaults.DEFAULT_P1_YOUNG_MODULUS_PA,
+                )
             ),
-            normalized_cfg,
-            infer_default_sensor_context(requested_model),
+            contact_frequency_hz=float(
+                passive_cfg.get(
+                    "contact_frequency_hz",
+                    sensor_defaults.DEFAULT_P1_CONTACT_FREQUENCY_HZ,
+                )
+            ),
+            compliance_reference_pa=float(
+                passive_cfg.get(
+                    "compliance_reference_pa",
+                    sensor_defaults.DEFAULT_P1_COMPLIANCE_REFERENCE_PA,
+                )
+            ),
+            hysteresis_loss_fraction=float(
+                passive_cfg.get(
+                    "hysteresis_loss_fraction",
+                    sensor_defaults.DEFAULT_P1_HYSTERESIS_LOSS_FRACTION,
+                )
+            ),
+            saturation_ceiling_n=float(
+                passive_cfg.get(
+                    "saturation_ceiling_n",
+                    sensor_defaults.DEFAULT_P1_SATURATION_CEILING_N,
+                )
+            ),
+            min_force_n=min_force_n,
+            max_force_n=max_force_n,
         )
+        normalized_cfg.setdefault("processor", "passive")
+        return processor, normalized_cfg, infer_default_sensor_context(requested_model)
 
     if requested_model in _ANALYTICAL_SENSOR_FAMILIES:
         analytical_cfg = normalized_cfg.get("analytical", {})

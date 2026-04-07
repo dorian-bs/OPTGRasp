@@ -302,6 +302,131 @@ class TestPythonDocGate(unittest.TestCase):
             proc = _run_gate(repo, payload)
             self.assertEqual(proc.returncode, 0)
 
+    def test_gate_rejects_execute_placeholder_docstring(self) -> None:
+        """Reject public functions with 'Execute X' placeholder docstrings."""
+        with _temporary_git_repo() as repo:
+            source = '''"""Valid module.
+
+Role in runtime architecture:
+    Test module.
+Key collaborators:
+    - None.
+Invariants and safety constraints:
+    - None.
+"""
+
+
+def bad_function() -> int:
+    """Execute bad function."""
+    return 1
+'''
+            file_path = _write_file(repo, "src/robot_grasp/bad_placeholder.py", source)
+            payload = {"tool_name": "apply_patch", "path": str(file_path)}
+            proc = _run_gate(repo, payload)
+            output = proc.stdout + proc.stderr
+            self.assertEqual(proc.returncode, 2)
+            self.assertIn("banned placeholder docstring", output)
+
+    def test_gate_rejects_implement_behavior_docstring(self) -> None:
+        """Reject classes with 'Implement X behavior' placeholder docstrings."""
+        with _temporary_git_repo() as repo:
+            source = '''"""Valid module.
+
+Role in runtime architecture:
+    Test module.
+Key collaborators:
+    - None.
+Invariants and safety constraints:
+    - None.
+"""
+
+
+class BadClass:
+    """Implement BadClass behavior."""
+    pass
+'''
+            file_path = _write_file(repo, "src/robot_grasp/bad_impl.py", source)
+            payload = {"tool_name": "apply_patch", "path": str(file_path)}
+            proc = _run_gate(repo, payload)
+            output = proc.stdout + proc.stderr
+            self.assertEqual(proc.returncode, 2)
+            self.assertIn("banned placeholder docstring", output)
+
+    def test_gate_rejects_missing_return_type(self) -> None:
+        """Reject public functions without return type annotations."""
+        with _temporary_git_repo() as repo:
+            source = '''"""Valid module.
+
+Role in runtime architecture:
+    Test module.
+Key collaborators:
+    - None.
+Invariants and safety constraints:
+    - None.
+"""
+
+
+def untyped_function(x):
+    """Do something."""
+    return x
+'''
+            file_path = _write_file(repo, "src/robot_grasp/no_return_type.py", source)
+            payload = {"tool_name": "apply_patch", "path": str(file_path)}
+            proc = _run_gate(repo, payload)
+            output = proc.stdout + proc.stderr
+            self.assertEqual(proc.returncode, 2)
+            self.assertIn("missing return type annotation", output)
+
+    def test_gate_rejects_optional_syntax(self) -> None:
+        """Reject source files using Optional[X] instead of X | None."""
+        with _temporary_git_repo() as repo:
+            source = '''"""Valid module.
+
+Role in runtime architecture:
+    Test module.
+Key collaborators:
+    - None.
+Invariants and safety constraints:
+    - None.
+"""
+
+from typing import Optional
+
+
+def typed_function(x: Optional[int] = None) -> int:
+    """Do something."""
+    return x or 0
+'''
+            file_path = _write_file(repo, "src/robot_grasp/legacy_optional.py", source)
+            payload = {"tool_name": "apply_patch", "path": str(file_path)}
+            proc = _run_gate(repo, payload)
+            output = proc.stdout + proc.stderr
+            self.assertEqual(proc.returncode, 2)
+            self.assertIn("use 'X | None' instead of 'Optional[X]'", output)
+
+    def test_gate_allows_good_modern_annotations(self) -> None:
+        """Pass for functions with proper modern type annotations and meaningful docstrings."""
+        with _temporary_git_repo() as repo:
+            source = '''"""Valid module.
+
+Role in runtime architecture:
+    Test module.
+Key collaborators:
+    - None.
+Invariants and safety constraints:
+    - None.
+"""
+
+
+def good_function(x: int, y: float | None = None) -> float:
+    """Compute result from inputs."""
+    return float(x) + (y or 0.0)
+'''
+            file_path = _write_file(repo, "src/robot_grasp/good_modern.py", source)
+            payload = {"tool_name": "apply_patch", "path": str(file_path)}
+            proc = _run_gate(repo, payload)
+            self.assertEqual(proc.returncode, 0)
+
 
 # --- Helper function tests ---
 

@@ -74,6 +74,16 @@ def _surrogate_defaults() -> dict[str, object]:
     }
 
 
+def _passive_mechanical_defaults() -> dict[str, object]:
+    return {
+        "young_modulus_pa": sensor_defaults.DEFAULT_P1_YOUNG_MODULUS_PA,
+        "contact_frequency_hz": sensor_defaults.DEFAULT_P1_CONTACT_FREQUENCY_HZ,
+        "compliance_reference_pa": sensor_defaults.DEFAULT_P1_COMPLIANCE_REFERENCE_PA,
+        "hysteresis_loss_fraction": sensor_defaults.DEFAULT_P1_HYSTERESIS_LOSS_FRACTION,
+        "saturation_ceiling_n": sensor_defaults.DEFAULT_P1_SATURATION_CEILING_N,
+    }
+
+
 def sensor_preset_for_model(model_name: str, sensor_name: str = "") -> dict[str, object]:
     """Execute sensor preset for model."""
     model = sensor_defaults.canonical_sensor_model_name(model_name)
@@ -86,7 +96,9 @@ def sensor_preset_for_model(model_name: str, sensor_name: str = "") -> dict[str,
         )
     else:
         cfg = _base_preset(model)
-        if model == "N1":
+        if model == "P1":
+            cfg["passive_mechanical"] = _passive_mechanical_defaults()
+        elif model == "N1":
             cfg["analytical"] = _analytical_defaults()
         elif model == "A2":
             cfg["surrogate"] = _surrogate_defaults()

@@ -2,6 +2,8 @@
 
 Role in runtime architecture:
     Defines canonical configuration contracts consumed by runtime, control, sensing, and optimization paths.
+    Auto-discovers all ``.json`` files in ``SCENARIO_DATA_DIR`` at import time,
+    enabling user-added scenario files to appear on the next import or restart.
 Key collaborators:
     - `robot_grasp.robotics.robots.profiles.default_camera_for_xml`
     - `robot_grasp.robotics.robots.profiles.default_scenario_for_xml`
@@ -10,6 +12,7 @@ Key collaborators:
 Invariants and safety constraints:
     - Keep behavior deterministic for fixed inputs and fixed scenario state.
     - Keep interfaces explicit and avoid hidden compatibility shims.
+    - ``manual_hold`` is always present in the registry (inline fallback).
 """
 
 
@@ -17,6 +20,7 @@ from __future__ import annotations
 
 
 import json
+import logging
 
 import numpy as np
 
@@ -24,14 +28,10 @@ from robot_grasp.config.paths import SCENARIO_DATA_DIR
 from robot_grasp.config.runtime_logging import log_event
 from robot_grasp.config.scenarios.models import ScenarioDefinition
 
+_logger = logging.getLogger(__name__)
 
-_SCENARIO_FILES = [
-    "manual_hold",
-    "lift_cycle",
-    "squeeze_hold",
-    "grip_pulses",
-    "interaction_stress_long",
-]
+
+_REQUIRED_JSON_FIELDS = {"scenario_id", "label", "channels", "keyframes"}
 
 _FALLBACK_MANUAL_HOLD_CHANNELS = ("lift", "left_j1", "left_j2", "right_j1", "right_j2")
 _FALLBACK_MANUAL_HOLD_KEYFRAMES = np.array(
@@ -43,11 +43,55 @@ _FALLBACK_MANUAL_HOLD_KEYFRAMES = np.array(
 )
 
 
+def _validate_scenario_data(data: dict) -> None:
+    """Validate that raw JSON data contains all required fields and sane shapes.
+
+    Raises ``ValueError`` for missing fields or inconsistent dimensions.
+    """
+
+    missing = _REQUIRED_JSON_FIELDS - set(data.keys())
+    if missing:
+        raise ValueError(f"Missing required fields: {sorted(missing)}")
+
+    channels = data["channels"]
+    if not isinstance(channels, list) or len(channels) == 0:
+        raise ValueError("'channels' must be a non-empty list of strings")
+
+    keyframes = data["keyframes"]
+    if not isinstance(keyframes, list) or len(keyframes) == 0:
+        raise ValueError("'keyframes' must be a non-empty list of rows")
+
+    n_channels = len(channels)
+    expected_cols = n_channels + 1  # time column + one per channel
+    for row_idx, row in enumerate(keyframes):
+        if len(row) != expected_cols:
+            raise ValueError(
+                f"Keyframe row {row_idx} has {len(row)} columns, "
+                f"expected {expected_cols} (1 time + {n_channels} channels)"
+            )
+
+    force_targets = data.get("force_targets")
+    if force_targets is not None:
+        if not isinstance(force_targets, list):
+            raise ValueError("'force_targets' must be a list or null")
+        for row_idx, row in enumerate(force_targets):
+            if len(row) != 2:
+                raise ValueError(
+                    f"force_targets row {row_idx} has {len(row)} columns, expected 2"
+                )
+
+
 def _load_scenario_from_json(path: str) -> ScenarioDefinition:
-    """Load a single scenario definition from a JSON file on disk."""
+    """Load a single scenario definition from a JSON file on disk.
+
+    Validates all required fields and channel/keyframe consistency before
+    constructing the ``ScenarioDefinition``.
+    """
 
     with open(path, "r") as fh:
         data = json.load(fh)
+
+    _validate_scenario_data(data)
 
     keyframes = np.array(data["keyframes"], dtype=np.float64)
     channels = tuple(data["channels"])
@@ -75,31 +119,89 @@ def _load_scenario_from_json(path: str) -> ScenarioDefinition:
     )
 
 
+def scenario_to_dict(scenario: ScenarioDefinition) -> dict:
+    """Serialize a ``ScenarioDefinition`` to a JSON-compatible dict.
+
+    The output format matches the JSON schema expected by
+    ``_load_scenario_from_json``, enabling lossless round-trip persistence.
+    """
+
+    channels = list(scenario.channels)
+    times = np.asarray(scenario.times, dtype=np.float64)
+    values = np.asarray(scenario.values, dtype=np.float64)
+    keyframes = np.column_stack([times, values]).tolist()
+
+    force_targets = None
+    if scenario.target_force_times is not None and scenario.target_force_values is not None:
+        ft = np.column_stack([
+            np.asarray(scenario.target_force_times, dtype=np.float64),
+            np.asarray(scenario.target_force_values, dtype=np.float64),
+        ])
+        force_targets = ft.tolist()
+
+    return {
+        "scenario_id": scenario.scenario_id,
+        "label": scenario.label,
+        "channels": channels,
+        "keyframes": keyframes,
+        "force_targets": force_targets,
+        "default_camera": scenario.default_camera,
+    }
+
+
+def _discover_scenario_files() -> list[tuple[str, str]]:
+    """Discover all ``.json`` files in ``SCENARIO_DATA_DIR``.
+
+    Returns a list of ``(scenario_id_stem, absolute_path)`` tuples sorted by
+    filename stem to ensure deterministic ordering.
+    """
+
+    if not SCENARIO_DATA_DIR.is_dir():
+        log_event(_logger, logging.WARNING, "scenario_data_dir_missing", "Scenario data directory not found", path=str(SCENARIO_DATA_DIR))
+        return []
+
+    pairs = []
+    for json_path in sorted(SCENARIO_DATA_DIR.glob("*.json")):
+        pairs.append((json_path.stem, str(json_path)))
+    return pairs
+
+
 def _build_registry() -> dict[str, ScenarioDefinition]:
     """Eagerly load all scenario JSON files into a registry dict.
 
-    Falls back to an inline manual_hold definition if JSON loading fails.
+    Discovers every ``.json`` file in ``SCENARIO_DATA_DIR`` at import time.
+    User-added JSON files are automatically included on the next import or
+    restart.  Falls back to an inline ``manual_hold`` definition when no valid
+    ``manual_hold.json`` can be loaded.
     """
 
     registry: dict[str, ScenarioDefinition] = {}
-    for scenario_id in _SCENARIO_FILES:
-        json_path = SCENARIO_DATA_DIR / f"{scenario_id}.json"
+    for scenario_id, json_path in _discover_scenario_files():
         try:
-            registry[scenario_id] = _load_scenario_from_json(str(json_path))
+            loaded = _load_scenario_from_json(json_path)
+            # Use the scenario_id from the JSON payload, not the filename stem,
+            # but key the registry by the payload id to avoid collisions.
+            registry[loaded.scenario_id] = loaded
         except Exception:
             log_event(
+                _logger,
+                logging.WARNING,
                 "scenario_json_load_failed",
+                "Failed to load scenario JSON",
                 scenario_id=scenario_id,
-                path=str(json_path),
+                path=json_path,
             )
-            if scenario_id == "manual_hold":
-                registry["manual_hold"] = ScenarioDefinition(
-                    scenario_id="manual_hold",
-                    label="Manual Hold",
-                    channels=_FALLBACK_MANUAL_HOLD_CHANNELS,
-                    times=_FALLBACK_MANUAL_HOLD_KEYFRAMES[:, 0],
-                    values=_FALLBACK_MANUAL_HOLD_KEYFRAMES[:, 1:],
-                )
+
+    # Guarantee manual_hold is always present as the fallback target.
+    if "manual_hold" not in registry:
+        log_event(_logger, logging.WARNING, "scenario_manual_hold_fallback_activated", "Activating inline manual_hold fallback")
+        registry["manual_hold"] = ScenarioDefinition(
+            scenario_id="manual_hold",
+            label="Manual Hold",
+            channels=_FALLBACK_MANUAL_HOLD_CHANNELS,
+            times=_FALLBACK_MANUAL_HOLD_KEYFRAMES[:, 0],
+            values=_FALLBACK_MANUAL_HOLD_KEYFRAMES[:, 1:],
+        )
     return registry
 
 
@@ -160,4 +262,5 @@ __all__ = [
     "list_scenario_labels",
     "scenario_id_to_label",
     "scenario_label_to_id",
+    "scenario_to_dict",
 ]

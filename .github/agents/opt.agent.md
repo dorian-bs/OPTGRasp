@@ -33,6 +33,7 @@ Route to specialists when scope is narrow and risk is high:
 - Keep force-control outputs bounded with explicit fallback.
 - Preserve lock-safe SharedState and thread boundaries.
 - Use structured logging, not print().
+- All new/modified code must follow `CLAUDE.md > Python Conventions`: imperative docstrings (never "Execute X"), full type annotations with `X | None` syntax, file-specific module docstrings.
 - Report what changed, why it's safe, tests run, and residual risks.
 
 ## Hand-Off Protocol

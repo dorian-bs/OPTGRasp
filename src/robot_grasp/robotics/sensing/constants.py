@@ -184,6 +184,14 @@ DEFAULT_SURROGATE_OUTPUT_SCALE = 1.0
 DEFAULT_SURROGATE_SCALAR_MODE = "l2"
 DEFAULT_SURROGATE_FORCE_TO_DEPTH_M_PER_N = 3e-4
 
+# Passive mechanical (P1) defaults
+DEFAULT_P1_YOUNG_MODULUS_PA = 3.2e4  # Pa, from passive_structural material profile
+DEFAULT_P1_CONTACT_FREQUENCY_HZ = 500.0  # Hz, nominal contact sampling rate
+DEFAULT_P1_REFERENCE_FREQUENCY_HZ = 500.0  # Hz, reference frequency for alpha normalization
+DEFAULT_P1_COMPLIANCE_REFERENCE_PA = 1.4e4  # Pa, tuned for alpha ~0.70 at default E
+DEFAULT_P1_HYSTERESIS_LOSS_FRACTION = 0.12  # Fraction of energy lost in loading/unloading
+DEFAULT_P1_SATURATION_CEILING_N = 20.0  # N, soft-clamp ceiling for material-dependent saturation
+
 # Default tip parameter presets used by `presets.py`
 DEFAULT_TIP_LENGTH_M = 0.06
 DEFAULT_TIP_DIAMETER_M = 0.025
@@ -314,6 +322,14 @@ SURROGATE_SENSOR_DEFAULTS = {
     "force_to_depth_m_per_n": DEFAULT_SURROGATE_FORCE_TO_DEPTH_M_PER_N,
 }
 
+PASSIVE_MECHANICAL_SENSOR_DEFAULTS = {
+    "young_modulus_pa": DEFAULT_P1_YOUNG_MODULUS_PA,
+    "contact_frequency_hz": DEFAULT_P1_CONTACT_FREQUENCY_HZ,
+    "compliance_reference_pa": DEFAULT_P1_COMPLIANCE_REFERENCE_PA,
+    "hysteresis_loss_fraction": DEFAULT_P1_HYSTERESIS_LOSS_FRACTION,
+    "saturation_ceiling_n": DEFAULT_P1_SATURATION_CEILING_N,
+}
+
 SENSOR_CONTEXT_DEFAULTS = {
     "temperature_c": DEFAULT_SENSOR_CONTEXT_TEMPERATURE_C,
     "human_touch": DEFAULT_SENSOR_CONTEXT_HUMAN_TOUCH,
@@ -332,6 +348,7 @@ DEFAULTS_SECTIONS = {
     "tip_profile_defaults": TIP_PROFILE_DEFAULTS,
     "tip_material_profiles": TIP_MATERIAL_PROFILE_PARAMS,
     "tip_material_profile_by_family": TIP_MATERIAL_PROFILE_BY_FAMILY,
+    "passive_mechanical": PASSIVE_MECHANICAL_SENSOR_DEFAULTS,
     "analytical": ANALYTICAL_SENSOR_DEFAULTS,
     "surrogate": SURROGATE_SENSOR_DEFAULTS,
     "context": SENSOR_CONTEXT_DEFAULTS,

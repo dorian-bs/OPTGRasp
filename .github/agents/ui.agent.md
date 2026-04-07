@@ -37,6 +37,7 @@ Read `docs/architecture.md` and these source modules:
 - Keep SharedState lock boundaries explicit.
 - Preserve persistence schema compatibility or version changes explicitly.
 - Keep callback side effects deterministic and bounded.
+- All new/modified code must follow `CLAUDE.md > Python Conventions`: imperative docstrings (never "Execute X"), full type annotations with `X | None` syntax, file-specific module docstrings.
 
 ## Hand-Off Protocol
 Hand off to Runtime when SharedState mutations affect physics loop invariants.

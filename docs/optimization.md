@@ -48,6 +48,29 @@ Key modules:
 - Schema-versioned result payloads.
 - Same `SharedState` and control lifecycle as interactive mode.
 
+### Convergence Detection and Early Stopping
+
+The CMA-ES loop supports convergence-based early termination via `ConvergenceDetector` (in `optimization/core/engine.py`). Early stopping fires when **all** of the following hold simultaneously:
+
+1. **Fitness stagnation**: `abs(best_fitness[gen] - best_fitness[gen - patience]) < fitness_tolerance` for `patience` consecutive generations.
+2. **Covariance health**: The covariance condition number `kappa = max(eigenvalues) / min(eigenvalues)` is below `max_condition_number` (i.e. the search distribution is not degenerate).
+3. **Minimum generation floor**: At least `min_generations` have elapsed.
+
+**Defaults (conservative, easily disabled):**
+
+| Parameter | Default | Description |
+|-----------|---------|-------------|
+| `fitness_tolerance` | `1e-4` | Minimum absolute fitness delta to count as progress |
+| `patience` | `5` | Consecutive stagnant generations required |
+| `max_condition_number` | `1e6` | Covariance condition number ceiling |
+| `min_generations` | `10` | Minimum generations before eligibility |
+
+The detector emits a structured `log_event` (`cmaes_early_stop`) when early stopping triggers, including generation count, stagnant streak, and fitness delta.
+
+To disable early stopping, set `patience` higher than `generations` or `min_generations` above the total generation budget.
+
+**Covariance condition number** is computed by `covariance_condition_number()` in `optimization/core/evolution.py`. A high condition number indicates an ill-conditioned search ellipsoid where one dimension dominates -- early stopping is blocked in this state to avoid premature convergence on a degenerate distribution.
+
 ## A2 Surrogate Training
 
 **Entrypoint:** `run/model_validation/train_a2_surrogate.py`
@@ -133,5 +156,6 @@ python -m pytest \
   src/tests/test_optimization_scale_normalization.py \
   src/tests/test_optimization_fitness_components.py \
   src/tests/test_optimization_scenario_sampling.py \
-  src/tests/test_optimization_evolution_plot_data.py -q
+  src/tests/test_optimization_evolution_plot_data.py \
+  src/tests/test_optimization_convergence_detection.py -q
 ```

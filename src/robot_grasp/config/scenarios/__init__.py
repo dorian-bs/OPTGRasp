@@ -20,6 +20,7 @@ from .catalog import (
     list_scenario_labels,
     scenario_id_to_label,
     scenario_label_to_id,
+    scenario_to_dict,
 )
 from .models import RobotBinding, ScenarioDefinition
 from .runtime import (
@@ -35,4 +36,5 @@ __all__ = [
     "list_scenario_labels",
     "scenario_id_to_label",
     "scenario_label_to_id",
+    "scenario_to_dict",
 ]
