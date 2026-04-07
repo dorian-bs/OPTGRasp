@@ -31,7 +31,11 @@ logger = logging.getLogger(__name__)
 
 
 class UIRuntimeMixin:
-    """Implement UIRuntimeMixin behavior."""
+    """Provide the main UI render loop, plot refresh, runtime sample queue, and optimization UI updates.
+
+    This mixin drives the DearPyGui render frame loop, drains the runtime sample queue to
+    update plot data, and synchronizes camera/optimization panels on each frame.
+    """
     _PLOT_AXIS_KEYS = ("force", "adc", "torque", "diag")
 
     @staticmethod
@@ -52,11 +56,13 @@ class UIRuntimeMixin:
         return xmls
 
     @staticmethod
-    def _safe_tag(name):
+    def _safe_tag(name: str) -> str:
+        """Return a DearPyGui-safe tag by replacing non-alphanumeric chars with underscores."""
         return re.sub(r"[^a-zA-Z0-9_]", "_", name)
 
     @staticmethod
-    def _aligned_xy(t_arr, y_arr):
+    def _aligned_xy(t_arr: list, y_arr: list) -> tuple[list, list]:
+        """Return time and value arrays trimmed to equal length from the tail."""
         n = min(len(t_arr), len(y_arr))
         if n <= 0:
             return [], []
@@ -65,7 +71,8 @@ class UIRuntimeMixin:
         return t_arr[-n:], y_arr[-n:]
 
     @staticmethod
-    def _overlay_time_axis(time_values, full_history):
+    def _overlay_time_axis(time_values: list | None, full_history: bool) -> list[float]:
+        """Return time axis values, optionally shifted to start at zero for rolling window mode."""
         t_vals = [float(t) for t in list(time_values or [])]
         if (not t_vals) or bool(full_history):
             return t_vals
@@ -73,17 +80,20 @@ class UIRuntimeMixin:
         return [float(t - t0) for t in t_vals]
 
     @staticmethod
-    def _set_ui_value_if_exists(tag, value):
+    def _set_ui_value_if_exists(tag: str, value: object) -> None:
+        """Set a DearPyGui item value if the item exists."""
         if dpg.does_item_exist(tag):
             dpg.set_value(tag, value)
 
     @staticmethod
-    def _set_ui_visibility_if_exists(tag, show):
+    def _set_ui_visibility_if_exists(tag: str, show: bool) -> None:
+        """Show or hide a DearPyGui item if it exists."""
         if dpg.does_item_exist(tag):
             dpg.configure_item(tag, show=bool(show))
 
     @staticmethod
-    def _item_is_shown(tag):
+    def _item_is_shown(tag: str) -> bool:
+        """Return True if the DearPyGui item exists and is shown."""
         if not dpg.does_item_exist(tag):
             return False
         try:
@@ -91,7 +101,8 @@ class UIRuntimeMixin:
         except Exception:
             return True
 
-    def _plot_surfaces_visible(self):
+    def _plot_surfaces_visible(self) -> bool:
+        """Return True if any plot widget is currently visible to the user."""
         plot_tags = (
             "plot_force_tracking",
             "plot_adc",
@@ -111,14 +122,16 @@ class UIRuntimeMixin:
                 return True
         return not any_exists
 
-    def _plot_refresh_hz(self):
+    def _plot_refresh_hz(self) -> float:
+        """Return the target plot refresh rate based on visibility."""
         if self._plot_surfaces_visible():
             hz = float(getattr(ui_defaults, "PLOT_REFRESH_VISIBLE_HZ", 30.0))
         else:
             hz = float(getattr(ui_defaults, "PLOT_REFRESH_HIDDEN_HZ", 8.0))
         return max(1.0, hz)
 
-    def _should_refresh_plot_series(self, mode, runtime_sample_seq, now_wall_s=None):
+    def _should_refresh_plot_series(self, mode: str, runtime_sample_seq: int, now_wall_s: float | None = None) -> bool:
+        """Return True if plot series should be refreshed this frame based on timing and sample changes."""
         now = float(time.perf_counter() if now_wall_s is None else now_wall_s)
         min_period_s = float(1.0 / self._plot_refresh_hz())
 
@@ -134,11 +147,13 @@ class UIRuntimeMixin:
             return False
         return bool((now - last_refresh) >= min_period_s)
 
-    def _mark_plot_series_refresh(self, runtime_sample_seq, now_wall_s=None):
+    def _mark_plot_series_refresh(self, runtime_sample_seq: int, now_wall_s: float | None = None) -> None:
+        """Record that plot series were refreshed at the current sequence and wall time."""
         self._plot_last_sample_seq = int(runtime_sample_seq)
         self._plot_last_refresh_wall_s = float(time.perf_counter() if now_wall_s is None else now_wall_s)
 
-    def _optimization_ui_refresh_hz(self):
+    def _optimization_ui_refresh_hz(self) -> float:
+        """Return the target optimization UI refresh rate based on whether optimization is running."""
         with self.state.lock:
             optimization_running = bool(getattr(self.state, "optimization_running", False))
 
@@ -148,7 +163,8 @@ class UIRuntimeMixin:
             hz = float(getattr(ui_defaults, "OPTIMIZATION_UI_REFRESH_IDLE_HZ", 2.0))
         return max(0.5, hz)
 
-    def _should_refresh_optimization_ui(self, now_wall_s=None):
+    def _should_refresh_optimization_ui(self, now_wall_s: float | None = None) -> bool:
+        """Return True if the optimization UI should be refreshed this frame."""
         now = float(time.perf_counter() if now_wall_s is None else now_wall_s)
         min_period_s = float(1.0 / self._optimization_ui_refresh_hz())
         last_refresh = float(getattr(self, "_optimization_ui_last_refresh_wall_s", 0.0) or 0.0)
@@ -158,7 +174,10 @@ class UIRuntimeMixin:
         return True
 
     @staticmethod
-    def _compute_ylim(values, auto_mode, manual_min, manual_max, pad_ratio=0.1):
+    def _compute_ylim(
+        values: list, auto_mode: bool, manual_min: float, manual_max: float, pad_ratio: float = 0.1
+    ) -> tuple[float, float]:
+        """Compute y-axis limits with optional auto-scaling and padding."""
         if not auto_mode:
             lo = float(manual_min)
             hi = float(manual_max)
@@ -190,7 +209,8 @@ class UIRuntimeMixin:
         return lo, hi
 
     @staticmethod
-    def _compute_x_limits(last_t, plot_cfg):
+    def _compute_x_limits(last_t: float, plot_cfg: dict) -> tuple[float, float]:
+        """Compute x-axis limits based on last time value and plot configuration."""
         if plot_cfg["full_history"]:
             x_pad = max(0.2, min(1.5, 0.02 * max(1.0, last_t)))
             return 0.0, last_t + x_pad
@@ -199,14 +219,16 @@ class UIRuntimeMixin:
         x_pad = min(1.0, 0.08 * t_window)
         return max(0.0, last_t - t_window), last_t + x_pad
 
-    def _apply_default_camera_config(self, camera_cfg):
+    def _apply_default_camera_config(self, camera_cfg: dict) -> None:
+        """Apply camera configuration from robot profile to SharedState."""
         apply_camera_config_to_state(
             self.state,
             camera_cfg,
             allow_height_fallback=True,
         )
 
-    def _load_linked_profile_for_xml(self, selected_xml):
+    def _load_linked_profile_for_xml(self, selected_xml: str) -> None:
+        """Load the controller profile linked to the selected XML if it exists in saved configs."""
         linked_profile = default_controller_profile_for_xml(selected_xml)
         if not linked_profile:
             return
@@ -216,7 +238,8 @@ class UIRuntimeMixin:
             if dpg.does_item_exist("ui_config_combo"):
                 dpg.set_value("ui_config_combo", linked_profile)
 
-    def _handle_xml_file_change(self, selected_xml):
+    def _handle_xml_file_change(self, selected_xml: str) -> None:
+        """Handle selection of a new XML file by updating state and triggering reset."""
         with self.state.lock:
             prev_sensor_overrides = {
                 str(name): dict(cfg)
@@ -255,7 +278,8 @@ class UIRuntimeMixin:
 
         self._trigger_reset()
 
-    def _request_sim_reset(self, preserve_camera=True):
+    def _request_sim_reset(self, preserve_camera: bool = True) -> None:
+        """Set the reset flag on SharedState and clear the optimization reset event."""
         with self.state.lock:
             self.state.preserve_camera_on_reset = bool(preserve_camera)
             self.state.reset_flag = True
@@ -263,7 +287,8 @@ class UIRuntimeMixin:
         if isinstance(reset_event, threading.Event):
             reset_event.clear()
 
-    def _clear_runtime_traces(self, capture_previous_run=False):
+    def _clear_runtime_traces(self, capture_previous_run: bool = False) -> None:
+        """Clear all plot data buffers and optionally capture a snapshot of the previous run."""
         if capture_previous_run and (not bool(getattr(self, "pin_previous_run_mode", False))):
             self._capture_previous_run_snapshot()
 
@@ -288,7 +313,8 @@ class UIRuntimeMixin:
 
         self._clear_plot_series()
 
-    def _drain_runtime_sample_queue_locked(self):
+    def _drain_runtime_sample_queue_locked(self) -> int:
+        """Drain all samples from the runtime queue into plot data buffers. Return count drained."""
         queue = getattr(self.state, "runtime_sample_queue", None)
         if queue is None:
             return 0
@@ -386,13 +412,15 @@ class UIRuntimeMixin:
 
         return drained
 
-    def _request_full_env_reset(self, preserve_camera=True):
+    def _request_full_env_reset(self, preserve_camera: bool = True) -> None:
+        """Clear traces, request simulation reset, and update pause button label."""
         self._clear_runtime_traces(capture_previous_run=True)
         self._request_sim_reset(preserve_camera=preserve_camera)
         if dpg.does_item_exist("ui_btn_pause"):
             dpg.set_item_label("ui_btn_pause", "Pause Sim")
 
-    def _values_in_view(self, t_values, y_values, x_min, x_max):
+    def _values_in_view(self, t_values: list, y_values: list, x_min: float, x_max: float) -> list[float]:
+        """Return y-values whose corresponding time falls within the x-axis window."""
         tx, ty = self._aligned_xy(t_values, y_values)
         if not tx:
             return []
@@ -406,14 +434,16 @@ class UIRuntimeMixin:
         return [float(y) for y in ty[left:right]]
 
     @staticmethod
-    def _anchor_zero_ylim(lo, hi):
+    def _anchor_zero_ylim(lo: float, hi: float) -> tuple[float, float]:
+        """Expand y-limits to include zero, ensuring hi > lo."""
         lo = float(min(float(lo), 0.0))
         hi = float(max(float(hi), 0.0))
         if hi <= lo:
             hi = lo + 1e-3
         return lo, hi
 
-    def _series_is_visible(self, series_tag, fallback=True):
+    def _series_is_visible(self, series_tag: str, fallback: bool = True) -> bool:
+        """Return True if the plot series is currently configured as visible."""
         if (not isinstance(series_tag, str)) or (not series_tag):
             return bool(fallback)
         if dpg.does_item_exist(series_tag):
@@ -424,11 +454,13 @@ class UIRuntimeMixin:
                 pass
         return bool(self._curve_default_visible(series_tag, fallback=fallback))
 
-    def _paired_previous_curve_visible(self, current_series_tag, has_previous_data, fallback=True):
+    def _paired_previous_curve_visible(self, current_series_tag: str, has_previous_data: bool, fallback: bool = True) -> bool:
+        """Return True if the previous-run overlay curve should be shown based on current curve visibility."""
         return bool(has_previous_data and self._series_is_visible(current_series_tag, fallback=fallback))
 
     @classmethod
-    def _default_plot_cfg(cls):
+    def _default_plot_cfg(cls) -> dict:
+        """Return the default plot configuration dictionary."""
         cfg = {
             "time_window": float(ui_defaults.DEFAULT_PLOT_TIME_WINDOW),
             "full_history": bool(ui_defaults.DEFAULT_PLOT_FULL_HISTORY),
@@ -441,7 +473,8 @@ class UIRuntimeMixin:
             cfg[f"{axis_key}_max"] = float(getattr(ui_defaults, f"DEFAULT_{upper}_Y_MAX"))
         return cfg
 
-    def _plot_cfg_from_state(self):
+    def _plot_cfg_from_state(self) -> dict:
+        """Build plot configuration dictionary from current SharedState values."""
         cfg = {
             "time_window": float(getattr(self.state, "plot_time_window", ui_defaults.DEFAULT_PLOT_TIME_WINDOW)),
             "full_history": bool(getattr(self.state, "plot_full_history", ui_defaults.DEFAULT_PLOT_FULL_HISTORY)),
@@ -454,8 +487,8 @@ class UIRuntimeMixin:
             cfg[f"{axis_key}_max"] = float(getattr(self.state, f"{axis_key}_y_max", getattr(ui_defaults, f"DEFAULT_{upper}_Y_MAX")))
         return cfg
 
-    def run(self):
-        """Execute run."""
+    def run(self) -> None:
+        """Start the DearPyGui event loop and update plots each frame."""
         try:
             while dpg.is_dearpygui_running():
                 t_arr = []

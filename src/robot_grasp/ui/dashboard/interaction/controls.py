@@ -47,7 +47,7 @@ from robot_grasp.ui.dashboard.helpers.normalization import (
 
 
 class UIControlsMixin:
-    """Implement UIControlsMixin behavior."""
+    """Handle widget callbacks and state updates for controller and sensor panels."""
     _TIP_MATERIAL_PROFILE_CUSTOM = "custom"
     _SENSOR_MODALITY_TOKEN_MAP = (
         ("tactile", ("tactile", "touch", "taxel")),
@@ -72,10 +72,12 @@ class UIControlsMixin:
     }
 
     @staticmethod
-    def _clamp_float(value, lo, hi, fallback):
+    def _clamp_float(value: object, lo: float, hi: float, fallback: float) -> float:
+        """Clamp a value to [lo, hi], returning fallback on parse failure."""
         return clamp_float_value(value, float(lo), float(hi), float(fallback))
 
-    def _scenario_runtime_tuning_for(self, scenario_id):
+    def _scenario_runtime_tuning_for(self, scenario_id: str | None) -> dict:
+        """Return runtime tuning parameters (end_time_s, max_force_n) for the given scenario."""
         scenario_key = str(scenario_id or ui_defaults.DEFAULT_SCENARIO_ID).strip() or ui_defaults.DEFAULT_SCENARIO_ID
         with self.state.lock:
             tuning_map = dict(getattr(self.state, "scenario_runtime_tuning", {}) or {})
@@ -101,7 +103,8 @@ class UIControlsMixin:
             "max_force_n": max_force,
         }
 
-    def _set_active_scenario_runtime_tuning(self, scenario_id):
+    def _set_active_scenario_runtime_tuning(self, scenario_id: str | None) -> None:
+        """Set SharedState scenario end-time and max-force from stored tuning for the given scenario."""
         tuning = self._scenario_runtime_tuning_for(scenario_id)
         with self.state.lock:
             self.state.scenario_end_time_s = float(
@@ -111,7 +114,8 @@ class UIControlsMixin:
             )
             self.state.scenario_max_force_n = float(tuning.get("max_force_n", getattr(ui_defaults, "DEFAULT_SCENARIO_MAX_FORCE_N", 1.0)))
 
-    def _sync_scenario_runtime_tuning_ui(self):
+    def _sync_scenario_runtime_tuning_ui(self) -> None:
+        """Sync scenario runtime tuning UI widgets to match SharedState values."""
         with self.state.lock:
             scenario_id = str(getattr(self.state, "scenario_id", ui_defaults.DEFAULT_SCENARIO_ID) or ui_defaults.DEFAULT_SCENARIO_ID)
             end_time = float(getattr(self.state, "scenario_end_time_s", getattr(ui_defaults, "DEFAULT_SCENARIO_END_TIME_S", 8.0)))
@@ -122,7 +126,8 @@ class UIControlsMixin:
         self._set_ui_value_if_exists("ui_scenario_end_time_s", end_time)
         self._set_ui_value_if_exists("ui_scenario_max_force_n", max_force)
 
-    def _normalize_callback_value(self, field_name, app_data):
+    def _normalize_callback_value(self, field_name: str, app_data: object) -> object:
+        """Normalize and validate a callback value based on field-specific rules."""
         field = str(field_name or "").strip()
         if not field:
             return app_data
@@ -265,7 +270,8 @@ class UIControlsMixin:
 
         return app_data
 
-    def _apply_var_side_effects(self, field_name, app_data):
+    def _apply_var_side_effects(self, field_name: str, app_data: object) -> None:
+        """Trigger side effects (reset, persistence, UI sync) after a state field changes."""
         field = str(field_name or "").strip()
         if not field:
             return
@@ -378,12 +384,16 @@ class UIControlsMixin:
                     self.state.pid_controller_sampling_rate_hz = float(getattr(self.state, "controller_sampling_rate_hz", ui_defaults.DEFAULT_PID_CONTROLLER_SAMPLING_RATE_HZ))
             self.state.save_sensor_preferences()
 
-    def _sync_sensor_noise_master_toggle(self):
+    def _sync_sensor_noise_master_toggle(self) -> None:
+        """Sync the master noise toggle UI checkbox to SharedState."""
         with self.state.lock:
             master_enabled = bool(getattr(self.state, "sensor_noise_master_enabled", getattr(ui_defaults, "DEFAULT_SENSOR_NOISE_MASTER_ENABLED", False)))
         self._set_ui_value_if_exists("ui_noise_all_enabled", master_enabled)
 
-    def _set_all_sensor_noise_components_enabled(self, sender=None, app_data=None, user_data=None):
+    def _set_all_sensor_noise_components_enabled(
+        self, sender: int | None = None, app_data: object | None = None, user_data: object | None = None
+    ) -> None:
+        """Set all sensor noise components enabled/disabled based on master toggle."""
         enabled = bool(app_data)
         with self.state.lock:
             self.state.sensor_noise_master_enabled = bool(enabled)
@@ -394,7 +404,8 @@ class UIControlsMixin:
 
         self.state.save_sensor_preferences()
 
-    def _set_lift_slider(self, sender, app_data, user_data):
+    def _set_lift_slider(self, sender: int, app_data: float, user_data: object | None) -> None:
+        """Set lift target from slider and update SharedState xml_control_values."""
         lift_spec = self._find_lift_spec()
         if lift_spec is None:
             return
@@ -411,11 +422,13 @@ class UIControlsMixin:
             self.state.xml_control_values = values
         self._set_ui_value_if_exists("ui_lift_target", target)
 
-    def _xml_control_specs(self):
+    def _xml_control_specs(self) -> list:
+        """Return the list of XML control specs from SharedState."""
         with self.state.lock:
             return list(getattr(self.state, "xml_control_specs", []))
 
-    def _find_lift_spec(self):
+    def _find_lift_spec(self) -> dict | None:
+        """Return the actuator spec marked as lift, or None if not found."""
         specs = self._xml_control_specs()
         for spec in specs:
             if bool(spec.get("is_lift", False)):
@@ -423,7 +436,8 @@ class UIControlsMixin:
         return None
 
     @staticmethod
-    def _is_finger_spec(spec):
+    def _is_finger_spec(spec: dict) -> bool:
+        """Return True if the actuator spec is for a finger joint."""
         name = str(spec.get("actuator_name", "")).lower()
         joint = str(spec.get("joint_name", "")).lower()
         if bool(spec.get("is_lift", False)):
@@ -431,7 +445,8 @@ class UIControlsMixin:
         tokens = ("finger", "grip", "claw", "left", "right", "prox", "dist", "j1", "j2")
         return any(t in name for t in tokens) or any(t in joint for t in tokens)
 
-    def _sync_position_target_bounds(self):
+    def _sync_position_target_bounds(self) -> None:
+        """Sync position target bounds from XML control specs."""
         specs = self._xml_control_specs()
         self._position_target_bounds = infer_position_target_bounds(
             specs,
@@ -439,7 +454,8 @@ class UIControlsMixin:
             min_abs=0.2,
         )
 
-    def _sync_position_target_slider_bounds(self):
+    def _sync_position_target_slider_bounds(self) -> None:
+        """Sync position target slider widget bounds from computed limits."""
         lo, hi = self._position_target_bounds
         for tag in ("ui_position_target",):
             if not dpg.does_item_exist(tag):
@@ -448,7 +464,8 @@ class UIControlsMixin:
             curr = float(dpg.get_value(tag))
             dpg.set_value(tag, float(np.clip(curr, lo, hi)))
 
-    def _refresh_xml_control_schema(self, xml_rel_path, reset_values=False):
+    def _refresh_xml_control_schema(self, xml_rel_path: str, reset_values: bool = False) -> None:
+        """Refresh control specs from the given XML and update SharedState + UI."""
         specs = infer_runtime_actuator_controls(xml_rel_path)
         if not specs:
             lo, hi = infer_lift_target_bounds(xml_rel_path)
@@ -1288,7 +1305,8 @@ class UIControlsMixin:
             dpg.configure_item("ui_pid_kd", min_value=float(kd_lo), max_value=float(kd_hi))
             dpg.set_value("ui_pid_kd", float(np.clip(dpg.get_value("ui_pid_kd"), kd_lo, kd_hi)))
 
-    def _set_var(self, sender, app_data, user_data):
+    def _set_var(self, sender: int, app_data: object, user_data: str | None) -> None:
+        """Set a SharedState field from a widget callback and apply side effects."""
         field = str(user_data or "").strip()
         if not field:
             return
@@ -1304,7 +1322,8 @@ class UIControlsMixin:
 
         self._apply_var_side_effects(field, app_data)
 
-    def _set_mpc_q_log_slider(self, sender, app_data, user_data=None):
+    def _set_mpc_q_log_slider(self, sender: int, app_data: float, user_data: object | None = None) -> None:
+        """Set MPC Q parameter from log10 slider value."""
         log10_q = self._clamp_float(
             app_data,
             ui_defaults.MPC_Q_LOG10_MIN,
@@ -1318,7 +1337,8 @@ class UIControlsMixin:
 
         self._set_ui_value_if_exists("ui_mpc_q", float(log10_q))
 
-    def _set_mpc_r_log_slider(self, sender, app_data, user_data=None):
+    def _set_mpc_r_log_slider(self, sender: int, app_data: float, user_data: object | None = None) -> None:
+        """Set MPC R parameter from log10 slider value."""
         log10_r = self._clamp_float(
             app_data,
             ui_defaults.MPC_R_LOG10_MIN,
@@ -1332,20 +1352,25 @@ class UIControlsMixin:
 
         self._set_ui_value_if_exists("ui_mpc_r", float(log10_r))
 
-    def _toggle_mode(self, sender, app_data):
+    def _toggle_mode(self, sender: int, app_data: object) -> None:
+        """Handle pause/resume button click by toggling simulation mode."""
         with self.state.lock:
             self.state.mode = "run" if self.state.mode == "pause" else "pause"
             mode_str = self.state.mode
         dpg.set_item_label(sender, "Pause Sim" if mode_str == "run" else "Resume Sim")
 
-    def _sync_pause_button_label(self):
+    def _sync_pause_button_label(self) -> None:
+        """Sync pause button label to match current simulation mode."""
         if not dpg.does_item_exist("ui_btn_pause"):
             return
         with self.state.lock:
             mode_str = str(getattr(self.state, "mode", ui_defaults.DEFAULT_MODE))
         dpg.set_item_label("ui_btn_pause", "Pause Sim" if mode_str == "run" else "Resume Sim")
 
-    def _set_remove_sensor_saturation_limits(self, sender=None, app_data=None, user_data=None):
+    def _set_remove_sensor_saturation_limits(
+        self, sender: int | None = None, app_data: object | None = None, user_data: object | None = None
+    ) -> None:
+        """Handle remove sensor saturation limits checkbox and trigger reset if changed."""
         remove_limits = bool(app_data)
         new_enabled = not remove_limits
 
@@ -1360,7 +1385,8 @@ class UIControlsMixin:
         if changed:
             self._request_full_env_reset(preserve_camera=True)
 
-    def _sync_sensor_saturation_button_state(self):
+    def _sync_sensor_saturation_button_state(self) -> None:
+        """Sync sensor saturation checkbox to match SharedState."""
         if not dpg.does_item_exist("ui_chk_remove_sensor_saturation"):
             return
 
@@ -1369,17 +1395,24 @@ class UIControlsMixin:
 
         dpg.set_value("ui_chk_remove_sensor_saturation", not enabled)
 
-    def _trigger_reset(self):
+    def _trigger_reset(self) -> None:
+        """Clear traces, reset controls, request simulation reset, and update pause button."""
         self._clear_runtime_traces(capture_previous_run=True)
         self._reset_all_controls(zero_target_force=True)
         self._request_sim_reset(preserve_camera=True)
         if dpg.does_item_exist("ui_btn_pause"):
             dpg.set_item_label("ui_btn_pause", "Pause Sim")
 
-    def _trigger_reset_controls(self, sender=None, app_data=None, user_data=None):
+    def _trigger_reset_controls(
+        self, sender: int | None = None, app_data: object | None = None, user_data: object | None = None
+    ) -> None:
+        """Reset all manual controls to defaults via button callback."""
         self._reset_all_controls(zero_target_force=True)
 
-    def _reset_controller_configuration_defaults(self, sender=None, app_data=None, user_data=None):
+    def _reset_controller_configuration_defaults(
+        self, sender: int | None = None, app_data: object | None = None, user_data: object | None = None
+    ) -> None:
+        """Reset controller configuration to defaults and trigger simulation reset."""
         with self.state.lock:
             controller_type = str(getattr(self.state, "controller_type", ui_defaults.DEFAULT_CONTROLLER_TYPE) or ui_defaults.DEFAULT_CONTROLLER_TYPE)
             if controller_type not in ui_defaults.CONTROLLER_TYPES:
@@ -1418,7 +1451,8 @@ class UIControlsMixin:
         self.state.save_sensor_preferences()
         self._request_sim_reset(preserve_camera=True)
 
-    def _reset_all_controls(self, zero_target_force=False):
+    def _reset_all_controls(self, zero_target_force: bool = False) -> None:
+        """Reset all manual control values to defaults and update UI widgets."""
         with self.state.lock:
             current_target_force = (
                 float(ui_defaults.DEFAULT_TARGET_FORCE)
@@ -1455,7 +1489,8 @@ class UIControlsMixin:
             lift_value = float(getattr(self.state, "lift_target", 0.0))
         self._set_ui_value_if_exists("ui_lift_target", lift_value)
 
-    def _sync_controller_ui_visibility(self):
+    def _sync_controller_ui_visibility(self) -> None:
+        """Show or hide controller UI sections based on control mode and type."""
         with self.state.lock:
             control_mode = str(getattr(self.state, "control_mode", ui_defaults.DEFAULT_CONTROL_MODE))
             controller_type = str(getattr(self.state, "controller_type", ui_defaults.DEFAULT_CONTROLLER_TYPE))
@@ -1470,7 +1505,8 @@ class UIControlsMixin:
         if dpg.does_item_exist("ui_mpc_group"):
             dpg.configure_item("ui_mpc_group", show=(is_force_mode and controller_type == "MPC"))
 
-    def _capture_manual_control_snapshot(self):
+    def _capture_manual_control_snapshot(self) -> dict:
+        """Capture a snapshot of current manual control values for profile save/restore."""
         with self.state.lock:
             return {
                 "target_force": float(getattr(self.state, "target_force", ui_defaults.DEFAULT_TARGET_FORCE)),
@@ -1512,7 +1548,8 @@ class UIControlsMixin:
                 "topology_cross_coupling": float(getattr(self.state, "topology_cross_coupling", ui_defaults.DEFAULT_TOPOLOGY_CROSS_COUPLING)),
             }
 
-    def _restore_manual_control_snapshot(self, snapshot):
+    def _restore_manual_control_snapshot(self, snapshot: dict | None) -> None:
+        """Restore manual control values from a saved snapshot."""
         if not isinstance(snapshot, dict):
             return
 
@@ -1604,7 +1641,8 @@ class UIControlsMixin:
                     restored_values[name] = float(np.clip(float(raw_value), lo, hi))
                 self.state.xml_control_values = restored_values
 
-    def _sync_ui_from_state(self):
+    def _sync_ui_from_state(self) -> None:
+        """Sync all UI widgets to match current SharedState values."""
         with self.state.lock:
             updates = {
                 "ui_target_force": self.state.target_force,

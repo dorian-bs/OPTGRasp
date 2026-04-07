@@ -29,7 +29,7 @@ logger = logging.getLogger(__name__)
 
 
 class PhysicsThreadBootstrapMixin:
-    """Implement PhysicsThreadBootstrapMixin behavior."""
+    """Initialize MuJoCo environment, controllers, and sensor processors for the physics thread."""
     def init_env(self):
         """Build or rebuild the active environment from current UI state.
 

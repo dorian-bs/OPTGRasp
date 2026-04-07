@@ -29,7 +29,12 @@ logger = logging.getLogger(__name__)
 
 
 class UIPlottingMixin:
-    """Implement UIPlottingMixin behavior."""
+    """Provide real-time plot management and visualization controls for the dashboard.
+
+    Manage plot slot assignments, curve visibility, axis labels, and dynamic series
+    creation for force tracking, ADC, torque, diagnostics, and optimization plots.
+    Handle debug panel updates and previous-run overlay rendering.
+    """
     _PLOT_TAG_BY_KEY = {
         "force": "plot_force_tracking",
         "adc": "plot_adc",

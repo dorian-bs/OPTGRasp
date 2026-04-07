@@ -23,7 +23,7 @@ import robot_grasp.ui.runtime.shared.defaults as ui_defaults
 
 
 def xml_has_include(xml_path: str) -> bool:
-    """Execute xml has include."""
+    """Check whether an XML file contains include directives."""
     try:
         xml_root = ET.parse(xml_path).getroot()
         return any(child.tag == "include" for child in list(xml_root))
@@ -32,7 +32,7 @@ def xml_has_include(xml_path: str) -> bool:
 
 
 def normalize_sensor_config(raw_cfg: Any, default_model: str = sensor_defaults.DEFAULT_SENSOR_MODEL) -> dict[str, Any]:
-    """Execute normalize sensor config."""
+    """Convert raw sensor configuration to canonical dict format with model and channel keys."""
     if isinstance(raw_cfg, dict):
         model_name = str(raw_cfg.get("model", default_model) or default_model).strip() or default_model
         try:

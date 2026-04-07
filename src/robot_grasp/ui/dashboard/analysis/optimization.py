@@ -87,7 +87,12 @@ from robot_grasp.ui.dashboard.helpers.normalization import (
 
 
 class UIOptimizationMixin:
-    """Implement UIOptimizationMixin behavior."""
+    """Provide CMA-ES and GA optimization controls and fitness visualization for the dashboard.
+
+    Manage optimization lifecycle including start, stop, and parameter configuration.
+    Coordinate headless and in-process optimization runs, candidate evaluation, and
+    result persistence. Visualize fitness evolution and best-candidate selection.
+    """
 
     @staticmethod
     def _optimization_fixed_defaults_path():

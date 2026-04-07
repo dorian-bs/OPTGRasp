@@ -27,7 +27,7 @@ logger = logging.getLogger(__name__)
 
 
 class UILayoutMixin:
-    """Implement UILayoutMixin behavior."""
+    """Construct dashboard widgets, panels, and responsive layout configuration."""
     _PLOT_AXIS_CONTROL_SPECS = (
         ("force", "Force Axis"),
         ("adc", "ADC Axis"),
@@ -35,7 +35,8 @@ class UILayoutMixin:
         ("diag", "Diag Axis"),
     )
 
-    def _build_plot_axis_controls(self, axis_key):
+    def _build_plot_axis_controls(self, axis_key: str) -> None:
+        """Build the per-axis y-limit controls (auto checkbox, min/max inputs)."""
         axis = str(axis_key or "").strip().lower()
         if not axis:
             return
@@ -73,7 +74,8 @@ class UILayoutMixin:
                 tag=y_max_tag,
             )
 
-    def _get_viewport_height(self):
+    def _get_viewport_height(self) -> int:
+        """Return the current viewport height in pixels, falling back to 900 on error."""
         fn_names = [
             "get_viewport_client_height",
             "get_viewport_height",
@@ -89,7 +91,8 @@ class UILayoutMixin:
                     continue
         return 900
 
-    def _get_viewport_width(self):
+    def _get_viewport_width(self) -> int:
+        """Return the current viewport width in pixels, falling back to 1600 on error."""
         fn_names = [
             "get_viewport_client_width",
             "get_viewport_width",
@@ -105,7 +108,8 @@ class UILayoutMixin:
                     continue
         return 1600
 
-    def _apply_responsive_layout(self, force=False):
+    def _apply_responsive_layout(self, force: bool = False) -> None:
+        """Resize panels and plots to match current viewport dimensions."""
         vw = max(900, int(self._get_viewport_width()))
         vh = max(640, int(self._get_viewport_height()))
         camera_pad = 0
@@ -192,7 +196,8 @@ class UILayoutMixin:
 
         self._responsive_layout_sig = sig
 
-    def _build_global_theme(self):
+    def _build_global_theme(self) -> None:
+        """Build and bind DearPyGui global and panel themes."""
         with dpg.theme() as global_theme:
             with dpg.theme_component(dpg.mvAll):
                 dpg.add_theme_color(dpg.mvThemeCol_WindowBg, (25, 25, 25, 255))
@@ -219,13 +224,15 @@ class UILayoutMixin:
                 dpg.add_theme_style(dpg.mvStyleVar_ItemSpacing, 4, 4)
         self._camera_panel_theme = camera_panel_theme
 
-    def _build_texture_registry(self):
+    def _build_texture_registry(self) -> None:
+        """Build the DearPyGui texture registry with a placeholder camera texture."""
         h, w = self.state.render_h, self.state.render_w
         with dpg.texture_registry(show=False):
             dummy_tex = np.zeros(w * h * 4, dtype=np.float32)
             dpg.add_dynamic_texture(width=w, height=h, default_value=dummy_tex, tag=self.tex_tag)
 
-    def _build_dashboard_window(self, compact_slider_w, compact_combo_w, compact_action_btn_w):
+    def _build_dashboard_window(self, compact_slider_w: int, compact_combo_w: int, compact_action_btn_w: int) -> None:
+        """Build the main dashboard window with left-panel controls and right-panel plots."""
         icon_btn_w = 50
         with dpg.window(label="Tuning Dashboard", width=1600, height=900, no_collapse=True, no_close=True, no_move=True, tag=self.dashboard_window_tag):
             with dpg.group(horizontal=True):
@@ -1748,7 +1755,7 @@ class UILayoutMixin:
         self._sync_plot_visibility()
 
     def build(self):
-        """Execute build."""
+        """Initialize DearPyGui context and construct all dashboard UI elements."""
         dpg.create_context()
         dpg.create_viewport(title='OPT Control Tuning Dashboard', width=1600, height=900)
         dpg.setup_dearpygui()

@@ -34,7 +34,12 @@ logger = logging.getLogger(__name__)
 
 
 class UIPersistenceMixin:
-    """Implement UIPersistenceMixin behavior."""
+    """Provide setup recipe and controller profile persistence for the dashboard.
+
+    Manage save, load, and delete operations for setup recipes and controller
+    configurations. Handle autosave on exit, recipe application, and UI state
+    synchronization for persistence-related controls.
+    """
     def _save_setup_recipe_on_exit(self):
         """Persist current setup state on app exit using the latest recipe schema."""
         with self.state.lock:

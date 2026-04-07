@@ -25,7 +25,7 @@ import robot_grasp.ui.runtime.shared.defaults as ui_defaults
 
 
 def normalize_pair(a, b):
-    """Execute normalize pair."""
+    """Normalize two values to a unit sum while preserving relative proportions."""
     s = abs(a) + abs(b)
     if s <= 1e-9:
         return 0.5, 0.5
@@ -33,7 +33,7 @@ def normalize_pair(a, b):
 
 
 def distribute_side_command(cmd, actuator_indices, actuator_dirs, prox_w=None, dist_w=None):
-    """Execute distribute side command."""
+    """Distribute a command across multiple actuators with directional and weight scaling."""
     offsets = {}
     if not actuator_indices:
         return offsets
@@ -60,7 +60,7 @@ def distribute_side_command(cmd, actuator_indices, actuator_dirs, prox_w=None, d
 
 
 class PhysicsThreadActuationMixin:
-    """Implement PhysicsThreadActuationMixin behavior."""
+    """Compute actuator commands from controller outputs and distribute to MuJoCo ctrl array."""
     def _plugin_gripper_tokens(self):
         plugin = getattr(self, "control_plugin", None)
         tokens = tuple(getattr(plugin, "gripper_actuator_tokens", tuple()) or tuple())

@@ -32,8 +32,18 @@ class UIManager(
     UILayoutMixin,
     UIRuntimeMixin,
 ):
-    """Implement UIManager behavior."""
+    """Orchestrate dashboard layout, widget updates, and cross-mixin state coordination.
+
+    Composes interaction, persistence, and visualization mixins into a unified
+    dashboard manager that coordinates UI-thread access to SharedState.
+    """
+
     def __init__(self, state, available_xmls):
+        """Initialize dashboard manager with SharedState binding and mixin composition.
+
+        Set up widget tag registries, plot buffers, and optimization preference
+        defaults required by downstream mixins.
+        """
         self.state = state
         self.available_xmls = available_xmls
         self.tex_tag = "mujoco_render_texture"

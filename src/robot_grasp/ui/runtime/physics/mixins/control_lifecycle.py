@@ -22,7 +22,7 @@ import robot_grasp.ui.runtime.shared.defaults as ui_defaults
 
 
 class PhysicsThreadControlLifecycleMixin:
-    """Implement PhysicsThreadControlLifecycleMixin behavior."""
+    """Manage controller creation, parameter synchronization, and type switching."""
     def _invalidate_optimization_control_cfg_cache(self):
         self._optimization_control_cfg_cache = None
 

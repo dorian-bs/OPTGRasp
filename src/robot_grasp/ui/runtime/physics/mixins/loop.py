@@ -22,7 +22,7 @@ import robot_grasp.ui.runtime.shared.defaults as ui_defaults
 
 
 class PhysicsThreadLoopMixin:
-    """Implement rendering and runtime-loop helper behavior."""
+    """Provide rendering, scenario synchronization, and telemetry helpers for the runtime loop."""
 
     @staticmethod
     def _safe_ratio(numer, denom, default=0.0):

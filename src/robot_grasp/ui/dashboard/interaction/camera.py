@@ -15,8 +15,14 @@ import numpy as np
 
 
 class UICameraMixin:
-    """Implement UICameraMixin behavior."""
-    def _sync_camera_controls(self):
+    """Provide mouse-based camera orbit, zoom, and pan controls for the simulation preview.
+
+    This mixin handles shift+drag (orbit), ctrl+drag (zoom), and ctrl+shift+drag (vertical pan)
+    gestures over the camera panel. It also registers keyboard shortcuts for pause/resume and reset.
+    """
+
+    def _sync_camera_controls(self) -> None:
+        """Sync DearPyGui camera control widgets to match SharedState camera values."""
         if dpg.does_item_exist("ui_camera_mode"):
             dpg.set_value("ui_camera_mode", self.state.camera_mode)
         if dpg.does_item_exist("ui_camera_azimuth"):
@@ -33,7 +39,8 @@ class UICameraMixin:
             dpg.set_value("ui_camera_lookat_z", self.state.camera_lookat_z)
 
     @staticmethod
-    def _is_ctrl_down():
+    def _is_ctrl_down() -> bool:
+        """Return True if any Ctrl key is currently pressed."""
         key_names = ["mvKey_Control", "mvKey_LControl", "mvKey_RControl"]
         for key_name in key_names:
             if hasattr(dpg, key_name):
@@ -45,7 +52,8 @@ class UICameraMixin:
         return False
 
     @staticmethod
-    def _is_shift_down():
+    def _is_shift_down() -> bool:
+        """Return True if any Shift key is currently pressed."""
         key_names = ["mvKey_Shift", "mvKey_LShift", "mvKey_RShift"]
         for key_name in key_names:
             if hasattr(dpg, key_name):
@@ -56,7 +64,8 @@ class UICameraMixin:
                     continue
         return False
 
-    def _is_camera_hovered_or_active(self):
+    def _is_camera_hovered_or_active(self) -> bool:
+        """Return True if the mouse is over the camera panel or a drag is active."""
         target_tag = self.camera_panel_tag if dpg.does_item_exist(self.camera_panel_tag) else self.camera_image_tag
         if not dpg.does_item_exist(target_tag):
             return False
@@ -75,7 +84,8 @@ class UICameraMixin:
         except Exception:
             return False
 
-    def _poll_camera_orbit(self):
+    def _poll_camera_orbit(self) -> None:
+        """Poll modifier key state and apply camera orbit, zoom, or pan based on mouse drag delta."""
         if not dpg.does_item_exist(self.camera_image_tag):
             self._camera_drag_active = False
             self._camera_last_mouse_pos = None
@@ -112,7 +122,8 @@ class UICameraMixin:
         else:
             self._apply_camera_orbit_delta(ddx, ddy)
 
-    def _apply_camera_orbit_delta(self, ddx, ddy):
+    def _apply_camera_orbit_delta(self, ddx: float, ddy: float) -> None:
+        """Apply horizontal and vertical drag deltas to camera azimuth and elevation."""
         if abs(ddx) < 1e-9 and abs(ddy) < 1e-9:
             return
         orbit_sensitivity = 0.25
@@ -122,7 +133,8 @@ class UICameraMixin:
             self.state.camera_elevation = float(np.clip(self.state.camera_elevation - ddy * orbit_sensitivity, -89.0, 89.0))
         self._sync_camera_controls()
 
-    def _apply_camera_zoom_drag_delta(self, ddy):
+    def _apply_camera_zoom_drag_delta(self, ddy: float) -> None:
+        """Apply vertical drag delta to camera distance (zoom)."""
         if abs(ddy) < 1e-9:
             return
         zoom_drag_sensitivity = 0.005
@@ -131,7 +143,8 @@ class UICameraMixin:
             self.state.camera_distance = float(np.clip(self.state.camera_distance + (ddy * zoom_drag_sensitivity), 0.05, 6.0))
         self._sync_camera_controls()
 
-    def _apply_camera_vertical_drag_delta(self, ddy):
+    def _apply_camera_vertical_drag_delta(self, ddy: float) -> None:
+        """Apply vertical drag delta to camera lookat z-coordinate (vertical pan)."""
         if abs(ddy) < 1e-9:
             return
         vertical_drag_sensitivity = 0.004
@@ -140,10 +153,12 @@ class UICameraMixin:
             self.state.camera_lookat_z = float(np.clip(self.state.camera_lookat_z - (ddy * vertical_drag_sensitivity), -2.0, 2.0))
         self._sync_camera_controls()
 
-    def _on_camera_mouse_move(self, sender, app_data):
+    def _on_camera_mouse_move(self, sender: int, app_data: object) -> None:
+        """Handle mouse move event by polling camera orbit state."""
         self._poll_camera_orbit()
 
-    def _on_camera_mouse_wheel(self, sender, app_data):
+    def _on_camera_mouse_wheel(self, sender: int, app_data: float) -> None:
+        """Handle mouse wheel event to adjust camera zoom or vertical pan."""
         if not dpg.does_item_exist(self.camera_image_tag):
             return
         if not self._is_camera_hovered_or_active():
@@ -166,14 +181,16 @@ class UICameraMixin:
                 self.state.camera_distance = float(np.clip(self.state.camera_distance - (effective_delta * zoom_step), 0.05, 6.0))
         self._sync_camera_controls()
 
-    def _on_shortcut_pause(self, sender, app_data):
+    def _on_shortcut_pause(self, sender: int, app_data: object) -> None:
+        """Handle Ctrl+P shortcut to toggle simulation pause/resume."""
         if not self._is_ctrl_down():
             return
         with self.state.lock:
             self.state.mode = "run" if self.state.mode == "pause" else "pause"
         self._sync_pause_button_label()
 
-    def _on_shortcut_reset(self, sender, app_data):
+    def _on_shortcut_reset(self, sender: int, app_data: object) -> None:
+        """Handle Ctrl+R shortcut to trigger simulation reset."""
         if not self._is_ctrl_down():
             return
         self._trigger_reset()

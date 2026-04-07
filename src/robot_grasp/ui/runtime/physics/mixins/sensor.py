@@ -25,7 +25,7 @@ import robot_grasp.ui.runtime.shared.defaults as ui_defaults
 
 
 class PhysicsThreadSensorMixin:
-    """Implement PhysicsThreadSensorMixin behavior."""
+    """Process sensor readings and manage sensor model state within the physics loop."""
     def _sensor_noise_timing(self):
         """Return effective sampling dt and scaling factors for noise processes."""
 

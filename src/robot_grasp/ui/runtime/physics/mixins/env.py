@@ -41,7 +41,7 @@ logger = logging.getLogger(__name__)
 
 
 class PhysicsThreadEnvMixin:
-    """Implement environment bootstrap utilities for the physics thread."""
+    """Provide environment bootstrap utilities for the physics thread."""
 
     _sensor_processor_cache: SensorProcessorCache | None = None
 

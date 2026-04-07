@@ -1336,7 +1336,7 @@ class SharedState:
         return True
 
     def delete_setup_recipe(self, recipe_name: str) -> bool:
-        """Execute delete setup recipe."""
+        """Remove a setup recipe from disk and clear it from active state if loaded."""
         ok, file_name = self.persistence.delete_setup_recipe_file(recipe_name)
         if not ok:
             return False
@@ -1774,7 +1774,7 @@ class SharedState:
         )
 
     def delete_controller(self, name: str) -> bool:
-        """Execute delete controller."""
+        """Remove a controller config from disk and reset active profile if deleted."""
         ok, file_name = self.persistence.delete_controller_config(name)
         if not ok:
             return False
