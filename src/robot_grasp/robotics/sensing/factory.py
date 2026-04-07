@@ -6,7 +6,6 @@ Key collaborators:
     - `robot_grasp.robotics.sensing.defaults`
     - `robot_grasp.robotics.sensing.models.AnalyticalPneumaticSensor`
     - `robot_grasp.robotics.sensing.models.IdealSensor`
-    - `robot_grasp.robotics.sensing.models.PassiveMechanicalSensor`
 Invariants and safety constraints:
     - Keep sensing behavior grounded in calibration-driven model assumptions.
     - Preserve explicit saturation and fallback behavior for modeled and idealized paths.
@@ -24,7 +23,6 @@ from . import defaults as sensor_defaults
 from robot_grasp.robotics.sensing.models import (
     AnalyticalPneumaticSensor,
     IdealSensor,
-    PassiveMechanicalSensor,
     SurrogateSensor,
 )
 
@@ -177,7 +175,7 @@ def build_sensor_processor(
     if requested_model in _PASSIVE_SENSOR_FAMILIES:
         normalized_cfg.setdefault("processor", "passive")
         return (
-            PassiveMechanicalSensor(
+            IdealSensor(
                 saturate_limits=saturate_limits,
                 min_force_n=min_force_n,
                 max_force_n=max_force_n,

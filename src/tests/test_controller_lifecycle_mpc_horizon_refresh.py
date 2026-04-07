@@ -9,23 +9,20 @@ Invariants and safety constraints:
     - Avoid brittle checks that depend on nondeterministic ordering or timing side effects.
 """
 
-import threading
 import unittest
 from types import SimpleNamespace
 
 from robot_grasp.ui.runtime.physics.mixins.control_lifecycle import PhysicsThreadControlLifecycleMixin
 
-
-class _DummyState:
-    def __init__(self, controller_type="MPC", mpc_horizon=4):
-        self.lock = threading.Lock()
-        self.controller_type = controller_type
-        self.mpc_horizon = int(mpc_horizon)
+from _test_helpers import DummyState
 
 
 class _DummyRuntime(PhysicsThreadControlLifecycleMixin):
     def __init__(self, controller_type="MPC", state_horizon=4, active_horizon=4):
-        self.state = _DummyState(controller_type=controller_type, mpc_horizon=state_horizon)
+        self.state = DummyState(
+            controller_type=controller_type,
+            mpc_horizon=int(state_horizon),
+        )
         self.ctrl = SimpleNamespace(N=int(active_horizon))
         self.init_calls = 0
 

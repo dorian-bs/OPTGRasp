@@ -18,9 +18,8 @@ import numpy as np
 from . import defaults as sensor_defaults
 
 
-def list_sensor_model_options(data_dir):
+def list_sensor_model_options():
     """Execute list sensor model options."""
-    _ = data_dir
     return list(sensor_defaults.SENSOR_MODEL_OPTIONS)
 
 

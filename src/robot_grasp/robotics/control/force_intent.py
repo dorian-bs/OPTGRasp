@@ -305,21 +305,6 @@ class ForceIntentPolicy:
         new_output = float(max(-float(output_limit), min(float(output_limit), updated_output)))
         return command_du, new_output, in_contact
 
-    def low_force_velocity_limit(self, max_velocity: float, target_f0: float):
-        """Return reduced velocity limit for near-zero force targets."""
-
-        if float(target_f0) < float(self.config.low_force_target_threshold):
-            return float(max_velocity) * float(self.config.low_force_velocity_scale)
-        return float(max_velocity)
-
-    def should_damp_observer(self, target_f0: float, current_force: float):
-        """Return whether observer correction should be damped near open-loop regions."""
-
-        return (
-            float(target_f0) < float(self.config.observer_windup_target_threshold)
-            or float(current_force) < float(self.config.observer_windup_force_threshold)
-        )
-
     def open_loop_direct_command(
         self,
         last_output: float,

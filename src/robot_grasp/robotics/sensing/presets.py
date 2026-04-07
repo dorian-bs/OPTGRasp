@@ -96,11 +96,8 @@ def sensor_preset_for_model(model_name: str, sensor_name: str = "") -> dict[str,
     return cfg
 
 
-def recommended_model_for_sensor(xml_rel_path: str, sensor_name: str, fallback_index: int = 0, total: int = 1) -> str:
+def recommended_model_for_sensor(sensor_name: str) -> str:
     """Execute recommended model for sensor."""
-    _ = xml_rel_path
-    _ = fallback_index
-    _ = total
     lname = str(sensor_name or "").lower()
     if any(tok in lname for tok in ("tactile", "touch", "tip")):
         return sensor_defaults.DEFAULT_TACTILE_SENSOR_MODEL
@@ -128,10 +125,7 @@ def auto_sensor_overrides_for_xml(
     overrides: dict[str, dict[str, object]] = {}
     for sensor_name in sorted(set(tactile)):
         model_name = recommended_model_for_sensor(
-            xml_rel_path=xml_rel_path,
             sensor_name=sensor_name,
-            fallback_index=0,
-            total=max(1, len(tactile)),
         )
         overrides[str(sensor_name)] = sensor_preset_for_model(model_name, sensor_name=sensor_name)
     return overrides

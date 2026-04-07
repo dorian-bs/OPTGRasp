@@ -90,41 +90,12 @@ class RobustGraspMPC:
         self.last_dU = None
         self.was_releasing = False
 
-        self.pre_contact_force_threshold = control_defaults.FORCE_INTENT_PRE_CONTACT_FORCE_THRESHOLD
-        self.pre_contact_force_scale = control_defaults.FORCE_INTENT_PRE_CONTACT_FORCE_SCALE
-        self.pre_contact_velocity_scale = control_defaults.FORCE_INTENT_PRE_CONTACT_VELOCITY_SCALE
+        control_defaults._apply_force_intent_defaults(self)
         self.nominal_pre_contact_velocity_scale = float(self.pre_contact_velocity_scale)
-        self.zero_target_touch_threshold = control_defaults.FORCE_INTENT_ZERO_TARGET_TOUCH_THRESHOLD
-        self.zero_target_release_open_ratio = control_defaults.FORCE_INTENT_ZERO_TARGET_RELEASE_OPEN_RATIO
-
-        self.release_target_threshold = control_defaults.FORCE_INTENT_RELEASE_TARGET_THRESHOLD
-        self.release_contact_threshold = control_defaults.FORCE_INTENT_RELEASE_CONTACT_THRESHOLD
-        self.release_contact_hysteresis = control_defaults.FORCE_INTENT_RELEASE_CONTACT_HYSTERESIS
-        self.release_contact_confirm_steps = control_defaults.FORCE_INTENT_RELEASE_CONTACT_CONFIRM_STEPS
-        self.release_noise_force_floor = control_defaults.FORCE_INTENT_RELEASE_NOISE_FORCE_FLOOR
-        self.release_contact_filter_alpha = control_defaults.FORCE_INTENT_RELEASE_CONTACT_FILTER_ALPHA
-        self.release_contact_velocity_scale = control_defaults.FORCE_INTENT_RELEASE_CONTACT_VELOCITY_SCALE
-        self.release_hold_nonnegative = control_defaults.FORCE_INTENT_RELEASE_HOLD_NONNEGATIVE
-        self.release_full_scale_force = control_defaults.FORCE_INTENT_RELEASE_FULL_SCALE_FORCE
-        self.release_base_open = control_defaults.FORCE_INTENT_RELEASE_BASE_OPEN
-        self.release_extra_open = control_defaults.FORCE_INTENT_RELEASE_EXTRA_OPEN
-        self.release_curve_gain = control_defaults.FORCE_INTENT_RELEASE_CURVE_GAIN
 
         self._release_contact_state = ReleaseContactState()
-        self._release_force_filtered = 0.0
-        self._release_in_contact = False
-        self._release_contact_steps = 0
-        self._release_nocontact_steps = 0
-
-        self.low_force_target_threshold = control_defaults.FORCE_INTENT_LOW_FORCE_TARGET_THRESHOLD
-        self.low_force_precontact_output_ratio = control_defaults.FORCE_INTENT_LOW_FORCE_PRECONTACT_OUTPUT_RATIO
-        self.low_force_velocity_scale = control_defaults.FORCE_INTENT_LOW_FORCE_VELOCITY_SCALE
-        self.observer_windup_target_threshold = control_defaults.FORCE_INTENT_OBSERVER_WINDUP_TARGET_THRESHOLD
-        self.observer_windup_force_threshold = control_defaults.FORCE_INTENT_OBSERVER_WINDUP_FORCE_THRESHOLD
-        self.open_loop_force_tolerance = control_defaults.FORCE_INTENT_OPEN_LOOP_FORCE_TOLERANCE
 
         self.intent_policy = ForceIntentPolicy(ForceIntentPolicyConfig())
-        self._sync_release_contact_cache()
 
         self.soft_contact_enable = bool(soft_contact_enable)
         self.soft_contact_force_rise_threshold = control_defaults.DEFAULT_MPC_SOFT_CONTACT_FORCE_RISE_THRESHOLD
@@ -227,15 +198,6 @@ class RobustGraspMPC:
         new_sig = (self.N, self.output_limit)
         if new_sig != self._solver_signature:
             self._rebuild_solver()
-
-    def _sync_release_contact_cache(self) -> None:
-        """Mirror canonical release-contact state into legacy attributes."""
-
-        state = self._release_contact_state
-        self._release_force_filtered = float(state.filtered_force)
-        self._release_in_contact = bool(state.in_contact)
-        self._release_contact_steps = int(state.contact_steps)
-        self._release_nocontact_steps = int(state.nocontact_steps)
 
     def _sync_intent_policy(self):
         """Copy runtime fields into the shared intent policy."""
@@ -372,7 +334,6 @@ class RobustGraspMPC:
             current_force=current_force,
             state=self._release_contact_state,
         )
-        self._sync_release_contact_cache()
         return float(release_force), bool(in_contact)
 
     def _handle_release_phase(self, current_force, target_f0, dt):

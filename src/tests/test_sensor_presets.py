@@ -3,7 +3,6 @@
 Role in runtime architecture:
     Verifies deterministic behavior and regression contracts for runtime-critical modules.
 Key collaborators:
-    - `robot_grasp.config.paths.DATA_DIR`
     - `robot_grasp.robotics.sensing.defaults`
     - `robot_grasp.robotics.sensing.presets.auto_sensor_overrides_for_xml`
     - `robot_grasp.robotics.sensing.presets.recommended_model_for_sensor`
@@ -16,7 +15,6 @@ import unittest
 from types import SimpleNamespace
 from unittest import mock
 
-from robot_grasp.config.paths import DATA_DIR
 from robot_grasp.robotics.sensing import defaults as sensor_defaults
 from robot_grasp.robotics.sensing.presets import (
     auto_sensor_overrides_for_xml,
@@ -52,7 +50,7 @@ class TestSensorPresets(unittest.TestCase):
 
     def test_model_options_include_phase1_families(self):
         """Validate model options include phase1 families."""
-        options = list_sensor_model_options(DATA_DIR)
+        options = list_sensor_model_options()
         self.assertIn("ideal", options)
         self.assertIn("P1", options)
         self.assertIn("N1", options)
@@ -107,7 +105,7 @@ class TestSensorPresets(unittest.TestCase):
     def test_recommended_model_is_n1_for_tactile(self):
         """Validate recommended model is n1 for tactile."""
         self.assertEqual(
-            recommended_model_for_sensor("pincer/any.xml", "tactile_left_tip", fallback_index=0, total=2),
+            recommended_model_for_sensor("tactile_left_tip"),
             "N1",
         )
 

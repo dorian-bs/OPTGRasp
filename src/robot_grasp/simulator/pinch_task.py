@@ -923,23 +923,6 @@ class PinchTaskEnv:
             "effective_contact_force_n": effective_force,
         }
 
-    def set_sensor_context(self, sensor_name=None, **context):
-        """Update runtime context for one sensor or all modeled sensors."""
-
-        if sensor_name is None:
-            for name in self.active_sensors:
-                base = dict(self.sensor_context.get(name, {}))
-                base.update(context)
-                self.sensor_context[name] = base
-            return
-
-        key = str(sensor_name)
-        if key not in self.active_sensors:
-            return
-        base = dict(self.sensor_context.get(key, {}))
-        base.update(context)
-        self.sensor_context[key] = base
-
     def clear_sensor_context(self, sensor_name=None):
         """Clear runtime context for one sensor or for all sensors."""
 

@@ -23,7 +23,6 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import statistics
 import sys
 import time
 from pathlib import Path
@@ -33,12 +32,19 @@ _SCRIPT_DIR = Path(__file__).resolve().parent
 _ROOT_DIR = _SCRIPT_DIR.parent.parent
 sys.path.insert(0, str(_ROOT_DIR / "src"))
 
-# profile_unified is a sibling script, not a package — insert its directory.
+# _profiler_utils is a sibling module — insert its directory.
 sys.path.insert(0, str(_SCRIPT_DIR))
 
-import profile_unified as unified
-
-from robot_grasp.config.paths import PLOTS_DIR
+from _profiler_utils import (
+    safe_mean,
+    parse_csv_floats,
+    parse_csv_ints,
+    parse_mpc_combos,
+    wait_for_runtime,
+    request_reset_and_wait,
+    discover_xmls,
+)
+from robot_grasp.config.paths import ASSETS_DIR, PLOTS_DIR
 from robot_grasp.optimization.headless_runner import run_headless_optimization_batch
 from robot_grasp.robotics.control.inference.actuator_limits import infer_lift_target_bounds
 from robot_grasp.ui.runtime.physics import PhysicsThread
@@ -51,47 +57,6 @@ OUTPUT_DIR = PLOTS_DIR / "performance_profile"
 # ── Saturation threshold ───────────────────────────────────────────────────
 # A scale is saturated when sim/wall gain over the previous step is below this.
 _SATURATION_GAIN_PCT_THRESHOLD = 4.0
-
-
-# ═══════════════════════════════════════════════════════════════════════════
-#  Shared helpers
-# ═══════════════════════════════════════════════════════════════════════════
-
-def _safe_mean(values: list[float]) -> float:
-    return float(statistics.fmean(values)) if values else 0.0
-
-
-def _parse_csv_floats(text: str) -> list[float]:
-    out: list[float] = []
-    for token in str(text or "").split(","):
-        t = token.strip()
-        if t:
-            out.append(float(t))
-    return out
-
-
-def _parse_csv_ints(text: str) -> list[int]:
-    out: list[int] = []
-    for token in str(text or "").split(","):
-        t = token.strip()
-        if t:
-            out.append(int(float(t)))
-    return out
-
-
-def _parse_mpc_combos(text: str) -> list[tuple[float, int]]:
-    """Parse 'rate:horizon' comma-separated combo text."""
-    combos: list[tuple[float, int]] = []
-    for token in str(text or "").split(","):
-        token = token.strip()
-        if not token:
-            continue
-        if ":" in token:
-            parts = token.split(":")
-            combos.append((float(parts[0].strip()), int(parts[1].strip())))
-        else:
-            combos.append((float(token), 12))
-    return combos
 
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -123,7 +88,7 @@ def _sample_one_scale(
         if rq is not None:
             rq.clear()
 
-    unified._request_reset_and_wait(state)
+    request_reset_and_wait(state)
     time.sleep(float(max(0.1, warmup_s)))
 
     perf_windows: list[dict] = []
@@ -156,13 +121,13 @@ def _sample_one_scale(
     return {
         "speed_scale": float(scale),
         "window_count": int(len(perf_windows)),
-        "avg_sim_per_wall": float(_safe_mean(sim_per_wall_vals)),
-        "avg_loop_hz": float(_safe_mean(loop_hz_vals)),
-        "avg_compute_util_pct": float(_safe_mean(compute_util_vals)),
-        "avg_sleep_share_pct": float(_safe_mean(sleep_share_vals)),
-        "avg_controller_advance_ms": float(_safe_mean(ctrl_advance_ms)),
-        "avg_observe_ms": float(_safe_mean(observe_ms)),
-        "avg_controller_advance_share_pct": float(_safe_mean(ctrl_share)),
+        "avg_sim_per_wall": float(safe_mean(sim_per_wall_vals)),
+        "avg_loop_hz": float(safe_mean(loop_hz_vals)),
+        "avg_compute_util_pct": float(safe_mean(compute_util_vals)),
+        "avg_sleep_share_pct": float(safe_mean(sleep_share_vals)),
+        "avg_controller_advance_ms": float(safe_mean(ctrl_advance_ms)),
+        "avg_observe_ms": float(safe_mean(observe_ms)),
+        "avg_controller_advance_share_pct": float(safe_mean(ctrl_share)),
     }
 
 
@@ -227,7 +192,7 @@ def run_phase1_sweep(
     worker = PhysicsThread(state)
     worker.daemon = True
     worker.start()
-    unified._wait_for_runtime(state)
+    wait_for_runtime(state)
 
     config_results: list[dict] = []
 
@@ -496,9 +461,9 @@ def _summarise_phase2(batch_rows: list[dict]) -> list[dict]:
                 "pop_size": int(pop_size),
                 "workers": int(workers),
                 "controller_type": str(ctrl_type),
-                "individuals_per_wall_s_mean": round(_safe_mean(ind_s_vals), 3),
+                "individuals_per_wall_s_mean": round(safe_mean(ind_s_vals), 3),
                 "individuals_per_wall_s_max": round(max(ind_s_vals), 3),
-                "wall_s_mean": round(_safe_mean(wall_vals), 3),
+                "wall_s_mean": round(safe_mean(wall_vals), 3),
                 "repeats": int(len(rows)),
                 "error_count_total": int(sum(int(r["worker_error_count"]) for r in rows)),
             }
@@ -667,17 +632,17 @@ def _print_phase2_summary(summaries: list[dict]) -> None:
 def main() -> int:
     args = parse_args()
 
-    xmls = unified.discover_xmls()
+    xmls = discover_xmls(ASSETS_DIR)
     if not xmls:
         raise RuntimeError("No XML files discovered under data/assets.")
     xml_rel = str(args.xml or xmls[0]).strip()
     if xml_rel not in xmls:
         raise ValueError(f"Unknown XML '{xml_rel}'. Available: {xmls[:5]}")
 
-    scales = sorted(set(_parse_csv_floats(str(args.scales))))
-    pid_rates = sorted(set(_parse_csv_floats(str(args.pid_rates_hz))))
-    mpc_combos = _parse_mpc_combos(str(args.mpc_combos))
-    pop_sizes = sorted(set(_parse_csv_ints(str(args.batch_pop_sizes))))
+    scales = sorted(set(parse_csv_floats(str(args.scales))))
+    pid_rates = sorted(set(parse_csv_floats(str(args.pid_rates_hz))))
+    mpc_combos = parse_mpc_combos(str(args.mpc_combos))
+    pop_sizes = sorted(set(parse_csv_ints(str(args.batch_pop_sizes))))
     fidelity = str(
         ui_defaults.canonical_optimization_fidelity_profile(str(args.fidelity_profile or "faithful"))
     )

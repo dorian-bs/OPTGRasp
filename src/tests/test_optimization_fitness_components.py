@@ -16,25 +16,24 @@ from unittest import mock
 
 from robot_grasp.ui.dashboard.analysis.optimization import UIOptimizationMixin
 
-
-class _DummyState:
-    def __init__(self):
-        self.lock = threading.RLock()
-        self.optimization_stop_requested = False
-        self.debug_info = {
-            "sim_time_s": 0.0,
-            "target_force": 1.0,
-            "smart_force": 1.0,
-            "ideal_force": 1.0,
-            "raw_force_peak": 0.0,
-            "grip_cmd": 0.0,
-            "runtime_perf": {"stage_avg_ms": {"controller_advance": 0.0}},
-        }
+from _test_helpers import DummyState
 
 
 class _FitnessDummy(UIOptimizationMixin):
     def __init__(self, debug_payload):
-        self.state = _DummyState()
+        self.state = DummyState(
+            lock=threading.RLock(),
+            optimization_stop_requested=False,
+            debug_info={
+                "sim_time_s": 0.0,
+                "target_force": 1.0,
+                "smart_force": 1.0,
+                "ideal_force": 1.0,
+                "raw_force_peak": 0.0,
+                "grip_cmd": 0.0,
+                "runtime_perf": {"stage_avg_ms": {"controller_advance": 0.0}},
+            },
+        )
         self.optimization_use_noisy_measurement = True
         self.optimization_runtime_speed_scale = 10.0
         self.optimization_fitness_error_weight = 1.0

@@ -17,40 +17,21 @@ from __future__ import annotations
 
 import argparse
 import json
-import statistics
+import sys
 import time
 from pathlib import Path
 
+# ── Ensure _profiler_utils is importable ───────────────────────────────────
+_SCRIPT_DIR = Path(__file__).resolve().parent
+sys.path.insert(0, str(_SCRIPT_DIR))
+
+from _profiler_utils import safe_float, safe_mean, safe_p95
 from robot_grasp.config.paths import OPTIMIZATION_RESULTS_DIR
 from robot_grasp.optimization.headless_runner import (
     discover_optimizable_xmls,
     run_headless_optimization_batch,
 )
 import robot_grasp.ui.runtime.shared.defaults as ui_defaults
-
-
-def _safe_float(raw_value, fallback=0.0):
-    try:
-        return float(raw_value)
-    except (TypeError, ValueError):
-        return float(fallback)
-
-
-def _safe_mean(values):
-    if not values:
-        return 0.0
-    return float(statistics.fmean(values))
-
-
-def _safe_p95(values):
-    if not values:
-        return 0.0
-    ordered = sorted(float(v) for v in values)
-    if len(ordered) == 1:
-        return float(ordered[0])
-    idx = int(round(0.95 * float(len(ordered) - 1)))
-    idx = max(0, min(len(ordered) - 1, idx))
-    return float(ordered[idx])
 
 
 def _build_config(args):
@@ -117,7 +98,7 @@ def profile_case(base_config, xml_rel, workers, repeat_idx):
         "workers": int(workers),
         "repeat": int(repeat_idx),
         "wall_s": float(wall_s),
-        "best_fitness": _safe_float(row.get("best_fitness", float("-inf")), float("-inf")),
+        "best_fitness": safe_float(row.get("best_fitness", float("-inf")), float("-inf")),
         "result_file": str(row.get("result_file", "") or ""),
         "runtime_metrics": runtime_metrics,
     }
@@ -126,31 +107,31 @@ def profile_case(base_config, xml_rel, workers, repeat_idx):
 def aggregate_worker_rows(rows):
     wall_values = [float(item["wall_s"]) for item in rows]
     run_wall_values = [
-        _safe_float(dict(item.get("runtime_metrics", {})).get("run_wall_s", 0.0))
+        safe_float(dict(item.get("runtime_metrics", {})).get("run_wall_s", 0.0))
         for item in rows
     ]
     candidate_eval_values = [
-        _safe_float(dict(item.get("runtime_metrics", {})).get("candidate_eval_wall_s_mean", 0.0))
+        safe_float(dict(item.get("runtime_metrics", {})).get("candidate_eval_wall_s_mean", 0.0))
         for item in rows
     ]
     candidate_wall_per_sim_values = [
-        _safe_float(dict(item.get("runtime_metrics", {})).get("candidate_wall_per_sim_s_mean", 0.0))
+        safe_float(dict(item.get("runtime_metrics", {})).get("candidate_wall_per_sim_s_mean", 0.0))
         for item in rows
     ]
     controller_compute_values = [
-        _safe_float(dict(item.get("runtime_metrics", {})).get("candidate_controller_compute_ms_mean", 0.0))
+        safe_float(dict(item.get("runtime_metrics", {})).get("candidate_controller_compute_ms_mean", 0.0))
         for item in rows
     ]
     submit_overhead_values = [
-        _safe_float(dict(item.get("runtime_metrics", {})).get("parallel_submit_overhead_pct_of_run", 0.0))
+        safe_float(dict(item.get("runtime_metrics", {})).get("parallel_submit_overhead_pct_of_run", 0.0))
         for item in rows
     ]
     preview_overhead_values = [
-        _safe_float(dict(item.get("runtime_metrics", {})).get("parallel_preview_overhead_pct_of_run", 0.0))
+        safe_float(dict(item.get("runtime_metrics", {})).get("parallel_preview_overhead_pct_of_run", 0.0))
         for item in rows
     ]
     wait_share_values = [
-        _safe_float(dict(item.get("runtime_metrics", {})).get("parallel_future_wait_share_pct_of_run", 0.0))
+        safe_float(dict(item.get("runtime_metrics", {})).get("parallel_future_wait_share_pct_of_run", 0.0))
         for item in rows
     ]
     worker_error_counts = [
@@ -161,19 +142,19 @@ def aggregate_worker_rows(rows):
     return {
         "workers": int(rows[0]["workers"]),
         "runs": int(len(rows)),
-        "wall_s_mean": _safe_mean(wall_values),
-        "wall_s_p95": _safe_p95(wall_values),
-        "run_wall_s_mean": _safe_mean(run_wall_values),
-        "candidate_eval_wall_s_mean": _safe_mean(candidate_eval_values),
-        "candidate_wall_per_sim_s_mean": _safe_mean(candidate_wall_per_sim_values),
-        "candidate_controller_compute_ms_mean": _safe_mean(controller_compute_values),
-        "parallel_submit_overhead_pct_mean": _safe_mean(submit_overhead_values),
-        "parallel_preview_overhead_pct_mean": _safe_mean(preview_overhead_values),
-        "parallel_future_wait_share_pct_mean": _safe_mean(wait_share_values),
+        "wall_s_mean": safe_mean(wall_values),
+        "wall_s_p95": safe_p95(wall_values),
+        "run_wall_s_mean": safe_mean(run_wall_values),
+        "candidate_eval_wall_s_mean": safe_mean(candidate_eval_values),
+        "candidate_wall_per_sim_s_mean": safe_mean(candidate_wall_per_sim_values),
+        "candidate_controller_compute_ms_mean": safe_mean(controller_compute_values),
+        "parallel_submit_overhead_pct_mean": safe_mean(submit_overhead_values),
+        "parallel_preview_overhead_pct_mean": safe_mean(preview_overhead_values),
+        "parallel_future_wait_share_pct_mean": safe_mean(wait_share_values),
         "worker_error_count_total": int(sum(worker_error_counts)),
-        "worker_error_ratio_mean": _safe_mean(
+        "worker_error_ratio_mean": safe_mean(
             [
-                _safe_float(dict(item.get("runtime_metrics", {})).get("worker_error_ratio", 0.0))
+                safe_float(dict(item.get("runtime_metrics", {})).get("worker_error_ratio", 0.0))
                 for item in rows
             ]
         ),
@@ -270,7 +251,7 @@ def main():
                 "[parallel-profile] "
                 f"workers={worker_count} repeat={repeat_idx} "
                 f"wall={row['wall_s']:.3f}s "
-                f"candidate_eval_mean={_safe_float(runtime_metrics.get('candidate_eval_wall_s_mean', 0.0)):.3f}s "
+                f"candidate_eval_mean={safe_float(runtime_metrics.get('candidate_eval_wall_s_mean', 0.0)):.3f}s "
                 f"worker_errors={int(runtime_metrics.get('worker_error_count', 0) or 0)}"
             )
 

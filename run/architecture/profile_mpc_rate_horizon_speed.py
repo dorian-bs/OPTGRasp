@@ -17,117 +17,29 @@ from __future__ import annotations
 
 import argparse
 import json
-import statistics
+import sys
 import time
 from pathlib import Path
 
+# ── Ensure _profiler_utils is importable ───────────────────────────────────
+_SCRIPT_DIR = Path(__file__).resolve().parent
+sys.path.insert(0, str(_SCRIPT_DIR))
+
+from _profiler_utils import (
+    safe_mean,
+    safe_corr,
+    aggregate_dict_means,
+    wait_for_runtime,
+    request_reset_and_wait,
+    discover_xmls,
+    parse_csv_floats,
+    parse_csv_ints,
+)
 from robot_grasp.config.paths import ASSETS_DIR
 from robot_grasp.robotics.control.inference.actuator_limits import infer_lift_target_bounds
 from robot_grasp.ui.runtime.physics import PhysicsThread
 from robot_grasp.ui.runtime.shared import SharedState
 import robot_grasp.ui.runtime.shared.defaults as ui_defaults
-
-
-def discover_xmls() -> list[str]:
-    """Execute discover xmls."""
-    xmls: list[str] = []
-    for xml_path in ASSETS_DIR.rglob("*.xml"):
-        rel_path = xml_path.relative_to(ASSETS_DIR).as_posix()
-        if rel_path.startswith("mujoco_menagerie/") or rel_path.startswith("pincer/more_finger"):
-            continue
-        if rel_path.startswith("pincer/unused") or rel_path.startswith("robotiq_2f85"):
-            continue
-        if rel_path.startswith("validation"):
-            continue
-        xmls.append(rel_path)
-    return sorted(xmls)
-
-
-def _safe_mean(values: list[float]) -> float:
-    if not values:
-        return 0.0
-    return float(statistics.fmean(values))
-
-
-def _safe_corr(xs: list[float], ys: list[float]) -> float:
-    if len(xs) != len(ys) or len(xs) < 2:
-        return 0.0
-    x_mean = _safe_mean(xs)
-    y_mean = _safe_mean(ys)
-    num = 0.0
-    den_x = 0.0
-    den_y = 0.0
-    for x, y in zip(xs, ys):
-        dx = float(x) - x_mean
-        dy = float(y) - y_mean
-        num += dx * dy
-        den_x += dx * dx
-        den_y += dy * dy
-    if den_x <= 1e-12 or den_y <= 1e-12:
-        return 0.0
-    return float(num / ((den_x ** 0.5) * (den_y ** 0.5)))
-
-
-def _aggregate_dict_means(dicts: list[dict]) -> dict:
-    keys = sorted({str(k) for item in dicts for k in dict(item or {}).keys()})
-    out = {}
-    for key in keys:
-        vals = []
-        for item in dicts:
-            try:
-                vals.append(float(dict(item or {}).get(key, 0.0)))
-            except (TypeError, ValueError):
-                continue
-        out[key] = _safe_mean(vals)
-    return out
-
-
-def _wait_for_runtime(state: SharedState, timeout_s: float = 12.0) -> None:
-    deadline = time.perf_counter() + float(timeout_s)
-    while time.perf_counter() < deadline:
-        with state.lock:
-            dbg = dict(getattr(state, "debug_info", {}) or {})
-            sim_time = float(dbg.get("sim_time_s", 0.0) or 0.0)
-        if sim_time > 0.02:
-            return
-        time.sleep(0.05)
-    raise RuntimeError("Physics runtime did not produce debug telemetry in time.")
-
-
-def _request_reset_and_wait(state: SharedState, timeout_s: float = 12.0) -> None:
-    with state.lock:
-        state.reset_flag = True
-        reset_event = getattr(state, "optimization_runtime_reset_event", None)
-        if reset_event is not None:
-            reset_event.clear()
-
-    deadline = time.perf_counter() + float(timeout_s)
-    while time.perf_counter() < deadline:
-        with state.lock:
-            if not bool(getattr(state, "reset_flag", False)):
-                return
-        time.sleep(0.02)
-    raise RuntimeError("Runtime reset did not complete within timeout.")
-
-
-def _parse_csv_floats(csv_text: str) -> list[float]:
-    out: list[float] = []
-    for token in str(csv_text or "").split(","):
-        token = str(token).strip()
-        if not token:
-            continue
-        out.append(float(token))
-    return out
-
-
-def _parse_csv_ints(csv_text: str) -> list[int]:
-    out: list[int] = []
-    for token in str(csv_text or "").split(","):
-        token = str(token).strip()
-        if not token:
-            continue
-        out.append(int(float(token)))
-    return out
 
 
 def sample_combination(
@@ -160,7 +72,7 @@ def sample_combination(
         if runtime_queue is not None:
             runtime_queue.clear()
 
-    _request_reset_and_wait(state)
+    request_reset_and_wait(state)
 
     warmup_deadline = time.perf_counter() + float(max(0.1, warmup_wall_s))
     while time.perf_counter() < warmup_deadline:
@@ -180,27 +92,27 @@ def sample_combination(
                 debug_samples.append(dbg)
         time.sleep(float(max(0.001, poll_s)))
 
-    stage_avg_ms = _aggregate_dict_means([dict(w.get("stage_avg_ms", {}) or {}) for w in perf_windows])
-    stage_share_pct = _aggregate_dict_means([dict(w.get("stage_share_pct", {}) or {}) for w in perf_windows])
+    stage_avg_ms = aggregate_dict_means([dict(w.get("stage_avg_ms", {}) or {}) for w in perf_windows])
+    stage_share_pct = aggregate_dict_means([dict(w.get("stage_share_pct", {}) or {}) for w in perf_windows])
 
-    avg_sim_per_wall = _safe_mean(
+    avg_sim_per_wall = safe_mean(
         [float(w.get("sim_seconds_per_wall_second", 0.0) or 0.0) for w in perf_windows]
     )
-    avg_loop_hz = _safe_mean([float(w.get("loop_rate_hz", 0.0) or 0.0) for w in perf_windows])
-    avg_compute_util_pct = _safe_mean(
+    avg_loop_hz = safe_mean([float(w.get("loop_rate_hz", 0.0) or 0.0) for w in perf_windows])
+    avg_compute_util_pct = safe_mean(
         [float(w.get("compute_utilization_pct", 0.0) or 0.0) for w in perf_windows]
     )
 
-    avg_runtime_efficiency_pct = _safe_mean(
+    avg_runtime_efficiency_pct = safe_mean(
         [float(d.get("runtime_speed_efficiency_pct", 0.0) or 0.0) for d in debug_samples]
     )
-    avg_controller_effective_rate_hz = _safe_mean(
+    avg_controller_effective_rate_hz = safe_mean(
         [float(d.get("controller_effective_rate_hz", 0.0) or 0.0) for d in debug_samples]
     )
-    avg_controller_stride = _safe_mean(
+    avg_controller_stride = safe_mean(
         [float(d.get("controller_update_stride", 1.0) or 1.0) for d in debug_samples]
     )
-    avg_controller_last_dt_s = _safe_mean(
+    avg_controller_last_dt_s = safe_mean(
         [float(d.get("controller_last_dt_s", 0.0) or 0.0) for d in debug_samples]
     )
 
@@ -210,7 +122,7 @@ def sample_combination(
             horizon_active_vals.append(float(d.get("mpc_horizon_active", 0.0) or 0.0))
         except (TypeError, ValueError):
             continue
-    avg_mpc_horizon_active = _safe_mean(horizon_active_vals)
+    avg_mpc_horizon_active = safe_mean(horizon_active_vals)
 
     with state.lock:
         drop_count = int(getattr(state, "runtime_sample_drop_count", 0))
@@ -264,21 +176,21 @@ def build_interaction_summary(results: list[dict]) -> dict:
 
         best = max(rows, key=lambda r: float(r.get("avg_sim_seconds_per_wall_second", 0.0) or 0.0))
         by_scale[str(scale)] = {
-            "corr_horizon_rate_vs_controller_advance_ms": float(_safe_corr(x_vals, y_vals)),
-            "avg_sim_seconds_per_wall_second": float(_safe_mean(sim_vals)),
-            "avg_runtime_speed_efficiency_pct": float(_safe_mean(eff_vals)),
+            "corr_horizon_rate_vs_controller_advance_ms": float(safe_corr(x_vals, y_vals)),
+            "avg_sim_seconds_per_wall_second": float(safe_mean(sim_vals)),
+            "avg_runtime_speed_efficiency_pct": float(safe_mean(eff_vals)),
             "best_sim_seconds_per_wall_second": float(best.get("avg_sim_seconds_per_wall_second", 0.0) or 0.0),
             "best_controller_rate_hz": float(best.get("controller_rate_hz", 0.0) or 0.0),
             "best_mpc_horizon": int(best.get("mpc_horizon", 0) or 0),
         }
 
     return {
-        "global_corr_horizon_rate_vs_controller_advance_ms": float(_safe_corr(global_x, global_y)),
+        "global_corr_horizon_rate_vs_controller_advance_ms": float(safe_corr(global_x, global_y)),
         "global_avg_sim_seconds_per_wall_second": float(
-            _safe_mean([float(r.get("avg_sim_seconds_per_wall_second", 0.0) or 0.0) for r in results])
+            safe_mean([float(r.get("avg_sim_seconds_per_wall_second", 0.0) or 0.0) for r in results])
         ),
         "global_avg_runtime_speed_efficiency_pct": float(
-            _safe_mean([float(r.get("avg_runtime_speed_efficiency_pct", 0.0) or 0.0) for r in results])
+            safe_mean([float(r.get("avg_runtime_speed_efficiency_pct", 0.0) or 0.0) for r in results])
         ),
         "by_speed_scale": by_scale,
     }
@@ -335,7 +247,7 @@ def main() -> int:
     """Run the module entrypoint."""
     args = parse_args()
 
-    xml_candidates = discover_xmls()
+    xml_candidates = discover_xmls(ASSETS_DIR)
     if not xml_candidates:
         raise RuntimeError("No XML files discovered under data/assets.")
 
@@ -343,9 +255,9 @@ def main() -> int:
     if xml_rel not in xml_candidates:
         raise ValueError(f"Unknown XML '{xml_rel}'.")
 
-    controller_rates_hz = _parse_csv_floats(str(args.controller_rates_hz))
-    mpc_horizons = _parse_csv_ints(str(args.mpc_horizons))
-    scales = _parse_csv_floats(str(args.scales))
+    controller_rates_hz = parse_csv_floats(str(args.controller_rates_hz))
+    mpc_horizons = parse_csv_ints(str(args.mpc_horizons))
+    scales = parse_csv_floats(str(args.scales))
 
     if not controller_rates_hz:
         raise ValueError("No controller rates provided.")
@@ -369,7 +281,7 @@ def main() -> int:
 
     worker = PhysicsThread(state)
     worker.start()
-    _wait_for_runtime(state)
+    wait_for_runtime(state, timeout_s=12.0)
 
     results = []
     total = len(controller_rates_hz) * len(mpc_horizons) * len(scales)

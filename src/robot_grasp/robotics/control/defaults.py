@@ -167,122 +167,158 @@ def default_tuning_for_controller(controller_type: str) -> dict[str, float]:
 
 
 # ---------------------------------------------------------------------------
-# Convenience constants extracted from catalog dictionaries
+# Programmatic constant derivation from canonical section dicts
 # ---------------------------------------------------------------------------
 
-def _float_bounds(pair: tuple[float, float]) -> tuple[float, float]:
-    """Cast a 2-tuple bounds pair to floats."""
 
-    lo, hi = pair
-    return float(lo), float(hi)
+def _derive_constants(
+    prefix: str,
+    section_dict: dict,
+    *,
+    overrides: dict[str, str] | None = None,
+) -> dict[str, object]:
+    """Generate module-level constant names from a defaults section dict.
 
-
-def _int_bounds(pair: tuple[int, int]) -> tuple[int, int]:
-    """Cast a 2-tuple bounds pair to ints."""
-
-    lo, hi = pair
-    return int(lo), int(hi)
-
-
-# Catalog aliases
-DEFAULT_CONTROLLER_TYPE = str(CONTROLLER_CATALOG["default_controller_type"])
-CONTROLLER_TYPE_ITEMS = tuple(CONTROLLER_CATALOG["controller_type_items"])
-CONTROLLER_TYPES = set(CONTROLLER_CATALOG["controller_types"])
-
-DEFAULT_CONTROL_MODE = str(CONTROLLER_CATALOG["default_control_mode"])
-DEFAULT_FORCE_COMMAND_MODE = str(CONTROLLER_CATALOG["default_force_command_mode"])
-CONTROL_MODE_ITEMS = tuple(CONTROLLER_CATALOG["control_mode_items"])
-FORCE_COMMAND_MODE_ITEMS = tuple(CONTROLLER_CATALOG["force_command_mode_items"])
-CONTROL_MODES = set(CONTROLLER_CATALOG["control_modes"])
-FORCE_COMMAND_MODES = set(CONTROLLER_CATALOG["force_command_modes"])
-
-
-# Command aliases
-DEFAULT_TARGET_FORCE = float(COMMAND_DEFAULTS["target_force"])
-DEFAULT_POSITION_TARGET = float(COMMAND_DEFAULTS["position_target"])
-DEFAULT_LIFT_TARGET = float(COMMAND_DEFAULTS["lift_target"])
-DEFAULT_LIFT_TARGET_MIN, DEFAULT_LIFT_TARGET_MAX = _float_bounds(tuple(COMMAND_BOUNDS["lift_target"]))
+    For each *key* in *section_dict*, produce ``{PREFIX}_{KEY}`` (upper-cased).
+    *overrides* lets callers map irregular keys to explicit constant names.
+    Mutable container values (sets, dicts) are defensively copied.
+    """
+    out: dict[str, object] = {}
+    _overrides = overrides or {}
+    for key, value in section_dict.items():
+        if key in _overrides:
+            const_name = _overrides[key]
+        elif prefix:
+            const_name = f"{prefix}_{key}".upper()
+        else:
+            const_name = key.upper()
+        # Defensive copy for mutable container types
+        if isinstance(value, set):
+            value = set(value)
+        elif isinstance(value, dict):
+            from copy import copy
+            value = copy(value)
+        out[const_name] = value
+    return out
 
 
-# PID aliases
-DEFAULT_PID_KP = float(PID_DEFAULTS["kp"])
-DEFAULT_PID_KI = float(PID_DEFAULTS["ki"])
-DEFAULT_PID_KD = float(PID_DEFAULTS["kd"])
-DEFAULT_PID_KP_MIN, DEFAULT_PID_KP_MAX = _float_bounds(tuple(PID_BOUNDS["kp"]))
-DEFAULT_PID_KI_MIN, DEFAULT_PID_KI_MAX = _float_bounds(tuple(PID_BOUNDS["ki"]))
-DEFAULT_PID_KD_MIN, DEFAULT_PID_KD_MAX = _float_bounds(tuple(PID_BOUNDS["kd"]))
+def _derive_bounds_constants(
+    prefix: str,
+    bounds_dict: dict,
+    *,
+    overrides: dict[str, tuple[str, str]] | None = None,
+) -> dict[str, object]:
+    """Generate ``_MIN`` / ``_MAX`` constant pairs from a bounds dict.
+
+    Each value in *bounds_dict* must be a ``(lo, hi)`` pair.  The generated
+    names follow ``{PREFIX}_{KEY}_MIN`` / ``{PREFIX}_{KEY}_MAX`` unless an
+    *override* provides explicit ``(min_name, max_name)``.
+    """
+    out: dict[str, object] = {}
+    _overrides = overrides or {}
+    for key, pair in bounds_dict.items():
+        lo, hi = pair
+        if key in _overrides:
+            min_name, max_name = _overrides[key]
+        elif prefix:
+            base = f"{prefix}_{key}".upper()
+            min_name = f"{base}_MIN"
+            max_name = f"{base}_MAX"
+        else:
+            base = key.upper()
+            min_name = f"{base}_MIN"
+            max_name = f"{base}_MAX"
+        out[min_name] = type(lo)(lo)
+        out[max_name] = type(hi)(hi)
+    return out
 
 
-# MPC aliases
-DEFAULT_MPC_DT = float(MPC_DEFAULTS["dt"])
-DEFAULT_MPC_BLOCK_MASS = float(MPC_DEFAULTS["block_mass"])
-DEFAULT_MPC_FRICTION_COEFF = float(MPC_DEFAULTS["friction_coeff"])
-DEFAULT_MPC_HORIZON = int(MPC_DEFAULTS["horizon"])
-DEFAULT_MPC_SAFETY_MARGIN = float(MPC_DEFAULTS["safety_margin"])
-DEFAULT_MPC_Q = float(MPC_DEFAULTS["q"])
-DEFAULT_MPC_R = float(MPC_DEFAULTS["r"])
-MPC_Q_MIN, MPC_Q_MAX = _float_bounds(tuple(MPC_BOUNDS["q"]))
-MPC_R_MIN, MPC_R_MAX = _float_bounds(tuple(MPC_BOUNDS["r"]))
-DEFAULT_MPC_LF = float(MPC_DEFAULTS["lf"])
-DEFAULT_MPC_LD = float(MPC_DEFAULTS["ld"])
-MPC_LF_MIN, MPC_LF_MAX = _float_bounds(tuple(MPC_BOUNDS["lf"]))
-MPC_LD_MIN, MPC_LD_MAX = _float_bounds(tuple(MPC_BOUNDS["ld"]))
-MPC_HORIZON_MIN, MPC_HORIZON_MAX = _int_bounds(tuple(MPC_BOUNDS["horizon"]))
+# --- build the full generated-constant dict --------------------------------
 
-DEFAULT_OPTIMIZATION_MPC_HORIZON_CAP = int(MPC_DEFAULTS["optimization_horizon_cap"])
-OPTIMIZATION_MPC_HORIZON_CAP_MIN, OPTIMIZATION_MPC_HORIZON_CAP_MAX = _int_bounds(tuple(MPC_BOUNDS["optimization_horizon_cap"]))
+_GENERATED: dict[str, object] = {}
 
+# Catalog — no prefix, keys already carry their own naming convention
+_GENERATED.update(_derive_constants("", CONTROLLER_CATALOG))
+
+# Command defaults and bounds
+_GENERATED.update(_derive_constants("DEFAULT", COMMAND_DEFAULTS))
+_GENERATED.update(_derive_bounds_constants("DEFAULT", COMMAND_BOUNDS))
+
+# PID defaults and bounds
+_GENERATED.update(_derive_constants("DEFAULT_PID", PID_DEFAULTS))
+_GENERATED.update(_derive_bounds_constants("DEFAULT_PID", PID_BOUNDS))
+
+# MPC defaults and bounds
+_GENERATED.update(_derive_constants("DEFAULT_MPC", MPC_DEFAULTS, overrides={
+    "optimization_horizon_cap": "DEFAULT_OPTIMIZATION_MPC_HORIZON_CAP",
+}))
+_GENERATED.update(_derive_bounds_constants("MPC", MPC_BOUNDS, overrides={
+    "optimization_horizon_cap": (
+        "OPTIMIZATION_MPC_HORIZON_CAP_MIN",
+        "OPTIMIZATION_MPC_HORIZON_CAP_MAX",
+    ),
+}))
 
 # Runtime limit aliases
-DEFAULT_OUT_LIMIT = float(RUNTIME_CONTROLLER_LIMITS["out_limit"])
-DEFAULT_MAX_VEL = float(RUNTIME_CONTROLLER_LIMITS["max_vel"])
-
+_GENERATED.update(_derive_constants("DEFAULT", RUNTIME_CONTROLLER_LIMITS))
 
 # Constructor fallback aliases
-DEFAULT_CONTROLLER_OUTPUT_LIMIT = float(CONSTRUCTOR_FALLBACK_LIMITS["controller_output_limit"])
-DEFAULT_MPC_RELEASE_FULL_SCALE_FORCE = float(CONSTRUCTOR_FALLBACK_LIMITS["mpc_release_full_scale_force"])
-
+_GENERATED.update(_derive_constants("DEFAULT", CONSTRUCTOR_FALLBACK_LIMITS))
 
 # Force-intent aliases
-FORCE_INTENT_PRE_CONTACT_FORCE_THRESHOLD = float(FORCE_INTENT_DEFAULTS["pre_contact_force_threshold"])
-FORCE_INTENT_PRE_CONTACT_FORCE_SCALE = float(FORCE_INTENT_DEFAULTS["pre_contact_force_scale"])
-FORCE_INTENT_PRE_CONTACT_VELOCITY_SCALE = float(FORCE_INTENT_DEFAULTS["pre_contact_velocity_scale"])
-FORCE_INTENT_ZERO_TARGET_TOUCH_THRESHOLD = float(FORCE_INTENT_DEFAULTS["zero_target_touch_threshold"])
-FORCE_INTENT_ZERO_TARGET_RELEASE_OPEN_RATIO = float(FORCE_INTENT_DEFAULTS["zero_target_release_open_ratio"])
-FORCE_INTENT_RELEASE_TARGET_THRESHOLD = float(FORCE_INTENT_DEFAULTS["release_target_threshold"])
-FORCE_INTENT_RELEASE_CONTACT_THRESHOLD = float(FORCE_INTENT_DEFAULTS["release_contact_threshold"])
-FORCE_INTENT_RELEASE_CONTACT_HYSTERESIS = float(FORCE_INTENT_DEFAULTS["release_contact_hysteresis"])
-FORCE_INTENT_RELEASE_CONTACT_CONFIRM_STEPS = int(FORCE_INTENT_DEFAULTS["release_contact_confirm_steps"])
-FORCE_INTENT_RELEASE_NOISE_FORCE_FLOOR = float(FORCE_INTENT_DEFAULTS["release_noise_force_floor"])
-FORCE_INTENT_RELEASE_CONTACT_FILTER_ALPHA = float(FORCE_INTENT_DEFAULTS["release_contact_filter_alpha"])
-FORCE_INTENT_RELEASE_CONTACT_VELOCITY_SCALE = float(FORCE_INTENT_DEFAULTS["release_contact_velocity_scale"])
-FORCE_INTENT_RELEASE_HOLD_NONNEGATIVE = bool(FORCE_INTENT_DEFAULTS["release_hold_nonnegative"])
-FORCE_INTENT_RELEASE_FULL_SCALE_FORCE = float(FORCE_INTENT_DEFAULTS["release_full_scale_force"])
-FORCE_INTENT_RELEASE_BASE_OPEN = float(FORCE_INTENT_DEFAULTS["release_base_open"])
-FORCE_INTENT_RELEASE_EXTRA_OPEN = float(FORCE_INTENT_DEFAULTS["release_extra_open"])
-FORCE_INTENT_RELEASE_CURVE_GAIN = float(FORCE_INTENT_DEFAULTS["release_curve_gain"])
-FORCE_INTENT_LOW_FORCE_TARGET_THRESHOLD = float(FORCE_INTENT_DEFAULTS["low_force_target_threshold"])
-FORCE_INTENT_LOW_FORCE_PRECONTACT_OUTPUT_RATIO = float(FORCE_INTENT_DEFAULTS["low_force_precontact_output_ratio"])
-FORCE_INTENT_LOW_FORCE_VELOCITY_SCALE = float(FORCE_INTENT_DEFAULTS["low_force_velocity_scale"])
-FORCE_INTENT_OBSERVER_WINDUP_TARGET_THRESHOLD = float(FORCE_INTENT_DEFAULTS["observer_windup_target_threshold"])
-FORCE_INTENT_OBSERVER_WINDUP_FORCE_THRESHOLD = float(FORCE_INTENT_DEFAULTS["observer_windup_force_threshold"])
-FORCE_INTENT_OPEN_LOOP_FORCE_TOLERANCE = float(FORCE_INTENT_DEFAULTS["open_loop_force_tolerance"])
-
+_GENERATED.update(_derive_constants("FORCE_INTENT", FORCE_INTENT_DEFAULTS))
 
 # MPC observer aliases
-DEFAULT_MPC_K0 = float(MPC_OBSERVER_DEFAULTS["k0"])
-DEFAULT_MPC_K1 = float(MPC_OBSERVER_DEFAULTS["k1"])
-DEFAULT_MPC_OBSERVER_DISTURBANCE_LIMIT = float(MPC_OBSERVER_DEFAULTS["disturbance_limit"])
-DEFAULT_MPC_SOFT_CONTACT_FORCE_RISE_THRESHOLD = float(MPC_OBSERVER_DEFAULTS["soft_contact_force_rise_threshold"])
-DEFAULT_MPC_SOFT_CONTACT_LF = float(MPC_OBSERVER_DEFAULTS["soft_contact_lf"])
-DEFAULT_MPC_SOFT_CONTACT_LD = float(MPC_OBSERVER_DEFAULTS["soft_contact_ld"])
-DEFAULT_MPC_SOFT_CONTACT_PRECONTACT_VEL_SCALE = float(MPC_OBSERVER_DEFAULTS["soft_contact_precontact_vel_scale"])
+_GENERATED.update(_derive_constants("DEFAULT_MPC", MPC_OBSERVER_DEFAULTS, overrides={
+    "disturbance_limit": "DEFAULT_MPC_OBSERVER_DISTURBANCE_LIMIT",
+}))
+
+globals().update(_GENERATED)
 
 
-# Common aggregate aliases
+# ---------------------------------------------------------------------------
+# Compile-time check: critical constant names must survive generation
+# ---------------------------------------------------------------------------
+
+_CRITICAL_NAMES = (
+    "DEFAULT_CONTROLLER_TYPE",
+    "DEFAULT_TARGET_FORCE",
+    "DEFAULT_PID_KP",
+    "DEFAULT_MPC_HORIZON",
+    "DEFAULT_MPC_Q",
+    "FORCE_INTENT_PRE_CONTACT_FORCE_THRESHOLD",
+    "FORCE_INTENT_RELEASE_FULL_SCALE_FORCE",
+    "DEFAULT_MPC_K0",
+    "DEFAULT_OUT_LIMIT",
+    "DEFAULT_CONTROLLER_OUTPUT_LIMIT",
+    "DEFAULT_OPTIMIZATION_MPC_HORIZON_CAP",
+    "MPC_HORIZON_MIN",
+    "DEFAULT_PID_KP_MIN",
+)
+for _name in _CRITICAL_NAMES:
+    assert _name in _GENERATED, f"Critical constant {_name!r} was not generated"
+
+
+# Common aggregate aliases (composites that are not auto-derivable)
 DEFAULT_LIFT_BOUNDS = tuple(COMMAND_BOUNDS["lift_target"])
 DEFAULT_PID_GAIN_BOUNDS = {
     "kp": tuple(PID_BOUNDS["kp"]),
     "ki": tuple(PID_BOUNDS["ki"]),
     "kd": tuple(PID_BOUNDS["kd"]),
 }
+
+
+# ---------------------------------------------------------------------------
+# Bulk-apply helper for force-intent defaults
+# ---------------------------------------------------------------------------
+
+
+def _apply_force_intent_defaults(controller_instance: object) -> None:
+    """Copy all FORCE_INTENT_DEFAULTS into *controller_instance* as attributes.
+
+    Each dict key becomes an instance attribute with the same name, e.g.
+    ``FORCE_INTENT_DEFAULTS["pre_contact_force_threshold"]`` is written to
+    ``controller_instance.pre_contact_force_threshold``.
+    """
+    for key, value in FORCE_INTENT_DEFAULTS.items():
+        setattr(controller_instance, key, value)

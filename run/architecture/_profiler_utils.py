@@ -30,8 +30,35 @@ def safe_p95(values, default=0.0):
     vals = sorted(float(v) for v in values if v is not None)
     if not vals:
         return float(default)
-    idx = int(0.95 * (len(vals) - 1))
+    idx = int(round(0.95 * (len(vals) - 1)))
+    idx = max(0, min(len(vals) - 1, idx))
     return vals[idx]
+
+
+def safe_stdev(values, default=0.0):
+    """Return the standard deviation, or default if fewer than 2 values."""
+    vals = [float(v) for v in values if v is not None]
+    return float(statistics.stdev(vals)) if len(vals) > 1 else float(default)
+
+
+def safe_corr(xs, ys):
+    """Compute Pearson correlation between two lists, or 0.0 if insufficient data."""
+    if len(xs) != len(ys) or len(xs) < 2:
+        return 0.0
+    x_mean = safe_mean(xs)
+    y_mean = safe_mean(ys)
+    num = 0.0
+    den_x = 0.0
+    den_y = 0.0
+    for x, y in zip(xs, ys):
+        dx = float(x) - x_mean
+        dy = float(y) - y_mean
+        num += dx * dy
+        den_x += dx * dx
+        den_y += dy * dy
+    if den_x <= 1e-12 or den_y <= 1e-12:
+        return 0.0
+    return float(num / ((den_x ** 0.5) * (den_y ** 0.5)))
 
 
 def aggregate_dict_means(dicts, default=0.0):
@@ -74,33 +101,72 @@ def parse_csv_ints(text, default=None):
         p = p.strip()
         if p:
             try:
-                result.append(int(p))
+                result.append(int(float(p)))
             except ValueError:
                 pass
     return result if result else (default if default is not None else [])
 
 
-def wait_for_runtime(state, timeout_s=10.0, poll_interval=0.1):
-    """Block until the physics runtime is ready or timeout."""
-    deadline = time.monotonic() + timeout_s
-    while time.monotonic() < deadline:
+def parse_mpc_combos(text):
+    """Parse 'rate:horizon' comma-separated combo text."""
+    combos = []
+    for token in str(text or "").split(","):
+        token = token.strip()
+        if not token:
+            continue
+        if ":" in token:
+            parts = token.split(":")
+            combos.append((float(parts[0].strip()), int(parts[1].strip())))
+        else:
+            combos.append((float(token), 12))
+    return combos
+
+
+def wait_for_runtime(state, timeout_s=15.0, poll_interval=0.05, *, min_sim_time=0.02, raise_on_timeout=True):
+    """Block until the physics runtime is ready or timeout.
+
+    Args:
+        state: SharedState instance.
+        timeout_s: Maximum wait time in seconds.
+        poll_interval: Sleep between polls in seconds.
+        min_sim_time: Minimum sim_time_s threshold to consider runtime ready.
+        raise_on_timeout: If True, raise RuntimeError on timeout; otherwise return False.
+    """
+    deadline = time.perf_counter() + timeout_s
+    while time.perf_counter() < deadline:
         with state.lock:
-            if state.debug_info.get("sim_time_s", 0.0) > 0.0:
-                return True
+            dbg = dict(getattr(state, "debug_info", {}) or {})
+            sim_time = float(dbg.get("sim_time_s", 0.0) or 0.0)
+        if sim_time > min_sim_time:
+            return True
         time.sleep(poll_interval)
+    if raise_on_timeout:
+        raise RuntimeError("Physics runtime did not produce telemetry in time.")
     return False
 
 
-def request_reset_and_wait(state, timeout_s=5.0, poll_interval=0.05):
-    """Request an env reset through SharedState and wait for acknowledgment."""
+def request_reset_and_wait(state, timeout_s=12.0, poll_interval=0.02, *, raise_on_timeout=True):
+    """Request an env reset through SharedState and wait for acknowledgment.
+
+    Args:
+        state: SharedState instance.
+        timeout_s: Maximum wait time in seconds.
+        poll_interval: Sleep between polls in seconds.
+        raise_on_timeout: If True, raise RuntimeError on timeout; otherwise return False.
+    """
     with state.lock:
         state.reset_flag = True
-    deadline = time.monotonic() + timeout_s
-    while time.monotonic() < deadline:
+        reset_event = getattr(state, "optimization_runtime_reset_event", None)
+        if reset_event is not None:
+            reset_event.clear()
+    deadline = time.perf_counter() + timeout_s
+    while time.perf_counter() < deadline:
         with state.lock:
-            if not state.reset_flag:
+            if not bool(getattr(state, "reset_flag", False)):
                 return True
         time.sleep(poll_interval)
+    if raise_on_timeout:
+        raise RuntimeError("Runtime reset did not complete within timeout.")
     return False
 
 
@@ -115,7 +181,7 @@ def discover_xmls(assets_dir: Path) -> list[str]:
     )
     xmls = []
     for xml_path in sorted(assets_dir.glob("**/*.xml")):
-        rel = str(xml_path.relative_to(assets_dir))
+        rel = xml_path.relative_to(assets_dir).as_posix()
         if not any(rel.startswith(p) for p in exclude_prefixes):
             xmls.append(rel)
     return xmls

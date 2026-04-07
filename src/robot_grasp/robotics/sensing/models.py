@@ -42,50 +42,11 @@ class BaseSensor:
 
 
 class IdealSensor(BaseSensor):
-    """Perfect pass-through sensor used as the temporary global baseline."""
+    """Perfect pass-through sensor covering ideal baseline and passive P1 family.
 
-    def __init__(
-        self,
-        *,
-        saturate_limits: bool = True,
-        min_force_n: float | None = None,
-        max_force_n: float | None = None,
-    ):
-        self.saturate_limits = bool(saturate_limits)
-        self.min_force_n = None if min_force_n is None else float(min_force_n)
-        self.max_force_n = None if max_force_n is None else float(max_force_n)
-
-    def _clip_force(self, values):
-        if not self.saturate_limits:
-            return values
-        out = np.asarray(values, dtype=np.float64)
-        if self.min_force_n is not None:
-            out = np.maximum(out, self.min_force_n)
-        if self.max_force_n is not None:
-            out = np.minimum(out, self.max_force_n)
-        return out
-
-    def read(self, ideal_force, dt: float | None = None, context: Mapping[str, Any] | None = None):
-        """Execute read."""
-        _ = dt
-        _ = context
-        arr = self._clip_force(np.asarray(ideal_force, dtype=np.float64))
-        if arr.ndim == 0:
-            return float(arr)
-        return arr
-
-    def infer_force(self, reading):
-        """Execute infer force."""
-        arr = self._clip_force(np.asarray(reading, dtype=np.float64))
-        if arr.ndim == 0:
-            return float(arr)
-        return arr
-
-
-class PassiveMechanicalSensor(BaseSensor):
-    """Passive mechanical fingertip proxy (P1 family).
-
-    No electrical signal is produced; reading/inference are pass-through in force units.
+    No electrical signal is produced; reading/inference are pass-through in
+    force units with optional saturation limits.  This class supersedes the
+    former ``PassiveMechanicalSensor`` which was functionally identical.
     """
 
     def __init__(
@@ -124,6 +85,12 @@ class PassiveMechanicalSensor(BaseSensor):
         if arr.ndim == 0:
             return float(arr)
         return arr
+
+
+# Backward-compat alias: PassiveMechanicalSensor was functionally identical
+# to IdealSensor and has been merged.  Keep the name importable so that
+# existing callers and serialised configs continue to work.
+PassiveMechanicalSensor = IdealSensor
 
 
 class AnalyticalPneumaticSensor(BaseSensor):

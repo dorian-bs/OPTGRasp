@@ -25,7 +25,6 @@ import io
 import json
 import os
 import pstats
-import statistics
 import sys
 import textwrap
 import threading
@@ -38,6 +37,7 @@ from pathlib import Path
 _SCRIPT_DIR = Path(__file__).resolve().parent
 _ROOT_DIR = _SCRIPT_DIR.parent.parent
 sys.path.insert(0, str(_ROOT_DIR / "src"))
+sys.path.insert(0, str(_SCRIPT_DIR))
 
 import matplotlib
 matplotlib.use("Agg")
@@ -45,6 +45,14 @@ import matplotlib.pyplot as plt
 import matplotlib.patches as mpatches
 import numpy as np
 
+from _profiler_utils import (
+    safe_mean,
+    safe_stdev,
+    aggregate_dict_means,
+    wait_for_runtime,
+    request_reset_and_wait,
+    discover_xmls,
+)
 from robot_grasp.config.paths import ASSETS_DIR, PLOTS_DIR
 from robot_grasp.robotics.control.inference.actuator_limits import infer_lift_target_bounds
 from robot_grasp.ui.runtime.physics import PhysicsThread
@@ -54,67 +62,6 @@ import robot_grasp.ui.runtime.shared.defaults as ui_defaults
 
 # ── Output directory ───────────────────────────────────────────────────────
 OUTPUT_DIR = PLOTS_DIR / "performance_profile"
-
-
-# ═══════════════════════════════════════════════════════════════════════════
-#  Shared helpers
-# ═══════════════════════════════════════════════════════════════════════════
-
-def discover_xmls() -> list[str]:
-    """Return sorted list of usable XML scenario paths relative to ASSETS_DIR."""
-    xmls: list[str] = []
-    for xml_path in ASSETS_DIR.rglob("*.xml"):
-        rel_path = xml_path.relative_to(ASSETS_DIR).as_posix()
-        if rel_path.startswith(("mujoco_menagerie/", "pincer/more_finger",
-                                "pincer/unused", "robotiq_2f85", "validation")):
-            continue
-        xmls.append(rel_path)
-    return sorted(xmls)
-
-
-def _safe_mean(values: list[float]) -> float:
-    return float(statistics.fmean(values)) if values else 0.0
-
-
-def _safe_stdev(values: list[float]) -> float:
-    return float(statistics.stdev(values)) if len(values) > 1 else 0.0
-
-
-def _aggregate_dict_means(dicts: list[dict]) -> dict:
-    keys = sorted({str(k) for item in dicts for k in dict(item or {}).keys()})
-    out = {}
-    for key in keys:
-        vals = [float(dict(d or {}).get(key, 0.0)) for d in dicts
-                if isinstance(d, dict)]
-        out[key] = _safe_mean(vals)
-    return out
-
-
-def _wait_for_runtime(state: SharedState, timeout_s: float = 15.0) -> None:
-    deadline = time.perf_counter() + timeout_s
-    while time.perf_counter() < deadline:
-        with state.lock:
-            dbg = dict(getattr(state, "debug_info", {}) or {})
-            sim_time = float(dbg.get("sim_time_s", 0.0) or 0.0)
-        if sim_time > 0.02:
-            return
-        time.sleep(0.05)
-    raise RuntimeError("Physics runtime did not produce telemetry in time.")
-
-
-def _request_reset_and_wait(state: SharedState, timeout_s: float = 12.0) -> None:
-    with state.lock:
-        state.reset_flag = True
-        reset_event = getattr(state, "optimization_runtime_reset_event", None)
-        if reset_event is not None:
-            reset_event.clear()
-    deadline = time.perf_counter() + timeout_s
-    while time.perf_counter() < deadline:
-        with state.lock:
-            if not bool(getattr(state, "reset_flag", False)):
-                return
-        time.sleep(0.02)
-    raise RuntimeError("Runtime reset did not complete within timeout.")
 
 
 def _build_shared_state(
@@ -197,7 +144,7 @@ def collect_stage_timings(
     thread.start()
 
     try:
-        _wait_for_runtime(state)
+        wait_for_runtime(state)
         time.sleep(warmup_s)
 
         snapshots = []
@@ -229,8 +176,8 @@ def aggregate_stage_timings(snapshots: list[dict]) -> dict:
     stage_stds_ms = {}
     for key in sorted(all_stage_keys):
         vals = [float(s.get("stage_avg_ms", {}).get(key, 0.0)) for s in snapshots]
-        stage_means_ms[key] = _safe_mean(vals)
-        stage_stds_ms[key] = _safe_stdev(vals)
+        stage_means_ms[key] = safe_mean(vals)
+        stage_stds_ms[key] = safe_stdev(vals)
 
     scalar_keys = [
         "loop_rate_hz", "avg_loop_ms", "sim_seconds_per_wall_second",
@@ -239,12 +186,12 @@ def aggregate_stage_timings(snapshots: list[dict]) -> dict:
     scalars = {}
     for sk in scalar_keys:
         vals = [float(s.get(sk, 0.0)) for s in snapshots]
-        scalars[sk] = _safe_mean(vals)
+        scalars[sk] = safe_mean(vals)
 
     stage_share_means = {}
     for key in sorted(all_stage_keys):
         vals = [float(s.get("stage_share_pct", {}).get(key, 0.0)) for s in snapshots]
-        stage_share_means[key] = _safe_mean(vals)
+        stage_share_means[key] = safe_mean(vals)
 
     return {
         "stage_means_ms": stage_means_ms,
@@ -281,7 +228,7 @@ def run_cprofile(
     profiler.enable()
     thread.start()
     try:
-        _wait_for_runtime(state)
+        wait_for_runtime(state)
         time.sleep(duration_s)
     finally:
         with state.lock:
@@ -308,7 +255,7 @@ def run_pyinstrument(xml_rel: str, duration_s: float = 10.0) -> str:
     profiler.start()
     thread.start()
     try:
-        _wait_for_runtime(state)
+        wait_for_runtime(state)
         time.sleep(duration_s)
     finally:
         with state.lock:
@@ -340,7 +287,7 @@ def profile_speed_scale(
         if runtime_queue is not None:
             runtime_queue.clear()
 
-    _request_reset_and_wait(state)
+    request_reset_and_wait(state)
 
     time.sleep(max(0.1, warmup_s))
 
@@ -380,12 +327,12 @@ def profile_speed_scale(
                 pass
         time.sleep(max(0.001, poll_s))
 
-    stage_avg_ms = _aggregate_dict_means([dict(w.get("stage_avg_ms", {}) or {}) for w in perf_windows])
-    stage_share_pct = _aggregate_dict_means([dict(w.get("stage_share_pct", {}) or {}) for w in perf_windows])
+    stage_avg_ms = aggregate_dict_means([dict(w.get("stage_avg_ms", {}) or {}) for w in perf_windows])
+    stage_share_pct = aggregate_dict_means([dict(w.get("stage_share_pct", {}) or {}) for w in perf_windows])
 
-    avg_loop_hz = _safe_mean([float(w.get("loop_rate_hz", 0.0) or 0.0) for w in perf_windows])
-    avg_sim_per_wall = _safe_mean([float(w.get("sim_seconds_per_wall_second", 0.0) or 0.0) for w in perf_windows])
-    avg_compute_util = _safe_mean([float(w.get("compute_utilization_pct", 0.0) or 0.0) for w in perf_windows])
+    avg_loop_hz = safe_mean([float(w.get("loop_rate_hz", 0.0) or 0.0) for w in perf_windows])
+    avg_sim_per_wall = safe_mean([float(w.get("sim_seconds_per_wall_second", 0.0) or 0.0) for w in perf_windows])
+    avg_compute_util = safe_mean([float(w.get("compute_utilization_pct", 0.0) or 0.0) for w in perf_windows])
 
     with state.lock:
         drop_count = int(getattr(state, "runtime_sample_drop_count", 0))
@@ -397,11 +344,11 @@ def profile_speed_scale(
         "avg_loop_hz": float(avg_loop_hz),
         "avg_sim_per_wall": float(avg_sim_per_wall),
         "avg_compute_util_pct": float(avg_compute_util),
-        "avg_effective_sim_rate": float(_safe_mean(effective_rates)),
-        "avg_speed_efficiency": float(_safe_mean(efficiencies)),
-        "avg_controller_stride": float(_safe_mean(controller_strides)),
-        "avg_controller_rate_hz": float(_safe_mean(controller_rates)),
-        "avg_controller_period_err_pct": float(_safe_mean(controller_period_errors)),
+        "avg_effective_sim_rate": float(safe_mean(effective_rates)),
+        "avg_speed_efficiency": float(safe_mean(efficiencies)),
+        "avg_controller_stride": float(safe_mean(controller_strides)),
+        "avg_controller_rate_hz": float(safe_mean(controller_rates)),
+        "avg_controller_period_err_pct": float(safe_mean(controller_period_errors)),
         "sample_queue_drop_count": int(drop_count),
         "sample_queue_backlog": int(backlog),
         "stage_avg_ms": stage_avg_ms,
@@ -545,7 +492,7 @@ def profile_ui_coupling(
         if runtime_queue is not None:
             runtime_queue.clear()
 
-    _request_reset_and_wait(state)
+    request_reset_and_wait(state)
 
     stop_event = threading.Event()
     ui_stats = {"iterations": 0, "drained_total": 0, "work_ms": []}
@@ -581,16 +528,16 @@ def profile_ui_coupling(
     with state.lock:
         drop_count = int(getattr(state, "runtime_sample_drop_count", 0))
 
-    sim_per_wall = _safe_mean([float(w.get("sim_seconds_per_wall_second", 0.0) or 0.0) for w in perf_windows])
-    loop_hz = _safe_mean([float(w.get("loop_rate_hz", 0.0) or 0.0) for w in perf_windows])
-    compute_util = _safe_mean([float(w.get("compute_utilization_pct", 0.0) or 0.0) for w in perf_windows])
+    sim_per_wall = safe_mean([float(w.get("sim_seconds_per_wall_second", 0.0) or 0.0) for w in perf_windows])
+    loop_hz = safe_mean([float(w.get("loop_rate_hz", 0.0) or 0.0) for w in perf_windows])
+    compute_util = safe_mean([float(w.get("compute_utilization_pct", 0.0) or 0.0) for w in perf_windows])
 
     stage_share = {}
     if perf_windows:
         keys = sorted({str(k) for w in perf_windows for k in dict(w.get("stage_share_pct", {}) or {}).keys()})
         for key in keys:
             vals = [float(dict(w.get("stage_share_pct", {}) or {}).get(key, 0.0)) for w in perf_windows]
-            stage_share[key] = _safe_mean(vals)
+            stage_share[key] = safe_mean(vals)
 
     return {
         "variant": f"{'headless' if headless_no_render else 'render'}_{ui_mode}",
@@ -599,12 +546,12 @@ def profile_ui_coupling(
         "avg_sim_per_wall": float(sim_per_wall),
         "avg_loop_hz": float(loop_hz),
         "avg_compute_util_pct": float(compute_util),
-        "avg_queue_backlog": float(_safe_mean(queue_backlogs)),
+        "avg_queue_backlog": float(safe_mean(queue_backlogs)),
         "max_queue_backlog": float(max(queue_backlogs) if queue_backlogs else 0.0),
         "queue_drop_count": int(drop_count),
         "ui_iterations": int(ui_stats["iterations"]),
         "ui_drained_total": int(ui_stats["drained_total"]),
-        "ui_avg_work_ms": float(_safe_mean(ui_stats["work_ms"])),
+        "ui_avg_work_ms": float(safe_mean(ui_stats["work_ms"])),
         "ui_max_work_ms": float(max(ui_stats["work_ms"]) if ui_stats["work_ms"] else 0.0),
         "stage_share_pct": stage_share,
     }
@@ -639,7 +586,7 @@ def measure_cpu_at_scale(
         state.optimization_running = True
         state.optimization_speed_scale = float(scale)
 
-    _request_reset_and_wait(state)
+    request_reset_and_wait(state)
     time.sleep(warmup_s)
 
     with state.lock:
@@ -1102,7 +1049,7 @@ def parse_args() -> argparse.Namespace:
 def main() -> int:
     args = parse_args()
 
-    xmls = discover_xmls()
+    xmls = discover_xmls(ASSETS_DIR)
     if not xmls:
         print("ERROR: No XML scenarios found.", file=sys.stderr)
         return 1
@@ -1217,7 +1164,7 @@ def main() -> int:
             thread = PhysicsThread(state)
             thread.daemon = True
             thread.start()
-            _wait_for_runtime(state)
+            wait_for_runtime(state)
 
             scale_results = []
             for s in scales:
@@ -1285,7 +1232,7 @@ def main() -> int:
         thread = PhysicsThread(state)
         thread.daemon = True
         thread.start()
-        _wait_for_runtime(state)
+        wait_for_runtime(state)
 
         variants = [
             {"name": "physics_headless_no_render", "headless": True, "ui_mode": "none"},
