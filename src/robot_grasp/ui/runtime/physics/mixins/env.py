@@ -333,6 +333,10 @@ class PhysicsThreadEnvMixin:
 
     def _post_env_reset_updates(self, xml_rel_path, scenario_id):
         self.env.reset()
+        # Explicitly zero ctrl array after reset for stability (defensive against
+        # model-specific initialization quirks or MuJoCo version differences).
+        if self.env is not None and hasattr(self.env, "data"):
+            self.env.data.ctrl[:] = 0.0
         self._apply_object_pose_noise()
         self._detect_actuator_layout()
         self.gripper_topology = infer_gripper_topology(

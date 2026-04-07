@@ -473,12 +473,38 @@ class PhysicsThread(
         self._build_debug_dict = True
 
     def _fast_forward_warmup(self, warmup_sim_s):
-        """Run physics without controller or metrics for warmup settling."""
+        """Run physics without controller or metrics for warmup settling.
+
+        Explicitly zeros the control array and re-initializes kinematics before
+        stepping to avoid instabilities from stale ctrl values or uninitialized
+        constraint states. Uses substep-level stepping with periodic forward
+        passes to keep the contact solver stable.
+        """
 
         import mujoco as _mj
         nsteps = int(max(0, round(float(warmup_sim_s) / max(1e-9, float(self.sim_dt)))))
-        for _ in range(nsteps):
-            _mj.mj_step(self.env.model, self.env.data)
+        if nsteps <= 0 or self.env is None:
+            return
+
+        # Ensure ctrl array is zeroed before warmup stepping (defensive against
+        # race conditions or MuJoCo model-specific initialization quirks).
+        self.env.data.ctrl[:] = 0.0
+
+        # Re-run forward kinematics to initialize constraint state cleanly.
+        _mj.mj_forward(self.env.model, self.env.data)
+
+        # Step in batches with periodic forward passes to keep contacts stable.
+        batch_size = min(10, max(1, nsteps))
+        steps_done = 0
+        while steps_done < nsteps:
+            batch = min(batch_size, nsteps - steps_done)
+            for _ in range(batch):
+                _mj.mj_step(self.env.model, self.env.data)
+            steps_done += batch
+            # Periodic forward pass to refresh constraint Jacobians.
+            if steps_done < nsteps:
+                _mj.mj_forward(self.env.model, self.env.data)
+
         _mj.mj_forward(self.env.model, self.env.data)
         self.sys_time = float(self.env.data.time)
 
