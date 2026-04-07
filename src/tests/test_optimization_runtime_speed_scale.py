@@ -19,14 +19,14 @@ import time
 import numpy as np
 
 from robot_grasp.ui.dashboard.analysis.optimization import UIOptimizationMixin
-from _test_helpers import DummyState
+from _test_helpers import DummyState, BaseDummyOptimization
 from robot_grasp.ui.runtime.physics.thread import PhysicsThread
 from robot_grasp.ui.runtime.shared import SharedState
 import robot_grasp.ui.runtime.shared.defaults as ui_defaults
 
 
 class TestOptimizationRuntimeSpeedScale(unittest.TestCase):
-    """Implement TestOptimizationRuntimeSpeedScale behavior."""
+    """Validate poll and loop sleep scaling with runtime speed multiplier."""
     def test_eval_poll_sleep_scales_with_speed(self):
         """Validate eval poll sleep scales with speed."""
         slow = UIOptimizationMixin._optimization_eval_poll_sleep_s(1.0)
@@ -356,13 +356,13 @@ class TestOptimizationRuntimeSpeedScale(unittest.TestCase):
     def test_wait_for_runtime_reset_uses_event_signal(self):
         """Validate wait for runtime reset uses event signal."""
 
-        class _Dummy(UIOptimizationMixin):
+        class _Dummy(BaseDummyOptimization):
             def __init__(self):
-                self.state = DummyState(
+                super().__init__(state=DummyState(
                     reset_flag=True,
                     optimization_stop_requested=False,
                     optimization_runtime_reset_event=threading.Event(),
-                )
+                ))
 
         dummy = _Dummy()
 
@@ -379,13 +379,13 @@ class TestOptimizationRuntimeSpeedScale(unittest.TestCase):
     def test_wait_for_runtime_reset_stops_when_requested(self):
         """Validate wait for runtime reset stops when requested."""
 
-        class _Dummy(UIOptimizationMixin):
+        class _Dummy(BaseDummyOptimization):
             def __init__(self):
-                self.state = DummyState(
+                super().__init__(state=DummyState(
                     reset_flag=True,
                     optimization_stop_requested=True,
                     optimization_runtime_reset_event=threading.Event(),
-                )
+                ))
 
         dummy = _Dummy()
         self.assertFalse(dummy._wait_for_optimization_runtime_reset(timeout_s=0.2))
@@ -393,13 +393,13 @@ class TestOptimizationRuntimeSpeedScale(unittest.TestCase):
     def test_wait_for_runtime_reset_stops_when_external_event_set(self):
         """Validate wait for reset exits when external stop event is asserted."""
 
-        class _Dummy(UIOptimizationMixin):
+        class _Dummy(BaseDummyOptimization):
             def __init__(self):
-                self.state = DummyState(
+                super().__init__(state=DummyState(
                     reset_flag=True,
                     optimization_stop_requested=False,
                     optimization_runtime_reset_event=threading.Event(),
-                )
+                ))
                 self._optimization_stop_event = threading.Event()
 
         dummy = _Dummy()
@@ -412,13 +412,13 @@ class TestOptimizationRuntimeSpeedScale(unittest.TestCase):
     def test_stop_optimization_sets_worker_stop_event(self):
         """Validate stop callback signals worker stop event immediately."""
 
-        class _Dummy(UIOptimizationMixin):
+        class _Dummy(BaseDummyOptimization):
             def __init__(self):
-                self.state = DummyState(
+                super().__init__(state=DummyState(
                     optimization_stop_requested=False,
                     optimization_status="running",
                     optimization_speed_scale=8.0,
-                )
+                ))
                 self.optimization_headless_process = None
                 self.optimization_headless_processes = []
                 self._optimization_stop_event = threading.Event()
@@ -442,9 +442,9 @@ class TestOptimizationRuntimeSpeedScale(unittest.TestCase):
         debug_event = threading.Event()
         debug_event.set()
 
-        class _Dummy(UIOptimizationMixin):
+        class _Dummy(BaseDummyOptimization):
             def __init__(self):
-                self.state = DummyState(
+                super().__init__(state=DummyState(
                     plot_data={"time": collections.deque([1.0], maxlen=10)},
                     torque_data={"torque": collections.deque([2.0], maxlen=10)},
                     tactile_data={"tip": collections.deque([3.0], maxlen=10)},
@@ -458,7 +458,7 @@ class TestOptimizationRuntimeSpeedScale(unittest.TestCase):
                     reset_flag=False,
                     optimization_runtime_reset_event=reset_event,
                     optimization_debug_update_event=debug_event,
-                )
+                ))
 
         dummy = _Dummy()
         dummy._request_worker_reset()

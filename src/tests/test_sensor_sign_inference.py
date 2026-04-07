@@ -18,7 +18,7 @@ from robot_grasp.config.scenarios import runtime as scenario_runtime
 
 
 class TestSensorSignInference(unittest.TestCase):
-    """Implement TestSensorSignInference behavior."""
+    """Validate force sign inference and custom XML override handling for sensor channels."""
     def test_torque_right_channels_are_not_auto_inverted_by_default(self):
         """Validate torque right channels are not auto inverted by default."""
         sensor_names = [

@@ -49,7 +49,7 @@ class _DummyLoop(PhysicsThreadLoopMixin):
 
 
 class TestScenarioForceTargetSync(unittest.TestCase):
-    """Implement TestScenarioForceTargetSync behavior."""
+    """Validate scenario-driven force target synchronization and control mode gating."""
     def test_updates_target_force_for_non_manual_scenario(self):
         """Validate updates target force for non manual scenario."""
         loop = _DummyLoop()

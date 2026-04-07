@@ -13,13 +13,15 @@ Invariants and safety constraints:
 
 import unittest
 
+import pytest
+
 from robot_grasp.robotics.control import defaults as control_defaults
 from robot_grasp.robotics.sensing import defaults as sensor_defaults
 import robot_grasp.ui.runtime.shared.defaults as ui_defaults
 
 
 class TestControlDefaultsModule(unittest.TestCase):
-    """Implement TestControlDefaultsModule behavior."""
+    """Validate exported control defaults structure and startup bias values."""
     def test_export_defaults_contains_expected_sections(self):
         """Validate export defaults contains expected sections."""
         exported = control_defaults.export_defaults()
@@ -31,12 +33,7 @@ class TestControlDefaultsModule(unittest.TestCase):
             control_defaults.DEFAULT_CONTROLLER_TYPE,
         )
 
-    def test_default_tuning_for_controller(self):
-        """Validate default tuning for controller."""
-        pid = control_defaults.default_tuning_for_controller("pid")
-        mpc = control_defaults.default_tuning_for_controller("MPC")
-        self.assertSetEqual(set(pid.keys()), {"kp", "ki", "kd"})
-        self.assertSetEqual(set(mpc.keys()), {"q", "r", "lf", "ld", "horizon"})
+    # test_default_tuning_for_controller moved to standalone parametrized function
 
     def test_default_target_force_is_negative_open_bias(self):
         """Default target force should bias startup to open gripper state."""
@@ -44,7 +41,7 @@ class TestControlDefaultsModule(unittest.TestCase):
 
 
 class TestSensingDefaultsModule(unittest.TestCase):
-    """Implement TestSensingDefaultsModule behavior."""
+    """Validate exported sensing defaults structure and per-family material profiles."""
     def test_export_defaults_contains_expected_sections(self):
         """Validate export defaults contains expected sections."""
         exported = sensor_defaults.export_defaults()
@@ -62,7 +59,7 @@ class TestSensingDefaultsModule(unittest.TestCase):
 
 
 class TestUiDefaultsModule(unittest.TestCase):
-    """Implement TestUiDefaultsModule behavior."""
+    """Validate exported UI defaults structure, immutability, and cross-module consistency."""
     def test_export_defaults_contains_expected_sections(self):
         """Validate export defaults contains expected sections."""
         exported = ui_defaults.export_defaults()
@@ -71,24 +68,8 @@ class TestUiDefaultsModule(unittest.TestCase):
         self.assertIn("plot", exported)
         self.assertIn("optimization", exported)
 
-    def test_controller_type_specific_helpers(self):
-        """Validate controller type specific helpers."""
-        self.assertEqual(
-            ui_defaults.default_sampling_rate_for_controller("PID"),
-            ui_defaults.DEFAULT_PID_CONTROLLER_SAMPLING_RATE_HZ,
-        )
-        self.assertEqual(
-            ui_defaults.default_sampling_rate_for_controller("MPC"),
-            ui_defaults.DEFAULT_MPC_CONTROLLER_SAMPLING_RATE_HZ,
-        )
-        self.assertEqual(
-            ui_defaults.default_input_filter_alpha_for_controller("PID"),
-            ui_defaults.DEFAULT_PID_CONTROLLER_INPUT_FILTER_ALPHA,
-        )
-        self.assertEqual(
-            ui_defaults.default_input_filter_alpha_for_controller("MPC"),
-            ui_defaults.DEFAULT_MPC_CONTROLLER_INPUT_FILTER_ALPHA,
-        )
+    # test_default_sampling_rate_for_controller and test_default_input_filter_alpha_for_controller
+    # moved to standalone parametrized functions
 
     def test_export_defaults_is_copy(self):
         """Validate export defaults is copy."""
@@ -107,3 +88,38 @@ class TestUiDefaultsModule(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+# --- Standalone parametrized tests (extracted from TestCase for pytest.mark.parametrize support) ---
+
+
+@pytest.mark.parametrize("controller_type,expected_keys", [
+    ("pid", {"kp", "ki", "kd"}),
+    ("MPC", {"q", "r", "lf", "ld", "horizon"}),
+])
+def test_default_tuning_for_controller(controller_type, expected_keys):
+    """Validate default tuning for controller."""
+    tuning = control_defaults.default_tuning_for_controller(controller_type)
+    assert set(tuning.keys()) == expected_keys
+
+
+@pytest.mark.parametrize("controller_type,expected_attr", [
+    ("PID", "DEFAULT_PID_CONTROLLER_SAMPLING_RATE_HZ"),
+    ("MPC", "DEFAULT_MPC_CONTROLLER_SAMPLING_RATE_HZ"),
+])
+def test_default_sampling_rate_for_controller(controller_type, expected_attr):
+    """Validate default sampling rate for controller type."""
+    assert ui_defaults.default_sampling_rate_for_controller(controller_type) == getattr(
+        ui_defaults, expected_attr
+    )
+
+
+@pytest.mark.parametrize("controller_type,expected_attr", [
+    ("PID", "DEFAULT_PID_CONTROLLER_INPUT_FILTER_ALPHA"),
+    ("MPC", "DEFAULT_MPC_CONTROLLER_INPUT_FILTER_ALPHA"),
+])
+def test_default_input_filter_alpha_for_controller(controller_type, expected_attr):
+    """Validate default input filter alpha for controller type."""
+    assert ui_defaults.default_input_filter_alpha_for_controller(
+        controller_type
+    ) == getattr(ui_defaults, expected_attr)

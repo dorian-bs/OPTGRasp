@@ -14,6 +14,7 @@ Invariants and safety constraints:
 
 from __future__ import annotations
 
+import functools
 import importlib.util
 import io
 import json
@@ -68,8 +69,9 @@ def _run_gate(repo_root: Path, payload: dict[str, object]) -> subprocess.Complet
     )
 
 
+@functools.lru_cache(maxsize=1)
 def _load_gate_module():
-    """Load the gate script as a module for direct helper-function tests."""
+    """Load and cache the gate script as a module for direct helper-function tests."""
     spec = importlib.util.spec_from_file_location("post_tool_gate_test", GATE_SCRIPT)
     if spec is None or spec.loader is None:
         raise RuntimeError("Unable to load post_tool_gate module")

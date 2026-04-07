@@ -15,7 +15,7 @@ from robot_grasp.ui.dashboard.analysis.plotting import UIPlottingMixin
 
 
 class TestDashboardDebugPanel(unittest.TestCase):
-    """Implement TestDashboardDebugPanel behavior."""
+    """Validate debug panel group row generation and runtime quality metric display."""
     def test_group_rows_include_runtime_quality_metrics(self):
         """Validate group rows include runtime quality metrics."""
         grouped = UIPlottingMixin._build_debug_panel_group_rows(

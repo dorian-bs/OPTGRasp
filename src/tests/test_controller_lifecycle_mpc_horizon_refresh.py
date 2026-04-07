@@ -35,7 +35,7 @@ class _DummyRuntime(PhysicsThreadControlLifecycleMixin):
 
 
 class TestControlLifecycleMpcHorizonRefresh(unittest.TestCase):
-    """Implement TestControlLifecycleMpcHorizonRefresh behavior."""
+    """Validate MPC horizon-change detection and controller rebuild lifecycle."""
     def test_refreshes_controller_when_mpc_horizon_changes(self):
         """Validate refreshes controller when mpc horizon changes."""
         runtime = _DummyRuntime(controller_type="MPC", state_horizon=4, active_horizon=4)

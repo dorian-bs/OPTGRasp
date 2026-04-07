@@ -10,29 +10,37 @@ Invariants and safety constraints:
     - Avoid brittle checks that depend on nondeterministic ordering or timing side effects.
 """
 
-import threading
 import unittest
 
 from robot_grasp.ui.dashboard.interaction.controls import UIControlsMixin
 import robot_grasp.ui.runtime.shared.defaults as ui_defaults
 
+from _test_helpers import DummyState
 
-class _DummyState:
-    def __init__(self):
-        self.lock = threading.Lock()
-        self.xml_file = "pincer/two_finger/pincer_lifting.xml"
-        self.sensor_sync_all_tips = True
-        self.sensor_model_overrides = {
-            "tactile_left_tip": {"model": "N1", "channel": 0, "tip_material_profile": "force_tracking"},
-            "tactile_right_tip": {"model": "N1", "channel": 0, "tip_material_profile": "force_tracking"},
-        }
-        self.sensor_noise_master_enabled = False
-        self.sensor_noise_type = ui_defaults.DEFAULT_SENSOR_NOISE_TYPE
-        self.sensor_noise_scale = ui_defaults.DEFAULT_SENSOR_NOISE_SCALE
+
+class _SensorDummyState(DummyState):
+    """DummyState subclass with sensor-specific overrides and noise components."""
+
+    def __init__(self, **kwargs):
+        defaults = dict(
+            xml_file="pincer/two_finger/pincer_lifting.xml",
+            sensor_sync_all_tips=True,
+            sensor_model_overrides={
+                "tactile_left_tip": {"model": "N1", "channel": 0, "tip_material_profile": "force_tracking"},
+                "tactile_right_tip": {"model": "N1", "channel": 0, "tip_material_profile": "force_tracking"},
+            },
+            sensor_noise_master_enabled=False,
+            sensor_noise_type=ui_defaults.DEFAULT_SENSOR_NOISE_TYPE,
+            sensor_noise_scale=ui_defaults.DEFAULT_SENSOR_NOISE_SCALE,
+            save_sensor_preferences_calls=0,
+        )
+        defaults.update(kwargs)
+        super().__init__(**defaults)
         for key in ui_defaults.SENSOR_NOISE_COMPONENT_KEYS:
-            setattr(self, f"sensor_noise_{key}_enabled", False)
-            setattr(self, f"sensor_noise_{key}_scale", float(ui_defaults.SENSOR_NOISE_COMPONENT_DEFAULT_SCALE.get(key, 0.0)))
-        self.save_sensor_preferences_calls = 0
+            if not hasattr(self, f"sensor_noise_{key}_enabled"):
+                setattr(self, f"sensor_noise_{key}_enabled", False)
+            if not hasattr(self, f"sensor_noise_{key}_scale"):
+                setattr(self, f"sensor_noise_{key}_scale", float(ui_defaults.SENSOR_NOISE_COMPONENT_DEFAULT_SCALE.get(key, 0.0)))
 
     def _primary_sensor_noise_component(self):
         """Return single-noise summary derived from component settings."""
@@ -51,7 +59,6 @@ class _DummyState:
 
     def save_sensor_preferences(self):
         """Record and acknowledge sensor-preference persistence requests."""
-
         self.save_sensor_preferences_calls += 1
         return True
 
@@ -75,10 +82,10 @@ class _DummyControls(UIControlsMixin):
 
 
 class TestUISensorOverrideUpdates(unittest.TestCase):
-    """Implement TestUISensorOverrideUpdates behavior."""
+    """Validate sensor model, material profile, and noise override propagation through synced tips."""
     def test_sync_toggle_refreshes_sensor_controls_immediately(self):
         """Validate sync toggle refreshes sensor controls immediately."""
-        ui = _DummyControls(_DummyState())
+        ui = _DummyControls(_SensorDummyState())
 
         ui._apply_var_side_effects("sensor_sync_all_tips", True)
 
@@ -100,7 +107,7 @@ class TestUISensorOverrideUpdates(unittest.TestCase):
 
     def test_same_family_selection_skips_persistence_and_reset(self):
         """Validate same family selection skips persistence and reset."""
-        ui = _DummyControls(_DummyState())
+        ui = _DummyControls(_SensorDummyState())
 
         ui._set_sensor_model_override(None, "N1", "tactile_left_tip")
 
@@ -110,7 +117,7 @@ class TestUISensorOverrideUpdates(unittest.TestCase):
 
     def test_family_change_updates_synced_tips_once(self):
         """Validate family change updates synced tips once."""
-        ui = _DummyControls(_DummyState())
+        ui = _DummyControls(_SensorDummyState())
 
         ui._set_sensor_model_override(None, "A2", "tactile_left_tip")
 
@@ -130,7 +137,7 @@ class TestUISensorOverrideUpdates(unittest.TestCase):
 
     def test_same_material_profile_selection_skips_persistence_and_reset(self):
         """Validate same material profile selection skips persistence and reset."""
-        ui = _DummyControls(_DummyState())
+        ui = _DummyControls(_SensorDummyState())
 
         ui._set_sensor_tip_profile_override(None, "force_tracking", "tactile_left_tip")
 
@@ -140,7 +147,7 @@ class TestUISensorOverrideUpdates(unittest.TestCase):
 
     def test_material_profile_change_updates_synced_tips_once(self):
         """Validate material profile change updates synced tips once."""
-        ui = _DummyControls(_DummyState())
+        ui = _DummyControls(_SensorDummyState())
 
         ui._set_sensor_tip_profile_override(None, "human_touch", "tactile_left_tip")
 
@@ -152,7 +159,7 @@ class TestUISensorOverrideUpdates(unittest.TestCase):
 
     def test_same_tip_backend_selection_skips_persistence_and_reset(self):
         """Validate same tip backend selection skips persistence and reset."""
-        ui = _DummyControls(_DummyState())
+        ui = _DummyControls(_SensorDummyState())
 
         ui._set_sensor_tip_body_override(None, "flexcomp", "tactile_left_tip")
 
@@ -162,7 +169,7 @@ class TestUISensorOverrideUpdates(unittest.TestCase):
 
     def test_tip_backend_change_updates_synced_tips_once(self):
         """Validate tip backend change updates synced tips once."""
-        ui = _DummyControls(_DummyState())
+        ui = _DummyControls(_SensorDummyState())
 
         ui._set_sensor_tip_body_override(None, "basic_soft", "tactile_left_tip")
 
@@ -174,7 +181,7 @@ class TestUISensorOverrideUpdates(unittest.TestCase):
 
     def test_sync_updates_only_within_same_sensor_type_group(self):
         """Validate sync updates only within same sensor type group."""
-        ui = _DummyControls(_DummyState())
+        ui = _DummyControls(_SensorDummyState())
         ui.state.sensor_model_overrides["tactile_palm_tip"] = {
             "model": "P1",
             "channel": 0,
@@ -189,7 +196,7 @@ class TestUISensorOverrideUpdates(unittest.TestCase):
 
     def test_material_slider_change_updates_synced_tips_once(self):
         """Validate material slider change updates synced tips once."""
-        ui = _DummyControls(_DummyState())
+        ui = _DummyControls(_SensorDummyState())
 
         ui._set_sensor_tip_material_scalar(None, 42000.0, ("tactile_left_tip", "young"))
 
@@ -203,7 +210,7 @@ class TestUISensorOverrideUpdates(unittest.TestCase):
 
     def test_master_noise_toggle_updates_only_global_gate(self):
         """Validate master noise toggle updates only global gate."""
-        ui = _DummyControls(_DummyState())
+        ui = _DummyControls(_SensorDummyState())
         with ui.state.lock:
             ui.state.sensor_noise_white_enabled = True
             ui.state.sensor_noise_pink_enabled = False
@@ -225,7 +232,7 @@ class TestUISensorOverrideUpdates(unittest.TestCase):
 
     def test_individual_noise_toggle_does_not_enable_master_checkbox(self):
         """Validate individual noise toggle does not enable master checkbox."""
-        ui = _DummyControls(_DummyState())
+        ui = _DummyControls(_SensorDummyState())
 
         with ui.state.lock:
             ui.state.sensor_noise_master_enabled = False

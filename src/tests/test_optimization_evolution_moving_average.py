@@ -11,11 +11,13 @@ Invariants and safety constraints:
 
 import unittest
 
+import pytest
+
 from robot_grasp.ui.dashboard.analysis.plotting import UIPlottingMixin
 
 
 class TestOptimizationEvolutionMovingAverage(unittest.TestCase):
-    """Implement TestOptimizationEvolutionMovingAverage behavior."""
+    """Validate rolling average windowing and evolution x-axis limit sliding."""
     def test_rolling_average_uses_population_window(self):
         """Validate rolling average uses population window."""
         values = [0.0, 1.0, 0.0, 1.0, 0.0]
@@ -25,17 +27,7 @@ class TestOptimizationEvolutionMovingAverage(unittest.TestCase):
         self.assertEqual(len(out), len(values))
         self.assertEqual(out, [0.0, 0.5, 1.0 / 3.0, 2.0 / 3.0, 1.0 / 3.0])
 
-    def test_rolling_average_window_is_clamped_to_one(self):
-        """Validate rolling average window is clamped to one."""
-        values = [0.1, 0.2, 0.3]
-
-        out_zero = UIPlottingMixin._rolling_average(values, window=0)
-        out_negative = UIPlottingMixin._rolling_average(values, window=-5)
-
-        for actual, expected in zip(out_zero, values):
-            self.assertAlmostEqual(actual, expected, places=12)
-        for actual, expected in zip(out_negative, values):
-            self.assertAlmostEqual(actual, expected, places=12)
+    # test_rolling_average_window_is_clamped_to_one moved to standalone parametrized function
 
     def test_evolution_x_axis_limits_slide_with_trimmed_history(self):
         """Validate evolution x axis limits slide with trimmed history."""
@@ -56,3 +48,15 @@ class TestOptimizationEvolutionMovingAverage(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+# --- Standalone parametrized tests (extracted from TestCase for pytest.mark.parametrize support) ---
+
+
+@pytest.mark.parametrize("window", [0, -5])
+def test_rolling_average_window_is_clamped_to_one(window):
+    """Validate rolling average window is clamped to one."""
+    values = [0.1, 0.2, 0.3]
+    out = UIPlottingMixin._rolling_average(values, window=window)
+    for actual, expected in zip(out, values):
+        assert abs(actual - expected) < 1e-12

@@ -28,7 +28,7 @@ class _DummyOptimization(UIOptimizationMixin):
 
 
 class TestOptimizationFamilySelector(unittest.TestCase):
-    """Implement TestOptimizationFamilySelector behavior."""
+    """Validate sensor family checkbox ordering and subset text persistence."""
     def test_sensor_family_checkbox_updates_subset_text_in_preferred_order(self):
         """Validate sensor family checkbox updates subset text in preferred order."""
         ui = _DummyOptimization()

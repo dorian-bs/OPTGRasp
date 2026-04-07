@@ -142,7 +142,7 @@ _MODULAR_TIP_XML = """\
 
 
 class TestBuildActiveXmlTipInjection(unittest.TestCase):
-    """Implement TestBuildActiveXmlTipInjection behavior."""
+    """Validate family-specific soft tip block injection into modular XML scenes."""
     def setUp(self):
         """Execute setUp."""
         self.tmpfile = tempfile.NamedTemporaryFile(suffix=".xml", delete=False, mode="w")
@@ -675,7 +675,7 @@ _NON_MODULAR_TIP_XML = """\
 
 
 class TestBuildActiveXmlTipInjectionGate(unittest.TestCase):
-    """Implement TestBuildActiveXmlTipInjectionGate behavior."""
+    """Validate tip injection gate skips non-modular XML scenes unchanged."""
     def setUp(self):
         """Execute setUp."""
         self.tmpfile = tempfile.NamedTemporaryFile(suffix=".xml", delete=False, mode="w")

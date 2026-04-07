@@ -24,7 +24,7 @@ from robot_grasp.robotics.robots.profiles import (
 
 
 class TestRobotProfileDefaults(unittest.TestCase):
-    """Implement TestRobotProfileDefaults behavior."""
+    """Validate per-XML robot profile defaults for camera, scenario, and binding spec."""
     def test_profile_camera_for_hanging_xml(self):
         """Validate profile camera for hanging xml."""
         camera = default_camera_for_xml("pincer/pincer_hanging.xml")

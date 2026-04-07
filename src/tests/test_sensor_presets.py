@@ -15,6 +15,8 @@ import unittest
 from types import SimpleNamespace
 from unittest import mock
 
+import pytest
+
 from robot_grasp.robotics.sensing import defaults as sensor_defaults
 from robot_grasp.robotics.sensing.presets import (
     auto_sensor_overrides_for_xml,
@@ -25,24 +27,13 @@ from robot_grasp.robotics.sensing.utils import list_sensor_model_options
 
 
 class TestSensorPresets(unittest.TestCase):
-    """Implement TestSensorPresets behavior."""
-    def test_shared_model_name_helpers(self):
-        """Validate shared model name helpers."""
-        self.assertEqual(sensor_defaults.sensor_model_stem("sensor_N1.mat"), "N1")
-        self.assertEqual(sensor_defaults.sensor_model_stem("models/sensor_A2.npz"), "A2")
-        self.assertEqual(sensor_defaults.infer_sensor_family("ideal"), "IDEAL")
-        self.assertEqual(sensor_defaults.infer_sensor_family("N1_variant"), "N1")
+    """Validate sensor preset resolution, family defaults, and auto-override generation."""
+    # test_sensor_model_stem, test_infer_sensor_family, test_canonical_sensor_model_name,
+    # test_default_processor_for_model, test_canonical_tip_material_profile moved to
+    # standalone parametrized functions below.
 
-        self.assertEqual(sensor_defaults.canonical_sensor_model_name("sensor_P1.xml"), "P1")
-        self.assertEqual(sensor_defaults.canonical_sensor_model_name("N1_straight"), "N1_straight")
-        self.assertEqual(sensor_defaults.canonical_sensor_model_name(""), "ideal")
-
-        self.assertEqual(sensor_defaults.default_processor_for_model("ideal"), "ideal")
-        self.assertEqual(sensor_defaults.default_processor_for_model("N1"), "analytical")
-        self.assertEqual(sensor_defaults.default_processor_for_model("N1_straight"), "auto")
-
-        self.assertEqual(sensor_defaults.canonical_tip_material_profile("p1"), "passive_structural")
-        self.assertEqual(sensor_defaults.canonical_tip_material_profile("human_touch"), "human_touch")
+    def test_default_tip_material_profile_for_a2_family(self):
+        """Validate default_tip_material_profile_for_family returns correct profile for A2."""
         self.assertEqual(
             sensor_defaults.default_tip_material_profile_for_family("A2"),
             sensor_defaults.TIP_MATERIAL_PROFILE_SOFT_BIOMIMETIC,
@@ -131,7 +122,7 @@ class TestSensorPresets(unittest.TestCase):
 
 
 class TestMaterialToContactCalibration(unittest.TestCase):
-    """Implement TestMaterialToContactCalibration behavior."""
+    """Validate material-to-contact parameter calibration monotonicity and physical bounds."""
     def test_solref_time_is_monotonic_with_stiffness(self):
         """Validate solref time is monotonic with stiffness."""
         baseline = dict(
@@ -209,3 +200,53 @@ class TestMaterialToContactCalibration(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+# --- Standalone parametrized tests (extracted from TestSensorPresets for pytest.mark.parametrize support) ---
+
+
+@pytest.mark.parametrize("input_name,expected_stem", [
+    ("sensor_N1.mat", "N1"),
+    ("models/sensor_A2.npz", "A2"),
+])
+def test_sensor_model_stem(input_name, expected_stem):
+    """Validate sensor_model_stem extracts correct stem."""
+    assert sensor_defaults.sensor_model_stem(input_name) == expected_stem
+
+
+@pytest.mark.parametrize("input_name,expected_family", [
+    ("ideal", "IDEAL"),
+    ("N1_variant", "N1"),
+])
+def test_infer_sensor_family(input_name, expected_family):
+    """Validate infer_sensor_family returns correct family."""
+    assert sensor_defaults.infer_sensor_family(input_name) == expected_family
+
+
+@pytest.mark.parametrize("input_name,expected_canonical", [
+    ("sensor_P1.xml", "P1"),
+    ("N1_straight", "N1_straight"),
+    ("", "ideal"),
+])
+def test_canonical_sensor_model_name(input_name, expected_canonical):
+    """Validate canonical_sensor_model_name returns correct name."""
+    assert sensor_defaults.canonical_sensor_model_name(input_name) == expected_canonical
+
+
+@pytest.mark.parametrize("model,expected_processor", [
+    ("ideal", "ideal"),
+    ("N1", "analytical"),
+    ("N1_straight", "auto"),
+])
+def test_default_processor_for_model(model, expected_processor):
+    """Validate default_processor_for_model returns correct processor."""
+    assert sensor_defaults.default_processor_for_model(model) == expected_processor
+
+
+@pytest.mark.parametrize("profile_input,expected_profile", [
+    ("p1", "passive_structural"),
+    ("human_touch", "human_touch"),
+])
+def test_canonical_tip_material_profile(profile_input, expected_profile):
+    """Validate canonical_tip_material_profile returns correct profile."""
+    assert sensor_defaults.canonical_tip_material_profile(profile_input) == expected_profile

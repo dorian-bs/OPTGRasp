@@ -35,7 +35,7 @@ from robot_grasp.robotics.sensing.models import (
 
 
 class TestSensorPhysicsModels(unittest.TestCase):
-    """Implement TestSensorPhysicsModels behavior."""
+    """Validate sensor factory routing and model-family classification for all sensor types."""
     def test_factory_routes_passive_p1(self):
         """Validate factory routes passive p1."""
         with tempfile.TemporaryDirectory() as tmp_dir:

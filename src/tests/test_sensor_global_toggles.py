@@ -19,7 +19,7 @@ from robot_grasp.ui.runtime.physics.sensor_config import build_active_sensor_con
 
 
 class TestSensorConfigBehavior(unittest.TestCase):
-    """Implement TestSensorConfigBehavior behavior."""
+    """Validate global sensor configuration toggles and per-family model selection."""
     def _state(self):
         return SimpleNamespace(
             lock=threading.Lock(),

@@ -16,6 +16,8 @@ import math
 import threading
 import unittest
 
+import pytest
+
 from robot_grasp.ui.dashboard.analysis.optimization import _ParallelBatchWorkerSession
 
 
@@ -98,22 +100,7 @@ class TestOptimizationParallelWorkerRuntime(unittest.TestCase):
         self.assertEqual(session._normalize_optimization_parallel_workers(0, 10), 1)
         self.assertEqual(session._normalize_optimization_parallel_workers(15, 10), 10)
 
-    def test_batch_sizing_ceil_covers_all_candidates(self):
-        """Validate ceiling division ensures all candidates are batched."""
-
-        for pop_size, workers in [(7, 3), (10, 4), (6, 6), (11, 5), (1, 1), (10, 3)]:
-            batch_size = max(1, workers)
-            total_batches = int(max(1, math.ceil(pop_size / batch_size)))
-            covered = 0
-            for batch_idx in range(total_batches):
-                start = batch_idx * batch_size
-                stop = start + batch_size
-                batch_len = len(list(range(pop_size))[start:stop])
-                covered += batch_len
-            self.assertEqual(
-                covered, pop_size,
-                f"pop={pop_size}, workers={workers}: covered {covered} != {pop_size}",
-            )
+    # test_batch_sizing_ceil_covers_all_candidates moved to standalone parametrized function
 
     def test_partial_batch_is_smaller_than_full_batch(self):
         """Validate the final partial batch contains remaining candidates."""
@@ -137,25 +124,7 @@ class TestOptimizationParallelWorkerRuntime(unittest.TestCase):
 
     # --- Prompt 2A: Future timeout and worker health tests ---
 
-    def test_segment_wall_timeout_finite_positive(self):
-        """Validate timeout computation produces finite positive values for edge cases."""
-
-        session = _ParallelBatchWorkerSession(_DummyWorkerState(), {})
-        edge_cases = [
-            (0.5, 0.25),
-            (0.5, 15.0),
-            (60.0, 0.25),
-            (60.0, 15.0),
-            (1e-3, 1.0),
-            (30.0, 1.0),
-        ]
-        for duration, speed in edge_cases:
-            timeout = session._optimization_segment_wall_timeout_s(duration, speed)
-            self.assertGreater(timeout, 0.0, f"duration={duration}, speed={speed}")
-            self.assertTrue(
-                math.isfinite(timeout),
-                f"Non-finite timeout for duration={duration}, speed={speed}: {timeout}",
-            )
+    # test_segment_wall_timeout_finite_positive moved to standalone parametrized function
 
     def test_worker_timeout_minimum_floor(self):
         """Validate worker timeout is at least 30s even for short fast evals."""
@@ -307,3 +276,37 @@ class TestOptimizationParallelWorkerRuntime(unittest.TestCase):
 
     # --- Deep follow-up: worker init accepts stop_event ---
 
+
+# --- Standalone parametrized tests (extracted from TestCase for pytest.mark.parametrize support) ---
+
+
+@pytest.mark.parametrize("pop_size,workers", [
+    (7, 3), (10, 4), (6, 6), (11, 5), (1, 1), (10, 3),
+])
+def test_batch_sizing_ceil_covers_all_candidates(pop_size, workers):
+    """Validate ceiling division ensures all candidates are batched."""
+    batch_size = max(1, workers)
+    total_batches = int(max(1, math.ceil(pop_size / batch_size)))
+    covered = 0
+    for batch_idx in range(total_batches):
+        start = batch_idx * batch_size
+        stop = start + batch_size
+        batch_len = len(list(range(pop_size))[start:stop])
+        covered += batch_len
+    assert covered == pop_size, (
+        f"pop={pop_size}, workers={workers}: covered {covered} != {pop_size}"
+    )
+
+
+@pytest.mark.parametrize("duration,speed", [
+    (0.5, 0.25), (0.5, 15.0), (60.0, 0.25),
+    (60.0, 15.0), (1e-3, 1.0), (30.0, 1.0),
+])
+def test_segment_wall_timeout_finite_positive(duration, speed):
+    """Validate timeout computation produces finite positive values for edge cases."""
+    session = _ParallelBatchWorkerSession(_DummyWorkerState(), {})
+    timeout = session._optimization_segment_wall_timeout_s(duration, speed)
+    assert timeout > 0.0, f"duration={duration}, speed={speed}"
+    assert math.isfinite(timeout), (
+        f"Non-finite timeout for duration={duration}, speed={speed}: {timeout}"
+    )

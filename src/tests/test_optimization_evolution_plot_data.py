@@ -16,23 +16,24 @@ import unittest
 from types import SimpleNamespace
 
 from robot_grasp.ui.dashboard.analysis.plotting import UIPlottingMixin
-from robot_grasp.ui.dashboard.analysis.optimization import UIOptimizationMixin
+
+from _test_helpers import BaseDummyOptimization
 
 
-class _DummyOptimizationEvolution(UIOptimizationMixin):
+class _DummyOptimizationEvolution(BaseDummyOptimization):
     def __init__(self):
-        self.state = SimpleNamespace(
+        super().__init__(state=SimpleNamespace(
             lock=threading.RLock(),
             optimization_generation_history=collections.deque(maxlen=500),
             optimization_individual_index_history=collections.deque(maxlen=500),
             optimization_evolved_numeric_history={},
             optimization_evolved_categorical_fraction_history={},
             optimization_evolved_categorical_window_history={},
-        )
+        ))
 
 
 class TestOptimizationEvolutionPlotData(unittest.TestCase):
-    """Implement TestOptimizationEvolutionPlotData behavior."""
+    """Validate evolution plot data extraction and categorical tracking for optimization runs."""
     def test_evolution_spec_tracks_only_evolved_ranges_and_categories(self):
         """Validate evolution spec tracks only evolved ranges and categories."""
         ui = _DummyOptimizationEvolution()

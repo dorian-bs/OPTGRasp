@@ -18,9 +18,11 @@ import pytest
 
 from robot_grasp.ui.dashboard.analysis.optimization import UIOptimizationMixin
 
+from _test_helpers import DummyState, BaseDummyOptimization
+
 
 class TestOptimizationScenarioSampling(unittest.TestCase):
-    """Implement TestOptimizationScenarioSampling behavior."""
+    """Validate scenario pool consumption and stale-sample rejection during evaluation."""
     def test_evaluation_scenario_sequence_uses_selected_pool_in_order(self):
         """Validate evaluation scenario sequence uses selected pool in order."""
         candidate = {"scenario_id": "lift_cycle"}
@@ -75,31 +77,9 @@ class TestOptimizationScenarioSampling(unittest.TestCase):
         self.assertEqual(int(metrics.get("scenario_rollovers", -1)), 0)
         self.assertGreater(float(metrics.get("eval_sim_covered_s", 0.0)), 0.95)
 
-class _EvalDummyState:
+class _EvalDummyOptimization(BaseDummyOptimization):
     def __init__(self):
-        self.lock = threading.RLock()
-        self.optimization_stop_requested = False
-        self.debug_info = {
-            "sim_time_s": 0.0,
-            "target_force": 1.0,
-            "smart_force": 1.0,
-            "raw_force_peak": 1.0,
-            "ideal_force": 1.0,
-        }
-
-class _EvalDummyOptimization(UIOptimizationMixin):
-    def __init__(self):
-        self.state = _EvalDummyState()
-        self.optimization_use_noisy_measurement = True
-        self.optimization_runtime_speed_scale = 10.0
-        self.optimization_fitness_error_weight = 1.0
-        self.optimization_fitness_ideal_input_similarity_weight = 0.0
-        self.optimization_fitness_overshoot_weight = 0.0
-        self.optimization_fitness_stability_weight = 0.0
-        self.optimization_fitness_command_effort_weight = 0.0
-        self.optimization_fitness_controller_compute_weight = 0.0
-        self.optimization_fitness_noise_quality_weight = 0.0
-        self.optimization_fitness_warmup_skip_s = 0.0
+        super().__init__()
         self.applied_scenarios = []
 
     def _apply_candidate_to_runtime(self, candidate, baseline_overrides, *, use_ui_reset):
@@ -125,35 +105,25 @@ class _EvalDummyOptimization(UIOptimizationMixin):
         return 1.2
 
 
-class _StaleFirstSampleState:
+class _StaleFirstSampleOptimization(BaseDummyOptimization):
     def __init__(self):
-        self.lock = threading.RLock()
-        self.optimization_stop_requested = False
-        self.optimization_debug_update_seq = 0
-        self.optimization_debug_update_event = threading.Event()
-        self.debug_info = {
-            "sim_time_s": 0.0,
-            "target_force": 1.0,
-            "smart_force": 1.0,
-            "raw_force_peak": 1.0,
-            "ideal_force": 1.0,
-            "grip_cmd": 0.1,
-        }
-
-
-class _StaleFirstSampleOptimization(UIOptimizationMixin):
-    def __init__(self):
-        self.state = _StaleFirstSampleState()
-        self.optimization_use_noisy_measurement = True
-        self.optimization_runtime_speed_scale = 15.0
-        self.optimization_fitness_error_weight = 1.0
-        self.optimization_fitness_ideal_input_similarity_weight = 0.0
-        self.optimization_fitness_overshoot_weight = 0.0
-        self.optimization_fitness_stability_weight = 0.0
-        self.optimization_fitness_command_effort_weight = 0.0
-        self.optimization_fitness_controller_compute_weight = 0.0
-        self.optimization_fitness_noise_quality_weight = 0.0
-        self.optimization_fitness_warmup_skip_s = 0.0
+        super().__init__(
+            state=DummyState(
+                lock=threading.RLock(),
+                optimization_stop_requested=False,
+                optimization_debug_update_seq=0,
+                optimization_debug_update_event=threading.Event(),
+                debug_info={
+                    "sim_time_s": 0.0,
+                    "target_force": 1.0,
+                    "smart_force": 1.0,
+                    "raw_force_peak": 1.0,
+                    "ideal_force": 1.0,
+                    "grip_cmd": 0.1,
+                },
+            ),
+            optimization_runtime_speed_scale=15.0,
+        )
 
     def _optimization_external_stop_requested(self):
         return False
@@ -199,15 +169,6 @@ class _StaleFirstSampleOptimization(UIOptimizationMixin):
     def _wait_for_optimization_runtime_reset(self, timeout_s=12.0):
         _ = timeout_s
         return True
-
-    @staticmethod
-    def _scenario_duration_s(scenario_id):
-        _ = scenario_id
-        return 1.0
-
-    def _scenario_eval_budget_s(self, scenario_id):
-        _ = scenario_id
-        return 1.0
 
     @staticmethod
     def _optimization_segment_wall_timeout_s(sub_segment_duration, speed_scale):

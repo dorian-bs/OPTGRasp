@@ -57,7 +57,7 @@ class _RuntimeQueueDummy(UIRuntimeMixin):
 
 
 class TestRuntimeSampleQueue(unittest.TestCase):
-    """Implement TestRuntimeSampleQueue behavior."""
+    """Validate sample queue draining and plot data materialization from runtime samples."""
     def test_drain_queue_materializes_plot_and_channel_data(self):
         """Validate drain queue materializes plot and channel data."""
         ui = _RuntimeQueueDummy()

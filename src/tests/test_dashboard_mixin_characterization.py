@@ -113,7 +113,7 @@ class _DummyPersistence(UIPersistenceMixin):
 
 
 class TestDashboardMixinCharacterization(unittest.TestCase):
-    """Implement TestDashboardMixinCharacterization behavior."""
+    """Validate dashboard mixin callback normalization, clamping, and side-effect contracts."""
     def test_controls_normalize_callback_value_clamps_numeric_fields(self):
         """Validate controls normalize callback value clamps numeric fields."""
         ui = _DummyControls()

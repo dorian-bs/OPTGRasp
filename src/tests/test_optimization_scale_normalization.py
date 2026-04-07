@@ -44,7 +44,7 @@ class _DummyOptimizationPreferences(UIOptimizationMixin):
 
 
 class TestOptimizationScaleNormalization(unittest.TestCase):
-    """Implement TestOptimizationScaleNormalization behavior."""
+    """Validate gene registry sourcing and optimization scale normalization bounds."""
     def test_controller_gene_registry_is_single_source_for_ui_mixin(self):
         """Validate controller gene registry is single source for ui mixin."""
         ui = _DummyOptimizationPreferences()

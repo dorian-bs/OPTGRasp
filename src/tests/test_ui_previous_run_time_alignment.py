@@ -15,7 +15,7 @@ from robot_grasp.ui.dashboard.interaction.runtime import UIRuntimeMixin
 
 
 class TestUIPreviousRunTimeAlignment(unittest.TestCase):
-    """Implement TestUIPreviousRunTimeAlignment behavior."""
+    """Validate time-axis rebasing for previous-run overlay alignment."""
     def test_overlay_time_axis_rebases_when_not_full_history(self):
         """Validate overlay time axis rebases when not full history."""
         raw = [12.5, 12.7, 13.0]

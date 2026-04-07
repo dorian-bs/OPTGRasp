@@ -25,7 +25,7 @@ from robot_grasp.robotics.control.inference.topology import BilateralTopology, M
 
 
 class TestRobotControlPlugins(unittest.TestCase):
-    """Implement TestRobotControlPlugins behavior."""
+    """Validate control plugin resolution and profile-based priority for robot XML paths."""
     def test_resolve_pincer_plugin_from_xml_path(self):
         """Validate resolve pincer plugin from xml path."""
         plugin = resolve_robot_control_plugin("pincer/pincer_four_finger_cube.xml")

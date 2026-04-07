@@ -35,7 +35,7 @@ class _DummyControls(UIControlsMixin):
 
 
 class TestUIPreviousRunPin(unittest.TestCase):
-    """Implement TestUIPreviousRunPin behavior."""
+    """Validate previous-run pin toggle visibility and snapshot capture lifecycle."""
     def test_toggle_pin_mode_shows_capture_button(self):
         """Validate toggle pin mode shows capture button."""
         ui = _DummyControls()

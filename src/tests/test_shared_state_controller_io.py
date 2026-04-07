@@ -22,7 +22,7 @@ import robot_grasp.ui.runtime.shared.defaults as ui_defaults
 
 
 class TestSharedStateControllerIO(unittest.TestCase):
-    """Implement TestSharedStateControllerIO behavior."""
+    """Validate cross-thread state read/write contracts for controller parameters."""
     def test_save_and_load_controller_profile_round_trip(self):
         """Validate save and load controller profile round trip."""
         with tempfile.TemporaryDirectory() as tmp_dir:

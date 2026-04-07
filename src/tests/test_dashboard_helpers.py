@@ -37,7 +37,7 @@ from robot_grasp.ui.dashboard.helpers.persistence_payloads import (
 
 
 class TestDashboardHelpers(unittest.TestCase):
-    """Implement TestDashboardHelpers behavior."""
+    """Validate dashboard helper normalization, mapping, and persistence payload contracts."""
     def test_force_command_mode_canonicalization_is_closed_loop(self):
         """Validate unsupported force mode tokens normalize to canonical closed-loop."""
         self.assertEqual(

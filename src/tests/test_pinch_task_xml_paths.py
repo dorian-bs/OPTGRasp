@@ -27,9 +27,42 @@ from robot_grasp.simulator.pinch_task import (
   _prepare_xml_string_for_loading,
 )
 
+# ---------------------------------------------------------------------------
+# Shared minimal XML constants
+# ---------------------------------------------------------------------------
+
+_MINIMAL_SINGLE_FINGER_XML = """\
+<mujoco model="test_single_finger">
+  <worldbody>
+    <body name="finger">
+      <geom name="pad" type="box" size="0.01 0.01 0.01" pos="0 0 0.01"/>
+      <site name="site_touch_left_tip" pos="0 0 0.02" size="0.003" type="sphere"/>
+    </body>
+  </worldbody>
+  <sensor>
+    <touch name="tactile_left_tip" site="site_touch_left_tip"/>
+  </sensor>
+</mujoco>"""
+
+_MINIMAL_DUAL_FINGER_XML = """\
+<mujoco model="test_dual_finger">
+  <worldbody>
+    <body name="finger_left">
+      <site name="site_touch_left_tip" pos="0 0 0.02" size="0.003" type="sphere"/>
+    </body>
+    <body name="finger_right">
+      <site name="site_touch_right_tip" pos="0 0 0.02" size="0.003" type="sphere"/>
+    </body>
+  </worldbody>
+  <sensor>
+    <touch name="tactile_left_tip" site="site_touch_left_tip"/>
+    <touch name="tactile_right_tip" site="site_touch_right_tip"/>
+  </sensor>
+</mujoco>"""
+
 
 class TestPinchTaskXmlPathResolution(unittest.TestCase):
-    """Implement TestPinchTaskXmlPathResolution behavior."""
+    """Validate XML path absolutization and compiler attribute resolution for scene loading."""
     def test_relative_paths_are_absolutized_from_xml_dir(self):
         """Validate relative paths are absolutized from xml dir."""
         xml_in = """\
@@ -140,19 +173,9 @@ class TestPinchTaskXmlPathResolution(unittest.TestCase):
 
     def test_get_observations_exports_modeled_ideal_force_map(self):
         """Validate get observations exports modeled ideal force map."""
-        xml_in = """\
-<mujoco model="ideal_force_map_test">
-  <worldbody>
-    <body name="finger">
-      <geom name="pad" type="box" size="0.01 0.01 0.01" pos="0 0 0.01"/>
-      <site name="site_touch_left_tip" pos="0 0 0.02" size="0.003" type="sphere"/>
-    </body>
-  </worldbody>
-  <sensor>
-    <touch name="tactile_left_tip" site="site_touch_left_tip"/>
-  </sensor>
-</mujoco>
-"""
+        xml_in = _MINIMAL_SINGLE_FINGER_XML.replace(
+            'model="test_single_finger"', 'model="ideal_force_map_test"'
+        )
         env = PinchTaskEnv(
             xml_in,
             sensor_config={"tactile_left_tip": {"model": "N1", "channel": 0}},
@@ -173,19 +196,9 @@ class TestPinchTaskXmlPathResolution(unittest.TestCase):
 
     def test_modeled_contact_context_is_zero_without_near_contact(self):
         """Validate modeled contact context is zero without near contact."""
-        xml_in = """\
-<mujoco model="idle_touch_guard_test">
-  <worldbody>
-    <body name="finger">
-      <geom name="pad" type="box" size="0.01 0.01 0.01" pos="0 0 0.01"/>
-      <site name="site_touch_left_tip" pos="0 0 0.02" size="0.003" type="sphere"/>
-    </body>
-  </worldbody>
-  <sensor>
-    <touch name="tactile_left_tip" site="site_touch_left_tip"/>
-  </sensor>
-</mujoco>
-"""
+        xml_in = _MINIMAL_SINGLE_FINGER_XML.replace(
+            'model="test_single_finger"', 'model="idle_touch_guard_test"'
+        )
         env = PinchTaskEnv(
             xml_in,
             sensor_config={"tactile_left_tip": {"model": "N1", "channel": 0}},
@@ -217,19 +230,9 @@ class TestPinchTaskXmlPathResolution(unittest.TestCase):
 
     def test_modeled_effective_force_prefers_raw_touch_over_single_contact_normal(self):
         """Validate modeled effective force prefers raw touch over single contact normal."""
-        xml_in = """\
-<mujoco model="ideal_force_priority_test">
-  <worldbody>
-    <body name="finger">
-      <geom name="pad" type="box" size="0.01 0.01 0.01" pos="0 0 0.01"/>
-      <site name="site_touch_left_tip" pos="0 0 0.02" size="0.003" type="sphere"/>
-    </body>
-  </worldbody>
-  <sensor>
-    <touch name="tactile_left_tip" site="site_touch_left_tip"/>
-  </sensor>
-</mujoco>
-"""
+        xml_in = _MINIMAL_SINGLE_FINGER_XML.replace(
+            'model="test_single_finger"', 'model="ideal_force_priority_test"'
+        )
         env = PinchTaskEnv(
             xml_in,
             sensor_config={"tactile_left_tip": {"model": "N1", "channel": 0}},
@@ -267,19 +270,9 @@ class TestPinchTaskXmlPathResolution(unittest.TestCase):
 
     def test_modeled_effective_force_promotes_contact_sum_when_raw_under_reports(self):
         """Validate modeled effective force promotes contact sum when raw under reports."""
-        xml_in = """\
-<mujoco model="ideal_force_underreport_test">
-  <worldbody>
-    <body name="finger">
-      <geom name="pad" type="box" size="0.01 0.01 0.01" pos="0 0 0.01"/>
-      <site name="site_touch_left_tip" pos="0 0 0.02" size="0.003" type="sphere"/>
-    </body>
-  </worldbody>
-  <sensor>
-    <touch name="tactile_left_tip" site="site_touch_left_tip"/>
-  </sensor>
-</mujoco>
-"""
+        xml_in = _MINIMAL_SINGLE_FINGER_XML.replace(
+            'model="test_single_finger"', 'model="ideal_force_underreport_test"'
+        )
         env = PinchTaskEnv(
             xml_in,
             sensor_config={"tactile_left_tip": {"model": "N1", "channel": 0}},
@@ -318,19 +311,9 @@ class TestPinchTaskXmlPathResolution(unittest.TestCase):
 
     def test_modeled_effective_force_is_clipped_to_stability_cap(self):
         """Validate modeled effective force is clipped to stability cap."""
-        xml_in = """\
-<mujoco model="ideal_force_clip_test">
-  <worldbody>
-    <body name="finger">
-      <geom name="pad" type="box" size="0.01 0.01 0.01" pos="0 0 0.01"/>
-      <site name="site_touch_left_tip" pos="0 0 0.02" size="0.003" type="sphere"/>
-    </body>
-  </worldbody>
-  <sensor>
-    <touch name="tactile_left_tip" site="site_touch_left_tip"/>
-  </sensor>
-</mujoco>
-"""
+        xml_in = _MINIMAL_SINGLE_FINGER_XML.replace(
+            'model="test_single_finger"', 'model="ideal_force_clip_test"'
+        )
         env = PinchTaskEnv(
             xml_in,
             sensor_config={"tactile_left_tip": {"model": "N1", "channel": 0}},
@@ -367,19 +350,9 @@ class TestPinchTaskXmlPathResolution(unittest.TestCase):
 
     def test_contact_filter_ignores_internal_flex_rigid_branch_contacts(self):
         """Validate contact filter ignores internal flex rigid branch contacts."""
-        xml_in = """\
-<mujoco model="internal_contact_filter_test">
-  <worldbody>
-    <body name="finger">
-      <geom name="pad" type="box" size="0.01 0.01 0.01" pos="0 0 0.01"/>
-      <site name="site_touch_left_tip" pos="0 0 0.02" size="0.003" type="sphere"/>
-    </body>
-  </worldbody>
-  <sensor>
-    <touch name="tactile_left_tip" site="site_touch_left_tip"/>
-  </sensor>
-</mujoco>
-"""
+        xml_in = _MINIMAL_SINGLE_FINGER_XML.replace(
+            'model="test_single_finger"', 'model="internal_contact_filter_test"'
+        )
         env = PinchTaskEnv(
             xml_in,
             sensor_config={"tactile_left_tip": {"model": "N1", "channel": 0}},
@@ -400,19 +373,9 @@ class TestPinchTaskXmlPathResolution(unittest.TestCase):
 
     def test_surface_projection_maps_cylinder_region(self):
         """Validate surface projection maps cylinder region."""
-        xml_in = """\
-<mujoco model="surface_projection_cylinder_test">
-  <worldbody>
-    <body name="finger">
-      <geom name="pad" type="box" size="0.01 0.01 0.01" pos="0 0 0.01"/>
-      <site name="site_touch_left_tip" pos="0 0 0.02" size="0.003" type="sphere"/>
-    </body>
-  </worldbody>
-  <sensor>
-    <touch name="tactile_left_tip" site="site_touch_left_tip"/>
-  </sensor>
-</mujoco>
-"""
+        xml_in = _MINIMAL_SINGLE_FINGER_XML.replace(
+            'model="test_single_finger"', 'model="surface_projection_cylinder_test"'
+        )
         env = PinchTaskEnv(
             xml_in,
             sensor_config={"tactile_left_tip": {"model": "A2", "channel": 0}},
@@ -428,19 +391,9 @@ class TestPinchTaskXmlPathResolution(unittest.TestCase):
 
     def test_surface_projection_maps_distal_cap_region(self):
         """Validate surface projection maps distal cap region."""
-        xml_in = """\
-<mujoco model="surface_projection_cap_test">
-  <worldbody>
-    <body name="finger">
-      <geom name="pad" type="box" size="0.01 0.01 0.01" pos="0 0 0.01"/>
-      <site name="site_touch_left_tip" pos="0 0 0.02" size="0.003" type="sphere"/>
-    </body>
-  </worldbody>
-  <sensor>
-    <touch name="tactile_left_tip" site="site_touch_left_tip"/>
-  </sensor>
-</mujoco>
-"""
+        xml_in = _MINIMAL_SINGLE_FINGER_XML.replace(
+            'model="test_single_finger"', 'model="surface_projection_cap_test"'
+        )
         env = PinchTaskEnv(
             xml_in,
             sensor_config={"tactile_left_tip": {"model": "A2", "channel": 0}},
@@ -460,19 +413,9 @@ class TestPinchTaskXmlPathResolution(unittest.TestCase):
 
     def test_surface_projection_maps_negative_cap_region(self):
         """Validate surface projection maps negative cap region."""
-        xml_in = """\
-<mujoco model="surface_projection_negative_cap_test">
-  <worldbody>
-    <body name="finger">
-      <geom name="pad" type="box" size="0.01 0.01 0.01" pos="0 0 0.01"/>
-      <site name="site_touch_left_tip" pos="0 0 0.02" size="0.003" type="sphere"/>
-    </body>
-  </worldbody>
-  <sensor>
-    <touch name="tactile_left_tip" site="site_touch_left_tip"/>
-  </sensor>
-</mujoco>
-"""
+        xml_in = _MINIMAL_SINGLE_FINGER_XML.replace(
+            'model="test_single_finger"', 'model="surface_projection_negative_cap_test"'
+        )
         env = PinchTaskEnv(
             xml_in,
             sensor_config={"tactile_left_tip": {"model": "A2", "channel": 0}},
@@ -492,22 +435,9 @@ class TestPinchTaskXmlPathResolution(unittest.TestCase):
 
     def test_surface_projection_canonicalizes_right_tip_half_turn(self):
         """Validate surface projection canonicalizes right tip half turn."""
-        xml_in = """\
-<mujoco model="surface_projection_right_canonical_test">
-  <worldbody>
-    <body name="finger_left">
-      <site name="site_touch_left_tip" pos="0 0 0.02" size="0.003" type="sphere"/>
-    </body>
-    <body name="finger_right">
-      <site name="site_touch_right_tip" pos="0 0 0.02" size="0.003" type="sphere"/>
-    </body>
-  </worldbody>
-  <sensor>
-    <touch name="tactile_left_tip" site="site_touch_left_tip"/>
-    <touch name="tactile_right_tip" site="site_touch_right_tip"/>
-  </sensor>
-</mujoco>
-"""
+        xml_in = _MINIMAL_DUAL_FINGER_XML.replace(
+            'model="test_dual_finger"', 'model="surface_projection_right_canonical_test"'
+        )
         env = PinchTaskEnv(
             xml_in,
             sensor_config={
@@ -526,19 +456,9 @@ class TestPinchTaskXmlPathResolution(unittest.TestCase):
 
     def test_weighted_local_point_uses_site_frame_anchor(self):
         """Validate weighted local point uses site frame anchor."""
-        xml_in = """\
-<mujoco model="weighted_local_site_frame_test">
-  <worldbody>
-    <body name="finger">
-      <geom name="pad" type="box" size="0.01 0.01 0.01" pos="0 0 0.01"/>
-      <site name="site_touch_left_tip" pos="0 0 0.02" size="0.003" type="sphere"/>
-    </body>
-  </worldbody>
-  <sensor>
-    <touch name="tactile_left_tip" site="site_touch_left_tip"/>
-  </sensor>
-</mujoco>
-"""
+        xml_in = _MINIMAL_SINGLE_FINGER_XML.replace(
+            'model="test_single_finger"', 'model="weighted_local_site_frame_test"'
+        )
         env = PinchTaskEnv(
             xml_in,
             sensor_config={"tactile_left_tip": {"model": "A2", "channel": 0}},

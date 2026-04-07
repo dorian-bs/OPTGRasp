@@ -17,7 +17,7 @@ from robot_grasp.robotics.sensing.models import IdealSensor
 
 
 class TestSensorChannelBounds(unittest.TestCase):
-    """Implement TestSensorChannelBounds behavior."""
+    """Validate ideal sensor pass-through for scalar and vector channel values."""
     def test_ideal_sensor_passes_scalar_values_through(self):
         """Validate ideal sensor passes scalar values through."""
         sensor = IdealSensor()

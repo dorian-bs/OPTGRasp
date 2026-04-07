@@ -26,8 +26,30 @@ from robot_grasp.ui.runtime.physics import PhysicsThread
 from robot_grasp.ui.runtime.shared import SharedState
 
 
+class _TrackingController:
+    """Controller double that records arguments passed to update()."""
+
+    last_p = 0.0
+    last_i = 0.0
+    last_d = 0.0
+    last_error = 0.0
+    last_output = 0.0
+
+    def __init__(self, output_limit=1.0, max_velocity=2.0):
+        self.output_limit = output_limit
+        self.max_velocity = max_velocity
+        self.seen_limit = None
+        self.seen_dt = None
+
+    def update(self, measurement, dt, target_force=None):
+        self.seen_limit = self.output_limit
+        self.seen_dt = dt
+        self.last_output = float(self.output_limit)
+        return float(self.output_limit)
+
+
 class TestPhysicsThreadGripperMapping(unittest.TestCase):
-    """Implement TestPhysicsThreadGripperMapping behavior."""
+    """Validate actuator topology mapping and gripper control signal routing."""
     def _build_thread(self, out_limit=1.0):
         state = SharedState()
         state.out_limit = float(out_limit)
@@ -286,23 +308,7 @@ class TestPhysicsThreadGripperMapping(unittest.TestCase):
             )
         )
 
-        class _TrackingController:
-            def __init__(self):
-                self.output_limit = 0.55
-                self.max_velocity = 2.0
-                self.last_p = 0.0
-                self.last_i = 0.0
-                self.last_d = 0.0
-                self.last_error = 0.0
-                self.last_output = 0.0
-                self.seen_limit = None
-
-            def update(self, measurement, dt, target_force=None):
-                self.seen_limit = float(self.output_limit)
-                self.last_output = float(self.output_limit)
-                return float(self.output_limit)
-
-        worker.ctrl = _TrackingController()
+        worker.ctrl = _TrackingController(output_limit=0.55)
         worker.gripper_force_sign = 1.0
 
         grip_cmd = worker._compute_gripper_commands(
@@ -331,23 +337,7 @@ class TestPhysicsThreadGripperMapping(unittest.TestCase):
             )
         )
 
-        class _TrackingController:
-            def __init__(self):
-                self.output_limit = 0.55
-                self.max_velocity = 2.0
-                self.last_p = 0.0
-                self.last_i = 0.0
-                self.last_d = 0.0
-                self.last_error = 0.0
-                self.last_output = 0.0
-                self.seen_limit = None
-
-            def update(self, measurement, dt, target_force=None):
-                self.seen_limit = float(self.output_limit)
-                self.last_output = float(self.output_limit)
-                return float(self.output_limit)
-
-        worker.ctrl = _TrackingController()
+        worker.ctrl = _TrackingController(output_limit=0.55)
         worker.gripper_force_sign = 1.0
 
         grip_cmd = worker._compute_gripper_commands(
@@ -377,23 +367,7 @@ class TestPhysicsThreadGripperMapping(unittest.TestCase):
         )
         worker.controller_rate_hz = 125.0
 
-        class _TrackingController:
-            def __init__(self):
-                self.output_limit = 0.8
-                self.max_velocity = 2.0
-                self.last_p = 0.0
-                self.last_i = 0.0
-                self.last_d = 0.0
-                self.last_error = 0.0
-                self.last_output = 0.0
-                self.seen_dt = None
-
-            def update(self, measurement, dt, target_force=None):
-                self.seen_dt = float(dt)
-                self.last_output = 0.1
-                return 0.1
-
-        worker.ctrl = _TrackingController()
+        worker.ctrl = _TrackingController(output_limit=0.8)
         worker.gripper_force_sign = 1.0
 
         worker._compute_gripper_commands(
