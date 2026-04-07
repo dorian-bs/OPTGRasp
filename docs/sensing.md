@@ -23,7 +23,13 @@ Unknown model names safely fall back to `ideal`. Family routing is normalized an
 ## Family Details
 
 ### P1 (Passive Mechanical)
-Passive/proxy behavior. Realism depends on contact/material tuning.
+Real passive mechanical sensor with compliance, hysteresis, and saturation dynamics. Implements `PassiveMechanicalSensor` in `sensing/models.py`.
+
+**Forward model:** Applies compliance transfer function with configurable stiffness, then saturation clipping and asymmetric hysteresis (loading/unloading paths differ).
+
+**Temperature context:** Defined but currently unused (placeholder for future thermal coupling).
+
+Constants and material profiles live in `sensing/constants.py`; calibration helpers in `sensing/calibration.py`.
 
 ### N1 (Analytical Pneumatic)
 Polynomial voltage-depth response. Bounded deadzone and voltage-range controls.
@@ -57,6 +63,16 @@ Uses exported NPZ artifact with selected channels + MLP weights/biases. Training
 **Forward model:** MLP maps `(x, y, depth)` to signal vector with tanh hidden activations.
 
 **Inverse model (optional):** A separate MLP stored in the same NPZ artifact under `inverse_weights_0`, `inverse_biases_0`, etc. Maps signal vector back to a scalar force estimate using ReLU hidden activations (final layer linear). Output is clamped to `[0, max_force_n]`. When inverse weights are absent, `infer_force()` falls back to the last applied force recorded during `read()`.
+
+## Sign Conventions
+
+Force sign conventions differ between model families and robot configurations. Sign inference is in `robotics/sensing/sign_inference.py`.
+
+**Gripper force sign** (`infer_gripper_force_sign`): Read from XML custom numeric fields (`gripper_force_sign`, `force_control_sign`, `force_sign`). Falls back to distal geometry Z-direction heuristic.
+
+**Per-sensor signs** (`infer_sensor_force_signs`): Hierarchical — global sign → modality sign (tactile, torque, tendon) → per-channel override via `sensor_sign_{name}` custom numeric. Returns a dict mapping sensor names to sign multipliers.
+
+**Warning:** Always check this file and the XML custom numerics before modifying inference paths. Incorrect signs cause silent control inversion.
 
 ## Adding a New Family
 

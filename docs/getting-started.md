@@ -5,6 +5,20 @@
 - Python 3.13+
 - MuJoCo 3.x
 
+### Optional Dependencies
+
+- **CasADi** (`casadi>=3.6`): Required for MPC controller. PID works without it.
+- **DearPyGui** (`dearpygui>=1.9`): Required for interactive UI. Headless optimization works without it.
+- **cvxpy**: Used for convex optimization utilities.
+
+Install optional groups:
+
+```bash
+pip install -e .[dev]     # Development (pytest, ruff, mypy)
+pip install -e .[test]    # Testing only
+pip install -e .[docs]    # Documentation building
+```
+
 ## Bootstrap
 
 ```bash
@@ -63,6 +77,33 @@ python run/architecture/analyze_codebase_graph.py \
 - **Missing dependencies:** Run `pip install -e .[dev]` from repo root.
 - **XML load failures:** Check `data/assets/` paths and include references.
 - **Test failures:** Run `python -m pytest src/tests -q` to see which contract is broken.
+- **CasADi import errors:** Install CasADi separately: `pip install casadi>=3.6`.
+
+## Environment Variables
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `OPT_DATA_ROOT` | `data/` | Root directory for all data assets |
+| `OPT_ASSETS_DIR` | `data/assets/` | MuJoCo XML scene assets |
+| `OPT_PERSISTENCE_DIR` | `data/persistence/` | JSON persistence storage |
+| `OPT_RESULTS_DIR` | `data/plots/optimization/results/` | Optimization result output |
+| `OPT_LOG_LEVEL` | `INFO` | Logging level (DEBUG, INFO, WARNING, ERROR) |
+| `OPT_LOG_FORMAT` | `text` | Log output format (`text` or `json`) |
+| `OPT_LOG_FILE` | _(none)_ | Optional file path for log output |
+| `OPT_RUN_ID` | _(auto)_ | Run identifier for structured logging |
+
+## Data Directory Layout
+
+```
+data/
+  assets/          # MuJoCo XML scenes and includes
+  persistence/     # Saved UI state and controller profiles (JSON)
+  scenarios/       # Scenario keyframe definitions (JSON)
+  sensor_models/   # A2 surrogate NPZ artifacts
+  plots/           # Visualization output
+    optimization/
+      results/     # Headless optimization result payloads
+```
 
 ## Next Steps
 

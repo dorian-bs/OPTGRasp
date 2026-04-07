@@ -16,6 +16,7 @@ Invariants and safety constraints:
     - File I/O must never be performed while holding the SharedState lock.
 """
 
+from __future__ import annotations
 
 import json
 import logging
@@ -25,7 +26,7 @@ import collections
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
-from typing import Optional
+from typing import Any, Optional
 from robot_grasp.config.paths import RUNTIME_PERSISTENCE_DIR, OPTIMIZATION_RESULTS_DIR
 from robot_grasp.robotics.sensing import defaults as sensor_defaults
 import robot_grasp.ui.runtime.shared.defaults as ui_defaults
@@ -376,7 +377,7 @@ class SharedState:
         INTERNAL         -- Implementation details, not part of public contract.
     """
 
-    def __init__(self, *, headless: bool = False):
+    def __init__(self, *, headless: bool = False) -> None:
         self.lock = _NoOpLock() if headless else threading.Lock()
         self._headless = headless
         self.persistence = PersistenceService(RUNTIME_PERSISTENCE_DIR, OPTIMIZATION_RESULTS_DIR)
@@ -387,7 +388,7 @@ class SharedState:
         self.preserve_camera_on_reset = False
         self.xml_file = ui_defaults.DEFAULT_XML_FILE
         self.scenario_id = ui_defaults.DEFAULT_SCENARIO_ID
-        self.scenario_runtime_tuning = {}
+        self.scenario_runtime_tuning: dict[str, dict[str, float]] = {}
         self.scenario_end_time_s = float(getattr(ui_defaults, "DEFAULT_SCENARIO_END_TIME_S", 8.0))
         self.scenario_max_force_n = float(getattr(ui_defaults, "DEFAULT_SCENARIO_MAX_FORCE_N", 1.0))
         self.gravity_scale = ui_defaults.DEFAULT_GRAVITY_SCALE
@@ -425,10 +426,10 @@ class SharedState:
         self.lift_target = ui_defaults.DEFAULT_LIFT_TARGET
         self.lift_target_min = ui_defaults.DEFAULT_LIFT_TARGET_MIN
         self.lift_target_max = ui_defaults.DEFAULT_LIFT_TARGET_MAX
-        self.xml_control_specs = []
-        self.xml_control_values = {}
+        self.xml_control_specs: list[dict[str, Any]] = []
+        self.xml_control_values: dict[str, Any] = {}
         self.lift_control_name = ""
-        self.sensor_model_overrides = {}
+        self.sensor_model_overrides: dict[str, dict[str, Any]] = {}
         self.sensor_model_strict_mode = bool(getattr(ui_defaults, "DEFAULT_SENSOR_MODEL_STRICT_MODE", False))
         self.sensor_sign_mode = ui_defaults.DEFAULT_SENSOR_SIGN_MODE
         self.sensor_sync_all_tips = ui_defaults.DEFAULT_SENSOR_SYNC_ALL_TIPS
@@ -519,11 +520,11 @@ class SharedState:
         self.show_force_location_plot = ui_defaults.DEFAULT_SHOW_FORCE_LOCATION_PLOT
         self.show_optimization_evolution_plot = bool(getattr(ui_defaults, "DEFAULT_SHOW_OPTIMIZATION_EVOLUTION_PLOT", False))
         self.show_optimization_star_plot = bool(getattr(ui_defaults, "DEFAULT_SHOW_OPTIMIZATION_STAR_PLOT", False))
-        self.plot_curve_visibility = {}
+        self.plot_curve_visibility: dict[str, bool] = {}
         self.plot_slot_assignments = dict(ui_defaults.DEFAULT_PLOT_SLOT_ASSIGNMENTS)
 
         # Live Plot Buffers
-        self.plot_data = {
+        self.plot_data: dict[str, collections.deque[float]] = {
             k: collections.deque(maxlen=PLOT_HISTORY_MAX_POINTS)
             for k in [
                 "time", "target_force", "meas_force",
@@ -534,24 +535,24 @@ class SharedState:
         }
         # Physics thread publishes compact samples here; UI thread drains and
         # materializes plot buffers to reduce lock contention between threads.
-        self.runtime_sample_queue = collections.deque(maxlen=RUNTIME_SAMPLE_QUEUE_MAXLEN)
+        self.runtime_sample_queue: collections.deque[dict[str, Any]] = collections.deque(maxlen=RUNTIME_SAMPLE_QUEUE_MAXLEN)
         self.runtime_sample_seq = 0
         self.runtime_sample_drop_count = 0
-        self.runtime_perf_snapshot = {}
-        self.tactile_channels = []
-        self.tactile_data = {}
-        self.tactile_data_noisy = {}
-        self.tactile_force_data = {}
-        self.torque_channels = []
-        self.torque_data = {}
-        self.debug_info = {}
-        self.kinematic_snapshot = {}
+        self.runtime_perf_snapshot: dict[str, Any] = {}
+        self.tactile_channels: list[str] = []
+        self.tactile_data: dict[str, Any] = {}
+        self.tactile_data_noisy: dict[str, Any] = {}
+        self.tactile_force_data: dict[str, Any] = {}
+        self.torque_channels: list[str] = []
+        self.torque_data: dict[str, Any] = {}
+        self.debug_info: dict[str, Any] = {}
+        self.kinematic_snapshot: dict[str, Any] = {}
 
         # Event-driven evaluation signaling (physics thread → optimization)
-        self._eval_target_sim_time = None
-        self._eval_accumulator = None
-        self._eval_done_event = None
-        self._eval_sim_start = None
+        self._eval_target_sim_time: float | None = None
+        self._eval_accumulator: Any = None
+        self._eval_done_event: Any = None
+        self._eval_sim_start: float | None = None
 
         # Optimization runtime and history
         self.optimization_running = False
@@ -564,15 +565,15 @@ class SharedState:
         self.optimization_status = "idle"
         self.optimization_generation = 0
         self.optimization_best_fitness = float("-inf")
-        self.optimization_generation_history = collections.deque(maxlen=OPTIMIZATION_HISTORY_MAX_POINTS)
-        self.optimization_best_history = collections.deque(maxlen=OPTIMIZATION_HISTORY_MAX_POINTS)
-        self.optimization_batch_best_history = collections.deque(maxlen=OPTIMIZATION_HISTORY_MAX_POINTS)
-        self.optimization_best_candidates = []
-        self.optimization_individual_index_history = collections.deque(maxlen=OPTIMIZATION_HISTORY_MAX_POINTS)
-        self.optimization_evolved_numeric_history = {}
-        self.optimization_evolved_categorical_fraction_history = {}
+        self.optimization_generation_history: collections.deque[float] = collections.deque(maxlen=OPTIMIZATION_HISTORY_MAX_POINTS)
+        self.optimization_best_history: collections.deque[float] = collections.deque(maxlen=OPTIMIZATION_HISTORY_MAX_POINTS)
+        self.optimization_batch_best_history: collections.deque[float] = collections.deque(maxlen=OPTIMIZATION_HISTORY_MAX_POINTS)
+        self.optimization_best_candidates: list[dict[str, Any]] = []
+        self.optimization_individual_index_history: collections.deque[int] = collections.deque(maxlen=OPTIMIZATION_HISTORY_MAX_POINTS)
+        self.optimization_evolved_numeric_history: dict[str, collections.deque[float]] = {}
+        self.optimization_evolved_categorical_fraction_history: dict[str, collections.deque[float]] = {}
         self.optimization_saved_result_name = ""
-        self.optimization_preferences = {}
+        self.optimization_preferences: dict[str, Any] = {}
         self.optimization_speed_scale = float(ui_defaults.DEFAULT_OPTIMIZATION_RUNTIME_SPEED_SCALE)
         self.optimization_render_decouple = bool(
             getattr(ui_defaults, "DEFAULT_OPTIMIZATION_RENDER_DECOUPLE", True)
@@ -593,18 +594,18 @@ class SharedState:
         self.load_sensor_preferences()
         self.load_optimization_preferences()
 
-    def _set_default_axis_limits(self):
+    def _set_default_axis_limits(self) -> None:
         for axis_key in PLOT_AXIS_KEYS:
             upper = axis_key.upper()
             setattr(self, f"{axis_key}_auto_ylim", bool(getattr(ui_defaults, f"DEFAULT_{upper}_AUTO_YLIM")))
             setattr(self, f"{axis_key}_y_min", float(getattr(ui_defaults, f"DEFAULT_{upper}_Y_MIN")))
             setattr(self, f"{axis_key}_y_max", float(getattr(ui_defaults, f"DEFAULT_{upper}_Y_MAX")))
 
-    def _bump_params_version(self):
+    def _bump_params_version(self) -> None:
         """Increment controller params version counter (call under lock)."""
         self._params_version += 1
 
-    def start_eval(self, target_sim_time, accumulator, done_event):
+    def start_eval(self, target_sim_time: float, accumulator: object, done_event: object) -> None:
         """Install evaluation target for physics thread to check."""
         with self.lock:
             self._eval_target_sim_time = float(target_sim_time)
@@ -612,7 +613,7 @@ class SharedState:
             self._eval_done_event = done_event
             self._eval_sim_start = None
 
-    def clear_eval(self):
+    def clear_eval(self) -> None:
         """Clear evaluation state after collection."""
         with self.lock:
             self._eval_target_sim_time = None
@@ -620,7 +621,7 @@ class SharedState:
             self._eval_done_event = None
             self._eval_sim_start = None
 
-    def check_eval_target(self, current_sim_time):
+    def check_eval_target(self, current_sim_time: float) -> tuple[object, bool]:
         """Check if eval target reached. Returns (accumulator, reached).
 
         Called from physics thread hot path — reads without lock.
@@ -706,15 +707,15 @@ class SharedState:
                 params_version=int(self._params_version),
             )
 
-    def _axis_limits_payload(self):
-        payload = {}
+    def _axis_limits_payload(self) -> dict:
+        payload: dict[str, bool | float] = {}
         for axis_key in PLOT_AXIS_KEYS:
             payload[f"{axis_key}_auto_ylim"] = bool(getattr(self, f"{axis_key}_auto_ylim", True))
             payload[f"{axis_key}_y_min"] = float(getattr(self, f"{axis_key}_y_min", 0.0))
             payload[f"{axis_key}_y_max"] = float(getattr(self, f"{axis_key}_y_max", 1.0))
         return payload
 
-    def _load_axis_limits_from_payload(self, data):
+    def _load_axis_limits_from_payload(self, data: dict) -> None:
         for axis_key in PLOT_AXIS_KEYS:
             upper = axis_key.upper()
             auto_default = bool(getattr(ui_defaults, f"DEFAULT_{upper}_AUTO_YLIM"))
@@ -855,7 +856,7 @@ class SharedState:
         """List saved setup recipe files from the recipe directory."""
         return PersistenceService(RUNTIME_PERSISTENCE_DIR, OPTIMIZATION_RESULTS_DIR).get_saved_setup_recipes()
 
-    def load_plot_preferences(self):
+    def load_plot_preferences(self) -> None:
         """Load persistent UI plot preferences (best-effort)."""
         data = self.persistence.read_plot_preferences()
         if data is None:
@@ -881,12 +882,12 @@ class SharedState:
             with self.lock:
                 self.plot_slot_assignments = merged
 
-    def save_plot_preferences(self):
+    def save_plot_preferences(self) -> bool:
         """Persist UI plot preferences so they survive restarts."""
         payload = self.plot_preferences_payload()
         return self.persistence.write_plot_preferences(payload)
 
-    def plot_preferences_payload(self):
+    def plot_preferences_payload(self) -> dict:
         """Build the canonical plot-preferences payload for persistence/recipes."""
 
         with self.lock:
@@ -904,7 +905,7 @@ class SharedState:
                 },
             }
 
-    def load_sensor_preferences(self):
+    def load_sensor_preferences(self) -> None:
         """Load persistent sensor-selector preferences (best-effort)."""
         data = self.persistence.read_sensor_preferences()
         if data is None:
@@ -1146,7 +1147,7 @@ class SharedState:
                 self.controller_sampling_rate_hz = float(self.pid_controller_sampling_rate_hz)
             self._bump_params_version()
 
-    def save_sensor_preferences(self):
+    def save_sensor_preferences(self) -> bool:
         """Persist sensor-selector preferences so they survive restarts."""
         payload = self.sensor_preferences_payload()
         return self.persistence.write_sensor_preferences(payload)
@@ -1168,7 +1169,7 @@ class SharedState:
                 selected_scale = float(scale)
         return selected_type, float(selected_scale)
 
-    def sensor_preferences_payload(self):
+    def sensor_preferences_payload(self) -> dict:
         """Build the canonical sensor-preferences payload for persistence/recipes."""
 
         with self.lock:
@@ -1183,8 +1184,8 @@ class SharedState:
                 "scenario_max_force_n": float(getattr(self, "scenario_max_force_n", getattr(ui_defaults, "DEFAULT_SCENARIO_MAX_FORCE_N", 1.0))),
                 "scenario_runtime_tuning": {
                     str(scenario_id): {
-                        **({"end_time_s": float(tuning.get("end_time_s"))} if "end_time_s" in tuning else {}),
-                        **({"max_force_n": float(tuning.get("max_force_n"))} if "max_force_n" in tuning else {}),
+                        **({"end_time_s": float(tuning.get("end_time_s", 0.0))} if "end_time_s" in tuning else {}),
+                        **({"max_force_n": float(tuning.get("max_force_n", 0.0))} if "max_force_n" in tuning else {}),
                     }
                     for scenario_id, tuning in dict(getattr(self, "scenario_runtime_tuning", {}) or {}).items()
                     if isinstance(scenario_id, str) and isinstance(tuning, dict)
@@ -1230,7 +1231,7 @@ class SharedState:
                 "mpc_controller_sampling_rate_hz": float(getattr(self, "mpc_controller_sampling_rate_hz", ui_defaults.DEFAULT_MPC_CONTROLLER_SAMPLING_RATE_HZ)),
             }
 
-    def load_optimization_preferences(self):
+    def load_optimization_preferences(self) -> None:
         """Load persistent optimization-panel preferences (best-effort)."""
         data = self.persistence.read_optimization_preferences()
         if data is None:
@@ -1255,7 +1256,7 @@ class SharedState:
         with self.lock:
             self.optimization_preferences = prefs
 
-    def save_optimization_preferences(self, preferences):
+    def save_optimization_preferences(self, preferences: dict) -> bool:
         """Persist optimization-panel preferences so they survive restarts."""
         defaults = dict(ui_defaults.optimization_preferences_defaults())
         raw = dict(preferences or {})
@@ -1307,7 +1308,7 @@ class SharedState:
         """Normalize optimization result name, auto-generating if empty."""
         return PersistenceService(RUNTIME_PERSISTENCE_DIR, OPTIMIZATION_RESULTS_DIR).normalize_optimization_result_name(name)
 
-    def save_optimization_result(self, result_name, payload):
+    def save_optimization_result(self, result_name: str, payload: dict) -> bool:
         """Save an optimization result payload to disk."""
         ok, file_name = self.persistence.write_optimization_result(result_name, payload)
         if not ok:
@@ -1321,7 +1322,7 @@ class SharedState:
         """Load one setup recipe by name and return its JSON payload dict."""
         return PersistenceService(RUNTIME_PERSISTENCE_DIR, OPTIMIZATION_RESULTS_DIR).read_setup_recipe(name)
 
-    def save_setup_recipe(self, recipe_name, recipe_payload):
+    def save_setup_recipe(self, recipe_name: str, recipe_payload: dict) -> bool:
         """Save a setup recipe payload with schema/version metadata.
 
         Returns:
@@ -1334,7 +1335,7 @@ class SharedState:
         self.setup_recipe_name = str(Path(file_name).stem)
         return True
 
-    def delete_setup_recipe(self, recipe_name):
+    def delete_setup_recipe(self, recipe_name: str) -> bool:
         """Execute delete setup recipe."""
         ok, file_name = self.persistence.delete_setup_recipe_file(recipe_name)
         if not ok:
@@ -1347,7 +1348,7 @@ class SharedState:
                 self.setup_recipe_name = ui_defaults.DEFAULT_SETUP_RECIPE_NAME
         return True
 
-    def save_controller(self):
+    def save_controller(self) -> bool:
         """Save the current controller/UI tuning fields to a profile JSON file.
 
         The profile name comes from `self.save_name`. Protected profile names are
@@ -1444,7 +1445,7 @@ class SharedState:
         self._set_last_used_profile(file_name)
         return True
 
-    def load_controller(self, name):
+    def load_controller(self, name: str) -> None:
         """Load controller/UI tuning fields from a profile JSON file.
 
         Missing keys are backward-filled with defaults so older configs remain
@@ -1772,7 +1773,7 @@ class SharedState:
             },
         )
 
-    def delete_controller(self, name):
+    def delete_controller(self, name: str) -> bool:
         """Execute delete controller."""
         ok, file_name = self.persistence.delete_controller_config(name)
         if not ok:

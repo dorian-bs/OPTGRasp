@@ -10,7 +10,19 @@ python -m pytest src/tests -q
 
 # Full sanity gate (compile + tests)
 bash src/scripts/check_sanity.sh
+
+# Exclude slow/integration tests
+python -m pytest src/tests -q -m "not slow and not integration"
 ```
+
+## Pytest Markers
+
+| Marker | Description |
+|--------|-------------|
+| `slow` | Long-running tests — deselect with `-m "not slow"` |
+| `integration` | Integration tests requiring MuJoCo runtime |
+| `subprocess` | Tests that spawn subprocesses |
+| `casadi` | Tests requiring CasADi solver setup |
 
 ## Test Coverage by Domain
 
@@ -38,6 +50,9 @@ bash src/scripts/check_sanity.sh
 | `test_sensor_channel_bounds.py` | Saturation and clipping |
 | `test_sensor_sign_inference.py` | Force sign detection |
 | `test_sensor_global_toggles.py` | Global enable/disable flags |
+| `test_n1_multichannel_aggregation.py` | N1 multi-channel aggregation blending |
+| `test_tangential_force_tracking.py` | Tangential/friction force decomposition |
+| `test_kinematic_observations.py` | Velocity/acceleration observation extraction |
 
 ### UI and SharedState
 
@@ -63,6 +78,8 @@ bash src/scripts/check_sanity.sh
 | `test_optimization_parallel_worker_runtime.py` | Parallel worker isolation |
 | `test_optimization_evolution_moving_average.py` | Evolution moving average tracking |
 | `test_optimization_family_selector.py` | Sensor family selector |
+| `test_optimization_convergence_detection.py` | CMA-ES convergence detection and early stopping |
+| `test_optimization_cross_validation.py` | Scenario cross-validation and generalization gap |
 
 ### Configuration and XML
 
@@ -75,6 +92,8 @@ bash src/scripts/check_sanity.sh
 | `test_defaults_modules.py` | Defaults surface consistency |
 | `test_robot_profile_defaults.py` | Profile inference |
 | `test_robot_control_plugins.py` | Plugin resolution |
+| `test_xml_cache_thread_safe.py` | Thread-safe XML build cache |
+| `test_path_env_overrides.py` | Environment variable path overrides |
 
 ### Governance
 
@@ -87,6 +106,14 @@ bash src/scripts/check_sanity.sh
 | `test_agentic_context_budget.py` | Agent context budget compliance |
 | `test_agentic_cross_surface_consistency.py` | Cross-surface consistency |
 | `test_layer_constraints.py` | Dependency layer rules enforcement |
+
+### Integration
+
+| Test File | Behavior Contract |
+|-----------|-------------------|
+| `test_integration_headless.py` | Headless pipeline connectivity |
+| `test_integration_optimization.py` | Mini CMA-ES end-to-end |
+| `test_persistence_schema_validation.py` | JSON schema validation for persistence formats |
 
 ## Focused Test Commands
 

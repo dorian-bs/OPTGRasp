@@ -77,6 +77,8 @@ $$F_{\text{raw,agg}}(t) = \text{blend} \cdot F_{\max} + (1 - \text{blend}) \cdot
 
 $$F_{\text{raw,agg}}(t) = 0.65 \cdot Q_{25}(F_{i,\text{signed}}) + 0.35 \cdot \operatorname{mean}(F_{i,\text{signed}})$$
 
+where $Q_{25}$ denotes the 25th percentile (first quartile) of the channel force values. This biases the aggregate toward the lower-force channels, providing robustness against outlier spikes from individual taxels.
+
 **Peak channel force:**
 
 $$F_{\text{raw,peak}}(t) = \max_i |F_{i,\text{signed}}(t)|$$
@@ -120,3 +122,20 @@ $$F_{\text{filt}}(t) = 0 \;\text{if}\; |F_{\text{filt}}(t)| < 0.015 \;\text{and 
 - `test_sensor_physics_models.py`
 - `test_sensor_channel_bounds.py`
 - `test_sensor_sign_inference.py`
+
+## Numerical Example
+
+Consider a 2-channel N1 sensor with $c_0 = 0$, $c_1 = 100$, $c_2 = 500$, $k = 200$ N/m, deadzone = 0.005 N.
+
+**Step 1 — Depth:** Contact at $d = 0.02$ m.
+
+**Step 2 — Forward:** $V = 0 + 100(0.02) + 500(0.02)^2 = 2.0 + 0.2 = 2.2$
+
+**Step 3 — Inverse:** Solve $500d^2 + 100d - 2.2 = 0 \Rightarrow d = 0.02$ m (positive root).
+
+**Step 4 — Force:** $F = 200 \times 0.02 = 4.0$ N (above deadzone, so kept).
+
+**Step 5 — Two-channel aggregation:** If channel forces are $[4.0, 3.2]$:
+- $F_{\text{avg}} = 3.6$, $F_{\max} = 4.0$
+- blend $= \text{clip}(|4.0 - 3.2| / 1.2, 0, 1) = 0.667$
+- $F_{\text{agg}} = 0.667 \times 4.0 + 0.333 \times 3.6 = 3.87$ N

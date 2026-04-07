@@ -70,7 +70,7 @@ src/robot_grasp/
   ui/
     dashboard/     # DearPyGui dashboard (layout, controls, plots, protocols)
     runtime/       # App assembly, physics thread, SharedState, persistence
-src/tests/         # 513+ tests, Python 3.13
+src/tests/         # 663+ tests, Python 3.13
 run/               # Entry points (UI, optimization, profiling, validation)
 data/              # XML scenes, control profiles, sensor models, scenarios
 ```

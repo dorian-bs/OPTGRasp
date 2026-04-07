@@ -101,6 +101,37 @@ python -m pytest \
 
 Recommended behavior metrics: force RMSE, overshoot percentage, settling time, mode-switch frequency (fixed seed), solver fallback activation rate.
 
+## Controller Base Class
+
+Both PID and MPC inherit from `ControllerBase` (`robotics/control/base.py`), which defines 22 explicit force-intent attributes (replacing prior dynamic injection). Shared logic includes `_sync_intent_policy()` and `_update_release_contact_state()`.
+
+## Common Failure Modes
+
+| Symptom | Likely Cause | Fix |
+|---------|-------------|-----|
+| Oscillation at contact onset | Filter alpha too aggressive | Reduce `smart_force_alpha` or switch to `robust_lpf` |
+| MPC returns stale solution | Horizon changed mid-run | Trigger controller reset via lifecycle mixin |
+| Force overshoot after mode switch | PID integral windup | Check `pid_ki` bounds and slew rate limit |
+| Zero output despite force target | Phase stuck in RELEASE | Verify release contact gating thresholds |
+| CasADi solver timeout | Horizon too large for speed scale | Reduce `mpc_horizon` or increase speed scale |
+
+### CasADi Stale-Solution Warning
+
+The CasADi QP solver may return stale solutions when horizon parameters change mid-run. Always trigger a controller reset (via the lifecycle mixin) when modifying `mpc_horizon`, `sampling_rate`, or `speed_scale` during a live run. The headless optimizer handles this automatically during generation resets.
+
+### Parameter Ranges
+
+| Parameter | Typical Range | Notes |
+|-----------|--------------|-------|
+| `pid_kp` | 0.1–10.0 | Proportional gain |
+| `pid_ki` | 0.0–2.0 | Integral gain — high values risk windup |
+| `pid_kd` | 0.0–1.0 | Derivative gain |
+| `mpc_q` | 0.1–100.0 | State tracking weight (log10 scale in UI) |
+| `mpc_r` | 0.01–10.0 | Control effort weight (log10 scale in UI) |
+| `mpc_horizon` | 5–50 | Prediction steps — higher = slower |
+| `out_limit` | 0.1–5.0 | Maximum scalar output magnitude |
+| `max_vel` | 0.01–1.0 | Maximum output change per step |
+
 ## Design Principles
 
 1. One proven control path per feature.

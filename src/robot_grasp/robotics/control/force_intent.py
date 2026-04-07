@@ -10,9 +10,12 @@ Invariants and safety constraints:
 """
 
 
+from __future__ import annotations
+
 from dataclasses import dataclass
 from enum import Enum
 import math
+from typing import Any
 
 import numpy as np
 
@@ -81,7 +84,7 @@ class ForceIntentPolicy:
         self._last_source_hash: int | None = None
 
     @staticmethod
-    def _coerce_config_value(template, value):
+    def _coerce_config_value(template: bool | int | float, value: Any) -> bool | int | float:
         """Coerce runtime-assigned values to match config field type semantics."""
 
         if isinstance(template, bool):
@@ -116,12 +119,12 @@ class ForceIntentPolicy:
             nocontact_steps=max(0, int(getattr(state, "nocontact_steps", 0))),
         )
 
-    def sync_from_source(self, source, fields: tuple[str, ...] | None = None):
+    def sync_from_source(self, source: object, fields: tuple[str, ...] | None = None) -> None:
         """Canonical source-to-policy synchronization entrypoint for controllers."""
 
         self.sync_config_from(source, fields=fields)
 
-    def sync_config_from(self, source, fields: tuple[str, ...] | None = None):
+    def sync_config_from(self, source: object, fields: tuple[str, ...] | None = None) -> None:
         """Copy runtime intent parameters from a controller-like source object.
 
         Uses a hash-based dirty flag to skip redundant syncs when source
@@ -146,7 +149,7 @@ class ForceIntentPolicy:
             current = getattr(cfg, field)
             setattr(cfg, field, self._coerce_config_value(current, value))
 
-    def apply_open_loop_bookkeeping(self, controller, target_f0: float, current_force: float, command_du: float, new_output: float):
+    def apply_open_loop_bookkeeping(self, controller: Any, target_f0: float, current_force: float, command_du: float, new_output: float) -> float:
         """Apply controller-agnostic bookkeeping for pre-contact or release open-loop phases."""
 
         controller.last_error = float(target_f0 - current_force)
@@ -155,7 +158,7 @@ class ForceIntentPolicy:
         controller.last_output = float(new_output)
         return float(controller.last_output)
 
-    def update_release_contact_state(self, current_force: float, state: ReleaseContactState | None):
+    def update_release_contact_state(self, current_force: float, state: ReleaseContactState | None) -> tuple[ReleaseContactState, float, bool]:
         """Filter, hysteresis-gate, and debounce release contact state under noisy force input."""
 
         state = self._coerce_release_contact_state(state)
@@ -192,7 +195,7 @@ class ForceIntentPolicy:
 
         return state, float(state.filtered_force), bool(state.in_contact)
 
-    def normalize_target_sequence(self, target_force, horizon: int):
+    def normalize_target_sequence(self, target_force: float | list[float] | np.ndarray, horizon: int) -> np.ndarray:
         """Normalize scalar or vector target force input to a fixed horizon array."""
 
         horizon = int(max(1, horizon))
@@ -206,7 +209,7 @@ class ForceIntentPolicy:
             return np.pad(target_force_seq, (0, horizon - target_force_seq.size), "edge")
         return target_force_seq[:horizon]
 
-    def is_release_target(self, target_f0: float):
+    def is_release_target(self, target_f0: float) -> bool:
         """Return whether target force belongs to release/open phase."""
 
         target = float(target_f0)
@@ -214,7 +217,7 @@ class ForceIntentPolicy:
             return True
         return target <= float(self.config.zero_target_touch_threshold)
 
-    def select_phase(self, current_force: float, target_f0: float):
+    def select_phase(self, current_force: float, target_f0: float) -> ForceControlPhase:
         """Select force-control phase from current measured force and target."""
 
         if self.is_release_target(target_f0):
@@ -223,7 +226,7 @@ class ForceIntentPolicy:
             return ForceControlPhase.PRECONTACT
         return ForceControlPhase.TRACK
 
-    def precontact_command(self, last_output: float, target_f0: float, dt: float, output_limit: float, max_velocity: float):
+    def precontact_command(self, last_output: float, target_f0: float, dt: float, output_limit: float, max_velocity: float) -> tuple[float, float]:
         """Compute bounded open-loop command increment for pre-contact motion."""
 
         target = float(target_f0)
@@ -250,7 +253,7 @@ class ForceIntentPolicy:
         new_output = float(max(-float(output_limit), min(float(output_limit), float(last_output) + command_du)))
         return command_du, new_output
 
-    def enforce_tracking_output_bounds(self, output: float, target_f0: float):
+    def enforce_tracking_output_bounds(self, output: float, target_f0: float) -> float:
         """Apply deterministic post-tracking safety bounds for non-release targets."""
 
         bounded = float(output)
@@ -258,7 +261,7 @@ class ForceIntentPolicy:
             bounded = max(0.0, bounded)
         return float(bounded)
 
-    def release_open_ratio(self, target_f0: float):
+    def release_open_ratio(self, target_f0: float) -> float:
         """Map negative release target magnitude to normalized opening ratio."""
 
         target = float(target_f0)
@@ -282,7 +285,7 @@ class ForceIntentPolicy:
         max_velocity: float,
         *,
         contact_override: bool | None = None,
-    ):
+    ) -> tuple[float, float, bool]:
         """Compute release/open command with contact-aware velocity limiting."""
 
         desired_open = -float(output_limit) * self.release_open_ratio(target_f0)
@@ -313,7 +316,7 @@ class ForceIntentPolicy:
         dt: float,
         output_limit: float,
         max_velocity: float,
-    ):
+    ) -> tuple[float, float, bool]:
         """Compute direct open-loop command toward target force with safety bounds."""
 
         if float(dt) <= 0.0:

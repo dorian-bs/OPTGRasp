@@ -5,9 +5,9 @@
       "model": "A2",
       "channel": 0,
       "tip_material_profile_mode": "custom",
-      "young": 188083.703082,
-      "damping": 0.0,
-      "poisson": 0.369796,
+      "young": 73382.220567,
+      "damping": 0.155032,
+      "poisson": 0.169672,
       "tip_body": "basic_soft",
       "tip_material_profile": "force_tracking"
     },
@@ -15,9 +15,9 @@
       "model": "A2",
       "channel": 0,
       "tip_material_profile_mode": "custom",
-      "young": 188083.703082,
-      "damping": 0.0,
-      "poisson": 0.369796,
+      "young": 73382.220567,
+      "damping": 0.155032,
+      "poisson": 0.169672,
       "tip_body": "basic_soft",
       "tip_material_profile": "force_tracking"
     }
@@ -73,11 +73,11 @@
   "pid_controller_input_filter_method": "robust_lpf",
   "mpc_controller_input_filter_method": "robust_lpf",
   "pid_controller_input_filter_alpha": 0.27359,
-  "mpc_controller_input_filter_alpha": 0.439981,
+  "mpc_controller_input_filter_alpha": 0.854405,
   "pid_controller_input_filter_beta": 1.0,
-  "mpc_controller_input_filter_beta": 0.086819,
+  "mpc_controller_input_filter_beta": 0.322208,
   "pid_controller_input_filter_gamma": 0.623974,
-  "mpc_controller_input_filter_gamma": 0.729539,
+  "mpc_controller_input_filter_gamma": 0.757059,
   "pid_controller_sampling_rate_hz": 90.0,
   "mpc_controller_sampling_rate_hz": 95.599998
 }

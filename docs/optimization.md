@@ -33,14 +33,44 @@ python run/optimization/run_headless_optimization.py \
 
 ### Architecture
 
-The headless runner reuses `SharedState` + `PhysicsThread` without a renderer. It mounts the optimization flow, iterates generations, and saves per-XML results.
+The headless runner reuses `SharedState` + `PhysicsThread` without a renderer. It mounts the optimization flow, iterates generations, and saves per-XML results. Dependencies are injected — the runner does not import from `ui/`.
 
 Key modules:
-- `optimization/headless_runner.py` - orchestration
+- `optimization/headless_runner.py` - orchestration (dependency-injected, no UI imports)
 - `optimization/core/evolution.py` - CMA-ES encoding/decoding, population tracking
+- `optimization/core/engine.py` - candidate generation, mutation, population stepping, convergence
+- `optimization/core/fitness.py` - fitness weight resolution and score computation
+- `optimization/core/defaults.py` - optimization-local constants (independent of UI defaults)
 - `optimization/core/cross_validation.py` - scenario train/validation split and generalization tracking
 - `optimization/variables/registry.py` - controller gene registry with search bounds
 - `optimization/fitness_accumulator.py` - fitness scoring with event-driven barrier
+
+### Fitness Components
+
+Fitness is computed by `compute_fitness_score()` in `optimization/core/fitness.py`. Weights are resolved from config via `resolve_fitness_weights()`.
+
+| Component | Weight Key | Description |
+|-----------|-----------|-------------|
+| Force tracking RMSE | `w_tracking` | Primary — distance from target force |
+| Overshoot penalty | `w_overshoot` | Penalizes exceeding target |
+| Settling time | `w_settling` | Time to reach steady-state |
+| Control effort | `w_effort` | Total actuator energy |
+| Contact stability | `w_stability` | Contact/release oscillation penalty |
+
+### Gene Encoding
+
+Each candidate is a flat numpy vector mapping to controller parameters via the variable registry (`optimization/variables/registry.py`). Bounds are per-gene with log-scale support for parameters spanning orders of magnitude (MPC weights).
+
+### Config Schema
+
+Optimization config JSON must include:
+- `generations` (int): Total generation budget
+- `population_size` (int): Candidates per generation
+- `scenarios` (list[str]): Scenario IDs for evaluation
+- `fitness_weights` (dict): Component weight overrides
+- `controller_type` (str): `"pid"` or `"mpc"`
+
+Schema validation is enforced by `PersistenceService` using structural validators in `ui/runtime/shared/schemas.py`.
 
 ### Reproducibility
 

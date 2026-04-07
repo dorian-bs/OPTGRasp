@@ -17,18 +17,23 @@ Invariants and safety constraints:
       output locations.
 """
 
+import os
 from pathlib import Path
 
 # This file lives at src/robot_grasp/config/paths.py.
 # Four parent traversals reach the repository root.
 ROOT_DIR = Path(__file__).resolve().parent.parent.parent.parent
-DATA_ROOT_DIR = ROOT_DIR / "data"
+DATA_ROOT_DIR = Path(os.environ.get("OPT_DATA_ROOT", str(ROOT_DIR / "data")))
 
 # Define absolute paths to key directories
-ASSETS_DIR = DATA_ROOT_DIR / "assets"
+ASSETS_DIR = Path(os.environ.get("OPT_ASSETS_DIR", str(DATA_ROOT_DIR / "assets")))
 DATA_DIR = DATA_ROOT_DIR / "sensor_models"
-RUNTIME_PERSISTENCE_DIR = DATA_ROOT_DIR / "control_profiles"
-OPTIMIZATION_RESULTS_DIR = DATA_ROOT_DIR / "optimization_results"
+RUNTIME_PERSISTENCE_DIR = Path(
+    os.environ.get("OPT_PERSISTENCE_DIR", str(DATA_ROOT_DIR / "control_profiles"))
+)
+OPTIMIZATION_RESULTS_DIR = Path(
+    os.environ.get("OPT_RESULTS_DIR", str(DATA_ROOT_DIR / "optimization_results"))
+)
 PLOTS_DIR = DATA_ROOT_DIR / "plots"
 SCENARIO_DATA_DIR = DATA_ROOT_DIR / "scenarios"
 

@@ -13,8 +13,11 @@ Invariants and safety constraints:
     - Flex-generated sentinel geom ids (negative) must be handled conservatively.
 """
 
+from __future__ import annotations
+
 import logging
 from collections import defaultdict
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -27,7 +30,7 @@ class ContactAnalyzer:
     per-step contact index that routes contacts to sensors in O(n_contacts).
     """
 
-    def __init__(self, model, data, sensor_site_body_ids):
+    def __init__(self, model: Any, data: Any, sensor_site_body_ids: dict[str, int]) -> None:
         """Initialise the analyzer.
 
         Args:
@@ -39,16 +42,16 @@ class ContactAnalyzer:
         """
         self.model = model
         self.data = data
-        self._sensor_site_body_ids = dict(sensor_site_body_ids)
+        self._sensor_site_body_ids: dict[str, int] = dict(sensor_site_body_ids)
 
         # Pre-computed descendant sets and reverse map.
         self._sensor_body_descendants: dict[str, frozenset[int]] = {}
         self._body_to_sensors: dict[int, set[str]] = {}
 
         # Per-step contact index cache.
-        self._step_contact_index = None
-        self._step_contact_index_time = None
-        self._step_contact_index_ncon = None
+        self._step_contact_index: dict[str, list[int]] | None = None
+        self._step_contact_index_time: float | None = None
+        self._step_contact_index_ncon: int | None = None
 
         self.build_descendant_sets()
 
@@ -56,14 +59,14 @@ class ContactAnalyzer:
     # Data hot-swap (called on env reset)
     # ------------------------------------------------------------------
 
-    def update_data(self, data):
+    def update_data(self, data: Any) -> None:
         """Point the analyzer at a new ``MjData`` instance after reset."""
         self.data = data
         self._step_contact_index = None
         self._step_contact_index_time = None
         self._step_contact_index_ncon = None
 
-    def update_sensor_site_body_ids(self, sensor_site_body_ids):
+    def update_sensor_site_body_ids(self, sensor_site_body_ids: dict[str, int]) -> None:
         """Refresh sensor metadata and rebuild descendant sets."""
         self._sensor_site_body_ids = dict(sensor_site_body_ids)
         self.build_descendant_sets()
@@ -72,32 +75,34 @@ class ContactAnalyzer:
     # Descendant sets
     # ------------------------------------------------------------------
 
-    def build_descendant_sets(self):
+    def build_descendant_sets(self) -> None:
         """Pre-compute descendant body sets and reverse body-to-sensor map.
 
         Called once at model init.  Enables O(n_contacts) per-step contact
         routing instead of O(n_contacts x n_sensors) tree walks.
         """
-        self._sensor_body_descendants = {}
+        new_descendants: dict[str, frozenset[int]] = {}
         for name, site_body_id in self._sensor_site_body_ids.items():
             if site_body_id < 0:
                 continue
-            descendants = set()
+            desc: set[int] = set()
             for b in range(self.model.nbody):
                 if self.body_is_descendant(b, site_body_id):
-                    descendants.add(int(b))
-            self._sensor_body_descendants[name] = frozenset(descendants)
+                    desc.add(int(b))
+            new_descendants[name] = frozenset(desc)
+        self._sensor_body_descendants = new_descendants
 
-        self._body_to_sensors = {}
-        for name, descendants in self._sensor_body_descendants.items():
-            for body_id in descendants:
-                self._body_to_sensors.setdefault(body_id, set()).add(name)
+        new_body_to_sensors: dict[int, set[str]] = {}
+        for name, frozen_desc in self._sensor_body_descendants.items():
+            for body_id in frozen_desc:
+                new_body_to_sensors.setdefault(body_id, set()).add(name)
+        self._body_to_sensors = new_body_to_sensors
 
         # Invalidate per-step contact index cache.
         self._step_contact_index = None
         self._step_contact_index_time = None
 
-    def body_is_descendant(self, body_id, ancestor_id):
+    def body_is_descendant(self, body_id: int, ancestor_id: int) -> bool:
         """Return True if *body_id* is *ancestor_id* or one of its descendants."""
         if body_id < 0 or ancestor_id < 0:
             return False
@@ -119,7 +124,7 @@ class ContactAnalyzer:
     # Contact branch filtering
     # ------------------------------------------------------------------
 
-    def contact_touches_site_branch(self, contact_idx, site_body_id):
+    def contact_touches_site_branch(self, contact_idx: int, site_body_id: int) -> bool:
         """Return True when a contact touches a sensor site's body branch."""
         if site_body_id < 0:
             return True
@@ -165,7 +170,7 @@ class ContactAnalyzer:
     # Per-step contact index
     # ------------------------------------------------------------------
 
-    def get_step_contact_index(self):
+    def get_step_contact_index(self) -> dict[str, list[int]]:
         """Return per-sensor contact index for current step. Built once, cached."""
         try:
             sim_time = float(getattr(self.data, "time", 0.0))
@@ -232,7 +237,7 @@ class ContactAnalyzer:
         return self._step_contact_index
 
     @staticmethod
-    def _zero_modeled_contact_context():
+    def _zero_modeled_contact_context() -> dict[str, float]:
         """Return a zeroed-out contact context for modeled soft-touch sensors."""
         return {
             "contact_normal_force": 0.0,
