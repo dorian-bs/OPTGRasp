@@ -38,6 +38,7 @@ The headless runner reuses `SharedState` + `PhysicsThread` without a renderer. I
 Key modules:
 - `optimization/headless_runner.py` - orchestration
 - `optimization/core/evolution.py` - CMA-ES encoding/decoding, population tracking
+- `optimization/core/cross_validation.py` - scenario train/validation split and generalization tracking
 - `optimization/variables/registry.py` - controller gene registry with search bounds
 - `optimization/fitness_accumulator.py` - fitness scoring with event-driven barrier
 
@@ -70,6 +71,33 @@ The detector emits a structured `log_event` (`cmaes_early_stop`) when early stop
 To disable early stopping, set `patience` higher than `generations` or `min_generations` above the total generation budget.
 
 **Covariance condition number** is computed by `covariance_condition_number()` in `optimization/core/evolution.py`. A high condition number indicates an ill-conditioned search ellipsoid where one dimension dominates -- early stopping is blocked in this state to avoid premature convergence on a degenerate distribution.
+
+### Scenario Cross-Validation
+
+`ScenarioCrossValidator` (in `optimization/core/cross_validation.py`) splits the scenario pool into disjoint train/validation sets and tracks generalization fitness across generations. This detects overfitting to specific scenarios during optimization.
+
+**Workflow:**
+
+1. Before the CMA-ES loop, call `split_scenarios(scenario_ids)` to partition the pool (default 80/20 train/val split).
+2. Each generation, the population is evaluated on train scenarios only.
+3. After each generation, the best candidate is evaluated on validation scenarios via the event-driven evaluation path.
+4. The generalization gap is computed: `gap = abs(train_fitness - val_fitness) / max(abs(train_fitness), epsilon)`.
+5. A warning is emitted when `gap > 0.2` (configurable), flagging potential overfitting.
+
+**Defaults:**
+
+| Parameter | Default | Description |
+|-----------|---------|-------------|
+| `val_ratio` | `0.2` | Fraction of scenarios reserved for validation |
+| `gap_warning_threshold` | `0.2` | Generalization gap above which a warning is emitted |
+
+**Edge cases:**
+
+- When only 1 scenario is available, validation is skipped entirely (no split possible).
+- Validation always uses the event-driven evaluation path (no polling path fragility).
+- Train and validation sets are always disjoint; duplicates in the input pool are removed.
+
+The `summary()` method returns a dict with `validation_fitness_history`, `generalization_gap_history`, `final_validation_fitness`, `final_generalization_gap`, and `mean_generalization_gap` for inclusion in optimization result payloads.
 
 ## A2 Surrogate Training
 
@@ -157,5 +185,6 @@ python -m pytest \
   src/tests/test_optimization_fitness_components.py \
   src/tests/test_optimization_scenario_sampling.py \
   src/tests/test_optimization_evolution_plot_data.py \
-  src/tests/test_optimization_convergence_detection.py -q
+  src/tests/test_optimization_convergence_detection.py \
+  src/tests/test_optimization_cross_validation.py -q
 ```

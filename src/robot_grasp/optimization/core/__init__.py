@@ -7,6 +7,7 @@ Key collaborators:
     - `robot_grasp.optimization.core.evolution.candidate_to_vector`
     - `robot_grasp.optimization.core.evolution.clip_candidate`
     - `robot_grasp.optimization.core.evolution.clip_range`
+    - `robot_grasp.optimization.core.cross_validation.ScenarioCrossValidator`
 Invariants and safety constraints:
     - Keep behavior deterministic for fixed inputs and fixed scenario state.
     - Keep interfaces explicit and avoid hidden compatibility shims.
