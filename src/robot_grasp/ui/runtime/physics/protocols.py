@@ -22,7 +22,7 @@ Invariants and safety constraints:
 from __future__ import annotations
 
 import threading
-from typing import Any, Dict, List, Optional, Protocol, Tuple
+from typing import Any, Dict, List, Protocol, Tuple
 
 import numpy as np
 
@@ -89,7 +89,7 @@ class PhysicsThreadProtocol(Protocol):
     # ------------------------------------------------------------------
     _controller_lock: threading.Lock
     _controller_data_lock: threading.Lock
-    _controller_thread: Optional[Any]
+    _controller_thread: Any | None
     _controller_latest_cmd: float
     _controller_latest_cfg: Dict[str, Any]
     _controller_measurement: Dict[str, float]
@@ -100,24 +100,24 @@ class PhysicsThreadProtocol(Protocol):
     _controller_dt_error_max_s: float
     _controller_update_stride_current: int
     _controller_batch_step_accum: float
-    _controller_schedule_signature: Optional[Tuple[float, ...]]
+    _controller_schedule_signature: Tuple[float, ...] | None
     _controller_fidelity_profile_current: str
-    _optimization_control_cfg_cache: Optional[Dict[str, Any]]
-    ctrl: Optional[Any]  # PIDController | RobustGraspMPC | None
-    gripper_topology: Optional[Any]
+    _optimization_control_cfg_cache: Dict[str, Any] | None
+    ctrl: Any | None  # PIDController | RobustGraspMPC | None
+    gripper_topology: Any | None
 
     # ------------------------------------------------------------------
     # Environment and rendering
     # ------------------------------------------------------------------
-    env: Optional[Any]  # PinchTaskEnv | None
-    renderer: Optional[Any]
-    free_camera: Optional[Any]
+    env: Any | None  # PinchTaskEnv | None
+    renderer: Any | None
+    free_camera: Any | None
 
     # ------------------------------------------------------------------
     # Scenario
     # ------------------------------------------------------------------
     scenario_player: Any  # ScenarioPlayer
-    _active_scenario_id: Optional[str]
+    _active_scenario_id: str | None
 
     # ------------------------------------------------------------------
     # Sensor configuration
@@ -127,16 +127,16 @@ class PhysicsThreadProtocol(Protocol):
     active_sensor_names: List[str]
     sensor_layout: Any
     sensor_force_signs: Dict[str, float]
-    _sensor_processor_cache: Optional[Any]  # SensorProcessorCache | None
+    _sensor_processor_cache: Any | None  # SensorProcessorCache | None
 
     # ------------------------------------------------------------------
     # Actuator layout
     # ------------------------------------------------------------------
-    lift_actuator_idx: Optional[int]
-    gripper_actuator_idx: Optional[int]
+    lift_actuator_idx: int | None
+    gripper_actuator_idx: int | None
     additional_gripper_indices: List[int]
     additional_gripper_dirs: List[float]
-    lift_cmd_state: Optional[Any]
+    lift_cmd_state: Any | None
     lift_cmd_vel: float
     lift_ctrl_min: float
     lift_ctrl_max: float
@@ -159,7 +159,7 @@ class PhysicsThreadProtocol(Protocol):
     compatibility_info: Dict[str, Any]
     plugin_info: Dict[str, Any]
     control_plugin: Any
-    _last_xml_rel_path: Optional[str]
+    _last_xml_rel_path: str | None
 
     # ------------------------------------------------------------------
     # Scenario settle / pause
@@ -168,7 +168,7 @@ class PhysicsThreadProtocol(Protocol):
     scenario_settle_target_eps: float
     scenario_settle_force_eps: float
     scenario_settle_hold_s: float
-    _scenario_settle_started_at: Optional[float]
+    _scenario_settle_started_at: float | None
     post_reset_warmup_s: float
     _post_reset_warmup_remaining: int
 
@@ -213,25 +213,25 @@ class PhysicsThreadProtocol(Protocol):
     # Optimization pacing
     # ------------------------------------------------------------------
     _optimization_step_credit: float
-    _optimization_pace_anchor_wall_s: Optional[float]
-    _optimization_pace_anchor_sim_s: Optional[float]
-    _optimization_pace_scale: Optional[float]
+    _optimization_pace_anchor_wall_s: float | None
+    _optimization_pace_anchor_sim_s: float | None
+    _optimization_pace_scale: float | None
     _optimization_publish_stride_current: int
     _optimization_last_render_wall_s: float
 
     # ------------------------------------------------------------------
     # Optimization throughput tracking
     # ------------------------------------------------------------------
-    _opt_tp_prev_wall_s: Optional[float]
-    _opt_tp_prev_sim_s: Optional[float]
-    _opt_tp_ema_sim_per_wall: Optional[float]
+    _opt_tp_prev_wall_s: float | None
+    _opt_tp_prev_sim_s: float | None
+    _opt_tp_ema_sim_per_wall: float | None
 
     # ------------------------------------------------------------------
     # Fidelity and diagnostics flags
     # ------------------------------------------------------------------
     _build_debug_dict: bool
     _paused_last_render_ts: float
-    _paused_last_camera_sig: Optional[Any]
+    _paused_last_camera_sig: Any | None
 
     # ------------------------------------------------------------------
     # Runtime performance window

@@ -16,7 +16,6 @@ Invariants and safety constraints:
 from __future__ import annotations
 
 import logging
-from typing import Optional
 
 import mujoco
 
@@ -26,7 +25,7 @@ from robot_grasp.config.paths import ASSETS_DIR
 from robot_grasp.config.xml.parser import parse_xml_root
 
 
-def _parse_ctrlrange(ctrlrange: str) -> Optional[tuple[float, float]]:
+def _parse_ctrlrange(ctrlrange: str) -> tuple[float, float] | None:
     parts = str(ctrlrange or "").strip().split()
     if len(parts) < 2:
         return None

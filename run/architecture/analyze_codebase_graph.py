@@ -1,8 +1,12 @@
 #!/usr/bin/env python3
-"""Entrypoint and automation workflow for run.architecture.analyze_codebase_graph.
+"""Analyze internal codebase graph and coupling metrics.
+
+Usage:
+    python run/architecture/analyze_codebase_graph.py [--repo-root PATH] [--output-dir DIR]
 
 Role in runtime architecture:
-    Provides scriptable entrypoints for UI runtime, optimization, validation, and architecture tooling.
+    Parses Python files under specified roots, builds an import dependency graph,
+    computes coupling metrics, and exports CSV and Mermaid artifacts.
 Key collaborators:
     - `robot_grasp.config.runtime_logging.configure_runtime_logging`
     - `robot_grasp.config.runtime_logging.log_event`

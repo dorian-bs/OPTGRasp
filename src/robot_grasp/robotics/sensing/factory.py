@@ -51,12 +51,12 @@ class SensorModelResolutionError(RuntimeError):
 
 
 def infer_sensor_family(model_name: str) -> str:
-    """Execute infer sensor family."""
+    """Infer sensor family from model name string."""
     return sensor_defaults.infer_sensor_family(model_name)
 
 
 def infer_is_ac_model(model_name: str) -> bool:
-    """Execute infer is ac model."""
+    """Check if model name indicates an AC (surrogate) sensor model."""
     return sensor_defaults.canonical_sensor_model_name(model_name) in _SURROGATE_SENSOR_FAMILIES
 
 
@@ -64,7 +64,7 @@ def infer_is_ac_model(model_name: str) -> bool:
 
 
 def infer_is_passive_model(model_name: str) -> bool:
-    """Execute infer is passive model."""
+    """Check if model name indicates a passive mechanical sensor model."""
     return sensor_defaults.canonical_sensor_model_name(model_name) in _PASSIVE_SENSOR_FAMILIES
 
 
@@ -107,7 +107,7 @@ def _resolve_surrogate_artifact_path(artifact_path: Any, data_dir) -> Path:
 
 
 def infer_default_sensor_context(model_name: str) -> dict[str, Any]:
-    """Execute infer default sensor context."""
+    """Infer default sensor context dict from model name."""
     canonical = sensor_defaults.canonical_sensor_model_name(model_name)
     benchmark_mode = sensor_defaults.BENCHMARK_MODE_IDEAL
     if canonical in _PASSIVE_SENSOR_FAMILIES:

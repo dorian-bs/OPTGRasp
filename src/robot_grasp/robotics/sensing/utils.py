@@ -29,12 +29,12 @@ __all__ = [
 
 
 def list_sensor_model_options():
-    """Execute list sensor model options."""
+    """Return list of available sensor model option names."""
     return list(sensor_defaults.SENSOR_MODEL_OPTIONS)
 
 
 def resolve_sensor_model_mat_path(model_name, data_dir):
-    """Execute resolve sensor model mat path."""
+    """Resolve file path for sensor model MAT data file."""
     model_str = str(model_name or "").strip()
     if not model_str or model_str.lower() == sensor_defaults.DEFAULT_SENSOR_MODEL:
         return None

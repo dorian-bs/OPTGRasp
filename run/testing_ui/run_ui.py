@@ -1,7 +1,11 @@
-"""Entrypoint and automation workflow for run.testing_ui.run_ui.
+"""Launch the interactive tactile grasp simulation dashboard.
+
+Usage:
+    python run/testing_ui/run_ui.py
 
 Role in runtime architecture:
-    Provides scriptable entrypoints for UI runtime, optimization, validation, and architecture tooling.
+    Entry point for the full DearPyGui dashboard with physics simulation,
+    sensor visualization, and optimization controls.
 Key collaborators:
     - `robot_grasp.config.runtime_logging.configure_runtime_logging`
     - `robot_grasp.config.runtime_logging.log_event`

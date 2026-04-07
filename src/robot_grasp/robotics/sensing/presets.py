@@ -85,7 +85,7 @@ def _passive_mechanical_defaults() -> dict[str, object]:
 
 
 def sensor_preset_for_model(model_name: str, sensor_name: str = "") -> dict[str, object]:
-    """Execute sensor preset for model."""
+    """Build sensor configuration preset for the specified model family."""
     model = sensor_defaults.canonical_sensor_model_name(model_name)
     if model not in _SUPPORTED_MODELS:
         cfg = dict(
@@ -109,7 +109,7 @@ def sensor_preset_for_model(model_name: str, sensor_name: str = "") -> dict[str,
 
 
 def recommended_model_for_sensor(sensor_name: str) -> str:
-    """Execute recommended model for sensor."""
+    """Infer recommended sensor model family from sensor name tokens."""
     lname = str(sensor_name or "").lower()
     if any(tok in lname for tok in ("tactile", "touch", "tip")):
         return sensor_defaults.DEFAULT_TACTILE_SENSOR_MODEL
@@ -121,7 +121,7 @@ def auto_sensor_overrides_for_xml(
     available_sensors: Iterable[str],
     tactile_tokens: Iterable[str] | None = None,
 ) -> dict[str, dict[str, object]]:
-    """Execute auto sensor overrides for xml."""
+    """Build auto-generated sensor override config for XML scene tactile channels."""
     sensors = [str(s) for s in available_sensors if str(s)]
     layout = infer_sensor_layout(xml_rel_path, sensors)
     tactile = list(layout.tactile_channels)

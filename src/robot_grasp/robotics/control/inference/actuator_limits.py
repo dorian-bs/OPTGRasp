@@ -13,13 +13,13 @@ Invariants and safety constraints:
 
 from __future__ import annotations
 
-from typing import Iterable, Optional
+from typing import Iterable
 
 from robot_grasp.config.xml.parser import parse_xml_root
 from .. import defaults as control_defaults
 
 
-def _parse_ctrlrange(ctrlrange: str) -> Optional[tuple[float, float]]:
+def _parse_ctrlrange(ctrlrange: str) -> tuple[float, float] | None:
     if not ctrlrange:
         return None
     parts = str(ctrlrange).strip().split()
@@ -44,7 +44,7 @@ def infer_position_actuator_ctrlrange(
     xml_rel_path: str,
     actuator_tokens: Iterable[str],
     joint_tokens: Iterable[str],
-) -> Optional[tuple[float, float]]:
+) -> tuple[float, float] | None:
     """Infer position actuator bounds by token matching actuator/joint names."""
 
     root = parse_xml_root(xml_rel_path)

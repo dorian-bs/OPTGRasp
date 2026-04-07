@@ -1,5 +1,8 @@
 """Unified OPT runtime performance profiler and report generator.
 
+Usage:
+    python run/architecture/profile_unified.py [--suite SUITE] [--xml XML] [--duration SECS]
+
 Role in runtime architecture:
     Single CLI entrypoint for all runtime performance analysis.  Dispatches
     to extracted measurement modules, generates charts and reports.

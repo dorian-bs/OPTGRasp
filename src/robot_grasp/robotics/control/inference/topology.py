@@ -13,7 +13,7 @@ Invariants and safety constraints:
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Optional, Sequence, Union
+from typing import Sequence, Union
 
 import mujoco
 
@@ -84,7 +84,7 @@ def _default_generic_sign(xml_rel_path: str) -> float:
 def _gripper_like_indices(
     names: Sequence[str],
     excluded: Sequence[int],
-    gripper_tokens: Optional[Sequence[str]] = None,
+    gripper_tokens: Sequence[str] | None = None,
 ) -> list[int]:
     excluded_set = {int(i) for i in excluded}
     tokens = tuple(str(tok).lower() for tok in (gripper_tokens or ("finger", "grip", "claw", "j1", "j2", "prox", "dist")))
@@ -104,7 +104,7 @@ def _infer_generic_direction(name: str, left_sign: float, right_sign: float, gen
     return float(generic_sign)
 
 
-def _topology_mode_override(xml_rel_path: str) -> Optional[str]:
+def _topology_mode_override(xml_rel_path: str) -> str | None:
     mode = read_custom_numeric(xml_rel_path, ("gripper_topology", "topology_mode"))
     if mode is None:
         return None
@@ -114,10 +114,10 @@ def _topology_mode_override(xml_rel_path: str) -> Optional[str]:
 def infer_gripper_topology(
     model,
     xml_rel_path: str,
-    lift_actuator_idx: Optional[int] = None,
-    fallback_gripper_idx: Optional[int] = None,
-    gripper_tokens: Optional[Sequence[str]] = None,
-) -> Optional[GripperTopology]:
+    lift_actuator_idx: int | None = None,
+    fallback_gripper_idx: int | None = None,
+    gripper_tokens: Sequence[str] | None = None,
+) -> GripperTopology | None:
     """Infer gripper actuator topology and direction mapping for runtime control."""
 
     try:

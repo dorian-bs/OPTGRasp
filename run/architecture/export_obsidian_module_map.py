@@ -1,8 +1,12 @@
 #!/usr/bin/env python3
-"""Entrypoint and automation workflow for run.architecture.export_obsidian_module_map.
+"""Export Obsidian module relationship map from codebase graph.
+
+Usage:
+    python run/architecture/export_obsidian_module_map.py [--vault-root PATH] [--output-dir DIR]
 
 Role in runtime architecture:
-    Provides scriptable entrypoints for UI runtime, optimization, validation, and architecture tooling.
+    Transforms codebase graph CSV artifacts into Obsidian-compatible markdown notes
+    with wikilinks for module relationships and dependency visualization.
 Key collaborators:
     - `robot_grasp.config.runtime_logging.configure_runtime_logging`
     - `robot_grasp.config.runtime_logging.log_event`

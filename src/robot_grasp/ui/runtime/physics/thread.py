@@ -831,7 +831,7 @@ class PhysicsThread(
         return True
 
     def run(self):
-        """Execute the perpetual physics/control/render loop.
+        """Run the perpetual physics/control/render loop.
 
         Loop order per tick:
         1) Handle reset/controller changes and pause mode.

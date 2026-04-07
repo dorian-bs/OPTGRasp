@@ -1,7 +1,11 @@
-"""Entrypoint and automation workflow for run.model_validation.train_a2_surrogate.
+"""Train and export A2 surrogate artifact from localization probe data.
+
+Usage:
+    python run/model_validation/train_a2_surrogate.py [--localize-mat PATH] [--artifact-out PATH]
 
 Role in runtime architecture:
-    Provides scriptable entrypoints for UI runtime, optimization, validation, and architecture tooling.
+    Trains an MLP surrogate model on 1000-probe localization data and exports
+    an NPZ artifact for runtime use by the A2 sensor model.
 Key collaborators:
     - `robot_grasp.config.paths.DATA_DIR`
     - `robot_grasp.config.paths.PLOTS_DIR`

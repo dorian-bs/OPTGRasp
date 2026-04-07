@@ -1,7 +1,11 @@
-"""Entrypoint and automation workflow for run.optimization.run_headless_optimization.
+"""Run headless robot grasp optimization from exported configuration.
+
+Usage:
+    python run/optimization/run_headless_optimization.py --config config.json [--xml path.xml]
 
 Role in runtime architecture:
-    Provides scriptable entrypoints for UI runtime, optimization, validation, and architecture tooling.
+    Executes CMA-ES optimization batches without the UI, using configuration
+    exported from the dashboard optimization tab.
 Key collaborators:
     - `robot_grasp.optimization.headless_runner.discover_optimizable_xmls`
     - `robot_grasp.optimization.headless_runner.run_headless_optimization_batch`

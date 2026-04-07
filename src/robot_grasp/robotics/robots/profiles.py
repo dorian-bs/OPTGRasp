@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from functools import lru_cache
-from typing import Optional, Sequence
+from typing import Sequence
 
 from robot_grasp.config.xml.parser import parse_xml_root
 
@@ -45,9 +45,9 @@ class RobotProfile:
     When not resolved, runtime falls back to generic defaults.
     """
     profile_id: str
-    default_scenario_id: Optional[str] = None
-    default_camera_profile: Optional[str] = None
-    default_controller_profile: Optional[str] = None
+    default_scenario_id: str | None = None
+    default_camera_profile: str | None = None
+    default_controller_profile: str | None = None
 
 
 @dataclass(frozen=True)
@@ -209,8 +209,8 @@ def _profile_token_hits(blob: str) -> dict[str, list[str]]:
     return hits
 
 
-def _best_profile_id_for_blob(blob: str) -> Optional[str]:
-    best_profile: Optional[str] = None
+def _best_profile_id_for_blob(blob: str) -> str | None:
+    best_profile: str | None = None
     best_score = 0
     for profile_id, tokens in _PROFILE_SIGNATURE_TOKENS.items():
         score = sum(1 for token in tokens if token and token in blob)
@@ -246,14 +246,14 @@ def _xml_signature_blob(xml_rel_path: str) -> tuple[str, bool]:
 
 
 @lru_cache(maxsize=128)
-def _resolve_robot_profile_id(xml_rel_path: str) -> Optional[str]:
+def _resolve_robot_profile_id(xml_rel_path: str) -> str | None:
     blob, _ = _xml_signature_blob(xml_rel_path)
     if not blob:
         return None
     return _best_profile_id_for_blob(blob)
 
 
-def resolve_robot_profile(xml_rel_path: str) -> Optional[RobotProfile]:
+def resolve_robot_profile(xml_rel_path: str) -> RobotProfile | None:
     """Resolve robot profile from XML signature tokens."""
 
     profile_id = _resolve_robot_profile_id(str(xml_rel_path or ""))
@@ -314,7 +314,7 @@ def default_camera_for_xml(xml_rel_path: str) -> dict[str, object]:
     return _camera_profile("workspace_default")
 
 
-def default_controller_profile_for_xml(xml_rel_path: str) -> Optional[str]:
+def default_controller_profile_for_xml(xml_rel_path: str) -> str | None:
     """Return linked controller profile for XML path if one is configured."""
     robot_profile = resolve_robot_profile(xml_rel_path)
     if robot_profile is None:
@@ -322,7 +322,7 @@ def default_controller_profile_for_xml(xml_rel_path: str) -> Optional[str]:
     return robot_profile.default_controller_profile
 
 
-def infer_binding_spec(xml_rel_path: str, nu: int) -> Optional[BindingSpec]:
+def infer_binding_spec(xml_rel_path: str, nu: int) -> BindingSpec | None:
     """Infer semantic actuator binding spec from actuator count."""
 
     _ = xml_rel_path

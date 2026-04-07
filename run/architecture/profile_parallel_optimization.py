@@ -1,4 +1,7 @@
-"""Entrypoint and automation workflow for run.architecture.profile_parallel_optimization.
+"""Profile process-parallel optimization overhead and scaling.
+
+Usage:
+    python run/architecture/profile_parallel_optimization.py [--xml XML] [--workers N]
 
 Role in runtime architecture:
     Profiles optimization-worker scaling and orchestration overhead for

@@ -1,7 +1,11 @@
-"""Entrypoint and automation workflow for run.architecture.profile_mpc_rate_horizon_speed.
+"""Profile MPC sampling-rate and horizon interaction with speed-scale throughput.
+
+Usage:
+    python run/architecture/profile_mpc_rate_horizon_speed.py [--xml XML] [--controller-rates-hz HZ]
 
 Role in runtime architecture:
-    Provides scriptable entrypoints for UI runtime, optimization, validation, and architecture tooling.
+    Profiles MPC controller performance across combinations of sampling rates,
+    horizon lengths, and speed scales to identify optimal configurations.
 Key collaborators:
     - `robot_grasp.config.paths.ASSETS_DIR`
     - `robot_grasp.robotics.control.inference.actuator_limits.infer_lift_target_bounds`

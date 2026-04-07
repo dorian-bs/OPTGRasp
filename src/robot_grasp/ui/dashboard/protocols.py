@@ -20,7 +20,7 @@ Invariants and safety constraints:
 from __future__ import annotations
 
 import threading
-from typing import Any, Dict, List, Optional, Protocol, Tuple
+from typing import Any, Dict, List, Protocol, Tuple
 
 
 class UIManagerProtocol(Protocol):
@@ -103,7 +103,7 @@ class UIManagerProtocol(Protocol):
     # Camera interaction state
     # ------------------------------------------------------------------
     _camera_drag_active: bool
-    _camera_last_mouse_pos: Optional[Tuple[float, float]]
+    _camera_last_mouse_pos: Tuple[float, float] | None
     camera_panel_height_regular: int
     camera_image_size_regular: int
 
@@ -127,8 +127,8 @@ class UIManagerProtocol(Protocol):
     # ------------------------------------------------------------------
     plot_curve_labels: Dict[str, str]
     torque_channel_visibility: Dict[str, bool]
-    _responsive_layout_sig: Optional[Any]
-    _last_plotted_t: Optional[float]
+    _responsive_layout_sig: Any | None
+    _last_plotted_t: float | None
     _plot_last_refresh_wall_s: float
     _plot_last_sample_seq: int
     _debug_panel_text_cache: Dict[str, str]
@@ -155,7 +155,7 @@ class UIManagerProtocol(Protocol):
     # ------------------------------------------------------------------
     # Previous-run overlay state
     # ------------------------------------------------------------------
-    previous_run_snapshot: Optional[Dict[str, Any]]
+    previous_run_snapshot: Dict[str, Any] | None
     show_previous_run_overlay: bool
     pin_previous_run_mode: bool
 
@@ -178,7 +178,7 @@ class UIManagerProtocol(Protocol):
     optimization_selected_saved_result: str
     optimization_selected_best_candidate: str
     optimization_best_candidate_map: Dict[str, Any]
-    optimization_worker_thread: Optional[Any]
+    optimization_worker_thread: Any | None
 
     # ------------------------------------------------------------------
     # Controller startup snapshot

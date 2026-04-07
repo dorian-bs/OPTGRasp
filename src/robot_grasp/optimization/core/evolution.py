@@ -48,12 +48,12 @@ def clip_range(
 
 
 def sample_uniform(rng, lo, hi):
-    """Execute sample uniform."""
+    """Sample a uniform random value between lo and hi."""
     return float(rng.uniform(float(lo), float(hi)))
 
 
 def normalize_to_unit(value, lo, hi):
-    """Execute normalize to unit."""
+    """Normalize value to [0, 1] interval given bounds lo and hi."""
     lo_v = float(lo)
     hi_v = float(hi)
     if hi_v <= lo_v:
@@ -66,7 +66,7 @@ def normalize_to_unit(value, lo, hi):
 
 
 def candidate_category_value(key, candidate):
-    """Execute candidate category value."""
+    """Extract categorical value for key from candidate dict."""
     if str(key) == "sensor_group":
         return "+".join(sorted([str(v) for v in list(candidate.get("sensor_group", []) or [])]))
     return str(candidate.get(key, ""))
@@ -144,7 +144,7 @@ def build_optimization_evolution_spec(
 
 
 def record_optimization_individual_evolution(state, candidate, spec, evaluated_count, pop_size=1):
-    """Execute record optimization individual evolution."""
+    """Record evolution history for an optimization individual into SharedState."""
     total = int(evaluated_count) + 1
     window_n = max(1, int(pop_size))
     numeric_bounds = dict(spec.get("numeric_bounds", {}) or {})
@@ -196,7 +196,7 @@ def record_optimization_individual_evolution(state, candidate, spec, evaluated_c
 
 
 def clip_candidate(candidate):
-    """Execute clip candidate."""
+    """Clip candidate gene values to valid optimization bounds."""
     out = dict(candidate)
     out["young"] = float(np.clip(float(out.get("young", opt_defaults.OPT_YOUNG_MIN)), opt_defaults.OPT_YOUNG_MIN, opt_defaults.OPT_YOUNG_MAX))
     out["damping"] = float(np.clip(float(out.get("damping", opt_defaults.OPT_DAMPING_MIN)), opt_defaults.OPT_DAMPING_MIN, opt_defaults.OPT_DAMPING_MAX))
@@ -246,7 +246,7 @@ def clip_candidate(candidate):
 
 
 def continuous_gene_specs(young_range, damping_range, poisson_range, material_cfg, controller_cfg):
-    """Execute continuous gene specs."""
+    """Build continuous gene specification list from material and controller configs."""
     specs = []
     if str(material_cfg.get("mode", "continuous")) == "continuous" and bool(material_cfg.get("enabled", True)):
         specs.extend(
@@ -275,7 +275,7 @@ def continuous_gene_specs(young_range, damping_range, poisson_range, material_cf
 
 
 def candidate_to_vector(candidate, specs):
-    """Execute candidate to vector."""
+    """Convert candidate dict to normalized numpy vector using gene specs."""
     out = []
     for spec in list(specs or []):
         key = str(spec.get("key"))
@@ -289,7 +289,7 @@ def candidate_to_vector(candidate, specs):
 
 
 def vector_to_candidate(base_candidate, specs, vec):
-    """Execute vector to candidate."""
+    """Convert normalized numpy vector back to candidate dict using gene specs."""
     out = dict(base_candidate)
     arr = np.asarray(vec, dtype=np.float64).reshape(-1)
     for idx, spec in enumerate(list(specs or [])):
@@ -309,7 +309,7 @@ def vector_to_candidate(base_candidate, specs, vec):
 
 
 def psd_covariance(cov, diag_floor):
-    """Execute psd covariance."""
+    """Project covariance matrix to positive semi-definite with eigenvalue floor."""
     cov_arr = np.asarray(cov, dtype=np.float64)
     if cov_arr.ndim != 2 or cov_arr.shape[0] != cov_arr.shape[1]:
         return None

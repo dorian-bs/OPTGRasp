@@ -1,4 +1,7 @@
-"""Markdown report generator for unified profiling results.
+"""Generate markdown performance report from JSON profiling results.
+
+Usage:
+    python run/architecture/_report_generator.py --input results.json [--output report.md]
 
 Role in runtime architecture:
     Transforms JSON profiling output into a structured, human-readable

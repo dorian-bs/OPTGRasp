@@ -1,5 +1,8 @@
 """Profile true maximal time scale and optimal batch size across controller configs.
 
+Usage:
+    python run/architecture/profile_max_timescale.py [--xml XML] [--scales SCALES]
+
 Role in runtime architecture:
     Two-phase profiling tool:
     - Phase 1: Sweeps optimization speed scale for PID (multiple sampling rates)

@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from functools import lru_cache
-from typing import Optional, Sequence
+from typing import Sequence
 
 from robot_grasp.robotics.robots.profiles import resolve_robot_profile
 
@@ -82,7 +82,7 @@ def resolve_robot_control_plugin(xml_rel_path: str) -> RobotControlPlugin:
     profile = resolve_robot_profile(xml_rel)
     profile_id = str(profile.profile_id) if profile is not None else ""
 
-    best_plugin: Optional[RobotControlPlugin] = None
+    best_plugin: RobotControlPlugin | None = None
     best_score = -1
 
     for plugin in _REGISTERED_PLUGINS:
