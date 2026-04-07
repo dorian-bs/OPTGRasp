@@ -184,11 +184,14 @@ class TestOptimizationParallelWorkerRuntime(unittest.TestCase):
         }
         self.assertIsNotNone(opt_mod._PARALLEL_BATCH_WORKER_CONTEXT)
 
-        opt_mod._parallel_batch_worker_shutdown()
+        try:
+            opt_mod._parallel_batch_worker_shutdown()
 
-        self.assertIsNone(opt_mod._PARALLEL_BATCH_WORKER_CONTEXT)
-        self.assertTrue(fake_state.optimization_stop_requested)
-        self.assertEqual(fake_state.mode, "pause")
+            self.assertIsNone(opt_mod._PARALLEL_BATCH_WORKER_CONTEXT)
+            self.assertTrue(fake_state.optimization_stop_requested)
+            self.assertEqual(fake_state.mode, "pause")
+        finally:
+            opt_mod._PARALLEL_BATCH_WORKER_CONTEXT = None
 
     def test_worker_shutdown_noop_when_no_context(self):
         """Validate shutdown is safe when context is already None."""
@@ -294,10 +297,13 @@ class TestOptimizationParallelWorkerRuntime(unittest.TestCase):
             "stop_event": stop_event,
         }
 
-        opt_mod._parallel_batch_worker_shutdown()
+        try:
+            opt_mod._parallel_batch_worker_shutdown()
 
-        self.assertTrue(stop_event.is_set())
-        self.assertIsNone(opt_mod._PARALLEL_BATCH_WORKER_CONTEXT)
+            self.assertTrue(stop_event.is_set())
+            self.assertIsNone(opt_mod._PARALLEL_BATCH_WORKER_CONTEXT)
+        finally:
+            opt_mod._PARALLEL_BATCH_WORKER_CONTEXT = None
 
     # --- Deep follow-up: worker init accepts stop_event ---
 

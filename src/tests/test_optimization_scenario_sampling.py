@@ -14,6 +14,8 @@ import threading
 import time
 from unittest import mock
 
+import pytest
+
 from robot_grasp.ui.dashboard.analysis.optimization import UIOptimizationMixin
 
 
@@ -36,6 +38,7 @@ class TestOptimizationScenarioSampling(unittest.TestCase):
 
         self.assertEqual(sequence, ["grip_pulses"])
 
+    @pytest.mark.slow
     def test_evaluate_candidate_consumes_each_selected_scenario_once(self):
         """Validate evaluate candidate consumes each selected scenario once."""
         ui = _EvalDummyOptimization()
@@ -57,6 +60,7 @@ class TestOptimizationScenarioSampling(unittest.TestCase):
 
         self.assertEqual(ui.applied_scenarios, ["manual_hold", "grip_pulses", "squeeze_hold"])
 
+    @pytest.mark.slow
     def test_polling_eval_anchors_timing_after_reset_debug_seq(self):
         """Validate polling evaluator ignores stale pre-reset telemetry samples."""
         ui = _StaleFirstSampleOptimization()

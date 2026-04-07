@@ -31,3 +31,9 @@ include = ["robot_grasp", "robot_grasp.*"]
 
 [tool.pytest.ini_options]
 testpaths = ["src/tests"]
+markers = [
+    "slow: marks tests as slow (deselect with '-m \"not slow\"')",
+    "integration: marks integration tests requiring MuJoCo",
+    "subprocess: marks tests that spawn subprocesses",
+    "casadi: marks tests requiring CasADi solver setup",
+]

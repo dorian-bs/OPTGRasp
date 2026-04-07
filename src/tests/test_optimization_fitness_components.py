@@ -14,6 +14,8 @@ import threading
 import unittest
 from unittest import mock
 
+import pytest
+
 from robot_grasp.ui.dashboard.analysis.optimization import UIOptimizationMixin
 
 from _test_helpers import DummyState
@@ -75,6 +77,7 @@ class _FitnessDummy(UIOptimizationMixin):
         return 1.0
 
 
+@pytest.mark.slow
 class TestOptimizationFitnessComponents(unittest.TestCase):
     """Validate regression behavior of individual optimization fitness terms."""
 

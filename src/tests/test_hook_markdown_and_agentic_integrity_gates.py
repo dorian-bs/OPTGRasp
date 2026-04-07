@@ -26,6 +26,8 @@ from pathlib import Path
 from typing import Iterator
 from unittest.mock import patch
 
+import pytest
+
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 GATE_SCRIPT = REPO_ROOT / ".github" / "hooks" / "scripts" / "post_tool_gate.py"
@@ -104,6 +106,7 @@ def documented_function() -> int:
 # --- Markdown governance tests ---
 
 
+@pytest.mark.subprocess
 class TestMarkdownGovernance(unittest.TestCase):
     """Validate markdown governance behavior in the unified gate."""
 
@@ -181,6 +184,7 @@ class TestMarkdownGovernance(unittest.TestCase):
 # --- Agentic asset integrity tests ---
 
 
+@pytest.mark.subprocess
 class TestAgenticAssetIntegrity(unittest.TestCase):
     """Validate agentic linkage/integrity checks in the unified gate."""
 
@@ -207,6 +211,7 @@ class TestAgenticAssetIntegrity(unittest.TestCase):
 # --- Python documentation gate tests ---
 
 
+@pytest.mark.subprocess
 class TestPythonDocGate(unittest.TestCase):
     """Validate Python documentation enforcement in the unified gate."""
 
@@ -299,6 +304,7 @@ class TestPythonDocGate(unittest.TestCase):
 # --- Helper function tests ---
 
 
+@pytest.mark.subprocess
 class TestGateHelpers(unittest.TestCase):
     """Validate helper functions from the unified gate module."""
 
