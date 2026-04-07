@@ -140,7 +140,7 @@ class TestPostToolMarkdownGovernanceGate(unittest.TestCase):
         with _temporary_git_repo() as repo:
             doc_path = _write_file(
                 repo,
-                "docs/reference/10_domains/hook-note.md",
+                "docs/hook-note.md",
                 """---
 type: note
 status: active

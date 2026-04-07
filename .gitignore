@@ -34,13 +34,12 @@ workspace/**/mpc_nn_weights.pth
 # Local analysis artifacts
 .artifacts/
 
-# Obsidian local UI state (keep portable vault settings in git)
-**/.obsidian/app.json
-**/.obsidian/graph.json
-**/.obsidian/workspace.json
-**/.obsidian/workspace-mobile.json
-**/.obsidian/cache/
+# Generated plots, profiles, and analysis reports
+data/plots/
 
 # Optimization saved artifacts
 data/optimization_results/
 data/control_profiles/.ui_optimization_preferences.json
+
+# Claude Code local state
+.claude/

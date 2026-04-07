@@ -14,7 +14,7 @@ Invariants and safety constraints:
 from __future__ import annotations
 
 import logging
-from typing import Dict, List, Optional, Tuple
+from typing import Optional
 
 import mujoco
 
@@ -24,7 +24,7 @@ from robot_grasp.config.paths import ASSETS_DIR
 from robot_grasp.config.xml.parser import parse_xml_root
 
 
-def _parse_ctrlrange(ctrlrange: str) -> Optional[Tuple[float, float]]:
+def _parse_ctrlrange(ctrlrange: str) -> Optional[tuple[float, float]]:
     parts = str(ctrlrange or "").strip().split()
     if len(parts) < 2:
         return None
@@ -57,7 +57,7 @@ def _spec_from_row(
     joint_name: str,
     lo: float,
     hi: float,
-) -> Dict[str, object]:
+) -> dict[str, object]:
     return {
         "actuator_name": str(actuator_name),
         "actuator_type": str(actuator_type),
@@ -69,7 +69,7 @@ def _spec_from_row(
     }
 
 
-def infer_model_actuator_controls(xml_rel_path: str) -> List[Dict[str, object]]:
+def infer_model_actuator_controls(xml_rel_path: str) -> list[dict[str, object]]:
     """Infer actuator controls from compiled MuJoCo model metadata."""
 
     try:
@@ -78,7 +78,7 @@ def infer_model_actuator_controls(xml_rel_path: str) -> List[Dict[str, object]]:
         logger.warning("Failed to compile MuJoCo model from '%s'", xml_rel_path, exc_info=True)
         return []
 
-    specs: List[Dict[str, object]] = []
+    specs: list[dict[str, object]] = []
     try:
         nu = int(model.nu)
     except Exception:
@@ -127,7 +127,7 @@ def infer_model_actuator_controls(xml_rel_path: str) -> List[Dict[str, object]]:
     return specs
 
 
-def infer_xml_actuator_controls(xml_rel_path: str) -> List[Dict[str, object]]:
+def infer_xml_actuator_controls(xml_rel_path: str) -> list[dict[str, object]]:
     """Infer actuator controls directly from raw XML when model compile is unavailable."""
 
     root = parse_xml_root(xml_rel_path)
@@ -138,7 +138,7 @@ def infer_xml_actuator_controls(xml_rel_path: str) -> List[Dict[str, object]]:
     if actuator_block is None:
         return []
 
-    specs: List[Dict[str, object]] = []
+    specs: list[dict[str, object]] = []
     for idx, actuator in enumerate(list(actuator_block)):
         actuator_type = str(actuator.tag or "").strip().lower()
         actuator_name = str(actuator.get("name") or f"actuator_{idx}").strip()
@@ -162,7 +162,7 @@ def infer_xml_actuator_controls(xml_rel_path: str) -> List[Dict[str, object]]:
     return specs
 
 
-def infer_runtime_actuator_controls(xml_rel_path: str) -> List[Dict[str, object]]:
+def infer_runtime_actuator_controls(xml_rel_path: str) -> list[dict[str, object]]:
     """Return runtime actuator control specs using model-first XML-fallback strategy."""
 
     model_specs = infer_model_actuator_controls(xml_rel_path)

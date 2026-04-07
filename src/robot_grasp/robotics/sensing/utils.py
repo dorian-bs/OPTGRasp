@@ -133,15 +133,3 @@ def compute_side_torque_mean(obs, channels, sensor_force_signs):
     return float(np.mean(vals)) if vals else 0.0
 
 
-def sensor_measurement_bounds(active_config, data_dir):
-    """Execute sensor measurement bounds."""
-    _ = active_config
-    _ = data_dir
-    return None
-
-
-def sensor_force_bounds(active_config, data_dir):
-    """Execute sensor force bounds."""
-    _ = active_config
-    _ = data_dir
-    return None

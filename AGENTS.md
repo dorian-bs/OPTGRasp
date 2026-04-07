@@ -1,13 +1,13 @@
 # AGENTS - OPT Repository Operating Contract
 
-This file is the repository-level execution contract for autonomous coding agents.
-Use it as the first instruction surface before making changes.
+Repository-level execution contract for autonomous coding agents.
+Read this first before making changes.
 
 ## Mission
 
 Optimize tactile grasp simulation for realistic sim-to-real transfer.
 
-Primary objective order:
+**Priority order:**
 1. Physical and control realism.
 2. Deterministic runtime behavior.
 3. Performance and developer velocity.
@@ -21,56 +21,64 @@ Primary objective order:
 4. Preserve deterministic scenario synchronization and reset lifecycle behavior.
 5. Keep XML path/string loading behavior consistent.
 
-## Fast Navigation Surfaces
+## Fast Navigation
 
-1. docs/simulator-usage/simulator-architecture.md
-2. docs/simulator-usage/sensor-modeling.md
-3. docs/simulator-usage/control-modeling.md
-4. docs/reference/60_code-map/app-development-code-map.md
-5. docs/reference/60_code-map/module-intent-registry.json
-6. .github/agentic-assets-registry.md
+| Surface | Path |
+|---------|------|
+| Architecture | `docs/architecture.md` |
+| Control system | `docs/control.md` |
+| Sensor modeling | `docs/sensing.md` |
+| Optimization | `docs/optimization.md` |
+| LLM workflow | `docs/llm-workflow.md` |
+| Testing | `docs/testing.md` |
 
-## Recommended Execution Loop
+## Execution Loop
 
-1. Resolve touched modules in docs/reference/60_code-map/modules.
-2. Check module intent and guardrails before editing.
+1. Understand touched modules before editing.
+2. Check guardrails from relevant doc.
 3. Implement smallest coherent batch.
 4. Run focused tests for touched invariants.
-5. Update docs/reference when behavior contracts or intent contracts change.
+5. Update docs when behavior contracts change.
 
 ## Logging Contract
 
-Use centralized runtime logging via:
-- robot_grasp.config.runtime_logging.configure_runtime_logging
-- robot_grasp.config.runtime_logging.log_event
-
-Environment controls:
-- OPT_LOG_LEVEL (default INFO)
-- OPT_LOG_FORMAT (text or json)
-- OPT_LOG_FILE (optional path)
-- OPT_RUN_ID (optional externally supplied run id)
+Use `robot_grasp.config.runtime_logging`:
+- `configure_runtime_logging()` / `log_event()`
+- `OPT_LOG_LEVEL` (default INFO), `OPT_LOG_FORMAT` (text/json), `OPT_LOG_FILE`, `OPT_RUN_ID`
 
 ## Test Guidance
 
-Minimum control/runtime safety checks for control or physics changes:
+Control/runtime safety:
 
+```bash
 python -m pytest \
   src/tests/test_mpc_controller.py \
   src/tests/test_pid_controller.py \
   src/tests/test_controller_lifecycle_mpc_horizon_refresh.py \
   src/tests/test_runtime_sample_queue.py -q
+```
 
-Minimum UI/shared-state checks for dashboard/state changes:
+UI/shared-state:
 
+```bash
 python -m pytest \
   src/tests/test_shared_state_controller_io.py \
   src/tests/test_dashboard_helpers.py \
   src/tests/test_dashboard_mixin_characterization.py -q
+```
 
-## Obsidian Map Regeneration
+Sensor modeling:
 
-After architecture-impacting changes:
+```bash
+python -m pytest \
+  src/tests/test_sensor_presets.py \
+  src/tests/test_sensor_physics_models.py \
+  src/tests/test_sensor_channel_bounds.py \
+  src/tests/test_sensor_sign_inference.py -q
+```
 
-bash src/scripts/generate_obsidian_map.sh
+Full suite:
 
-This regenerates module notes and intent coverage in docs/reference/60_code-map.
+```bash
+python -m pytest src/tests -q
+```

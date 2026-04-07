@@ -316,13 +316,7 @@ class RobustGraspMPC:
 
         self.L_f = float(self.nominal_observer_lf)
         self.L_d = float(self.nominal_observer_ld)
-        self.pre_contact_velocity_scale = float(
-            getattr(
-                self,
-                "nominal_pre_contact_velocity_scale",
-                control_defaults.FORCE_INTENT_PRE_CONTACT_VELOCITY_SCALE,
-            )
-        )
+        self.pre_contact_velocity_scale = float(self.nominal_pre_contact_velocity_scale)
         self.intent_policy.config.pre_contact_velocity_scale = float(self.pre_contact_velocity_scale)
 
     def _set_release_observer_state(self, current_force):

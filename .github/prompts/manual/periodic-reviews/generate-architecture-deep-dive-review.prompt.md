@@ -5,7 +5,7 @@ updated: 2026-04-04
 version: 1.0
 tags: [prompt, reviews, periodic, architecture, deep-dive]
 name: "Generate Architecture Deep Dive Review"
-description: "Generate a complex architecture deep-dive report with cycle decomposition, hotspot lineage, and staged refactor plan under docs/reference/30_reviews/architecture."
+description: "Generate a complex architecture deep-dive report with cycle decomposition, hotspot lineage, and staged refactor plan under docs/reviews/."
 argument-hint: "Deep-dive scope, hotspot modules, cycle focus, baseline artifacts, and expected refactor planning horizon."
 agent: "AOPT"
 campaign: "periodic-reviews"
@@ -26,7 +26,7 @@ Execution requirements:
 4. Provide a staged remediation plan with explicit risk controls, expected metric deltas, and focused validation commands per stage.
 5. Flag intentional behavior-change candidates explicitly and require rationale plus validation coverage for each.
 6. Produce a new report file at:
-   - `docs/reference/30_reviews/architecture/architecture-deep-dive-YYYY-MM-DD.md`
+   - `docs/reviews/architecture-deep-dive-YYYY-MM-DD.md`
 
 Output format:
 

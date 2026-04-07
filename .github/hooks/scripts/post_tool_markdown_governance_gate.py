@@ -7,7 +7,7 @@ Role in runtime architecture:
 Key collaborators:
     - `.github/GOVERNANCE-POLICY.md` defines lifecycle, naming, and metadata rules.
     - `.github/agentic-assets-registry.md` and sub-index files provide canonical asset registries.
-    - `docs/reference/00_home/VAULT-STRUCTURE.md` defines reference-vault structure.
+    - `docs/` flat documentation directory defines project reference structure.
 Invariants and safety constraints:
     - Fail fast on missing frontmatter contracts for changed markdown files.
     - Validate relative markdown links to prevent silent navigation regressions.
@@ -384,8 +384,7 @@ def _validate_relative_links(repo_root: Path, rel_path: str, text: str) -> list[
 def _should_validate(rel_path: str) -> bool:
     return (
         rel_path.startswith(".github/")
-        or rel_path.startswith("docs/reference/")
-        or rel_path.startswith("docs/simulator-usage/")
+        or rel_path.startswith("docs/")
     )
 
 

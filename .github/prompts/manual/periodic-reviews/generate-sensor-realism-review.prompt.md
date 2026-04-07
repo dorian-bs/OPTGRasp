@@ -5,7 +5,7 @@ updated: 2026-04-04
 version: 1.0
 tags: [prompt, reviews, periodic, sensor, realism]
 name: "Generate Sensor Realism Review"
-description: "Review sensor-family realism, fallback behavior, and calibration assumptions, then generate a dated report under docs/reference/30_reviews/sensor-realism."
+description: "Review sensor-family realism, fallback behavior, and calibration assumptions, then generate a dated report under docs/reviews/."
 argument-hint: "Sensor families in scope, empirical references, and strictness for fallback and saturation checks."
 agent: "Sensor"
 campaign: "periodic-reviews"
@@ -24,7 +24,7 @@ Execution requirements:
 2. Compare modeled behavior contracts against documented benchmark intent and empirical constraints.
 3. Run sensor-focused validation suites and report exact outcomes.
 4. Produce a new report file at:
-   - `docs/reference/30_reviews/sensor-realism/sensor-realism-review-YYYY-MM-DD.md`
+   - `docs/reviews/sensor-realism-review-YYYY-MM-DD.md`
 
 Output format:
 

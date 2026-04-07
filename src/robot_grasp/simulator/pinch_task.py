@@ -46,8 +46,6 @@ def _is_relative_path(path_value):
     text = str(path_value or "").strip()
     if not text:
         return False
-    if text.startswith(("http://", "https://", "package://", "file://")):
-        return False
     return not Path(text).is_absolute()
 
 
@@ -337,8 +335,8 @@ class PinchTaskEnv:
         if not isinstance(cfg, dict):
             return 0.5 * float(sensor_defaults.DEFAULT_TIP_DIAMETER_M)
 
-        tip_xml = cfg.get("tip_xml", {}) if isinstance(cfg, dict) else {}
-        params = tip_xml.get("params", {}) if isinstance(tip_xml, dict) else {}
+        tip_xml = cfg.get("tip_xml", {})
+        params = tip_xml.get("params", {})
         if isinstance(params, dict):
             for key in ("tip_radius_m", "tip_radius"):
                 if key in params:
@@ -364,8 +362,8 @@ class PinchTaskEnv:
         if not isinstance(cfg, dict):
             return float(sensor_defaults.DEFAULT_TIP_LENGTH_M)
 
-        tip_xml = cfg.get("tip_xml", {}) if isinstance(cfg, dict) else {}
-        params = tip_xml.get("params", {}) if isinstance(tip_xml, dict) else {}
+        tip_xml = cfg.get("tip_xml", {})
+        params = tip_xml.get("params", {})
         if isinstance(params, dict):
             for key in ("tip_length_m", "tip_length"):
                 if key in params:
@@ -381,8 +379,8 @@ class PinchTaskEnv:
     def _sensor_surface_half_length_m(self, sensor_name: str) -> float:
         cfg = self.sensor_configs.get(str(sensor_name), {})
         if isinstance(cfg, dict):
-            tip_xml = cfg.get("tip_xml", {}) if isinstance(cfg, dict) else {}
-            params = tip_xml.get("params", {}) if isinstance(tip_xml, dict) else {}
+            tip_xml = cfg.get("tip_xml", {})
+            params = tip_xml.get("params", {})
             if isinstance(params, dict):
                 try:
                     tip_center_z = float(params.get("tip_center_z"))

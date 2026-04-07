@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from functools import lru_cache
-from typing import Dict, List, Optional, Sequence, Tuple
+from typing import Optional, Sequence
 
 from robot_grasp.config.xml.parser import parse_xml_root
 
@@ -31,7 +31,7 @@ class BindingSpec:
     - Add new bindings when a robot family uses a different actuator order.
     """
     binding_id: str
-    channel_to_index: Dict[str, int]
+    channel_to_index: dict[str, int]
 
 
 @dataclass(frozen=True)
@@ -58,10 +58,10 @@ class SensorLayout:
     The runtime uses this to process tactile channels generically and aggregate
     torque by side for plotting.
     """
-    tactile_channels: List[str]
-    torque_left: List[str]
-    torque_right: List[str]
-    torque_channels: List[str]
+    tactile_channels: list[str]
+    torque_left: list[str]
+    torque_right: list[str]
+    torque_channels: list[str]
 
 
 @dataclass(frozen=True)
@@ -71,10 +71,10 @@ class SensorTokenRules:
     These are profile-specific naming conventions, not strict schema requirements.
     If your XML naming differs, add/update rules in _PROFILE_SENSOR_RULES.
     """
-    tactile_tokens: Tuple[str, ...] = ("tactile", "touch", "fingertip")
-    torque_tokens: Tuple[str, ...] = ("torque", "tendon")
-    left_tokens: Tuple[str, ...] = ("left", "_l", "l_")
-    right_tokens: Tuple[str, ...] = ("right", "_r", "r_")
+    tactile_tokens: tuple[str, ...] = ("tactile", "touch", "fingertip")
+    torque_tokens: tuple[str, ...] = ("torque", "tendon")
+    left_tokens: tuple[str, ...] = ("left", "_l", "l_")
+    right_tokens: tuple[str, ...] = ("right", "_r", "r_")
 
 
 _GENERIC_5D_BINDING = BindingSpec(
@@ -119,7 +119,7 @@ _GENERIC_9D_BINDING = BindingSpec(
 
 # Shared camera presets referenced by RobotProfile.default_camera_profile.
 # Add a preset once, then reuse across multiple robot profiles.
-_CAMERA_PROFILES: Dict[str, Dict[str, object]] = {
+_CAMERA_PROFILES: dict[str, dict[str, object]] = {
     "workspace_default": {
         "azimuth": -90.0,
         "elevation": -18.0,
@@ -143,7 +143,7 @@ _CAMERA_PROFILES: Dict[str, Dict[str, object]] = {
 # Canonical behavior bundles that can be selected by profile detection.
 # To support a new robot family, add a RobotProfile here and matching tokens
 # in _PROFILE_SIGNATURE_TOKENS.
-_PROFILES: Tuple[RobotProfile, ...] = (
+_PROFILES: tuple[RobotProfile, ...] = (
     RobotProfile(
         profile_id="pincer",
         default_scenario_id="manual_hold",
@@ -171,12 +171,12 @@ _PROFILES: Tuple[RobotProfile, ...] = (
     ),
 )
 
-_PROFILE_BY_ID: Dict[str, RobotProfile] = {p.profile_id: p for p in _PROFILES}
+_PROFILE_BY_ID: dict[str, RobotProfile] = {p.profile_id: p for p in _PROFILES}
 
 # XML-content signatures used for profile detection.
 # Detection chooses the profile with highest token hit count.
 # Keep tokens distinctive to avoid ambiguous matches.
-_PROFILE_SIGNATURE_TOKENS: Dict[str, Tuple[str, ...]] = {
+_PROFILE_SIGNATURE_TOKENS: dict[str, tuple[str, ...]] = {
     "pincer": ("pincer", "lift_joint", "left_j1", "right_j1", "left_j2", "right_j2"),
     "pincer_hanging": ("pincer", "lift_joint", "left_j1", "right_j1", "left_j2", "right_j2", "hanging", "reversed"),
     "pincer_three_finger": ("pincer", "three_finger", "lift_joint", "left_j1", "middle_j1", "right_j1", "middle_j2"),
@@ -188,7 +188,7 @@ _DEFAULT_SENSOR_RULES = SensorTokenRules()
 
 # Optional per-profile sensor naming rules.
 # If a resolved profile is not listed here, _DEFAULT_SENSOR_RULES are used.
-_PROFILE_SENSOR_RULES: Dict[str, SensorTokenRules] = {
+_PROFILE_SENSOR_RULES: dict[str, SensorTokenRules] = {
     "robotiq_2f85": SensorTokenRules(
         tactile_tokens=("tactile", "touch", "fingertip", "pad", "tip"),
         torque_tokens=("torque", "tendon", "joint_torque"),
@@ -197,12 +197,12 @@ _PROFILE_SENSOR_RULES: Dict[str, SensorTokenRules] = {
     ),
 }
 
-def _camera_profile(profile_name: str) -> Dict[str, object]:
+def _camera_profile(profile_name: str) -> dict[str, object]:
     return dict(_CAMERA_PROFILES.get(profile_name, _CAMERA_PROFILES["workspace_default"]))
 
 
-def _profile_token_hits(blob: str) -> Dict[str, List[str]]:
-    hits: Dict[str, List[str]] = {}
+def _profile_token_hits(blob: str) -> dict[str, list[str]]:
+    hits: dict[str, list[str]] = {}
     for profile_id, tokens in _PROFILE_SIGNATURE_TOKENS.items():
         matched = [tok for tok in tokens if tok and tok in blob]
         hits[profile_id] = matched
@@ -220,13 +220,13 @@ def _best_profile_id_for_blob(blob: str) -> Optional[str]:
     return best_profile if best_score > 0 else None
 
 
-def _xml_signature_blob(xml_rel_path: str) -> Tuple[str, bool]:
+def _xml_signature_blob(xml_rel_path: str) -> tuple[str, bool]:
     xml_rel = str(xml_rel_path or "").strip().lower()
     root = parse_xml_root(xml_rel_path)
     if root is None:
         return xml_rel, False
 
-    parts: List[str] = [xml_rel] if xml_rel else []
+    parts: list[str] = [xml_rel] if xml_rel else []
     model_name = str(root.get("model") or "").strip().lower()
     if model_name:
         parts.append(model_name)
@@ -262,7 +262,7 @@ def resolve_robot_profile(xml_rel_path: str) -> Optional[RobotProfile]:
     return _PROFILE_BY_ID.get(profile_id)
 
 
-def profile_detection_report(xml_rel_path: str) -> Dict[str, object]:
+def profile_detection_report(xml_rel_path: str) -> dict[str, object]:
     """Return verbose profile-detection diagnostics for runtime debugging."""
 
     xml_rel_path = str(xml_rel_path or "")
@@ -304,7 +304,7 @@ def default_scenario_for_xml(xml_rel_path: str) -> str:
     return "manual_hold"
 
 
-def default_camera_for_xml(xml_rel_path: str) -> Dict[str, object]:
+def default_camera_for_xml(xml_rel_path: str) -> dict[str, object]:
     """Return default camera configuration for resolved XML profile."""
 
     profile = resolve_robot_profile(xml_rel_path)
@@ -350,7 +350,7 @@ def _has_any_token(value: str, tokens: Sequence[str]) -> bool:
     return any(tok in lv for tok in tokens)
 
 
-def _split_torque_by_side(sensor_names: Sequence[str], rules: SensorTokenRules) -> Tuple[List[str], List[str], List[str]]:
+def _split_torque_by_side(sensor_names: Sequence[str], rules: SensorTokenRules) -> tuple[list[str], list[str], list[str]]:
     torque_like = [
         s for s in sensor_names
         if _has_any_token(s, rules.torque_tokens)

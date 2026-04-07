@@ -7,8 +7,8 @@ Role in runtime architecture:
 Key collaborators:
         - `.github/instructions/python-documentation-convention.instructions.md`
             defines the baseline convention this hook validates.
-        - `docs/reference/40_llm-workflow/python-documentation-convention.md`
-            stores the canonical sectioned convention for ongoing overhaul batches.
+        - `docs/llm-workflow.md`
+            stores the canonical workflow convention for ongoing overhaul batches.
         - `pytest` targets in `src/tests/` validate control/runtime and UI/shared
             invariants when touched modules change.
 Invariants and safety constraints:

@@ -21,7 +21,8 @@ import time
 import dearpygui.dearpygui as dpg
 import numpy as np
 from robot_grasp.config.paths import ASSETS_DIR
-from robot_grasp.config.scenarios import default_camera_for_xml, default_scenario_for_xml, scenario_id_to_label
+from robot_grasp.robotics.robots.profiles import default_camera_for_xml, default_scenario_for_xml
+from robot_grasp.config.scenarios import scenario_id_to_label
 from robot_grasp.robotics.robots.profiles import default_controller_profile_for_xml
 from robot_grasp.ui.runtime.shared.camera import apply_camera_config_to_state
 import robot_grasp.ui.runtime.shared.defaults as ui_defaults

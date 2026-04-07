@@ -3,7 +3,7 @@
 Role in runtime architecture:
     Defines cross-thread runtime state contracts shared between UI and physics threads.
 Key collaborators:
-    - `robot_grasp.config.paths.CONTROLLER_CONFIG_DIR`
+    - `robot_grasp.config.paths.RUNTIME_PERSISTENCE_DIR`
     - `robot_grasp.config.paths.OPTIMIZATION_RESULTS_DIR`
     - `robot_grasp.robotics.sensing.defaults`
     - `robot_grasp.ui.runtime.shared.defaults`
@@ -22,7 +22,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 from typing import Optional
-from robot_grasp.config.paths import CONTROLLER_CONFIG_DIR, OPTIMIZATION_RESULTS_DIR
+from robot_grasp.config.paths import RUNTIME_PERSISTENCE_DIR, OPTIMIZATION_RESULTS_DIR
 from robot_grasp.robotics.sensing import defaults as sensor_defaults
 import robot_grasp.ui.runtime.shared.defaults as ui_defaults
 
@@ -497,21 +497,21 @@ class SharedState:
     @staticmethod
     def _last_profile_path():
         """Return path to the file storing the last-used controller profile."""
-        out_dir = CONTROLLER_CONFIG_DIR
+        out_dir = RUNTIME_PERSISTENCE_DIR
         out_dir.mkdir(parents=True, exist_ok=True)
         return out_dir / ".last_profile.json"
 
     @staticmethod
     def _plot_preferences_path():
         """Return path to the persistent UI plot-preferences file."""
-        out_dir = CONTROLLER_CONFIG_DIR
+        out_dir = RUNTIME_PERSISTENCE_DIR
         out_dir.mkdir(parents=True, exist_ok=True)
         return out_dir / ".ui_plot_preferences.json"
 
     @staticmethod
     def _sensor_preferences_path():
         """Return path to the persistent sensor-selector preferences file."""
-        out_dir = CONTROLLER_CONFIG_DIR
+        out_dir = RUNTIME_PERSISTENCE_DIR
         out_dir.mkdir(parents=True, exist_ok=True)
         return out_dir / ".ui_sensor_preferences.json"
 
@@ -525,21 +525,21 @@ class SharedState:
     @staticmethod
     def _optimization_preferences_path():
         """Return path to the persistent optimization-preferences file."""
-        out_dir = CONTROLLER_CONFIG_DIR
+        out_dir = RUNTIME_PERSISTENCE_DIR
         out_dir.mkdir(parents=True, exist_ok=True)
         return out_dir / ".ui_optimization_preferences.json"
 
     @staticmethod
     def _last_xml_path():
         """Return path to the file storing the last-used robot XML."""
-        out_dir = CONTROLLER_CONFIG_DIR
+        out_dir = RUNTIME_PERSISTENCE_DIR
         out_dir.mkdir(parents=True, exist_ok=True)
         return out_dir / ".last_xml.json"
 
     @staticmethod
     def _setup_recipe_dir():
         """Return the setup-recipe directory, creating it if needed."""
-        path = CONTROLLER_CONFIG_DIR / "setup_recipes"
+        path = RUNTIME_PERSISTENCE_DIR / "setup_recipes"
         path.mkdir(parents=True, exist_ok=True)
         return path
 
@@ -1420,7 +1420,7 @@ class SharedState:
             )
             return False
 
-        out_dir = CONTROLLER_CONFIG_DIR
+        out_dir = RUNTIME_PERSISTENCE_DIR
         out_dir.mkdir(parents=True, exist_ok=True)
         path = out_dir / file_name
 
@@ -1445,7 +1445,7 @@ class SharedState:
         if not name.endswith('.json'):
             name += '.json'
 
-        path = CONTROLLER_CONFIG_DIR / name
+        path = RUNTIME_PERSISTENCE_DIR / name
         if not path.exists():
             logger.error(
                 "Could not find controller config",
@@ -1786,7 +1786,7 @@ class SharedState:
             )
             return False
 
-        path = CONTROLLER_CONFIG_DIR / file_name
+        path = RUNTIME_PERSISTENCE_DIR / file_name
         if not path.exists() or not path.is_file():
             return False
 
@@ -1805,6 +1805,6 @@ class SharedState:
     @staticmethod
     def get_saved_configs():
         """List available controller config files in the config directory."""
-        out_dir = CONTROLLER_CONFIG_DIR
+        out_dir = RUNTIME_PERSISTENCE_DIR
         out_dir.mkdir(parents=True, exist_ok=True)
         return sorted([f.name for f in out_dir.glob('*.json') if not f.name.startswith('.')])

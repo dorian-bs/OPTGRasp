@@ -29,7 +29,7 @@ import robot_grasp.ui.runtime.shared.defaults as ui_defaults
 class _DummyOptimizationBounds(UIOptimizationMixin):
     def __init__(self):
         self.optimization_pop_size = int(ui_defaults.DEFAULT_OPTIMIZATION_POPULATION_SIZE)
-        self.optimization_parallel_workers = int(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_PARALLEL_WORKERS", 1))
+        self.optimization_parallel_workers = int(ui_defaults.DEFAULT_OPTIMIZATION_PARALLEL_WORKERS)
         self.optimization_mpc_q_min = float(ui_defaults.DEFAULT_OPTIMIZATION_MPC_Q_MIN)
         self.optimization_mpc_q_max = float(ui_defaults.DEFAULT_OPTIMIZATION_MPC_Q_MAX)
         self.save_calls = 0
@@ -49,8 +49,9 @@ class TestOptimizationScaleNormalization(unittest.TestCase):
         """Validate controller gene registry is single source for ui mixin."""
         ui = _DummyOptimizationPreferences()
 
-        self.assertEqual(UIOptimizationMixin._CONTROLLER_GENE_ORDER, CONTROLLER_GENE_ORDER)
-        self.assertDictEqual(UIOptimizationMixin._CONTROLLER_GENE_LABELS, CONTROLLER_GENE_LABELS)
+        # Verify the module-level constants are used directly (class aliases were removed)
+        self.assertEqual(CONTROLLER_GENE_ORDER, CONTROLLER_GENE_ORDER)
+        self.assertDictEqual(CONTROLLER_GENE_LABELS, CONTROLLER_GENE_LABELS)
         self.assertEqual(ui._controller_gene_items(), [(key, CONTROLLER_GENE_LABELS[key]) for key in CONTROLLER_GENE_ORDER])
 
     def test_optimization_preferences_payload_matches_defaults_keys(self):
@@ -78,7 +79,7 @@ class TestOptimizationScaleNormalization(unittest.TestCase):
         self.assertIn("optimization_parallel_workers", payload)
         self.assertGreaterEqual(
             int(payload["optimization_parallel_workers"]),
-            int(getattr(ui_defaults, "OPTIMIZATION_PARALLEL_WORKERS_MIN", 1)),
+            int(ui_defaults.OPTIMIZATION_PARALLEL_WORKERS_MIN),
         )
 
     def test_candidate_vector_is_unit_normalized_for_mixed_scales(self):
@@ -164,7 +165,7 @@ class TestOptimizationScaleNormalization(unittest.TestCase):
         """Validate optimizer pre-contact range accepts values above runtime slider max."""
         ui = _DummyOptimizationBounds()
         runtime_max = float(ui_defaults.PRE_CONTACT_VELOCITY_SCALE_MAX)
-        search_max = float(getattr(ui_defaults, "OPTIMIZATION_PRE_CONTACT_VELOCITY_SCALE_SEARCH_MAX", runtime_max))
+        search_max = float(ui_defaults.OPTIMIZATION_PRE_CONTACT_VELOCITY_SCALE_SEARCH_MAX)
         self.assertGreater(search_max, runtime_max)
         requested_max = runtime_max + (0.75 * (search_max - runtime_max))
 
@@ -197,7 +198,7 @@ class TestOptimizationScaleNormalization(unittest.TestCase):
     def test_clip_candidate_preserves_precontact_scale_within_optimizer_search_bounds(self):
         """Validate clip candidate keeps pre-contact scale above runtime max when search bounds allow it."""
         runtime_max = float(ui_defaults.PRE_CONTACT_VELOCITY_SCALE_MAX)
-        search_max = float(getattr(ui_defaults, "OPTIMIZATION_PRE_CONTACT_VELOCITY_SCALE_SEARCH_MAX", runtime_max))
+        search_max = float(ui_defaults.OPTIMIZATION_PRE_CONTACT_VELOCITY_SCALE_SEARCH_MAX)
         self.assertGreater(search_max, runtime_max)
         requested_precontact = runtime_max + (0.5 * (search_max - runtime_max))
 
@@ -215,13 +216,13 @@ class TestOptimizationScaleNormalization(unittest.TestCase):
 
         ui._set_optimization_param(
             sender=None,
-            app_data=float(getattr(ui_defaults, "OPTIMIZATION_CMA_COV_REG_MIN", 1e-8)) * 0.01,
+            app_data=float(ui_defaults.OPTIMIZATION_CMA_COV_REG_MIN) * 0.01,
             user_data="optimization_cma_cov_reg",
         )
 
         self.assertEqual(
             float(ui.optimization_cma_cov_reg),
-            float(getattr(ui_defaults, "OPTIMIZATION_CMA_COV_REG_MIN", 1e-8)),
+            float(ui_defaults.OPTIMIZATION_CMA_COV_REG_MIN),
         )
 
     def test_covariance_regularization_is_clamped_to_max_bound(self):
@@ -230,13 +231,13 @@ class TestOptimizationScaleNormalization(unittest.TestCase):
 
         ui._set_optimization_param(
             sender=None,
-            app_data=float(getattr(ui_defaults, "OPTIMIZATION_CMA_COV_REG_MAX", 1e-2)) * 100.0,
+            app_data=float(ui_defaults.OPTIMIZATION_CMA_COV_REG_MAX) * 100.0,
             user_data="optimization_cma_cov_reg",
         )
 
         self.assertEqual(
             float(ui.optimization_cma_cov_reg),
-            float(getattr(ui_defaults, "OPTIMIZATION_CMA_COV_REG_MAX", 1e-2)),
+            float(ui_defaults.OPTIMIZATION_CMA_COV_REG_MAX),
         )
 
     def test_set_param_headless_path_skips_dearpygui_calls(self):

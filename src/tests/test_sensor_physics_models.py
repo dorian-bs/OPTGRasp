@@ -24,7 +24,6 @@ from robot_grasp.robotics.sensing.factory import (
     build_sensor_processor,
     infer_default_sensor_context,
     infer_is_ac_model,
-    infer_is_electrical_model,
     infer_is_passive_model,
 )
 from robot_grasp.robotics.sensing.models import (
@@ -396,7 +395,6 @@ class TestSensorPhysicsModels(unittest.TestCase):
     def test_inference_helpers_match_phase1_families(self):
         """Validate inference helpers match phase1 families."""
         self.assertTrue(infer_is_ac_model("A2"))
-        self.assertFalse(infer_is_electrical_model("A1_electrical_surface"))
         self.assertTrue(infer_is_passive_model("P1"))
         ctx = infer_default_sensor_context("N1")
         self.assertEqual(ctx.get("benchmark_mode"), "analytical")

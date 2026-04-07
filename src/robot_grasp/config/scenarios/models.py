@@ -14,7 +14,7 @@ Invariants and safety constraints:
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Dict, Optional, Sequence
+from typing import Optional, Sequence
 
 import numpy as np
 
@@ -30,7 +30,7 @@ class ScenarioDefinition:
     values: np.ndarray
     target_force_times: Optional[np.ndarray] = None
     target_force_values: Optional[np.ndarray] = None
-    default_camera: Optional[Dict[str, object]] = None
+    default_camera: Optional[dict[str, object]] = None
 
 
 @dataclass(frozen=True)
@@ -38,7 +38,7 @@ class RobotBinding:
     """Mapping from semantic scenario channels to actuator indices."""
 
     binding_id: str
-    channel_to_index: Dict[str, int]
+    channel_to_index: dict[str, int]
 
 
 __all__ = ["ScenarioDefinition", "RobotBinding"]

@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from functools import lru_cache
-from typing import Dict, List, Optional, Sequence, Tuple
+from typing import Optional, Sequence
 
 from robot_grasp.robotics.robots.profiles import resolve_robot_profile
 
@@ -29,17 +29,17 @@ class RobotControlPlugin:
     """
 
     plugin_id: str
-    profile_ids: Tuple[str, ...] = tuple()
-    xml_tokens: Tuple[str, ...] = tuple()
-    tactile_sensor_tokens: Tuple[str, ...] = ("tactile", "touch", "fingertip")
-    gripper_actuator_tokens: Tuple[str, ...] = ("finger", "grip", "claw", "j1", "j2", "prox", "dist")
-    preferred_grasp_site_tokens: Tuple[str, ...] = ("grasp", "pinch", "tcp", "ee", "target", "contact", "center")
-    excluded_task_actuator_tokens: Tuple[str, ...] = ("finger", "grip", "claw", "prox", "dist")
+    profile_ids: tuple[str, ...] = tuple()
+    xml_tokens: tuple[str, ...] = tuple()
+    tactile_sensor_tokens: tuple[str, ...] = ("tactile", "touch", "fingertip")
+    gripper_actuator_tokens: tuple[str, ...] = ("finger", "grip", "claw", "j1", "j2", "prox", "dist")
+    preferred_grasp_site_tokens: tuple[str, ...] = ("grasp", "pinch", "tcp", "ee", "target", "contact", "center")
+    excluded_task_actuator_tokens: tuple[str, ...] = ("finger", "grip", "claw", "prox", "dist")
 
 
 _GENERIC_PLUGIN = RobotControlPlugin(plugin_id="generic")
 
-_REGISTERED_PLUGINS: Tuple[RobotControlPlugin, ...] = (
+_REGISTERED_PLUGINS: tuple[RobotControlPlugin, ...] = (
     RobotControlPlugin(
         plugin_id="pincer_family",
         profile_ids=("pincer", "pincer_hanging", "pincer_three_finger", "pincer_four_finger_cube"),
@@ -61,7 +61,7 @@ _REGISTERED_PLUGINS: Tuple[RobotControlPlugin, ...] = (
 )
 
 
-def list_robot_control_plugins() -> List[RobotControlPlugin]:
+def list_robot_control_plugins() -> list[RobotControlPlugin]:
     """Return all registered control plugins."""
 
     return list(_REGISTERED_PLUGINS)
@@ -99,7 +99,7 @@ def resolve_robot_control_plugin(xml_rel_path: str) -> RobotControlPlugin:
     return best_plugin
 
 
-def plugin_detection_report(xml_rel_path: str) -> Dict[str, object]:
+def plugin_detection_report(xml_rel_path: str) -> dict[str, object]:
     """Return debug report describing plugin resolution outcome."""
 
     xml_rel = str(xml_rel_path or "")

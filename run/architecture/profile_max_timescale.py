@@ -22,7 +22,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import math
 import os
 import statistics
 import sys
@@ -40,10 +39,7 @@ sys.path.insert(0, str(_SCRIPT_DIR))
 import profile_unified as unified
 
 from robot_grasp.config.paths import PLOTS_DIR
-from robot_grasp.optimization.headless_runner import (
-    discover_optimizable_xmls,
-    run_headless_optimization_batch,
-)
+from robot_grasp.optimization.headless_runner import run_headless_optimization_batch
 from robot_grasp.robotics.control.inference.actuator_limits import infer_lift_target_bounds
 from robot_grasp.ui.runtime.physics import PhysicsThread
 from robot_grasp.ui.runtime.shared import SharedState

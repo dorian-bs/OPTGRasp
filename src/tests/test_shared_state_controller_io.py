@@ -27,7 +27,7 @@ class TestSharedStateControllerIO(unittest.TestCase):
         """Validate save and load controller profile round trip."""
         with tempfile.TemporaryDirectory() as tmp_dir:
             cfg_dir = Path(tmp_dir)
-            with mock.patch.object(shared_state_module, "CONTROLLER_CONFIG_DIR", cfg_dir):
+            with mock.patch.object(shared_state_module, "RUNTIME_PERSISTENCE_DIR", cfg_dir):
                 state = SharedState()
                 state.save_name = "unit_test_profile"
                 state.controller_type = "MPC"
@@ -120,7 +120,7 @@ class TestSharedStateControllerIO(unittest.TestCase):
         """Validate set and get last used xml."""
         with tempfile.TemporaryDirectory() as tmp_dir:
             cfg_dir = Path(tmp_dir)
-            with mock.patch.object(shared_state_module, "CONTROLLER_CONFIG_DIR", cfg_dir):
+            with mock.patch.object(shared_state_module, "RUNTIME_PERSISTENCE_DIR", cfg_dir):
                 state = SharedState()
                 state.set_last_used_xml("pincer/pincer_hanging.xml")
                 self.assertEqual(SharedState.get_last_used_xml(), "pincer/pincer_hanging.xml")
@@ -129,7 +129,7 @@ class TestSharedStateControllerIO(unittest.TestCase):
         """Validate profile round trip preserves signed target-force release intents."""
         with tempfile.TemporaryDirectory() as tmp_dir:
             cfg_dir = Path(tmp_dir)
-            with mock.patch.object(shared_state_module, "CONTROLLER_CONFIG_DIR", cfg_dir):
+            with mock.patch.object(shared_state_module, "RUNTIME_PERSISTENCE_DIR", cfg_dir):
                 state = SharedState()
                 state.save_name = "signed_target_profile"
                 state.target_force = -0.7
@@ -145,7 +145,7 @@ class TestSharedStateControllerIO(unittest.TestCase):
         """Validate sensor preferences persist controller type."""
         with tempfile.TemporaryDirectory() as tmp_dir:
             cfg_dir = Path(tmp_dir)
-            with mock.patch.object(shared_state_module, "CONTROLLER_CONFIG_DIR", cfg_dir):
+            with mock.patch.object(shared_state_module, "RUNTIME_PERSISTENCE_DIR", cfg_dir):
                 state = SharedState()
                 state.controller_type = "PID"
                 state.save_sensor_preferences()
@@ -166,7 +166,7 @@ class TestSharedStateControllerIO(unittest.TestCase):
             with open(prefs_path, "w", encoding="utf-8") as handle:
                 json.dump(payload, handle)
 
-            with mock.patch.object(shared_state_module, "CONTROLLER_CONFIG_DIR", cfg_dir):
+            with mock.patch.object(shared_state_module, "RUNTIME_PERSISTENCE_DIR", cfg_dir):
                 state = SharedState()
                 self.assertEqual(state.controller_type, shared_state_module.ui_defaults.DEFAULT_CONTROLLER_TYPE)
 
@@ -175,7 +175,7 @@ class TestSharedStateControllerIO(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp_dir:
             cfg_dir = Path(tmp_dir)
             prefs_path = cfg_dir / ".ui_sensor_preferences.json"
-            with mock.patch.object(shared_state_module, "CONTROLLER_CONFIG_DIR", cfg_dir):
+            with mock.patch.object(shared_state_module, "RUNTIME_PERSISTENCE_DIR", cfg_dir):
                 state = SharedState()
                 state.controller_type = "MPC"
                 state.controller_input_filter_enabled = True
@@ -216,7 +216,7 @@ class TestSharedStateControllerIO(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp_dir:
             cfg_dir = Path(tmp_dir)
             prefs_path = cfg_dir / ".ui_sensor_preferences.json"
-            with mock.patch.object(shared_state_module, "CONTROLLER_CONFIG_DIR", cfg_dir):
+            with mock.patch.object(shared_state_module, "RUNTIME_PERSISTENCE_DIR", cfg_dir):
                 state = SharedState()
                 state.sensor_noise_master_enabled = True
                 state.sensor_noise_white_enabled = True
@@ -260,13 +260,13 @@ class TestSharedStateControllerIO(unittest.TestCase):
             with open(prefs_path, "w", encoding="utf-8") as handle:
                 json.dump(payload, handle)
 
-            with mock.patch.object(shared_state_module, "CONTROLLER_CONFIG_DIR", cfg_dir):
+            with mock.patch.object(shared_state_module, "RUNTIME_PERSISTENCE_DIR", cfg_dir):
                 state = SharedState()
                 # Old single-noise fields are loaded as-is
                 self.assertEqual(state.sensor_noise_type, "pink")
                 self.assertAlmostEqual(state.sensor_noise_scale, 0.66)
                 # But component state stays at defaults (no migration)
-                self.assertFalse(bool(getattr(state, "sensor_noise_pink_enabled", False)))
+                self.assertFalse(bool(state.sensor_noise_pink_enabled))
 
     def test_sensor_preferences_component_only_payload_derives_legacy_noise_summary(self):
         """Validate sensor preferences component only payload derives legacy noise summary."""
@@ -286,7 +286,7 @@ class TestSharedStateControllerIO(unittest.TestCase):
             with open(prefs_path, "w", encoding="utf-8") as handle:
                 json.dump(payload, handle)
 
-            with mock.patch.object(shared_state_module, "CONTROLLER_CONFIG_DIR", cfg_dir):
+            with mock.patch.object(shared_state_module, "RUNTIME_PERSISTENCE_DIR", cfg_dir):
                 state = SharedState()
                 self.assertEqual(state.sensor_noise_type, "pink")
                 self.assertAlmostEqual(state.sensor_noise_scale, 0.9)
@@ -306,7 +306,7 @@ class TestSharedStateControllerIO(unittest.TestCase):
             with open(cfg_dir / "legacy_profile.json", "w", encoding="utf-8") as handle:
                 json.dump(legacy_profile, handle)
 
-            with mock.patch.object(shared_state_module, "CONTROLLER_CONFIG_DIR", cfg_dir):
+            with mock.patch.object(shared_state_module, "RUNTIME_PERSISTENCE_DIR", cfg_dir):
                 state = SharedState()
                 state.load_controller("legacy_profile")
                 self.assertEqual(state.controller_type, "MPC")
@@ -325,7 +325,7 @@ class TestSharedStateControllerIO(unittest.TestCase):
             with open(cfg_dir / "low_clamp.json", "w", encoding="utf-8") as handle:
                 json.dump(low_profile, handle)
 
-            with mock.patch.object(shared_state_module, "CONTROLLER_CONFIG_DIR", cfg_dir):
+            with mock.patch.object(shared_state_module, "RUNTIME_PERSISTENCE_DIR", cfg_dir):
                 state = SharedState()
 
                 state.load_controller("high_clamp")
@@ -344,7 +344,7 @@ class TestSharedStateControllerIO(unittest.TestCase):
         """Validate setup recipe save and load round trip."""
         with tempfile.TemporaryDirectory() as tmp_dir:
             cfg_dir = Path(tmp_dir)
-            with mock.patch.object(shared_state_module, "CONTROLLER_CONFIG_DIR", cfg_dir):
+            with mock.patch.object(shared_state_module, "RUNTIME_PERSISTENCE_DIR", cfg_dir):
                 state = SharedState()
                 payload = {
                     "pieces": {
@@ -372,7 +372,7 @@ class TestSharedStateControllerIO(unittest.TestCase):
         """Validate protected setup recipe cannot be overwritten."""
         with tempfile.TemporaryDirectory() as tmp_dir:
             cfg_dir = Path(tmp_dir)
-            with mock.patch.object(shared_state_module, "CONTROLLER_CONFIG_DIR", cfg_dir):
+            with mock.patch.object(shared_state_module, "RUNTIME_PERSISTENCE_DIR", cfg_dir):
                 state = SharedState()
                 payload = {"pieces": {"xml_map": {"xml_file": "pincer/pincer_hanging.xml"}}}
                 saved = state.save_setup_recipe("default_setup_recipe", payload)
@@ -393,7 +393,7 @@ class TestSharedStateControllerIO(unittest.TestCase):
             protected.write_text("{}", encoding="utf-8")
             deletable.write_text("{}", encoding="utf-8")
 
-            with mock.patch.object(shared_state_module, "CONTROLLER_CONFIG_DIR", cfg_dir):
+            with mock.patch.object(shared_state_module, "RUNTIME_PERSISTENCE_DIR", cfg_dir):
                 state = SharedState()
                 self.assertFalse(state.delete_setup_recipe("default_setup_recipe"))
                 self.assertTrue(protected.exists())
@@ -410,7 +410,7 @@ class TestSharedStateControllerIO(unittest.TestCase):
             protected.write_text("{}", encoding="utf-8")
             deletable.write_text("{}", encoding="utf-8")
 
-            with mock.patch.object(shared_state_module, "CONTROLLER_CONFIG_DIR", cfg_dir):
+            with mock.patch.object(shared_state_module, "RUNTIME_PERSISTENCE_DIR", cfg_dir):
                 state = SharedState()
                 self.assertFalse(state.delete_controller("default_config"))
                 self.assertTrue(protected.exists())

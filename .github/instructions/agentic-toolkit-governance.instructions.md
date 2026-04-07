@@ -33,7 +33,7 @@ Apply this convention for all `.github` markdown assets.
    - Agent `default-skills` and `default-prompts` references must resolve to existing assets.
    - Agent registry references should use `.github/registry/agent-registry.md`.
 5. Mirror synchronization:
-   - Update `docs/reference/40_llm-workflow/agentic-assets-registry.md` and `docs/reference/40_llm-workflow/llm-workflow-index.md` when active surfaces change.
+   - Update `docs/llm-workflow.md` when active surfaces change.
 6. Change log:
    - Record structural updates in `.github/CHANGELOG.md`.
 7. Behavioral change documentation:

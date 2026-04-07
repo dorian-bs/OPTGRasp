@@ -13,7 +13,7 @@ Invariants and safety constraints:
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import List, Optional, Sequence, Tuple, Union
+from typing import Optional, Sequence, Union
 
 import mujoco
 
@@ -24,10 +24,10 @@ from robot_grasp.config.xml.parser import read_custom_numeric
 class BilateralTopology:
     """Left/right grouped actuator topology with per-side command directions."""
 
-    left_indices: List[int]
-    right_indices: List[int]
-    left_dirs: List[float]
-    right_dirs: List[float]
+    left_indices: list[int]
+    right_indices: list[int]
+    left_dirs: list[float]
+    right_dirs: list[float]
 
 
 @dataclass(frozen=True)
@@ -41,15 +41,14 @@ class SingleActuatorTopology:
 class MultiActuatorTopology:
     """Ungrouped multi-actuator topology with per-actuator directions."""
 
-    actuator_indices: List[int]
-    actuator_dirs: List[float]
+    actuator_indices: list[int]
+    actuator_dirs: list[float]
 
 
 GripperTopology = Union[BilateralTopology, MultiActuatorTopology, SingleActuatorTopology]
 
 
-def _read_xml_custom_numeric(xml_rel_path: str, keys: Sequence[str]) -> Optional[float]:
-    return read_custom_numeric(xml_rel_path, keys)
+
 
 
 def _actuator_name(model, idx: int) -> str:
@@ -57,7 +56,7 @@ def _actuator_name(model, idx: int) -> str:
     return str(name or "")
 
 
-def _name_rank(name: str) -> Tuple[int, str]:
+def _name_rank(name: str) -> tuple[int, str]:
     n = name.lower()
     if "j1" in n or "prox" in n or "base" in n:
         return 0, n
@@ -66,9 +65,9 @@ def _name_rank(name: str) -> Tuple[int, str]:
     return 2, n
 
 
-def _default_side_signs(xml_rel_path: str) -> Tuple[float, float]:
-    left_override = _read_xml_custom_numeric(xml_rel_path, ("gripper_left_sign", "left_gripper_sign"))
-    right_override = _read_xml_custom_numeric(xml_rel_path, ("gripper_right_sign", "right_gripper_sign"))
+def _default_side_signs(xml_rel_path: str) -> tuple[float, float]:
+    left_override = read_custom_numeric(xml_rel_path, ("gripper_left_sign", "left_gripper_sign"))
+    right_override = read_custom_numeric(xml_rel_path, ("gripper_right_sign", "right_gripper_sign"))
 
     left_sign = -1.0 if left_override is None else (-1.0 if float(left_override) < 0.0 else 1.0)
     right_sign = 1.0 if right_override is None else (-1.0 if float(right_override) < 0.0 else 1.0)
@@ -76,7 +75,7 @@ def _default_side_signs(xml_rel_path: str) -> Tuple[float, float]:
 
 
 def _default_generic_sign(xml_rel_path: str) -> float:
-    generic_override = _read_xml_custom_numeric(xml_rel_path, ("gripper_sign", "gripper_generic_sign"))
+    generic_override = read_custom_numeric(xml_rel_path, ("gripper_sign", "gripper_generic_sign"))
     if generic_override is None:
         return -1.0
     return -1.0 if float(generic_override) < 0.0 else 1.0
@@ -86,7 +85,7 @@ def _gripper_like_indices(
     names: Sequence[str],
     excluded: Sequence[int],
     gripper_tokens: Optional[Sequence[str]] = None,
-) -> List[int]:
+) -> list[int]:
     excluded_set = {int(i) for i in excluded}
     tokens = tuple(str(tok).lower() for tok in (gripper_tokens or ("finger", "grip", "claw", "j1", "j2", "prox", "dist")))
     return [
@@ -106,7 +105,7 @@ def _infer_generic_direction(name: str, left_sign: float, right_sign: float, gen
 
 
 def _topology_mode_override(xml_rel_path: str) -> Optional[str]:
-    mode = _read_xml_custom_numeric(xml_rel_path, ("gripper_topology", "topology_mode"))
+    mode = read_custom_numeric(xml_rel_path, ("gripper_topology", "topology_mode"))
     if mode is None:
         return None
     return "single" if int(mode) == 0 else "bilateral"

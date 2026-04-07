@@ -13,8 +13,6 @@ Invariants and safety constraints:
 """
 
 from .catalog import (
-    default_camera_for_xml,
-    default_scenario_for_xml,
     get_scenario,
     list_scenario_ids,
     list_scenario_labels,
@@ -27,6 +25,10 @@ from .runtime import (
     infer_gripper_force_sign,
     infer_robot_binding,
     infer_sensor_force_signs,
+)
+from robot_grasp.robotics.robots.profiles import (
+    default_camera_for_xml,
+    default_scenario_for_xml,
 )
 
 __all__ = [

@@ -13,7 +13,7 @@ Invariants and safety constraints:
 
 from __future__ import annotations
 
-from typing import Dict, Iterable
+from typing import Iterable
 
 from robot_grasp.robotics.robots.profiles import infer_sensor_layout
 from . import defaults as sensor_defaults
@@ -30,8 +30,8 @@ def _tip_params_for_model(model: str) -> dict[str, object]:
     }
 
 
-def _base_preset(model: str) -> Dict[str, object]:
-    cfg: Dict[str, object] = dict(
+def _base_preset(model: str) -> dict[str, object]:
+    cfg: dict[str, object] = dict(
         sensor_defaults.default_sensor_config_entry(
             model,
             include_processor=True,
@@ -42,7 +42,6 @@ def _base_preset(model: str) -> Dict[str, object]:
         cfg["tip_xml"] = {
             "params": _tip_params_for_model(model),
         }
-    if model in _SUPPORTED_MODELS:
         cfg["tip_body"] = sensor_defaults.DEFAULT_TIP_BODY_TYPE
 
     return cfg
@@ -75,7 +74,7 @@ def _surrogate_defaults() -> dict[str, object]:
     }
 
 
-def sensor_preset_for_model(model_name: str, sensor_name: str = "") -> Dict[str, object]:
+def sensor_preset_for_model(model_name: str, sensor_name: str = "") -> dict[str, object]:
     """Execute sensor preset for model."""
     model = sensor_defaults.canonical_sensor_model_name(model_name)
     if model not in _SUPPORTED_MODELS:
@@ -112,7 +111,7 @@ def auto_sensor_overrides_for_xml(
     xml_rel_path: str,
     available_sensors: Iterable[str],
     tactile_tokens: Iterable[str] | None = None,
-) -> Dict[str, Dict[str, object]]:
+) -> dict[str, dict[str, object]]:
     """Execute auto sensor overrides for xml."""
     sensors = [str(s) for s in available_sensors if str(s)]
     layout = infer_sensor_layout(xml_rel_path, sensors)
@@ -126,7 +125,7 @@ def auto_sensor_overrides_for_xml(
             if any(tok in str(s).lower() for tok in tokens)
         ]
 
-    overrides: Dict[str, Dict[str, object]] = {}
+    overrides: dict[str, dict[str, object]] = {}
     for sensor_name in sorted(set(tactile)):
         model_name = recommended_model_for_sensor(
             xml_rel_path=xml_rel_path,

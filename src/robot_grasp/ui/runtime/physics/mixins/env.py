@@ -31,8 +31,6 @@ from robot_grasp.robotics.control.inference.topology import infer_gripper_topolo
 from robot_grasp.robotics.sensing.factory import SensorProcessorCache
 from robot_grasp.robotics.sensing.utils import (
     available_sensor_names_from_xml,
-    sensor_force_bounds,
-    sensor_measurement_bounds,
 )
 from robot_grasp.ui.runtime.physics.sensor_config import build_active_sensor_config
 from robot_grasp.ui.runtime.shared.camera import apply_camera_config_to_state
@@ -190,8 +188,8 @@ class PhysicsThreadEnvMixin:
             if s in set(self.sensor_layout.torque_channels)
         ])
         history_maxlen = self.state.plot_data["time"].maxlen if "time" in self.state.plot_data else None
-        adc_bounds = sensor_measurement_bounds(active_config, DATA_DIR)
-        force_bounds = sensor_force_bounds(active_config, DATA_DIR)
+        adc_bounds = None  # stub removed: sensor_measurement_bounds was never implemented
+        force_bounds = None  # stub removed: sensor_force_bounds was never implemented
 
         with self.state.lock:
             for deque_buf in self.state.plot_data.values():

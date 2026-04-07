@@ -463,7 +463,7 @@ class TestBuildActiveXmlTipInjection(unittest.TestCase):
             sensor_defaults.DEFAULT_TIP_LENGTH_M * sensor_defaults.DEFAULT_FLEX_BASE_LENGTH_RATIO
         )
         expected_tip_z = -effective_tip_length * sensor_defaults.DEFAULT_TIP_CENTER_RATIO
-        flex_touch_offset_m = float(getattr(sensor_defaults, "DEFAULT_FLEX_TOUCH_OFFSET_M", 0.0))
+        flex_touch_offset_m = float(sensor_defaults.DEFAULT_FLEX_TOUCH_OFFSET_M)
         expected_site_z = -(effective_tip_length * sensor_defaults.DEFAULT_TOUCH_SITE_RATIO + flex_touch_offset_m)
         self.assertAlmostEqual(float(str(tip_soft.get("pos")).split()[-1]), expected_tip_z, places=6)
         self.assertAlmostEqual(float(str(tip_site.get("pos")).split()[-1]), expected_site_z, places=6)
@@ -599,7 +599,7 @@ class TestBuildActiveXmlTipInjection(unittest.TestCase):
         # Derived center/site Z update with length through default ratios.
         effective_tip_length = 0.080 * sensor_defaults.DEFAULT_FLEX_BASE_LENGTH_RATIO
         expected_tip_z = -effective_tip_length * sensor_defaults.DEFAULT_TIP_CENTER_RATIO
-        flex_touch_offset_m = float(getattr(sensor_defaults, "DEFAULT_FLEX_TOUCH_OFFSET_M", 0.0))
+        flex_touch_offset_m = float(sensor_defaults.DEFAULT_FLEX_TOUCH_OFFSET_M)
         expected_site_z = -(effective_tip_length * sensor_defaults.DEFAULT_TOUCH_SITE_RATIO + flex_touch_offset_m)
         self.assertAlmostEqual(float(str(tip_soft.get("pos")).split()[-1]), expected_tip_z, places=6)
         self.assertAlmostEqual(float(str(tip_site.get("pos")).split()[-1]), expected_site_z, places=6)

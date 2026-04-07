@@ -73,8 +73,8 @@ Before editing control behavior, load these modules in order:
 
 ## Mandatory Preflight
 
-1. Resolve module intent and guardrails from `docs/reference/60_code-map/module-intent-registry.json`.
-2. Read touched module notes under `docs/reference/60_code-map/modules/`.
+1. Resolve module intent and guardrails from `docs/architecture.md`.
+2. Read relevant domain docs under `docs/` (e.g., `docs/control.md`).
 3. Confirm runtime logging contract via `robot_grasp.config.runtime_logging`.
 
 ## Execution Contract

@@ -9,5 +9,3 @@ Invariants and safety constraints:
     - Keep behavior deterministic for fixed inputs and fixed scenario state.
     - Keep interfaces explicit and avoid hidden compatibility shims.
 """
-
-__all__ = ["control", "robots", "sensing"]

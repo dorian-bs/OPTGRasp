@@ -15,9 +15,9 @@ Resolve the change scope before editing.
 
 ## Steps
 
-1. Load `docs/reference/60_code-map/module-intent-registry.json`.
+1. Load `docs/architecture.md`.
 2. Map touched paths to namespace intents or module overrides.
-3. Read generated module notes in `docs/reference/60_code-map/modules/` for touched modules.
+3. Read relevant domain docs under `docs/` for touched modules.
 4. Return a compact map:
    - touched module
    - realism impact tier

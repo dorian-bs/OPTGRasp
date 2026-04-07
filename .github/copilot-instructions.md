@@ -7,10 +7,9 @@ When there is a tradeoff, preserve physical plausibility and deterministic behav
 
 ## Before Editing
 
-1. Read module intent from docs/reference/60_code-map/module-intent-registry.json.
-2. Check architecture links in docs/reference/60_code-map/app-development-code-map.md.
-3. Confirm touched module guardrails in generated module notes.
-4. Resolve agentic governance surfaces in .github/agentic-assets-registry.md.
+1. Read the relevant domain doc in `docs/` (architecture, control, sensing, optimization).
+2. Check guardrails and invariants from that doc.
+3. Understand the module's role before changing it.
 
 ## While Editing
 
@@ -22,10 +21,8 @@ When there is a tradeoff, preserve physical plausibility and deterministic behav
 
 ## After Editing
 
-1. Run focused tests for touched behavior.
-2. For architecture-level changes, regenerate code-map notes:
-   bash src/scripts/generate_obsidian_map.sh
-3. Update docs/reference notes when behavior contracts or intent contracts changed.
+1. Run focused tests for touched behavior (see `docs/testing.md`).
+2. Update docs when behavior contracts change.
 
 ## Avoid
 

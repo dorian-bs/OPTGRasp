@@ -123,10 +123,7 @@ def _resolve_material_profile(
 ) -> str:
     explicit = set(explicit_keys or ())
 
-    if "tip_material_profile" in explicit:
-        raw_profile = params.get("tip_material_profile")
-    else:
-        raw_profile = params.get("tip_material_profile")
+    raw_profile = params.get("tip_material_profile")
     if str(raw_profile or "").strip():
         return sensor_defaults.canonical_tip_material_profile(raw_profile)
     return sensor_defaults.default_tip_material_profile_for_family(family)

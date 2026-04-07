@@ -14,14 +14,12 @@ Invariants and safety constraints:
 from __future__ import annotations
 
 import ast
-import re
 import unittest
 from pathlib import Path
 
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-CONVENTION_PATH = REPO_ROOT / "docs" / "reference" / "40_llm-workflow" / "python-documentation-convention.md"
-QUEUE_PATH = REPO_ROOT / "docs" / "reference" / "40_llm-workflow" / "python-documentation-overhaul-queue.md"
+CONVENTION_PATH = REPO_ROOT / ".github" / "instructions" / "python-documentation-convention.instructions.md"
 
 TARGET_MODULES = (
     "src/robot_grasp/config/paths.py",
@@ -33,8 +31,6 @@ REQUIRED_MODULE_SECTIONS = (
     "Key collaborators:",
     "Invariants and safety constraints:",
 )
-
-QUEUE_ENTRY_RE = re.compile(r"^\d+\.\s+\[[^\]]+\]\s+(.+\.py)$")
 
 
 def _read_source(rel_path: str) -> str:
@@ -48,28 +44,10 @@ def _parse_module(rel_path: str) -> ast.Module:
 class TestPythonDocumentationConventionContract(unittest.TestCase):
     """Verify canonical documentation artifacts and first-batch compliance."""
 
-    def test_canonical_convention_artifacts_exist(self) -> None:
-        """Ensure canonical convention and queue documents are present."""
+    def test_canonical_convention_artifact_exists(self) -> None:
+        """Ensure canonical convention document is present."""
 
         self.assertTrue(CONVENTION_PATH.exists(), f"Missing convention file: {CONVENTION_PATH}")
-        self.assertTrue(QUEUE_PATH.exists(), f"Missing queue file: {QUEUE_PATH}")
-
-    def test_queue_covers_all_python_files(self) -> None:
-        """Ensure the persisted one-by-one queue covers every repository Python file."""
-
-        queue_entries: set[str] = set()
-        for line in QUEUE_PATH.read_text(encoding="utf-8").splitlines():
-            match = QUEUE_ENTRY_RE.match(line.strip())
-            if match:
-                queue_entries.add(match.group(1).strip().replace("\\", "/"))
-
-        repo_files: set[str] = set()
-        for path in REPO_ROOT.rglob("*.py"):
-            if any(part in {".git", ".venv", "__pycache__", ".mypy_cache", ".pytest_cache"} for part in path.parts):
-                continue
-            repo_files.add(path.relative_to(REPO_ROOT).as_posix())
-
-        self.assertSetEqual(queue_entries, repo_files)
 
     def test_target_modules_have_structured_module_docstrings(self) -> None:
         """Require canonical module-section headers on completed target modules."""

@@ -22,7 +22,7 @@ Execution requirements:
 
 1. Build a review calendar with weekly, biweekly, and monthly options.
 2. Map each review domain (architecture, codebase quality, runtime execution performance, control runtime safety, UI shared-state, sensor realism, optimization validation) to owners, specialist agents, evidence sources, and required validation commands.
-3. Include report file naming and storage rules under `docs/reference/30_reviews/<domain>/`, including architecture deep-dive naming conventions.
+3. Include report file naming and storage rules under `docs/reviews/`, including architecture deep-dive naming conventions.
 4. Include optimization-performance evidence requirements for parallel runs, including `run/architecture/profile_parallel_optimization.py` artifacts and runtime-metric integrity checks (`worker_error_ratio`, `candidate_eval_wall_s_mean`, `parallel_future_wait_share_pct_of_run`).
 5. Include escalation triggers for realism, determinism, and runtime-safety regressions.
 6. Provide a minimal execution checklist that can be copied into future sessions.

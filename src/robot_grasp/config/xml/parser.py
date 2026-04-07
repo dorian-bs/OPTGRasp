@@ -13,7 +13,7 @@ Invariants and safety constraints:
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Dict, Iterable, Optional
+from typing import Iterable, Optional
 import xml.etree.ElementTree as ET
 
 from robot_grasp.config.paths import ASSETS_DIR
@@ -37,14 +37,14 @@ def parse_xml_root(xml_rel_path: str):
         return None
 
 
-def read_custom_numerics(root) -> Dict[str, float]:
+def read_custom_numerics(root) -> dict[str, float]:
     """Read `<custom><numeric>` values from parsed MuJoCo XML root."""
 
     custom_block = root.find("custom") if root is not None else None
     if custom_block is None:
         return {}
 
-    values: Dict[str, float] = {}
+    values: dict[str, float] = {}
     for numeric in custom_block.findall("numeric"):
         key = str(numeric.get("name") or "").strip().lower()
         data = str(numeric.get("data") or "").strip().split()

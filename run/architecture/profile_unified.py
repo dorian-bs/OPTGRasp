@@ -23,7 +23,6 @@ import argparse
 import cProfile
 import io
 import json
-import math
 import os
 import pstats
 import statistics

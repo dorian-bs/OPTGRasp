@@ -35,8 +35,8 @@ class _DummyLoop(PhysicsThreadLoopMixin):
             optimization_running=False,
             optimization_preview_done=False,
             target_force=0.0,
-            scenario_end_time_s=float(getattr(ui_defaults, "DEFAULT_SCENARIO_END_TIME_S", 8.0)),
-            scenario_max_force_n=float(getattr(ui_defaults, "DEFAULT_SCENARIO_MAX_FORCE_N", 1.0)),
+            scenario_end_time_s=float(ui_defaults.DEFAULT_SCENARIO_END_TIME_S),
+            scenario_max_force_n=float(ui_defaults.DEFAULT_SCENARIO_MAX_FORCE_N),
             scenario_runtime_tuning={},
         )
         self.scenario_player = SimpleNamespace(

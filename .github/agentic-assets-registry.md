@@ -1,7 +1,7 @@
 ---
 type: registry
 status: active
-updated: 2026-04-05
+updated: 2026-04-07
 tags: [agentic, registry, governance]
 ---
 
@@ -10,7 +10,6 @@ tags: [agentic, registry, governance]
 ## Core Governance
 
 - `.github/agentic-assets-registry.md`
-- `.github/opt-agentic-governance.md`
 - `.github/GOVERNANCE-POLICY.md`
 - `.github/CHANGELOG.md`
 - `.github/copilot-instructions.md`
@@ -23,8 +22,6 @@ tags: [agentic, registry, governance]
 - `.github/agents/sensor.agent.md`
 - `.github/agents/ui.agent.md`
 - `.github/agents/optimization.agent.md`
-- `.github/registry/agent-registry.md`
-- `.github/registry/agent-surface.md`
 
 ## Prompts
 
@@ -55,15 +52,11 @@ tags: [agentic, registry, governance]
 - `.github/prompts/manual/python-documentation/python-documentation-prompt-flow.md`
 - `.github/prompts/manual/sensor-controller-overhaul/plan.prompt.md`
 - `.github/prompts/manual/sensor-controller-overhaul/sensor-controller-overhaul-prompt-set.md`
-- `.github/prompts/prompt-registry.md`
-- `.github/prompts/prompt-surface.md`
 
 ## Instructions
 
 - `.github/instructions/agentic-toolkit-governance.instructions.md`
 - `.github/instructions/python-documentation-convention.instructions.md`
-- `.github/instructions/instruction-registry.md`
-- `.github/instructions/instruction-surface.md`
 
 ## Skills
 
@@ -72,8 +65,6 @@ tags: [agentic, registry, governance]
 - `.github/skills/runtime-log-contract-check.skill.md`
 - `.github/skills/sim-realism-risk-triage.skill.md`
 - `.github/skills/agentic-registry-sync.skill.md`
-- `.github/skills/skill-registry.md`
-- `.github/skills/skill-surface.md`
 
 ## Hooks
 
@@ -81,16 +72,13 @@ tags: [agentic, registry, governance]
 - `.github/hooks/scripts/post_tool_python_doc_gate.py`
 - `.github/hooks/scripts/post_tool_markdown_governance_gate.py`
 - `.github/hooks/scripts/post_tool_agentic_asset_integrity_gate.py`
-- `.github/hooks/hook-surface.md`
 
 ## Workflows
 
 - `.github/workflows/sanity.yml`
-- `.github/workflows/workflow-surface.md`
 
 ## Cross Links
 
 - `AGENTS.md`
 - `.github/copilot-instructions.md`
-- `docs/reference/40_llm-workflow/llm-workflow-index.md`
-- `docs/reference/40_llm-workflow/agentic-assets-registry.md`
+- `docs/llm-workflow.md`

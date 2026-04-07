@@ -121,8 +121,6 @@ class _RunContextFilter(logging.Filter):
             record.component = self.component
         if not hasattr(record, "host"):
             record.host = self.hostname
-        if not hasattr(record, "event"):
-            record.event = "log"
         return True
 
 
@@ -132,12 +130,6 @@ class _TextFormatter(logging.Formatter):
     def format(self, record: logging.LogRecord) -> str:
         """Render text logs with stable fallback metadata values."""
 
-        if not hasattr(record, "run_id"):
-            record.run_id = "unknown"
-        if not hasattr(record, "component"):
-            record.component = "runtime"
-        if not hasattr(record, "event"):
-            record.event = "log"
         return super().format(record)
 
 

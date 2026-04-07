@@ -24,12 +24,10 @@ Before making edits, load these in order:
 1. Repository operating contract and coding rules:
    - AGENTS.md
    - .github/copilot-instructions.md
-2. Code-map and intent contracts:
-   - docs/reference/60_code-map/module-intent-registry.json
-   - docs/reference/60_code-map/app-development-code-map.md
-   - docs/reference/60_code-map/modules/<touched-module-note>.md for each touched module when available
+2. Architecture and module intent:
+   - docs/architecture.md
 3. Workflow docs relevant to the task:
-   - docs/simulator-usage/simulator-usage-docs.md, then specific pages as needed
+   - docs/ flat files as needed (e.g., docs/control.md, docs/sensing.md, docs/optimization.md)
 4. Python documentation convention for Python edits:
    - .github/instructions/python-documentation-convention.instructions.md
 5. Prior repository decisions:
@@ -71,8 +69,7 @@ Delegate to specialists when scope is narrow and high risk:
 1. Map the request to touched modules and read direct collaborators first.
 2. Implement the smallest coherent change set with explicit intent.
 3. Validate with focused tests for touched behavior.
-4. If architecture-level behavior or contracts changed, update docs/reference notes and regenerate code map:
-   - bash src/scripts/generate_obsidian_map.sh
+4. If architecture-level behavior or contracts changed, update docs/ notes as needed.
 5. Report what changed, why it is safe, tests run, and residual risks.
 
 ## Focused Test Routing

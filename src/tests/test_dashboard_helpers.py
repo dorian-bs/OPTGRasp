@@ -173,18 +173,18 @@ class TestDashboardHelpers(unittest.TestCase):
                 "manual_hold": {"end_time_s": -5.0, "max_force_n": 1e9},
             },
             end_time_bounds=(
-                float(getattr(ui_defaults, "SCENARIO_END_TIME_MIN_S", 0.25)),
-                float(getattr(ui_defaults, "SCENARIO_END_TIME_MAX_S", 60.0)),
+                float(ui_defaults.SCENARIO_END_TIME_MIN_S),
+                float(ui_defaults.SCENARIO_END_TIME_MAX_S),
             ),
             max_force_bounds=(
-                float(getattr(ui_defaults, "SCENARIO_MAX_FORCE_MIN_N", 0.05)),
-                float(getattr(ui_defaults, "SCENARIO_MAX_FORCE_MAX_N", 25.0)),
+                float(ui_defaults.SCENARIO_MAX_FORCE_MIN_N),
+                float(ui_defaults.SCENARIO_MAX_FORCE_MAX_N),
             ),
         )
 
         item = dict(parsed["manual_hold"])
-        self.assertGreaterEqual(float(item["end_time_s"]), float(getattr(ui_defaults, "SCENARIO_END_TIME_MIN_S", 0.25)))
-        self.assertLessEqual(float(item["max_force_n"]), float(getattr(ui_defaults, "SCENARIO_MAX_FORCE_MAX_N", 25.0)))
+        self.assertGreaterEqual(float(item["end_time_s"]), float(ui_defaults.SCENARIO_END_TIME_MIN_S))
+        self.assertLessEqual(float(item["max_force_n"]), float(ui_defaults.SCENARIO_MAX_FORCE_MAX_N))
 
     def test_sanitize_scenario_runtime_tuning_clamps_negative_max_force(self):
         """Validate sanitize scenario runtime tuning keeps max-force bounds positive."""
@@ -193,19 +193,19 @@ class TestDashboardHelpers(unittest.TestCase):
                 "lift_cycle": {"max_force_n": -5.0},
             },
             end_time_bounds=(
-                float(getattr(ui_defaults, "SCENARIO_END_TIME_MIN_S", 0.25)),
-                float(getattr(ui_defaults, "SCENARIO_END_TIME_MAX_S", 60.0)),
+                float(ui_defaults.SCENARIO_END_TIME_MIN_S),
+                float(ui_defaults.SCENARIO_END_TIME_MAX_S),
             ),
             max_force_bounds=(
-                float(getattr(ui_defaults, "SCENARIO_MAX_FORCE_MIN_N", 0.05)),
-                float(getattr(ui_defaults, "SCENARIO_MAX_FORCE_MAX_N", 25.0)),
+                float(ui_defaults.SCENARIO_MAX_FORCE_MIN_N),
+                float(ui_defaults.SCENARIO_MAX_FORCE_MAX_N),
             ),
         )
 
         item = dict(parsed["lift_cycle"])
         self.assertAlmostEqual(
             float(item["max_force_n"]),
-            float(getattr(ui_defaults, "SCENARIO_MAX_FORCE_MIN_N", 0.05)),
+            float(ui_defaults.SCENARIO_MAX_FORCE_MIN_N),
             places=6,
         )
 

@@ -50,10 +50,7 @@ def infer_is_ac_model(model_name: str) -> bool:
     return sensor_defaults.canonical_sensor_model_name(model_name) in _SURROGATE_SENSOR_FAMILIES
 
 
-def infer_is_electrical_model(model_name: str) -> bool:
-    """Execute infer is electrical model."""
-    _ = model_name
-    return False
+
 
 
 def infer_is_passive_model(model_name: str) -> bool:
@@ -139,7 +136,6 @@ def build_sensor_processor(
 
     saturate_limits = bool(saturate_limits)
     strict_mode = bool(strict_mode)
-    _ = sensor_name
 
     if isinstance(config_value, Mapping):
         cfg = dict(config_value)

@@ -15,7 +15,7 @@ Invariants and safety constraints:
 
 from __future__ import annotations
 
-from typing import Dict, Iterable, Optional
+from typing import Iterable, Optional
 import re
 
 import numpy as np
@@ -80,7 +80,7 @@ def infer_sensor_force_signs(
     xml_rel_path: str,
     sensor_names: Iterable[str],
     default_sign: float = 1.0,
-) -> Dict[str, float]:
+) -> dict[str, float]:
     """Infer per-sensor sign map with modality and channel-level overrides."""
 
     def _sgn(v):
@@ -89,7 +89,7 @@ def infer_sensor_force_signs(
     def _normalized_sensor_key(name: str) -> str:
         return re.sub(r"[^a-z0-9]+", "_", str(name).strip().lower()).strip("_")
 
-    sign_map: Dict[str, float] = {}
+    sign_map: dict[str, float] = {}
 
     for name in sensor_names:
         sign_map[str(name)] = float(default_sign)
@@ -149,7 +149,7 @@ class ScenarioPlayer:
         if self.binding is None or self.nu <= 0:
             return action
 
-        channel_values: Dict[str, float] = {}
+        channel_values: dict[str, float] = {}
         for col_idx, channel in enumerate(self.scenario.channels):
             channel_values[str(channel)] = float(np.interp(t, self.scenario.times, self.scenario.values[:, col_idx]))
 

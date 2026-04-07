@@ -27,11 +27,8 @@ DATA_ROOT_DIR = ROOT_DIR / "data"
 # Define absolute paths to key directories
 ASSETS_DIR = DATA_ROOT_DIR / "assets"
 DATA_DIR = DATA_ROOT_DIR / "sensor_models"
-CONFIG_DIR = ROOT_DIR / "src" / "robot_grasp" / "config"
 RUNTIME_PERSISTENCE_DIR = DATA_ROOT_DIR / "control_profiles"
 OPTIMIZATION_RESULTS_DIR = DATA_ROOT_DIR / "optimization_results"
-# Backward-compatible alias used by existing runtime/UI modules.
-CONTROLLER_CONFIG_DIR = RUNTIME_PERSISTENCE_DIR
 PLOTS_DIR = DATA_ROOT_DIR / "plots"
 
 # Make sure standard output directories exist

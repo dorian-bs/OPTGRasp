@@ -5,7 +5,7 @@ updated: 2026-04-04
 version: 1.1
 tags: [prompt, reviews, periodic, optimization, validation]
 name: "Generate Optimization Validation Review"
-description: "Review optimization reproducibility, sampling behavior, objective integrity, and artifact contracts, then generate a dated report under docs/reference/30_reviews/optimization-validation."
+description: "Review optimization reproducibility, sampling behavior, objective integrity, and artifact contracts, then generate a dated report under docs/reviews/."
 argument-hint: "Optimization mode, scenario set, reproducibility constraints, and artifact/reporting requirements."
 agent: "Optimization"
 campaign: "periodic-reviews"
@@ -26,7 +26,7 @@ Execution requirements:
 4. Include one empirical artifact from `run/architecture/profile_parallel_optimization.py` when parallel workers are in scope.
 5. Run optimization-focused validation suites and report exact outcomes.
 6. Produce a new report file at:
-   - `docs/reference/30_reviews/optimization-validation/optimization-validation-review-YYYY-MM-DD.md`
+   - `docs/reviews/optimization-validation-review-YYYY-MM-DD.md`
 
 Output format:
 

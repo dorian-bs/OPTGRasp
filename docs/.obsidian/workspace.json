@@ -1,0 +1,219 @@
+{
+  "main": {
+    "id": "29613916cb682a87",
+    "type": "split",
+    "children": [
+      {
+        "id": "26c2be9694db6ae5",
+        "type": "tabs",
+        "children": [
+          {
+            "id": "c6faa2ff9faec5ff",
+            "type": "leaf",
+            "state": {
+              "type": "graph",
+              "state": {},
+              "icon": "lucide-git-fork",
+              "title": "Graph view"
+            }
+          }
+        ]
+      }
+    ],
+    "direction": "vertical"
+  },
+  "left": {
+    "id": "a9c84677b014ca04",
+    "type": "split",
+    "children": [
+      {
+        "id": "37ebc0cbe35cb5f9",
+        "type": "tabs",
+        "children": [
+          {
+            "id": "d0f435658e389bb8",
+            "type": "leaf",
+            "state": {
+              "type": "file-explorer",
+              "state": {
+                "sortOrder": "alphabetical",
+                "autoReveal": false
+              },
+              "icon": "lucide-folder-closed",
+              "title": "Files"
+            }
+          },
+          {
+            "id": "247c60d54c439830",
+            "type": "leaf",
+            "state": {
+              "type": "search",
+              "state": {
+                "query": "",
+                "matchingCase": false,
+                "explainSearch": false,
+                "collapseAll": false,
+                "extraContext": false,
+                "sortOrder": "alphabetical"
+              },
+              "icon": "lucide-search",
+              "title": "Search"
+            }
+          },
+          {
+            "id": "b209c085b515d718",
+            "type": "leaf",
+            "state": {
+              "type": "bookmarks",
+              "state": {},
+              "icon": "lucide-bookmark",
+              "title": "Bookmarks"
+            }
+          }
+        ]
+      }
+    ],
+    "direction": "horizontal",
+    "width": 300
+  },
+  "right": {
+    "id": "532fffed98a4e579",
+    "type": "split",
+    "children": [
+      {
+        "id": "a2cc664b6152150b",
+        "type": "tabs",
+        "children": [
+          {
+            "id": "9d9e399b2e34ec81",
+            "type": "leaf",
+            "state": {
+              "type": "backlink",
+              "state": {
+                "collapseAll": false,
+                "extraContext": false,
+                "sortOrder": "alphabetical",
+                "showSearch": false,
+                "searchQuery": "",
+                "backlinkCollapsed": false,
+                "unlinkedCollapsed": true
+              },
+              "icon": "links-coming-in",
+              "title": "Backlinks"
+            }
+          },
+          {
+            "id": "a3daf24be57c1a12",
+            "type": "leaf",
+            "state": {
+              "type": "outgoing-link",
+              "state": {
+                "linksCollapsed": false,
+                "unlinkedCollapsed": true
+              },
+              "icon": "links-going-out",
+              "title": "Outgoing links"
+            }
+          },
+          {
+            "id": "891501dbae3ec7e4",
+            "type": "leaf",
+            "state": {
+              "type": "tag",
+              "state": {
+                "sortOrder": "frequency",
+                "useHierarchy": true,
+                "showSearch": false,
+                "searchQuery": ""
+              },
+              "icon": "lucide-tags",
+              "title": "Tags"
+            }
+          },
+          {
+            "id": "3e4683002f206fd9",
+            "type": "leaf",
+            "state": {
+              "type": "all-properties",
+              "state": {
+                "sortOrder": "frequency",
+                "showSearch": false,
+                "searchQuery": ""
+              },
+              "icon": "lucide-archive",
+              "title": "All properties"
+            }
+          },
+          {
+            "id": "d42af9b34c952a9e",
+            "type": "leaf",
+            "state": {
+              "type": "outline",
+              "state": {
+                "followCursor": false,
+                "showSearch": false,
+                "searchQuery": ""
+              },
+              "icon": "lucide-list",
+              "title": "Outline"
+            }
+          }
+        ]
+      }
+    ],
+    "direction": "horizontal",
+    "width": 300,
+    "collapsed": true
+  },
+  "left-ribbon": {
+    "hiddenItems": {
+      "switcher:Open quick switcher": false,
+      "graph:Open graph view": false,
+      "canvas:Create new canvas": false,
+      "daily-notes:Open today's daily note": false,
+      "templates:Insert template": false,
+      "command-palette:Open command palette": false,
+      "bases:Create new base": false
+    }
+  },
+  "active": "c6faa2ff9faec5ff",
+  "lastOpenFiles": [
+    "reference/20_programs/optimization-throughput-overhaul-pack-2026-04-05/optimization-throughput-overhaul-prompt-pack-2026-04-05.md",
+    "reference/20_programs/optimization-throughput-overhaul-pack-2026-04-05/prompt-7a-validation-and-profiling.prompt.md",
+    "reference/20_programs/optimization-throughput-overhaul-pack-2026-04-05/prompt-6a-fidelity-warmup-optimization.prompt.md",
+    "reference/20_programs/optimization-throughput-overhaul-pack-2026-04-05/prompt-5a-observation-fast-path.prompt.md",
+    "reference/20_programs/optimization-throughput-overhaul-pack-2026-04-05/prompt-4a-xml-and-sensor-caching.prompt.md",
+    "reference/20_programs/optimization-throughput-overhaul-pack-2026-04-05/prompt-3a-evaluation-architecture-refactor.prompt.md",
+    "reference/20_programs/optimization-throughput-overhaul-pack-2026-04-05/prompt-2a-lock-consolidation-state-snapshot.prompt.md",
+    "reference/20_programs/optimization-throughput-overhaul-pack-2026-04-05/prompt-1a-mpc-solver-replacement.prompt.md",
+    "reference/20_programs/optimization-throughput-overhaul-pack-2026-04-05/shared-context.md",
+    "reference/20_programs/optimization-throughput-overhaul-pack-2026-04-05",
+    "reference/30_reviews/runtime-execution-performance/optimization-throughput-audit-2026-04-05.md",
+    "reference/10_domains/runtime/optimization-orchestration.md",
+    "reference/10_domains/runtime/shared-state-persistence.md",
+    "reference/10_domains/runtime/physics-loop-determinism.md",
+    "reference/10_domains/control/control-architecture-force-intent.md",
+    "reference/10_domains/sensing/sensor-families-calibration-pipeline.md",
+    "reference/10_domains/platform/robot-profiles-actuator-mapping.md",
+    "reference/10_domains/platform/simulator-environment.md",
+    "reference/10_domains/platform/configuration-scenario-setup.md",
+    "reference/10_domains/domains-index.md",
+    "reference/10_domains/runtime",
+    "reference/10_domains/control",
+    "reference/20_programs/sensor-fingertip-overhaul-pack-2026-04-05/prompt-6a-next-gen-extensibility-and-validation.prompt.md",
+    "reference/20_programs/sensor-fingertip-overhaul-pack-2026-04-05/prompt-5a-config-normalization-and-geometry-dedup.prompt.md",
+    "reference/20_programs/sensor-fingertip-overhaul-pack-2026-04-05/prompt-4a-sensor-interface-and-registry.prompt.md",
+    "reference/20_programs/sensor-fingertip-overhaul-pack-2026-04-05/prompt-3a-tip-xml-safety-and-validation.prompt.md",
+    "reference/20_programs/sensor-fingertip-overhaul-pack-2026-04-05/prompt-2a-passive-sensor-compliance-model.prompt.md",
+    "reference/20_programs/sensor-fingertip-overhaul-pack-2026-04-05/prompt-1a-surrogate-inverse-and-model-correctness.prompt.md",
+    "reference/20_programs/sensor-fingertip-overhaul-pack-2026-04-05/shared-context.md",
+    "reference/20_programs/sensor-fingertip-overhaul-pack-2026-04-05",
+    "reference/50_memory/active-memory/legacy-repo-memory",
+    "reference/50_memory/active-memory/consolidation",
+    "reference/50_memory/active-memory/operational-queues",
+    "reference/50_memory/active-memory/capture-ledgers",
+    "reference/20_programs/reference-memory-overhaul-pack-2026-04-05",
+    "reference/50_memory/active-memory/state/legacy-repo-memory-manifest.json",
+    "Untitled.canvas"
+  ]
+}

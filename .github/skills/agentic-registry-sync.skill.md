@@ -20,8 +20,7 @@ Prevent agentic drift across source and mirror registries.
 3. `.github/prompts/prompt-registry.md`
 4. `.github/instructions/instruction-registry.md`
 5. `.github/skills/skill-registry.md`
-6. `docs/reference/40_llm-workflow/llm-workflow-index.md`
-7. `docs/reference/40_llm-workflow/agentic-assets-registry.md`
+6. `docs/llm-workflow.md`
 8. `.github/CHANGELOG.md`
 
 ## Prompt Structure Check

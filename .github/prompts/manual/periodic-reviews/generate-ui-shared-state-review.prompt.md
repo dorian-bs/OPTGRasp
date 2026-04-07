@@ -5,7 +5,7 @@ updated: 2026-04-04
 version: 1.0
 tags: [prompt, reviews, periodic, ui, shared-state]
 name: "Generate UI Shared-State Review"
-description: "Review UI and SharedState thread-boundary safety and persistence contracts, then generate a dated report under docs/reference/30_reviews/ui-shared-state."
+description: "Review UI and SharedState thread-boundary safety and persistence contracts, then generate a dated report under docs/reviews/."
 argument-hint: "UI/runtime surfaces to inspect, concurrency concerns, and persistence payload areas of interest."
 agent: "UI"
 campaign: "periodic-reviews"
@@ -24,7 +24,7 @@ Execution requirements:
 2. Inspect dashboard callbacks and runtime update paths for race and silent failure risks.
 3. Run the minimum UI/shared-state validation bundle and report exact outcomes.
 4. Produce a new report file at:
-   - `docs/reference/30_reviews/ui-shared-state/ui-shared-state-review-YYYY-MM-DD.md`
+   - `docs/reviews/ui-shared-state-review-YYYY-MM-DD.md`
 
 Output format:
 

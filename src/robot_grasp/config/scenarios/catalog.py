@@ -14,14 +14,9 @@ Invariants and safety constraints:
 
 from __future__ import annotations
 
-from typing import Dict, List
 
 import numpy as np
 
-from robot_grasp.robotics.robots.profiles import (
-    default_camera_for_xml as profile_default_camera_for_xml,
-    default_scenario_for_xml as profile_default_scenario_for_xml,
-)
 from robot_grasp.config.scenarios.models import ScenarioDefinition
 
 
@@ -175,7 +170,7 @@ _INTERACTION_STRESS_LONG_FORCE_TARGETS = np.array(
 )
 
 
-SCENARIO_REGISTRY: Dict[str, ScenarioDefinition] = {
+SCENARIO_REGISTRY: dict[str, ScenarioDefinition] = {
     "manual_hold": ScenarioDefinition(
         scenario_id="manual_hold",
         label="Manual Hold",
@@ -245,9 +240,9 @@ SCENARIO_REGISTRY: Dict[str, ScenarioDefinition] = {
     ),
 }
 
-SCENARIO_IDS: List[str] = list(SCENARIO_REGISTRY.keys())
-SCENARIO_LABELS: List[str] = [SCENARIO_REGISTRY[s_id].label for s_id in SCENARIO_IDS]
-SCENARIO_LABEL_TO_ID: Dict[str, str] = {
+SCENARIO_IDS: list[str] = list(SCENARIO_REGISTRY.keys())
+SCENARIO_LABELS: list[str] = [SCENARIO_REGISTRY[s_id].label for s_id in SCENARIO_IDS]
+SCENARIO_LABEL_TO_ID: dict[str, str] = {
     SCENARIO_REGISTRY[s_id].label: s_id for s_id in SCENARIO_IDS
 }
 
@@ -266,13 +261,13 @@ def get_scenario(scenario_id: str) -> ScenarioDefinition:
     return SCENARIO_REGISTRY[resolve_scenario_id(scenario_id)]
 
 
-def list_scenario_ids() -> List[str]:
+def list_scenario_ids() -> list[str]:
     """Return ordered list of scenario identifiers."""
 
     return list(SCENARIO_IDS)
 
 
-def list_scenario_labels() -> List[str]:
+def list_scenario_labels() -> list[str]:
     """Return human-readable scenario labels."""
 
     return list(SCENARIO_LABELS)
@@ -290,16 +285,8 @@ def scenario_label_to_id(label: str) -> str:
     return SCENARIO_LABEL_TO_ID.get(str(label), "manual_hold")
 
 
-def default_scenario_for_xml(xml_rel_path: str) -> str:
-    """Return default scenario id for a given XML path."""
-
-    return profile_default_scenario_for_xml(xml_rel_path)
 
 
-def default_camera_for_xml(xml_rel_path: str) -> Dict[str, object]:
-    """Return default camera configuration for a given XML path."""
-
-    return profile_default_camera_for_xml(xml_rel_path)
 
 
 __all__ = [
@@ -310,6 +297,4 @@ __all__ = [
     "list_scenario_labels",
     "scenario_id_to_label",
     "scenario_label_to_id",
-    "default_scenario_for_xml",
-    "default_camera_for_xml",
 ]

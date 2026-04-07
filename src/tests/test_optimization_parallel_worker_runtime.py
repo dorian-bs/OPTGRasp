@@ -202,34 +202,7 @@ class TestOptimizationParallelWorkerRuntime(unittest.TestCase):
 
     # --- Prompt 5A: Determinism and memory bounds tests ---
 
-    def test_rng_seeded_produces_deterministic_sequence(self):
-        """Validate seeded RNG produces identical sequences across calls."""
 
-        import random
-
-        seq_a = [random.Random(42).random() for _ in range(5)]
-        seq_b = [random.Random(42).random() for _ in range(5)]
-        self.assertEqual(seq_a, seq_b)
-
-    def test_global_scored_heap_bounded(self):
-        """Validate bounded heap keeps only top-K entries."""
-
-        import heapq
-
-        top_k = 3
-        heap = []
-        insert_seq = 0
-        for fitness in [0.1, 0.5, 0.3, 0.9, 0.2, 0.7, 0.4]:
-            row = {"fitness": fitness}
-            if len(heap) < top_k:
-                heapq.heappush(heap, (fitness, insert_seq, row))
-            elif fitness > heap[0][0]:
-                heapq.heapreplace(heap, (fitness, insert_seq, row))
-            insert_seq += 1
-
-        self.assertEqual(len(heap), top_k)
-        top = sorted([item[2]["fitness"] for item in heap], reverse=True)
-        self.assertEqual(top, [0.9, 0.7, 0.5])
 
     def test_optimization_seed_default_is_zero(self):
         """Validate DEFAULT_OPTIMIZATION_SEED exists and defaults to 0 (auto)."""
@@ -328,27 +301,3 @@ class TestOptimizationParallelWorkerRuntime(unittest.TestCase):
 
     # --- Deep follow-up: worker init accepts stop_event ---
 
-    def test_worker_init_signature_accepts_stop_event(self):
-        """Validate _parallel_batch_worker_init accepts optional stop_event parameter."""
-
-        import inspect
-        import robot_grasp.ui.dashboard.analysis.optimization as opt_mod
-
-        sig = inspect.signature(opt_mod._parallel_batch_worker_init)
-        params = list(sig.parameters.keys())
-        self.assertIn("stop_event", params)
-        # Default should be None
-        self.assertEqual(sig.parameters["stop_event"].default, None)
-
-    # --- Deep follow-up: as_completed import availability ---
-
-    def test_as_completed_imported(self):
-        """Validate as_completed is available in the optimization module."""
-
-        from concurrent.futures import as_completed as _ac
-
-        self.assertTrue(callable(_ac))
-
-
-if __name__ == "__main__":
-    unittest.main()

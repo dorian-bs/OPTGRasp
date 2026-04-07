@@ -72,7 +72,7 @@ def xml_supports_modeled_tip_blocks_from_path(xml_path: str | Path | None) -> bo
         return None
     try:
         root = ET.parse(str(xml_path)).getroot()
-    except (ET.ParseError, OSError, RuntimeError, TypeError, ValueError):
+    except (ET.ParseError, OSError):
         return None
     return bool(xml_supports_modeled_tip_blocks_from_root(root))
 

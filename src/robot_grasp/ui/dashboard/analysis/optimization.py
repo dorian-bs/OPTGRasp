@@ -59,7 +59,7 @@ from robot_grasp.config.scenarios import (
     scenario_id_to_label,
     scenario_label_to_id,
 )
-from robot_grasp.config.paths import CONTROLLER_CONFIG_DIR
+from robot_grasp.config.paths import RUNTIME_PERSISTENCE_DIR
 from robot_grasp.config.runtime_logging import log_event
 from robot_grasp.robotics.sensing import defaults as sensor_defaults
 import robot_grasp.ui.runtime.shared.defaults as ui_defaults
@@ -73,12 +73,10 @@ from robot_grasp.ui.dashboard.helpers.normalization import (
 
 class UIOptimizationMixin:
     """Implement UIOptimizationMixin behavior."""
-    _CONTROLLER_GENE_ORDER = CONTROLLER_GENE_ORDER
-    _CONTROLLER_GENE_LABELS = CONTROLLER_GENE_LABELS
 
     @staticmethod
     def _optimization_fixed_defaults_path():
-        return CONTROLLER_CONFIG_DIR / "optimization_fixed_defaults.json"
+        return RUNTIME_PERSISTENCE_DIR / "optimization_fixed_defaults.json"
 
     def _controller_gene_items(self):
         return controller_gene_items()
@@ -1046,7 +1044,7 @@ class UIOptimizationMixin:
         else:
             selected.discard(gene)
 
-        ordered = [g for g in self._CONTROLLER_GENE_ORDER if g in selected]
+        ordered = [g for g in CONTROLLER_GENE_ORDER if g in selected]
         self.optimization_controller_genes_text = ",".join(ordered)
         self._save_optimization_preferences()
 
@@ -1212,9 +1210,7 @@ class UIOptimizationMixin:
     def _normalize_to_unit(value, lo, hi):
         return normalize_to_unit(value, lo, hi)
 
-    @staticmethod
-    def _candidate_category_value(key, candidate):
-        return candidate_category_value(key, candidate)
+
 
     def _optimization_evolution_spec(
         self,
@@ -2565,10 +2561,10 @@ class UIOptimizationMixin:
         selected_controller_genes = self._selected_gene_set(getattr(self, "optimization_controller_genes_text", ""))
         if bool(getattr(self, "optimization_coevolve_controller", ui_defaults.DEFAULT_OPTIMIZATION_COEVOLVE_CONTROLLER)):
             if not selected_controller_genes:
-                selected_controller_genes = set(self._CONTROLLER_GENE_ORDER)
+                selected_controller_genes = set(CONTROLLER_GENE_ORDER)
             # Keep sampling and LPF alpha in controller coevolution by default.
             selected_controller_genes.update({"controller_sampling_rate_hz", "controller_input_filter_alpha"})
-            ordered_genes = [g for g in self._CONTROLLER_GENE_ORDER if g in selected_controller_genes]
+            ordered_genes = [g for g in CONTROLLER_GENE_ORDER if g in selected_controller_genes]
             new_genes_text = ",".join(ordered_genes)
             if str(getattr(self, "optimization_controller_genes_text", "") or "") != new_genes_text:
                 self.optimization_controller_genes_text = new_genes_text
@@ -4355,7 +4351,7 @@ def _parallel_batch_worker_shutdown():
 def _parallel_batch_worker_init(config, baseline, stop_event=None):
     global _PARALLEL_BATCH_WORKER_CONTEXT
 
-    from robot_grasp.config.scenarios import default_scenario_for_xml
+    from robot_grasp.robotics.robots.profiles import default_scenario_for_xml
     from robot_grasp.robotics.control.inference.actuator_limits import infer_lift_target_bounds
     from robot_grasp.ui.runtime.physics import PhysicsThread
     from robot_grasp.ui.runtime.shared import SharedState

@@ -83,7 +83,6 @@ CONTROLLER_INTEGER_GENES = (
 
 
 def _controller_gene_specs():
-    ui_defaults = _ui_defaults()
     return (
         ControllerGeneSpec("controller_type", CONTROLLER_GENE_LABELS["controller_type"], "categorical"),
         ControllerGeneSpec("pid_kp", CONTROLLER_GENE_LABELS["pid_kp"], "float"),

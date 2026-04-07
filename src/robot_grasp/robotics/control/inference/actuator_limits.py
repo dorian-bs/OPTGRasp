@@ -13,13 +13,13 @@ Invariants and safety constraints:
 
 from __future__ import annotations
 
-from typing import Dict, Iterable, Optional, Tuple
+from typing import Iterable, Optional
 
 from robot_grasp.config.xml.parser import parse_xml_root
 from .. import defaults as control_defaults
 
 
-def _parse_ctrlrange(ctrlrange: str) -> Optional[Tuple[float, float]]:
+def _parse_ctrlrange(ctrlrange: str) -> Optional[tuple[float, float]]:
     if not ctrlrange:
         return None
     parts = str(ctrlrange).strip().split()
@@ -44,7 +44,7 @@ def infer_position_actuator_ctrlrange(
     xml_rel_path: str,
     actuator_tokens: Iterable[str],
     joint_tokens: Iterable[str],
-) -> Optional[Tuple[float, float]]:
+) -> Optional[tuple[float, float]]:
     """Infer position actuator bounds by token matching actuator/joint names."""
 
     root = parse_xml_root(xml_rel_path)
@@ -76,7 +76,7 @@ def infer_position_actuator_ctrlrange(
     return best if best_score > 0 else None
 
 
-def infer_lift_target_bounds(xml_rel_path: str, default_bounds=control_defaults.DEFAULT_LIFT_BOUNDS) -> Tuple[float, float]:
+def infer_lift_target_bounds(xml_rel_path: str, default_bounds=control_defaults.DEFAULT_LIFT_BOUNDS) -> tuple[float, float]:
     """Infer lift target bounds from XML position actuators with fallback defaults."""
 
     ctrl = infer_position_actuator_ctrlrange(
@@ -89,7 +89,7 @@ def infer_lift_target_bounds(xml_rel_path: str, default_bounds=control_defaults.
     return float(ctrl[0]), float(ctrl[1])
 
 
-def infer_pid_gain_bounds(xml_rel_path: str) -> Dict[str, Tuple[float, float]]:
+def infer_pid_gain_bounds(xml_rel_path: str) -> dict[str, tuple[float, float]]:
     """Return UI/runtime PID gain bounds.
 
     XML path is accepted for future specialization and kept for API stability.
