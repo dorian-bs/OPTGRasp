@@ -1,15 +1,11 @@
 ---
 type: prompt
 status: active
-updated: 2026-04-04
-version: 1.0
-tags: [prompt, governance, routing, dispatch, simplified]
+updated: 2026-04-07
+version: 1.1
+tags: [prompt, governance, routing, dispatch]
 name: "Dispatch Agent"
 description: "Route a task to the best AOPT-stack agent and emit focused validation commands based on touched paths and risk signals."
-argument-hint: "Task text, optional file paths, and expected depth."
-agent: "AOPT"
-campaign: "governance"
-phase: "dispatch"
 ---
 
 Route an OPT development task to the best specialist agent and produce the exact test route.

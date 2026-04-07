@@ -68,7 +68,7 @@ data/                XML assets, sensor data, plots, artifacts
 
 ## LLM Agent Quickstart
 
-- Repository contract: [AGENTS.md](AGENTS.md)
+- Repository contract: [CLAUDE.md](CLAUDE.md)
 - Full LLM workflow guide: [docs/llm-workflow.md](docs/llm-workflow.md)
 - Copilot instructions: [.github/copilot-instructions.md](.github/copilot-instructions.md)
 

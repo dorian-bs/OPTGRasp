@@ -1,13 +1,12 @@
-"""Contract tests for post-tool hook pipeline wiring configuration.
+"""Contract tests for the PostToolUse hook pipeline configuration.
 
 Role in runtime architecture:
-    Guards deterministic execution order of specialized post-tool quality gates.
+    Guards deterministic wiring of the unified post-tool quality gate.
 Key collaborators:
     - `.github/hooks/python-documentation-quality.json`
-    - Hook scripts under `.github/hooks/scripts/`
+    - `.github/hooks/scripts/post_tool_gate.py`
 Invariants and safety constraints:
-    - Post-tool command chain must preserve fail-fast ordering.
-    - All referenced specialized hook scripts must exist.
+    - Post-tool command must reference the unified gate script.
     - Timeout contract remains explicitly bounded.
 """
 
@@ -23,7 +22,7 @@ HOOK_CONFIG_PATH = REPO_ROOT / ".github" / "hooks" / "python-documentation-quali
 
 
 class TestHookPipelineContract(unittest.TestCase):
-    """Validate static wiring for the specialized post-tool hook pipeline."""
+    """Validate static wiring for the post-tool hook pipeline."""
 
     def test_hook_config_file_exists(self) -> None:
         """Ensure the post-tool hook configuration artifact exists."""
@@ -40,25 +39,11 @@ class TestHookPipelineContract(unittest.TestCase):
         self.assertEqual(entry.get("timeout"), 300)
         self.assertIsInstance(entry.get("command"), str)
 
-    def test_pipeline_executes_specialized_gates_in_fail_fast_order(self) -> None:
-        """Require markdown -> integrity -> python-doc ordering in the hook chain."""
+    def test_pipeline_references_unified_gate_script(self) -> None:
+        """Require pipeline command to invoke the unified gate script."""
         data = json.loads(HOOK_CONFIG_PATH.read_text(encoding="utf-8"))
         command = data["hooks"]["PostToolUse"][0]["command"]
-
-        markdown_name = "post_tool_markdown_governance_gate.py"
-        integrity_name = "post_tool_agentic_asset_integrity_gate.py"
-        python_doc_name = "post_tool_python_doc_gate.py"
-
-        markdown_idx = command.find(markdown_name)
-        integrity_idx = command.find(integrity_name)
-        python_doc_idx = command.find(python_doc_name)
-
-        self.assertGreaterEqual(markdown_idx, 0)
-        self.assertGreaterEqual(integrity_idx, 0)
-        self.assertGreaterEqual(python_doc_idx, 0)
-        self.assertLess(markdown_idx, integrity_idx)
-        self.assertLess(integrity_idx, python_doc_idx)
-        self.assertGreaterEqual(command.count("&&"), 2)
+        self.assertIn("post_tool_gate.py", command)
 
     def test_pipeline_command_uses_shared_payload_and_repo_python_fallback(self) -> None:
         """Require shared payload piping and deterministic interpreter fallback wiring."""
@@ -68,17 +53,11 @@ class TestHookPipelineContract(unittest.TestCase):
         self.assertIn('PAYLOAD="$(cat)"', command)
         self.assertIn('PY_BIN="$REPO_ROOT/.venv/bin/python"', command)
         self.assertIn('if [ ! -x "$PY_BIN" ]; then PY_BIN="python3"; fi', command)
-        self.assertGreaterEqual(command.count("printf '%s' \"$PAYLOAD\" |"), 3)
 
-    def test_pipeline_referenced_gate_scripts_exist(self) -> None:
-        """Ensure every specialized hook script referenced by the pipeline exists."""
-        expected_scripts = (
-            REPO_ROOT / ".github" / "hooks" / "scripts" / "post_tool_markdown_governance_gate.py",
-            REPO_ROOT / ".github" / "hooks" / "scripts" / "post_tool_agentic_asset_integrity_gate.py",
-            REPO_ROOT / ".github" / "hooks" / "scripts" / "post_tool_python_doc_gate.py",
-        )
-        for script_path in expected_scripts:
-            self.assertTrue(script_path.exists(), f"Missing hook script: {script_path}")
+    def test_pipeline_referenced_gate_script_exists(self) -> None:
+        """Ensure the unified hook script referenced by the pipeline exists."""
+        gate_script = REPO_ROOT / ".github" / "hooks" / "scripts" / "post_tool_gate.py"
+        self.assertTrue(gate_script.exists(), f"Missing hook script: {gate_script}")
 
 
 if __name__ == "__main__":

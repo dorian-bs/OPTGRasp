@@ -1,10 +1,9 @@
-"""Regression and contract coverage for tests.test_agentic_markdown_governance_contract.
+"""Regression and contract coverage for agentic markdown governance.
 
 Role in runtime architecture:
     Protects deterministic LLM-agent workflow navigation by validating markdown
     governance contracts across `.github` and mirrored workflow notes.
 Key collaborators:
-    - `.github/GOVERNANCE-POLICY.md`
     - `.github/agentic-assets-registry.md`
     - `docs/llm-workflow.md`
 Invariants and safety constraints:
@@ -86,7 +85,6 @@ class TestAgenticMarkdownGovernanceContract(unittest.TestCase):
 
     def test_github_markdown_files_have_basic_frontmatter(self) -> None:
         """Require canonical metadata keys on .github markdown files."""
-
         for path in _iter_github_markdown_files():
             rel = _rel(path)
             frontmatter, error = _parse_frontmatter(path)
@@ -103,28 +101,52 @@ class TestAgenticMarkdownGovernanceContract(unittest.TestCase):
             tags = frontmatter.get("tags", "")
             self.assertTrue(tags.startswith("[") and tags.endswith("]"), f"{rel}: tags must be list literal")
 
-    def test_agent_prompt_instruction_skill_metadata_schema(self) -> None:
-        """Require schema-specific frontmatter fields for asset file types."""
-
-        required = {
-            ".agent.md": ("name", "description", "tools", "user-invocable", "argument-hint", "version"),
-            ".prompt.md": ("name", "description", "campaign", "phase"),
-            ".instructions.md": ("name", "description", "applyTo", "version"),
-            ".skill.md": ("name", "description", "inputs", "outputs", "trigger-patterns", "version"),
-        }
-
+    def test_agent_metadata_schema(self) -> None:
+        """Require schema-specific frontmatter fields for agent files."""
+        required = ("name", "description", "tools", "user-invocable", "version")
         for path in _iter_github_markdown_files():
             rel = _rel(path)
+            if not rel.endswith(".agent.md"):
+                continue
             frontmatter, _ = _parse_frontmatter(path)
+            for key in required:
+                self.assertIn(key, frontmatter, f"{rel}: missing key '{key}'")
 
-            for suffix, keys in required.items():
-                if rel.endswith(suffix):
-                    for key in keys:
-                        self.assertIn(key, frontmatter, f"{rel}: missing key '{key}'")
+    def test_prompt_metadata_schema(self) -> None:
+        """Require schema-specific frontmatter fields for prompt files."""
+        required = ("name", "description")
+        for path in _iter_github_markdown_files():
+            rel = _rel(path)
+            if not rel.endswith(".prompt.md"):
+                continue
+            frontmatter, _ = _parse_frontmatter(path)
+            for key in required:
+                self.assertIn(key, frontmatter, f"{rel}: missing key '{key}'")
+
+    def test_instruction_metadata_schema(self) -> None:
+        """Require schema-specific frontmatter fields for instruction files."""
+        required = ("name", "description", "applyTo", "version")
+        for path in _iter_github_markdown_files():
+            rel = _rel(path)
+            if not rel.endswith(".instructions.md"):
+                continue
+            frontmatter, _ = _parse_frontmatter(path)
+            for key in required:
+                self.assertIn(key, frontmatter, f"{rel}: missing key '{key}'")
+
+    def test_skill_metadata_schema(self) -> None:
+        """Require schema-specific frontmatter fields for skill files."""
+        required = ("name", "description", "inputs", "outputs", "trigger-patterns", "version")
+        for path in _iter_github_markdown_files():
+            rel = _rel(path)
+            if not rel.endswith(".skill.md"):
+                continue
+            frontmatter, _ = _parse_frontmatter(path)
+            for key in required:
+                self.assertIn(key, frontmatter, f"{rel}: missing key '{key}'")
 
     def test_asset_filenames_use_kebab_case(self) -> None:
         """Require lowercase kebab-case stems for agentic markdown asset files."""
-
         for path in _iter_github_markdown_files():
             rel = _rel(path)
             name = path.name
@@ -134,8 +156,7 @@ class TestAgenticMarkdownGovernanceContract(unittest.TestCase):
                     self.assertRegex(stem, pattern, f"{rel}: invalid kebab-case stem")
 
     def test_active_assets_are_indexed(self) -> None:
-        """Require active assets to be listed in top-level and category indexes."""
-
+        """Require active assets to be listed in the agentic-assets-registry."""
         top_index = (REPO_ROOT / ".github" / "agentic-assets-registry.md").read_text(encoding="utf-8")
 
         for path in _iter_github_markdown_files():
@@ -150,30 +171,22 @@ class TestAgenticMarkdownGovernanceContract(unittest.TestCase):
             self.assertIn(rel, top_index, f"{rel}: missing from .github/agentic-assets-registry.md")
 
     def test_github_markdown_links_resolve(self) -> None:
-        """Require internal markdown links in .github docs to resolve to existing paths."""
-
+        """Require internal markdown links to resolve to existing paths."""
         for path in _iter_github_markdown_files():
             rel = _rel(path)
             text = path.read_text(encoding="utf-8")
             for target in _extract_links(text):
-                if target.startswith("http://") or target.startswith("https://") or target.startswith("mailto:"):
+                if target.startswith(("http://", "https://", "mailto:", "#")):
                     continue
-                if target.startswith("#"):
-                    continue
-
                 clean = target.split("#", 1)[0]
                 if not clean:
                     continue
-
                 resolved = _resolve_link(path, clean)
                 self.assertTrue(resolved.exists(), f"{rel}: broken link target '{clean}'")
 
-    def test_reference_workflow_index_and_registry_exist(self) -> None:
+    def test_reference_workflow_doc_exists(self) -> None:
         """Require consolidated workflow doc to exist."""
-
-        workflow_doc = REPO_ROOT / "docs" / "llm-workflow.md"
-
-        self.assertTrue(workflow_doc.exists(), "Missing docs/llm-workflow.md")
+        self.assertTrue((REPO_ROOT / "docs" / "llm-workflow.md").exists())
 
 
 if __name__ == "__main__":
