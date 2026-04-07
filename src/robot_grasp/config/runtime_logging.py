@@ -124,15 +124,6 @@ class _RunContextFilter(logging.Filter):
         return True
 
 
-class _TextFormatter(logging.Formatter):
-    """Text formatter that guarantees required structured metadata keys."""
-
-    def format(self, record: logging.LogRecord) -> str:
-        """Render text logs with stable fallback metadata values."""
-
-        return super().format(record)
-
-
 class _JsonFormatter(logging.Formatter):
     """Formatter that emits line-delimited JSON events for machine ingestion."""
 
@@ -206,7 +197,7 @@ def configure_runtime_logging(*, component: str | None = None, force: bool = Fal
     if log_format == "json":
         formatter: logging.Formatter = _JsonFormatter()
     else:
-        formatter = _TextFormatter(
+        formatter = logging.Formatter(
             fmt=(
                 "%(asctime)s %(levelname)s %(name)s "
                 "run_id=%(run_id)s component=%(component)s event=%(event)s %(message)s"

@@ -44,6 +44,20 @@ from robot_grasp.optimization.core.evolution import (
     sample_uniform,
     vector_to_candidate,
 )
+from robot_grasp.optimization.core.fitness import (
+    compute_fitness_score,
+    controller_compute_stage_ms as _controller_compute_stage_ms_impl,
+    resolve_fitness_weights,
+)
+from robot_grasp.optimization.core.engine import (
+    cmaes_next_population as _cmaes_next_population_impl,
+    evaluation_scenario_sequence as _evaluation_scenario_sequence_impl,
+    mutate_candidate as _mutate_candidate_impl,
+    optimization_eval_poll_sleep_s as _optimization_eval_poll_sleep_s_impl,
+    optimization_segment_wall_timeout_s as _optimization_segment_wall_timeout_s_impl,
+    random_candidate as _random_candidate_impl,
+    resolve_cma_params,
+)
 from robot_grasp.optimization.variables.registry import (
     CONTROLLER_GENE_LABELS,
     CONTROLLER_GENE_ORDER,
@@ -1217,7 +1231,6 @@ class UIOptimizationMixin:
         *,
         sensor_groups,
         families,
-        scenarios,
         young_range,
         damping_range,
         poisson_range,
@@ -1227,7 +1240,6 @@ class UIOptimizationMixin:
         return build_optimization_evolution_spec(
             sensor_groups=sensor_groups,
             families=families,
-            scenarios=scenarios,
             young_range=young_range,
             damping_range=damping_range,
             poisson_range=poisson_range,
@@ -1235,12 +1247,11 @@ class UIOptimizationMixin:
             controller_cfg=controller_cfg,
         )
 
-    def _record_optimization_individual_evolution(self, candidate, spec, category_counts, evaluated_count, pop_size=1):
+    def _record_optimization_individual_evolution(self, candidate, spec, evaluated_count, pop_size=1):
         return record_optimization_individual_evolution(
             self.state,
             candidate,
             spec,
-            category_counts,
             evaluated_count,
             pop_size,
         )
@@ -1405,20 +1416,7 @@ class UIOptimizationMixin:
 
     @staticmethod
     def _evaluation_scenario_sequence(candidate, scenario_pool):
-        seen = set()
-        ordered_pool = []
-        for value in list(scenario_pool or []):
-            scenario_id = str(value or "").strip()
-            if not scenario_id or scenario_id in seen:
-                continue
-            ordered_pool.append(scenario_id)
-            seen.add(scenario_id)
-
-        if ordered_pool:
-            return ordered_pool
-
-        fallback = str(candidate.get("scenario_id", ui_defaults.DEFAULT_SCENARIO_ID) or ui_defaults.DEFAULT_SCENARIO_ID)
-        return [fallback]
+        return _evaluation_scenario_sequence_impl(candidate, scenario_pool)
 
     @staticmethod
     def _scenario_duration_s(scenario_id):
@@ -1471,16 +1469,13 @@ class UIOptimizationMixin:
     def _optimization_eval_poll_sleep_s(speed_scale):
         """Return optimization polling sleep with high-speed scaling support."""
 
-        scale = float(max(1e-6, float(speed_scale)))
-        return float(max(5e-4, 0.05 / scale))
+        return _optimization_eval_poll_sleep_s_impl(speed_scale)
 
     @staticmethod
     def _optimization_segment_wall_timeout_s(sub_segment_duration, speed_scale):
         """Return watchdog timeout that still scales for high speed factors."""
 
-        duration_s = float(max(1e-3, float(sub_segment_duration)))
-        scale = float(max(1e-6, float(speed_scale)))
-        return float(max(0.4, (duration_s / scale) * 20.0))
+        return _optimization_segment_wall_timeout_s_impl(sub_segment_duration, speed_scale)
 
     def _parallel_preview_enabled(self):
         """Allow preview evaluation only when a visible runtime is active."""
@@ -1501,40 +1496,7 @@ class UIOptimizationMixin:
     def _controller_compute_stage_ms(debug_info):
         """Extract controller compute duration estimate in milliseconds."""
 
-        if not isinstance(debug_info, dict):
-            return 0.0
-
-        runtime_perf = debug_info.get("runtime_perf", {})
-        if isinstance(runtime_perf, dict):
-            stage_avg_ms = runtime_perf.get("stage_avg_ms", {})
-            if isinstance(stage_avg_ms, dict):
-                try:
-                    controller_advance_ms = float(stage_avg_ms.get("controller_advance", 0.0) or 0.0)
-                except (TypeError, ValueError):
-                    controller_advance_ms = 0.0
-                if np.isfinite(controller_advance_ms) and controller_advance_ms >= 0.0:
-                    return float(controller_advance_ms)
-
-            stage_share_pct = runtime_perf.get("stage_share_pct", {})
-            if isinstance(stage_share_pct, dict):
-                try:
-                    controller_share_pct = float(stage_share_pct.get("controller_advance", 0.0) or 0.0)
-                except (TypeError, ValueError):
-                    controller_share_pct = 0.0
-                try:
-                    avg_loop_ms = float(
-                        runtime_perf.get(
-                            "avg_loop_ms",
-                            debug_info.get("runtime_perf_avg_loop_ms", 0.0),
-                        )
-                        or 0.0
-                    )
-                except (TypeError, ValueError):
-                    avg_loop_ms = 0.0
-                if np.isfinite(controller_share_pct) and np.isfinite(avg_loop_ms):
-                    return float(max(0.0, avg_loop_ms * max(0.0, controller_share_pct) / 100.0))
-
-        return 0.0
+        return _controller_compute_stage_ms_impl(debug_info)
 
     def _optimization_external_stop_requested(self):
         """Return True when an out-of-band stop event has been signaled."""
@@ -1745,79 +1707,14 @@ class UIOptimizationMixin:
                 "eval_sample_count": int(len(force_errors)),
             }
 
-        mean_error = float(np.mean(force_errors))
-        mean_ideal_input_gap = float(np.mean(ideal_input_gaps)) if ideal_input_gaps else 0.0
-        mean_overshoot = float(np.mean(overshoots)) if overshoots else 0.0
-        std_abs_error = float(np.std(force_errors)) if len(force_errors) > 1 else 0.0
-        mean_abs_command = float(np.mean(command_efforts)) if command_efforts else 0.0
-        mean_controller_compute_ms = float(np.mean(controller_compute_ms_values)) if controller_compute_ms_values else 0.0
-        error_weight = float(np.clip(
-            float(getattr(self, "optimization_fitness_error_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_ERROR_WEIGHT", 1.0))),
-            getattr(ui_defaults, "OPTIMIZATION_FITNESS_ERROR_WEIGHT_MIN", 0.0),
-            getattr(ui_defaults, "OPTIMIZATION_FITNESS_ERROR_WEIGHT_MAX", 10.0),
-        ))
-        ideal_input_weight = float(np.clip(
-            float(getattr(self, "optimization_fitness_ideal_input_similarity_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_IDEAL_INPUT_SIMILARITY_WEIGHT", 0.35))),
-            getattr(ui_defaults, "OPTIMIZATION_FITNESS_IDEAL_INPUT_SIMILARITY_WEIGHT_MIN", 0.0),
-            getattr(ui_defaults, "OPTIMIZATION_FITNESS_IDEAL_INPUT_SIMILARITY_WEIGHT_MAX", 10.0),
-        ))
-        overshoot_weight = float(np.clip(
-            float(getattr(self, "optimization_fitness_overshoot_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_OVERSHOOT_WEIGHT", 0.60))),
-            getattr(ui_defaults, "OPTIMIZATION_FITNESS_OVERSHOOT_WEIGHT_MIN", 0.0),
-            getattr(ui_defaults, "OPTIMIZATION_FITNESS_OVERSHOOT_WEIGHT_MAX", 10.0),
-        ))
-        stability_weight = float(np.clip(
-            float(getattr(self, "optimization_fitness_stability_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_STABILITY_WEIGHT", 0.20))),
-            getattr(ui_defaults, "OPTIMIZATION_FITNESS_STABILITY_WEIGHT_MIN", 0.0),
-            getattr(ui_defaults, "OPTIMIZATION_FITNESS_STABILITY_WEIGHT_MAX", 10.0),
-        ))
-        command_effort_weight = float(np.clip(
-            float(getattr(self, "optimization_fitness_command_effort_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_COMMAND_EFFORT_WEIGHT", 0.05))),
-            getattr(ui_defaults, "OPTIMIZATION_FITNESS_COMMAND_EFFORT_WEIGHT_MIN", 0.0),
-            getattr(ui_defaults, "OPTIMIZATION_FITNESS_COMMAND_EFFORT_WEIGHT_MAX", 5.0),
-        ))
-        controller_compute_weight = float(np.clip(
-            float(getattr(self, "optimization_fitness_controller_compute_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_CONTROLLER_COMPUTE_WEIGHT", 0.0))),
-            getattr(ui_defaults, "OPTIMIZATION_FITNESS_CONTROLLER_COMPUTE_WEIGHT_MIN", 0.0),
-            getattr(ui_defaults, "OPTIMIZATION_FITNESS_CONTROLLER_COMPUTE_WEIGHT_MAX", 10.0),
-        ))
-        noise_quality_weight = float(np.clip(
-            float(getattr(self, "optimization_fitness_noise_quality_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_NOISE_QUALITY_WEIGHT", 0.15))),
-            getattr(ui_defaults, "OPTIMIZATION_FITNESS_NOISE_QUALITY_WEIGHT_MIN", 0.0),
-            getattr(ui_defaults, "OPTIMIZATION_FITNESS_NOISE_QUALITY_WEIGHT_MAX", 10.0),
-        ))
-
-        # Mean absolute consecutive difference in force errors — proxy for measurement noise.
-        errors_arr = np.array(force_errors)
-        mean_abs_consecutive_diff = float(np.mean(np.abs(np.diff(errors_arr)))) if len(errors_arr) > 1 else 0.0
-
-        # Maximize fitness by minimizing multi-objective penalties across tracking and control realism.
-        fitness = float(-(
-            (error_weight * mean_error)
-            + (ideal_input_weight * mean_ideal_input_gap)
-            + (overshoot_weight * mean_overshoot)
-            + (stability_weight * std_abs_error)
-            + (command_effort_weight * mean_abs_command)
-            + (controller_compute_weight * mean_controller_compute_ms)
-            + (noise_quality_weight * mean_abs_consecutive_diff)
-        ))
+        weights = resolve_fitness_weights(self)
+        fitness, metrics = compute_fitness_score(
+            force_errors, ideal_input_gaps, overshoots,
+            command_efforts, controller_compute_ms_values, weights,
+        )
         eval_wall_s = float(max(0.0, time.perf_counter() - eval_wall_start_s))
         eval_wall_per_sim_s = float(eval_wall_s / max(1e-9, float(total_sim_elapsed)))
-        return fitness, {
-            "mean_abs_error": mean_error,
-            "mean_abs_ideal_input_gap": mean_ideal_input_gap,
-            "mean_overshoot": mean_overshoot,
-            "std_abs_error": std_abs_error,
-            "mean_abs_command": mean_abs_command,
-            "mean_controller_compute_ms": mean_controller_compute_ms,
-            "mean_abs_consecutive_diff": mean_abs_consecutive_diff,
-            "error_weight": error_weight,
-            "ideal_input_weight": ideal_input_weight,
-            "overshoot_weight": overshoot_weight,
-            "stability_weight": stability_weight,
-            "command_effort_weight": command_effort_weight,
-            "controller_compute_weight": controller_compute_weight,
-            "noise_quality_weight": noise_quality_weight,
+        metrics.update({
             "warmup_duration_s": float(warmup_duration),
             "eval_scenario_id": str(eval_scenarios[0]),
             "eval_scenario_ids": list(eval_scenarios),
@@ -1826,7 +1723,8 @@ class UIOptimizationMixin:
             "eval_wall_s": float(eval_wall_s),
             "eval_wall_per_sim_s": float(eval_wall_per_sim_s),
             "eval_sample_count": int(len(force_errors)),
-        }
+        })
+        return fitness, metrics
 
     def _evaluate_candidate_event_driven(self, candidate, baseline_overrides, *, scenario_pool=None, rng=None):
         """Event-driven candidate evaluation using inline FitnessAccumulator.
@@ -1936,79 +1834,14 @@ class UIOptimizationMixin:
                 "eval_sample_count": 0,
             }
 
-        mean_error = float(np.mean(force_errors))
-        mean_ideal_input_gap = float(np.mean(ideal_input_gaps)) if ideal_input_gaps else 0.0
-        mean_overshoot = float(np.mean(overshoots)) if overshoots else 0.0
-        std_abs_error = float(np.std(force_errors)) if len(force_errors) > 1 else 0.0
-        mean_abs_command = float(np.mean(command_efforts)) if command_efforts else 0.0
-        mean_controller_compute_ms = float(np.mean(controller_compute_ms_values)) if controller_compute_ms_values else 0.0
-
-        error_weight = float(np.clip(
-            float(getattr(self, "optimization_fitness_error_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_ERROR_WEIGHT", 1.0))),
-            getattr(ui_defaults, "OPTIMIZATION_FITNESS_ERROR_WEIGHT_MIN", 0.0),
-            getattr(ui_defaults, "OPTIMIZATION_FITNESS_ERROR_WEIGHT_MAX", 10.0),
-        ))
-        ideal_input_weight = float(np.clip(
-            float(getattr(self, "optimization_fitness_ideal_input_similarity_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_IDEAL_INPUT_SIMILARITY_WEIGHT", 0.35))),
-            getattr(ui_defaults, "OPTIMIZATION_FITNESS_IDEAL_INPUT_SIMILARITY_WEIGHT_MIN", 0.0),
-            getattr(ui_defaults, "OPTIMIZATION_FITNESS_IDEAL_INPUT_SIMILARITY_WEIGHT_MAX", 10.0),
-        ))
-        overshoot_weight = float(np.clip(
-            float(getattr(self, "optimization_fitness_overshoot_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_OVERSHOOT_WEIGHT", 0.60))),
-            getattr(ui_defaults, "OPTIMIZATION_FITNESS_OVERSHOOT_WEIGHT_MIN", 0.0),
-            getattr(ui_defaults, "OPTIMIZATION_FITNESS_OVERSHOOT_WEIGHT_MAX", 10.0),
-        ))
-        stability_weight = float(np.clip(
-            float(getattr(self, "optimization_fitness_stability_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_STABILITY_WEIGHT", 0.20))),
-            getattr(ui_defaults, "OPTIMIZATION_FITNESS_STABILITY_WEIGHT_MIN", 0.0),
-            getattr(ui_defaults, "OPTIMIZATION_FITNESS_STABILITY_WEIGHT_MAX", 10.0),
-        ))
-        command_effort_weight = float(np.clip(
-            float(getattr(self, "optimization_fitness_command_effort_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_COMMAND_EFFORT_WEIGHT", 0.05))),
-            getattr(ui_defaults, "OPTIMIZATION_FITNESS_COMMAND_EFFORT_WEIGHT_MIN", 0.0),
-            getattr(ui_defaults, "OPTIMIZATION_FITNESS_COMMAND_EFFORT_WEIGHT_MAX", 5.0),
-        ))
-        controller_compute_weight = float(np.clip(
-            float(getattr(self, "optimization_fitness_controller_compute_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_CONTROLLER_COMPUTE_WEIGHT", 0.0))),
-            getattr(ui_defaults, "OPTIMIZATION_FITNESS_CONTROLLER_COMPUTE_WEIGHT_MIN", 0.0),
-            getattr(ui_defaults, "OPTIMIZATION_FITNESS_CONTROLLER_COMPUTE_WEIGHT_MAX", 10.0),
-        ))
-        noise_quality_weight = float(np.clip(
-            float(getattr(self, "optimization_fitness_noise_quality_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_NOISE_QUALITY_WEIGHT", 0.15))),
-            getattr(ui_defaults, "OPTIMIZATION_FITNESS_NOISE_QUALITY_WEIGHT_MIN", 0.0),
-            getattr(ui_defaults, "OPTIMIZATION_FITNESS_NOISE_QUALITY_WEIGHT_MAX", 10.0),
-        ))
-
-        # Mean absolute consecutive difference in force errors — proxy for measurement noise.
-        errors_arr = np.array(force_errors)
-        mean_abs_consecutive_diff = float(np.mean(np.abs(np.diff(errors_arr)))) if len(errors_arr) > 1 else 0.0
-
-        fitness = float(-(
-            (error_weight * mean_error)
-            + (ideal_input_weight * mean_ideal_input_gap)
-            + (overshoot_weight * mean_overshoot)
-            + (stability_weight * std_abs_error)
-            + (command_effort_weight * mean_abs_command)
-            + (controller_compute_weight * mean_controller_compute_ms)
-            + (noise_quality_weight * mean_abs_consecutive_diff)
-        ))
+        weights = resolve_fitness_weights(self)
+        fitness, metrics = compute_fitness_score(
+            force_errors, ideal_input_gaps, overshoots,
+            command_efforts, controller_compute_ms_values, weights,
+        )
         eval_wall_s = float(max(0.0, time.perf_counter() - eval_wall_start_s))
         eval_wall_per_sim_s = float(eval_wall_s / max(1e-9, float(total_sim_elapsed)))
-        return fitness, {
-            "mean_abs_error": mean_error,
-            "mean_abs_ideal_input_gap": mean_ideal_input_gap,
-            "mean_overshoot": mean_overshoot,
-            "std_abs_error": std_abs_error,
-            "mean_abs_command": mean_abs_command,
-            "mean_controller_compute_ms": mean_controller_compute_ms,
-            "mean_abs_consecutive_diff": mean_abs_consecutive_diff,
-            "error_weight": error_weight,
-            "ideal_input_weight": ideal_input_weight,
-            "overshoot_weight": overshoot_weight,
-            "stability_weight": stability_weight,
-            "command_effort_weight": command_effort_weight,
-            "controller_compute_weight": controller_compute_weight,
-            "noise_quality_weight": noise_quality_weight,
+        metrics.update({
             "warmup_duration_s": float(warmup_duration),
             "eval_scenario_id": str(eval_scenarios[0]),
             "eval_scenario_ids": list(eval_scenarios),
@@ -2017,7 +1850,8 @@ class UIOptimizationMixin:
             "eval_wall_s": float(eval_wall_s),
             "eval_wall_per_sim_s": float(eval_wall_per_sim_s),
             "eval_sample_count": int(len(force_errors)),
-        }
+        })
+        return fitness, metrics
 
     def _random_candidate(
         self,
@@ -2031,77 +1865,11 @@ class UIOptimizationMixin:
         material_cfg,
         controller_cfg,
     ):
-        family = str(rng.choice(families))
-        candidate = {
-            "sensor_group": list(rng.choice(sensor_groups)),
-            "family": family,
-            "scenario_id": str(rng.choice(scenarios)),
-            "tip_body": sensor_defaults.canonical_tip_body_type(material_cfg.get("tip_body", sensor_defaults.DEFAULT_TIP_BODY_TYPE)),
-        }
-        if str(material_cfg.get("mode", "continuous")) == "continuous":
-            if bool(material_cfg.get("enabled", True)):
-                candidate["young"] = self._sample_uniform(rng, young_range[0], young_range[1])
-                candidate["damping"] = self._sample_uniform(rng, damping_range[0], damping_range[1])
-                candidate["poisson"] = self._sample_uniform(rng, poisson_range[0], poisson_range[1])
-            else:
-                candidate["young"] = float(material_cfg.get("fixed_young", young_range[0]))
-                candidate["damping"] = float(material_cfg.get("fixed_damping", damping_range[0]))
-                candidate["poisson"] = float(material_cfg.get("fixed_poisson", poisson_range[0]))
-        else:
-            if bool(material_cfg.get("enabled", True)):
-                profile = str(rng.choice(material_cfg.get("presets", [sensor_defaults.DEFAULT_TIP_MATERIAL_PROFILE])))
-            else:
-                profile = str(material_cfg.get("fixed_profile", sensor_defaults.DEFAULT_TIP_MATERIAL_PROFILE))
-            candidate["tip_material_profile"] = sensor_defaults.canonical_tip_material_profile(profile)
-
-        if bool(material_cfg.get("enabled", True)):
-            candidate["object_young"] = self._sample_uniform(rng, young_range[0], young_range[1])
-            candidate["object_damping"] = self._sample_uniform(rng, damping_range[0], damping_range[1])
-            candidate["object_poisson"] = self._sample_uniform(rng, poisson_range[0], poisson_range[1])
-        else:
-            fixed_object = ui_defaults.object_material_continuous_from_preset(
-                material_cfg.get("fixed_object_preset", getattr(ui_defaults, "DEFAULT_OBJECT_MATERIAL_PRESET", "balanced"))
-            )
-            candidate["object_young"] = float(fixed_object.get("young", ui_defaults.OPT_YOUNG_MIN))
-            candidate["object_damping"] = float(fixed_object.get("damping", ui_defaults.OPT_DAMPING_MIN))
-            candidate["object_poisson"] = float(fixed_object.get("poisson", ui_defaults.OPT_POISSON_MIN))
-        if bool(controller_cfg.get("enabled", False)):
-            opt_genes = set(controller_cfg.get("opt_genes", set()))
-            fixed = dict(controller_cfg.get("fixed", {}))
-            fixed_defaults = controller_default_fixed_values()
-            for gene in CONTROLLER_GENE_ORDER:
-                if gene == "controller_type":
-                    if gene in opt_genes:
-                        candidate[gene] = str(rng.choice(controller_cfg.get("types", [ui_defaults.DEFAULT_CONTROLLER_TYPE])))
-                    else:
-                        candidate[gene] = str(fixed.get(gene, fixed_defaults[gene]))
-                    continue
-                if gene == "controller_input_filter_method":
-                    if gene in opt_genes:
-                        candidate[gene] = str(rng.choice(controller_cfg.get(gene, [getattr(ui_defaults, "DEFAULT_CONTROLLER_INPUT_FILTER_METHOD", "lpf")])))
-                    else:
-                        candidate[gene] = str(fixed.get(gene, fixed_defaults[gene]))
-                    continue
-                if gene not in CONTROLLER_NUMERIC_GENES:
-                    continue
-
-                bounds = controller_cfg.get(gene)
-                if gene in opt_genes and isinstance(bounds, (tuple, list)) and len(bounds) >= 2:
-                    sampled = self._sample_uniform(rng, bounds[0], bounds[1])
-                    if gene in CONTROLLER_INTEGER_GENES:
-                        candidate[gene] = int(round(sampled))
-                    else:
-                        candidate[gene] = float(sampled)
-                    continue
-
-                fallback = fixed.get(gene, fixed_defaults[gene])
-                if gene in CONTROLLER_INTEGER_GENES:
-                    candidate[gene] = int(fallback)
-                else:
-                    candidate[gene] = float(fallback)
-        else:
-            candidate.update(dict(controller_cfg.get("fixed_manual", {}) or {}))
-        return self._clip_candidate(candidate)
+        return _random_candidate_impl(
+            rng, sensor_groups, families, scenarios,
+            young_range, damping_range, poisson_range,
+            material_cfg, controller_cfg,
+        )
 
     def _mutate_candidate(
         self,
@@ -2116,94 +1884,12 @@ class UIOptimizationMixin:
         material_cfg,
         controller_cfg,
     ):
-        out = dict(base)
-        out["tip_body"] = sensor_defaults.canonical_tip_body_type(
-            out.get("tip_body", material_cfg.get("tip_body", sensor_defaults.DEFAULT_TIP_BODY_TYPE))
-        )
         mutation_ratio = float(getattr(self, "optimization_mutation_std_ratio", ui_defaults.DEFAULT_OPTIMIZATION_MUTATION_STD_RATIO))
-
-        if rng.random() < 0.2:
-            out["sensor_group"] = list(rng.choice(sensor_groups))
-        if bool(material_cfg.get("enabled", True)) and rng.random() < 0.2:
-            out["family"] = str(rng.choice(families))
-        if rng.random() < 0.3:
-            out["scenario_id"] = str(rng.choice(scenarios))
-
-        young_span = max(1.0, float(young_range[1] - young_range[0]))
-        damping_span = max(1e-6, float(damping_range[1] - damping_range[0]))
-        poisson_span = max(1e-6, float(poisson_range[1] - poisson_range[0]))
-
-        if str(material_cfg.get("mode", "continuous")) == "continuous":
-            if bool(material_cfg.get("enabled", True)):
-                out["young"] = float(out.get("young", young_range[0])) + rng.normalvariate(0.0, mutation_ratio * young_span)
-                out["damping"] = float(out.get("damping", damping_range[0])) + rng.normalvariate(0.0, mutation_ratio * damping_span)
-                out["poisson"] = float(out.get("poisson", poisson_range[0])) + rng.normalvariate(0.0, mutation_ratio * poisson_span)
-            else:
-                out["young"] = float(material_cfg.get("fixed_young", young_range[0]))
-                out["damping"] = float(material_cfg.get("fixed_damping", damping_range[0]))
-                out["poisson"] = float(material_cfg.get("fixed_poisson", poisson_range[0]))
-        elif bool(material_cfg.get("enabled", True)) and rng.random() < 0.2:
-            out["tip_material_profile"] = str(rng.choice(material_cfg.get("presets", [sensor_defaults.DEFAULT_TIP_MATERIAL_PROFILE])))
-        else:
-            out["tip_material_profile"] = str(material_cfg.get("fixed_profile", sensor_defaults.DEFAULT_TIP_MATERIAL_PROFILE))
-
-        if bool(material_cfg.get("enabled", True)):
-            out["object_young"] = float(out.get("object_young", young_range[0])) + rng.normalvariate(0.0, mutation_ratio * young_span)
-            out["object_damping"] = float(out.get("object_damping", damping_range[0])) + rng.normalvariate(0.0, mutation_ratio * damping_span)
-            out["object_poisson"] = float(out.get("object_poisson", poisson_range[0])) + rng.normalvariate(0.0, mutation_ratio * poisson_span)
-        else:
-            fixed_object = ui_defaults.object_material_continuous_from_preset(
-                material_cfg.get("fixed_object_preset", getattr(ui_defaults, "DEFAULT_OBJECT_MATERIAL_PRESET", "balanced"))
-            )
-            out["object_young"] = float(fixed_object.get("young", ui_defaults.OPT_YOUNG_MIN))
-            out["object_damping"] = float(fixed_object.get("damping", ui_defaults.OPT_DAMPING_MIN))
-            out["object_poisson"] = float(fixed_object.get("poisson", ui_defaults.OPT_POISSON_MIN))
-
-        if bool(controller_cfg.get("enabled", False)):
-            opt_genes = set(controller_cfg.get("opt_genes", set()))
-            if ("controller_type" in opt_genes) and rng.random() < 0.2:
-                out["controller_type"] = str(rng.choice(controller_cfg["types"]))
-            if ("controller_input_filter_method" in opt_genes) and rng.random() < 0.2:
-                out["controller_input_filter_method"] = str(rng.choice(controller_cfg["controller_input_filter_method"]))
-
-            for key in CONTROLLER_NUMERIC_GENES:
-                bounds = controller_cfg.get(key)
-                if key not in opt_genes or not isinstance(bounds, (tuple, list)) or len(bounds) < 2:
-                    continue
-                lo, hi = float(bounds[0]), float(bounds[1])
-                span = max(1e-9, float(hi - lo))
-                curr = float(out.get(key, lo))
-                mutated = curr + rng.normalvariate(0.0, mutation_ratio * span)
-                if key in CONTROLLER_INTEGER_GENES:
-                    out[key] = int(round(mutated))
-                else:
-                    out[key] = float(mutated)
-
-        out = self._clip_candidate(out)
-        if str(material_cfg.get("mode", "continuous")) == "continuous":
-            out["young"] = float(np.clip(out["young"], young_range[0], young_range[1]))
-            out["damping"] = float(np.clip(out["damping"], damping_range[0], damping_range[1]))
-            out["poisson"] = float(np.clip(out["poisson"], poisson_range[0], poisson_range[1]))
-
-        if bool(material_cfg.get("enabled", True)):
-            out["object_young"] = float(np.clip(float(out.get("object_young", young_range[0])), young_range[0], young_range[1]))
-            out["object_damping"] = float(np.clip(float(out.get("object_damping", damping_range[0])), damping_range[0], damping_range[1]))
-            out["object_poisson"] = float(np.clip(float(out.get("object_poisson", poisson_range[0])), poisson_range[0], poisson_range[1]))
-
-        if bool(controller_cfg.get("enabled", False)):
-            for key in CONTROLLER_NUMERIC_GENES:
-                bounds = controller_cfg.get(key)
-                if not isinstance(bounds, (tuple, list)) or len(bounds) < 2:
-                    continue
-                lo, hi = float(bounds[0]), float(bounds[1])
-                if key in CONTROLLER_INTEGER_GENES:
-                    out[key] = int(np.clip(int(out.get(key, lo)), int(lo), int(hi)))
-                else:
-                    out[key] = float(np.clip(float(out.get(key, lo)), lo, hi))
-        else:
-            out.update(dict(controller_cfg.get("fixed_manual", {}) or {}))
-
-        return out
+        return _mutate_candidate_impl(
+            rng, base, sensor_groups, families, scenarios,
+            young_range, damping_range, poisson_range,
+            material_cfg, controller_cfg, mutation_ratio,
+        )
 
     @staticmethod
     def _continuous_gene_specs(young_range, damping_range, poisson_range, material_cfg, controller_cfg):
@@ -2237,144 +1923,15 @@ class UIOptimizationMixin:
         controller_cfg,
         cma_state,
     ):
-        elites = [dict(item.get("candidate", {}) or {}) for item in list(scored or [])[: int(max(1, elite_count))]]
-        if not elites:
-            return []
-
-        specs = self._continuous_gene_specs(
-            young_range,
-            damping_range,
-            poisson_range,
-            material_cfg,
-            controller_cfg,
+        mutation_ratio = float(getattr(self, "optimization_mutation_std_ratio", ui_defaults.DEFAULT_OPTIMIZATION_MUTATION_STD_RATIO))
+        cma_params = resolve_cma_params(self)
+        return _cmaes_next_population_impl(
+            rng, scored, pop_size, elite_count,
+            sensor_groups, families, scenarios,
+            young_range, damping_range, poisson_range,
+            material_cfg, controller_cfg,
+            cma_state, cma_params, mutation_ratio,
         )
-        if not specs:
-            next_population = [dict(c) for c in elites]
-            while len(next_population) < int(pop_size):
-                parent = dict(rng.choice(elites))
-                child = self._mutate_candidate(
-                    rng,
-                    parent,
-                    sensor_groups,
-                    families,
-                    scenarios,
-                    young_range,
-                    damping_range,
-                    poisson_range,
-                    material_cfg,
-                    controller_cfg,
-                )
-                next_population.append(child)
-            return next_population
-
-        elite_frac = float(np.clip(
-            float(getattr(self, "optimization_cma_elite_frac", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_CMA_ELITE_FRAC", 0.35))),
-            getattr(ui_defaults, "OPTIMIZATION_CMA_ELITE_FRAC_MIN", 0.05),
-            getattr(ui_defaults, "OPTIMIZATION_CMA_ELITE_FRAC_MAX", 0.9),
-        ))
-        mean_lr = float(np.clip(
-            float(getattr(self, "optimization_cma_mean_lr", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_CMA_MEAN_LR", 0.60))),
-            getattr(ui_defaults, "OPTIMIZATION_CMA_MEAN_LR_MIN", 0.05),
-            getattr(ui_defaults, "OPTIMIZATION_CMA_MEAN_LR_MAX", 1.0),
-        ))
-        cov_lr = float(np.clip(
-            float(getattr(self, "optimization_cma_cov_lr", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_CMA_COV_LR", 0.30))),
-            getattr(ui_defaults, "OPTIMIZATION_CMA_COV_LR_MIN", 0.01),
-            getattr(ui_defaults, "OPTIMIZATION_CMA_COV_LR_MAX", 1.0),
-        ))
-        step_scale = float(np.clip(
-            float(getattr(self, "optimization_cma_step_scale", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_CMA_STEP_SCALE", 0.35))),
-            getattr(ui_defaults, "OPTIMIZATION_CMA_STEP_SCALE_MIN", 0.05),
-            getattr(ui_defaults, "OPTIMIZATION_CMA_STEP_SCALE_MAX", 3.0),
-        ))
-        cov_reg = float(np.clip(
-            float(getattr(self, "optimization_cma_cov_reg", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_CMA_COV_REG", 1e-5))),
-            getattr(ui_defaults, "OPTIMIZATION_CMA_COV_REG_MIN", 1e-8),
-            getattr(ui_defaults, "OPTIMIZATION_CMA_COV_REG_MAX", 1e-2),
-        ))
-        category_mut_prob = float(np.clip(
-            float(getattr(self, "optimization_cma_category_mutation_prob", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_CMA_CATEGORY_MUTATION_PROB", 0.20))),
-            getattr(ui_defaults, "OPTIMIZATION_CMA_CATEGORY_MUTATION_PROB_MIN", 0.0),
-            getattr(ui_defaults, "OPTIMIZATION_CMA_CATEGORY_MUTATION_PROB_MAX", 1.0),
-        ))
-
-        elite_for_cov_n = max(int(max(1, round(float(pop_size) * elite_frac))), int(elite_count))
-        elite_for_cov = [dict(item.get("candidate", {}) or {}) for item in list(scored or [])[:elite_for_cov_n]]
-
-        X = np.asarray([self._candidate_to_vector(c, specs) for c in elite_for_cov], dtype=np.float64)
-        d = int(X.shape[1])
-        # Operate in normalized [0,1] gene space to avoid scale-dominance across
-        # parameters with very different numeric ranges (e.g. young vs damping).
-        base_diag = np.full(d, 0.01, dtype=np.float64)
-
-        elite_mean = np.mean(X, axis=0)
-        if X.shape[0] >= 2:
-            elite_cov = np.cov(X, rowvar=False)
-        else:
-            elite_cov = np.diag(base_diag)
-
-        prev_mean = cma_state.get("mean")
-        prev_cov = cma_state.get("cov")
-        if prev_mean is None or np.asarray(prev_mean).shape != elite_mean.shape:
-            new_mean = elite_mean
-        else:
-            new_mean = ((1.0 - mean_lr) * np.asarray(prev_mean, dtype=np.float64)) + (mean_lr * elite_mean)
-
-        if prev_cov is None or np.asarray(prev_cov).shape != np.asarray(elite_cov).shape:
-            mixed_cov = np.asarray(elite_cov, dtype=np.float64)
-        else:
-            mixed_cov = ((1.0 - cov_lr) * np.asarray(prev_cov, dtype=np.float64)) + (cov_lr * np.asarray(elite_cov, dtype=np.float64))
-
-        diag_anchor = max(1e-12, float(np.mean(base_diag)))
-        reg_cov = np.asarray(mixed_cov, dtype=np.float64) + ((cov_reg * diag_anchor) * np.eye(d, dtype=np.float64))
-        new_cov = self._psd_covariance(reg_cov, diag_floor=diag_anchor * 1e-6)
-        if new_cov is None:
-            new_cov = np.diag(base_diag)
-
-        cma_state["mean"] = np.asarray(new_mean, dtype=np.float64)
-        cma_state["cov"] = np.asarray(new_cov, dtype=np.float64)
-
-        sample_cov = self._psd_covariance((step_scale ** 2) * np.asarray(new_cov, dtype=np.float64), diag_floor=diag_anchor * 1e-6)
-        if sample_cov is None:
-            sample_cov = np.diag(np.maximum((step_scale ** 2) * base_diag, 1e-12))
-
-        children_n = max(0, int(pop_size) - len(elites))
-        np_rng = np.random.default_rng(int(rng.randrange(2**32 - 1)))
-        samples = np_rng.multivariate_normal(np.asarray(new_mean, dtype=np.float64), np.asarray(sample_cov, dtype=np.float64), size=children_n) if children_n > 0 else np.zeros((0, d), dtype=np.float64)
-
-        next_population = [self._clip_candidate(dict(c)) for c in elites]
-        opt_genes = set(controller_cfg.get("opt_genes", set())) if bool(controller_cfg.get("enabled", False)) else set()
-        for i in range(children_n):
-            parent = dict(rng.choice(elites))
-            child = self._vector_to_candidate(parent, specs, samples[i])
-
-            if rng.random() < category_mut_prob:
-                child["sensor_group"] = list(rng.choice(sensor_groups))
-            if bool(material_cfg.get("enabled", True)) and (rng.random() < category_mut_prob):
-                child["family"] = str(rng.choice(families))
-            if rng.random() < category_mut_prob:
-                child["scenario_id"] = str(rng.choice(scenarios))
-
-            if str(material_cfg.get("mode", "continuous")) == "preset_subset":
-                if bool(material_cfg.get("enabled", True)) and (rng.random() < category_mut_prob):
-                    child["tip_material_profile"] = str(rng.choice(material_cfg.get("presets", [sensor_defaults.DEFAULT_TIP_MATERIAL_PROFILE])))
-                elif not bool(material_cfg.get("enabled", True)):
-                    child["tip_material_profile"] = str(material_cfg.get("fixed_profile", sensor_defaults.DEFAULT_TIP_MATERIAL_PROFILE))
-
-            if not bool(material_cfg.get("enabled", True)):
-                fixed_object = ui_defaults.object_material_continuous_from_preset(
-                    material_cfg.get("fixed_object_preset", getattr(ui_defaults, "DEFAULT_OBJECT_MATERIAL_PRESET", "balanced"))
-                )
-                child["object_young"] = float(fixed_object.get("young", ui_defaults.OPT_YOUNG_MIN))
-                child["object_damping"] = float(fixed_object.get("damping", ui_defaults.OPT_DAMPING_MIN))
-                child["object_poisson"] = float(fixed_object.get("poisson", ui_defaults.OPT_POISSON_MIN))
-
-            if bool(controller_cfg.get("enabled", False)) and ("controller_type" in opt_genes) and (rng.random() < category_mut_prob):
-                child["controller_type"] = str(rng.choice(controller_cfg.get("types", [ui_defaults.DEFAULT_CONTROLLER_TYPE])))
-
-            next_population.append(self._clip_candidate(child))
-
-        return next_population
 
     def _wait_for_optimization_runtime_reset(self, timeout_s=12.0):
         deadline = time.perf_counter() + float(max(0.1, timeout_s))
@@ -2687,7 +2244,6 @@ class UIOptimizationMixin:
         evolution_spec = self._optimization_evolution_spec(
             sensor_groups=sensor_groups,
             families=families,
-            scenarios=scenarios,
             young_range=young_range,
             damping_range=damping_range,
             poisson_range=poisson_range,
@@ -2955,7 +2511,6 @@ class UIOptimizationMixin:
                             evaluated_individuals = self._record_optimization_individual_evolution(
                                 dict(row_candidate),
                                 evolution_spec,
-                                evolution_category_counts,
                                 evaluated_individuals,
                                 pop_size,
                             )
@@ -3045,7 +2600,6 @@ class UIOptimizationMixin:
                         evaluated_individuals = self._record_optimization_individual_evolution(
                             dict(candidate),
                             evolution_spec,
-                            evolution_category_counts,
                             evaluated_individuals,
                             pop_size,
                         )

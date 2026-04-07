@@ -1,0 +1,495 @@
+"""Optimization engine helpers extracted from UIOptimizationMixin.
+
+Role in runtime architecture:
+    Provides pure-function equivalents of candidate generation, mutation,
+    CMA-ES population breeding, scenario sequencing, and timing helpers
+    that were previously bound to the UI mixin.  Both the dashboard and
+    the headless runner delegate to these functions.
+Key collaborators:
+    - ``robot_grasp.optimization.core.defaults`` (constants / bounds)
+    - ``robot_grasp.optimization.core.evolution``  (vector/clip utilities)
+    - ``robot_grasp.optimization.variables.registry`` (controller gene spec)
+    - ``robot_grasp.robotics.sensing.defaults``     (sensor canonicalization)
+Invariants and safety constraints:
+    - No imports from ``robot_grasp.ui`` are allowed in this module.
+    - Candidate dictionaries returned must always be clipped to valid ranges.
+"""
+
+from __future__ import annotations
+
+from typing import Any, Sequence
+
+import numpy as np
+
+from robot_grasp.optimization.core import defaults as opt_defaults
+from robot_grasp.optimization.core.evolution import (
+    candidate_to_vector,
+    clip_candidate,
+    continuous_gene_specs,
+    psd_covariance,
+    sample_uniform,
+    vector_to_candidate,
+)
+from robot_grasp.optimization.variables.registry import (
+    CONTROLLER_GENE_ORDER,
+    CONTROLLER_INTEGER_GENES,
+    CONTROLLER_NUMERIC_GENES,
+    controller_default_fixed_values,
+)
+from robot_grasp.robotics.sensing import defaults as sensor_defaults
+
+
+# ---------------------------------------------------------------------------
+# Scenario helpers
+# ---------------------------------------------------------------------------
+
+def evaluation_scenario_sequence(
+    candidate: dict,
+    scenario_pool: Sequence[str] | None,
+) -> list[str]:
+    """Build de-duplicated, ordered scenario evaluation list."""
+
+    seen: set[str] = set()
+    ordered_pool: list[str] = []
+    for value in list(scenario_pool or []):
+        scenario_id = str(value or "").strip()
+        if not scenario_id or scenario_id in seen:
+            continue
+        ordered_pool.append(scenario_id)
+        seen.add(scenario_id)
+
+    if ordered_pool:
+        return ordered_pool
+
+    fallback = str(
+        candidate.get("scenario_id", opt_defaults.DEFAULT_SCENARIO_ID)
+        or opt_defaults.DEFAULT_SCENARIO_ID
+    )
+    return [fallback]
+
+
+# ---------------------------------------------------------------------------
+# Timing helpers
+# ---------------------------------------------------------------------------
+
+def optimization_eval_poll_sleep_s(speed_scale: float) -> float:
+    """Return optimization polling sleep with high-speed scaling support."""
+
+    scale = float(max(1e-6, float(speed_scale)))
+    return float(max(5e-4, 0.05 / scale))
+
+
+def optimization_segment_wall_timeout_s(
+    sub_segment_duration: float,
+    speed_scale: float,
+) -> float:
+    """Return watchdog timeout that still scales for high speed factors."""
+
+    duration_s = float(max(1e-3, float(sub_segment_duration)))
+    scale = float(max(1e-6, float(speed_scale)))
+    return float(max(0.4, (duration_s / scale) * 20.0))
+
+
+# ---------------------------------------------------------------------------
+# Candidate generation
+# ---------------------------------------------------------------------------
+
+def random_candidate(
+    rng,
+    sensor_groups: Sequence,
+    families: Sequence[str],
+    scenarios: Sequence[str],
+    young_range: tuple[float, float],
+    damping_range: tuple[float, float],
+    poisson_range: tuple[float, float],
+    material_cfg: dict[str, Any],
+    controller_cfg: dict[str, Any],
+) -> dict[str, Any]:
+    """Generate a fully random candidate within the configured search space."""
+
+    family = str(rng.choice(families))
+    candidate: dict[str, Any] = {
+        "sensor_group": list(rng.choice(sensor_groups)),
+        "family": family,
+        "scenario_id": str(rng.choice(scenarios)),
+        "tip_body": sensor_defaults.canonical_tip_body_type(
+            material_cfg.get("tip_body", sensor_defaults.DEFAULT_TIP_BODY_TYPE)
+        ),
+    }
+    if str(material_cfg.get("mode", "continuous")) == "continuous":
+        if bool(material_cfg.get("enabled", True)):
+            candidate["young"] = sample_uniform(rng, young_range[0], young_range[1])
+            candidate["damping"] = sample_uniform(rng, damping_range[0], damping_range[1])
+            candidate["poisson"] = sample_uniform(rng, poisson_range[0], poisson_range[1])
+        else:
+            candidate["young"] = float(material_cfg.get("fixed_young", young_range[0]))
+            candidate["damping"] = float(material_cfg.get("fixed_damping", damping_range[0]))
+            candidate["poisson"] = float(material_cfg.get("fixed_poisson", poisson_range[0]))
+    else:
+        if bool(material_cfg.get("enabled", True)):
+            profile = str(rng.choice(material_cfg.get("presets", [sensor_defaults.DEFAULT_TIP_MATERIAL_PROFILE])))
+        else:
+            profile = str(material_cfg.get("fixed_profile", sensor_defaults.DEFAULT_TIP_MATERIAL_PROFILE))
+        candidate["tip_material_profile"] = sensor_defaults.canonical_tip_material_profile(profile)
+
+    if bool(material_cfg.get("enabled", True)):
+        candidate["object_young"] = sample_uniform(rng, young_range[0], young_range[1])
+        candidate["object_damping"] = sample_uniform(rng, damping_range[0], damping_range[1])
+        candidate["object_poisson"] = sample_uniform(rng, poisson_range[0], poisson_range[1])
+    else:
+        fixed_object = opt_defaults.object_material_continuous_from_preset(
+            material_cfg.get("fixed_object_preset", opt_defaults.DEFAULT_OBJECT_MATERIAL_PRESET)
+        )
+        candidate["object_young"] = float(fixed_object.get("young", opt_defaults.OPT_YOUNG_MIN))
+        candidate["object_damping"] = float(fixed_object.get("damping", opt_defaults.OPT_DAMPING_MIN))
+        candidate["object_poisson"] = float(fixed_object.get("poisson", opt_defaults.OPT_POISSON_MIN))
+
+    if bool(controller_cfg.get("enabled", False)):
+        opt_genes = set(controller_cfg.get("opt_genes", set()))
+        fixed = dict(controller_cfg.get("fixed", {}))
+        fixed_defaults = controller_default_fixed_values()
+        for gene in CONTROLLER_GENE_ORDER:
+            if gene == "controller_type":
+                if gene in opt_genes:
+                    candidate[gene] = str(rng.choice(controller_cfg.get("types", [opt_defaults.DEFAULT_CONTROLLER_TYPE])))
+                else:
+                    candidate[gene] = str(fixed.get(gene, fixed_defaults[gene]))
+                continue
+            if gene == "controller_input_filter_method":
+                if gene in opt_genes:
+                    candidate[gene] = str(rng.choice(controller_cfg.get(gene, [opt_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_METHOD])))
+                else:
+                    candidate[gene] = str(fixed.get(gene, fixed_defaults[gene]))
+                continue
+            if gene not in CONTROLLER_NUMERIC_GENES:
+                continue
+
+            bounds = controller_cfg.get(gene)
+            if gene in opt_genes and isinstance(bounds, (tuple, list)) and len(bounds) >= 2:
+                sampled = sample_uniform(rng, bounds[0], bounds[1])
+                if gene in CONTROLLER_INTEGER_GENES:
+                    candidate[gene] = int(round(sampled))
+                else:
+                    candidate[gene] = float(sampled)
+                continue
+
+            fallback = fixed.get(gene, fixed_defaults[gene])
+            if gene in CONTROLLER_INTEGER_GENES:
+                candidate[gene] = int(fallback)
+            else:
+                candidate[gene] = float(fallback)
+    else:
+        candidate.update(dict(controller_cfg.get("fixed_manual", {}) or {}))
+
+    return clip_candidate(candidate)
+
+
+def mutate_candidate(
+    rng,
+    base: dict[str, Any],
+    sensor_groups: Sequence,
+    families: Sequence[str],
+    scenarios: Sequence[str],
+    young_range: tuple[float, float],
+    damping_range: tuple[float, float],
+    poisson_range: tuple[float, float],
+    material_cfg: dict[str, Any],
+    controller_cfg: dict[str, Any],
+    mutation_ratio: float,
+) -> dict[str, Any]:
+    """Gaussian mutation of an existing candidate."""
+
+    out = dict(base)
+    out["tip_body"] = sensor_defaults.canonical_tip_body_type(
+        out.get("tip_body", material_cfg.get("tip_body", sensor_defaults.DEFAULT_TIP_BODY_TYPE))
+    )
+
+    if rng.random() < 0.2:
+        out["sensor_group"] = list(rng.choice(sensor_groups))
+    if bool(material_cfg.get("enabled", True)) and rng.random() < 0.2:
+        out["family"] = str(rng.choice(families))
+    if rng.random() < 0.3:
+        out["scenario_id"] = str(rng.choice(scenarios))
+
+    young_span = max(1.0, float(young_range[1] - young_range[0]))
+    damping_span = max(1e-6, float(damping_range[1] - damping_range[0]))
+    poisson_span = max(1e-6, float(poisson_range[1] - poisson_range[0]))
+
+    if str(material_cfg.get("mode", "continuous")) == "continuous":
+        if bool(material_cfg.get("enabled", True)):
+            out["young"] = float(out.get("young", young_range[0])) + rng.normalvariate(0.0, mutation_ratio * young_span)
+            out["damping"] = float(out.get("damping", damping_range[0])) + rng.normalvariate(0.0, mutation_ratio * damping_span)
+            out["poisson"] = float(out.get("poisson", poisson_range[0])) + rng.normalvariate(0.0, mutation_ratio * poisson_span)
+        else:
+            out["young"] = float(material_cfg.get("fixed_young", young_range[0]))
+            out["damping"] = float(material_cfg.get("fixed_damping", damping_range[0]))
+            out["poisson"] = float(material_cfg.get("fixed_poisson", poisson_range[0]))
+    elif bool(material_cfg.get("enabled", True)) and rng.random() < 0.2:
+        out["tip_material_profile"] = str(rng.choice(material_cfg.get("presets", [sensor_defaults.DEFAULT_TIP_MATERIAL_PROFILE])))
+    else:
+        out["tip_material_profile"] = str(material_cfg.get("fixed_profile", sensor_defaults.DEFAULT_TIP_MATERIAL_PROFILE))
+
+    if bool(material_cfg.get("enabled", True)):
+        out["object_young"] = float(out.get("object_young", young_range[0])) + rng.normalvariate(0.0, mutation_ratio * young_span)
+        out["object_damping"] = float(out.get("object_damping", damping_range[0])) + rng.normalvariate(0.0, mutation_ratio * damping_span)
+        out["object_poisson"] = float(out.get("object_poisson", poisson_range[0])) + rng.normalvariate(0.0, mutation_ratio * poisson_span)
+    else:
+        fixed_object = opt_defaults.object_material_continuous_from_preset(
+            material_cfg.get("fixed_object_preset", opt_defaults.DEFAULT_OBJECT_MATERIAL_PRESET)
+        )
+        out["object_young"] = float(fixed_object.get("young", opt_defaults.OPT_YOUNG_MIN))
+        out["object_damping"] = float(fixed_object.get("damping", opt_defaults.OPT_DAMPING_MIN))
+        out["object_poisson"] = float(fixed_object.get("poisson", opt_defaults.OPT_POISSON_MIN))
+
+    if bool(controller_cfg.get("enabled", False)):
+        opt_genes = set(controller_cfg.get("opt_genes", set()))
+        if ("controller_type" in opt_genes) and rng.random() < 0.2:
+            out["controller_type"] = str(rng.choice(controller_cfg["types"]))
+        if ("controller_input_filter_method" in opt_genes) and rng.random() < 0.2:
+            out["controller_input_filter_method"] = str(rng.choice(controller_cfg["controller_input_filter_method"]))
+
+        for key in CONTROLLER_NUMERIC_GENES:
+            bounds = controller_cfg.get(key)
+            if key not in opt_genes or not isinstance(bounds, (tuple, list)) or len(bounds) < 2:
+                continue
+            lo, hi = float(bounds[0]), float(bounds[1])
+            span = max(1e-9, float(hi - lo))
+            curr = float(out.get(key, lo))
+            mutated = curr + rng.normalvariate(0.0, mutation_ratio * span)
+            if key in CONTROLLER_INTEGER_GENES:
+                out[key] = int(round(mutated))
+            else:
+                out[key] = float(mutated)
+
+    out = clip_candidate(out)
+    if str(material_cfg.get("mode", "continuous")) == "continuous":
+        out["young"] = float(np.clip(out["young"], young_range[0], young_range[1]))
+        out["damping"] = float(np.clip(out["damping"], damping_range[0], damping_range[1]))
+        out["poisson"] = float(np.clip(out["poisson"], poisson_range[0], poisson_range[1]))
+
+    if bool(material_cfg.get("enabled", True)):
+        out["object_young"] = float(np.clip(float(out.get("object_young", young_range[0])), young_range[0], young_range[1]))
+        out["object_damping"] = float(np.clip(float(out.get("object_damping", damping_range[0])), damping_range[0], damping_range[1]))
+        out["object_poisson"] = float(np.clip(float(out.get("object_poisson", poisson_range[0])), poisson_range[0], poisson_range[1]))
+
+    if bool(controller_cfg.get("enabled", False)):
+        for key in CONTROLLER_NUMERIC_GENES:
+            bounds = controller_cfg.get(key)
+            if not isinstance(bounds, (tuple, list)) or len(bounds) < 2:
+                continue
+            lo, hi = float(bounds[0]), float(bounds[1])
+            if key in CONTROLLER_INTEGER_GENES:
+                out[key] = int(np.clip(int(out.get(key, lo)), int(lo), int(hi)))
+            else:
+                out[key] = float(np.clip(float(out.get(key, lo)), lo, hi))
+    else:
+        out.update(dict(controller_cfg.get("fixed_manual", {}) or {}))
+
+    return out
+
+
+# ---------------------------------------------------------------------------
+# CMA-ES population breeding
+# ---------------------------------------------------------------------------
+
+def cmaes_next_population(
+    rng,
+    scored: Sequence[dict[str, Any]],
+    pop_size: int,
+    elite_count: int,
+    sensor_groups: Sequence,
+    families: Sequence[str],
+    scenarios: Sequence[str],
+    young_range: tuple[float, float],
+    damping_range: tuple[float, float],
+    poisson_range: tuple[float, float],
+    material_cfg: dict[str, Any],
+    controller_cfg: dict[str, Any],
+    cma_state: dict[str, Any],
+    cma_params: dict[str, float],
+    mutation_ratio: float,
+) -> list[dict[str, Any]]:
+    """Breed next generation via CMA-ES covariance adaptation.
+
+    *cma_params* carries pre-resolved hyperparameters:
+    ``elite_frac``, ``mean_lr``, ``cov_lr``, ``step_scale``,
+    ``cov_reg``, ``category_mut_prob``.
+    """
+
+    elites = [dict(item.get("candidate", {}) or {}) for item in list(scored or [])[:int(max(1, elite_count))]]
+    if not elites:
+        return []
+
+    specs = continuous_gene_specs(
+        young_range,
+        damping_range,
+        poisson_range,
+        material_cfg,
+        controller_cfg,
+    )
+    if not specs:
+        next_population = [dict(c) for c in elites]
+        while len(next_population) < int(pop_size):
+            parent = dict(rng.choice(elites))
+            child = mutate_candidate(
+                rng,
+                parent,
+                sensor_groups,
+                families,
+                scenarios,
+                young_range,
+                damping_range,
+                poisson_range,
+                material_cfg,
+                controller_cfg,
+                mutation_ratio,
+            )
+            next_population.append(child)
+        return next_population
+
+    elite_frac = float(cma_params.get("elite_frac", 0.35))
+    mean_lr = float(cma_params.get("mean_lr", 0.60))
+    cov_lr = float(cma_params.get("cov_lr", 0.30))
+    step_scale = float(cma_params.get("step_scale", 0.35))
+    cov_reg = float(cma_params.get("cov_reg", 1e-5))
+    category_mut_prob = float(cma_params.get("category_mut_prob", 0.20))
+
+    elite_for_cov_n = max(int(max(1, round(float(pop_size) * elite_frac))), int(elite_count))
+    elite_for_cov = [dict(item.get("candidate", {}) or {}) for item in list(scored or [])[:elite_for_cov_n]]
+
+    X = np.asarray([candidate_to_vector(c, specs) for c in elite_for_cov], dtype=np.float64)
+    d = int(X.shape[1])
+    base_diag = np.full(d, 0.01, dtype=np.float64)
+
+    elite_mean = np.mean(X, axis=0)
+    if X.shape[0] >= 2:
+        elite_cov = np.cov(X, rowvar=False)
+    else:
+        elite_cov = np.diag(base_diag)
+
+    prev_mean = cma_state.get("mean")
+    prev_cov = cma_state.get("cov")
+    if prev_mean is None or np.asarray(prev_mean).shape != elite_mean.shape:
+        new_mean = elite_mean
+    else:
+        new_mean = ((1.0 - mean_lr) * np.asarray(prev_mean, dtype=np.float64)) + (mean_lr * elite_mean)
+
+    if prev_cov is None or np.asarray(prev_cov).shape != np.asarray(elite_cov).shape:
+        mixed_cov = np.asarray(elite_cov, dtype=np.float64)
+    else:
+        mixed_cov = ((1.0 - cov_lr) * np.asarray(prev_cov, dtype=np.float64)) + (cov_lr * np.asarray(elite_cov, dtype=np.float64))
+
+    diag_anchor = max(1e-12, float(np.mean(base_diag)))
+    reg_cov = np.asarray(mixed_cov, dtype=np.float64) + ((cov_reg * diag_anchor) * np.eye(d, dtype=np.float64))
+    new_cov = psd_covariance(reg_cov, diag_floor=diag_anchor * 1e-6)
+    if new_cov is None:
+        new_cov = np.diag(base_diag)
+
+    cma_state["mean"] = np.asarray(new_mean, dtype=np.float64)
+    cma_state["cov"] = np.asarray(new_cov, dtype=np.float64)
+
+    sample_cov = psd_covariance((step_scale ** 2) * np.asarray(new_cov, dtype=np.float64), diag_floor=diag_anchor * 1e-6)
+    if sample_cov is None:
+        sample_cov = np.diag(np.maximum((step_scale ** 2) * base_diag, 1e-12))
+
+    children_n = max(0, int(pop_size) - len(elites))
+    np_rng = np.random.default_rng(int(rng.randrange(2**32 - 1)))
+    samples = (
+        np_rng.multivariate_normal(
+            np.asarray(new_mean, dtype=np.float64),
+            np.asarray(sample_cov, dtype=np.float64),
+            size=children_n,
+        )
+        if children_n > 0
+        else np.zeros((0, d), dtype=np.float64)
+    )
+
+    next_population = [clip_candidate(dict(c)) for c in elites]
+    opt_genes = set(controller_cfg.get("opt_genes", set())) if bool(controller_cfg.get("enabled", False)) else set()
+    for i in range(children_n):
+        parent = dict(rng.choice(elites))
+        child = vector_to_candidate(parent, specs, samples[i])
+
+        if rng.random() < category_mut_prob:
+            child["sensor_group"] = list(rng.choice(sensor_groups))
+        if bool(material_cfg.get("enabled", True)) and (rng.random() < category_mut_prob):
+            child["family"] = str(rng.choice(families))
+        if rng.random() < category_mut_prob:
+            child["scenario_id"] = str(rng.choice(scenarios))
+
+        if str(material_cfg.get("mode", "continuous")) == "preset_subset":
+            if bool(material_cfg.get("enabled", True)) and (rng.random() < category_mut_prob):
+                child["tip_material_profile"] = str(rng.choice(material_cfg.get("presets", [sensor_defaults.DEFAULT_TIP_MATERIAL_PROFILE])))
+            elif not bool(material_cfg.get("enabled", True)):
+                child["tip_material_profile"] = str(material_cfg.get("fixed_profile", sensor_defaults.DEFAULT_TIP_MATERIAL_PROFILE))
+
+        if not bool(material_cfg.get("enabled", True)):
+            fixed_object = opt_defaults.object_material_continuous_from_preset(
+                material_cfg.get("fixed_object_preset", opt_defaults.DEFAULT_OBJECT_MATERIAL_PRESET)
+            )
+            child["object_young"] = float(fixed_object.get("young", opt_defaults.OPT_YOUNG_MIN))
+            child["object_damping"] = float(fixed_object.get("damping", opt_defaults.OPT_DAMPING_MIN))
+            child["object_poisson"] = float(fixed_object.get("poisson", opt_defaults.OPT_POISSON_MIN))
+
+        if bool(controller_cfg.get("enabled", False)) and ("controller_type" in opt_genes) and (rng.random() < category_mut_prob):
+            child["controller_type"] = str(rng.choice(controller_cfg.get("types", [opt_defaults.DEFAULT_CONTROLLER_TYPE])))
+
+        next_population.append(clip_candidate(child))
+
+    return next_population
+
+
+# ---------------------------------------------------------------------------
+# CMA parameter resolution
+# ---------------------------------------------------------------------------
+
+def resolve_cma_params(source: object) -> dict[str, float]:
+    """Extract and clamp CMA-ES hyperparameters from *source* attributes.
+
+    Falls back to ``opt_defaults`` for any missing attribute.
+    """
+
+    def _p(attr: str, default_name: str, min_name: str, max_name: str) -> float:
+        raw = float(getattr(source, attr, getattr(opt_defaults, default_name)))
+        lo = float(getattr(opt_defaults, min_name))
+        hi = float(getattr(opt_defaults, max_name))
+        return float(np.clip(raw, lo, hi))
+
+    return {
+        "elite_frac": _p(
+            "optimization_cma_elite_frac",
+            "DEFAULT_OPTIMIZATION_CMA_ELITE_FRAC",
+            "OPTIMIZATION_CMA_ELITE_FRAC_MIN",
+            "OPTIMIZATION_CMA_ELITE_FRAC_MAX",
+        ),
+        "mean_lr": _p(
+            "optimization_cma_mean_lr",
+            "DEFAULT_OPTIMIZATION_CMA_MEAN_LR",
+            "OPTIMIZATION_CMA_MEAN_LR_MIN",
+            "OPTIMIZATION_CMA_MEAN_LR_MAX",
+        ),
+        "cov_lr": _p(
+            "optimization_cma_cov_lr",
+            "DEFAULT_OPTIMIZATION_CMA_COV_LR",
+            "OPTIMIZATION_CMA_COV_LR_MIN",
+            "OPTIMIZATION_CMA_COV_LR_MAX",
+        ),
+        "step_scale": _p(
+            "optimization_cma_step_scale",
+            "DEFAULT_OPTIMIZATION_CMA_STEP_SCALE",
+            "OPTIMIZATION_CMA_STEP_SCALE_MIN",
+            "OPTIMIZATION_CMA_STEP_SCALE_MAX",
+        ),
+        "cov_reg": _p(
+            "optimization_cma_cov_reg",
+            "DEFAULT_OPTIMIZATION_CMA_COV_REG",
+            "OPTIMIZATION_CMA_COV_REG_MIN",
+            "OPTIMIZATION_CMA_COV_REG_MAX",
+        ),
+        "category_mut_prob": _p(
+            "optimization_cma_category_mutation_prob",
+            "DEFAULT_OPTIMIZATION_CMA_CATEGORY_MUTATION_PROB",
+            "OPTIMIZATION_CMA_CATEGORY_MUTATION_PROB_MIN",
+            "OPTIMIZATION_CMA_CATEGORY_MUTATION_PROB_MAX",
+        ),
+    }

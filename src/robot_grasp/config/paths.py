@@ -30,9 +30,15 @@ DATA_DIR = DATA_ROOT_DIR / "sensor_models"
 RUNTIME_PERSISTENCE_DIR = DATA_ROOT_DIR / "control_profiles"
 OPTIMIZATION_RESULTS_DIR = DATA_ROOT_DIR / "optimization_results"
 PLOTS_DIR = DATA_ROOT_DIR / "plots"
+SCENARIO_DATA_DIR = DATA_ROOT_DIR / "scenarios"
 
 # Make sure standard output directories exist
-DATA_ROOT_DIR.mkdir(parents=True, exist_ok=True)
-PLOTS_DIR.mkdir(parents=True, exist_ok=True)
-RUNTIME_PERSISTENCE_DIR.mkdir(parents=True, exist_ok=True)
-OPTIMIZATION_RESULTS_DIR.mkdir(parents=True, exist_ok=True)
+def ensure_dirs() -> None:
+    """Create standard output directories if they do not exist.
+
+    Call this once from each runtime entrypoint before any file I/O.
+    """
+    DATA_ROOT_DIR.mkdir(parents=True, exist_ok=True)
+    PLOTS_DIR.mkdir(parents=True, exist_ok=True)
+    RUNTIME_PERSISTENCE_DIR.mkdir(parents=True, exist_ok=True)
+    OPTIMIZATION_RESULTS_DIR.mkdir(parents=True, exist_ok=True)

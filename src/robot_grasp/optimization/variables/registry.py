@@ -3,20 +3,17 @@
 Role in runtime architecture:
     Orchestrates optimization variables, scoring, and batch evaluation workflows.
 Key collaborators:
-    - `robot_grasp.ui.runtime.shared.defaults`
+    - ``robot_grasp.optimization.core.defaults`` (optimization-local constants)
 Invariants and safety constraints:
     - Keep behavior deterministic for fixed inputs and fixed scenario state.
     - Keep interfaces explicit and avoid hidden compatibility shims.
+    - No imports from ``robot_grasp.ui`` are allowed in this module.
 """
 
 
 from dataclasses import dataclass
 
-
-def _ui_defaults():
-    import robot_grasp.ui.runtime.shared.defaults as ui_defaults
-
-    return ui_defaults
+from robot_grasp.optimization.core import defaults as opt_defaults
 
 
 @dataclass(frozen=True)
@@ -109,92 +106,89 @@ def controller_gene_items():
 
 def controller_gene_search_bounds():
     """Execute controller gene search bounds."""
-    ui_defaults = _ui_defaults()
     out = {}
     out["pid_kp"] = (
-        float(getattr(ui_defaults, "OPTIMIZATION_PID_KP_SEARCH_MIN", 0.0)),
-        float(getattr(ui_defaults, "OPTIMIZATION_PID_KP_SEARCH_MAX", 1e6)),
+        float(opt_defaults.OPTIMIZATION_PID_KP_SEARCH_MIN),
+        float(opt_defaults.OPTIMIZATION_PID_KP_SEARCH_MAX),
     )
     out["pid_ki"] = (
-        float(getattr(ui_defaults, "OPTIMIZATION_PID_KI_SEARCH_MIN", 0.0)),
-        float(getattr(ui_defaults, "OPTIMIZATION_PID_KI_SEARCH_MAX", 1e6)),
+        float(opt_defaults.OPTIMIZATION_PID_KI_SEARCH_MIN),
+        float(opt_defaults.OPTIMIZATION_PID_KI_SEARCH_MAX),
     )
     out["pid_kd"] = (
-        float(getattr(ui_defaults, "OPTIMIZATION_PID_KD_SEARCH_MIN", 0.0)),
-        float(getattr(ui_defaults, "OPTIMIZATION_PID_KD_SEARCH_MAX", 1e6)),
+        float(opt_defaults.OPTIMIZATION_PID_KD_SEARCH_MIN),
+        float(opt_defaults.OPTIMIZATION_PID_KD_SEARCH_MAX),
     )
     out["mpc_q"] = (
-        float(getattr(ui_defaults, "OPTIMIZATION_MPC_Q_SEARCH_MIN", 1e-8)),
-        float(getattr(ui_defaults, "OPTIMIZATION_MPC_Q_SEARCH_MAX", 1e9)),
+        float(opt_defaults.OPTIMIZATION_MPC_Q_SEARCH_MIN),
+        float(opt_defaults.OPTIMIZATION_MPC_Q_SEARCH_MAX),
     )
     out["mpc_r"] = (
-        float(getattr(ui_defaults, "OPTIMIZATION_MPC_R_SEARCH_MIN", 1e-8)),
-        float(getattr(ui_defaults, "OPTIMIZATION_MPC_R_SEARCH_MAX", 1e9)),
+        float(opt_defaults.OPTIMIZATION_MPC_R_SEARCH_MIN),
+        float(opt_defaults.OPTIMIZATION_MPC_R_SEARCH_MAX),
     )
     out["mpc_lf"] = (
-        float(getattr(ui_defaults, "OPTIMIZATION_MPC_LF_SEARCH_MIN", 0.0)),
-        float(getattr(ui_defaults, "OPTIMIZATION_MPC_LF_SEARCH_MAX", 1e4)),
+        float(opt_defaults.OPTIMIZATION_MPC_LF_SEARCH_MIN),
+        float(opt_defaults.OPTIMIZATION_MPC_LF_SEARCH_MAX),
     )
     out["mpc_ld"] = (
-        float(getattr(ui_defaults, "OPTIMIZATION_MPC_LD_SEARCH_MIN", 0.0)),
-        float(getattr(ui_defaults, "OPTIMIZATION_MPC_LD_SEARCH_MAX", 1e3)),
+        float(opt_defaults.OPTIMIZATION_MPC_LD_SEARCH_MIN),
+        float(opt_defaults.OPTIMIZATION_MPC_LD_SEARCH_MAX),
     )
     out["mpc_horizon"] = (
-        float(getattr(ui_defaults, "OPTIMIZATION_MPC_HORIZON_SEARCH_MIN", 1)),
-        float(getattr(ui_defaults, "OPTIMIZATION_MPC_HORIZON_SEARCH_MAX", 2000)),
+        float(opt_defaults.OPTIMIZATION_MPC_HORIZON_SEARCH_MIN),
+        float(opt_defaults.OPTIMIZATION_MPC_HORIZON_SEARCH_MAX),
     )
     out["pre_contact_velocity_scale"] = (
-        float(getattr(ui_defaults, "OPTIMIZATION_PRE_CONTACT_VELOCITY_SCALE_SEARCH_MIN", 0.01)),
-        float(getattr(ui_defaults, "OPTIMIZATION_PRE_CONTACT_VELOCITY_SCALE_SEARCH_MAX", 3.0)),
+        float(opt_defaults.OPTIMIZATION_PRE_CONTACT_VELOCITY_SCALE_SEARCH_MIN),
+        float(opt_defaults.OPTIMIZATION_PRE_CONTACT_VELOCITY_SCALE_SEARCH_MAX),
     )
     out["controller_sampling_rate_hz"] = (
-        float(getattr(ui_defaults, "OPTIMIZATION_CTRL_RATE_SEARCH_MIN_HZ", 0.1)),
-        float(getattr(ui_defaults, "OPTIMIZATION_CTRL_RATE_SEARCH_MAX_HZ", 5000.0)),
+        float(opt_defaults.OPTIMIZATION_CTRL_RATE_SEARCH_MIN_HZ),
+        float(opt_defaults.OPTIMIZATION_CTRL_RATE_SEARCH_MAX_HZ),
     )
     out["controller_input_filter_alpha"] = (
-        float(getattr(ui_defaults, "OPTIMIZATION_INPUT_ALPHA_SEARCH_MIN", 0.0)),
-        float(getattr(ui_defaults, "OPTIMIZATION_INPUT_ALPHA_SEARCH_MAX", 1.0)),
+        float(opt_defaults.OPTIMIZATION_INPUT_ALPHA_SEARCH_MIN),
+        float(opt_defaults.OPTIMIZATION_INPUT_ALPHA_SEARCH_MAX),
     )
     out["controller_input_filter_beta"] = (
-        float(getattr(ui_defaults, "OPTIMIZATION_INPUT_BETA_SEARCH_MIN", 0.0)),
-        float(getattr(ui_defaults, "OPTIMIZATION_INPUT_BETA_SEARCH_MAX", 1.0)),
+        float(opt_defaults.OPTIMIZATION_INPUT_BETA_SEARCH_MIN),
+        float(opt_defaults.OPTIMIZATION_INPUT_BETA_SEARCH_MAX),
     )
     out["controller_input_filter_gamma"] = (
-        float(getattr(ui_defaults, "OPTIMIZATION_INPUT_GAMMA_SEARCH_MIN", 0.0)),
-        float(getattr(ui_defaults, "OPTIMIZATION_INPUT_GAMMA_SEARCH_MAX", 1.0)),
+        float(opt_defaults.OPTIMIZATION_INPUT_GAMMA_SEARCH_MIN),
+        float(opt_defaults.OPTIMIZATION_INPUT_GAMMA_SEARCH_MAX),
     )
     return out
 
 
 def controller_default_fixed_values():
     """Execute controller default fixed values."""
-    ui_defaults = _ui_defaults()
     defaults = {}
-    defaults["controller_type"] = str(ui_defaults.DEFAULT_CONTROLLER_TYPE)
-    defaults["pid_kp"] = float(ui_defaults.DEFAULT_PID_KP)
-    defaults["pid_ki"] = float(ui_defaults.DEFAULT_PID_KI)
-    defaults["pid_kd"] = float(ui_defaults.DEFAULT_PID_KD)
-    defaults["mpc_q"] = float(ui_defaults.DEFAULT_MPC_Q)
-    defaults["mpc_r"] = float(ui_defaults.DEFAULT_MPC_R)
-    defaults["mpc_lf"] = float(ui_defaults.DEFAULT_MPC_LF)
-    defaults["mpc_ld"] = float(ui_defaults.DEFAULT_MPC_LD)
-    defaults["mpc_horizon"] = int(ui_defaults.DEFAULT_MPC_HORIZON)
-    defaults["pre_contact_velocity_scale"] = float(ui_defaults.DEFAULT_PRE_CONTACT_VELOCITY_SCALE)
-    defaults["controller_sampling_rate_hz"] = float(ui_defaults.DEFAULT_CONTROLLER_SAMPLING_RATE_HZ)
+    defaults["controller_type"] = str(opt_defaults.DEFAULT_CONTROLLER_TYPE)
+    defaults["pid_kp"] = float(opt_defaults.DEFAULT_PID_KP)
+    defaults["pid_ki"] = float(opt_defaults.DEFAULT_PID_KI)
+    defaults["pid_kd"] = float(opt_defaults.DEFAULT_PID_KD)
+    defaults["mpc_q"] = float(opt_defaults.DEFAULT_MPC_Q)
+    defaults["mpc_r"] = float(opt_defaults.DEFAULT_MPC_R)
+    defaults["mpc_lf"] = float(opt_defaults.DEFAULT_MPC_LF)
+    defaults["mpc_ld"] = float(opt_defaults.DEFAULT_MPC_LD)
+    defaults["mpc_horizon"] = int(opt_defaults.DEFAULT_MPC_HORIZON)
+    defaults["pre_contact_velocity_scale"] = float(opt_defaults.DEFAULT_PRE_CONTACT_VELOCITY_SCALE)
+    defaults["controller_sampling_rate_hz"] = float(opt_defaults.DEFAULT_CONTROLLER_SAMPLING_RATE_HZ)
     defaults["controller_input_filter_method"] = str(
-        ui_defaults.canonical_input_filter_method(
-            getattr(ui_defaults, "DEFAULT_CONTROLLER_INPUT_FILTER_METHOD", "lpf")
+        opt_defaults.canonical_input_filter_method(
+            opt_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_METHOD
         )
     )
-    defaults["controller_input_filter_alpha"] = float(ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ALPHA)
-    defaults["controller_input_filter_beta"] = float(getattr(ui_defaults, "DEFAULT_CONTROLLER_INPUT_FILTER_BETA", 0.10))
-    defaults["controller_input_filter_gamma"] = float(getattr(ui_defaults, "DEFAULT_CONTROLLER_INPUT_FILTER_GAMMA", 0.01))
+    defaults["controller_input_filter_alpha"] = float(opt_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ALPHA)
+    defaults["controller_input_filter_beta"] = float(opt_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_BETA)
+    defaults["controller_input_filter_gamma"] = float(opt_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_GAMMA)
     return defaults
 
 
 def normalize_controller_fixed_defaults(raw_data):
     """Execute normalize controller fixed defaults."""
-    ui_defaults = _ui_defaults()
     defaults = controller_default_fixed_values()
     if not isinstance(raw_data, dict):
         return defaults
@@ -206,7 +200,7 @@ def normalize_controller_fixed_defaults(raw_data):
         value = raw_data.get(spec.key)
         if spec.value_type == "categorical":
             if spec.key == "controller_input_filter_method":
-                normalized[spec.key] = str(ui_defaults.canonical_input_filter_method(value))
+                normalized[spec.key] = str(opt_defaults.canonical_input_filter_method(value))
             else:
                 normalized[spec.key] = str(value)
             continue

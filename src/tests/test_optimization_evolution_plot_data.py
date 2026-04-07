@@ -40,7 +40,6 @@ class TestOptimizationEvolutionPlotData(unittest.TestCase):
         spec = ui._optimization_evolution_spec(
             sensor_groups=[["tip_a"], ["tip_b"]],
             families=["ideal", "N1"],
-            scenarios=["manual_hold", "grip_pulses"],
             young_range=(1_000.0, 2_000.0),
             damping_range=(0.01, 0.30),
             poisson_range=(0.10, 0.49),
@@ -80,21 +79,16 @@ class TestOptimizationEvolutionPlotData(unittest.TestCase):
                 "family": ["ideal", "N1"],
             },
         }
-        category_counts = {
-            "family": {"ideal": 0, "N1": 0},
-        }
 
         count = ui._record_optimization_individual_evolution(
             {"young": 1000.0, "family": "ideal"},
             spec,
-            category_counts,
             0,
             2,
         )
         count = ui._record_optimization_individual_evolution(
             {"young": 3000.0, "family": "N1"},
             spec,
-            category_counts,
             count,
             2,
         )

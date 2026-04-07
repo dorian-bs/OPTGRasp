@@ -18,12 +18,14 @@ Keep runtime behavior deterministic and physically meaningful while evolving sim
 ## Before Editing
 Read `docs/architecture.md` and these source modules:
 - `src/robot_grasp/ui/runtime/physics/thread.py` — main thread class
+- `src/robot_grasp/ui/runtime/physics/protocols.py` — physics protocol definitions
 - `src/robot_grasp/ui/runtime/physics/mixins/loop.py` — stepping loop
 - `src/robot_grasp/ui/runtime/physics/mixins/env.py` — environment bootstrap
 - `src/robot_grasp/ui/runtime/physics/mixins/control_lifecycle.py` — controller scheduling
 - `src/robot_grasp/ui/runtime/physics/mixins/sensor.py` — sensor mixin
 - `src/robot_grasp/ui/runtime/physics/mixins/actuation.py` — actuation routing
 - `src/robot_grasp/ui/runtime/shared/state.py` — SharedState
+- `src/robot_grasp/simulator/contact_analysis.py` — ContactAnalyzer
 
 ## Mental Model
 1. **PhysicsThread** composes mixins (loop, env, control_lifecycle, sensor, actuation) into one deterministic runtime loop.

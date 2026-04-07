@@ -87,18 +87,18 @@ class IdealSensor(BaseSensor):
         return arr
 
 
-# Backward-compat alias: PassiveMechanicalSensor was functionally identical
-# to IdealSensor and has been merged.  Keep the name importable so that
-# existing callers and serialised configs continue to work.
-PassiveMechanicalSensor = IdealSensor
-
 
 class AnalyticalPneumaticSensor(BaseSensor):
-    """Analytical single-channel pneumatic sensor (N1 family).
+    """Analytical pneumatic sensor with multi-channel aggregation (N1 family).
 
-    Voltage model:
+    Voltage model (per channel):
         V = c0 + c1 * d + c2 * d^2
     where d is compression depth (meters).
+
+    Multi-channel aggregation (see docs/n1-equations.md):
+        1 channel:  direct pass-through.
+        2 channels: adaptive blend between mean and max using spread-based weight.
+        3+ channels: 0.65 * Q25 + 0.35 * mean (robust to outliers).
     """
 
     def __init__(
@@ -233,6 +233,42 @@ class AnalyticalPneumaticSensor(BaseSensor):
         """Execute reset."""
         self._last_voltage = 0.0
         self._last_depth_m = 0.0
+
+    @staticmethod
+    def aggregate_channel_forces(channel_forces: np.ndarray) -> float:
+        """Aggregate per-channel signed forces into a single raw aggregate.
+
+        Implements the multi-channel aggregation contract from
+        ``docs/n1-equations.md``:
+
+        * **1 channel** -- direct pass-through.
+        * **2 channels** -- adaptive blend between mean and max using a
+          spread-based weight:
+          ``blend = clip(|Fmax - Fmin| / 1.2, 0, 1)``
+          ``F_agg = blend * Fmax + (1 - blend) * Favg``
+        * **3+ channels** -- robust blend:
+          ``F_agg = 0.65 * Q25 + 0.35 * mean``
+        """
+        forces = np.asarray(channel_forces, dtype=np.float64).ravel()
+        n_channels = forces.size
+
+        if n_channels == 0:
+            return 0.0
+
+        if n_channels == 1:
+            return float(forces[0])
+
+        if n_channels == 2:
+            f_avg = float(np.mean(forces))
+            f_max = float(np.max(forces))
+            f_min = float(np.min(forces))
+            blend = float(np.clip(abs(f_max - f_min) / 1.2, 0.0, 1.0))
+            return blend * f_max + (1.0 - blend) * f_avg
+
+        # 3+ channels: median-like blend with lower quantile
+        q25 = float(np.percentile(forces, 25))
+        f_mean = float(np.mean(forces))
+        return 0.65 * q25 + 0.35 * f_mean
 
 
 class SurrogateSensor(BaseSensor):

@@ -30,7 +30,7 @@ from sklearn.metrics import mean_squared_error
 from sklearn.model_selection import train_test_split
 from sklearn.neural_network import MLPRegressor
 
-from robot_grasp.config.paths import DATA_DIR, PLOTS_DIR, ROOT_DIR
+from robot_grasp.config.paths import DATA_DIR, PLOTS_DIR, ROOT_DIR, ensure_dirs
 from robot_grasp.config.runtime_logging import configure_runtime_logging, log_event
 from robot_grasp.robotics.sensing import defaults as sensor_defaults
 
@@ -311,6 +311,7 @@ def _write_report(path: Path, cfg: TrainConfig, result: TrainResult) -> None:
 
 def main() -> int:
     """Run the module entrypoint."""
+    ensure_dirs()
     configure_runtime_logging(component="a2_surrogate_training")
     cfg = parse_args()
     log_event(

@@ -56,10 +56,10 @@ Physics and UI exchange telemetry through a bounded queue instead of both thread
 
 To add a new runtime field:
 
-1. Add default in `ui.runtime.shared.defaults`.
+1. Add default in `ui.runtime.shared.defaults` (or `ui.runtime.shared.constants` for fixed values).
 2. Initialize in `SharedState`.
 3. Wire the UI and/or physics owner explicitly.
-4. Update persistence save/load if durable.
+4. Update `ui.runtime.shared.persistence.PersistenceService` save/load if durable.
 5. Bump schema version when serialized meaning changes.
 
 Put data in `SharedState` only if it is genuinely cross-thread or genuinely persisted. DearPyGui item APIs belong on the UI side only.
@@ -83,15 +83,15 @@ Put data in `SharedState` only if it is genuinely cross-thread or genuinely pers
 
 ### Path resolution
 
-`robot_grasp.config.paths` defines canonical absolute locations: root, assets, sensor models, plots, persistence, optimization results. Intentionally small since everything depends on it.
+`robot_grasp.config.paths` defines canonical absolute locations: root, assets, sensor models, plots, persistence, optimization results. Intentionally small since everything depends on it. Directory creation is deferred to `ensure_dirs()` (no import-time mkdir).
 
 ### Scenario registry
 
-`robot_grasp.config.scenarios.catalog` owns scenario definitions: `manual_hold`, `lift_cycle`, `squeeze_hold`, `grip_pulses`, `interaction_stress_long`. Each carries a stable ID, keyframes, optional force-target schedules, and optional camera overrides.
+`robot_grasp.config.scenarios.catalog` owns scenario definitions: `manual_hold`, `lift_cycle`, `squeeze_hold`, `grip_pulses`, `interaction_stress_long`. Each carries a stable ID, keyframes, optional force-target schedules, and optional camera overrides. Scenario data is externalized to `data/scenarios/*.json`.
 
 ### XML configuration
 
-`robot_grasp.config.xml.*` handles parsing, building, control extraction, and fingertip injection. This bridges authored XML assets to the runtime environment.
+`robot_grasp.config.xml.*` handles parsing and building. Control extraction moved to `robotics.control.inference.actuator_controls` and fingertip injection moved to `robotics.sensing.xml_injection`.
 
 ## Defaults Surface
 
@@ -101,7 +101,11 @@ Three domain modules expose grouped defaults and helpers:
 |--------|-----------|
 | `control.defaults` | `CONTROLLER_CATALOG`, `PID_DEFAULTS/BOUNDS`, `MPC_DEFAULTS/BOUNDS`, `FORCE_INTENT_DEFAULTS` |
 | `sensing.defaults` | `SENSOR_FAMILY_DEFAULTS`, `TIP_GEOMETRY_DEFAULTS`, `ANALYTICAL_SENSOR_DEFAULTS`, `SURROGATE_SENSOR_DEFAULTS` |
+| `sensing.constants` | Physical constants shared across sensor families |
+| `sensing.calibration` | Calibration data and correction factors |
 | `ui.runtime.shared.defaults` | `RUNTIME_DEFAULTS`, `PLOT_DEFAULTS`, `OPTIMIZATION_DEFAULTS`, `CAMERA_DEFAULTS` |
+| `ui.runtime.shared.constants` | Shared UI/runtime constant values |
+| `optimization.core.defaults` | Optimization algorithm defaults and bounds |
 
 Each provides `export_defaults()` for deep-copied snapshots and domain-specific helpers.
 
@@ -122,21 +126,55 @@ Entry: `run/testing_ui/run_ui.py` -> `run_interactive_ui()`
 src/robot_grasp/
     config/
         scenarios/     scenario registry + runtime binding
-        xml/           parser, builder, control extraction, tip injection
+        xml/           parser, builder
     robotics/
-        control/       PID, MPC, intent policy, inference, defaults
-        sensing/       sensor families, presets, defaults, tip XML
+        control/
+            inference/     actuator controls, limits, topology
+            base.py        ControllerBase ABC
+            pid.py         PID tracking
+            mpc.py         MPC tracking (CasADi QP)
+            force_intent.py  shared phase/command-shaping
+            defaults.py    bounds and catalog
+        sensing/
+            models.py          sensor model implementations
+            factory.py         build_sensor_processor canonicalization
+            presets.py         tip/material presets
+            defaults.py        default configs and bounds
+            constants.py       physical constants
+            calibration.py     calibration data
+            geometry.py        sensor geometry
+            sign_inference.py  force sign detection
+            xml_injection.py   fingertip XML injection (from config/xml/)
         robots/        profile detection, control plugins
     simulator/
-        pinch_task.py  MuJoCo wrapper with sensor integration
+        pinch_task.py       MuJoCo wrapper with sensor integration
+        contact_analysis.py ContactAnalyzer
     optimization/
-        headless_runner.py  optimization flow without renderer
+        core/
+            engine.py      optimization engine
+            evolution.py   CMA-ES candidate mechanics
+            fitness.py     fitness evaluation
+            defaults.py    algorithm defaults
+        variables/     variable registry
+        headless_runner.py  headless batch execution
     ui/
-        dashboard/     DearPyGui manager (7 mixins)
+        dashboard/
+            protocols.py   dashboard protocol definitions
+            manager.py     UIManager entry point
+            helpers/       bounds, normalization, mapping
+            interaction/   layout, controls, camera, runtime
+            analysis/      plotting, optimization, persistence
         runtime/
-            app.py       runtime assembly
-            physics/     worker thread (6 mixins)
-            shared/      state + defaults
+            app.py         runtime assembly
+            physics/
+                protocols.py   physics protocol definitions
+                thread.py      main thread class
+                mixins/        loop, env, control_lifecycle, sensor, actuation, bootstrap
+            shared/
+                state.py       SharedState
+                defaults.py    runtime/plot/optimization/camera defaults
+                constants.py   shared constant values
+                persistence.py PersistenceService
 ```
 
 ## Runtime Performance Instrumentation
@@ -153,11 +191,27 @@ Use `run/architecture/profile_unified.py --suite scaling` for reproducible profi
 
 | Task | Location |
 |------|----------|
-| New scenario | `config/scenarios/catalog.py` |
+| New scenario | `config/scenarios/catalog.py` + `data/scenarios/<id>.json` |
 | New robot profile | `robotics/robots/profiles.py` |
-| New sensor family | `robotics/sensing/models.py`, `presets.py`, `defaults.py`, `tip_xml_library.py` |
+| New sensor family | `robotics/sensing/models.py`, `presets.py`, `defaults.py`, `constants.py`, `calibration.py`, `geometry.py`, `tip_xml_library.py` |
+| New controller | Subclass `robotics/control/base.py` ControllerBase ABC |
 | New dashboard control | `ui/dashboard/interaction/controls.py` |
-| New persisted field | `ui/runtime/shared/state.py` |
+| New persisted field | `ui/runtime/shared/state.py` + `ui/runtime/shared/persistence.py` |
+
+## Dependency Rules
+
+Layered imports enforce unidirectional dependencies. These rules apply to
+module-level (top-of-file) imports only; lazy imports inside functions are
+permitted with an inline justification comment.
+
+| Layer | Must NOT import from (at module level) |
+|-------|----------------------------------------|
+| `config/` | `robotics/`, `simulator/`, `optimization/`, `ui/` |
+| `robotics/` | `simulator/`, `optimization/`, `ui/` |
+| `simulator/` | `optimization/`, `ui/` |
+| `optimization/` | `ui/` |
+
+These constraints are enforced by `src/tests/test_layer_constraints.py`.
 
 ## Architectural Invariants
 

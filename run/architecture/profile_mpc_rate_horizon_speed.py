@@ -35,7 +35,7 @@ from _profiler_utils import (
     parse_csv_floats,
     parse_csv_ints,
 )
-from robot_grasp.config.paths import ASSETS_DIR
+from robot_grasp.config.paths import ASSETS_DIR, ensure_dirs
 from robot_grasp.robotics.control.inference.actuator_limits import infer_lift_target_bounds
 from robot_grasp.ui.runtime.physics import PhysicsThread
 from robot_grasp.ui.runtime.shared import SharedState
@@ -245,6 +245,7 @@ def parse_args() -> argparse.Namespace:
 
 def main() -> int:
     """Run the module entrypoint."""
+    ensure_dirs()
     args = parse_args()
 
     xml_candidates = discover_xmls(ASSETS_DIR)

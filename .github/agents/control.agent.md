@@ -20,7 +20,9 @@ Read `docs/control.md` and these source modules:
 - `src/robot_grasp/robotics/control/force_intent.py` — shared phase/command-shaping
 - `src/robot_grasp/robotics/control/pid.py` — PID tracking
 - `src/robot_grasp/robotics/control/mpc.py` — MPC tracking (CasADi QP)
+- `src/robot_grasp/robotics/control/base.py` — ControllerBase ABC
 - `src/robot_grasp/robotics/control/defaults.py` — bounds and catalog
+- `src/robot_grasp/robotics/control/inference/actuator_controls.py` — actuator control extraction
 
 ## Mental Model
 1. **ForceIntentPolicy** is the shared phase layer: PRECONTACT -> TRACK -> RELEASE, with deterministic bounds per phase.

@@ -1,14 +1,12 @@
-"""Public optimization facade exports used by runtime and entrypoints.
+"""Optimization package namespace for robot_grasp.
 
 Role in runtime architecture:
-	Re-exports optimization entry symbols so callers can depend on a stable
-	package surface instead of deep internal module paths.
+	Provides the package namespace for optimization sub-modules.
+	No public symbols are re-exported; import from sub-modules directly.
 Key collaborators:
-	- `robot_grasp.optimization.variables.registry.CONTROLLER_GENE_ORDER`
-	- `robot_grasp.optimization.headless_runner.discover_optimizable_xmls`
-	- `robot_grasp.optimization.core.evolution.clip_candidate`
+	- `robot_grasp.optimization.core.evolution`
+	- `robot_grasp.optimization.headless_runner`
+	- `robot_grasp.optimization.variables.registry`
 Invariants and safety constraints:
 	- Keep facade exports deterministic and explicit.
-	- Preserve bounded candidate clipping behavior by delegating to
-	  `robot_grasp.optimization.core.evolution.clip_candidate`.
 """

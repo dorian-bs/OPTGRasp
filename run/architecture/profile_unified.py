@@ -66,7 +66,7 @@ from _charts import (
     generate_controller_comparison_chart,
 )
 from _report_generator import generate_report
-from robot_grasp.config.paths import ASSETS_DIR, PLOTS_DIR
+from robot_grasp.config.paths import ASSETS_DIR, PLOTS_DIR, ensure_dirs
 from robot_grasp.ui.runtime.physics import PhysicsThread
 
 
@@ -122,6 +122,7 @@ def parse_args() -> argparse.Namespace:
 # ═══════════════════════════════════════════════════════════════════════════
 
 def main() -> int:
+    ensure_dirs()
     args = parse_args()
 
     xmls = discover_xmls(ASSETS_DIR)

@@ -10,17 +10,32 @@ Invariants and safety constraints:
     - Preserve explicit weighting semantics for overshoot and ideal-input gaps.
 """
 
+import threading
 import unittest
 from unittest import mock
 
 import pytest
 
-from _test_helpers import BaseDummyOptimization
+from _test_helpers import BaseDummyOptimization, DummyState
 
 
 class _FitnessDummy(BaseDummyOptimization):
     def __init__(self, debug_payload):
-        super().__init__()
+        state = DummyState(
+            lock=threading.RLock(),
+            optimization_stop_requested=False,
+            optimization_debug_update_seq=0,
+            debug_info={
+                "sim_time_s": 0.0,
+                "target_force": 1.0,
+                "smart_force": 1.0,
+                "ideal_force": 1.0,
+                "raw_force_peak": 0.0,
+                "grip_cmd": 0.0,
+                "runtime_perf": {"stage_avg_ms": {"controller_advance": 0.0}},
+            },
+        )
+        super().__init__(state=state)
         self._debug_payload = dict(debug_payload)
 
     def _apply_candidate_to_runtime(self, candidate, baseline_overrides, *, use_ui_reset):
@@ -41,6 +56,7 @@ class _FitnessDummy(BaseDummyOptimization):
                     }
                 },
             }
+            self.state.optimization_debug_update_seq += 1
 
 
 @pytest.mark.slow
@@ -55,6 +71,7 @@ class TestOptimizationFitnessComponents(unittest.TestCase):
             with ui.state.lock:
                 sim_t = float(ui.state.debug_info.get("sim_time_s", 0.0))
                 ui.state.debug_info["sim_time_s"] = sim_t + max(0.05, float(seconds) * 25.0)
+                ui.state.optimization_debug_update_seq += 1
 
         with mock.patch("robot_grasp.ui.dashboard.analysis.optimization.time.sleep", side_effect=_fake_sleep):
             fitness, metrics = ui._evaluate_candidate(

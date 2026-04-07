@@ -26,7 +26,7 @@ _SCRIPT_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(_SCRIPT_DIR))
 
 from _profiler_utils import safe_float, safe_mean, safe_p95
-from robot_grasp.config.paths import OPTIMIZATION_RESULTS_DIR
+from robot_grasp.config.paths import OPTIMIZATION_RESULTS_DIR, ensure_dirs
 from robot_grasp.optimization.headless_runner import (
     discover_optimizable_xmls,
     run_headless_optimization_batch,
@@ -219,6 +219,7 @@ def parse_args():
 
 
 def main():
+    ensure_dirs()
     args = parse_args()
 
     xml_candidates = discover_optimizable_xmls()

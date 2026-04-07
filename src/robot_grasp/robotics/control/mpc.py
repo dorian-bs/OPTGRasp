@@ -3,6 +3,7 @@
 Role in runtime architecture:
     Implements bounded force-control logic and control inference utilities used by runtime closed loops.
 Key collaborators:
+    - `robot_grasp.robotics.control.base.ControllerBase`
     - `robot_grasp.robotics.control.force_intent.ForceControlPhase`
     - `robot_grasp.robotics.control.force_intent.ForceIntentPolicy`
     - `robot_grasp.robotics.control.force_intent.ForceIntentPolicyConfig`
@@ -23,15 +24,13 @@ import casadi as ca
 import numpy as np
 
 from robot_grasp.config.runtime_logging import log_event
-from robot_grasp.robotics.control.force_intent import (
-    ForceControlPhase,
-    ForceIntentPolicy,
-    ForceIntentPolicyConfig,
-    ReleaseContactState,
-)
+from robot_grasp.robotics.control.base import ControllerBase
+from robot_grasp.robotics.control.force_intent import ForceControlPhase
 from . import defaults as control_defaults
 
 logger = logging.getLogger(__name__)
+
+__all__ = ["RobustGraspMPC"]
 
 
 class ContactMode(str, Enum):
@@ -42,7 +41,7 @@ class ContactMode(str, Enum):
     NO_CONTACT = "no_contact"
 
 
-class RobustGraspMPC:
+class RobustGraspMPC(ControllerBase):
     """Phase-aware MPC force controller with a compact disturbance observer."""
 
     def __init__(
@@ -56,15 +55,14 @@ class RobustGraspMPC:
         max_velocity: float = control_defaults.DEFAULT_MAX_VEL,
         soft_contact_enable: bool = True,
     ) -> None:
+        super().__init__(output_limit=output_limit, max_velocity=max_velocity)
+
         self.m = block_mass
         self.mu = friction_coeff
         self.dt = dt
         self.nominal_dt = float(max(1e-4, dt))
         self.N = horizon
         self.safety_margin = safety_margin
-
-        self.output_limit = output_limit
-        self.max_velocity = max_velocity
 
         self.k0 = control_defaults.DEFAULT_MPC_K0
         self.k1 = control_defaults.DEFAULT_MPC_K1
@@ -81,11 +79,6 @@ class RobustGraspMPC:
         self.F_est = 0.0
         self.d_est = 0.0
 
-        self.last_output = 0.0
-        self.last_error = 0.0
-        self.last_p = 0.0
-        self.last_i = 0.0
-        self.last_d = 0.0
         self.last_total = 0.0
         self.last_dU = None
         self.was_releasing = False
@@ -93,12 +86,7 @@ class RobustGraspMPC:
         self._optimization_solver_mode = False
         self._last_lam_g = None
 
-        control_defaults._apply_force_intent_defaults(self)
         self.nominal_pre_contact_velocity_scale = float(self.pre_contact_velocity_scale)
-
-        self._release_contact_state = ReleaseContactState()
-
-        self.intent_policy = ForceIntentPolicy(ForceIntentPolicyConfig())
 
         self.soft_contact_enable = bool(soft_contact_enable)
         self.soft_contact_force_rise_threshold = control_defaults.DEFAULT_MPC_SOFT_CONTACT_FORCE_RISE_THRESHOLD
@@ -242,11 +230,6 @@ class RobustGraspMPC:
             "optimization solver mode %s" % ("enabled" if new_mode else "disabled"),
         )
 
-    def _sync_intent_policy(self):
-        """Copy runtime fields into the shared intent policy."""
-
-        self.intent_policy.sync_from_source(self)
-
     def _reset_contact_mode_debounce(self) -> None:
         """Reset soft/rigid contact-mode debounce counters."""
 
@@ -369,15 +352,6 @@ class RobustGraspMPC:
             max_velocity=self.max_velocity,
         )
         return self._apply_open_loop_phase(current_force, target_f0, command_du, new_output, was_releasing=False)
-
-    def _update_release_contact_state(self, current_force: float) -> tuple[float, bool]:
-        """Filter and debounce release contact state to suppress fingertip-noise spikes."""
-
-        self._release_contact_state, release_force, in_contact = self.intent_policy.update_release_contact_state(
-            current_force=current_force,
-            state=self._release_contact_state,
-        )
-        return float(release_force), bool(in_contact)
 
     def _handle_release_phase(self, current_force, target_f0, dt):
         release_force, in_contact = self._update_release_contact_state(current_force)

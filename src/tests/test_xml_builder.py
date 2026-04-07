@@ -18,7 +18,7 @@ import unittest
 import xml.etree.ElementTree as ET
 
 from robot_grasp.config.xml.builder import build_active_xml
-from robot_grasp.config.xml.tip_injection import xml_supports_modeled_tip_blocks_from_root
+from robot_grasp.robotics.sensing.xml_injection import xml_supports_modeled_tip_blocks_from_root
 from robot_grasp.robotics.sensing import defaults as sensor_defaults
 
 

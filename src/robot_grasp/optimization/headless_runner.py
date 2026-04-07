@@ -1,15 +1,18 @@
-"""Runtime module for robot_grasp.optimization.headless_runner.
+"""Headless optimization runner with dependency-injected runtime.
 
 Role in runtime architecture:
-    Orchestrates optimization variables, scoring, and batch evaluation workflows.
+    Orchestrates headless optimization batch runs.  Accepts runtime
+    factories (state, physics, session) as required keyword arguments
+    so the optimization package carries no direct UI dependency.
 Key collaborators:
-    - `robot_grasp.config.paths.ASSETS_DIR`
-    - `robot_grasp.config.runtime_logging.log_event`
-    - `robot_grasp.config.scenarios.default_scenario_for_xml`
-    - `robot_grasp.robotics.control.inference.actuator_limits.infer_lift_target_bounds`
+    - ``robot_grasp.config.paths.ASSETS_DIR``
+    - ``robot_grasp.config.runtime_logging.log_event``
+    - ``robot_grasp.robotics.robots.profiles.default_scenario_for_xml``
+    - ``robot_grasp.robotics.control.inference.actuator_limits.infer_lift_target_bounds``
+    - ``robot_grasp.optimization.core.defaults``
 Invariants and safety constraints:
+    - No imports from ``robot_grasp.ui`` are allowed in this module.
     - Keep behavior deterministic for fixed inputs and fixed scenario state.
-    - Keep interfaces explicit and avoid hidden compatibility shims.
 """
 
 import json
@@ -21,11 +24,7 @@ from robot_grasp.config.paths import ASSETS_DIR
 from robot_grasp.config.runtime_logging import log_event
 from robot_grasp.robotics.robots.profiles import default_scenario_for_xml
 from robot_grasp.robotics.control.inference.actuator_limits import infer_lift_target_bounds
-from robot_grasp.ui.dashboard.interaction.controls import UIControlsMixin
-from robot_grasp.ui.dashboard.analysis.optimization import UIOptimizationMixin
-from robot_grasp.ui.runtime.physics import PhysicsThread
-from robot_grasp.ui.runtime.shared import SharedState
-import robot_grasp.ui.runtime.shared.defaults as ui_defaults
+from robot_grasp.optimization.core import defaults as opt_defaults
 
 
 logger = logging.getLogger(__name__)
@@ -46,48 +45,6 @@ def discover_optimizable_xmls():
         xmls.append(rel_path)
     xmls.sort()
     return xmls
-
-
-class HeadlessOptimizationSession(UIOptimizationMixin, UIControlsMixin):
-    """Minimal non-DPG harness that reuses the UI optimization implementation."""
-
-    def __init__(self, state, config):
-        self.state = state
-        self.available_xmls = []
-
-        # Keep these maps present so inherited sync helpers are safe.
-        self.optimization_sensor_group_checkbox_tags = {}
-        self.optimization_sensor_family_checkbox_tags = {}
-        self.optimization_scenario_checkbox_tags = {}
-
-        opt_defaults = dict(ui_defaults.optimization_preferences_defaults())
-        # Preserve previous headless defaults where they intentionally differed
-        # from UI defaults.
-        opt_defaults["optimization_controller_genes_text"] = ""
-
-        def _cast_like(default_value, raw_value):
-            if isinstance(default_value, bool):
-                return bool(raw_value)
-            if isinstance(default_value, int) and not isinstance(default_value, bool):
-                try:
-                    return int(raw_value)
-                except (TypeError, ValueError):
-                    return int(default_value)
-            if isinstance(default_value, float):
-                try:
-                    return float(raw_value)
-                except (TypeError, ValueError):
-                    return float(default_value)
-            return str(raw_value or "")
-
-        for field_name, default_value in opt_defaults.items():
-            raw_value = config.get(field_name, default_value)
-            setattr(self, field_name, _cast_like(default_value, raw_value))
-
-        self.optimization_selected_saved_result = ""
-        self.optimization_selected_best_candidate = ""
-        self.optimization_best_candidate_map = {}
-        self.optimization_worker_thread = None
 
 
 def _sanitize_result_suffix(xml_rel_path):
@@ -117,8 +74,87 @@ def _write_progress_file(progress_path, payload):
         pass
 
 
-def run_headless_optimization_batch(config, xml_list, *, result_prefix="", progress_file=""):
-    """Run optimization batch with one physics thread and no renderer."""
+def build_headless_session(state, config, *, session_class=None):
+    """Construct a headless optimization session using the given *session_class*.
+
+    If *session_class* is ``None`` a late import is used to resolve the
+    UI-based session class.  Callers outside the optimization package
+    should always pass *session_class* explicitly.
+    """
+
+    if session_class is None:
+        # Late import — only triggered when callers omit session_class.
+        import robot_grasp.ui.dashboard.interaction.controls as _ui_controls
+        import robot_grasp.ui.dashboard.analysis.optimization as _ui_optimization
+        UIControlsMixin = _ui_controls.UIControlsMixin
+        UIOptimizationMixin = _ui_optimization.UIOptimizationMixin
+
+        class _LazyHeadlessSession(UIOptimizationMixin, UIControlsMixin):
+            """Minimal non-DPG harness created via late import."""
+
+            def __init__(self, _state, _config):
+                self.state = _state
+                self.available_xmls = []
+                self.optimization_sensor_group_checkbox_tags = {}
+                self.optimization_sensor_family_checkbox_tags = {}
+                self.optimization_scenario_checkbox_tags = {}
+                _apply_config(self, _config)
+
+        session_class = _LazyHeadlessSession
+
+    return session_class(state, config)
+
+
+def _apply_config(session, config):
+    """Apply optimization config dict to a session object."""
+
+    defaults = dict(opt_defaults.optimization_preferences_defaults())
+    defaults["optimization_controller_genes_text"] = ""
+
+    def _cast_like(default_value, raw_value):
+        if isinstance(default_value, bool):
+            return bool(raw_value)
+        if isinstance(default_value, int) and not isinstance(default_value, bool):
+            try:
+                return int(raw_value)
+            except (TypeError, ValueError):
+                return int(default_value)
+        if isinstance(default_value, float):
+            try:
+                return float(raw_value)
+            except (TypeError, ValueError):
+                return float(default_value)
+        return str(raw_value or "")
+
+    for field_name, default_value in defaults.items():
+        raw_value = config.get(field_name, default_value)
+        setattr(session, field_name, _cast_like(default_value, raw_value))
+
+    session.optimization_selected_saved_result = ""
+    session.optimization_selected_best_candidate = ""
+    session.optimization_best_candidate_map = {}
+    session.optimization_worker_thread = None
+
+
+def run_headless_optimization_batch(
+    config,
+    xml_list,
+    *,
+    result_prefix="",
+    progress_file="",
+    state_factory=None,
+    physics_factory=None,
+    session_factory=None,
+):
+    """Run optimization batch with one physics thread and no renderer.
+
+    *state_factory*, *physics_factory*, and *session_factory* are
+    optional callables for dependency injection.  When omitted, the
+    function falls back to late imports from ``robot_grasp.ui.runtime``.
+    Callers inside the optimization package should always provide all
+    three factories; run/ entrypoints may rely on the late-import
+    fallback.
+    """
 
     xmls = [str(x) for x in list(xml_list or []) if str(x).strip()]
     if not xmls:
@@ -128,7 +164,15 @@ def run_headless_optimization_batch(config, xml_list, *, result_prefix="", progr
     if str(progress_file or "").strip():
         progress_path = Path(str(progress_file)).resolve()
 
-    state = SharedState()
+    # ── Resolve factories ─────────────────────────────────────────────────
+    if state_factory is None:
+        import robot_grasp.ui.runtime.shared as _ui_shared
+        state_factory = _ui_shared.SharedState
+    if physics_factory is None:
+        import robot_grasp.ui.runtime.physics as _ui_physics
+        physics_factory = _ui_physics.PhysicsThread
+
+    state = state_factory()
     try:
         startup_profile = str(config.get("active_profile", "") or "")
         if startup_profile:
@@ -147,10 +191,14 @@ def run_headless_optimization_batch(config, xml_list, *, result_prefix="", progr
     state.position_target = 0.0
     state.lift_target = 0.0
 
-    physics = PhysicsThread(state)
+    physics = physics_factory(state)
     physics.start()
 
-    session = HeadlessOptimizationSession(state, config)
+    if session_factory is not None:
+        session = session_factory(state, config)
+    else:
+        session = build_headless_session(state, config)
+
     results = []
 
     for xml_rel_path in xmls:

@@ -46,6 +46,8 @@ Optimize tactile grasp simulation for realistic sim-to-real transfer.
 | Robot onboarding | `docs/robot-onboarding.md` |
 | UI | `docs/ui.md` |
 | Getting started | `docs/getting-started.md` |
+| LLM workflow | `docs/llm-workflow.md` |
+| Paper reference | `docs/paper-hardman-2025.md` |
 
 ## Layered Loading
 - **Always read**: This file (`CLAUDE.md`) — invariants, structure, commands.
@@ -58,17 +60,19 @@ Optimize tactile grasp simulation for realistic sim-to-real transfer.
 src/robot_grasp/
   config/          # Paths, logging, scenarios, XML parsing
   robotics/
-    control/       # PID, MPC, ForceIntentPolicy, defaults
-    sensing/       # Sensor models, factory, presets
+    control/       # PID, MPC, ForceIntentPolicy, inference, base ABC, defaults
+    sensing/       # Sensor models, factory, presets, sign inference, geometry, calibration
     robots/        # Robot profiles, control plugins
-  simulator/       # MuJoCo PinchTaskEnv wrapper
-  optimization/    # CMA-ES evolution, headless runner
+  simulator/       # MuJoCo PinchTaskEnv, contact analysis
+  optimization/
+    core/          # Engine, evolution, fitness, defaults
+    variables/     # Variable registry
   ui/
-    dashboard/     # DearPyGui dashboard (layout, controls, plots, persistence)
-    runtime/       # App assembly, physics thread, SharedState, mixins
-src/tests/         # 430 tests, Python 3.13
+    dashboard/     # DearPyGui dashboard (layout, controls, plots, protocols)
+    runtime/       # App assembly, physics thread, SharedState, persistence
+src/tests/         # 513+ tests, Python 3.13
 run/               # Entry points (UI, optimization, profiling, validation)
-data/              # XML scenes, control profiles, sensor models
+data/              # XML scenes, control profiles, sensor models, scenarios
 ```
 
 ## Execution Loop

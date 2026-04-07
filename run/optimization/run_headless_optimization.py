@@ -25,6 +25,7 @@ if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
 from robot_grasp.optimization.headless_runner import discover_optimizable_xmls, run_headless_optimization_batch
+from robot_grasp.config.paths import ensure_dirs
 from robot_grasp.config.runtime_logging import configure_runtime_logging, log_event
 
 
@@ -49,6 +50,7 @@ def _parse_args():
 
 def main():
     """Run the module entrypoint."""
+    ensure_dirs()
     configure_runtime_logging(component="headless_optimization")
     args = _parse_args()
     log_event(

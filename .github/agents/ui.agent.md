@@ -18,10 +18,12 @@ Preserve lock-safe state transitions and deterministic UI-to-runtime interaction
 ## Before Editing
 Read `docs/architecture.md` and these source modules:
 - `src/robot_grasp/ui/dashboard/manager.py` — UIManager entry point
+- `src/robot_grasp/ui/dashboard/protocols.py` — dashboard protocol definitions
 - `src/robot_grasp/ui/dashboard/interaction/layout.py` — two-column dashboard build
 - `src/robot_grasp/ui/dashboard/interaction/controls.py` — settings tabs and callbacks
 - `src/robot_grasp/ui/dashboard/analysis/plotting.py` — graph surfaces
 - `src/robot_grasp/ui/runtime/shared/state.py` — SharedState
+- `src/robot_grasp/ui/runtime/shared/persistence.py` — PersistenceService
 
 ## Mental Model
 1. **Layout surfaces**: two-column dashboard — left column (camera, control tabs, debug), right column (4 plot slots with selectors).

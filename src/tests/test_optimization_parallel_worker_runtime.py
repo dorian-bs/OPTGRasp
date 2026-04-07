@@ -19,12 +19,12 @@ import unittest
 import pytest
 
 from robot_grasp.ui.dashboard.analysis.optimization import _ParallelBatchWorkerSession
+from tests._test_helpers import DummyState
 
 
-class _DummyWorkerState:
-    def __init__(self):
-        self.lock = threading.RLock()
-        self.headless_no_render = True
+def _make_worker_state(**overrides):
+    """Create a headless worker state using the shared DummyState helper."""
+    return DummyState(lock=threading.RLock(), headless_no_render=True, **overrides)
 
 
 class TestOptimizationParallelWorkerRuntime(unittest.TestCase):
@@ -36,7 +36,7 @@ class TestOptimizationParallelWorkerRuntime(unittest.TestCase):
         import multiprocessing
 
         stop_event = multiprocessing.Event()
-        session = _ParallelBatchWorkerSession(_DummyWorkerState(), {}, stop_event=stop_event)
+        session = _ParallelBatchWorkerSession(_make_worker_state(), {}, stop_event=stop_event)
 
         self.assertFalse(session._optimization_external_stop_requested())
         stop_event.set()
@@ -45,7 +45,7 @@ class TestOptimizationParallelWorkerRuntime(unittest.TestCase):
     def test_worker_session_exposes_sensor_helper_methods(self):
         """Validate worker session inherits helper methods used during candidate apply."""
 
-        session = _ParallelBatchWorkerSession(_DummyWorkerState(), {})
+        session = _ParallelBatchWorkerSession(_make_worker_state(), {})
 
         self.assertEqual(session._build_sensor_model_name("ideal"), "ideal")
         self.assertEqual(session._build_sensor_model_name("N1"), "N1")
@@ -58,7 +58,7 @@ class TestOptimizationParallelWorkerRuntime(unittest.TestCase):
     def test_parallel_preview_policy_disables_headless_preview(self):
         """Validate preview evaluation is disabled for headless worker sessions."""
 
-        state = _DummyWorkerState()
+        state = _make_worker_state()
         session = _ParallelBatchWorkerSession(state, {})
 
         self.assertFalse(session._parallel_preview_enabled())
@@ -86,7 +86,7 @@ class TestOptimizationParallelWorkerRuntime(unittest.TestCase):
     def test_worker_factors_return_population_divisors(self):
         """Validate worker choices include only divisors of population size."""
 
-        session = _ParallelBatchWorkerSession(_DummyWorkerState(), {})
+        session = _ParallelBatchWorkerSession(_make_worker_state(), {})
         self.assertEqual(session._optimization_parallel_worker_factors(7), [1, 7])
         self.assertEqual(session._optimization_parallel_worker_factors(1), [1])
         self.assertEqual(session._optimization_parallel_worker_factors(10), [1, 2, 5, 10])
@@ -94,7 +94,7 @@ class TestOptimizationParallelWorkerRuntime(unittest.TestCase):
     def test_normalize_workers_snaps_to_lower_divisor(self):
         """Validate normalization snaps invalid worker counts down to valid divisors."""
 
-        session = _ParallelBatchWorkerSession(_DummyWorkerState(), {})
+        session = _ParallelBatchWorkerSession(_make_worker_state(), {})
         self.assertEqual(session._normalize_optimization_parallel_workers(3, 7), 1)
         self.assertEqual(session._normalize_optimization_parallel_workers(4, 10), 2)
         self.assertEqual(session._normalize_optimization_parallel_workers(0, 10), 1)
@@ -129,7 +129,7 @@ class TestOptimizationParallelWorkerRuntime(unittest.TestCase):
     def test_worker_timeout_minimum_floor(self):
         """Validate worker timeout is at least 30s even for short fast evals."""
 
-        session = _ParallelBatchWorkerSession(_DummyWorkerState(), {})
+        session = _ParallelBatchWorkerSession(_make_worker_state(), {})
         # Very short and fast: 0.5s at 15x speed → raw ~0.67s, *3 = 2s, floor to 30s
         raw = session._optimization_segment_wall_timeout_s(0.5, 15.0)
         worker_timeout = float(max(30.0, raw * 3.0))
@@ -143,7 +143,7 @@ class TestOptimizationParallelWorkerRuntime(unittest.TestCase):
         import robot_grasp.ui.dashboard.analysis.optimization as opt_mod
 
         # Set up a fake context
-        fake_state = _DummyWorkerState()
+        fake_state = _make_worker_state()
         fake_state.optimization_stop_requested = False
         fake_state.mode = "run"
         opt_mod._PARALLEL_BATCH_WORKER_CONTEXT = {
@@ -194,7 +194,7 @@ class TestOptimizationParallelWorkerRuntime(unittest.TestCase):
         stop_event = multiprocessing.Event()
         stop_event.set()
 
-        fake_state = _DummyWorkerState()
+        fake_state = _make_worker_state()
         fake_state.optimization_stop_requested = False
         fake_state.mode = "run"
 
@@ -228,7 +228,7 @@ class TestOptimizationParallelWorkerRuntime(unittest.TestCase):
         # We only test the stop-event gate, not the full evaluation.
         # With no physics thread, evaluate should raise RuntimeError on recovery
         # if physics is dead. With physics=None, it skips the health check.
-        fake_state = _DummyWorkerState()
+        fake_state = _make_worker_state()
         opt_mod._PARALLEL_BATCH_WORKER_CONTEXT = {
             "state": fake_state,
             "physics": None,
@@ -256,7 +256,7 @@ class TestOptimizationParallelWorkerRuntime(unittest.TestCase):
         stop_event = multiprocessing.Event()
         self.assertFalse(stop_event.is_set())
 
-        fake_state = _DummyWorkerState()
+        fake_state = _make_worker_state()
         fake_state.optimization_stop_requested = False
         fake_state.mode = "run"
         opt_mod._PARALLEL_BATCH_WORKER_CONTEXT = {
@@ -304,7 +304,7 @@ def test_batch_sizing_ceil_covers_all_candidates(pop_size, workers):
 ])
 def test_segment_wall_timeout_finite_positive(duration, speed):
     """Validate timeout computation produces finite positive values for edge cases."""
-    session = _ParallelBatchWorkerSession(_DummyWorkerState(), {})
+    session = _ParallelBatchWorkerSession(_make_worker_state(), {})
     timeout = session._optimization_segment_wall_timeout_s(duration, speed)
     assert timeout > 0.0, f"duration={duration}, speed={speed}"
     assert math.isfinite(timeout), (

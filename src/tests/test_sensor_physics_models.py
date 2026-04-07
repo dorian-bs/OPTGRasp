@@ -29,7 +29,6 @@ from robot_grasp.robotics.sensing.factory import (
 from robot_grasp.robotics.sensing.models import (
     AnalyticalPneumaticSensor,
     IdealSensor,
-    PassiveMechanicalSensor,
     SurrogateSensor,
 )
 
@@ -46,7 +45,7 @@ class TestSensorPhysicsModels(unittest.TestCase):
                 saturate_limits=False,
             )
 
-        self.assertIsInstance(sensor, PassiveMechanicalSensor)
+        self.assertIsInstance(sensor, IdealSensor)
         self.assertEqual(str(cfg.get("model")), "P1")
         self.assertEqual(int(cfg.get("channel", -1)), 2)
         self.assertEqual(str(cfg.get("processor")), "passive")

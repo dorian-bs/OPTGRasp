@@ -44,7 +44,7 @@ from _profiler_utils import (
     request_reset_and_wait,
     discover_xmls,
 )
-from robot_grasp.config.paths import ASSETS_DIR, PLOTS_DIR
+from robot_grasp.config.paths import ASSETS_DIR, PLOTS_DIR, ensure_dirs
 from robot_grasp.optimization.headless_runner import run_headless_optimization_batch
 from robot_grasp.robotics.control.inference.actuator_limits import infer_lift_target_bounds
 from robot_grasp.ui.runtime.physics import PhysicsThread
@@ -630,6 +630,7 @@ def _print_phase2_summary(summaries: list[dict]) -> None:
 
 
 def main() -> int:
+    ensure_dirs()
     args = parse_args()
 
     xmls = discover_xmls(ASSETS_DIR)

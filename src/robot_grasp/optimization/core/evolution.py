@@ -3,31 +3,26 @@
 Role in runtime architecture:
     Orchestrates optimization variables, scoring, and batch evaluation workflows.
 Key collaborators:
-    - `robot_grasp.optimization.variables.registry.CONTROLLER_INTEGER_GENES`
-    - `robot_grasp.optimization.variables.registry.CONTROLLER_NUMERIC_GENES`
-    - `robot_grasp.optimization.variables.registry.controller_gene_search_bounds`
-    - `robot_grasp.robotics.sensing.defaults`
+    - ``robot_grasp.optimization.core.defaults`` (optimization-local constants)
+    - ``robot_grasp.optimization.variables.registry`` (controller gene spec)
+    - ``robot_grasp.robotics.sensing.defaults``
 Invariants and safety constraints:
     - Keep behavior deterministic for fixed inputs and fixed scenario state.
     - Keep interfaces explicit and avoid hidden compatibility shims.
+    - No imports from ``robot_grasp.ui`` are allowed in this module.
 """
 
 import collections
 
 import numpy as np
 
+from robot_grasp.optimization.core import defaults as opt_defaults
 from robot_grasp.optimization.variables.registry import (
     CONTROLLER_INTEGER_GENES,
     CONTROLLER_NUMERIC_GENES,
     controller_gene_search_bounds,
 )
 from robot_grasp.robotics.sensing import defaults as sensor_defaults
-
-
-def _ui_defaults():
-    import robot_grasp.ui.runtime.shared.defaults as ui_defaults
-
-    return ui_defaults
 
 
 def clip_range(lo, hi, hard_lo, hard_hi):
@@ -68,7 +63,6 @@ def build_optimization_evolution_spec(
     *,
     sensor_groups,
     families,
-    scenarios,
     young_range,
     damping_range,
     poisson_range,
@@ -76,7 +70,6 @@ def build_optimization_evolution_spec(
     controller_cfg,
 ):
     """Build optimization evolution spec."""
-    ui_defaults = _ui_defaults()
     numeric_bounds = {}
     categorical_values = {}
 
@@ -123,7 +116,7 @@ def build_optimization_evolution_spec(
             method_items = sorted(
                 set(
                     [
-                        str(ui_defaults.canonical_input_filter_method(v))
+                        str(opt_defaults.canonical_input_filter_method(v))
                         for v in list(controller_cfg.get("controller_input_filter_method", []) or [])
                     ]
                 )
@@ -137,7 +130,7 @@ def build_optimization_evolution_spec(
     }
 
 
-def record_optimization_individual_evolution(state, candidate, spec, category_counts, evaluated_count, pop_size=1):
+def record_optimization_individual_evolution(state, candidate, spec, evaluated_count, pop_size=1):
     """Execute record optimization individual evolution."""
     total = int(evaluated_count) + 1
     window_n = max(1, int(pop_size))
@@ -191,12 +184,11 @@ def record_optimization_individual_evolution(state, candidate, spec, category_co
 
 def clip_candidate(candidate):
     """Execute clip candidate."""
-    ui_defaults = _ui_defaults()
     out = dict(candidate)
-    out["young"] = float(np.clip(float(out.get("young", ui_defaults.OPT_YOUNG_MIN)), ui_defaults.OPT_YOUNG_MIN, ui_defaults.OPT_YOUNG_MAX))
-    out["damping"] = float(np.clip(float(out.get("damping", ui_defaults.OPT_DAMPING_MIN)), ui_defaults.OPT_DAMPING_MIN, ui_defaults.OPT_DAMPING_MAX))
-    out["poisson"] = float(np.clip(float(out.get("poisson", ui_defaults.OPT_POISSON_MIN)), ui_defaults.OPT_POISSON_MIN, ui_defaults.OPT_POISSON_MAX))
-    out["scenario_id"] = str(out.get("scenario_id", ui_defaults.DEFAULT_SCENARIO_ID))
+    out["young"] = float(np.clip(float(out.get("young", opt_defaults.OPT_YOUNG_MIN)), opt_defaults.OPT_YOUNG_MIN, opt_defaults.OPT_YOUNG_MAX))
+    out["damping"] = float(np.clip(float(out.get("damping", opt_defaults.OPT_DAMPING_MIN)), opt_defaults.OPT_DAMPING_MIN, opt_defaults.OPT_DAMPING_MAX))
+    out["poisson"] = float(np.clip(float(out.get("poisson", opt_defaults.OPT_POISSON_MIN)), opt_defaults.OPT_POISSON_MIN, opt_defaults.OPT_POISSON_MAX))
+    out["scenario_id"] = str(out.get("scenario_id", opt_defaults.DEFAULT_SCENARIO_ID))
     out["family"] = str(out.get("family", "ideal") or "ideal")
     if "tip_body" in out:
         out["tip_body"] = sensor_defaults.canonical_tip_body_type(out.get("tip_body", sensor_defaults.DEFAULT_TIP_BODY_TYPE))
@@ -208,7 +200,7 @@ def clip_candidate(candidate):
         lo_v, hi_v = bounds_by_key[key]
         fallback = out.get(key)
         if fallback is None:
-            fallback = ui_defaults.optimization_preferences_defaults().get(key, lo_v)
+            fallback = opt_defaults.optimization_preferences_defaults().get(key, lo_v)
         clipped = float(np.clip(float(fallback), float(lo_v), float(hi_v)))
         if key in CONTROLLER_INTEGER_GENES:
             out[key] = int(np.clip(int(round(clipped)), int(round(lo_v)), int(round(hi_v))))
@@ -217,20 +209,20 @@ def clip_candidate(candidate):
 
     if "controller_input_filter_method" in out:
         out["controller_input_filter_method"] = str(
-            ui_defaults.canonical_input_filter_method(
-                out.get("controller_input_filter_method", getattr(ui_defaults, "DEFAULT_CONTROLLER_INPUT_FILTER_METHOD", "lpf"))
+            opt_defaults.canonical_input_filter_method(
+                out.get("controller_input_filter_method", opt_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_METHOD)
             )
         )
     if "controller_type" in out:
-        out["controller_type"] = str(out.get("controller_type", ui_defaults.DEFAULT_CONTROLLER_TYPE) or ui_defaults.DEFAULT_CONTROLLER_TYPE)
+        out["controller_type"] = str(out.get("controller_type", opt_defaults.DEFAULT_CONTROLLER_TYPE) or opt_defaults.DEFAULT_CONTROLLER_TYPE)
 
     if "tip_material_profile" in out:
         out["tip_material_profile"] = sensor_defaults.canonical_tip_material_profile(out.get("tip_material_profile", sensor_defaults.DEFAULT_TIP_MATERIAL_PROFILE))
 
     for object_key, fallback, lo, hi in (
-        ("object_young", ui_defaults.OPT_YOUNG_MIN, ui_defaults.OPT_YOUNG_MIN, ui_defaults.OPT_YOUNG_MAX),
-        ("object_damping", ui_defaults.OPT_DAMPING_MIN, ui_defaults.OPT_DAMPING_MIN, ui_defaults.OPT_DAMPING_MAX),
-        ("object_poisson", ui_defaults.OPT_POISSON_MIN, ui_defaults.OPT_POISSON_MIN, ui_defaults.OPT_POISSON_MAX),
+        ("object_young", opt_defaults.OPT_YOUNG_MIN, opt_defaults.OPT_YOUNG_MIN, opt_defaults.OPT_YOUNG_MAX),
+        ("object_damping", opt_defaults.OPT_DAMPING_MIN, opt_defaults.OPT_DAMPING_MIN, opt_defaults.OPT_DAMPING_MAX),
+        ("object_poisson", opt_defaults.OPT_POISSON_MIN, opt_defaults.OPT_POISSON_MIN, opt_defaults.OPT_POISSON_MAX),
     ):
         if object_key in out:
             out[object_key] = float(np.clip(float(out.get(object_key, fallback)), lo, hi))
@@ -313,3 +305,28 @@ def psd_covariance(cov, diag_floor):
     floor = float(max(1e-12, diag_floor))
     eigvals = np.maximum(eigvals, floor)
     return (eigvecs @ np.diag(eigvals) @ eigvecs.T).astype(np.float64)
+
+
+def covariance_condition_number(cov):
+    """Compute the condition number (kappa) of a covariance matrix.
+
+    The condition number is the ratio of the largest eigenvalue to the
+    smallest eigenvalue.  A high condition number indicates a degenerate
+    (ill-conditioned) covariance distribution where the search ellipsoid
+    is extremely elongated in one dimension.
+
+    Returns ``float('inf')`` when the matrix is invalid or singular.
+    """
+
+    cov_arr = np.asarray(cov, dtype=np.float64)
+    if cov_arr.ndim != 2 or cov_arr.shape[0] != cov_arr.shape[1]:
+        return float("inf")
+    if cov_arr.shape[0] == 0:
+        return float("inf")
+    cov_sym = 0.5 * (cov_arr + cov_arr.T)
+    eigvals = np.linalg.eigvalsh(cov_sym)
+    min_eig = float(np.min(eigvals))
+    max_eig = float(np.max(eigvals))
+    if min_eig <= 0.0:
+        return float("inf")
+    return float(max_eig / min_eig)

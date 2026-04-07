@@ -1,10 +1,11 @@
-"""Runtime module for robot_grasp.config.xml.tip_injection.
+"""Modeled-tip XML injection for sensor-aware simulation scenes.
 
 Role in runtime architecture:
-    Defines canonical configuration contracts consumed by runtime, control, sensing, and optimization paths.
+    Injects sensor-specific tip geometry blocks into MuJoCo XML trees when
+    the scene opts in via custom numeric flags. Called during XML build.
 Key collaborators:
-    - `robot_grasp.robotics.sensing.defaults`
-    - `robot_grasp.robotics.sensing.tip_xml_library.render_tip_xml_fragment`
+    - ``robot_grasp.robotics.sensing.defaults`` (injectable family set, family inference)
+    - ``robot_grasp.robotics.sensing.tip_xml_library`` (XML fragment rendering)
 Invariants and safety constraints:
     - Keep behavior deterministic for fixed inputs and fixed scenario state.
     - Keep interfaces explicit and avoid hidden compatibility shims.

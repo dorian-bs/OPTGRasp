@@ -4,8 +4,11 @@ Role in runtime architecture:
     Bridges MuJoCo stepping, reset semantics, and sensor/control integration for runtime execution.
 Key collaborators:
     - `robot_grasp.config.paths.DATA_DIR`
+    - `robot_grasp.config.xml.parser` (XML helpers)
     - `robot_grasp.robotics.sensing.defaults`
     - `robot_grasp.robotics.sensing.factory.build_sensor_processor`
+    - `robot_grasp.robotics.sensing.geometry` (tip geometry helpers)
+    - `robot_grasp.simulator.contact_analysis.ContactAnalyzer`
 Invariants and safety constraints:
     - Preserve deterministic reset lifecycle and scenario synchronization semantics.
     - Keep XML path and XML string loading behavior consistent and explicit.
@@ -14,17 +17,20 @@ Invariants and safety constraints:
 
 import hashlib
 import logging
-from collections import defaultdict
 from pathlib import Path
-import xml.etree.ElementTree as ET
 
 import mujoco
 import numpy as np
-import re
 
 from robot_grasp.config.paths import DATA_DIR
+from robot_grasp.config.xml.parser import (
+    prepare_xml_string_for_loading as _prepare_xml_string_for_loading_impl,
+    detect_soft_touch_sensor_names as _detect_soft_touch_sensor_names_impl,
+)
 from robot_grasp.robotics.sensing import defaults as sensor_defaults
 from robot_grasp.robotics.sensing.factory import build_sensor_processor
+from robot_grasp.robotics.sensing import geometry as _geom
+from robot_grasp.simulator.contact_analysis import ContactAnalyzer
 
 logger = logging.getLogger(__name__)
 
@@ -40,103 +46,20 @@ def clear_model_cache() -> None:
     _model_cache.clear()
 
 
-def _is_relative_path(path_value):
-    """Return True when a MuJoCo file path should be resolved against XML dir."""
-
-    text = str(path_value or "").strip()
-    if not text:
-        return False
-    return not Path(text).is_absolute()
-
+# ------------------------------------------------------------------
+# Module-level aliases kept for backward compatibility with tests that
+# import directly from this module.
+# ------------------------------------------------------------------
 
 def _prepare_xml_string_for_loading(xml_string, xml_path=None):
     """Resolve relative XML file references against the source XML directory."""
-
-    if not xml_string or not xml_path:
-        return xml_string
-
-    try:
-        base_dir = Path(xml_path).expanduser().resolve().parent
-    except (OSError, RuntimeError, TypeError, ValueError):
-        return xml_string
-
-    try:
-        root = ET.fromstring(xml_string)
-    except ET.ParseError:
-        return xml_string
-
-    for compiler in root.iter("compiler"):
-        for attr_name in ("meshdir", "texturedir", "assetdir"):
-            attr_value = compiler.get(attr_name)
-            if _is_relative_path(attr_value):
-                compiler.set(attr_name, str((base_dir / str(attr_value)).resolve()))
-
-    for node in root.iter():
-        file_attr = node.get("file")
-        if not _is_relative_path(file_attr):
-            continue
-
-        # Keep basename-only mesh/texture filenames intact so MuJoCo can
-        # combine them with compiler meshdir/texturedir when provided.
-        tag = str(node.tag or "").strip().lower()
-        file_text = str(file_attr).strip()
-        has_explicit_subpath = ("/" in file_text) or ("\\" in file_text)
-        if tag == "include" or has_explicit_subpath:
-            node.set("file", str((base_dir / file_text).resolve()))
-
-    return ET.tostring(root, encoding="unicode")
+    return _prepare_xml_string_for_loading_impl(xml_string, xml_path=xml_path)
 
 
 def _detect_soft_touch_sensor_names(xml_string):
     """Return touch sensor names whose site is mounted in a body with flex/flexcomp."""
+    return _detect_soft_touch_sensor_names_impl(xml_string)
 
-    if not xml_string:
-        return set()
-
-    try:
-        root = ET.fromstring(xml_string)
-    except ET.ParseError:
-        return set()
-
-    sensor_block = root.find("sensor")
-    if sensor_block is None:
-        return set()
-
-    touch_site_to_name = {}
-    for sensor in sensor_block.findall("touch"):
-        sensor_name = str(sensor.get("name") or "").strip()
-        site_name = str(sensor.get("site") or "").strip()
-        if sensor_name and site_name:
-            touch_site_to_name[site_name] = sensor_name
-    if not touch_site_to_name:
-        return set()
-
-    soft_sites = set()
-
-    def _walk_body(body_elem, inherited_soft=False):
-        local_soft = inherited_soft or any(
-            str(child.tag or "").strip().lower() in {"flex", "flexcomp"}
-            for child in list(body_elem)
-        )
-
-        for site_elem in body_elem.findall("site"):
-            site_name = str(site_elem.get("name") or "").strip()
-            if local_soft and site_name:
-                soft_sites.add(site_name)
-
-        for child_body in body_elem.findall("body"):
-            _walk_body(child_body, inherited_soft=local_soft)
-
-    worldbody = root.find("worldbody")
-    if worldbody is not None:
-        for body in worldbody.findall("body"):
-            _walk_body(body, inherited_soft=False)
-
-    return {
-        touch_site_to_name[site_name]
-        for site_name in soft_sites
-        if site_name in touch_site_to_name
-    }
 
 class PinchTaskEnv:
     """Environment wrapper used by runtime and validation workflows."""
@@ -145,7 +68,7 @@ class PinchTaskEnv:
     def _load_or_cache_model(xml_string):
         """Reuse compiled MjModel when XML content is unchanged.
 
-        MjModel is immutable after compilation — sharing it across resets is safe.
+        MjModel is immutable after compilation -- sharing it across resets is safe.
         MjData is always freshly allocated.
 
         Returns:
@@ -167,7 +90,7 @@ class PinchTaskEnv:
         _model_cache[xml_hash] = model
         data = mujoco.MjData(model)
         logger.debug(
-            "MjModel cache miss — compiled new model",
+            "MjModel cache miss -- compiled new model",
             extra={"event": "mjmodel_cache_miss", "xml_hash": xml_hash[:12], "cache_size": len(_model_cache)},
         )
         return model, data, True
@@ -202,7 +125,7 @@ class PinchTaskEnv:
             effective_xml = _prepare_xml_string_for_loading(xml_string, xml_path=xml_path)
             self.model, self.data, self._model_is_new = self._load_or_cache_model(effective_xml)
             xml_for_metadata = effective_xml
-        
+
         self.active_sensors = list(sensor_config.keys())
 
         self.sensor_processors = {}
@@ -214,9 +137,6 @@ class PinchTaskEnv:
         self._sensor_site_body_ids = {}
         self._contact_scan_cache = {}
         self._contact_scan_cache_time = None
-        self._step_contact_index = None
-        self._step_contact_index_time = None
-        self._step_contact_index_ncon = None
         self._soft_touch_sensor_names = _detect_soft_touch_sensor_names(xml_for_metadata)
         self.sensor_saturation_limits_enabled = bool(sensor_saturation_limits_enabled)
         self.sensor_strict_mode = bool(sensor_strict_mode)
@@ -249,6 +169,10 @@ class PinchTaskEnv:
 
         self._refresh_sensor_metadata()
         self._build_sensor_classification_cache()
+
+    # ------------------------------------------------------------------
+    # Sensor classification caches
+    # ------------------------------------------------------------------
 
     def _build_sensor_classification_cache(self):
         """Pre-compute per-sensor family and soft-touch classification dicts."""
@@ -330,66 +254,37 @@ class PinchTaskEnv:
         except (TypeError, ValueError):
             return float(sensor_defaults.DEFAULT_ANALYTICAL_STIFFNESS_N_PER_M)
 
+    # ------------------------------------------------------------------
+    # Geometry delegates (thin wrappers around sensing.geometry)
+    # ------------------------------------------------------------------
+
     def _sensor_tip_radius_m(self, sensor_name: str) -> float:
         cfg = self.sensor_configs.get(str(sensor_name), {})
-        if not isinstance(cfg, dict):
-            return 0.5 * float(sensor_defaults.DEFAULT_TIP_DIAMETER_M)
-
-        tip_xml = cfg.get("tip_xml", {})
-        params = tip_xml.get("params", {})
-        if isinstance(params, dict):
-            for key in ("tip_radius_m", "tip_radius"):
-                if key in params:
-                    try:
-                        r = float(params.get(key))
-                        if r > 0.0:
-                            return r
-                    except (TypeError, ValueError):
-                        pass
-            for key in ("tip_diameter_m", "tip_diameter"):
-                if key in params:
-                    try:
-                        d = float(params.get(key))
-                        if d > 0.0:
-                            return 0.5 * d
-                    except (TypeError, ValueError):
-                        pass
-
-        return 0.5 * float(sensor_defaults.DEFAULT_TIP_DIAMETER_M)
+        return _geom.sensor_tip_radius_m(cfg)
 
     def _sensor_tip_length_m(self, sensor_name: str) -> float:
         cfg = self.sensor_configs.get(str(sensor_name), {})
-        if not isinstance(cfg, dict):
-            return float(sensor_defaults.DEFAULT_TIP_LENGTH_M)
-
-        tip_xml = cfg.get("tip_xml", {})
-        params = tip_xml.get("params", {})
-        if isinstance(params, dict):
-            for key in ("tip_length_m", "tip_length"):
-                if key in params:
-                    try:
-                        l = float(params.get(key))
-                        if l > 0.0:
-                            return l
-                    except (TypeError, ValueError):
-                        pass
-
-        return float(sensor_defaults.DEFAULT_TIP_LENGTH_M)
+        return _geom.sensor_tip_length_m(cfg)
 
     def _sensor_surface_half_length_m(self, sensor_name: str) -> float:
         cfg = self.sensor_configs.get(str(sensor_name), {})
-        if isinstance(cfg, dict):
-            tip_xml = cfg.get("tip_xml", {})
-            params = tip_xml.get("params", {})
-            if isinstance(params, dict):
-                try:
-                    tip_center_z = float(params.get("tip_center_z"))
-                    touch_site_z = float(params.get("touch_site_z"))
-                    return max(0.0, abs(tip_center_z - touch_site_z))
-                except (TypeError, ValueError):
-                    pass
+        return _geom.sensor_surface_half_length_m(cfg)
 
-        return 0.5 * float(self._sensor_tip_length_m(sensor_name))
+    def _surface_projection_xy(self, sensor_name: str, local_xyz):
+        return _geom.surface_projection_xy(
+            sensor_name,
+            local_xyz,
+            tip_radius_m=self._sensor_tip_radius_m(sensor_name),
+            surface_half_length_m=self._sensor_surface_half_length_m(sensor_name),
+        )
+
+    @staticmethod
+    def _is_right_tip_sensor(sensor_name: str) -> bool:
+        return _geom.is_right_tip_sensor(sensor_name)
+
+    # ------------------------------------------------------------------
+    # Sensor metadata
+    # ------------------------------------------------------------------
 
     def _refresh_sensor_metadata(self):
         self._sensor_ids = {}
@@ -421,169 +316,46 @@ class PinchTaskEnv:
                 self._sensor_site_ids[name] = -1
                 self._sensor_site_body_ids[name] = -1
 
-        self._build_sensor_descendant_sets()
+        # Instantiate / refresh the ContactAnalyzer.
+        if hasattr(self, "_contact_analyzer"):
+            self._contact_analyzer.update_data(self.data)
+            self._contact_analyzer.update_sensor_site_body_ids(self._sensor_site_body_ids)
+        else:
+            self._contact_analyzer = ContactAnalyzer(
+                self.model, self.data, self._sensor_site_body_ids,
+            )
+
+        # Expose descendant data on self for backward compat with tests.
+        self._sensor_body_descendants = self._contact_analyzer._sensor_body_descendants
+        self._body_to_sensors = self._contact_analyzer._body_to_sensors
+        self._step_contact_index = self._contact_analyzer._step_contact_index
+        self._step_contact_index_time = self._contact_analyzer._step_contact_index_time
+
+    # ------------------------------------------------------------------
+    # Contact analysis delegates
+    # ------------------------------------------------------------------
 
     def _build_sensor_descendant_sets(self):
-        """Pre-compute descendant body sets and reverse body-to-sensor map.
-
-        Called once at model init.  Enables O(n_contacts) per-step contact
-        routing instead of O(n_contacts × n_sensors) tree walks.
-        """
-        self._sensor_body_descendants = {}
-        for name, site_body_id in self._sensor_site_body_ids.items():
-            if site_body_id < 0:
-                continue
-            descendants = set()
-            for b in range(self.model.nbody):
-                if self._body_is_descendant(b, site_body_id):
-                    descendants.add(int(b))
-            self._sensor_body_descendants[name] = frozenset(descendants)
-
-        # Reverse map: body_id -> set of sensor names whose branch contains it.
-        self._body_to_sensors = {}
-        for name, descendants in self._sensor_body_descendants.items():
-            for body_id in descendants:
-                self._body_to_sensors.setdefault(body_id, set()).add(name)
-
-        # Invalidate per-step contact index cache.
+        """Pre-compute descendant body sets and reverse body-to-sensor map."""
+        self._contact_analyzer.build_descendant_sets()
+        self._sensor_body_descendants = self._contact_analyzer._sensor_body_descendants
+        self._body_to_sensors = self._contact_analyzer._body_to_sensors
         self._step_contact_index = None
         self._step_contact_index_time = None
 
     def _body_is_descendant(self, body_id: int, ancestor_id: int) -> bool:
-        if body_id < 0 or ancestor_id < 0:
-            return False
-
-        current = int(body_id)
-        while current >= 0:
-            if current == int(ancestor_id):
-                return True
-            try:
-                parent = int(self.model.body_parentid[current])
-            except (TypeError, ValueError, IndexError, AttributeError):
-                return False
-            if parent == current:
-                break
-            current = parent
-        return False
+        return self._contact_analyzer.body_is_descendant(body_id, ancestor_id)
 
     def _contact_touches_site_branch(self, contact_idx: int, site_body_id: int) -> bool:
-        if site_body_id < 0:
-            return True
-
-        try:
-            contact = self.data.contact[int(contact_idx)]
-            geom1 = int(contact.geom1)
-            geom2 = int(contact.geom2)
-        except (TypeError, ValueError, IndexError, AttributeError):
-            return False
-
-        # Flex-generated contacts can expose sentinel geom ids; keep them eligible.
-        if geom1 < 0 and geom2 < 0:
-            return False
-
-        if geom1 < 0 or geom2 < 0:
-            rigid_geom = geom2 if geom1 < 0 else geom1
-            try:
-                rigid_body = int(self.model.geom_bodyid[rigid_geom])
-            except (TypeError, ValueError, IndexError, AttributeError):
-                return True
-
-            # Ignore internal flex-rigid contacts inside the sensor branch.
-            if self._body_is_descendant(rigid_body, site_body_id):
-                return False
-            return True
-
-        try:
-            body1 = int(self.model.geom_bodyid[geom1])
-            body2 = int(self.model.geom_bodyid[geom2])
-        except (TypeError, ValueError, IndexError, AttributeError):
-            return True
-
-        if body1 < 0 or body2 < 0:
-            return True
-
-        in_branch_1 = self._body_is_descendant(body1, site_body_id)
-        in_branch_2 = self._body_is_descendant(body2, site_body_id)
-
-        # Skip internal branch contacts so modeled force context tracks
-        # branch-vs-external interactions only.
-        if in_branch_1 and in_branch_2:
-            return False
-        return in_branch_1 or in_branch_2
+        # Sync data so tests that replace self.data are respected.
+        self._contact_analyzer.data = self.data
+        return self._contact_analyzer.contact_touches_site_branch(contact_idx, site_body_id)
 
     def _get_step_contact_index(self):
         """Return per-sensor contact index for current step. Built once, cached."""
-        try:
-            sim_time = float(getattr(self.data, "time", 0.0))
-        except (TypeError, ValueError):
-            sim_time = 0.0
-        ncon = int(getattr(self.data, "ncon", 0))
-        if (
-            self._step_contact_index is not None
-            and self._step_contact_index_time == sim_time
-            and self._step_contact_index_ncon == ncon
-        ):
-            return self._step_contact_index
-
-        sensor_contacts = defaultdict(list)
-        body_to_sensors = getattr(self, "_body_to_sensors", {})
-
-        for idx in range(ncon):
-            try:
-                contact = self.data.contact[idx]
-                geom1 = int(contact.geom1)
-                geom2 = int(contact.geom2)
-            except (TypeError, ValueError, IndexError, AttributeError):
-                continue
-
-            if geom1 < 0 and geom2 < 0:
-                continue
-
-            if geom1 < 0 or geom2 < 0:
-                # Flex-generated sentinel geom: route to sensors where the
-                # rigid-side body is NOT inside the sensor branch (external contact).
-                rigid_geom = geom2 if geom1 < 0 else geom1
-                try:
-                    rigid_body = int(self.model.geom_bodyid[rigid_geom])
-                except (TypeError, ValueError, IndexError, AttributeError):
-                    # Cannot determine body — include for all sensors that have
-                    # descendant sets (conservative).
-                    for name in self._sensor_body_descendants:
-                        sensor_contacts[name].append(idx)
-                    continue
-
-                # This contact touches ANY sensor whose branch does NOT contain
-                # the rigid body (external flex contact).
-                sensors_containing_rigid = body_to_sensors.get(rigid_body, set())
-                for name in self._sensor_body_descendants:
-                    if name not in sensors_containing_rigid:
-                        sensor_contacts[name].append(idx)
-                continue
-
-            try:
-                body1 = int(self.model.geom_bodyid[geom1])
-                body2 = int(self.model.geom_bodyid[geom2])
-            except (TypeError, ValueError, IndexError, AttributeError):
-                # Unknown bodies — include conservatively.
-                for name in self._sensor_body_descendants:
-                    sensor_contacts[name].append(idx)
-                continue
-
-            sensors1 = body_to_sensors.get(body1, set())
-            sensors2 = body_to_sensors.get(body2, set())
-            touching = sensors1 | sensors2
-            for name in touching:
-                in1 = name in sensors1
-                in2 = name in sensors2
-                # Skip internal branch contacts (both bodies inside sensor).
-                if in1 and in2:
-                    continue
-                sensor_contacts[name].append(idx)
-
-        self._step_contact_index = dict(sensor_contacts)
-        self._step_contact_index_time = sim_time
-        self._step_contact_index_ncon = ncon
-        return self._step_contact_index
+        # Sync data so tests that replace self.data are respected.
+        self._contact_analyzer.data = self.data
+        return self._contact_analyzer.get_step_contact_index()
 
     def _scan_contact_metrics_for_site(self, sensor_name: str, site_id: int) -> dict:
         """Collect nearest/weighted/force metrics in one contact pass for a site."""
@@ -635,10 +407,8 @@ class PinchTaskEnv:
         wrench = np.zeros(6, dtype=np.float64)
 
         if relevant_indices is not None:
-            # Fast path: iterate only pre-filtered contacts for this sensor.
             contact_iter = relevant_indices
         else:
-            # Fallback: iterate all contacts with per-contact branch check.
             contact_iter = range(ncon)
 
         for idx in contact_iter:
@@ -711,67 +481,7 @@ class PinchTaskEnv:
 
     @staticmethod
     def _zero_modeled_contact_context() -> dict:
-        return {
-            "contact_normal_force": 0.0,
-            "contact_normal_force_sum": 0.0,
-            "contact_count": 0,
-            "effective_contact_force_n": 0.0,
-            "compression_depth_m": 0.0,
-        }
-
-    def _surface_projection_xy(self, sensor_name: str, local_xyz: np.ndarray | None):
-        if local_xyz is None:
-            return None
-        try:
-            xyz = np.asarray(local_xyz, dtype=np.float64).reshape(3)
-        except (TypeError, ValueError):
-            return None
-
-        # Canonicalize right-side fingertip local frames to the same angular
-        # convention as left tips so side-mirrored kinematics do not rotate the
-        # A2 surface coordinate by half a turn.
-        if self._is_right_tip_sensor(sensor_name):
-            xyz = xyz.copy()
-            xyz[0] = -float(xyz[0])
-            xyz[1] = -float(xyz[1])
-
-        theta = float(np.arctan2(float(xyz[1]), float(xyz[0])))
-        radius = float(max(1e-6, self._sensor_tip_radius_m(sensor_name)))
-        half_len = float(max(0.0, self._sensor_surface_half_length_m(sensor_name)))
-
-        # Unwrap coordinate system:
-        # - x: arc-length around circumference
-        # - y: axial coordinate with hemispherical cap continuation on both ends
-        # For caps, x contracts with the local cap radius so the outline remains rounded.
-        z_local = float(xyz[2])
-        if abs(z_local) <= half_len:
-            x_arc = float(radius * theta)
-            y_surface = float(np.clip(z_local, -half_len, half_len))
-        elif z_local > half_len:
-            h = float(max(0.0, z_local - half_len))
-            t = float(np.clip(h / radius, 0.0, 1.0))
-            width_scale = float(np.sqrt(max(0.0, 1.0 - (t * t))))
-            x_arc = float(radius * theta * width_scale)
-            y_surface = float(half_len + (radius * t))
-        else:
-            h = float(max(0.0, (-half_len) - z_local))
-            t = float(np.clip(h / radius, 0.0, 1.0))
-            width_scale = float(np.sqrt(max(0.0, 1.0 - (t * t))))
-            x_arc = float(radius * theta * width_scale)
-            y_surface = float((-half_len) - (radius * t))
-
-        return [x_arc, y_surface]
-
-    @staticmethod
-    def _is_right_tip_sensor(sensor_name: str) -> bool:
-        tokens = [
-            tok
-            for tok in re.split(r"[^a-z0-9]+", str(sensor_name or "").strip().lower())
-            if tok
-        ]
-        if not tokens:
-            return False
-        return "right" in tokens or "r" in tokens
+        return ContactAnalyzer._zero_modeled_contact_context()
 
     def _build_contact_context(self, sensor_name: str, raw_scalar=None):
         is_n1_soft = self._is_n1_soft_touch_sensor(sensor_name)
@@ -923,6 +633,10 @@ class PinchTaskEnv:
             "effective_contact_force_n": effective_force,
         }
 
+    # ------------------------------------------------------------------
+    # Public API
+    # ------------------------------------------------------------------
+
     def clear_sensor_context(self, sensor_name=None):
         """Clear runtime context for one sensor or for all sensors."""
 
@@ -973,6 +687,10 @@ class PinchTaskEnv:
 
         for _ in range(steps):
             mujoco.mj_step(self.model, self.data)
+
+    # ------------------------------------------------------------------
+    # Observation extraction
+    # ------------------------------------------------------------------
 
     def _all_sensors_ideal(self):
         """Return True when every active sensor uses an ideal-family processor."""
@@ -1067,4 +785,3 @@ class PinchTaskEnv:
             obs["__ideal_forces__"] = sensor_ideal_forces
 
         return obs
-

@@ -3,8 +3,7 @@
 Role in runtime architecture:
     Verifies deterministic behavior and regression contracts for runtime-critical modules.
 Key collaborators:
-    - `robot_grasp.config.scenarios`
-    - `robot_grasp.config.scenarios.runtime`
+    - `robot_grasp.robotics.sensing.sign_inference`
 Invariants and safety constraints:
     - Tests should encode deterministic and realism-critical contracts as explicit assertions.
     - Avoid brittle checks that depend on nondeterministic ordering or timing side effects.
@@ -13,8 +12,7 @@ Invariants and safety constraints:
 import unittest
 from unittest import mock
 
-import robot_grasp.config.scenarios as scenarios
-from robot_grasp.config.scenarios import runtime as scenario_runtime
+import robot_grasp.robotics.sensing.sign_inference as sign_inference
 
 
 class TestSensorSignInference(unittest.TestCase):
@@ -29,12 +27,12 @@ class TestSensorSignInference(unittest.TestCase):
             "tactile_left_tip",
         ]
 
-        with mock.patch.object(scenario_runtime, "parse_xml_root", return_value=object()), mock.patch.object(
-            scenario_runtime,
+        with mock.patch.object(sign_inference, "parse_xml_root", return_value=object()), mock.patch.object(
+            sign_inference,
             "read_custom_numerics",
             return_value={},
         ):
-            signs = scenarios.infer_sensor_force_signs("dummy.xml", sensor_names, default_sign=1.0)
+            signs = sign_inference.infer_sensor_force_signs("dummy.xml", sensor_names, default_sign=1.0)
 
         self.assertEqual(signs["torque_left_j1"], 1.0)
         self.assertEqual(signs["torque_right_j1"], 1.0)
@@ -46,12 +44,12 @@ class TestSensorSignInference(unittest.TestCase):
         """Validate tendon back channel is not auto inverted by default."""
         sensor_names = ["tendon_front_j1", "tendon_back_j1"]
 
-        with mock.patch.object(scenario_runtime, "parse_xml_root", return_value=object()), mock.patch.object(
-            scenario_runtime,
+        with mock.patch.object(sign_inference, "parse_xml_root", return_value=object()), mock.patch.object(
+            sign_inference,
             "read_custom_numerics",
             return_value={},
         ):
-            signs = scenarios.infer_sensor_force_signs("dummy.xml", sensor_names, default_sign=1.0)
+            signs = sign_inference.infer_sensor_force_signs("dummy.xml", sensor_names, default_sign=1.0)
 
         self.assertEqual(signs["tendon_front_j1"], 1.0)
         self.assertEqual(signs["tendon_back_j1"], 1.0)
@@ -60,12 +58,12 @@ class TestSensorSignInference(unittest.TestCase):
         """Validate per sensor override keeps explicit torque sign."""
         sensor_names = ["torque_right_j1"]
 
-        with mock.patch.object(scenario_runtime, "parse_xml_root", return_value=object()), mock.patch.object(
-            scenario_runtime,
+        with mock.patch.object(sign_inference, "parse_xml_root", return_value=object()), mock.patch.object(
+            sign_inference,
             "read_custom_numerics",
             return_value={"sensor_sign_torque_right_j1": 1.0},
         ):
-            signs = scenarios.infer_sensor_force_signs("dummy.xml", sensor_names, default_sign=1.0)
+            signs = sign_inference.infer_sensor_force_signs("dummy.xml", sensor_names, default_sign=1.0)
 
         self.assertEqual(signs["torque_right_j1"], 1.0)
 

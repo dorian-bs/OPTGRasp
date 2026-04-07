@@ -23,7 +23,7 @@ logger = logging.getLogger(__name__)
 from robot_grasp.config.scenarios import scenario_id_to_label, scenario_label_to_id
 from robot_grasp.config.paths import ASSETS_DIR
 from robot_grasp.robotics.control.inference.actuator_limits import infer_lift_target_bounds, infer_pid_gain_bounds
-from robot_grasp.config.xml.controls import infer_runtime_actuator_controls
+from robot_grasp.robotics.control.inference.actuator_controls import infer_runtime_actuator_controls
 from robot_grasp.robotics.sensing.utils import (
     available_sensor_names_from_xml,
     list_sensor_model_options,

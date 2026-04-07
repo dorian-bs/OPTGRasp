@@ -23,6 +23,9 @@ bash src/scripts/check_sanity.sh
 | `test_force_intent_policy.py` | Phase transitions, zero-target, release gating |
 | `test_controller_lifecycle_mpc_horizon_refresh.py` | Lifecycle refresh on tuning/horizon changes |
 | `test_physics_thread_gripper_mapping.py` | Topology mapping, actuator clamping |
+| `test_physics_actuation.py` | Actuation mixin behavior |
+| `test_physics_sensor_mixin.py` | Sensor mixin integration |
+| `test_contact_prefilter_fast_obs.py` | Contact prefilter fast observation path |
 | `test_runtime_sample_queue.py` | Telemetry queue bounds, reset clearing |
 | `test_optimization_runtime_speed_scale.py` | Speed-scale cadence correctness |
 
@@ -44,6 +47,9 @@ bash src/scripts/check_sanity.sh
 | `test_dashboard_helpers.py` | Normalization, bounds, layout |
 | `test_dashboard_mixin_characterization.py` | Mixin composition contract |
 | `test_dashboard_debug_panel.py` | Debug panel rendering |
+| `test_ui_previous_run_pin.py` | Previous-run pin/overlay |
+| `test_ui_previous_run_time_alignment.py` | Previous-run time alignment |
+| `test_ui_sensor_override_updates.py` | Sensor override UI updates |
 
 ### Optimization
 
@@ -54,7 +60,9 @@ bash src/scripts/check_sanity.sh
 | `test_optimization_evolution_plot_data.py` | Evolution tracking |
 | `test_optimization_scale_normalization.py` | Scale normalization |
 | `test_optimization_event_driven_eval.py` | Event-driven evaluation |
-| `test_optimization_parallel_workers.py` | Parallel worker isolation |
+| `test_optimization_parallel_worker_runtime.py` | Parallel worker isolation |
+| `test_optimization_evolution_moving_average.py` | Evolution moving average tracking |
+| `test_optimization_family_selector.py` | Sensor family selector |
 
 ### Configuration and XML
 
@@ -75,6 +83,10 @@ bash src/scripts/check_sanity.sh
 | `test_agentic_markdown_governance_contract.py` | Markdown frontmatter, naming |
 | `test_hook_markdown_and_agentic_integrity_gates.py` | Hook gate behavior |
 | `test_python_documentation_convention_contract.py` | Docstring convention |
+| `test_hook_pipeline_contract.py` | Hook pipeline integrity |
+| `test_agentic_context_budget.py` | Agent context budget compliance |
+| `test_agentic_cross_surface_consistency.py` | Cross-surface consistency |
+| `test_layer_constraints.py` | Dependency layer rules enforcement |
 
 ## Focused Test Commands
 

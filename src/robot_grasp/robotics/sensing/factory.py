@@ -28,6 +28,16 @@ from robot_grasp.robotics.sensing.models import (
 
 logger = logging.getLogger(__name__)
 
+__all__ = [
+    "SensorModelResolutionError",
+    "SensorProcessorCache",
+    "build_sensor_processor",
+    "infer_default_sensor_context",
+    "infer_is_ac_model",
+    "infer_is_passive_model",
+    "infer_sensor_family",
+]
+
 
 _PASSIVE_SENSOR_FAMILIES = sensor_defaults.PASSIVE_SENSOR_FAMILIES
 _ANALYTICAL_SENSOR_FAMILIES = sensor_defaults.ANALYTICAL_SENSOR_FAMILIES

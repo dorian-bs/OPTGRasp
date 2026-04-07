@@ -6,6 +6,7 @@ Key collaborators:
     - `robot_grasp.robotics.robots.profiles.default_camera_for_xml`
     - `robot_grasp.robotics.robots.profiles.default_scenario_for_xml`
     - `robot_grasp.config.scenarios.models.ScenarioDefinition`
+    - `robot_grasp.config.paths.SCENARIO_DATA_DIR`
 Invariants and safety constraints:
     - Keep behavior deterministic for fixed inputs and fixed scenario state.
     - Keep interfaces explicit and avoid hidden compatibility shims.
@@ -15,14 +16,25 @@ Invariants and safety constraints:
 from __future__ import annotations
 
 
+import json
+
 import numpy as np
 
+from robot_grasp.config.paths import SCENARIO_DATA_DIR
+from robot_grasp.config.runtime_logging import log_event
 from robot_grasp.config.scenarios.models import ScenarioDefinition
 
 
-_CHANNELS_5D = ("lift", "left_j1", "left_j2", "right_j1", "right_j2")
+_SCENARIO_FILES = [
+    "manual_hold",
+    "lift_cycle",
+    "squeeze_hold",
+    "grip_pulses",
+    "interaction_stress_long",
+]
 
-_MANUAL_HOLD_KEYFRAMES = np.array(
+_FALLBACK_MANUAL_HOLD_CHANNELS = ("lift", "left_j1", "left_j2", "right_j1", "right_j2")
+_FALLBACK_MANUAL_HOLD_KEYFRAMES = np.array(
     [
         [0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
         [5.0, 0.0, 0.0, 0.0, 0.0, 0.0],
@@ -30,215 +42,68 @@ _MANUAL_HOLD_KEYFRAMES = np.array(
     dtype=np.float64,
 )
 
-_LIFT_CYCLE_KEYFRAMES = np.array(
-    [
-        [0.0, 0.00, 0.0, 0.0, 0.0, 0.0],
-        [1.0, 0.00, 0.0, 0.0, 0.0, 0.0],
-        [1.5, 0.00, 0.0, 0.0, 0.0, 0.0],
-        [2.5, 0.00, -0.25, -0.25, 0.25, 0.25],
-        [3.0, 0.00, -0.25, -0.25, 0.25, 0.25],
-        [4.5, 0.10, -0.25, -0.25, 0.25, 0.25],
-        [5.0, 0.10, -0.25, -0.25, 0.25, 0.25],
-        [6.0, 0.00, -0.25, -0.25, 0.25, 0.25],
-        [6.5, 0.00, -0.25, -0.25, 0.25, 0.25],
-        [7.0, 0.00, -0.18, -0.18, 0.18, 0.18],
-        [7.4, 0.00, -0.08, -0.08, 0.08, 0.08],
-        [7.5, 0.00, 0.0, 0.0, 0.0, 0.0],
-        [8.5, 0.00, 0.0, 0.0, 0.0, 0.0],
-    ],
-    dtype=np.float64,
-)
 
-_SQUEEZE_HOLD_KEYFRAMES = np.array(
-    [
-        [0.0, 0.00, 0.0, 0.0, 0.0, 0.0],
-        [1.0, 0.00, 0.0, 0.0, 0.0, 0.0],
-        [2.2, 0.00, -0.25, -0.25, 0.25, 0.25],
-        [5.8, 0.00, -0.25, -0.25, 0.25, 0.25],
-        [7.0, 0.00, -0.18, -0.18, 0.18, 0.18],
-        [7.4, 0.00, -0.08, -0.08, 0.08, 0.08],
-        [8.0, 0.00, 0.0, 0.0, 0.0, 0.0],
-    ],
-    dtype=np.float64,
-)
+def _load_scenario_from_json(path: str) -> ScenarioDefinition:
+    """Load a single scenario definition from a JSON file on disk."""
 
-_GRIP_PULSES_KEYFRAMES = np.array(
-    [
-        [0.0, 0.00, 0.0, 0.0, 0.0, 0.0],
-        [1.0, 0.00, 0.0, 0.0, 0.0, 0.0],
-        [1.6, 0.00, -0.24, -0.24, 0.24, 0.24],
-        [2.6, 0.00, -0.24, -0.24, 0.24, 0.24],
-        [3.2, 0.00, -0.16, -0.16, 0.16, 0.16],
-        [3.5, 0.00, -0.06, -0.06, 0.06, 0.06],
-        [3.8, 0.00, 0.0, 0.0, 0.0, 0.0],
-        [4.4, 0.00, -0.24, -0.24, 0.24, 0.24],
-        [5.4, 0.00, -0.24, -0.24, 0.24, 0.24],
-        [6.0, 0.00, -0.16, -0.16, 0.16, 0.16],
-        [6.3, 0.00, -0.06, -0.06, 0.06, 0.06],
-        [6.6, 0.00, 0.0, 0.0, 0.0, 0.0],
-        [7.3, 0.00, 0.0, 0.0, 0.0, 0.0],
-    ],
-    dtype=np.float64,
-)
+    with open(path, "r") as fh:
+        data = json.load(fh)
 
-_LIFT_CYCLE_FORCE_TARGETS = np.array(
-    [
-        [0.0, 0.0],
-        [2.5, 1.0],
-        [5.8, 1.0],
-        [8.5, 0.0],
-    ],
-    dtype=np.float64,
-)
+    keyframes = np.array(data["keyframes"], dtype=np.float64)
+    channels = tuple(data["channels"])
+    times = keyframes[:, 0]
+    values = keyframes[:, 1:]
 
-_SQUEEZE_HOLD_FORCE_TARGETS = np.array(
-    [
-        [0.0, 0.0],
-        [2.2, 1.0],
-        [5.8, 1.0],
-        [8.0, 0.0],
-    ],
-    dtype=np.float64,
-)
+    force_times = None
+    force_values = None
+    if data.get("force_targets") is not None:
+        ft = np.array(data["force_targets"], dtype=np.float64)
+        force_times = ft[:, 0]
+        force_values = ft[:, 1]
 
-_GRIP_PULSES_FORCE_TARGETS = np.array(
-    [
-        [0.0, 0.0],
-        [1.6, 1.0],
-        [3.2, 0.2],
-        [4.4, 1.0],
-        [6.0, 0.2],
-        [7.3, 0.0],
-    ],
-    dtype=np.float64,
-)
+    default_camera = data.get("default_camera")
 
-_INTERACTION_STRESS_LONG_KEYFRAMES = np.array(
-    [
-        [0.00, 0.00, 0.00, 0.00, 0.00, 0.00],
-        [0.90, 0.00, 0.00, 0.00, 0.00, 0.00],
-        [1.20, 0.00, -0.10, -0.08, 0.07, 0.05],
-        [1.50, 0.00, -0.24, -0.24, 0.24, 0.24],
-        [3.80, 0.00, -0.24, -0.24, 0.24, 0.24],
-        [4.00, 0.00, -0.05, -0.03, 0.03, 0.05],
-        [4.30, 0.00, -0.25, -0.21, 0.18, 0.25],
-        [4.90, 0.00, -0.25, -0.21, 0.18, 0.25],
-        [5.05, 0.00, -0.08, -0.04, 0.04, 0.08],
-        [5.25, 0.00, -0.24, -0.20, 0.22, 0.18],
-        [5.45, 0.12, -0.24, -0.20, 0.22, 0.18],
-        [5.65, 0.00, -0.10, -0.06, 0.05, 0.08],
-        [6.00, 0.00, -0.22, -0.16, 0.19, 0.23],
-        [7.20, 0.00, -0.16, -0.12, 0.14, 0.18],
-        [8.00, 0.00, -0.10, -0.08, 0.08, 0.12],
-        [8.30, 0.00, -0.24, -0.24, 0.24, 0.24],
-        [8.90, 0.00, -0.24, -0.24, 0.24, 0.24],
-        [9.10, 0.00, 0.00, 0.00, 0.00, 0.00],
-        [9.60, 0.00, 0.00, 0.00, 0.00, 0.00],
-        [9.85, 0.00, -0.20, -0.20, 0.20, 0.20],
-        [10.10, 0.10, -0.20, -0.20, 0.20, 0.20],
-        [10.50, 0.00, -0.06, -0.03, 0.03, 0.06],
-        [10.90, 0.00, -0.22, -0.12, 0.12, 0.22],
-        [11.30, 0.00, -0.18, -0.10, 0.10, 0.18],
-        [11.70, 0.00, -0.05, -0.02, 0.02, 0.05],
-        [12.00, 0.00, 0.00, 0.00, 0.00, 0.00],
-    ],
-    dtype=np.float64,
-)
-
-_INTERACTION_STRESS_LONG_FORCE_TARGETS = np.array(
-    [
-        [0.00, 0.00],
-        [1.00, 0.35],
-        [1.50, 1.00],
-        [3.80, 1.00],
-        [4.20, 0.12],
-        [4.80, 0.95],
-        [5.10, 0.18],
-        [5.60, 0.20],
-        [8.30, 0.20],
-        [8.40, 0.00],
-        [8.90, 0.00],
-        [9.60, 0.92],
-        [9.90, 0.22],
-        [10.40, 0.88],
-        [10.70, 0.15],
-        [11.20, 0.70],
-        [11.60, 0.08],
-        [12.00, 0.00],
-    ],
-    dtype=np.float64,
-)
+    return ScenarioDefinition(
+        scenario_id=data["scenario_id"],
+        label=data["label"],
+        channels=channels,
+        times=times,
+        values=values,
+        target_force_times=force_times,
+        target_force_values=force_values,
+        default_camera=default_camera,
+    )
 
 
-SCENARIO_REGISTRY: dict[str, ScenarioDefinition] = {
-    "manual_hold": ScenarioDefinition(
-        scenario_id="manual_hold",
-        label="Manual Hold",
-        channels=_CHANNELS_5D,
-        times=_MANUAL_HOLD_KEYFRAMES[:, 0],
-        values=_MANUAL_HOLD_KEYFRAMES[:, 1:],
-    ),
-    "lift_cycle": ScenarioDefinition(
-        scenario_id="lift_cycle",
-        label="Lift Cycle",
-        channels=_CHANNELS_5D,
-        times=_LIFT_CYCLE_KEYFRAMES[:, 0],
-        values=_LIFT_CYCLE_KEYFRAMES[:, 1:],
-        target_force_times=_LIFT_CYCLE_FORCE_TARGETS[:, 0],
-        target_force_values=_LIFT_CYCLE_FORCE_TARGETS[:, 1],
-        default_camera={
-            "azimuth": -90.0,
-            "elevation": -22.0,
-            "distance": 0.58,
-            "lookat": [0.0, 0.03, 0.14],
-        },
-    ),
-    "squeeze_hold": ScenarioDefinition(
-        scenario_id="squeeze_hold",
-        label="Squeeze Hold",
-        channels=_CHANNELS_5D,
-        times=_SQUEEZE_HOLD_KEYFRAMES[:, 0],
-        values=_SQUEEZE_HOLD_KEYFRAMES[:, 1:],
-        target_force_times=_SQUEEZE_HOLD_FORCE_TARGETS[:, 0],
-        target_force_values=_SQUEEZE_HOLD_FORCE_TARGETS[:, 1],
-        default_camera={
-            "azimuth": -90.0,
-            "elevation": -18.0,
-            "distance": 0.52,
-            "lookat": [0.0, 0.02, 0.11],
-        },
-    ),
-    "grip_pulses": ScenarioDefinition(
-        scenario_id="grip_pulses",
-        label="Grip Pulses",
-        channels=_CHANNELS_5D,
-        times=_GRIP_PULSES_KEYFRAMES[:, 0],
-        values=_GRIP_PULSES_KEYFRAMES[:, 1:],
-        target_force_times=_GRIP_PULSES_FORCE_TARGETS[:, 0],
-        target_force_values=_GRIP_PULSES_FORCE_TARGETS[:, 1],
-        default_camera={
-            "azimuth": -90.0,
-            "elevation": -18.0,
-            "distance": 0.52,
-            "lookat": [0.0, 0.02, 0.11],
-        },
-    ),
-    "interaction_stress_long": ScenarioDefinition(
-        scenario_id="interaction_stress_long",
-        label="Interaction Stress Long",
-        channels=_CHANNELS_5D,
-        times=_INTERACTION_STRESS_LONG_KEYFRAMES[:, 0],
-        values=_INTERACTION_STRESS_LONG_KEYFRAMES[:, 1:],
-        target_force_times=_INTERACTION_STRESS_LONG_FORCE_TARGETS[:, 0],
-        target_force_values=_INTERACTION_STRESS_LONG_FORCE_TARGETS[:, 1],
-        default_camera={
-            "azimuth": -86.0,
-            "elevation": -22.0,
-            "distance": 0.56,
-            "lookat": [0.0, 0.03, 0.12],
-        },
-    ),
-}
+def _build_registry() -> dict[str, ScenarioDefinition]:
+    """Eagerly load all scenario JSON files into a registry dict.
+
+    Falls back to an inline manual_hold definition if JSON loading fails.
+    """
+
+    registry: dict[str, ScenarioDefinition] = {}
+    for scenario_id in _SCENARIO_FILES:
+        json_path = SCENARIO_DATA_DIR / f"{scenario_id}.json"
+        try:
+            registry[scenario_id] = _load_scenario_from_json(str(json_path))
+        except Exception:
+            log_event(
+                "scenario_json_load_failed",
+                scenario_id=scenario_id,
+                path=str(json_path),
+            )
+            if scenario_id == "manual_hold":
+                registry["manual_hold"] = ScenarioDefinition(
+                    scenario_id="manual_hold",
+                    label="Manual Hold",
+                    channels=_FALLBACK_MANUAL_HOLD_CHANNELS,
+                    times=_FALLBACK_MANUAL_HOLD_KEYFRAMES[:, 0],
+                    values=_FALLBACK_MANUAL_HOLD_KEYFRAMES[:, 1:],
+                )
+    return registry
+
+
+SCENARIO_REGISTRY: dict[str, ScenarioDefinition] = _build_registry()
 
 SCENARIO_IDS: list[str] = list(SCENARIO_REGISTRY.keys())
 SCENARIO_LABELS: list[str] = [SCENARIO_REGISTRY[s_id].label for s_id in SCENARIO_IDS]
@@ -283,8 +148,6 @@ def scenario_label_to_id(label: str) -> str:
     """Map UI label back to scenario id with fallback."""
 
     return SCENARIO_LABEL_TO_ID.get(str(label), "manual_hold")
-
-
 
 
 

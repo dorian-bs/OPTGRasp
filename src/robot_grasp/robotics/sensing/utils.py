@@ -17,6 +17,16 @@ import numpy as np
 
 from . import defaults as sensor_defaults
 
+__all__ = [
+    "available_sensor_names_from_xml",
+    "compute_side_torque_mean",
+    "list_sensor_model_options",
+    "obs_scalar",
+    "pick_tactile_pair",
+    "resolve_sensor_model_mat_path",
+    "torque_scalar",
+]
+
 
 def list_sensor_model_options():
     """Execute list sensor model options."""

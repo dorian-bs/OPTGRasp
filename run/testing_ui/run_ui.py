@@ -14,6 +14,7 @@ Invariants and safety constraints:
 
 import logging
 
+from robot_grasp.config.paths import ensure_dirs
 from robot_grasp.config.runtime_logging import configure_runtime_logging, log_event
 from robot_grasp.ui.runtime.app import run_interactive_ui
 
@@ -24,6 +25,7 @@ logger = logging.getLogger(__name__)
 def main() -> None:
     """Run interactive UI runtime."""
 
+    ensure_dirs()
     configure_runtime_logging(component="interactive_ui")
     log_event(
         logger,

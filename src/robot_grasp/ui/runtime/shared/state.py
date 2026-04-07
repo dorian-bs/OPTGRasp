@@ -2,14 +2,18 @@
 
 Role in runtime architecture:
     Defines cross-thread runtime state contracts shared between UI and physics threads.
+    File I/O is delegated to ``PersistenceService`` so SharedState remains a pure
+    thread-safe state container.
 Key collaborators:
     - `robot_grasp.config.paths.RUNTIME_PERSISTENCE_DIR`
     - `robot_grasp.config.paths.OPTIMIZATION_RESULTS_DIR`
+    - `robot_grasp.ui.runtime.shared.persistence.PersistenceService`
     - `robot_grasp.robotics.sensing.defaults`
     - `robot_grasp.ui.runtime.shared.defaults`
 Invariants and safety constraints:
     - Preserve lock-safe SharedState access boundaries between UI and physics threads.
     - Keep runtime state transitions explicit and deterministic across reset/start/stop operations.
+    - File I/O must never be performed while holding the SharedState lock.
 """
 
 
@@ -25,6 +29,7 @@ from typing import Optional
 from robot_grasp.config.paths import RUNTIME_PERSISTENCE_DIR, OPTIMIZATION_RESULTS_DIR
 from robot_grasp.robotics.sensing import defaults as sensor_defaults
 import robot_grasp.ui.runtime.shared.defaults as ui_defaults
+from robot_grasp.ui.runtime.shared.persistence import PersistenceService
 
 PLOT_HISTORY_MAX_POINTS = max(512, int(getattr(ui_defaults, "PLOT_HISTORY_MAX_POINTS", 10000)))
 OPTIMIZATION_HISTORY_MAX_POINTS = max(128, int(getattr(ui_defaults, "OPTIMIZATION_HISTORY_MAX_POINTS", 500)))
@@ -133,16 +138,247 @@ class _NoOpLock:
         pass
 
 
+# ---------------------------------------------------------------------------
+# Field ownership registry
+# ---------------------------------------------------------------------------
+#
+# Every attribute assigned in ``SharedState.__init__`` is cataloged here.
+# Ownership categories:
+#   UI_WRITABLE     – written by UI thread, read by physics thread under lock
+#   PHYSICS_WRITABLE – written by physics thread, read by UI thread
+#   BOTH_RW         – coordination flags read/written by both threads
+#   INTERNAL        – implementation details not part of the public contract
+#
+# The dict value is the ownership string.  Tests verify that every __init__
+# attribute has an entry, so adding a new field without registering it will
+# cause a test failure.
+# ---------------------------------------------------------------------------
+
+_FIELD_REGISTRY: dict[str, str] = {
+    # -- Internal bookkeeping --
+    "lock": "INTERNAL",
+    "_headless": "INTERNAL",
+    "persistence": "INTERNAL",
+    "_params_version": "INTERNAL",
+    "_eval_target_sim_time": "INTERNAL",
+    "_eval_accumulator": "INTERNAL",
+    "_eval_done_event": "INTERNAL",
+    "_eval_sim_start": "INTERNAL",
+
+    # -- Snapshot-only derived fields (not direct SharedState attributes) --
+    "speed_scale": "INTERNAL",
+    "sim_paused": "INTERNAL",
+    "params_version": "INTERNAL",
+
+    # -- Simulation playback --
+    "mode": "UI_WRITABLE",
+    "reset_flag": "BOTH_RW",
+    "preserve_camera_on_reset": "UI_WRITABLE",
+    "xml_file": "UI_WRITABLE",
+    "scenario_id": "UI_WRITABLE",
+    "scenario_runtime_tuning": "UI_WRITABLE",
+    "scenario_end_time_s": "UI_WRITABLE",
+    "scenario_max_force_n": "UI_WRITABLE",
+    "gravity_scale": "UI_WRITABLE",
+
+    # -- Sensor noise (legacy + component) --
+    "sensor_noise_type": "UI_WRITABLE",
+    "sensor_noise_scale": "UI_WRITABLE",
+    "sensor_noise_master_enabled": "UI_WRITABLE",
+    "sensor_noise_white_enabled": "UI_WRITABLE",
+    "sensor_noise_pink_enabled": "UI_WRITABLE",
+    "sensor_noise_quantization_enabled": "UI_WRITABLE",
+    "sensor_noise_impulse_enabled": "UI_WRITABLE",
+    "sensor_noise_white_scale": "UI_WRITABLE",
+    "sensor_noise_pink_scale": "UI_WRITABLE",
+    "sensor_noise_quantization_scale": "UI_WRITABLE",
+    "sensor_noise_impulse_scale": "UI_WRITABLE",
+    "object_noise_scale": "UI_WRITABLE",
+
+    # -- Material --
+    "grasped_object_material_preset": "UI_WRITABLE",
+    "grasped_object_material_override_params": "UI_WRITABLE",
+
+    # -- Controller IO / persistence --
+    "save_name": "UI_WRITABLE",
+    "loaded_configs": "UI_WRITABLE",
+    "active_profile": "UI_WRITABLE",
+    "loaded_schema_version": "UI_WRITABLE",
+    "active_setup_recipe": "UI_WRITABLE",
+    "setup_recipe_name": "UI_WRITABLE",
+
+    # -- Controller settings --
+    "controller_type": "UI_WRITABLE",
+    "control_mode": "UI_WRITABLE",
+    "force_command_mode": "UI_WRITABLE",
+    "target_force": "UI_WRITABLE",
+    "position_target": "UI_WRITABLE",
+    "lift_target": "UI_WRITABLE",
+    "lift_target_min": "UI_WRITABLE",
+    "lift_target_max": "UI_WRITABLE",
+    "xml_control_specs": "UI_WRITABLE",
+    "xml_control_values": "UI_WRITABLE",
+    "lift_control_name": "UI_WRITABLE",
+    "sensor_model_overrides": "UI_WRITABLE",
+    "sensor_model_strict_mode": "UI_WRITABLE",
+    "sensor_sign_mode": "UI_WRITABLE",
+    "sensor_sync_all_tips": "UI_WRITABLE",
+    "controller_input_filter_enabled": "UI_WRITABLE",
+    "pid_controller_input_filter_method": "UI_WRITABLE",
+    "mpc_controller_input_filter_method": "UI_WRITABLE",
+    "pid_controller_input_filter_alpha": "UI_WRITABLE",
+    "mpc_controller_input_filter_alpha": "UI_WRITABLE",
+    "pid_controller_input_filter_beta": "UI_WRITABLE",
+    "mpc_controller_input_filter_beta": "UI_WRITABLE",
+    "pid_controller_input_filter_gamma": "UI_WRITABLE",
+    "mpc_controller_input_filter_gamma": "UI_WRITABLE",
+    "pid_controller_sampling_rate_hz": "UI_WRITABLE",
+    "mpc_controller_sampling_rate_hz": "UI_WRITABLE",
+    "controller_input_filter_method": "UI_WRITABLE",
+    "controller_input_filter_alpha": "UI_WRITABLE",
+    "controller_input_filter_beta": "UI_WRITABLE",
+    "controller_input_filter_gamma": "UI_WRITABLE",
+    "controller_sampling_rate_hz": "UI_WRITABLE",
+
+    # -- PID --
+    "pid_kp": "UI_WRITABLE",
+    "pid_ki": "UI_WRITABLE",
+    "pid_kd": "UI_WRITABLE",
+    "pid_kp_min": "UI_WRITABLE",
+    "pid_kp_max": "UI_WRITABLE",
+    "pid_ki_min": "UI_WRITABLE",
+    "pid_ki_max": "UI_WRITABLE",
+    "pid_kd_min": "UI_WRITABLE",
+    "pid_kd_max": "UI_WRITABLE",
+
+    # -- MPC --
+    "mpc_q": "UI_WRITABLE",
+    "mpc_r": "UI_WRITABLE",
+    "mpc_lf": "UI_WRITABLE",
+    "mpc_ld": "UI_WRITABLE",
+    "mpc_horizon": "UI_WRITABLE",
+
+    # -- Generic controller output constraints --
+    "out_limit": "UI_WRITABLE",
+    "max_vel": "UI_WRITABLE",
+    "pre_contact_velocity_scale": "UI_WRITABLE",
+    "sensor_saturation_limits_enabled": "UI_WRITABLE",
+
+    # -- Topology --
+    "topology_prox_weight": "UI_WRITABLE",
+    "topology_dist_weight": "UI_WRITABLE",
+    "topology_balance_gain": "UI_WRITABLE",
+    "topology_cross_coupling": "UI_WRITABLE",
+
+    # -- Render buffer --
+    "render_w": "UI_WRITABLE",
+    "render_h": "UI_WRITABLE",
+    "headless_no_render": "UI_WRITABLE",
+    "frame_buffer": "PHYSICS_WRITABLE",
+    "frame_ready": "PHYSICS_WRITABLE",
+
+    # -- Camera --
+    "camera_mode": "UI_WRITABLE",
+    "camera_id": "UI_WRITABLE",
+    "camera_azimuth": "UI_WRITABLE",
+    "camera_elevation": "UI_WRITABLE",
+    "camera_distance": "UI_WRITABLE",
+    "camera_lookat_x": "UI_WRITABLE",
+    "camera_lookat_y": "UI_WRITABLE",
+    "camera_lookat_z": "UI_WRITABLE",
+
+    # -- Plot view controls --
+    "plot_time_window": "UI_WRITABLE",
+    "plot_full_history": "UI_WRITABLE",
+    "plot_show_legends": "UI_WRITABLE",
+    "plot_auto_pad_ratio": "UI_WRITABLE",
+    "plot_layout_preset": "UI_WRITABLE",
+
+    # -- Axis limits (dynamically generated for each PLOT_AXIS_KEYS entry) --
+    "force_auto_ylim": "UI_WRITABLE",
+    "force_y_min": "UI_WRITABLE",
+    "force_y_max": "UI_WRITABLE",
+    "adc_auto_ylim": "UI_WRITABLE",
+    "adc_y_min": "UI_WRITABLE",
+    "adc_y_max": "UI_WRITABLE",
+    "torque_auto_ylim": "UI_WRITABLE",
+    "torque_y_min": "UI_WRITABLE",
+    "torque_y_max": "UI_WRITABLE",
+    "diag_auto_ylim": "UI_WRITABLE",
+    "diag_y_min": "UI_WRITABLE",
+    "diag_y_max": "UI_WRITABLE",
+
+    # -- Plot layout visibility --
+    "show_force_plot": "UI_WRITABLE",
+    "show_adc_plot": "UI_WRITABLE",
+    "show_torque_plot": "UI_WRITABLE",
+    "show_diag_plot": "UI_WRITABLE",
+    "show_force_location_plot": "UI_WRITABLE",
+    "show_optimization_evolution_plot": "UI_WRITABLE",
+    "show_optimization_star_plot": "UI_WRITABLE",
+    "plot_curve_visibility": "UI_WRITABLE",
+    "plot_slot_assignments": "UI_WRITABLE",
+
+    # -- Live plot / telemetry buffers (physics writes, UI reads) --
+    "plot_data": "PHYSICS_WRITABLE",
+    "runtime_sample_queue": "BOTH_RW",
+    "runtime_sample_seq": "PHYSICS_WRITABLE",
+    "runtime_sample_drop_count": "PHYSICS_WRITABLE",
+    "runtime_perf_snapshot": "PHYSICS_WRITABLE",
+    "tactile_channels": "PHYSICS_WRITABLE",
+    "tactile_data": "PHYSICS_WRITABLE",
+    "tactile_data_noisy": "PHYSICS_WRITABLE",
+    "tactile_force_data": "PHYSICS_WRITABLE",
+    "torque_channels": "PHYSICS_WRITABLE",
+    "torque_data": "PHYSICS_WRITABLE",
+    "debug_info": "PHYSICS_WRITABLE",
+
+    # -- Optimization coordination --
+    "optimization_running": "BOTH_RW",
+    "optimization_stop_requested": "BOTH_RW",
+    "optimization_preview_done": "BOTH_RW",
+    "optimization_runtime_reset_event": "BOTH_RW",
+    "optimization_debug_update_event": "BOTH_RW",
+    "optimization_debug_update_seq": "BOTH_RW",
+    "optimization_status": "BOTH_RW",
+    "optimization_generation": "BOTH_RW",
+    "optimization_best_fitness": "BOTH_RW",
+    "optimization_generation_history": "BOTH_RW",
+    "optimization_best_history": "BOTH_RW",
+    "optimization_batch_best_history": "BOTH_RW",
+    "optimization_best_candidates": "BOTH_RW",
+    "optimization_individual_index_history": "BOTH_RW",
+    "optimization_evolved_numeric_history": "BOTH_RW",
+    "optimization_evolved_categorical_fraction_history": "BOTH_RW",
+    "optimization_saved_result_name": "BOTH_RW",
+    "optimization_preferences": "UI_WRITABLE",
+    "optimization_speed_scale": "UI_WRITABLE",
+    "optimization_render_decouple": "UI_WRITABLE",
+    "optimization_render_max_fps": "UI_WRITABLE",
+    "optimization_capture_frames": "UI_WRITABLE",
+    "optimization_fidelity_profile": "UI_WRITABLE",
+}
+
+_FIELD_OWNERSHIP_CATEGORIES = frozenset({"UI_WRITABLE", "PHYSICS_WRITABLE", "BOTH_RW", "INTERNAL"})
+
+
 class SharedState:
     """Holds all user-adjustable runtime settings and live telemetry buffers.
 
     The object is intentionally stateful and long-lived. UI widgets write into
     this instance, and the physics thread consumes the same values each tick.
+
+    Field ownership categories (see ``_FIELD_REGISTRY``):
+        UI_WRITABLE      -- Written by UI thread, read by physics under lock.
+        PHYSICS_WRITABLE -- Written by physics thread, read by UI for display.
+        BOTH_RW          -- Coordination flags read/written by both threads.
+        INTERNAL         -- Implementation details, not part of public contract.
     """
 
     def __init__(self, *, headless: bool = False):
         self.lock = _NoOpLock() if headless else threading.Lock()
         self._headless = headless
+        self.persistence = PersistenceService(RUNTIME_PERSISTENCE_DIR, OPTIMIZATION_RESULTS_DIR)
         self._params_version = 0
         # Simulation playback
         self.mode = ui_defaults.DEFAULT_MODE
@@ -500,205 +736,127 @@ class SharedState:
     @staticmethod
     def _last_profile_path():
         """Return path to the file storing the last-used controller profile."""
-        out_dir = RUNTIME_PERSISTENCE_DIR
-        out_dir.mkdir(parents=True, exist_ok=True)
-        return out_dir / ".last_profile.json"
+        return PersistenceService(RUNTIME_PERSISTENCE_DIR, OPTIMIZATION_RESULTS_DIR).last_profile_path()
 
     @staticmethod
     def _plot_preferences_path():
         """Return path to the persistent UI plot-preferences file."""
-        out_dir = RUNTIME_PERSISTENCE_DIR
-        out_dir.mkdir(parents=True, exist_ok=True)
-        return out_dir / ".ui_plot_preferences.json"
+        return PersistenceService(RUNTIME_PERSISTENCE_DIR, OPTIMIZATION_RESULTS_DIR).plot_preferences_path()
 
     @staticmethod
     def _sensor_preferences_path():
         """Return path to the persistent sensor-selector preferences file."""
-        out_dir = RUNTIME_PERSISTENCE_DIR
-        out_dir.mkdir(parents=True, exist_ok=True)
-        return out_dir / ".ui_sensor_preferences.json"
+        return PersistenceService(RUNTIME_PERSISTENCE_DIR, OPTIMIZATION_RESULTS_DIR).sensor_preferences_path()
 
     @staticmethod
     def _optimization_results_dir():
         """Return the optimization-result directory, creating it if needed."""
-        path = OPTIMIZATION_RESULTS_DIR
-        path.mkdir(parents=True, exist_ok=True)
-        return path
+        return PersistenceService(RUNTIME_PERSISTENCE_DIR, OPTIMIZATION_RESULTS_DIR).optimization_results_dir()
 
     @staticmethod
     def _optimization_preferences_path():
         """Return path to the persistent optimization-preferences file."""
-        out_dir = RUNTIME_PERSISTENCE_DIR
-        out_dir.mkdir(parents=True, exist_ok=True)
-        return out_dir / ".ui_optimization_preferences.json"
+        return PersistenceService(RUNTIME_PERSISTENCE_DIR, OPTIMIZATION_RESULTS_DIR).optimization_preferences_path()
 
     @staticmethod
     def _last_xml_path():
         """Return path to the file storing the last-used robot XML."""
-        out_dir = RUNTIME_PERSISTENCE_DIR
-        out_dir.mkdir(parents=True, exist_ok=True)
-        return out_dir / ".last_xml.json"
+        return PersistenceService(RUNTIME_PERSISTENCE_DIR, OPTIMIZATION_RESULTS_DIR).last_xml_path()
 
     @staticmethod
     def _setup_recipe_dir():
         """Return the setup-recipe directory, creating it if needed."""
-        path = RUNTIME_PERSISTENCE_DIR / "setup_recipes"
-        path.mkdir(parents=True, exist_ok=True)
-        return path
+        return PersistenceService(RUNTIME_PERSISTENCE_DIR, OPTIMIZATION_RESULTS_DIR).setup_recipe_dir()
 
     @classmethod
     def _last_setup_recipe_path(cls):
         """Return path to the file storing the last-used setup recipe."""
-        return cls._setup_recipe_dir() / ".last_setup_recipe.json"
+        return PersistenceService(RUNTIME_PERSISTENCE_DIR, OPTIMIZATION_RESULTS_DIR).last_setup_recipe_path()
 
     @staticmethod
     def _normalize_setup_recipe_name(name):
-        file_name = str(name or "").strip()
-        if not file_name:
-            file_name = ui_defaults.DEFAULT_SETUP_RECIPE_NAME
-        if not file_name.endswith('.json'):
-            file_name += '.json'
-        return file_name
+        """Normalize recipe name to a non-empty ``.json`` filename."""
+        return PersistenceService.normalize_setup_recipe_name(name)
 
     @classmethod
     def is_protected_setup_recipe_name(cls, name):
         """Check whether is protected setup recipe name."""
-        return cls._normalize_setup_recipe_name(name) in PROTECTED_SETUP_RECIPES
+        return PersistenceService.is_protected_setup_recipe_name(name)
 
     @staticmethod
     def _normalize_controller_config_name(name):
         """Normalize profile name to a non-empty `.json` filename."""
-        file_name = str(name or "").strip()
-        if not file_name:
-            file_name = ui_defaults.DEFAULT_CONTROLLER_CONFIG_NAME
-        if not file_name.endswith('.json'):
-            file_name += '.json'
-        return file_name
+        return PersistenceService.normalize_controller_config_name(name)
 
     @classmethod
     def is_protected_controller_config_name(cls, name):
         """Check whether a config is protected from overwrite/delete actions."""
-        return cls._normalize_controller_config_name(name) in PROTECTED_CONTROLLER_CONFIGS
+        return PersistenceService.is_protected_controller_config_name(name)
 
     @staticmethod
     def _write_json(path: Path, payload: dict):
         """Best-effort JSON write helper used for lightweight metadata files."""
-        normalized_payload = SharedState._normalize_persisted_json(payload)
-        try:
-            with open(path, 'w') as f:
-                json.dump(normalized_payload, f, indent=2)
-            return True
-        except OSError:
-            return False
+        return PersistenceService.write_json(path, payload)
 
     @staticmethod
     def _normalize_float_for_json(value: float) -> float:
         """Round-trip floats into stable, human-readable persisted values."""
-
-        try:
-            out = float(value)
-        except (TypeError, ValueError):
-            return 0.0
-        if not math.isfinite(out):
-            return 0.0
-        out = float(round(out, 6))
-        if out == 0.0:
-            out = 0.0
-        return out
+        return PersistenceService.normalize_float_for_json(value)
 
     @classmethod
     def _normalize_persisted_json(cls, value):
         """Recursively normalize persisted JSON values to reduce float noise."""
-
-        if isinstance(value, dict):
-            return {
-                str(k): cls._normalize_persisted_json(v)
-                for k, v in value.items()
-                if isinstance(k, (str, int, float, bool))
-            }
-        if isinstance(value, list):
-            return [cls._normalize_persisted_json(v) for v in value]
-        if isinstance(value, tuple):
-            return [cls._normalize_persisted_json(v) for v in value]
-        if isinstance(value, bool):
-            return bool(value)
-        if isinstance(value, int):
-            return int(value)
-        if isinstance(value, float):
-            return cls._normalize_float_for_json(value)
-        return value
+        return PersistenceService.normalize_persisted_json(value)
 
     @staticmethod
     def _read_json_field(path: Path, field: str):
         """Read one string field from a JSON file; return `None` on failure."""
-        if not path.exists():
-            return None
-        try:
-            with open(path, 'r') as f:
-                data = json.load(f)
-        except (OSError, json.JSONDecodeError, TypeError):
-            return None
-        value = data.get(field)
-        if isinstance(value, str) and value:
-            return value
-        return None
+        return PersistenceService.read_json_field(path, field)
 
     def _set_last_used_profile(self, profile_name):
         """Persist the active controller profile name for next app startup."""
         if not profile_name:
             return
-        name = profile_name if profile_name.endswith('.json') else f"{profile_name}.json"
-        self.active_profile = name
-        self._write_json(self._last_profile_path(), {"last_profile": name})
+        name = self.persistence.write_last_used_profile(profile_name)
+        if name:
+            self.active_profile = name
 
     def set_last_used_xml(self, xml_rel_path):
         """Persist the active XML relative path for next app startup."""
-        if not xml_rel_path:
-            return
-        self._write_json(self._last_xml_path(), {"last_xml": str(xml_rel_path)})
+        self.persistence.write_last_used_xml(xml_rel_path)
 
     @classmethod
     def get_last_used_profile(cls):
         """Return the last-used controller profile filename, if available."""
-        return cls._read_json_field(cls._last_profile_path(), "last_profile")
+        return PersistenceService(RUNTIME_PERSISTENCE_DIR, OPTIMIZATION_RESULTS_DIR).get_last_used_profile()
 
     @classmethod
     def get_last_used_xml(cls):
         """Return the last-used XML path, if available."""
-        return cls._read_json_field(cls._last_xml_path(), "last_xml")
+        return PersistenceService(RUNTIME_PERSISTENCE_DIR, OPTIMIZATION_RESULTS_DIR).get_last_used_xml()
 
     def _set_last_used_setup_recipe(self, recipe_name):
         """Persist the active setup-recipe filename for next app startup."""
         if not recipe_name:
             return
-        name = recipe_name if recipe_name.endswith('.json') else f"{recipe_name}.json"
-        self.active_setup_recipe = name
-        self._write_json(self._last_setup_recipe_path(), {"last_setup_recipe": name})
+        name = self.persistence.write_last_used_setup_recipe(recipe_name)
+        if name:
+            self.active_setup_recipe = name
 
     @classmethod
     def get_last_used_setup_recipe(cls):
         """Return the last-used setup recipe filename, if available."""
-        return cls._read_json_field(cls._last_setup_recipe_path(), "last_setup_recipe")
+        return PersistenceService(RUNTIME_PERSISTENCE_DIR, OPTIMIZATION_RESULTS_DIR).get_last_used_setup_recipe()
 
     @classmethod
     def get_saved_setup_recipes(cls):
         """List saved setup recipe files from the recipe directory."""
-        out_dir = cls._setup_recipe_dir()
-        return sorted([f.name for f in out_dir.glob('*.json') if not f.name.startswith('.')])
+        return PersistenceService(RUNTIME_PERSISTENCE_DIR, OPTIMIZATION_RESULTS_DIR).get_saved_setup_recipes()
 
     def load_plot_preferences(self):
         """Load persistent UI plot preferences (best-effort)."""
-        path = self._plot_preferences_path()
-        if not path.exists():
-            return
-
-        try:
-            with open(path, 'r') as f:
-                data = json.load(f)
-        except (OSError, json.JSONDecodeError, TypeError, ValueError):
-            return
-
-        if not isinstance(data, dict):
+        data = self.persistence.read_plot_preferences()
+        if data is None:
             return
 
         raw_curve_visibility = data.get("plot_curve_visibility", {})
@@ -724,7 +882,7 @@ class SharedState:
     def save_plot_preferences(self):
         """Persist UI plot preferences so they survive restarts."""
         payload = self.plot_preferences_payload()
-        return self._write_json(self._plot_preferences_path(), payload)
+        return self.persistence.write_plot_preferences(payload)
 
     def plot_preferences_payload(self):
         """Build the canonical plot-preferences payload for persistence/recipes."""
@@ -746,17 +904,8 @@ class SharedState:
 
     def load_sensor_preferences(self):
         """Load persistent sensor-selector preferences (best-effort)."""
-        path = self._sensor_preferences_path()
-        if not path.exists():
-            return
-
-        try:
-            with open(path, 'r') as f:
-                data = json.load(f)
-        except (OSError, json.JSONDecodeError, TypeError, ValueError):
-            return
-
-        if not isinstance(data, dict):
+        data = self.persistence.read_sensor_preferences()
+        if data is None:
             return
 
         raw_overrides = data.get("sensor_model_overrides", {})
@@ -998,7 +1147,7 @@ class SharedState:
     def save_sensor_preferences(self):
         """Persist sensor-selector preferences so they survive restarts."""
         payload = self.sensor_preferences_payload()
-        return self._write_json(self._sensor_preferences_path(), payload)
+        return self.persistence.write_sensor_preferences(payload)
 
     def _primary_sensor_noise_component(self):
         """Return a legacy single-noise summary derived from component settings."""
@@ -1081,17 +1230,8 @@ class SharedState:
 
     def load_optimization_preferences(self):
         """Load persistent optimization-panel preferences (best-effort)."""
-        path = self._optimization_preferences_path()
-        if not path.exists():
-            return
-
-        try:
-            with open(path, "r") as f:
-                data = json.load(f)
-        except (OSError, json.JSONDecodeError, TypeError, ValueError):
-            return
-
-        if not isinstance(data, dict):
+        data = self.persistence.read_optimization_preferences()
+        if data is None:
             return
 
         raw = data.get("optimization_preferences", {})
@@ -1139,7 +1279,7 @@ class SharedState:
             "storage": "delta_from_defaults",
             "optimization_preferences": compact_prefs,
         }
-        ok = self._write_json(self._optimization_preferences_path(), payload)
+        ok = self.persistence.write_optimization_preferences(payload)
         if ok:
             with self.lock:
                 self.optimization_preferences = compact_prefs
@@ -1148,113 +1288,36 @@ class SharedState:
     @staticmethod
     def _normalize_optimization_preference_value(value, default_value=None):
         """Normalize persisted optimization preferences for stable, readable JSON."""
-
-        if isinstance(default_value, bool):
-            return bool(value)
-
-        if isinstance(default_value, int) and not isinstance(default_value, bool):
-            try:
-                return int(value)
-            except (TypeError, ValueError):
-                return int(default_value)
-
-        if isinstance(default_value, float):
-            try:
-                out = float(value)
-            except (TypeError, ValueError):
-                out = float(default_value)
-            if not math.isfinite(out):
-                out = float(default_value)
-            return SharedState._normalize_float_for_json(out)
-
-        if isinstance(default_value, str):
-            return str(value or "")
-
-        if isinstance(value, float):
-            return SharedState._normalize_float_for_json(float(value))
-
-        return value
+        return PersistenceService.normalize_optimization_preference_value(value, default_value)
 
     @classmethod
     def get_saved_optimization_results(cls):
         """List saved optimization result files from the result directory."""
-        out_dir = cls._optimization_results_dir()
-        return sorted([f.name for f in out_dir.glob("*.json") if not f.name.startswith(".")])
+        return PersistenceService(RUNTIME_PERSISTENCE_DIR, OPTIMIZATION_RESULTS_DIR).get_saved_optimization_results()
 
     @classmethod
     def load_optimization_result(cls, name):
         """Load one optimization result by name and return its JSON payload dict."""
-        if not name:
-            return None
-        file_name = name if str(name).endswith(".json") else f"{name}.json"
-        path = cls._optimization_results_dir() / file_name
-        if not path.exists():
-            return None
-        try:
-            with open(path, "r") as f:
-                data = json.load(f)
-        except (OSError, json.JSONDecodeError, TypeError):
-            return None
-        if not isinstance(data, dict):
-            return None
-        return data
+        return PersistenceService(RUNTIME_PERSISTENCE_DIR, OPTIMIZATION_RESULTS_DIR).read_optimization_result(name)
 
     @staticmethod
     def _normalize_optimization_result_name(name):
-        file_name = str(name or "").strip()
-        if not file_name:
-            out_dir = SharedState._optimization_results_dir()
-            next_id = 1
-            for existing in out_dir.glob("opt_*.json"):
-                stem = str(existing.stem)
-                suffix = stem.removeprefix("opt_")
-                if suffix.isdigit():
-                    next_id = max(next_id, int(suffix) + 1)
-            file_name = f"opt_{next_id:04d}"
-        if not file_name.endswith(".json"):
-            file_name += ".json"
-        return file_name
+        """Normalize optimization result name, auto-generating if empty."""
+        return PersistenceService(RUNTIME_PERSISTENCE_DIR, OPTIMIZATION_RESULTS_DIR).normalize_optimization_result_name(name)
 
     def save_optimization_result(self, result_name, payload):
         """Save an optimization result payload to disk."""
-        if not isinstance(payload, dict):
+        ok, file_name = self.persistence.write_optimization_result(result_name, payload)
+        if not ok:
             return False
-
-        file_name = self._normalize_optimization_result_name(result_name)
-        out_dir = self._optimization_results_dir()
-        path = out_dir / file_name
-        result_payload = dict(payload)
-        result_payload["schema_version"] = int(
-            result_payload.get("schema_version", OPTIMIZATION_RESULT_SCHEMA_VERSION)
-            or OPTIMIZATION_RESULT_SCHEMA_VERSION
-        )
-        result_payload["saved_name"] = str(Path(file_name).stem)
-        result_payload["saved_at_utc"] = datetime.utcnow().isoformat(timespec="seconds") + "Z"
-
-        if not self._write_json(path, result_payload):
-            return False
-
         with self.lock:
-            self.optimization_saved_result_name = str(path.name)
+            self.optimization_saved_result_name = str(file_name)
         return True
 
     @classmethod
     def load_setup_recipe(cls, name):
         """Load one setup recipe by name and return its JSON payload dict."""
-        if not name:
-            return None
-        file_name = name if str(name).endswith('.json') else f"{name}.json"
-        path = cls._setup_recipe_dir() / file_name
-        if not path.exists():
-            return None
-        try:
-            with open(path, 'r') as f:
-                data = json.load(f)
-        except (OSError, json.JSONDecodeError, TypeError):
-            return None
-        if not isinstance(data, dict):
-            return None
-        return data
+        return PersistenceService(RUNTIME_PERSISTENCE_DIR, OPTIMIZATION_RESULTS_DIR).read_setup_recipe(name)
 
     def save_setup_recipe(self, recipe_name, recipe_payload):
         """Save a setup recipe payload with schema/version metadata.
@@ -1262,57 +1325,17 @@ class SharedState:
         Returns:
             bool: `True` when successfully written to disk, else `False`.
         """
-        if not recipe_name or not isinstance(recipe_payload, dict):
+        ok, file_name = self.persistence.write_setup_recipe(recipe_name, recipe_payload)
+        if not ok:
             return False
-        file_name = self._normalize_setup_recipe_name(recipe_name)
-        if self.is_protected_setup_recipe_name(file_name):
-            logger.warning(
-                "Refusing to overwrite protected setup recipe",
-                extra={
-                    "event": "setup_recipe_overwrite_protected",
-                    "file_name": str(file_name),
-                },
-            )
-            return False
-        payload = dict(recipe_payload)
-        payload["schema_version"] = int(payload.get("schema_version", SETUP_RECIPE_SCHEMA_VERSION) or SETUP_RECIPE_SCHEMA_VERSION)
-        payload["recipe_name"] = str(Path(file_name).stem)
-
-        out_dir = self._setup_recipe_dir()
-        path = out_dir / file_name
-        if not self._write_json(path, payload):
-            return False
-        self._set_last_used_setup_recipe(path.name)
-        self.setup_recipe_name = str(Path(path.name).stem)
-        logger.info(
-            "Saved setup recipe",
-            extra={
-                "event": "setup_recipe_saved",
-                "path": str(path),
-            },
-        )
+        self._set_last_used_setup_recipe(file_name)
+        self.setup_recipe_name = str(Path(file_name).stem)
         return True
 
     def delete_setup_recipe(self, recipe_name):
         """Execute delete setup recipe."""
-        file_name = self._normalize_setup_recipe_name(recipe_name)
-        if self.is_protected_setup_recipe_name(file_name):
-            logger.warning(
-                "Refusing to delete protected setup recipe",
-                extra={
-                    "event": "setup_recipe_delete_protected",
-                    "file_name": str(file_name),
-                },
-            )
-            return False
-
-        path = self._setup_recipe_dir() / file_name
-        if not path.exists() or not path.is_file():
-            return False
-
-        try:
-            path.unlink()
-        except OSError:
+        ok, file_name = self.persistence.delete_setup_recipe_file(recipe_name)
+        if not ok:
             return False
 
         with self.lock:
@@ -1413,30 +1436,10 @@ class SharedState:
             data.update(self._axis_limits_payload())
             file_name = self._normalize_controller_config_name(self.save_name)
 
-        if self.is_protected_controller_config_name(file_name):
-            logger.warning(
-                "Refusing to overwrite protected controller config",
-                extra={
-                    "event": "controller_config_overwrite_protected",
-                    "file_name": str(file_name),
-                },
-            )
+        # File I/O outside the lock
+        if not self.persistence.write_controller_config(file_name, data):
             return False
-
-        out_dir = RUNTIME_PERSISTENCE_DIR
-        out_dir.mkdir(parents=True, exist_ok=True)
-        path = out_dir / file_name
-
-        if not self._write_json(path, data):
-            return False
-        self._set_last_used_profile(path.name)
-        logger.info(
-            "Saved controller settings",
-            extra={
-                "event": "controller_config_saved",
-                "path": str(path),
-            },
-        )
+        self._set_last_used_profile(file_name)
         return True
 
     def load_controller(self, name):
@@ -1445,22 +1448,13 @@ class SharedState:
         Missing keys are backward-filled with defaults so older configs remain
         usable when new fields are introduced.
         """
-        if not name.endswith('.json'):
-            name += '.json'
-
-        path = RUNTIME_PERSISTENCE_DIR / name
-        if not path.exists():
-            logger.error(
-                "Could not find controller config",
-                extra={
-                    "event": "controller_config_missing",
-                    "path": str(path),
-                },
-            )
+        # File I/O outside the lock
+        data = self.persistence.read_controller_config(name)
+        if data is None:
             return
 
-        with open(path, 'r') as f:
-            data = json.load(f)
+        if not name.endswith('.json'):
+            name += '.json'
 
         with self.lock:
             self.loaded_schema_version = int(data.get("schema_version", 0) or 0)
@@ -1772,30 +1766,14 @@ class SharedState:
             "Loaded controller settings",
             extra={
                 "event": "controller_config_loaded",
-                "path": str(path),
+                "path": str(name),
             },
         )
 
     def delete_controller(self, name):
         """Execute delete controller."""
-        file_name = self._normalize_controller_config_name(name)
-        if self.is_protected_controller_config_name(file_name):
-            logger.warning(
-                "Refusing to delete protected controller config",
-                extra={
-                    "event": "controller_config_delete_protected",
-                    "file_name": str(file_name),
-                },
-            )
-            return False
-
-        path = RUNTIME_PERSISTENCE_DIR / file_name
-        if not path.exists() or not path.is_file():
-            return False
-
-        try:
-            path.unlink()
-        except OSError:
+        ok, file_name = self.persistence.delete_controller_config(name)
+        if not ok:
             return False
 
         with self.lock:
@@ -1808,6 +1786,4 @@ class SharedState:
     @staticmethod
     def get_saved_configs():
         """List available controller config files in the config directory."""
-        out_dir = RUNTIME_PERSISTENCE_DIR
-        out_dir.mkdir(parents=True, exist_ok=True)
-        return sorted([f.name for f in out_dir.glob('*.json') if not f.name.startswith('.')])
+        return PersistenceService(RUNTIME_PERSISTENCE_DIR, OPTIMIZATION_RESULTS_DIR).get_saved_configs()

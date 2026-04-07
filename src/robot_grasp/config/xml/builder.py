@@ -3,7 +3,7 @@
 Role in runtime architecture:
     Defines canonical configuration contracts consumed by runtime, control, sensing, and optimization paths.
 Key collaborators:
-    - `robot_grasp.config.xml.tip_injection.inject_modeled_tip_blocks`
+    - `robot_grasp.robotics.sensing.xml_injection.inject_modeled_tip_blocks`
 Invariants and safety constraints:
     - Keep behavior deterministic for fixed inputs and fixed scenario state.
     - Keep interfaces explicit and avoid hidden compatibility shims.
@@ -15,9 +15,9 @@ import logging
 from typing import Iterable, Mapping, Any
 import xml.etree.ElementTree as ET
 
-from .tip_injection import inject_modeled_tip_blocks
-
 logger = logging.getLogger(__name__)
+
+__all__ = ["build_active_xml", "clear_xml_cache"]
 
 # Content-addressable XML build cache. Keys are derived from all inputs
 # that determine the XML output. FIFO eviction when size exceeds max.
@@ -139,6 +139,8 @@ def build_active_xml(
     _filter_sensor_block(root.find("sensor"), set(active_sensor_set))
 
     if isinstance(sensor_config, Mapping):
+        from robot_grasp.robotics.sensing.xml_injection import inject_modeled_tip_blocks
+
         inject_modeled_tip_blocks(root, sensor_config=sensor_config)
 
     _inject_object_material_params(root, object_material_params)

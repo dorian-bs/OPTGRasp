@@ -1,10 +1,12 @@
-"""Runtime module for robot_grasp.config.xml.controls.
+"""Actuator control inference from MuJoCo models and raw XML.
 
 Role in runtime architecture:
-    Defines canonical configuration contracts consumed by runtime, control, sensing, and optimization paths.
+    Infers actuator names, types, control ranges, and lift semantics from
+    compiled MuJoCo models (preferred) or raw XML (fallback). Used during
+    environment setup to populate UI control widgets.
 Key collaborators:
-    - `robot_grasp.config.paths.ASSETS_DIR`
-    - `robot_grasp.config.xml.parser.parse_xml_root`
+    - ``robot_grasp.config.paths`` (ASSETS_DIR for model compilation)
+    - ``robot_grasp.config.xml.parser`` (XML root parsing fallback)
 Invariants and safety constraints:
     - Keep behavior deterministic for fixed inputs and fixed scenario state.
     - Keep interfaces explicit and avoid hidden compatibility shims.
@@ -169,3 +171,10 @@ def infer_runtime_actuator_controls(xml_rel_path: str) -> list[dict[str, object]
     if model_specs:
         return model_specs
     return infer_xml_actuator_controls(xml_rel_path)
+
+
+__all__ = [
+    "infer_model_actuator_controls",
+    "infer_xml_actuator_controls",
+    "infer_runtime_actuator_controls",
+]

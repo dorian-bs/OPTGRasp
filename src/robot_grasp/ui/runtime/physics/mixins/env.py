@@ -22,8 +22,8 @@ import mujoco
 from robot_grasp.config.paths import DATA_DIR
 from robot_grasp.config.xml.builder import build_active_xml
 from robot_grasp.simulator.pinch_task import PinchTaskEnv
-from robot_grasp.config.scenarios import (
-    default_camera_for_xml,
+from robot_grasp.robotics.robots.profiles import default_camera_for_xml
+from robot_grasp.robotics.sensing.sign_inference import (
     infer_gripper_force_sign,
     infer_sensor_force_signs,
 )

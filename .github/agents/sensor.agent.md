@@ -21,6 +21,8 @@ Read `docs/sensing.md` and these source modules:
 - `src/robot_grasp/robotics/sensing/models.py` — sensor model implementations
 - `src/robot_grasp/robotics/sensing/defaults.py` — default configs and bounds
 - `src/robot_grasp/robotics/sensing/presets.py` — tip/material presets
+- `src/robot_grasp/robotics/sensing/sign_inference.py` — force sign detection
+- `src/robot_grasp/robotics/sensing/xml_injection.py` — fingertip XML injection
 - `src/robot_grasp/ui/runtime/physics/mixins/sensor.py` — runtime dynamic effects
 
 ## Mental Model

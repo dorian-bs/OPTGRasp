@@ -18,6 +18,11 @@ from unittest import mock
 
 from robot_grasp.ui.runtime.shared import state as shared_state_module
 from robot_grasp.ui.runtime.shared import SharedState
+from robot_grasp.ui.runtime.shared.state import (
+    PhysicsStateSnapshot,
+    _FIELD_REGISTRY,
+    _FIELD_OWNERSHIP_CATEGORIES,
+)
 import robot_grasp.ui.runtime.shared.defaults as ui_defaults
 
 
@@ -417,6 +422,46 @@ class TestSharedStateControllerIO(unittest.TestCase):
 
                 self.assertTrue(state.delete_controller("bench_controller"))
                 self.assertFalse(deletable.exists())
+
+    def test_every_init_attribute_appears_in_field_registry(self):
+        """Validate every attribute set in SharedState.__init__ is registered in _FIELD_REGISTRY."""
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            cfg_dir = Path(tmp_dir)
+            with mock.patch.object(shared_state_module, "RUNTIME_PERSISTENCE_DIR", cfg_dir):
+                state = SharedState(headless=True)
+
+        init_attrs = set(state.__dict__.keys())
+        registry_keys = set(_FIELD_REGISTRY.keys())
+
+        missing_from_registry = init_attrs - registry_keys
+        self.assertEqual(
+            missing_from_registry,
+            set(),
+            f"SharedState.__init__ attributes missing from _FIELD_REGISTRY: {sorted(missing_from_registry)}",
+        )
+
+    def test_field_registry_ownership_values_are_valid(self):
+        """Validate every _FIELD_REGISTRY entry uses a valid ownership category."""
+        for field_name, ownership in _FIELD_REGISTRY.items():
+            self.assertIn(
+                ownership,
+                _FIELD_OWNERSHIP_CATEGORIES,
+                f"Field '{field_name}' has invalid ownership '{ownership}'",
+            )
+
+    def test_physics_state_snapshot_fields_are_subset_of_field_registry(self):
+        """Validate PhysicsStateSnapshot fields are a subset of _FIELD_REGISTRY."""
+        import dataclasses
+
+        snapshot_fields = {f.name for f in dataclasses.fields(PhysicsStateSnapshot)}
+        registry_keys = set(_FIELD_REGISTRY.keys())
+
+        missing = snapshot_fields - registry_keys
+        self.assertEqual(
+            missing,
+            set(),
+            f"PhysicsStateSnapshot fields missing from _FIELD_REGISTRY: {sorted(missing)}",
+        )
 
 
 if __name__ == "__main__":

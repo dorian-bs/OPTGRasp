@@ -3,6 +3,7 @@
 Role in runtime architecture:
     Implements bounded force-control logic and control inference utilities used by runtime closed loops.
 Key collaborators:
+    - `robot_grasp.robotics.control.base.ControllerBase`
     - `robot_grasp.robotics.control.force_intent.ForceControlPhase`
     - `robot_grasp.robotics.control.force_intent.ForceIntentPolicy`
     - `robot_grasp.robotics.control.force_intent.ForceIntentPolicyConfig`
@@ -20,18 +21,16 @@ from typing import Union
 
 import numpy as np
 
-from robot_grasp.robotics.control.force_intent import (
-    ForceControlPhase,
-    ForceIntentPolicy,
-    ForceIntentPolicyConfig,
-    ReleaseContactState,
-)
+from robot_grasp.robotics.control.base import ControllerBase
+from robot_grasp.robotics.control.force_intent import ForceControlPhase
 from . import defaults as control_defaults
 
 logger = logging.getLogger(__name__)
 
+__all__ = ["PIDController"]
 
-class PIDController:
+
+class PIDController(ControllerBase):
     """Phase-aware PID force controller with bounded output and slew limits.
 
     Runtime feeds this controller with smart-force values already filtered in
@@ -52,40 +51,23 @@ class PIDController:
     ) -> None:
         """Initialize controller gains, limits, and force-intent policy hooks."""
 
+        super().__init__(output_limit=output_limit, max_velocity=max_velocity)
+
         self.kp = kp
         self.ki = ki
         self.kd = kd
         self.setpoint = setpoint
 
-        self.output_limit = output_limit
-        self.max_velocity = max_velocity
         self.integral_output_limit = (
-            output_limit if integral_output_limit is None else abs(float(integral_output_limit))
+            self.output_limit if integral_output_limit is None else abs(float(integral_output_limit))
         )
 
         self.integral = 0.0
         self.prev_error = 0.0
 
-        self.last_p = 0.0
-        self.last_i = 0.0
-        self.last_d = 0.0
-        self.last_error = 0.0
-        self.last_output = 0.0
-
         self.filtered_measurement = 0.0
         self.measurement_alpha = 0.25
         self.derivative_alpha = 0.2
-
-        control_defaults._apply_force_intent_defaults(self)
-
-        self._release_contact_state = ReleaseContactState()
-
-        self.intent_policy = ForceIntentPolicy(ForceIntentPolicyConfig())
-
-    def _sync_intent_policy(self):
-        """Propagate runtime-tunable release/pre-contact fields to intent policy."""
-
-        self.intent_policy.sync_from_source(self)
 
     def _apply_open_loop_phase(self, target_f0: float, current_force: float, command_du: float, new_output: float) -> float:
         self.integral *= 0.5
@@ -99,15 +81,6 @@ class PIDController:
         )
         self.last_i = float(self.ki * self.integral)
         return float(open_loop_output)
-
-    def _update_release_contact_state(self, current_force: float) -> tuple[float, bool]:
-        """Filter and debounce release contact state to suppress fingertip-noise spikes."""
-
-        self._release_contact_state, release_force, in_contact = self.intent_policy.update_release_contact_state(
-            current_force=current_force,
-            state=self._release_contact_state,
-        )
-        return float(release_force), bool(in_contact)
 
     def update(self, measurement: float, dt: float, target_force: Union[float, list, np.ndarray, None] = None) -> float:
         """Update PID state and return new bounded command output."""
