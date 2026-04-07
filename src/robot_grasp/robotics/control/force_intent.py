@@ -1,12 +1,16 @@
-"""Runtime module for robot_grasp.robotics.control.force_intent.
+"""Force-intent policy: phase selection, command shaping, and release-contact gating.
 
 Role in runtime architecture:
-    Implements bounded force-control logic and control inference utilities used by runtime closed loops.
+    Provide phase-aware open-loop and bounded command logic consumed by both PID
+    and MPC controllers.  Centralizes pre-contact ramp, release-open, and
+    tracking-bound decisions so controller implementations stay thin.
 Key collaborators:
-    - `robot_grasp.robotics.control.defaults`
+    - ``robot_grasp.robotics.control.defaults`` (canonical force-intent constants)
+    - ``robot_grasp.robotics.control.base.ControllerBase`` (syncs config each tick)
 Invariants and safety constraints:
-    - Keep force outputs bounded and fallback semantics explicit under failure paths.
-    - Preserve deterministic control cadence and anti-oscillation safety expectations.
+    - Phase transitions are deterministic for identical force/target sequences.
+    - Release contact gating uses hysteresis and debounce to avoid noise-driven chatter.
+    - All command outputs are clamped to ``output_limit`` before returning.
 """
 
 
@@ -107,7 +111,7 @@ class ForceIntentPolicy:
             return float(template)
 
     @staticmethod
-    def _coerce_release_contact_state(state: ReleaseContactState | None):
+    def _coerce_release_contact_state(state: ReleaseContactState | None) -> ReleaseContactState:
         """Normalize release-contact state payload to canonical scalar types."""
 
         if state is None:

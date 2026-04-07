@@ -17,7 +17,10 @@ from __future__ import annotations
 
 import logging
 from collections import defaultdict
-from typing import Any
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    import mujoco
 
 logger = logging.getLogger(__name__)
 
@@ -30,15 +33,15 @@ class ContactAnalyzer:
     per-step contact index that routes contacts to sensors in O(n_contacts).
     """
 
-    def __init__(self, model: Any, data: Any, sensor_site_body_ids: dict[str, int]) -> None:
+    def __init__(self, model: mujoco.MjModel, data: mujoco.MjData, sensor_site_body_ids: dict[str, int]) -> None:
         """Initialise the analyzer.
 
         Args:
-            model: ``mujoco.MjModel`` -- immutable after compilation.
-            data: ``mujoco.MjData`` -- mutable; caller must update via
+            model: Immutable compiled MuJoCo model.
+            data: Mutable simulation state; caller must update via
                 ``update_data`` after every reset.
-            sensor_site_body_ids: ``dict[str, int]`` mapping sensor name to the
-                body id of its touch site (or -1 when unknown).
+            sensor_site_body_ids: Mapping from sensor name to the body id of
+                its touch site (or -1 when unknown).
         """
         self.model = model
         self.data = data
@@ -59,7 +62,7 @@ class ContactAnalyzer:
     # Data hot-swap (called on env reset)
     # ------------------------------------------------------------------
 
-    def update_data(self, data: Any) -> None:
+    def update_data(self, data: mujoco.MjData) -> None:
         """Point the analyzer at a new ``MjData`` instance after reset."""
         self.data = data
         self._step_contact_index = None

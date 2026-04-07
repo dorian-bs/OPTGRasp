@@ -1,16 +1,17 @@
-"""Runtime module for robot_grasp.robotics.control.mpc.
+"""Mode-aware MPC force controller with CasADi QP solver and disturbance observer.
 
 Role in runtime architecture:
-    Implements bounded force-control logic and control inference utilities used by runtime closed loops.
+    Provide constrained model-predictive force control with soft-contact mode
+    detection, disturbance estimation, and reference-based stiffness linearization.
+    Consumed by PhysicsThread via ControllerBase.update() each simulation tick.
 Key collaborators:
-    - `robot_grasp.robotics.control.base.ControllerBase`
-    - `robot_grasp.robotics.control.force_intent.ForceControlPhase`
-    - `robot_grasp.robotics.control.force_intent.ForceIntentPolicy`
-    - `robot_grasp.robotics.control.force_intent.ForceIntentPolicyConfig`
-    - `robot_grasp.robotics.control.defaults`
+    - ``robot_grasp.robotics.control.base.ControllerBase`` (shared ABC infrastructure)
+    - ``robot_grasp.robotics.control.force_intent.ForceIntentPolicy`` (phase logic)
+    - ``robot_grasp.robotics.control.defaults`` (gain bounds and observer constants)
 Invariants and safety constraints:
-    - Keep force outputs bounded and fallback semantics explicit under failure paths.
-    - Preserve deterministic control cadence and anti-oscillation safety expectations.
+    - Solver graph must be rebuilt whenever horizon or output_limit changes (signature check).
+    - Warm-start multipliers are invalidated on solver mode switch or rebuild.
+    - Fallback proportional control is always bounded when QP solve fails.
 """
 
 
@@ -307,7 +308,7 @@ class RobustGraspMPC(ControllerBase):
         self.pre_contact_velocity_scale = float(self.nominal_pre_contact_velocity_scale)
         self.intent_policy.config.pre_contact_velocity_scale = float(self.pre_contact_velocity_scale)
 
-    def _set_release_observer_state(self, current_force):
+    def _set_release_observer_state(self, current_force: float) -> None:
         """Reset observer state when leaving closed-loop tracking."""
 
         self.F_est = max(0.0, float(current_force))
@@ -328,7 +329,9 @@ class RobustGraspMPC(ControllerBase):
         # Preserve continuous-time equivalent pole when dt changes.
         return float(1.0 - ((1.0 - g_nom) ** (dt_eff / dt_nom)))
 
-    def _apply_open_loop_phase(self, current_force, target_f0, command_du, new_output, was_releasing):
+    def _apply_open_loop_phase(self, current_force: float, target_f0: float, command_du: float, new_output: float, was_releasing: bool) -> float:
+        """Record bookkeeping for an open-loop phase and return clamped output."""
+
         self.last_dU = float(command_du)
         self._set_release_observer_state(current_force)
         open_loop_output = self.intent_policy.apply_open_loop_bookkeeping(
@@ -343,7 +346,9 @@ class RobustGraspMPC(ControllerBase):
         self.was_releasing = bool(was_releasing)
         return float(open_loop_output)
 
-    def _handle_precontact_phase(self, current_force, target_f0, dt):
+    def _handle_precontact_phase(self, current_force: float, target_f0: float, dt: float) -> float:
+        """Delegate pre-contact open-loop command to the intent policy."""
+
         command_du, new_output = self.intent_policy.precontact_command(
             last_output=self.last_output,
             target_f0=target_f0,
@@ -353,7 +358,9 @@ class RobustGraspMPC(ControllerBase):
         )
         return self._apply_open_loop_phase(current_force, target_f0, command_du, new_output, was_releasing=False)
 
-    def _handle_release_phase(self, current_force, target_f0, dt):
+    def _handle_release_phase(self, current_force: float, target_f0: float, dt: float) -> float:
+        """Delegate release/open command to the intent policy with contact gating."""
+
         release_force, in_contact = self._update_release_contact_state(current_force)
         optimal_du, new_output, _ = self.intent_policy.release_command(
             last_output=self.last_output,

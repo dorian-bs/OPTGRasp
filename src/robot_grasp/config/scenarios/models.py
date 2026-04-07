@@ -1,12 +1,13 @@
-"""Runtime module for robot_grasp.config.scenarios.models.
+"""Immutable data models for scenario definitions and robot bindings.
 
 Role in runtime architecture:
-    Defines canonical configuration contracts consumed by runtime, control, sensing, and optimization paths.
+    Define the canonical ``ScenarioDefinition`` and ``RobotBinding`` value
+    objects consumed by scenario playback, optimization fitness, and UI display.
 Key collaborators:
-    - `robot_grasp.config.paths.ROOT_DIR`
-    - `robot_grasp.config.runtime_logging.log_event`
+    - ``robot_grasp.config.scenarios.catalog`` (populates ``ScenarioDefinition`` from JSON)
+    - ``robot_grasp.config.scenarios.runtime.ScenarioPlayer`` (interpolates trajectories)
 Invariants and safety constraints:
-    - Keep behavior deterministic for fixed inputs and fixed scenario state.
+    - Both dataclasses are frozen -- instances are safe to share across threads.
     - Keep interfaces explicit and avoid hidden compatibility shims.
 """
 
@@ -14,7 +15,7 @@ Invariants and safety constraints:
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Optional, Sequence
+from typing import Sequence
 
 import numpy as np
 
@@ -28,9 +29,9 @@ class ScenarioDefinition:
     channels: Sequence[str]
     times: np.ndarray
     values: np.ndarray
-    target_force_times: Optional[np.ndarray] = None
-    target_force_values: Optional[np.ndarray] = None
-    default_camera: Optional[dict[str, object]] = None
+    target_force_times: np.ndarray | None = None
+    target_force_values: np.ndarray | None = None
+    default_camera: dict[str, object] | None = None
 
 
 @dataclass(frozen=True)

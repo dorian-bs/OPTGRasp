@@ -18,7 +18,7 @@ from robot_grasp.optimization.core import defaults as opt_defaults
 
 @dataclass(frozen=True)
 class ControllerGeneSpec:
-    """Implement ControllerGeneSpec behavior."""
+    """Specification for a single optimizable controller gene with bounds and type."""
     key: str
     label: str
     value_type: str
@@ -99,13 +99,13 @@ def _controller_gene_specs():
     )
 
 
-def controller_gene_items():
-    """Execute controller gene items."""
+def controller_gene_items() -> list[tuple[str, str]]:
+    """Return a list of (key, label) pairs for all controller genes."""
     return [(key, CONTROLLER_GENE_LABELS[key]) for key in CONTROLLER_GENE_ORDER]
 
 
-def controller_gene_search_bounds():
-    """Execute controller gene search bounds."""
+def controller_gene_search_bounds() -> dict[str, tuple[float, float]]:
+    """Return the (min, max) search bounds for each numeric controller gene."""
     out = {}
     out["pid_kp"] = (
         float(opt_defaults.OPTIMIZATION_PID_KP_SEARCH_MIN),
@@ -162,8 +162,8 @@ def controller_gene_search_bounds():
     return out
 
 
-def controller_default_fixed_values():
-    """Execute controller default fixed values."""
+def controller_default_fixed_values() -> dict[str, str | int | float]:
+    """Return the default value for each controller gene."""
     defaults = {}
     defaults["controller_type"] = str(opt_defaults.DEFAULT_CONTROLLER_TYPE)
     defaults["pid_kp"] = float(opt_defaults.DEFAULT_PID_KP)
@@ -187,8 +187,8 @@ def controller_default_fixed_values():
     return defaults
 
 
-def normalize_controller_fixed_defaults(raw_data):
-    """Execute normalize controller fixed defaults."""
+def normalize_controller_fixed_defaults(raw_data: dict[str, str | int | float] | None) -> dict[str, str | int | float]:
+    """Normalize raw user input to canonical controller gene defaults."""
     defaults = controller_default_fixed_values()
     if not isinstance(raw_data, dict):
         return defaults

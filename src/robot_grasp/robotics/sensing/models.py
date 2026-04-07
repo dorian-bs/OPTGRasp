@@ -1,12 +1,15 @@
-"""Runtime module for robot_grasp.robotics.sensing.models.
+"""Concrete sensor model implementations for each tactile family (ideal, P1, N1, A2).
 
 Role in runtime architecture:
-    Implements tactile sensing models, presets, and helpers used for sim-to-real realism.
+    Provide the per-timestep read/infer_force/signal_vector/reset interface consumed
+    by the physics thread observation pipeline and controller force inference path.
 Key collaborators:
-    - `robot_grasp.robotics.sensing.defaults`
+    - ``robot_grasp.robotics.sensing.factory`` (instantiates models from config)
+    - ``robot_grasp.robotics.sensing.defaults`` (default parameters for each family)
 Invariants and safety constraints:
-    - Keep sensing behavior grounded in calibration-driven model assumptions.
-    - Preserve explicit saturation and fallback behavior for modeled and idealized paths.
+    - Sensor outputs must stay bounded by saturation limits when enabled.
+    - Unknown or missing artifacts must degrade to deterministic fallback signals,
+      never silent zeros.
 """
 
 
@@ -24,11 +27,11 @@ class BaseSensor:
     """Base sensor interface used by runtime sensing pipelines."""
 
     def read(self, ideal_force: float | np.ndarray, dt: float | None = None, context: Mapping[str, Any] | None = None) -> Any:
-        """Execute read."""
+        """Process a raw force sample through this sensor's forward model."""
         raise NotImplementedError
 
     def infer_force(self, reading: float | np.ndarray) -> Any:
-        """Execute infer force."""
+        """Map a sensor reading back to an estimated contact force in newtons."""
         raise NotImplementedError
 
     def signal_vector(self) -> np.ndarray:
@@ -37,7 +40,7 @@ class BaseSensor:
         return np.zeros((0,), dtype=np.float64)
 
     def reset(self) -> None:
-        """Execute reset."""
+        """Clear all internal state so the sensor behaves as freshly constructed."""
         return None
 
 
@@ -70,7 +73,7 @@ class IdealSensor(BaseSensor):
         return out
 
     def read(self, ideal_force: float | np.ndarray, dt: float | None = None, context: Mapping[str, Any] | None = None) -> Any:
-        """Execute read."""
+        """Read raw force directly from MuJoCo sensordata and apply optional saturation clipping."""
         _ = dt
         _ = context
         arr = self._clip_force(np.asarray(ideal_force, dtype=np.float64))
@@ -79,7 +82,7 @@ class IdealSensor(BaseSensor):
         return arr
 
     def infer_force(self, reading: float | np.ndarray) -> Any:
-        """Execute infer force."""
+        """Return the reading unchanged since ideal readings are already in newtons."""
         arr = self._clip_force(np.asarray(reading, dtype=np.float64))
         if arr.ndim == 0:
             return float(arr)
@@ -179,10 +182,12 @@ class PassiveMechanicalSensor(BaseSensor):
     # -- Public API -----------------------------------------------------------
 
     def read(self, ideal_force: float | np.ndarray, dt: float | None = None, context: Mapping[str, Any] | None = None) -> float:
-        """Execute read.
+        """Filter applied force through compliance, hysteresis, and soft saturation.
 
-        Applies soft saturation, first-order compliance filtering with
-        direction-dependent hysteresis, and optional hard force limits.
+        Read the scalar ideal force in newtons, apply temperature scaling
+        (identity placeholder), tanh soft-saturation at the material ceiling,
+        and first-order low-pass compliance with direction-dependent hysteresis.
+        Return the filtered sensed force in newtons after optional hard limits.
         """
         _ = dt
         force_n = float(np.asarray(ideal_force, dtype=np.float64).reshape(-1)[0])
@@ -210,7 +215,7 @@ class PassiveMechanicalSensor(BaseSensor):
         return self._clip_force(sensed)
 
     def infer_force(self, reading: float | np.ndarray) -> float:
-        """Execute infer force.
+        """Return the reading with optional hard force limits applied.
 
         For a passive mechanical sensor the reading is already in force units.
         No electrical-to-force conversion is needed.
@@ -292,7 +297,10 @@ class AnalyticalPneumaticSensor(BaseSensor):
         return max(0.0, depth)
 
     def read(self, ideal_force: float | np.ndarray, dt: float | None = None, context: Mapping[str, Any] | None = None) -> float:
-        """Execute read."""
+        """Read ideal force and compute passive P1 sensor voltage response.
+
+        Apply first-order dynamics and polynomial depth-to-voltage mapping.
+        """
         force_n = max(0.0, float(np.asarray(ideal_force, dtype=np.float64).reshape(-1)[0]))
         force_depth_m = force_n / self.stiffness_n_per_m
         context_depth_m = self._coerce_depth_from_context(context, force_depth_m)
@@ -337,7 +345,7 @@ class AnalyticalPneumaticSensor(BaseSensor):
         return self._last_voltage
 
     def infer_force(self, reading: float | np.ndarray) -> float:
-        """Execute infer force."""
+        """Infer contact force from a voltage reading via polynomial inversion."""
         try:
             voltage = float(np.asarray(reading, dtype=np.float64).reshape(-1)[0])
         except (TypeError, ValueError, IndexError):
@@ -367,11 +375,11 @@ class AnalyticalPneumaticSensor(BaseSensor):
         return float(force_n)
 
     def signal_vector(self) -> np.ndarray:
-        """Execute signal vector."""
+        """Return the last computed voltage as a single-element diagnostic vector."""
         return np.array([self._last_voltage], dtype=np.float64)
 
     def reset(self) -> None:
-        """Execute reset."""
+        """Clear internal state for a new episode."""
         self._last_voltage = 0.0
         self._last_depth_m = 0.0
 
@@ -597,7 +605,10 @@ class SurrogateSensor(BaseSensor):
         return float(np.linalg.norm(signal) / np.sqrt(float(signal.size)))
 
     def read(self, ideal_force: float | np.ndarray, dt: float | None = None, context: Mapping[str, Any] | None = None) -> float:
-        """Execute read."""
+        """Read contact geometry and compute force estimate using surrogate MLP.
+
+        Map (x, y, depth) features through the forward MLP to produce a signal vector.
+        """
         _ = dt
         raw_force = float(np.asarray(ideal_force, dtype=np.float64).reshape(-1)[0])
         self._last_force_n = max(0.0, raw_force) if self.saturate_limits else raw_force
@@ -643,10 +654,10 @@ class SurrogateSensor(BaseSensor):
         return float(self._last_force_n)
 
     def signal_vector(self) -> np.ndarray:
-        """Execute signal vector."""
+        """Return the MLP output signal vector for diagnostic logging."""
         return np.asarray(self._last_signal, dtype=np.float64).copy()
 
     def reset(self) -> None:
-        """Execute reset."""
+        """Clear internal state for a new episode."""
         self._last_force_n = 0.0
         self._last_signal = np.zeros((self.output_dim,), dtype=np.float64)

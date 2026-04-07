@@ -1,9 +1,9 @@
-"""Runtime module for robot_grasp.config.scenarios.catalog.
+"""Scenario registry with JSON auto-discovery and fallback lookup.
 
 Role in runtime architecture:
-    Defines canonical configuration contracts consumed by runtime, control, sensing, and optimization paths.
-    Auto-discovers all ``.json`` files in ``SCENARIO_DATA_DIR`` at import time,
-    enabling user-added scenario files to appear on the next import or restart.
+    Auto-discover all ``.json`` scenario files in ``SCENARIO_DATA_DIR`` at import
+    time and expose them through a flat registry dict.  Provide safe lookup with
+    alias resolution and a guaranteed ``manual_hold`` fallback.
 Key collaborators:
     - `robot_grasp.robotics.robots.profiles.default_camera_for_xml`
     - `robot_grasp.robotics.robots.profiles.default_scenario_for_xml`

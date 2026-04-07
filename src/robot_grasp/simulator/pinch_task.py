@@ -1,23 +1,26 @@
-"""Runtime module for robot_grasp.simulator.pinch_task.
+"""MuJoCo pinch-task environment with sensor and contact integration.
 
 Role in runtime architecture:
-    Bridges MuJoCo stepping, reset semantics, and sensor/control integration for runtime execution.
+    Bridge MuJoCo stepping, reset semantics, and sensor/control integration
+    for both interactive runtime and headless optimization workflows. Own the
+    compiled ``MjModel`` cache and sensor processor lifecycle.
 Key collaborators:
-    - `robot_grasp.config.paths.DATA_DIR`
-    - `robot_grasp.config.xml.parser` (XML helpers)
-    - `robot_grasp.robotics.sensing.defaults`
-    - `robot_grasp.robotics.sensing.factory.build_sensor_processor`
-    - `robot_grasp.robotics.sensing.geometry` (tip geometry helpers)
-    - `robot_grasp.simulator.contact_analysis.ContactAnalyzer`
+    - ``robot_grasp.config.xml.parser`` (XML path resolution and soft-touch detection)
+    - ``robot_grasp.robotics.sensing.factory.build_sensor_processor`` (sensor construction)
+    - ``robot_grasp.simulator.contact_analysis.ContactAnalyzer`` (per-step contact routing)
+    - ``robot_grasp.robotics.sensing.geometry`` (tip geometry helpers)
 Invariants and safety constraints:
     - Preserve deterministic reset lifecycle and scenario synchronization semantics.
     - Keep XML path and XML string loading behavior consistent and explicit.
 """
 
 
+from __future__ import annotations
+
 import hashlib
 import logging
 from pathlib import Path
+from typing import Any
 
 import mujoco
 import numpy as np
@@ -97,33 +100,40 @@ class PinchTaskEnv:
 
     def __init__(
         self,
-        xml_string,
-        sensor_config,
-        xml_path=None,
-        sensor_saturation_limits_enabled=sensor_defaults.DEFAULT_SENSOR_SATURATION_LIMITS_ENABLED,
-        load_from_path=False,
-        ideal_force_clip_n=200.0,
-        sensor_strict_mode=False,
-        sensor_processor_cache=None,
-        include_kinematics=True,
-        include_tangential_forces=True,
-    ):
-        """
-        sensor_config is a dictionary
-        Example: {"tactile_left_tip": "N1", "tactile_right_tip": "G1", "torque_left_j1": "ideal"}
+        xml_string: str,
+        sensor_config: dict[str, Any],
+        xml_path: str | None = None,
+        sensor_saturation_limits_enabled: bool = sensor_defaults.DEFAULT_SENSOR_SATURATION_LIMITS_ENABLED,
+        load_from_path: bool = False,
+        ideal_force_clip_n: float = 200.0,
+        sensor_strict_mode: bool = False,
+        sensor_processor_cache: Any = None,
+        include_kinematics: bool = True,
+        include_tangential_forces: bool = True,
+    ) -> None:
+        """Compile MuJoCo model, build sensor processors, and pre-compute metadata.
 
-        sensor_processor_cache: optional SensorProcessorCache to reuse loaded
-            processors across resets instead of re-building them.
-
-        include_kinematics: when True (default for UI), kinematic observations
-            (joint velocities, fingertip accelerations, gripper closing velocity,
-            object velocity) are included in the observation dict.  Set False for
-            the optimization fast path.
-
-        include_tangential_forces: when True (default for UI), observation
-            pipeline computes tangential force magnitude and instantaneous
-            friction estimate per sensor site.  Set False for optimization to
-            skip the additional computation.
+        Args:
+            xml_string: MuJoCo XML scene as a string (used when *load_from_path*
+                is ``False``).
+            sensor_config: Mapping from sensor name to model identifier, e.g.
+                ``{"tactile_left_tip": "N1", "torque_left_j1": "ideal"}``.
+            xml_path: Filesystem path to the source XML. Used for relative-path
+                resolution when loading from string, or as the direct load path
+                when *load_from_path* is ``True``.
+            sensor_saturation_limits_enabled: Enable sensor saturation clamping.
+            load_from_path: When ``True``, load the model via
+                ``MjModel.from_xml_path`` instead of from the string.
+            ideal_force_clip_n: Upper bound (N) for ideal-force clipping.
+                Non-positive values disable clipping.
+            sensor_strict_mode: Raise on sensor configuration errors instead of
+                falling back to defaults.
+            sensor_processor_cache: Reusable ``SensorProcessorCache`` to avoid
+                rebuilding processors across resets.
+            include_kinematics: Include kinematic observations (joint velocities,
+                fingertip accelerations) in the observation dict.
+            include_tangential_forces: Include tangential force magnitude and
+                friction estimate per sensor site in the observation dict.
         """
         self.include_kinematics = bool(include_kinematics)
         self.include_tangential_forces = bool(include_tangential_forces)
@@ -785,7 +795,7 @@ class PinchTaskEnv:
     # Public API
     # ------------------------------------------------------------------
 
-    def clear_sensor_context(self, sensor_name=None):
+    def clear_sensor_context(self, sensor_name: str | None = None) -> None:
         """Clear runtime context for one sensor or for all sensors."""
 
         if sensor_name is None:
@@ -796,7 +806,7 @@ class PinchTaskEnv:
         if key in self.sensor_context:
             self.sensor_context.pop(key, None)
 
-    def reset(self):
+    def reset(self) -> dict[str, Any]:
         """Reset MuJoCo state and return initial observations."""
 
         mujoco.mj_resetData(self.model, self.data)
@@ -807,15 +817,17 @@ class PinchTaskEnv:
         self.sensor_context = {}
         return self._get_observations()
 
-    def step(self, action=None):
-        """
-        Apply one physics step and return current observations.
-        action: array-like of actuator commands (length should match model control dimension).
+    def step(self, action: np.ndarray | None = None) -> dict[str, Any]:
+        """Apply one physics step and return current observations.
+
+        Args:
+            action: Actuator commands whose length should match model control
+                dimension.  When ``None``, the previous control is held.
         """
         self.step_physics(action=action, nstep=1)
         return self._get_observations()
 
-    def step_physics(self, action=None, nstep=1):
+    def step_physics(self, action: np.ndarray | None = None, nstep: int = 1) -> None:
         """Apply control and advance MuJoCo without observation extraction."""
 
         if action is not None:

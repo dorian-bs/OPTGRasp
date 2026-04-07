@@ -1,18 +1,26 @@
-"""Runtime module for robot_grasp.optimization.core.evolution.
+"""CMA-ES gene encoding, clipping, and evolution history tracking.
 
 Role in runtime architecture:
-    Orchestrates optimization variables, scoring, and batch evaluation workflows.
+    Provides low-level gene manipulation primitives used by the optimization
+    engine: value clipping, unit-interval normalization, candidate-to-vector
+    encoding/decoding, covariance projection, and per-individual evolution
+    history recording.  Both the headless runner and the UI optimization
+    mixin delegate to these functions.
 Key collaborators:
     - ``robot_grasp.optimization.core.defaults`` (optimization-local constants)
     - ``robot_grasp.optimization.variables.registry`` (controller gene spec)
-    - ``robot_grasp.robotics.sensing.defaults``
+    - ``robot_grasp.robotics.sensing.defaults`` (tip body/material canonicalization)
 Invariants and safety constraints:
     - Keep behavior deterministic for fixed inputs and fixed scenario state.
     - Keep interfaces explicit and avoid hidden compatibility shims.
     - No imports from ``robot_grasp.ui`` are allowed in this module.
 """
 
+from __future__ import annotations
+
 import collections
+import random
+from typing import Any, Sequence
 
 import numpy as np
 
@@ -25,8 +33,13 @@ from robot_grasp.optimization.variables.registry import (
 from robot_grasp.robotics.sensing import defaults as sensor_defaults
 
 
-def clip_range(lo, hi, hard_lo, hard_hi):
-    """Execute clip range."""
+def clip_range(
+    lo: float,
+    hi: float,
+    hard_lo: float,
+    hard_hi: float,
+) -> tuple[float, float]:
+    """Clip value range to [hard_lo, hard_hi] bounds, swapping if inverted."""
     clipped_lo = float(np.clip(float(lo), hard_lo, hard_hi))
     clipped_hi = float(np.clip(float(hi), hard_lo, hard_hi))
     if clipped_hi < clipped_lo:

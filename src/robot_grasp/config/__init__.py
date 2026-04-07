@@ -1,15 +1,15 @@
-"""Runtime module for robot_grasp.config.
+"""Configuration layer for paths, logging, scenarios, and XML processing.
 
 Role in runtime architecture:
-    Defines canonical configuration contracts consumed by runtime, control, sensing, and optimization paths.
+    Namespace package exposing deterministic filesystem paths, structured
+    logging setup, scenario catalog, and MuJoCo XML utilities to all higher
+    layers (robotics, simulator, optimization, UI).
 Key collaborators:
-    - `robot_grasp.config.paths.ASSETS_DIR`
-    - `robot_grasp.config.paths.RUNTIME_PERSISTENCE_DIR`
-    - `robot_grasp.config.paths.RUNTIME_PERSISTENCE_DIR`
-    - `robot_grasp.config.paths.OPTIMIZATION_RESULTS_DIR`
-    - `robot_grasp.config.paths.DATA_DIR`
-    - `robot_grasp.config.paths.PLOTS_DIR`
+    - ``robot_grasp.config.paths`` (filesystem constants)
+    - ``robot_grasp.config.runtime_logging`` (structured logging bootstrap)
+    - ``robot_grasp.config.scenarios`` (scenario definitions and playback)
+    - ``robot_grasp.config.xml`` (XML parsing and building)
 Invariants and safety constraints:
-    - Keep behavior deterministic for fixed inputs and fixed scenario state.
+    - config/ must not import from robotics/ at module level.
     - Keep interfaces explicit and avoid hidden compatibility shims.
 """

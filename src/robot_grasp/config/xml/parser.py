@@ -1,19 +1,23 @@
-"""Runtime module for robot_grasp.config.xml.parser.
+"""XML path resolution and MuJoCo scene parsing utilities.
 
 Role in runtime architecture:
-    Defines canonical configuration contracts consumed by runtime, control, sensing, and optimization paths.
+    Resolve asset-relative paths to absolute filesystem locations, parse
+    MuJoCo XML roots, rewrite relative file references for ``MjModel``
+    string-based loading, and detect flex-mounted soft-touch sensors.
 Key collaborators:
-    - `robot_grasp.config.paths.ASSETS_DIR`
+    - ``robot_grasp.config.paths.ASSETS_DIR`` (base directory for XML assets)
+    - ``robot_grasp.simulator.pinch_task.PinchTaskEnv`` (consumes parsed XML)
+    - ``robot_grasp.config.xml.builder.build_active_xml`` (pre-processes XML before parsing)
 Invariants and safety constraints:
-    - Keep behavior deterministic for fixed inputs and fixed scenario state.
-    - Keep interfaces explicit and avoid hidden compatibility shims.
+    - XML path/string loading behavior must stay consistent and explicit.
+    - Relative path resolution must never silently drop unresolvable references.
 """
 
 
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Iterable, Optional
+from typing import Iterable
 import xml.etree.ElementTree as ET
 
 from robot_grasp.config.paths import ASSETS_DIR
@@ -34,8 +38,8 @@ def asset_xml_path(xml_rel_path: str) -> Path:
     return Path(ASSETS_DIR) / str(xml_rel_path)
 
 
-def parse_xml_root(xml_rel_path: str):
-    """Parse XML root from asset-relative path, returning None on failure."""
+def parse_xml_root(xml_rel_path: str) -> ET.Element | None:
+    """Parse XML root from asset-relative path, returning ``None`` on failure."""
 
     xml_path = asset_xml_path(xml_rel_path)
     if not xml_path.exists():
@@ -46,7 +50,7 @@ def parse_xml_root(xml_rel_path: str):
         return None
 
 
-def read_custom_numerics(root) -> dict[str, float]:
+def read_custom_numerics(root: ET.Element | None) -> dict[str, float]:
     """Read `<custom><numeric>` values from parsed MuJoCo XML root."""
 
     custom_block = root.find("custom") if root is not None else None
@@ -66,7 +70,7 @@ def read_custom_numerics(root) -> dict[str, float]:
     return values
 
 
-def read_custom_numeric(xml_rel_path: str, keys: Iterable[str]) -> Optional[float]:
+def read_custom_numeric(xml_rel_path: str, keys: Iterable[str]) -> float | None:
     """Read first matching custom numeric value for a list of candidate keys."""
 
     normalized_keys = [str(key).strip().lower() for key in keys if str(key).strip()]
@@ -84,7 +88,7 @@ def read_custom_numeric(xml_rel_path: str, keys: Iterable[str]) -> Optional[floa
     return None
 
 
-def _is_relative_path(path_value):
+def _is_relative_path(path_value: str | None) -> bool:
     """Return True when a MuJoCo file path should be resolved against XML dir."""
 
     text = str(path_value or "").strip()
@@ -93,7 +97,7 @@ def _is_relative_path(path_value):
     return not Path(text).is_absolute()
 
 
-def prepare_xml_string_for_loading(xml_string, xml_path=None):
+def prepare_xml_string_for_loading(xml_string: str, xml_path: str | None = None) -> str:
     """Resolve relative XML file references against the source XML directory."""
 
     if not xml_string or not xml_path:
@@ -131,7 +135,7 @@ def prepare_xml_string_for_loading(xml_string, xml_path=None):
     return ET.tostring(root, encoding="unicode")
 
 
-def detect_soft_touch_sensor_names(xml_string):
+def detect_soft_touch_sensor_names(xml_string: str | None) -> set[str]:
     """Return touch sensor names whose site is mounted in a body with flex/flexcomp."""
 
     if not xml_string:
@@ -157,7 +161,8 @@ def detect_soft_touch_sensor_names(xml_string):
 
     soft_sites = set()
 
-    def _walk_body(body_elem, inherited_soft=False):
+    def _walk_body(body_elem: ET.Element, inherited_soft: bool = False) -> None:
+        """Recurse into body tree, propagating soft-body status to descendant sites."""
         local_soft = inherited_soft or any(
             str(child.tag or "").strip().lower() in {"flex", "flexcomp"}
             for child in list(body_elem)

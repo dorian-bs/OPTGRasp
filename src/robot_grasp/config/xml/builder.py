@@ -1,11 +1,16 @@
-"""Runtime module for robot_grasp.config.xml.builder.
+"""Content-addressable XML scene builder with LRU cache.
 
 Role in runtime architecture:
-    Defines canonical configuration contracts consumed by runtime, control, sensing, and optimization paths.
+    Build MuJoCo XML strings by filtering sensor blocks, injecting modeled
+    tip-block elements, and overriding object material parameters. The result
+    is cached using a content-addressable SHA-256 key with LRU eviction so
+    that repeated builds for the same inputs skip XML parsing entirely.
 Key collaborators:
-    - `robot_grasp.robotics.sensing.xml_injection.inject_modeled_tip_blocks`
+    - ``robot_grasp.robotics.sensing.xml_injection.inject_modeled_tip_blocks``
+      (lazy-imported to keep config/ free from robotics/ at module level)
+    - ``robot_grasp.simulator.pinch_task.PinchTaskEnv`` (primary consumer)
 Invariants and safety constraints:
-    - Keep behavior deterministic for fixed inputs and fixed scenario state.
+    - Cache access is guarded by ``_xml_cache_lock`` for thread safety.
     - Keep interfaces explicit and avoid hidden compatibility shims.
 """
 
@@ -14,7 +19,8 @@ import collections
 import hashlib
 import logging
 import threading
-from typing import Iterable, Mapping, Any
+from collections.abc import Iterator
+from typing import Any, Iterable, Mapping
 import xml.etree.ElementTree as ET
 
 logger = logging.getLogger(__name__)
@@ -65,6 +71,7 @@ def clear_xml_cache() -> None:
 
 
 def _filter_sensor_block(sensor_block: ET.Element | None, active_sensors: set[str]) -> None:
+    """Remove sensor elements whose name is not in *active_sensors* from the block."""
     if sensor_block is None:
         return
 
@@ -75,13 +82,23 @@ def _filter_sensor_block(sensor_block: ET.Element | None, active_sensors: set[st
 
 
 def _object_body_has_free_joint(body_el: ET.Element) -> bool:
+    """Return True when *body_el* contains a ``<joint type="free">`` child."""
     for joint_el in body_el.findall("joint"):
         if str(joint_el.get("type") or "").strip().lower() == "free":
             return True
     return False
 
 
-def _iter_target_object_geoms(root: ET.Element):
+def _iter_target_object_geoms(root: ET.Element) -> Iterator[ET.Element]:
+    """Yield geom elements that belong to the grasped target object.
+
+    Geoms are identified by matching body or geom names against a set of
+    conventional name tokens, or by belonging to a free-joint body (which
+    indicates a freely movable grasped object).  Plane geoms are always
+    excluded since they represent ground surfaces, not graspable objects.
+    """
+    # Conventional tokens that identify the target object in MuJoCo scene XML.
+    # Scenes may use any of these substrings in body or geom names.
     tokens = ("cube", "object", "payload", "target")
     worldbody = root.find("worldbody")
     if worldbody is None:
@@ -103,6 +120,10 @@ def _iter_target_object_geoms(root: ET.Element):
 
 
 def _inject_object_material_params(root: ET.Element, object_material_params: Mapping[str, Any] | None) -> None:
+    """Override friction, solref, and solimp on target-object geoms.
+
+    Skipped silently when *object_material_params* is ``None`` or not a mapping.
+    """
     if not isinstance(object_material_params, Mapping):
         return
 
