@@ -1,7 +1,7 @@
 ---
 type: skill
 status: active
-updated: 2026-04-04
+updated: 2026-04-07
 version: 1.0
 tags: [skill, logging, runtime, observability]
 name: "Runtime Log Contract Check"
@@ -20,3 +20,14 @@ Verify runtime observability is machine-readable and deterministic.
 3. Flag print-style diagnostics in control, sensing, physics-thread, and headless optimization paths.
 4. Ensure event keys are stable and payload fields are explicit.
 5. Report missing event instrumentation as blocking for runtime-critical changes.
+
+## Example
+
+Input:
+- changed_runtime_paths: ["src/robot_grasp/ui/runtime/physics/mixins/loop.py"]
+
+Output:
+- logging_findings:
+  - OK: uses log_event() for step timing
+  - WARN: missing event for controller cadence skip
+- required_events: ["control_cadence_skip"]

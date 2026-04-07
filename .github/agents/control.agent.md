@@ -34,7 +34,18 @@ Read `docs/control.md` and these source modules:
 - When adding a control parameter, wire all surfaces: defaults, runtime sync, UI bindings, optimization bounds.
 - Treat force-intent as shared policy — avoid divergent PID/MPC semantics unless explicitly justified.
 
+## Hand-Off Protocol
+Hand off to Runtime when changes affect physics loop timing.
+Hand off to UI when changes require new dashboard controls or bindings.
+
+## Known Failure Modes
+- Unbounded force output in RELEASE phase when fallback is not explicit.
+- Divergent PID/MPC force-intent semantics from parallel edits.
+- Adding a control parameter without wiring all 4 surfaces: defaults, runtime sync, UI, optimization bounds.
+
+## Context Budget
+Read `CLAUDE.md` + domain doc + at most 3 source files before starting.
+Load additional files on demand as the task unfolds.
+
 ## Validation
-```bash
-python -m pytest src/tests/test_mpc_controller.py src/tests/test_pid_controller.py src/tests/test_controller_lifecycle_mpc_horizon_refresh.py src/tests/test_runtime_sample_queue.py -q
-```
+Run the Control/runtime test commands from `CLAUDE.md > Test Commands (Canonical Source)`.

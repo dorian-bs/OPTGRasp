@@ -1,7 +1,7 @@
 ---
 type: skill
 status: active
-updated: 2026-04-04
+updated: 2026-04-07
 version: 1.0
 tags: [skill, intent, guardrails, discovery]
 name: "Intent Guardrail Resolver"
@@ -25,6 +25,20 @@ Resolve the change scope before editing.
    - mandatory guardrails
    - direct collaborators
 5. Highlight modules that currently fall back to default intent.
+
+## Example
+
+Input:
+- task_goal: "Add hysteresis to N1 sensor model"
+- touched_paths: ["src/robot_grasp/robotics/sensing/models.py"]
+
+Output:
+- touched_module_map:
+  - path: sensing/models.py
+  - realism_impact: HIGH
+  - change_risk: HIGH
+  - guardrails: [saturation bounds, fallback-to-ideal, sign convention]
+  - collaborators: [sensing/defaults.py, sensing/factory.py, ui/runtime/physics/mixins/sensor.py]
 
 ## Output Contract
 

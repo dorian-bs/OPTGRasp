@@ -1,5 +1,12 @@
 {
   "hooks": {
+    "PreToolUse": [
+      {
+        "type": "command",
+        "command": "PAYLOAD=\"$(cat)\"; REPO_ROOT=\"$(git rev-parse --show-toplevel)\"; PY_BIN=\"$REPO_ROOT/.venv/bin/python\"; if [ ! -x \"$PY_BIN\" ]; then PY_BIN=\"python3\"; fi; printf '%s' \"$PAYLOAD\" | \"$PY_BIN\" \"$REPO_ROOT/.github/hooks/scripts/pre_tool_safety_gate.py\"",
+        "timeout": 10
+      }
+    ],
     "PostToolUse": [
       {
         "type": "command",

@@ -26,13 +26,13 @@ Execution requirements:
    - `Optimization`
    - `AOPT`
 4. Choose one primary agent. If scope spans multiple high-risk surfaces, emit an ordered split plan with secondary specialists.
-5. Emit focused validation commands aligned to detected surfaces:
-   - Control: `python -m pytest src/tests/test_mpc_controller.py src/tests/test_pid_controller.py src/tests/test_controller_lifecycle_mpc_horizon_refresh.py -q`
-   - Runtime: `python -m pytest src/tests/test_controller_lifecycle_mpc_horizon_refresh.py src/tests/test_runtime_sample_queue.py src/tests/test_physics_thread_gripper_mapping.py -q`
-   - UI/shared-state: `python -m pytest src/tests/test_shared_state_controller_io.py src/tests/test_dashboard_helpers.py src/tests/test_dashboard_mixin_characterization.py -q`
-   - Sensor/modeling: `python -m pytest src/tests/test_sensor_presets.py src/tests/test_sensor_physics_models.py src/tests/test_sensor_channel_bounds.py src/tests/test_sensor_sign_inference.py src/tests/test_pinch_task_xml_paths.py -q`
-   - Optimization/validation: `python -m pytest src/tests/test_optimization_runtime_speed_scale.py src/tests/test_optimization_scale_normalization.py src/tests/test_optimization_fitness_components.py src/tests/test_optimization_scenario_sampling.py src/tests/test_optimization_evolution_plot_data.py -q`
-   - Governance/indexing: `python -m pytest src/tests/test_agentic_markdown_governance_contract.py src/tests/test_hook_markdown_and_agentic_integrity_gates.py -q`
+5. Emit focused validation commands from `CLAUDE.md > Test Commands (Canonical Source)` for the detected surfaces. Map domains as follows:
+   - Control → Control/runtime commands
+   - Runtime → Control/runtime commands
+   - UI/shared-state → UI/SharedState commands
+   - Sensor/modeling → Sensor commands
+   - Optimization/validation → Optimization commands
+   - Governance/indexing → Governance commands
 6. Surface realism/determinism blockers when task intent appears to weaken bounded outputs, fallback clarity, or thread safety.
 
 Output format:

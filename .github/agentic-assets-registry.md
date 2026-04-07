@@ -29,6 +29,7 @@ Single index of all active agentic assets.
 
 - `.github/prompts/dispatch.prompt.md` — task routing to specialist agents
 - `.github/prompts/review.prompt.md` — parameterized domain review generator
+- `.github/prompts/architecture-refactor.prompt.md` — architecture refactoring prompt pack
 
 ## Instructions
 
@@ -44,8 +45,15 @@ Single index of all active agentic assets.
 
 ## Hooks
 
-- `.github/hooks/python-documentation-quality.json` — PostToolUse hook config
+- `.github/hooks/python-documentation-quality.json` — hook pipeline config (PreToolUse + PostToolUse)
 - `.github/hooks/scripts/post_tool_gate.py` — unified quality gate
+- `.github/hooks/scripts/pre_tool_safety_gate.py` — destructive operation blocker
+
+## Project Config
+
+- `.claude/settings.json` — project permission allow/deny lists
+- `.claude/commands/validate.md` — validation slash command (domain-focused test runner)
+- `.claude/commands/dispatch.md` — dispatch slash command (task routing to specialist agents)
 
 ## Workflows
 
@@ -54,3 +62,9 @@ Single index of all active agentic assets.
 ## Documentation
 
 - `docs/llm-workflow.md` — human-facing LLM workflow guide
+- `docs/ui.md` — UI subsystem architecture (dashboard, SharedState, physics thread)
+
+## Infrastructure Tests
+
+- `src/tests/test_agentic_context_budget.py` — context budget compliance
+- `src/tests/test_agentic_cross_surface_consistency.py` — cross-surface consistency

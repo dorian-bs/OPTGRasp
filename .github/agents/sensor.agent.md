@@ -36,7 +36,18 @@ Read `docs/sensing.md` and these source modules:
 - Avoid silent sign/units drift across model read and inverse-force inference paths.
 - When adding sensor parameters, wire defaults, normalization, persistence, and UI controls together.
 
+## Hand-Off Protocol
+Hand off to Runtime when sensor mixin behavior changes affect stepping.
+Hand off to UI when new sensor controls or overrides are needed.
+
+## Known Failure Modes
+- Silent sign inversion in inference paths between model families.
+- Saturation bounds not applied before clipping (values leak outside physical range).
+- Missing strict-mode fallback when surrogate artifact fails to load.
+
+## Context Budget
+Read `CLAUDE.md` + domain doc + at most 3 source files before starting.
+Load additional files on demand as the task unfolds.
+
 ## Validation
-```bash
-python -m pytest src/tests/test_sensor_physics_models.py src/tests/test_sensor_presets.py src/tests/test_sensor_channel_bounds.py src/tests/test_sensor_sign_inference.py src/tests/test_pinch_task_xml_paths.py -q
-```
+Run the Sensor test commands from `CLAUDE.md > Test Commands (Canonical Source)`.

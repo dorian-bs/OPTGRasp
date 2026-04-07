@@ -42,7 +42,18 @@ Read `docs/architecture.md` and these source modules:
 - Keep control/output fallback semantics bounded and visible.
 - Use structured logging for runtime-critical paths.
 
+## Hand-Off Protocol
+Hand off to Control when force-loop semantics need review.
+Hand off to UI when SharedState schema changes affect dashboard rendering.
+
+## Known Failure Modes
+- Deadlock from nested SharedState lock acquisition.
+- Calling DearPyGui APIs from physics thread (crashes silently on some platforms).
+- Reset lifecycle not consuming intent atomically (race between UI and physics).
+
+## Context Budget
+Read `CLAUDE.md` + domain doc + at most 3 source files before starting.
+Load additional files on demand as the task unfolds.
+
 ## Validation
-```bash
-python -m pytest src/tests/test_controller_lifecycle_mpc_horizon_refresh.py src/tests/test_runtime_sample_queue.py src/tests/test_physics_thread_gripper_mapping.py -q
-```
+Run the Control/runtime test commands from `CLAUDE.md > Test Commands (Canonical Source)`.

@@ -1,8 +1,16 @@
 """Shared utility functions for architecture profiling scripts.
 
-Extracted from duplicated code across profile_unified.py,
-profile_mpc_rate_horizon_speed.py, profile_max_timescale.py,
-and profile_parallel_optimization.py.
+Role in runtime architecture:
+    Foundation module for all profiling scripts.  Provides statistical
+    helpers, SharedState construction, runtime synchronisation primitives,
+    and XML scene discovery.
+Key collaborators:
+    - robot_grasp.ui.runtime.shared.SharedState
+    - robot_grasp.ui.runtime.shared.defaults
+    - robot_grasp.robotics.control.inference.actuator_limits
+Invariants and safety constraints:
+    - _build_shared_state produces a deterministic SharedState for fixed inputs.
+    - wait_for_runtime / request_reset_and_wait are blocking but bounded.
 """
 from __future__ import annotations
 
@@ -185,3 +193,76 @@ def discover_xmls(assets_dir: Path) -> list[str]:
         if not any(rel.startswith(p) for p in exclude_prefixes):
             xmls.append(rel)
     return xmls
+
+
+# ═══════════════════════════════════════════════════════════════════════════
+#  SharedState builder (shared across all profilers)
+# ═══════════════════════════════════════════════════════════════════════════
+
+def build_shared_state(
+    xml_rel: str,
+    *,
+    controller_type: str = "PID",
+    headless: bool = False,
+    optimization: bool = True,
+    speed_scale: float = 1.0,
+    fidelity_profile: str = "",
+    controller_rate_hz: float = 0.0,
+    sensor_model_overrides: dict | None = None,
+):
+    """Build a SharedState configured for profiling.
+
+    headless defaults to False so the full telemetry path in
+    ``_append_plot_and_debug`` is taken (headless+optimization skips
+    ``debug_info`` publication). The renderer still initialises but
+    does not render frames unless the scenario explicitly requests it.
+    """
+    from robot_grasp.robotics.control.inference.actuator_limits import (
+        infer_lift_target_bounds,
+    )
+    from robot_grasp.ui.runtime.shared import SharedState
+    import robot_grasp.ui.runtime.shared.defaults as ui_defaults
+
+    state = SharedState()
+    with state.lock:
+        state.xml_file = str(xml_rel)
+        state.mode = "run"
+        state.scenario_id = "manual_hold"
+        state.target_force = 1.0
+        state.position_target = 0.0
+        state.lift_target = 0.0
+        state.headless_no_render = bool(headless)
+        state.optimization_running = bool(optimization)
+        state.optimization_speed_scale = float(speed_scale)
+        state.optimization_fidelity_profile = str(
+            ui_defaults.canonical_optimization_fidelity_profile(
+                fidelity_profile
+                or getattr(
+                    ui_defaults,
+                    "DEFAULT_OPTIMIZATION_FIDELITY_PROFILE",
+                    "faithful",
+                )
+            )
+        )
+        state.controller_type = str(controller_type).upper()
+        if controller_rate_hz > 0.0:
+            clipped = float(
+                max(
+                    ui_defaults.CONTROLLER_SAMPLING_RATE_MIN_HZ,
+                    min(
+                        ui_defaults.CONTROLLER_SAMPLING_RATE_MAX_HZ,
+                        controller_rate_hz,
+                    ),
+                )
+            )
+            state.controller_sampling_rate_hz = clipped
+            if state.controller_type == "MPC":
+                state.mpc_controller_sampling_rate_hz = clipped
+            else:
+                state.pid_controller_sampling_rate_hz = clipped
+        if sensor_model_overrides:
+            state.sensor_model_overrides = dict(sensor_model_overrides)
+    state.lift_target_min, state.lift_target_max = infer_lift_target_bounds(
+        xml_rel
+    )
+    return state

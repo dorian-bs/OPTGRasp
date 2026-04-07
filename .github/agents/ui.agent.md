@@ -36,7 +36,18 @@ Read `docs/architecture.md` and these source modules:
 - Preserve persistence schema compatibility or version changes explicitly.
 - Keep callback side effects deterministic and bounded.
 
+## Hand-Off Protocol
+Hand off to Runtime when SharedState mutations affect physics loop invariants.
+Hand off to Optimization when UI-coupled worker behavior changes.
+
+## Known Failure Modes
+- DPG item-tag rename breaking persistence without explicit migration.
+- Callback side-effects outside lock boundary causing non-deterministic state.
+- Reset-sensitive changes not triggering `_request_full_env_reset`.
+
+## Context Budget
+Read `CLAUDE.md` + domain doc + at most 3 source files before starting.
+Load additional files on demand as the task unfolds.
+
 ## Validation
-```bash
-python -m pytest src/tests/test_shared_state_controller_io.py src/tests/test_dashboard_helpers.py src/tests/test_dashboard_mixin_characterization.py -q
-```
+Run the UI/SharedState test commands from `CLAUDE.md > Test Commands (Canonical Source)`.

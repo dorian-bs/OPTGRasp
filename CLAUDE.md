@@ -1,5 +1,16 @@
 # OPT — Tactile Grasp Simulation
 
+> **LLM Agent Entry Point**: This file is your starting point. Read it fully
+> before any task. For domain work, also read the relevant doc from Key Paths.
+
+## Behavioral Directives
+- Do NOT reduce sensing or control realism for speed gains.
+- Do NOT call DearPyGui item APIs from worker threads.
+- Do NOT use `print()` for diagnostics — use `log_event()` from `robot_grasp.config.runtime_logging`.
+- Do NOT modify SharedState without lock protection.
+- Do NOT add backward-compatibility shims — fix the interface directly.
+- Do NOT read more than 5 files before starting implementation — load on demand.
+
 ## Mission
 Optimize tactile grasp simulation for realistic sim-to-real transfer.
 
@@ -33,7 +44,14 @@ Optimize tactile grasp simulation for realistic sim-to-real transfer.
 | Testing | `docs/testing.md` |
 | N1 equations | `docs/n1-equations.md` |
 | Robot onboarding | `docs/robot-onboarding.md` |
+| UI | `docs/ui.md` |
 | Getting started | `docs/getting-started.md` |
+
+## Layered Loading
+- **Always read**: This file (`CLAUDE.md`) — invariants, structure, commands.
+- **Read before editing domain code**: The relevant `docs/` file for the touched domain.
+- **Read on demand**: Source files for the specific modules being changed.
+- **Do not pre-read**: Other agents' source modules, unrelated docs, test files (read only when debugging).
 
 ## Project Layout
 ```
@@ -60,7 +78,10 @@ data/              # XML scenes, control profiles, sensor models
 4. Run focused tests for touched invariants
 5. Update docs when behavior contracts change
 
-## Test Commands
+## Test Commands (Canonical Source)
+
+All agents, skills, and prompts reference this section.
+Do not duplicate these commands in other files.
 
 Full suite:
 ```bash
@@ -101,6 +122,12 @@ Use `robot_grasp.config.runtime_logging`:
 - Module docstrings: include "Role in runtime architecture:", "Key collaborators:", "Invariants and safety constraints:" (except `__init__.py` and test files)
 - Public functions/classes/methods need docstrings
 - Use structured logging, not print()
+
+## Known Issues
+- 4 pre-existing failures in `test_optimization_fitness_components.py` — do not block on these.
+- CasADi QP solver may return stale solutions when horizon parameters change mid-run — always trigger a controller reset.
+- DearPyGui item tags are API contracts — renaming tags breaks persistence and must be migrated explicitly.
+- Sensor sign conventions differ between model families — check `docs/sensing.md` before modifying inference paths.
 
 ## Agent Specialization
 When delegating or scoping work, use domain specialists defined in `.github/agents/`:

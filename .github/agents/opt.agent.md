@@ -35,6 +35,20 @@ Route to specialists when scope is narrow and risk is high:
 - Use structured logging, not print().
 - Report what changed, why it's safe, tests run, and residual risks.
 
+## Hand-Off Protocol
+Hand off when scope narrows to a single high-risk domain and the specialist
+mental model would prevent errors. Format: "State: [done], [remaining],
+[files touched], [test status]."
+
+## Known Failure Modes
+- Over-reading context before implementing (>5 files before first edit).
+- Delegating too late after already making domain-specific changes.
+- Forgetting to update docs when behavior contracts change.
+
+## Context Budget
+Read `CLAUDE.md` + domain doc + at most 3 source files before starting.
+Load additional files on demand as the task unfolds.
+
 ## Validation
-Run focused tests for touched subsystems (see `CLAUDE.md` for commands).
-For cross-cutting changes, run the full suite: `python -m pytest src/tests -q`
+For cross-cutting changes, run the full suite from `CLAUDE.md > Test Commands (Canonical Source)`.
+For domain-specific changes, run the focused domain commands from that section.

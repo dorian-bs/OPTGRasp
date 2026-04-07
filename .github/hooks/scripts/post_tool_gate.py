@@ -66,8 +66,11 @@ TEST_SUITES: list[tuple[tuple[str, ...], tuple[str, ...]]] = [
          f"{_T}test_optimization_evolution_plot_data.py"),
     ),
     (  # agentic
-        (".github/hooks/",),
-        (f"{_T}test_agentic_markdown_governance_contract.py",),
+        (".github/hooks/", ".github/agents/", ".github/prompts/",
+         ".github/skills/", ".github/instructions/",
+         ".github/agentic-assets-registry.md"),
+        (f"{_T}test_agentic_markdown_governance_contract.py",
+         f"{_T}test_hook_markdown_and_agentic_integrity_gates.py"),
     ),
 ]
 

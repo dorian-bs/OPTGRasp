@@ -1,7 +1,7 @@
 ---
 type: skill
 status: active
-updated: 2026-04-04
+updated: 2026-04-07
 version: 1.0
 tags: [skill, realism, determinism, risk]
 name: "Sim Realism Risk Triage"
@@ -24,3 +24,13 @@ Treat realism and determinism regressions as first-class release blockers.
 
 - Critical and high risks require targeted tests before merge.
 - Any convenience-driven relaxation of realism constraints is rejected.
+
+## Example
+
+Input:
+- proposed_behavior_changes: ["Reduce sensor sampling rate from 1kHz to 500Hz for speed"]
+
+Output:
+- risk_matrix: [{finding: "Sensor sampling rate reduction", severity: CRITICAL, category: realism}]
+- blockers: ["Halving sensor rate degrades sim-to-real transfer fidelity"]
+- required_tests: ["python -m pytest src/tests/test_sensor_physics_models.py -q"]

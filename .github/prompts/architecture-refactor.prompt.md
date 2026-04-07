@@ -359,7 +359,7 @@ python -m pytest src/tests/test_shared_state_controller_io.py -q
      - `optimization/` must NOT import from `ui/`
    - Update Extension Points table with new file paths
 2. Update `CLAUDE.md` Project Layout to reflect moved files.
-3. Update `dispatch.prompt.md` and `review.prompt.md` — the review prompt references old flat-file paths like `src/shared_state.py`. Update to new package paths.
+3. Update `dispatch.prompt.md` and `review.prompt.md` — the review prompt references old flat-file paths like `src/robot_grasp/ui/runtime/shared_state.py`. Update to new package paths.
 4. Check each agent definition in `.github/agents/` for stale module path references.
 5. Add a CI-enforceable dependency constraint test:
    ```python

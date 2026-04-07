@@ -324,6 +324,33 @@ class TestGateHelpers(unittest.TestCase):
         self.assertGreater(len(targets), 10)
         self.assertEqual(len(targets), len(set(targets)))
 
+    def test_select_pytest_targets_routes_agent_edits(self) -> None:
+        """Route agent file edits to governance test suite."""
+        module = _load_gate_module()
+        targets = module._select_pytest_targets([".github/agents/control.agent.md"])
+        self.assertTrue(
+            any("test_agentic_markdown_governance_contract" in t for t in targets),
+            "Agent edits must trigger governance tests",
+        )
+
+    def test_select_pytest_targets_routes_skill_edits(self) -> None:
+        """Route skill file edits to governance test suite."""
+        module = _load_gate_module()
+        targets = module._select_pytest_targets([".github/skills/focused-validation-router.skill.md"])
+        self.assertTrue(
+            any("test_agentic_markdown_governance_contract" in t for t in targets),
+            "Skill edits must trigger governance tests",
+        )
+
+    def test_select_pytest_targets_routes_instruction_edits(self) -> None:
+        """Route instruction file edits to governance test suite."""
+        module = _load_gate_module()
+        targets = module._select_pytest_targets([".github/instructions/agentic-toolkit-governance.instructions.md"])
+        self.assertTrue(
+            any("test_agentic_markdown_governance_contract" in t for t in targets),
+            "Instruction edits must trigger governance tests",
+        )
+
     def test_fail_open_on_internal_error(self) -> None:
         """Gate exits 0 when main() raises an unexpected exception."""
         module = _load_gate_module()

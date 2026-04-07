@@ -1,7 +1,7 @@
 ---
 type: instruction
 status: active
-updated: 2026-04-04
+updated: 2026-04-07
 version: 1.1
 tags: [instruction, python, documentation, conventions]
 description: "Use when editing Python in OPT to enforce concise, connected, low-redundancy documentation for humans and LLMs."
@@ -64,3 +64,4 @@ Apply this convention on every Python edit unless there is a strong reason not t
 3. Add or tighten cross-references.
 4. Validate with doc checks and targeted tests.
 5. Emit a compact checkpoint summary for continuation.
+6. The hook pipeline validates docs via both PreToolUse (safety) and PostToolUse (conventions) gates.

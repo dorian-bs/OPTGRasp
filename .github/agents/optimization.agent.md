@@ -35,7 +35,18 @@ Read `docs/optimization.md` and these source modules:
 - Keep headless and UI-backed evaluation semantics aligned unless intentionally split and documented.
 - Document expected metric shifts when changing objectives, weights, or sampling.
 
+## Hand-Off Protocol
+Hand off to Runtime when evaluation loop changes affect physics stepping.
+Hand off to UI when result schema or optimization UI surface changes.
+
+## Known Failure Modes
+- Stale CasADi solver state after horizon parameter change mid-optimization.
+- Non-deterministic sampling under threading when seed is not propagated per-worker.
+- Schema drift between UI result payloads and headless result format.
+
+## Context Budget
+Read `CLAUDE.md` + domain doc + at most 3 source files before starting.
+Load additional files on demand as the task unfolds.
+
 ## Validation
-```bash
-python -m pytest src/tests/test_optimization_runtime_speed_scale.py src/tests/test_optimization_scale_normalization.py src/tests/test_optimization_fitness_components.py src/tests/test_optimization_scenario_sampling.py src/tests/test_optimization_evolution_plot_data.py -q
-```
+Run the Optimization test commands from `CLAUDE.md > Test Commands (Canonical Source)`.

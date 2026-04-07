@@ -20,13 +20,13 @@ Load the documentation and source modules relevant to the requested domain:
 
 | Domain | Docs to load | Key source modules | Validation commands |
 |---|---|---|---|
-| `architecture` | `docs/architecture.md` | `src/shared_state.py`, `src/physics_thread.py`, `src/ui_manager.py` | `python -m pytest src/tests/ -q` |
-| `codebase-quality` | `docs/architecture.md`, `docs/testing.md` | All `src/` modules | `python -m pytest src/tests/ -q` |
-| `control-runtime-safety` | `docs/control.md`, `docs/architecture.md` | `src/mpc_controller.py`, `src/pid_controller.py`, `src/force_intent_policy.py`, `src/physics_thread.py` | `python -m pytest src/tests/test_mpc_controller.py src/tests/test_pid_controller.py src/tests/test_controller_lifecycle_mpc_horizon_refresh.py -q` |
-| `sensor-realism` | `docs/sensing.md`, `docs/n1-equations.md` | `src/sensor_*.py`, `src/tip_*.py` | `python -m pytest src/tests/test_sensor_presets.py src/tests/test_sensor_physics_models.py src/tests/test_sensor_channel_bounds.py src/tests/test_sensor_sign_inference.py -q` |
-| `ui-shared-state` | `docs/architecture.md` | `src/shared_state.py`, `src/ui_manager.py`, `src/dashboard_*.py` | `python -m pytest src/tests/test_shared_state_controller_io.py src/tests/test_dashboard_helpers.py src/tests/test_dashboard_mixin_characterization.py -q` |
-| `optimization-validation` | `docs/optimization.md` | `src/optimization_*.py`, `run/architecture/profile_parallel_optimization.py` | `python -m pytest src/tests/test_optimization_runtime_speed_scale.py src/tests/test_optimization_scale_normalization.py src/tests/test_optimization_fitness_components.py src/tests/test_optimization_scenario_sampling.py -q` |
-| `runtime-performance` | `docs/architecture.md`, `docs/optimization.md` | `src/physics_thread.py`, `run/architecture/profile_parallel_optimization.py` | `python -m pytest src/tests/test_runtime_sample_queue.py src/tests/test_physics_thread_gripper_mapping.py -q` |
+| `architecture` | `docs/architecture.md` | `src/robot_grasp/ui/runtime/shared/state.py`, `src/robot_grasp/ui/runtime/physics/thread.py`, `src/robot_grasp/ui/dashboard/manager.py` | Full suite from `CLAUDE.md > Test Commands` |
+| `codebase-quality` | `docs/architecture.md`, `docs/testing.md` | All `src/robot_grasp/` modules | Full suite from `CLAUDE.md > Test Commands` |
+| `control-runtime-safety` | `docs/control.md`, `docs/architecture.md` | `src/robot_grasp/robotics/control/mpc.py`, `src/robot_grasp/robotics/control/pid.py`, `src/robot_grasp/robotics/control/force_intent.py`, `src/robot_grasp/ui/runtime/physics/thread.py` | Control/runtime from `CLAUDE.md > Test Commands` |
+| `sensor-realism` | `docs/sensing.md`, `docs/n1-equations.md` | `src/robot_grasp/robotics/sensing/models.py`, `src/robot_grasp/robotics/sensing/factory.py`, `src/robot_grasp/robotics/sensing/presets.py` | Sensor from `CLAUDE.md > Test Commands` |
+| `ui-shared-state` | `docs/architecture.md` | `src/robot_grasp/ui/runtime/shared/state.py`, `src/robot_grasp/ui/dashboard/manager.py`, `src/robot_grasp/ui/dashboard/interaction/controls.py` | UI/SharedState from `CLAUDE.md > Test Commands` |
+| `optimization-validation` | `docs/optimization.md` | `src/robot_grasp/optimization/core/evolution.py`, `src/robot_grasp/optimization/headless_runner.py` | Optimization from `CLAUDE.md > Test Commands` |
+| `runtime-performance` | `docs/architecture.md`, `docs/optimization.md` | `src/robot_grasp/ui/runtime/physics/thread.py`, `run/architecture/profile_parallel_optimization.py` | Control/runtime from `CLAUDE.md > Test Commands` |
 
 ## Execution requirements
 
