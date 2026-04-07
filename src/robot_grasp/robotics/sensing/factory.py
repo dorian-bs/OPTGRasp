@@ -351,6 +351,7 @@ def build_sensor_processor(
             ),
             min_scalar_output=surrogate_cfg.get("min_scalar_output") if saturate_limits else None,
             max_scalar_output=surrogate_cfg.get("max_scalar_output") if saturate_limits else None,
+            max_force_n=float(surrogate_cfg.get("max_force_n", 20.0)),
         )
         normalized_cfg.setdefault("processor", "surrogate")
         normalized_cfg.setdefault("surrogate", dict(surrogate_cfg))

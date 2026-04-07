@@ -332,6 +332,7 @@ _FIELD_REGISTRY: dict[str, str] = {
     "torque_channels": "PHYSICS_WRITABLE",
     "torque_data": "PHYSICS_WRITABLE",
     "debug_info": "PHYSICS_WRITABLE",
+    "kinematic_snapshot": "PHYSICS_WRITABLE",
 
     # -- Optimization coordination --
     "optimization_running": "BOTH_RW",
@@ -544,6 +545,7 @@ class SharedState:
         self.torque_channels = []
         self.torque_data = {}
         self.debug_info = {}
+        self.kinematic_snapshot = {}
 
         # Event-driven evaluation signaling (physics thread → optimization)
         self._eval_target_sim_time = None

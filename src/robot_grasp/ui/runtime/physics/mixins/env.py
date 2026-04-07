@@ -256,6 +256,7 @@ class PhysicsThreadEnvMixin:
             object_material_params=object_material_params,
         )
         sp_cache = self._get_sensor_processor_cache() if is_optimization else None
+        include_tangential = not is_optimization
         if has_include:
             self.env = PinchTaskEnv(
                 xml_string,
@@ -265,6 +266,7 @@ class PhysicsThreadEnvMixin:
                 load_from_path=True,
                 sensor_strict_mode=strict_sensor_mode,
                 sensor_processor_cache=sp_cache,
+                include_tangential_forces=include_tangential,
             )
         else:
             self.env = PinchTaskEnv(
@@ -274,6 +276,7 @@ class PhysicsThreadEnvMixin:
                 sensor_saturation_limits_enabled=sensor_saturation_limits_enabled,
                 sensor_strict_mode=strict_sensor_mode,
                 sensor_processor_cache=sp_cache,
+                include_tangential_forces=include_tangential,
             )
 
     def _refresh_sensor_signs(self, xml_rel_path):

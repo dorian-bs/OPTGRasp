@@ -400,6 +400,217 @@ class TestSensorPhysicsModels(unittest.TestCase):
         self.assertEqual(ctx.get("benchmark_mode"), "analytical")
 
 
+class TestA2InverseModel(unittest.TestCase):
+    """Validate A2 surrogate inverse MLP for force inference."""
+
+    @staticmethod
+    def _make_simple_forward_inverse_pair(output_dim=4):
+        """Build a trivial forward and matching inverse MLP for testing.
+
+        Forward: signal = ReLU(features @ W_fwd + b_fwd)  (3 -> output_dim)
+        Inverse: force  = signal @ W_inv + b_inv           (output_dim -> 1)
+
+        The inverse is an approximate pseudo-inverse of the forward last layer.
+        """
+        rng = np.random.RandomState(42)
+        # Forward: single layer 3 -> output_dim (tanh activation applied by SurrogateSensor)
+        w_fwd = rng.randn(3, output_dim).astype(np.float64) * 0.5
+        b_fwd = rng.randn(output_dim).astype(np.float64) * 0.1
+
+        # Inverse: single layer output_dim -> 1 (no activation)
+        w_inv = rng.randn(output_dim, 1).astype(np.float64) * 0.3
+        b_inv = np.array([0.5], dtype=np.float64)
+
+        return (
+            [w_fwd], [b_fwd],      # forward weights, biases
+            [w_inv], [b_inv],      # inverse weights, biases
+        )
+
+    def test_a2_inverse_produces_non_trivial_force(self):
+        """With inverse weights present, infer_force returns a value different from _last_force_n."""
+        fwd_w, fwd_b, inv_w, inv_b = self._make_simple_forward_inverse_pair()
+
+        sensor = SurrogateSensor(
+            output_dim=4,
+            artifact_path=None,
+            inverse_weights=inv_w,
+            inverse_biases=inv_b,
+            max_force_n=20.0,
+        )
+        # Drive a read so _last_signal is populated
+        _ = sensor.read(
+            2.0,
+            context={"contact_xy": [0.001, -0.002], "compression_depth_m": 0.001},
+        )
+        inferred = sensor.infer_force(0.0)
+        last_force = sensor._last_force_n
+
+        # The inverse model should generally produce a different value than the raw last_force_n
+        # (unless the weights happen to map to exactly that value, which is astronomically unlikely).
+        self.assertIsInstance(inferred, float)
+        self.assertNotAlmostEqual(inferred, last_force, places=3,
+                                  msg="Inverse model must produce a non-trivial force estimate")
+
+    def test_a2_inverse_fallback_when_no_weights(self):
+        """Without inverse weights, infer_force returns _last_force_n."""
+        sensor = SurrogateSensor(
+            output_dim=4,
+            artifact_path=None,
+            max_force_n=20.0,
+        )
+        _ = sensor.read(
+            3.5,
+            context={"contact_xy": [0.0, 0.0], "compression_depth_m": 0.001},
+        )
+        inferred = sensor.infer_force(0.0)
+        self.assertAlmostEqual(inferred, sensor._last_force_n, places=12,
+                               msg="Without inverse weights, must fall back to _last_force_n")
+
+    def test_a2_inverse_output_clamped_to_bounds(self):
+        """Force output from inverse model must be clamped to [0, max_force_n]."""
+        max_f = 5.0
+        # Inverse with a large positive bias to push output above max_force_n
+        inv_w = [np.zeros((4, 1), dtype=np.float64)]
+        inv_b = [np.array([100.0], dtype=np.float64)]
+
+        sensor = SurrogateSensor(
+            output_dim=4,
+            artifact_path=None,
+            inverse_weights=inv_w,
+            inverse_biases=inv_b,
+            max_force_n=max_f,
+        )
+        _ = sensor.read(1.0, context={"contact_xy": [0.0, 0.0], "compression_depth_m": 0.001})
+        inferred = sensor.infer_force(0.0)
+        self.assertLessEqual(inferred, max_f, "Inverse output must be clamped at max_force_n")
+        self.assertGreaterEqual(inferred, 0.0, "Inverse output must be non-negative")
+
+        # Now test clamping at 0 with a large negative bias
+        inv_w_neg = [np.zeros((4, 1), dtype=np.float64)]
+        inv_b_neg = [np.array([-50.0], dtype=np.float64)]
+
+        sensor_neg = SurrogateSensor(
+            output_dim=4,
+            artifact_path=None,
+            inverse_weights=inv_w_neg,
+            inverse_biases=inv_b_neg,
+            max_force_n=max_f,
+        )
+        _ = sensor_neg.read(1.0, context={"contact_xy": [0.0, 0.0], "compression_depth_m": 0.001})
+        inferred_neg = sensor_neg.infer_force(0.0)
+        self.assertAlmostEqual(inferred_neg, 0.0, places=12,
+                               msg="Negative inverse output must be clamped to 0")
+
+    def test_a2_inverse_consistency_with_forward(self):
+        """Forward(X) -> signal, inverse(signal) should approximately recover the original force.
+
+        Uses an NPZ artifact with a forward model and a matched pseudo-inverse
+        so that the round-trip is approximately consistent.
+        """
+        output_dim = 4
+
+        # Build a forward network: 3 -> output_dim (single layer, tanh in SurrogateSensor)
+        # Then build an inverse that is the analytical pseudo-inverse of tanh(x @ W + b).
+        # For small inputs, tanh is approximately identity, so pseudo-inverse works.
+        rng = np.random.RandomState(99)
+        w_fwd = rng.randn(3, output_dim).astype(np.float64) * 0.1
+        b_fwd = np.zeros(output_dim, dtype=np.float64)
+
+        # The forward model computes: signal = tanh(features @ W_fwd + b_fwd)
+        # For small features, signal ≈ features @ W_fwd
+        # We want inverse to recover depth ≈ features[2] (the force-related component).
+        # Use a pseudo-inverse approach: inv_W maps signal -> scalar depth estimate.
+
+        # Construct test features for a known force scenario
+        test_force = 2.0
+        depth_per_n = 3e-4  # DEFAULT_SURROGATE_FORCE_TO_DEPTH_M_PER_N
+        scale_depth = 0.004  # DEFAULT_SURROGATE_INPUT_SCALE_DEPTH_M
+        depth_m = test_force * depth_per_n
+        feat_depth = depth_m / scale_depth  # normalized feature
+
+        # Compute what the forward model produces for these features
+        features = np.array([0.0, 0.0, feat_depth], dtype=np.float64)
+        signal = np.tanh(features @ w_fwd + b_fwd)
+
+        # Build inverse weights that recover the force from the signal.
+        # signal ≈ features @ W_fwd for small values.
+        # We want: inv(signal) -> force.
+        # features[2] = depth_m / scale_depth = force * depth_per_n / scale_depth
+        # So force = features[2] * scale_depth / depth_per_n
+        # We need: signal @ W_inv + b_inv ≈ force
+        # signal ≈ features @ W_fwd = [0, 0, feat_depth] @ W_fwd = feat_depth * W_fwd[2, :]
+        # So: feat_depth * W_fwd[2, :] @ W_inv ≈ force = feat_depth * scale_depth / depth_per_n
+        # => W_fwd[2, :] @ W_inv ≈ scale_depth / depth_per_n
+
+        # Use least-squares to find W_inv such that W_fwd[2, :] @ W_inv ≈ target_scale
+        target_scale = scale_depth / depth_per_n  # ~13.33
+        row = w_fwd[2, :].reshape(1, -1)  # (1, output_dim)
+        # Solve: row @ W_inv = target_scale  =>  W_inv = pinv(row) * target_scale
+        w_inv = np.linalg.pinv(row).astype(np.float64) * target_scale  # (output_dim, 1)
+        b_inv = np.zeros(1, dtype=np.float64)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            artifact = Path(tmp) / "test_artifact.npz"
+            np.savez(
+                str(artifact),
+                output_dim=np.array(output_dim, dtype=np.int64),
+                weights_0=w_fwd,
+                biases_0=b_fwd,
+                inverse_weights_0=w_inv,
+                inverse_biases_0=b_inv,
+            )
+
+            sensor = SurrogateSensor(
+                artifact_path=artifact,
+                output_dim=output_dim,
+                max_force_n=20.0,
+            )
+
+        # Read with the test force
+        _ = sensor.read(
+            test_force,
+            context={"contact_xy": [0.0, 0.0], "compression_depth_m": depth_m},
+        )
+        inferred = sensor.infer_force(0.0)
+
+        # For small input values the tanh approximation is good, so round-trip
+        # should be within ~20% of the original force.
+        self.assertGreater(inferred, 0.0, "Inferred force must be positive")
+        self.assertAlmostEqual(inferred, test_force, delta=test_force * 0.25,
+                               msg=f"Round-trip force {inferred:.4f} should be close to {test_force}")
+
+    def test_a2_inverse_loaded_from_npz_artifact(self):
+        """Verify inverse weights are loaded from NPZ artifact during construction."""
+        output_dim = 4
+        rng = np.random.RandomState(7)
+        w_fwd = rng.randn(3, output_dim).astype(np.float64) * 0.1
+        b_fwd = np.zeros(output_dim, dtype=np.float64)
+        w_inv = rng.randn(output_dim, 1).astype(np.float64) * 0.1
+        b_inv = np.array([1.0], dtype=np.float64)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            artifact = Path(tmp) / "inv_test.npz"
+            np.savez(
+                str(artifact),
+                output_dim=np.array(output_dim, dtype=np.int64),
+                weights_0=w_fwd,
+                biases_0=b_fwd,
+                inverse_weights_0=w_inv,
+                inverse_biases_0=b_inv,
+            )
+
+            sensor = SurrogateSensor(
+                artifact_path=artifact,
+                output_dim=output_dim,
+                max_force_n=20.0,
+            )
+
+        self.assertEqual(len(sensor._inverse_layers), 1,
+                         "Inverse layers should be loaded from artifact")
+        np.testing.assert_array_almost_equal(sensor._inverse_layers[0][0], w_inv)
+        np.testing.assert_array_almost_equal(sensor._inverse_layers[0][1], b_inv.reshape(-1))
+
+
 class TestPassiveMechanicalSensor(unittest.TestCase):
     """Validate P1 passive mechanical sensor compliance, hysteresis, saturation, and reset."""
 

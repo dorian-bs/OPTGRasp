@@ -105,6 +105,8 @@ class PinchTaskEnv:
         ideal_force_clip_n=200.0,
         sensor_strict_mode=False,
         sensor_processor_cache=None,
+        include_kinematics=True,
+        include_tangential_forces=True,
     ):
         """
         sensor_config is a dictionary
@@ -112,7 +114,19 @@ class PinchTaskEnv:
 
         sensor_processor_cache: optional SensorProcessorCache to reuse loaded
             processors across resets instead of re-building them.
+
+        include_kinematics: when True (default for UI), kinematic observations
+            (joint velocities, fingertip accelerations, gripper closing velocity,
+            object velocity) are included in the observation dict.  Set False for
+            the optimization fast path.
+
+        include_tangential_forces: when True (default for UI), observation
+            pipeline computes tangential force magnitude and instantaneous
+            friction estimate per sensor site.  Set False for optimization to
+            skip the additional computation.
         """
+        self.include_kinematics = bool(include_kinematics)
+        self.include_tangential_forces = bool(include_tangential_forces)
         self._model_is_new = True
         if load_from_path and xml_path:
             self.model = mujoco.MjModel.from_xml_path(str(xml_path))
@@ -169,6 +183,7 @@ class PinchTaskEnv:
 
         self._refresh_sensor_metadata()
         self._build_sensor_classification_cache()
+        self._build_kinematic_metadata()
 
     # ------------------------------------------------------------------
     # Sensor classification caches
@@ -253,6 +268,120 @@ class PinchTaskEnv:
             )
         except (TypeError, ValueError):
             return float(sensor_defaults.DEFAULT_ANALYTICAL_STIFFNESS_N_PER_M)
+
+    # ------------------------------------------------------------------
+    # Kinematic metadata and observation extraction
+    # ------------------------------------------------------------------
+
+    def _build_kinematic_metadata(self):
+        """Pre-compute joint and body IDs used for kinematic observations.
+
+        Discovers actuated joint IDs, fingertip body IDs (from sensor sites),
+        and a free-joint ID for the grasped object (if present).
+        """
+        # Actuated joint IDs: one per actuator
+        self._actuated_joint_ids = []
+        for i in range(self.model.nu):
+            try:
+                jnt_id = int(self.model.actuator_trnid[i, 0])
+                if jnt_id >= 0:
+                    self._actuated_joint_ids.append(jnt_id)
+            except (IndexError, TypeError, ValueError):
+                continue
+
+        # Fingertip body IDs: bodies hosting sensor sites
+        self._fingertip_body_ids = []
+        seen_bodies = set()
+        for name in self.active_sensors:
+            body_id = int(self._sensor_site_body_ids.get(name, -1))
+            if body_id >= 0 and body_id not in seen_bodies:
+                self._fingertip_body_ids.append(body_id)
+                seen_bodies.add(body_id)
+
+        # Finger joint IDs: joints belonging to fingertip body ancestry
+        # Used for gripper closing velocity (finite difference from qvel).
+        self._finger_joint_ids = []
+        finger_joint_set = set()
+        for body_id in self._fingertip_body_ids:
+            bid = body_id
+            while bid >= 0:
+                jnt_start = int(self.model.body_jntadr[bid])
+                jnt_count = int(self.model.body_jntnum[bid])
+                for j in range(jnt_start, jnt_start + jnt_count):
+                    if j >= 0 and j not in finger_joint_set:
+                        self._finger_joint_ids.append(j)
+                        finger_joint_set.add(j)
+                bid = int(self.model.body_parentid[bid]) if bid > 0 else -1
+
+        # Free-joint for grasped object (first free joint not in finger chain)
+        self._object_free_joint_qvel_slice = None
+        for j in range(self.model.njnt):
+            try:
+                jnt_type = int(self.model.jnt_type[j])
+            except (IndexError, TypeError, ValueError):
+                continue
+            if jnt_type == int(mujoco.mjtJoint.mjJNT_FREE) and j not in finger_joint_set:
+                qvel_adr = int(self.model.jnt_dofadr[j])
+                self._object_free_joint_qvel_slice = slice(qvel_adr, qvel_adr + 6)
+                break
+
+    def _get_kinematic_observations(self):
+        """Extract kinematic state from MuJoCo data arrays.
+
+        Returns a dict with keys:
+            joint_velocities: 1-D array of qvel for each actuated joint.
+            fingertip_accelerations: 2-D array (n_tips, 6) of cacc for fingertip bodies.
+            gripper_closing_velocity: scalar sum of absolute finger joint velocities.
+            object_velocity: 1-D array (6,) of object free-joint qvel, or zeros.
+        """
+        # Joint velocities for actuated joints
+        if self._actuated_joint_ids:
+            qvel_indices = [int(self.model.jnt_dofadr[j]) for j in self._actuated_joint_ids]
+            joint_velocities = np.array(
+                [float(self.data.qvel[idx]) for idx in qvel_indices],
+                dtype=np.float64,
+            )
+        else:
+            joint_velocities = np.zeros(0, dtype=np.float64)
+
+        # Fingertip body accelerations (6-DOF from data.cacc)
+        if self._fingertip_body_ids:
+            fingertip_accs = np.zeros((len(self._fingertip_body_ids), 6), dtype=np.float64)
+            for i, bid in enumerate(self._fingertip_body_ids):
+                try:
+                    fingertip_accs[i, :] = self.data.cacc[bid]
+                except (IndexError, TypeError, ValueError):
+                    pass
+        else:
+            fingertip_accs = np.zeros((0, 6), dtype=np.float64)
+
+        # Gripper closing velocity: sum of absolute qvel across finger joints
+        closing_vel = 0.0
+        for j in self._finger_joint_ids:
+            try:
+                dof_adr = int(self.model.jnt_dofadr[j])
+                closing_vel += abs(float(self.data.qvel[dof_adr]))
+            except (IndexError, TypeError, ValueError):
+                continue
+
+        # Object velocity (6-DOF) from free joint
+        if self._object_free_joint_qvel_slice is not None:
+            try:
+                object_velocity = np.array(
+                    self.data.qvel[self._object_free_joint_qvel_slice],
+                    dtype=np.float64,
+                ).reshape(6)
+            except (IndexError, TypeError, ValueError):
+                object_velocity = np.zeros(6, dtype=np.float64)
+        else:
+            object_velocity = np.zeros(6, dtype=np.float64)
+
+        return {
+            "joint_velocities": joint_velocities,
+            "fingertip_accelerations": fingertip_accs,
+            "gripper_closing_velocity": float(closing_vel),
+            "object_velocity": object_velocity,
+        }
 
     # ------------------------------------------------------------------
     # Geometry delegates (thin wrappers around sensing.geometry)
@@ -371,6 +500,7 @@ class PinchTaskEnv:
             "strongest_local": None,
             "strongest_force": 0.0,
             "summed_normal_force": 0.0,
+            "summed_tangent_force": 0.0,
             "contact_count": 0,
             "site_rot": None,
         }
@@ -403,6 +533,7 @@ class PinchTaskEnv:
         strongest_local = None
         strongest_force = 0.0
         total_normal_force = 0.0
+        total_tangent_force = 0.0
         contact_count = 0
         wrench = np.zeros(6, dtype=np.float64)
 
@@ -431,6 +562,9 @@ class PinchTaskEnv:
 
             normal_force = float(max(0.0, wrench[0]))
             total_normal_force += normal_force
+            # Tangential force: L2 norm of wrench tangent components (indices 1,2).
+            tangent_force = float(np.sqrt(wrench[1] ** 2 + wrench[2] ** 2))
+            total_tangent_force += tangent_force
             contact_count += 1
 
             if normal_force <= 0.0:
@@ -469,6 +603,7 @@ class PinchTaskEnv:
             "strongest_local": strongest_local,
             "strongest_force": float(strongest_force),
             "summed_normal_force": float(total_normal_force),
+            "summed_tangent_force": float(total_tangent_force),
             "contact_count": int(contact_count),
             "site_rot": site_rot,
         }
@@ -618,6 +753,17 @@ class PinchTaskEnv:
             fallback_depth = effective_force / stiffness
             penetration_depth_m = max(float(penetration_depth_m), float(fallback_depth))
 
+        # -- Tangential force and friction estimate (additive-only) ----------
+        _TANGENTIAL_EPSILON = 1e-6
+        if self.include_tangential_forces:
+            summed_tangent_force = float(contact_metrics.get("summed_tangent_force", 0.0))
+            tangent_force_n = float(max(0.0, summed_tangent_force))
+            normal_denom = float(max(summed_normal_force, _TANGENTIAL_EPSILON))
+            friction_estimate = float(tangent_force_n / normal_denom)
+        else:
+            tangent_force_n = 0.0
+            friction_estimate = 0.0
+
         return {
             "contact_xy": [float(local_xy[0]), float(local_xy[1])],
             "contact_surface_xy": surface_xy if isinstance(surface_xy, list) else [0.0, 0.0],
@@ -628,6 +774,8 @@ class PinchTaskEnv:
             "contact_normal_force_sum": float(summed_normal_force),
             "contact_count": int(contact_count),
             "contact_tangent_force_xy": [float(wrench[1]), float(wrench[2])],
+            "contact_tangent_force_n": tangent_force_n,
+            "contact_friction_estimate": friction_estimate,
             "contact_distance_m": float(np.linalg.norm(contact_pos - site_pos)),
             "compression_depth_m": float(penetration_depth_m),
             "effective_contact_force_n": effective_force,
@@ -783,5 +931,8 @@ class PinchTaskEnv:
             obs["__contact_context__"] = sensor_contact_context
         if sensor_ideal_forces:
             obs["__ideal_forces__"] = sensor_ideal_forces
+
+        if self.include_kinematics:
+            obs["__kinematics__"] = self._get_kinematic_observations()
 
         return obs

@@ -240,4 +240,6 @@ class ContactAnalyzer:
             "contact_count": 0,
             "effective_contact_force_n": 0.0,
             "compression_depth_m": 0.0,
+            "contact_tangent_force_n": 0.0,
+            "contact_friction_estimate": 0.0,
         }

@@ -417,7 +417,13 @@ class SurrogateSensor(BaseSensor):
 
     Expected NPZ artifact format:
     - output_dim (scalar)
-    - weights_0, biases_0, ..., weights_L, biases_L
+    - weights_0, biases_0, ..., weights_L, biases_L  (forward model)
+    - inverse_weights_0, inverse_biases_0, ...        (optional inverse model)
+
+    The inverse MLP maps signal_vector -> force_estimate using a ReLU
+    feedforward network (last layer has no activation).  When inverse
+    weights are not available the sensor falls back to returning
+    ``_last_force_n`` from the most recent ``read()`` call.
     """
 
     def __init__(
@@ -433,6 +439,9 @@ class SurrogateSensor(BaseSensor):
         force_to_depth_m_per_n: float = sensor_defaults.DEFAULT_SURROGATE_FORCE_TO_DEPTH_M_PER_N,
         min_scalar_output: float | None = None,
         max_scalar_output: float | None = None,
+        max_force_n: float = 20.0,
+        inverse_weights: list[np.ndarray] | None = None,
+        inverse_biases: list[np.ndarray] | None = None,
     ):
         self.saturate_limits = bool(saturate_limits)
         self.artifact_path = None if artifact_path is None else Path(artifact_path)
@@ -444,11 +453,20 @@ class SurrogateSensor(BaseSensor):
         self.force_to_depth_m_per_n = max(0.0, float(force_to_depth_m_per_n))
         self.min_scalar_output = None if min_scalar_output is None else float(min_scalar_output)
         self.max_scalar_output = None if max_scalar_output is None else float(max_scalar_output)
+        self.max_force_n = max(0.0, float(max_force_n))
 
         self._layers: list[tuple[np.ndarray, np.ndarray]] = []
+        self._inverse_layers: list[tuple[np.ndarray, np.ndarray]] = []
         self._last_signal = np.zeros((self.output_dim,), dtype=np.float64)
         self._last_force_n = 0.0
         self._load_artifact_if_available()
+
+        # Accept externally supplied inverse weights (override artifact-loaded ones).
+        if inverse_weights is not None and inverse_biases is not None:
+            self._inverse_layers = [
+                (np.asarray(w, dtype=np.float64), np.asarray(b, dtype=np.float64).reshape(-1))
+                for w, b in zip(inverse_weights, inverse_biases)
+            ]
 
     def _clip_scalar_output(self, value: float) -> float:
         if not self.saturate_limits:
@@ -498,6 +516,26 @@ class SurrogateSensor(BaseSensor):
         self._layers = layers
         self.output_dim = int(max(1, loaded_output_dim, layers[-1][0].shape[1]))
         self._last_signal = np.zeros((self.output_dim,), dtype=np.float64)
+
+        # Load inverse MLP weights if present in artifact.
+        inv_layers: list[tuple[np.ndarray, np.ndarray]] = []
+        inv_idx = 0
+        while True:
+            iw_key = f"inverse_weights_{inv_idx}"
+            ib_key = f"inverse_biases_{inv_idx}"
+            if (iw_key not in payload) or (ib_key not in payload):
+                break
+            iw = np.asarray(payload[iw_key], dtype=np.float64)
+            ib = np.asarray(payload[ib_key], dtype=np.float64).reshape(-1)
+            if iw.ndim != 2 or ib.ndim != 1:
+                break
+            if iw.shape[1] != ib.shape[0]:
+                break
+            inv_layers.append((iw, ib))
+            inv_idx += 1
+
+        if inv_layers:
+            self._inverse_layers = inv_layers
 
     @staticmethod
     def _coerce_xy(context: Mapping[str, Any] | None) -> tuple[float, float]:
@@ -578,9 +616,30 @@ class SurrogateSensor(BaseSensor):
         self._last_signal = self._forward_signal(features)
         return self._clip_scalar_output(self._scalarize(self._last_signal))
 
+    def _inverse_forward(self, signal: np.ndarray) -> float:
+        """Run forward pass through the inverse MLP (ReLU hidden, linear output).
+
+        Returns a scalar force estimate clamped to ``[0, max_force_n]``.
+        """
+        x = np.asarray(signal, dtype=np.float64).reshape(-1)
+        for idx, (w, b) in enumerate(self._inverse_layers):
+            x = (x @ w) + b
+            if idx < (len(self._inverse_layers) - 1):
+                x = np.maximum(0.0, x)  # ReLU
+        force = float(x.reshape(-1)[0])
+        return float(np.clip(force, 0.0, self.max_force_n))
+
     def infer_force(self, reading):
-        """Execute infer force."""
+        """Infer force from the latest signal vector.
+
+        When an inverse MLP is available the signal vector is mapped back
+        to force space via the learned inverse model, and the result is
+        clamped to ``[0, max_force_n]``.  Otherwise falls back to
+        ``_last_force_n`` recorded during the most recent ``read()`` call.
+        """
         _ = reading
+        if self._inverse_layers:
+            return self._inverse_forward(self._last_signal)
         return float(self._last_force_n)
 
     def signal_vector(self) -> np.ndarray:

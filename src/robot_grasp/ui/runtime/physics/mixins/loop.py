@@ -862,6 +862,15 @@ class PhysicsThreadLoopMixin:
             self.state.runtime_perf_snapshot = dict(runtime_perf_snapshot)
             if debug_payload is not None:
                 self.state.debug_info = debug_payload
+            # Publish kinematic telemetry when available
+            kinematic_data = obs.get("__kinematics__") if isinstance(obs, dict) else None
+            if isinstance(kinematic_data, dict):
+                self.state.kinematic_snapshot = {
+                    "joint_velocities": kinematic_data.get("joint_velocities"),
+                    "fingertip_accelerations": kinematic_data.get("fingertip_accelerations"),
+                    "gripper_closing_velocity": float(kinematic_data.get("gripper_closing_velocity", 0.0)),
+                    "object_velocity": kinematic_data.get("object_velocity"),
+                }
             self.state.optimization_debug_update_seq = int(getattr(self.state, "optimization_debug_update_seq", 0)) + 1
             debug_event = getattr(self.state, "optimization_debug_update_event", None)
 

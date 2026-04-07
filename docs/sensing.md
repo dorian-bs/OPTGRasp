@@ -54,6 +54,10 @@ Full equation reference: [docs/n1-equations.md](n1-equations.md)
 ### A2 (Surrogate)
 Uses exported NPZ artifact with selected channels + MLP weights/biases. Training entrypoint: `run/model_validation/train_a2_surrogate.py`.
 
+**Forward model:** MLP maps `(x, y, depth)` to signal vector with tanh hidden activations.
+
+**Inverse model (optional):** A separate MLP stored in the same NPZ artifact under `inverse_weights_0`, `inverse_biases_0`, etc. Maps signal vector back to a scalar force estimate using ReLU hidden activations (final layer linear). Output is clamped to `[0, max_force_n]`. When inverse weights are absent, `infer_force()` falls back to the last applied force recorded during `read()`.
+
 ## Adding a New Family
 
 1. Add family constants and canonicalization in `sensing/defaults.py`.
