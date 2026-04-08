@@ -37,7 +37,7 @@ Optimize tactile grasp simulation for realistic sim-to-real transfer.
 
 | Surface | Path |
 |---------|------|
-| Docs index | `docs/README.md` |
+| Docs index | `docs/index.md` |
 | Installation | `docs/setup/installation.md` |
 | First run | `docs/setup/first-run.md` |
 | Runtime architecture | `docs/design/runtime-architecture.md` |
@@ -82,6 +82,30 @@ src/tests/         # 663+ tests, Python 3.13
 run/               # Entry points (UI, optimization, profiling, validation)
 data/              # XML scenes, control profiles, sensor models, scenarios
 ```
+
+## Documentation Structure
+
+All documentation lives under `docs/` in categorized subdirectories. No loose
+`.md` files in `docs/` root except `index.md`.
+
+| Directory | Purpose | Examples |
+|-----------|---------|---------|
+| `setup/` | Installation and first-run | prerequisites, bootstrap, env vars |
+| `design/` | System design and domain architecture | runtime, control, sensing, UI, optimization |
+| `reference/` | Stable lookup tables and frozen references | equations, parameter ranges, paper refs |
+| `guides/` | Step-by-step how-to procedures | onboarding, tuning, adding sensors |
+| `testing/` | Test organization and commands | coverage map, focused commands |
+| `llm/` | LLM agent workflow and tooling | agent stack, skills, hooks |
+| `reports/` | Time-stamped audits and reports | architecture audit, refactor reports |
+| `prompt-packs/` | Prompt packs (archival and active) | grouped prompt sequences |
+
+**Rules:**
+- New docs MUST be placed in the appropriate subdirectory — never in `docs/` root.
+- Files use kebab-case names (e.g. `runtime-architecture.md`).
+- Every doc requires YAML frontmatter: `type`, `status`, `updated`, `tags`.
+- When adding a new doc, update `docs/index.md` and the Key Paths table above.
+- Test commands are canonically defined in this file — do not duplicate in domain docs.
+- Frozen reference files (paper, equations) must not be condensed or reduced.
 
 ## Execution Loop
 1. Understand touched modules before editing

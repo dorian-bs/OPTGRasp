@@ -4,9 +4,9 @@ MuJoCo-based robotics platform for tactile sensing, force/position grasp control
 
 ## Workflows
 
-1. **Interactive UI** - runtime tuning via DearPyGui dashboard.
-2. **Headless optimization** - evolutionary morphology/controller search.
-3. **Surrogate training** - A2 sensor model training and validation.
+1. **Interactive UI** — runtime tuning via DearPyGui dashboard.
+2. **Headless optimization** — evolutionary morphology/controller search.
+3. **Surrogate training** — A2 sensor model training and validation.
 
 ## Quick Start
 
@@ -42,16 +42,7 @@ Sensing: MuJoCo contacts -> sensor processor (ideal/P1/N1/A2) -> plots + control
 
 ## Documentation
 
-Full index: [docs/README.md](docs/README.md)
-
-| Section | Key Docs |
-|---------|----------|
-| Setup | [Installation](docs/setup/installation.md), [First Run](docs/setup/first-run.md) |
-| Design | [Runtime Architecture](docs/design/runtime-architecture.md), [Control](docs/design/control-system.md), [Sensors](docs/design/sensor-modeling.md), [UI](docs/design/ui-subsystem.md), [Optimization](docs/design/optimization-engine.md) |
-| Reference | [N1 Equations](docs/reference/n1-equation-sheet.md), [Parameters](docs/reference/parameter-ranges.md), [Troubleshooting](docs/reference/troubleshooting.md), [Paper](docs/reference/paper-hardman-2025.md) |
-| Guides | [Robot Onboarding](docs/guides/robot-onboarding.md), [Tuning](docs/guides/tuning-controllers.md), [New Sensors](docs/guides/adding-sensor-families.md) |
-| Testing | [Organization](docs/testing/test-organization.md), [Commands](docs/testing/test-commands.md) |
-| LLM | [Agent Workflow](docs/llm/agent-workflow.md) |
+All docs live in `docs/` with a full navigation index at **[docs/index.md](docs/index.md)**.
 
 ## Repository Layout
 
@@ -59,7 +50,7 @@ Full index: [docs/README.md](docs/README.md)
 run/                 executable entrypoints and scripts
 src/robot_grasp/     runtime, control, sensing, optimization, UI modules
 src/tests/           behavior/regression contract tests
-docs/                all documentation (flat, single source of truth)
+docs/                categorized documentation (setup, design, reference, guides, testing, llm)
 data/                XML assets, sensor data, plots, artifacts
 .github/             agents, prompts, skills, hooks, CI
 ```
@@ -69,11 +60,3 @@ data/                XML assets, sensor data, plots, artifacts
 - Repository contract: [CLAUDE.md](CLAUDE.md)
 - Full LLM workflow guide: [docs/llm/agent-workflow.md](docs/llm/agent-workflow.md)
 - Copilot instructions: [.github/copilot-instructions.md](.github/copilot-instructions.md)
-
-Logging for machine-readable traces:
-
-```bash
-export OPT_LOG_LEVEL=INFO
-export OPT_LOG_FORMAT=json
-export OPT_LOG_FILE=data/plots/runtime_logs/latest.jsonl
-```

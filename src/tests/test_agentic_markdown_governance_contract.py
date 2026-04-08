@@ -188,6 +188,115 @@ class TestAgenticMarkdownGovernanceContract(unittest.TestCase):
         """Require consolidated workflow doc to exist."""
         self.assertTrue((REPO_ROOT / "docs" / "llm" / "agent-workflow.md").exists())
 
+    def test_docs_index_exists(self) -> None:
+        """Require docs/index.md navigation index to exist."""
+        self.assertTrue((REPO_ROOT / "docs" / "index.md").exists())
+
+
+DOCS_ROOT = REPO_ROOT / "docs"
+
+ALLOWED_DOCS_SUBDIRS = {
+    "setup",
+    "design",
+    "reference",
+    "guides",
+    "testing",
+    "llm",
+    "reports",
+    "prompt-packs",
+}
+
+DOCS_FRONTMATTER_EXEMPT = {
+    "docs/reference/paper-hardman-2025.md",
+    "docs/reference/n1-equation-sheet.md",
+}
+
+DOCS_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
+class TestDocsStructureGovernance(unittest.TestCase):
+    """Enforce documentation directory structure and naming conventions."""
+
+    def test_no_loose_docs_in_root(self) -> None:
+        """Require all docs to live in subdirectories, except index.md."""
+        loose = [
+            p.name
+            for p in DOCS_ROOT.glob("*.md")
+            if p.name != "index.md"
+        ]
+        self.assertEqual(
+            loose,
+            [],
+            f"Loose markdown files in docs/ root (must be in a subdirectory): {loose}",
+        )
+
+    def test_docs_subdirectories_are_allowed(self) -> None:
+        """Reject unknown subdirectories under docs/."""
+        actual_dirs = {
+            p.name
+            for p in DOCS_ROOT.iterdir()
+            if p.is_dir() and not p.name.startswith(".")
+        }
+        unexpected = actual_dirs - ALLOWED_DOCS_SUBDIRS
+        self.assertEqual(
+            unexpected,
+            set(),
+            f"Unexpected docs/ subdirectories (update ALLOWED_DOCS_SUBDIRS or move): {unexpected}",
+        )
+
+    def test_docs_filenames_are_kebab_case(self) -> None:
+        """Require kebab-case filenames for all docs (excluding prompt-packs)."""
+        kebab_re = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*\.md$")
+        for subdir in ALLOWED_DOCS_SUBDIRS - {"prompt-packs", "reports"}:
+            subdir_path = DOCS_ROOT / subdir
+            if not subdir_path.exists():
+                continue
+            for path in subdir_path.rglob("*.md"):
+                self.assertRegex(
+                    path.name,
+                    kebab_re,
+                    f"{path.relative_to(REPO_ROOT)}: filename must be kebab-case",
+                )
+
+    def test_docs_have_frontmatter(self) -> None:
+        """Require YAML frontmatter on all docs (excluding prompt-packs and exempt files)."""
+        for subdir in ALLOWED_DOCS_SUBDIRS - {"prompt-packs", "reports"}:
+            subdir_path = DOCS_ROOT / subdir
+            if not subdir_path.exists():
+                continue
+            for path in subdir_path.rglob("*.md"):
+                rel = path.relative_to(REPO_ROOT).as_posix()
+                if rel in DOCS_FRONTMATTER_EXEMPT:
+                    continue
+                text = path.read_text(encoding="utf-8")
+                self.assertTrue(
+                    text.startswith("---\n"),
+                    f"{rel}: missing YAML frontmatter",
+                )
+                end_idx = text.find("\n---\n", 4)
+                self.assertNotEqual(end_idx, -1, f"{rel}: missing frontmatter closer")
+
+    def test_key_paths_in_claude_md_resolve(self) -> None:
+        """Require every Key Paths entry in CLAUDE.md to point to an existing file."""
+        claude_text = (REPO_ROOT / "CLAUDE.md").read_text(encoding="utf-8")
+        in_key_paths = False
+        for line in claude_text.splitlines():
+            if line.startswith("## Key Paths"):
+                in_key_paths = True
+                continue
+            if in_key_paths and line.startswith("## "):
+                break
+            if not in_key_paths:
+                continue
+            if "`docs/" in line:
+                match = re.search(r"`(docs/[^`]+)`", line)
+                if match:
+                    doc_path = REPO_ROOT / match.group(1)
+                    self.assertTrue(
+                        doc_path.exists(),
+                        f"CLAUDE.md Key Paths: broken path '{match.group(1)}'",
+                    )
+
 
 if __name__ == "__main__":
     unittest.main()
