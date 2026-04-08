@@ -1245,22 +1245,13 @@ class UIPlottingMixin:
 
     @staticmethod
     def _debug_panel_is_visible():
-        probe_tag = "ui_debug_tree"
+        probe_tag = "ui_debug_window"
         if not dpg.does_item_exist(probe_tag):
             return False
         try:
-            shown = bool(dpg.is_item_shown(probe_tag))
+            return bool(dpg.is_item_shown(probe_tag))
         except Exception:
-            shown = True
-        if not shown:
             return False
-        try:
-            expanded = dpg.get_value(probe_tag)
-            if isinstance(expanded, bool):
-                return bool(expanded)
-        except Exception:
-            pass
-        return bool(shown)
 
     def _debug_panel_refresh_hz(self):
         if self._debug_panel_is_visible():

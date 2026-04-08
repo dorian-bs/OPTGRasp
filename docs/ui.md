@@ -25,7 +25,7 @@ UIManager (DearPyGui) <-> SharedState (lock-protected) <-> PhysicsThread (MuJoCo
 | Mixin | Module | Responsibility |
 |-------|--------|---------------|
 | Layout | `interaction/layout.py` | Two-column build: camera + controls (left), plots (right) |
-| Controls | `interaction/controls.py` | Settings tabs: Simulation, Controller, Optimization, Advanced |
+| Controls | `interaction/controls.py` | Settings tabs: Simulation, Plot, Manual, Optimization, Advanced |
 | Runtime | `interaction/runtime.py` | Runtime control buttons, status indicators |
 | Camera | `interaction/camera.py` | Camera rendering, drag interaction, mouse handlers |
 | Plotting | `analysis/plotting.py` | Graph surfaces: force, ADC, torque, diagnostics, optimization |

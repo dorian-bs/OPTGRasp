@@ -266,7 +266,7 @@ class UILayoutMixin:
                     with dpg.child_window(height=-1, autosize_x=True, border=False, horizontal_scrollbar=False, tag="ui_controls_scroll"):
                         self._refresh_xml_control_schema(self.state.xml_file, reset_values=False)
 
-                        with dpg.tab_bar(tag="ui_sim_config_tab_bar"):
+                        with dpg.tab_bar(tag="ui_main_tab_bar"):
                             with dpg.tab(label="Simulation", tag="ui_sim_config_tab"):
                                 with dpg.collapsing_header(label="Environment", default_open=True, tag="ui_environment_rollup"):
                                     scenario_range_input_w = max(120, int(compact_slider_w * 0.72))
@@ -369,7 +369,8 @@ class UILayoutMixin:
                                         tag="ui_noise_all_enabled",
                                     )
                                     with dpg.tree_node(label="Sensor Noise Components", default_open=False, tag="ui_sensor_noise_components_rollup"):
-                                        dpg.add_text("Enable and stack multiple noise effects for more realistic signals.", color=(160, 160, 160, 255), wrap=compact_slider_w)
+                                        with dpg.tooltip(parent="ui_sensor_noise_components_rollup"):
+                                            dpg.add_text("Enable and stack multiple noise effects for more realistic signals.", wrap=300)
 
                                         dpg.add_checkbox(
                                             label="White Noise",
@@ -378,7 +379,8 @@ class UILayoutMixin:
                                             user_data="sensor_noise_white_enabled",
                                             tag="ui_noise_white_enabled",
                                         )
-                                        dpg.add_text(str(ui_defaults.SENSOR_NOISE_COMPONENT_DESCRIPTIONS.get("white", "")), color=(150, 150, 150, 255), wrap=compact_slider_w)
+                                        with dpg.tooltip(parent="ui_noise_white_enabled"):
+                                            dpg.add_text(str(ui_defaults.SENSOR_NOISE_COMPONENT_DESCRIPTIONS.get("white", "")), wrap=300)
                                         dpg.add_slider_float(
                                             label="White Scale",
                                             default_value=float(getattr(self.state, "sensor_noise_white_scale", 0.0)),
@@ -398,7 +400,8 @@ class UILayoutMixin:
                                             user_data="sensor_noise_pink_enabled",
                                             tag="ui_noise_pink_enabled",
                                         )
-                                        dpg.add_text(str(ui_defaults.SENSOR_NOISE_COMPONENT_DESCRIPTIONS.get("pink", "")), color=(150, 150, 150, 255), wrap=compact_slider_w)
+                                        with dpg.tooltip(parent="ui_noise_pink_enabled"):
+                                            dpg.add_text(str(ui_defaults.SENSOR_NOISE_COMPONENT_DESCRIPTIONS.get("pink", "")), wrap=300)
                                         dpg.add_slider_float(
                                             label="Pink Scale",
                                             default_value=float(getattr(self.state, "sensor_noise_pink_scale", 0.0)),
@@ -418,7 +421,8 @@ class UILayoutMixin:
                                             user_data="sensor_noise_quantization_enabled",
                                             tag="ui_noise_quantization_enabled",
                                         )
-                                        dpg.add_text(str(ui_defaults.SENSOR_NOISE_COMPONENT_DESCRIPTIONS.get("quantization", "")), color=(150, 150, 150, 255), wrap=compact_slider_w)
+                                        with dpg.tooltip(parent="ui_noise_quantization_enabled"):
+                                            dpg.add_text(str(ui_defaults.SENSOR_NOISE_COMPONENT_DESCRIPTIONS.get("quantization", "")), wrap=300)
                                         dpg.add_slider_float(
                                             label="Quantization Scale",
                                             default_value=float(getattr(self.state, "sensor_noise_quantization_scale", 0.0)),
@@ -438,7 +442,8 @@ class UILayoutMixin:
                                             user_data="sensor_noise_impulse_enabled",
                                             tag="ui_noise_impulse_enabled",
                                         )
-                                        dpg.add_text(str(ui_defaults.SENSOR_NOISE_COMPONENT_DESCRIPTIONS.get("impulse", "")), color=(150, 150, 150, 255), wrap=compact_slider_w)
+                                        with dpg.tooltip(parent="ui_noise_impulse_enabled"):
+                                            dpg.add_text(str(ui_defaults.SENSOR_NOISE_COMPONENT_DESCRIPTIONS.get("impulse", "")), wrap=300)
                                         dpg.add_slider_float(
                                             label="Impulse Scale",
                                             default_value=float(getattr(self.state, "sensor_noise_impulse_scale", 0.0)),
@@ -495,11 +500,8 @@ class UILayoutMixin:
 
                             with dpg.tab(label="Plot", tag="ui_sim_plot_tab"):
                                 with dpg.collapsing_header(label="View Settings", default_open=True, tag="ui_plot_view_settings_section"):
-                                    dpg.add_text(
-                                        "Tune timeline and axis scaling for runtime telemetry plots.",
-                                        color=(165, 165, 165, 255),
-                                        wrap=compact_slider_w,
-                                    )
+                                    with dpg.tooltip(parent="ui_plot_view_settings_section"):
+                                        dpg.add_text("Tune timeline and axis scaling for runtime telemetry plots.", wrap=300)
                                     dpg.add_slider_float(
                                         label="Time Window (s)",
                                         default_value=self.state.plot_time_window,
@@ -620,17 +622,14 @@ class UILayoutMixin:
                                             tag=self.plot_slot_selector_tags.get(slot_key),
                                         )
 
-                        with dpg.tab_bar(tag="ui_controller_tab_bar"):
-                            with dpg.tab(label="Controller", tag="ui_controller_tab"):
+                            with dpg.tab(label="Manual", tag="ui_controller_tab"):
                                 with dpg.collapsing_header(label="Configuration", default_open=False):
                                     dpg.add_combo(list(ui_defaults.CONTROL_MODE_ITEMS), default_value=self.state.control_mode, label="Control Mode",
                                                   callback=self._set_var, user_data="control_mode", width=compact_combo_w, tag="ui_control_mode")
                                     dpg.add_combo(list(ui_defaults.CONTROLLER_TYPE_ITEMS), default_value=self.state.controller_type, label="Controller Type",
                                                   callback=self._set_var, user_data="controller_type", width=compact_combo_w, tag="ui_controller_type")
-                                    dpg.add_text(
-                                        f"Force Command Mode: {ui_defaults.DEFAULT_FORCE_COMMAND_MODE} (canonical)",
-                                        color=(160, 160, 160, 255),
-                                    )
+                                    with dpg.tooltip(parent="ui_control_mode"):
+                                        dpg.add_text(f"Force Command Mode: {ui_defaults.DEFAULT_FORCE_COMMAND_MODE} (canonical)", wrap=300)
                                     dpg.add_slider_float(
                                         label="Controller Sampling Rate",
                                         default_value=float(getattr(self.state, "controller_sampling_rate_hz", ui_defaults.DEFAULT_CONTROLLER_SAMPLING_RATE_HZ)),
@@ -694,11 +693,8 @@ class UILayoutMixin:
                                             width=compact_slider_w,
                                             tag="ui_controller_input_filter_gamma",
                                         )
-                                        dpg.add_text(
-                                            "lpf: alpha-only smoothing. abg: bounded force+slope+curvature tracking. robust_lpf: bounded innovation + slew limit for stable CMA-ES search.",
-                                            color=(160, 160, 160, 255),
-                                            wrap=compact_slider_w,
-                                        )
+                                        with dpg.tooltip(parent="ui_controller_input_filter_group"):
+                                            dpg.add_text("lpf: alpha-only smoothing. abg: bounded force+slope+curvature tracking. robust_lpf: bounded innovation + slew limit for stable CMA-ES search.", wrap=300)
                                     dpg.add_button(
                                         label="Reset",
                                         callback=self._reset_controller_configuration_defaults,
@@ -818,311 +814,273 @@ class UILayoutMixin:
                             with dpg.tab(label="Optimization", tag="ui_optimization_tab"):
                                 optimization_range_input_w = max(120, int(compact_slider_w * 0.72))
                                 with dpg.collapsing_header(label="Execute", default_open=True):
-                                    with dpg.tree_node(label="Optimizer", default_open=False):
-                                        dpg.add_combo(
-                                            list(getattr(ui_defaults, "OPTIMIZATION_ALGORITHM_ITEMS", ("ga_elite", "cmaes_cov"))),
-                                            default_value=str(getattr(self, "optimization_algorithm", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_ALGORITHM", "ga_elite")) or getattr(ui_defaults, "DEFAULT_OPTIMIZATION_ALGORITHM", "ga_elite")),
-                                            label="Optimizer",
-                                            callback=self._set_optimization_param,
-                                            user_data="optimization_algorithm",
-                                            width=compact_combo_w,
-                                            tag="ui_opt_algorithm",
+                                    dpg.add_combo(
+                                        list(getattr(ui_defaults, "OPTIMIZATION_ALGORITHM_ITEMS", ("ga_elite", "cmaes_cov"))),
+                                        default_value=str(getattr(self, "optimization_algorithm", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_ALGORITHM", "ga_elite")) or getattr(ui_defaults, "DEFAULT_OPTIMIZATION_ALGORITHM", "ga_elite")),
+                                        label="Optimizer",
+                                        callback=self._set_optimization_param,
+                                        user_data="optimization_algorithm",
+                                        width=compact_combo_w,
+                                        tag="ui_opt_algorithm",
+                                    )
+                                    dpg.add_input_int(
+                                        label="Population",
+                                        default_value=int(getattr(self, "optimization_pop_size", 8)),
+                                        min_value=2,
+                                        max_value=64,
+                                        callback=self._set_optimization_param,
+                                        user_data="optimization_pop_size",
+                                        width=compact_slider_w,
+                                        tag="ui_opt_population",
+                                    )
+                                    pop_size = int(
+                                        getattr(
+                                            self,
+                                            "optimization_pop_size",
+                                            ui_defaults.DEFAULT_OPTIMIZATION_POPULATION_SIZE,
                                         )
-                                        dpg.add_input_int(
-                                            label="Population",
-                                            default_value=int(getattr(self, "optimization_pop_size", 8)),
-                                            min_value=2,
-                                            max_value=64,
-                                            callback=self._set_optimization_param,
-                                            user_data="optimization_pop_size",
-                                            width=compact_slider_w,
-                                            tag="ui_opt_population",
-                                        )
-                                        pop_size = int(
+                                    )
+                                    parallel_worker_items = [
+                                        str(v)
+                                        for v in self._optimization_parallel_worker_factors(pop_size)
+                                    ]
+                                    default_parallel_workers = str(
+                                        self._normalize_optimization_parallel_workers(
                                             getattr(
                                                 self,
-                                                "optimization_pop_size",
-                                                ui_defaults.DEFAULT_OPTIMIZATION_POPULATION_SIZE,
-                                            )
-                                        )
-                                        parallel_worker_items = [
-                                            str(v)
-                                            for v in self._optimization_parallel_worker_factors(pop_size)
-                                        ]
-                                        default_parallel_workers = str(
-                                            self._normalize_optimization_parallel_workers(
+                                                "optimization_parallel_workers",
                                                 getattr(
-                                                    self,
-                                                    "optimization_parallel_workers",
-                                                    getattr(
-                                                        ui_defaults,
-                                                        "DEFAULT_OPTIMIZATION_PARALLEL_WORKERS",
-                                                        1,
-                                                    ),
+                                                    ui_defaults,
+                                                    "DEFAULT_OPTIMIZATION_PARALLEL_WORKERS",
+                                                    1,
                                                 ),
-                                                pop_size,
-                                            )
+                                            ),
+                                            pop_size,
                                         )
-                                        dpg.add_combo(
-                                            parallel_worker_items,
-                                            label="Parallel Workers",
-                                            default_value=default_parallel_workers,
-                                            callback=self._set_optimization_param,
-                                            user_data="optimization_parallel_workers",
-                                            width=compact_combo_w,
-                                            tag="ui_opt_parallel_workers",
-                                        )
-                                        dpg.add_text(
-                                            "Hidden process workers per batch (must divide population).",
-                                            color=(160, 160, 160, 255),
-                                            wrap=compact_slider_w,
-                                        )
+                                    )
+                                    dpg.add_combo(
+                                        parallel_worker_items,
+                                        label="Parallel Workers",
+                                        default_value=default_parallel_workers,
+                                        callback=self._set_optimization_param,
+                                        user_data="optimization_parallel_workers",
+                                        width=compact_combo_w,
+                                        tag="ui_opt_parallel_workers",
+                                    )
+                                    with dpg.tooltip(parent="ui_opt_parallel_workers"):
+                                        dpg.add_text("Hidden process workers per batch (must divide population).", wrap=300)
+                                    dpg.add_input_int(
+                                        label="Generations",
+                                        default_value=int(getattr(self, "optimization_generations", 5)),
+                                        min_value=1,
+                                        max_value=200,
+                                        callback=self._set_optimization_param,
+                                        user_data="optimization_generations",
+                                        width=compact_slider_w,
+                                        tag="ui_opt_generations",
+                                    )
+                                    with dpg.tooltip(parent="ui_opt_generations"):
+                                        dpg.add_text("Eval Duration is auto-derived from selected scenario end-times.", wrap=300)
+                                    with dpg.tree_node(label="Genetic Algorithm Params", default_open=False, tag="ui_opt_algorithm_ga_tree"):
                                         dpg.add_input_int(
-                                            label="Generations",
-                                            default_value=int(getattr(self, "optimization_generations", 5)),
+                                            label="Elites",
+                                            default_value=int(getattr(self, "optimization_elite_count", 2)),
                                             min_value=1,
-                                            max_value=200,
+                                            max_value=32,
                                             callback=self._set_optimization_param,
-                                            user_data="optimization_generations",
+                                            user_data="optimization_elite_count",
                                             width=compact_slider_w,
-                                            tag="ui_opt_generations",
+                                            tag="ui_opt_elites",
                                         )
-                                        dpg.add_text(
-                                            "Eval Duration is auto-derived from selected scenario end-times.",
-                                            color=(160, 160, 160, 255),
-                                            wrap=compact_slider_w,
+                                        dpg.add_slider_float(
+                                            label="Mutation Std Ratio",
+                                            default_value=float(getattr(self, "optimization_mutation_std_ratio", 0.15)),
+                                            min_value=0.0,
+                                            max_value=1.0,
+                                            callback=self._set_optimization_param,
+                                            user_data="optimization_mutation_std_ratio",
+                                            width=compact_slider_w,
+                                            format="%.3f",
+                                            tag="ui_opt_mutation",
                                         )
-                                        with dpg.tree_node(label="Genetic Algorithm Params", default_open=False, tag="ui_opt_algorithm_ga_tree"):
-                                            dpg.add_input_int(
-                                                label="Elites",
-                                                default_value=int(getattr(self, "optimization_elite_count", 2)),
-                                                min_value=1,
-                                                max_value=32,
-                                                callback=self._set_optimization_param,
-                                                user_data="optimization_elite_count",
-                                                width=compact_slider_w,
-                                                tag="ui_opt_elites",
-                                            )
-                                            dpg.add_slider_float(
-                                                label="Mutation Std Ratio",
-                                                default_value=float(getattr(self, "optimization_mutation_std_ratio", 0.15)),
-                                                min_value=0.0,
-                                                max_value=1.0,
-                                                callback=self._set_optimization_param,
-                                                user_data="optimization_mutation_std_ratio",
-                                                width=compact_slider_w,
-                                                format="%.3f",
-                                                tag="ui_opt_mutation",
-                                            )
-                                        with dpg.tree_node(label="Covariance-ES Params", default_open=False, tag="ui_opt_algorithm_cma_tree"):
-                                            dpg.add_slider_float(
-                                                label="Elite Fraction",
-                                                default_value=float(getattr(self, "optimization_cma_elite_frac", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_CMA_ELITE_FRAC", 0.35))),
-                                                min_value=float(getattr(ui_defaults, "OPTIMIZATION_CMA_ELITE_FRAC_MIN", 0.05)),
-                                                max_value=float(getattr(ui_defaults, "OPTIMIZATION_CMA_ELITE_FRAC_MAX", 0.9)),
-                                                callback=self._set_optimization_param,
-                                                user_data="optimization_cma_elite_frac",
-                                                width=compact_slider_w,
-                                                format="%.3f",
-                                                tag="ui_opt_cma_elite_frac",
-                                            )
-                                            dpg.add_slider_float(
-                                                label="Step Scale",
-                                                default_value=float(getattr(self, "optimization_cma_step_scale", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_CMA_STEP_SCALE", 0.35))),
-                                                min_value=float(getattr(ui_defaults, "OPTIMIZATION_CMA_STEP_SCALE_MIN", 0.05)),
-                                                max_value=float(getattr(ui_defaults, "OPTIMIZATION_CMA_STEP_SCALE_MAX", 3.0)),
-                                                callback=self._set_optimization_param,
-                                                user_data="optimization_cma_step_scale",
-                                                width=compact_slider_w,
-                                                format="%.3f",
-                                                tag="ui_opt_cma_step_scale",
-                                            )
-                                            dpg.add_slider_float(
-                                                label="Mean LR",
-                                                default_value=float(getattr(self, "optimization_cma_mean_lr", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_CMA_MEAN_LR", 0.60))),
-                                                min_value=float(getattr(ui_defaults, "OPTIMIZATION_CMA_MEAN_LR_MIN", 0.05)),
-                                                max_value=float(getattr(ui_defaults, "OPTIMIZATION_CMA_MEAN_LR_MAX", 1.0)),
-                                                callback=self._set_optimization_param,
-                                                user_data="optimization_cma_mean_lr",
-                                                width=compact_slider_w,
-                                                format="%.3f",
-                                                tag="ui_opt_cma_mean_lr",
-                                            )
-                                            dpg.add_slider_float(
-                                                label="Cov LR",
-                                                default_value=float(getattr(self, "optimization_cma_cov_lr", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_CMA_COV_LR", 0.30))),
-                                                min_value=float(getattr(ui_defaults, "OPTIMIZATION_CMA_COV_LR_MIN", 0.01)),
-                                                max_value=float(getattr(ui_defaults, "OPTIMIZATION_CMA_COV_LR_MAX", 1.0)),
-                                                callback=self._set_optimization_param,
-                                                user_data="optimization_cma_cov_lr",
-                                                width=compact_slider_w,
-                                                format="%.3f",
-                                                tag="ui_opt_cma_cov_lr",
-                                            )
-                                            dpg.add_input_float(
-                                                label="Cov Regularization",
-                                                default_value=float(getattr(self, "optimization_cma_cov_reg", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_CMA_COV_REG", 1e-5))),
-                                                min_value=float(getattr(ui_defaults, "OPTIMIZATION_CMA_COV_REG_MIN", 1e-8)),
-                                                max_value=float(getattr(ui_defaults, "OPTIMIZATION_CMA_COV_REG_MAX", 1e-2)),
-                                                min_clamped=True,
-                                                max_clamped=True,
-                                                step=1e-7,
-                                                step_fast=1e-6,
-                                                callback=self._set_optimization_param,
-                                                user_data="optimization_cma_cov_reg",
-                                                width=compact_slider_w,
-                                                format="%.6g",
-                                                tag="ui_opt_cma_cov_reg",
-                                            )
-                                            dpg.add_slider_float(
-                                                label="Cat. Mutation Prob",
-                                                default_value=float(getattr(self, "optimization_cma_category_mutation_prob", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_CMA_CATEGORY_MUTATION_PROB", 0.20))),
-                                                min_value=float(getattr(ui_defaults, "OPTIMIZATION_CMA_CATEGORY_MUTATION_PROB_MIN", 0.0)),
-                                                max_value=float(getattr(ui_defaults, "OPTIMIZATION_CMA_CATEGORY_MUTATION_PROB_MAX", 1.0)),
-                                                callback=self._set_optimization_param,
-                                                user_data="optimization_cma_category_mutation_prob",
-                                                width=compact_slider_w,
-                                                format="%.3f",
-                                                tag="ui_opt_cma_category_mut_prob",
-                                            )
-                                        with dpg.tree_node(label="Fitness Tuning", default_open=False, tag="ui_opt_fitness_tuning_tree"):
-                                            dpg.add_slider_float(
-                                                label="Error Weight",
-                                                default_value=float(getattr(self, "optimization_fitness_error_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_ERROR_WEIGHT", 1.0))),
-                                                min_value=float(getattr(ui_defaults, "OPTIMIZATION_FITNESS_ERROR_WEIGHT_MIN", 0.0)),
-                                                max_value=float(getattr(ui_defaults, "OPTIMIZATION_FITNESS_ERROR_WEIGHT_MAX", 10.0)),
-                                                callback=self._set_optimization_param,
-                                                user_data="optimization_fitness_error_weight",
-                                                width=compact_slider_w,
-                                                format="%.3f",
-                                                tag="ui_opt_fit_error_weight",
-                                            )
-                                            dpg.add_slider_float(
-                                                label="Ideal/Input Similarity Weight",
-                                                default_value=float(getattr(self, "optimization_fitness_ideal_input_similarity_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_IDEAL_INPUT_SIMILARITY_WEIGHT", 0.35))),
-                                                min_value=float(getattr(ui_defaults, "OPTIMIZATION_FITNESS_IDEAL_INPUT_SIMILARITY_WEIGHT_MIN", 0.0)),
-                                                max_value=float(getattr(ui_defaults, "OPTIMIZATION_FITNESS_IDEAL_INPUT_SIMILARITY_WEIGHT_MAX", 10.0)),
-                                                callback=self._set_optimization_param,
-                                                user_data="optimization_fitness_ideal_input_similarity_weight",
-                                                width=compact_slider_w,
-                                                format="%.3f",
-                                                tag="ui_opt_fit_ideal_input_similarity_weight",
-                                            )
-                                            dpg.add_slider_float(
-                                                label="Overshoot Weight",
-                                                default_value=float(getattr(self, "optimization_fitness_overshoot_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_OVERSHOOT_WEIGHT", 0.60))),
-                                                min_value=float(getattr(ui_defaults, "OPTIMIZATION_FITNESS_OVERSHOOT_WEIGHT_MIN", 0.0)),
-                                                max_value=float(getattr(ui_defaults, "OPTIMIZATION_FITNESS_OVERSHOOT_WEIGHT_MAX", 10.0)),
-                                                callback=self._set_optimization_param,
-                                                user_data="optimization_fitness_overshoot_weight",
-                                                width=compact_slider_w,
-                                                format="%.3f",
-                                                tag="ui_opt_fit_overshoot_weight",
-                                            )
-                                            dpg.add_slider_float(
-                                                label="Stability Weight",
-                                                default_value=float(getattr(self, "optimization_fitness_stability_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_STABILITY_WEIGHT", 0.20))),
-                                                min_value=float(getattr(ui_defaults, "OPTIMIZATION_FITNESS_STABILITY_WEIGHT_MIN", 0.0)),
-                                                max_value=float(getattr(ui_defaults, "OPTIMIZATION_FITNESS_STABILITY_WEIGHT_MAX", 10.0)),
-                                                callback=self._set_optimization_param,
-                                                user_data="optimization_fitness_stability_weight",
-                                                width=compact_slider_w,
-                                                format="%.3f",
-                                                tag="ui_opt_fit_stability_weight",
-                                            )
-                                            dpg.add_slider_float(
-                                                label="Command Effort Weight",
-                                                default_value=float(getattr(self, "optimization_fitness_command_effort_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_COMMAND_EFFORT_WEIGHT", 0.05))),
-                                                min_value=float(getattr(ui_defaults, "OPTIMIZATION_FITNESS_COMMAND_EFFORT_WEIGHT_MIN", 0.0)),
-                                                max_value=float(getattr(ui_defaults, "OPTIMIZATION_FITNESS_COMMAND_EFFORT_WEIGHT_MAX", 5.0)),
-                                                callback=self._set_optimization_param,
-                                                user_data="optimization_fitness_command_effort_weight",
-                                                width=compact_slider_w,
-                                                format="%.3f",
-                                                tag="ui_opt_fit_command_effort_weight",
-                                            )
-                                            dpg.add_slider_float(
-                                                label="Controller Compute Weight",
-                                                default_value=float(getattr(self, "optimization_fitness_controller_compute_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_CONTROLLER_COMPUTE_WEIGHT", 0.0))),
-                                                min_value=float(getattr(ui_defaults, "OPTIMIZATION_FITNESS_CONTROLLER_COMPUTE_WEIGHT_MIN", 0.0)),
-                                                max_value=float(getattr(ui_defaults, "OPTIMIZATION_FITNESS_CONTROLLER_COMPUTE_WEIGHT_MAX", 10.0)),
-                                                callback=self._set_optimization_param,
-                                                user_data="optimization_fitness_controller_compute_weight",
-                                                width=compact_slider_w,
-                                                format="%.3f",
-                                                tag="ui_opt_fit_controller_compute_weight",
-                                            )
-                                            dpg.add_slider_float(
-                                                label="Noise Quality Weight",
-                                                default_value=float(getattr(self, "optimization_fitness_noise_quality_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_NOISE_QUALITY_WEIGHT", 0.15))),
-                                                min_value=float(getattr(ui_defaults, "OPTIMIZATION_FITNESS_NOISE_QUALITY_WEIGHT_MIN", 0.0)),
-                                                max_value=float(getattr(ui_defaults, "OPTIMIZATION_FITNESS_NOISE_QUALITY_WEIGHT_MAX", 10.0)),
-                                                callback=self._set_optimization_param,
-                                                user_data="optimization_fitness_noise_quality_weight",
-                                                width=compact_slider_w,
-                                                format="%.3f",
-                                                tag="ui_opt_fit_noise_quality_weight",
-                                            )
-                                            dpg.add_input_float(
-                                                label="Warmup Skip (s)",
-                                                default_value=float(getattr(self, "optimization_fitness_warmup_skip_s", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_WARMUP_SKIP_S", 0.05))),
-                                                callback=self._set_optimization_param,
-                                                user_data="optimization_fitness_warmup_skip_s",
-                                                width=compact_slider_w,
-                                                format="%.3f",
-                                                tag="ui_opt_fit_warmup_skip",
-                                            )
-                                            with dpg.tree_node(label="Parameter Reference", default_open=False, tag="ui_opt_fitness_ref_tree"):
-                                                dpg.add_text(
-                                                    "Error Weight: Scales penalty on force-tracking error (|target - measured|). "
-                                                    "Higher values push the optimizer to prioritize target tracking accuracy.",
-                                                    color=(150, 150, 150, 255), wrap=compact_slider_w,
-                                                )
-                                                dpg.add_text(
-                                                    "Ideal/Input Similarity Weight: Penalizes mismatch between ideal force model and "
-                                                    "controller input aggregate, improving physical realism alignment.",
-                                                    color=(150, 150, 150, 255), wrap=compact_slider_w,
-                                                )
-                                                dpg.add_text(
-                                                    "Overshoot Weight: Penalizes measured force exceeding target magnitude, "
-                                                    "reducing aggressive transients during contact.",
-                                                    color=(150, 150, 150, 255), wrap=compact_slider_w,
-                                                )
-                                                dpg.add_text(
-                                                    "Stability Weight: Penalizes high variation (std) in tracking error "
-                                                    "over time, encouraging smoother force control responses.",
-                                                    color=(150, 150, 150, 255), wrap=compact_slider_w,
-                                                )
-                                                dpg.add_text(
-                                                    "Command Effort Weight: Penalizes large average grip command magnitude "
-                                                    "to prefer energy-efficient control strategies.",
-                                                    color=(150, 150, 150, 255), wrap=compact_slider_w,
-                                                )
-                                                dpg.add_text(
-                                                    "Controller Compute Weight: Penalizes higher controller advance-stage "
-                                                    "compute time (ms) to prefer lower-cost settings.",
-                                                    color=(150, 150, 150, 255), wrap=compact_slider_w,
-                                                )
-                                                dpg.add_text(
-                                                    "Noise Quality Weight: Penalizes high-frequency jitter in force error "
-                                                    "(mean |error[i+1] - error[i]|). Higher values favor smoother, "
-                                                    "better-filtered measurement signals.",
-                                                    color=(150, 150, 150, 255), wrap=compact_slider_w,
-                                                )
-                                                dpg.add_text(
-                                                    "Warmup Skip (s): Fixed duration (sim seconds) at the start of each "
-                                                    "evaluation ignored before scoring begins, removing transient startup dynamics.",
-                                                    color=(150, 150, 150, 255), wrap=compact_slider_w,
-                                                )
-                                                dpg.add_text(
-                                                    "Fitness formula: -(error_w*mean_abs_error + ideal_input_w*mean_abs(ideal-input) "
-                                                    "+ overshoot_w*mean_overshoot + stability_w*std_abs_error "
-                                                    "+ effort_w*mean_abs_cmd + compute_w*mean_ctrl_compute_ms "
-                                                    "+ noise_w*mean_abs_consecutive_diff)",
-                                                    color=(170, 170, 170, 255), wrap=compact_slider_w,
-                                                )
+                                    with dpg.tree_node(label="Covariance-ES Params", default_open=False, tag="ui_opt_algorithm_cma_tree"):
+                                        dpg.add_slider_float(
+                                            label="Elite Fraction",
+                                            default_value=float(getattr(self, "optimization_cma_elite_frac", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_CMA_ELITE_FRAC", 0.35))),
+                                            min_value=float(getattr(ui_defaults, "OPTIMIZATION_CMA_ELITE_FRAC_MIN", 0.05)),
+                                            max_value=float(getattr(ui_defaults, "OPTIMIZATION_CMA_ELITE_FRAC_MAX", 0.9)),
+                                            callback=self._set_optimization_param,
+                                            user_data="optimization_cma_elite_frac",
+                                            width=compact_slider_w,
+                                            format="%.3f",
+                                            tag="ui_opt_cma_elite_frac",
+                                        )
+                                        dpg.add_slider_float(
+                                            label="Step Scale",
+                                            default_value=float(getattr(self, "optimization_cma_step_scale", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_CMA_STEP_SCALE", 0.35))),
+                                            min_value=float(getattr(ui_defaults, "OPTIMIZATION_CMA_STEP_SCALE_MIN", 0.05)),
+                                            max_value=float(getattr(ui_defaults, "OPTIMIZATION_CMA_STEP_SCALE_MAX", 3.0)),
+                                            callback=self._set_optimization_param,
+                                            user_data="optimization_cma_step_scale",
+                                            width=compact_slider_w,
+                                            format="%.3f",
+                                            tag="ui_opt_cma_step_scale",
+                                        )
+                                        dpg.add_slider_float(
+                                            label="Mean LR",
+                                            default_value=float(getattr(self, "optimization_cma_mean_lr", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_CMA_MEAN_LR", 0.60))),
+                                            min_value=float(getattr(ui_defaults, "OPTIMIZATION_CMA_MEAN_LR_MIN", 0.05)),
+                                            max_value=float(getattr(ui_defaults, "OPTIMIZATION_CMA_MEAN_LR_MAX", 1.0)),
+                                            callback=self._set_optimization_param,
+                                            user_data="optimization_cma_mean_lr",
+                                            width=compact_slider_w,
+                                            format="%.3f",
+                                            tag="ui_opt_cma_mean_lr",
+                                        )
+                                        dpg.add_slider_float(
+                                            label="Cov LR",
+                                            default_value=float(getattr(self, "optimization_cma_cov_lr", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_CMA_COV_LR", 0.30))),
+                                            min_value=float(getattr(ui_defaults, "OPTIMIZATION_CMA_COV_LR_MIN", 0.01)),
+                                            max_value=float(getattr(ui_defaults, "OPTIMIZATION_CMA_COV_LR_MAX", 1.0)),
+                                            callback=self._set_optimization_param,
+                                            user_data="optimization_cma_cov_lr",
+                                            width=compact_slider_w,
+                                            format="%.3f",
+                                            tag="ui_opt_cma_cov_lr",
+                                        )
+                                        dpg.add_input_float(
+                                            label="Cov Regularization",
+                                            default_value=float(getattr(self, "optimization_cma_cov_reg", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_CMA_COV_REG", 1e-5))),
+                                            min_value=float(getattr(ui_defaults, "OPTIMIZATION_CMA_COV_REG_MIN", 1e-8)),
+                                            max_value=float(getattr(ui_defaults, "OPTIMIZATION_CMA_COV_REG_MAX", 1e-2)),
+                                            min_clamped=True,
+                                            max_clamped=True,
+                                            step=1e-7,
+                                            step_fast=1e-6,
+                                            callback=self._set_optimization_param,
+                                            user_data="optimization_cma_cov_reg",
+                                            width=compact_slider_w,
+                                            format="%.6g",
+                                            tag="ui_opt_cma_cov_reg",
+                                        )
+                                        dpg.add_slider_float(
+                                            label="Cat. Mutation Prob",
+                                            default_value=float(getattr(self, "optimization_cma_category_mutation_prob", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_CMA_CATEGORY_MUTATION_PROB", 0.20))),
+                                            min_value=float(getattr(ui_defaults, "OPTIMIZATION_CMA_CATEGORY_MUTATION_PROB_MIN", 0.0)),
+                                            max_value=float(getattr(ui_defaults, "OPTIMIZATION_CMA_CATEGORY_MUTATION_PROB_MAX", 1.0)),
+                                            callback=self._set_optimization_param,
+                                            user_data="optimization_cma_category_mutation_prob",
+                                            width=compact_slider_w,
+                                            format="%.3f",
+                                            tag="ui_opt_cma_category_mut_prob",
+                                        )
+                                    with dpg.collapsing_header(label="Fitness Tuning", default_open=False, tag="ui_opt_fitness_tuning_tree"):
+                                        with dpg.tooltip(parent="ui_opt_fitness_tuning_tree"):
+                                            dpg.add_text("Fitness formula: -(error_w*mean_abs_error + ideal_input_w*mean_abs(ideal-input) + overshoot_w*mean_overshoot + stability_w*std_abs_error + effort_w*mean_abs_cmd + compute_w*mean_ctrl_compute_ms + noise_w*mean_abs_consecutive_diff)", wrap=300)
+                                        dpg.add_slider_float(
+                                            label="Error Weight",
+                                            default_value=float(getattr(self, "optimization_fitness_error_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_ERROR_WEIGHT", 1.0))),
+                                            min_value=float(getattr(ui_defaults, "OPTIMIZATION_FITNESS_ERROR_WEIGHT_MIN", 0.0)),
+                                            max_value=float(getattr(ui_defaults, "OPTIMIZATION_FITNESS_ERROR_WEIGHT_MAX", 10.0)),
+                                            callback=self._set_optimization_param,
+                                            user_data="optimization_fitness_error_weight",
+                                            width=compact_slider_w,
+                                            format="%.3f",
+                                            tag="ui_opt_fit_error_weight",
+                                        )
+                                        with dpg.tooltip(parent="ui_opt_fit_error_weight"):
+                                            dpg.add_text("Error Weight: Scales penalty on force-tracking error (|target - measured|). Higher values push the optimizer to prioritize target tracking accuracy.", wrap=300)
+                                        dpg.add_slider_float(
+                                            label="Ideal/Input Similarity Weight",
+                                            default_value=float(getattr(self, "optimization_fitness_ideal_input_similarity_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_IDEAL_INPUT_SIMILARITY_WEIGHT", 0.35))),
+                                            min_value=float(getattr(ui_defaults, "OPTIMIZATION_FITNESS_IDEAL_INPUT_SIMILARITY_WEIGHT_MIN", 0.0)),
+                                            max_value=float(getattr(ui_defaults, "OPTIMIZATION_FITNESS_IDEAL_INPUT_SIMILARITY_WEIGHT_MAX", 10.0)),
+                                            callback=self._set_optimization_param,
+                                            user_data="optimization_fitness_ideal_input_similarity_weight",
+                                            width=compact_slider_w,
+                                            format="%.3f",
+                                            tag="ui_opt_fit_ideal_input_similarity_weight",
+                                        )
+                                        with dpg.tooltip(parent="ui_opt_fit_ideal_input_similarity_weight"):
+                                            dpg.add_text("Ideal/Input Similarity Weight: Penalizes mismatch between ideal force model and controller input aggregate, improving physical realism alignment.", wrap=300)
+                                        dpg.add_slider_float(
+                                            label="Overshoot Weight",
+                                            default_value=float(getattr(self, "optimization_fitness_overshoot_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_OVERSHOOT_WEIGHT", 0.60))),
+                                            min_value=float(getattr(ui_defaults, "OPTIMIZATION_FITNESS_OVERSHOOT_WEIGHT_MIN", 0.0)),
+                                            max_value=float(getattr(ui_defaults, "OPTIMIZATION_FITNESS_OVERSHOOT_WEIGHT_MAX", 10.0)),
+                                            callback=self._set_optimization_param,
+                                            user_data="optimization_fitness_overshoot_weight",
+                                            width=compact_slider_w,
+                                            format="%.3f",
+                                            tag="ui_opt_fit_overshoot_weight",
+                                        )
+                                        with dpg.tooltip(parent="ui_opt_fit_overshoot_weight"):
+                                            dpg.add_text("Overshoot Weight: Penalizes measured force exceeding target magnitude, reducing aggressive transients during contact.", wrap=300)
+                                        dpg.add_slider_float(
+                                            label="Stability Weight",
+                                            default_value=float(getattr(self, "optimization_fitness_stability_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_STABILITY_WEIGHT", 0.20))),
+                                            min_value=float(getattr(ui_defaults, "OPTIMIZATION_FITNESS_STABILITY_WEIGHT_MIN", 0.0)),
+                                            max_value=float(getattr(ui_defaults, "OPTIMIZATION_FITNESS_STABILITY_WEIGHT_MAX", 10.0)),
+                                            callback=self._set_optimization_param,
+                                            user_data="optimization_fitness_stability_weight",
+                                            width=compact_slider_w,
+                                            format="%.3f",
+                                            tag="ui_opt_fit_stability_weight",
+                                        )
+                                        with dpg.tooltip(parent="ui_opt_fit_stability_weight"):
+                                            dpg.add_text("Stability Weight: Penalizes high variation (std) in tracking error over time, encouraging smoother force control responses.", wrap=300)
+                                        dpg.add_slider_float(
+                                            label="Command Effort Weight",
+                                            default_value=float(getattr(self, "optimization_fitness_command_effort_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_COMMAND_EFFORT_WEIGHT", 0.05))),
+                                            min_value=float(getattr(ui_defaults, "OPTIMIZATION_FITNESS_COMMAND_EFFORT_WEIGHT_MIN", 0.0)),
+                                            max_value=float(getattr(ui_defaults, "OPTIMIZATION_FITNESS_COMMAND_EFFORT_WEIGHT_MAX", 5.0)),
+                                            callback=self._set_optimization_param,
+                                            user_data="optimization_fitness_command_effort_weight",
+                                            width=compact_slider_w,
+                                            format="%.3f",
+                                            tag="ui_opt_fit_command_effort_weight",
+                                        )
+                                        with dpg.tooltip(parent="ui_opt_fit_command_effort_weight"):
+                                            dpg.add_text("Command Effort Weight: Penalizes large average grip command magnitude to prefer energy-efficient control strategies.", wrap=300)
+                                        dpg.add_slider_float(
+                                            label="Controller Compute Weight",
+                                            default_value=float(getattr(self, "optimization_fitness_controller_compute_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_CONTROLLER_COMPUTE_WEIGHT", 0.0))),
+                                            min_value=float(getattr(ui_defaults, "OPTIMIZATION_FITNESS_CONTROLLER_COMPUTE_WEIGHT_MIN", 0.0)),
+                                            max_value=float(getattr(ui_defaults, "OPTIMIZATION_FITNESS_CONTROLLER_COMPUTE_WEIGHT_MAX", 10.0)),
+                                            callback=self._set_optimization_param,
+                                            user_data="optimization_fitness_controller_compute_weight",
+                                            width=compact_slider_w,
+                                            format="%.3f",
+                                            tag="ui_opt_fit_controller_compute_weight",
+                                        )
+                                        with dpg.tooltip(parent="ui_opt_fit_controller_compute_weight"):
+                                            dpg.add_text("Controller Compute Weight: Penalizes higher controller advance-stage compute time (ms) to prefer lower-cost settings.", wrap=300)
+                                        dpg.add_slider_float(
+                                            label="Noise Quality Weight",
+                                            default_value=float(getattr(self, "optimization_fitness_noise_quality_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_NOISE_QUALITY_WEIGHT", 0.15))),
+                                            min_value=float(getattr(ui_defaults, "OPTIMIZATION_FITNESS_NOISE_QUALITY_WEIGHT_MIN", 0.0)),
+                                            max_value=float(getattr(ui_defaults, "OPTIMIZATION_FITNESS_NOISE_QUALITY_WEIGHT_MAX", 10.0)),
+                                            callback=self._set_optimization_param,
+                                            user_data="optimization_fitness_noise_quality_weight",
+                                            width=compact_slider_w,
+                                            format="%.3f",
+                                            tag="ui_opt_fit_noise_quality_weight",
+                                        )
+                                        with dpg.tooltip(parent="ui_opt_fit_noise_quality_weight"):
+                                            dpg.add_text("Noise Quality Weight: Penalizes high-frequency jitter in force error (mean |error[i+1] - error[i]|). Higher values favor smoother, better-filtered measurement signals.", wrap=300)
+                                        dpg.add_input_float(
+                                            label="Warmup Skip (s)",
+                                            default_value=float(getattr(self, "optimization_fitness_warmup_skip_s", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_WARMUP_SKIP_S", 0.05))),
+                                            callback=self._set_optimization_param,
+                                            user_data="optimization_fitness_warmup_skip_s",
+                                            width=compact_slider_w,
+                                            format="%.3f",
+                                            tag="ui_opt_fit_warmup_skip",
+                                        )
+                                        with dpg.tooltip(parent="ui_opt_fit_warmup_skip"):
+                                            dpg.add_text("Warmup Skip (s): Fixed duration (sim seconds) at the start of each evaluation ignored before scoring begins, removing transient startup dynamics.", wrap=300)
 
-                                    with dpg.tree_node(label="Run", default_open=True):
+                                    with dpg.collapsing_header(label="Run", default_open=True):
                                         with dpg.group(horizontal=True):
                                             dpg.add_button(label="Start", callback=self._start_optimization, width=icon_btn_w, tag="ui_btn_opt_start")
                                             dpg.add_button(label="Stop", callback=self._stop_optimization, width=icon_btn_w, tag="ui_btn_opt_stop")
@@ -1173,11 +1131,8 @@ class UILayoutMixin:
                                             width=compact_combo_w,
                                             tag="ui_opt_fidelity_profile",
                                         )
-                                        dpg.add_text(
-                                            "faithful: best sim/controller realism; balanced/throughput trade fidelity for speed.",
-                                            color=(150, 150, 150, 255),
-                                            wrap=compact_slider_w,
-                                        )
+                                        with dpg.tooltip(parent="ui_opt_fidelity_profile"):
+                                            dpg.add_text("faithful: best sim/controller realism; balanced/throughput trade fidelity for speed.", wrap=300)
                                         with dpg.tree_node(label="Settings", default_open=False):
                                             dpg.add_input_text(
                                                 label="Result Name",
@@ -1238,7 +1193,7 @@ class UILayoutMixin:
                                         dpg.add_text("generation: 0", tag="ui_opt_generation")
                                         dpg.add_text("best fitness: -", tag="ui_opt_best")
 
-                                    with dpg.tree_node(label="Results", default_open=False):
+                                    with dpg.collapsing_header(label="Results", default_open=False):
                                         dpg.add_combo(
                                             [],
                                             default_value="",
@@ -1402,7 +1357,8 @@ class UILayoutMixin:
                                                 dpg.add_input_int(label="", default_value=int(getattr(self, "optimization_mpc_horizon_min", ui_defaults.MPC_HORIZON_MIN)), callback=self._set_optimization_param, user_data="optimization_mpc_horizon_min", width=optimization_range_input_w, tag="ui_opt_mpc_horizon_min")
                                                 dpg.add_input_int(label="", default_value=int(getattr(self, "optimization_mpc_horizon_max", ui_defaults.MPC_HORIZON_MAX)), callback=self._set_optimization_param, user_data="optimization_mpc_horizon_max", width=optimization_range_input_w, tag="ui_opt_mpc_horizon_max")
                                         with dpg.group(tag="ui_opt_controller_fixed_group"):
-                                            dpg.add_text("Controller coevolution disabled: optimization uses manual controller values from the active configuration.", color=(160, 160, 160, 255), wrap=360)
+                                            with dpg.tooltip(parent="ui_opt_controller_fixed_group"):
+                                                dpg.add_text("Controller coevolution disabled: optimization uses manual controller values from the active configuration.", wrap=300)
 
                                     with dpg.tree_node(label="Material", default_open=False):
                                         material_body_items = list(self._sensor_tip_body_items())
@@ -1629,30 +1585,12 @@ class UILayoutMixin:
                                         dpg.add_slider_float(label="LookAt Z", default_value=self.state.camera_lookat_z, min_value=-1.0, max_value=1.0,
                                                              callback=self._set_var, user_data="camera_lookat_z", width=compact_slider_w, tag="ui_camera_lookat_z")
 
-                            with dpg.tree_node(label="Debug", default_open=False, tag="ui_debug_tree"):
-                                dpg.add_text(
-                                    "Live diagnostics are throttled to reduce runtime overhead.",
-                                    color=(170, 170, 170, 255),
-                                )
-                                dpg.add_spacer(height=2)
-                                with dpg.tree_node(label="Overview", default_open=True, tag="ui_dbg_group_overview"):
-                                    for idx in range(10):
-                                        dpg.add_text("-", tag=f"ui_dbg_overview_row_{idx:02d}")
-                                with dpg.tree_node(label="Runtime", default_open=False, tag="ui_dbg_group_runtime"):
-                                    for idx in range(24):
-                                        dpg.add_text("-", tag=f"ui_dbg_runtime_row_{idx:02d}")
-                                with dpg.tree_node(label="Force + Sensors", default_open=False, tag="ui_dbg_group_force_sensors"):
-                                    for idx in range(24):
-                                        dpg.add_text("-", tag=f"ui_dbg_force_sensors_row_{idx:02d}")
-                                with dpg.tree_node(label="Control", default_open=False, tag="ui_dbg_group_control"):
-                                    for idx in range(20):
-                                        dpg.add_text("-", tag=f"ui_dbg_control_row_{idx:02d}")
-                                with dpg.tree_node(label="Compatibility + Plugin", default_open=False, tag="ui_dbg_group_compatibility"):
-                                    for idx in range(14):
-                                        dpg.add_text("-", tag=f"ui_dbg_compatibility_row_{idx:02d}")
-                                with dpg.tree_node(label="Joint Offsets", default_open=False, tag="ui_dbg_group_offsets"):
-                                    for idx in range(24):
-                                        dpg.add_text("-", tag=f"ui_dbg_offsets_row_{idx:02d}")
+                            dpg.add_button(
+                                label="Show Debug",
+                                callback=self._toggle_debug_window,
+                                width=compact_action_btn_w,
+                                tag="ui_btn_toggle_debug",
+                            )
 
                 with dpg.child_window(border=False, width=-1, height=-1, no_scrollbar=True, no_scroll_with_mouse=True, horizontal_scrollbar=False, tag=self.right_panel_tag):
                     dpg.bind_item_theme(self.right_panel_tag, self._right_panel_theme)
@@ -1745,6 +1683,37 @@ class UILayoutMixin:
                             dpg.add_plot_axis(dpg.mvYAxis, label="Quality Space Y", tag="y_axis_opt_star")
                             dpg.set_axis_limits("x_axis_opt_star", -1.15, 1.15)
                             dpg.set_axis_limits("y_axis_opt_star", -1.15, 1.15)
+
+        with dpg.window(
+            label="Debug Panel",
+            tag="ui_debug_window",
+            width=420,
+            height=600,
+            pos=(10, 280),
+            show=False,
+            no_collapse=True,
+            on_close=self._on_debug_window_close,
+        ):
+            dpg.add_text("Live diagnostics are throttled to reduce runtime overhead.", wrap=400, color=(170, 170, 170, 255))
+            dpg.add_spacer(height=2)
+            with dpg.tree_node(label="Overview", default_open=True, tag="ui_dbg_group_overview"):
+                for idx in range(10):
+                    dpg.add_text("-", tag=f"ui_dbg_overview_row_{idx:02d}")
+            with dpg.tree_node(label="Runtime", default_open=False, tag="ui_dbg_group_runtime"):
+                for idx in range(24):
+                    dpg.add_text("-", tag=f"ui_dbg_runtime_row_{idx:02d}")
+            with dpg.tree_node(label="Force + Sensors", default_open=False, tag="ui_dbg_group_force_sensors"):
+                for idx in range(24):
+                    dpg.add_text("-", tag=f"ui_dbg_force_sensors_row_{idx:02d}")
+            with dpg.tree_node(label="Control", default_open=False, tag="ui_dbg_group_control"):
+                for idx in range(20):
+                    dpg.add_text("-", tag=f"ui_dbg_control_row_{idx:02d}")
+            with dpg.tree_node(label="Compatibility + Plugin", default_open=False, tag="ui_dbg_group_compatibility"):
+                for idx in range(14):
+                    dpg.add_text("-", tag=f"ui_dbg_compatibility_row_{idx:02d}")
+            with dpg.tree_node(label="Joint Offsets", default_open=False, tag="ui_dbg_group_offsets"):
+                for idx in range(24):
+                    dpg.add_text("-", tag=f"ui_dbg_offsets_row_{idx:02d}")
 
     def _finalize_build(self):
         dpg.show_viewport()

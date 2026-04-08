@@ -1838,3 +1838,17 @@ class UIControlsMixin:
         self._sync_optimization_best_candidate_combo()
         self._sync_optimization_saved_result_list()
         self._sync_optimization_runtime_feedback()
+
+    def _toggle_debug_window(self, sender: object = None, app_data: object = None, user_data: object = None) -> None:
+        """Toggle visibility of the floating debug window."""
+        visible = dpg.is_item_shown("ui_debug_window")
+        if visible:
+            dpg.hide_item("ui_debug_window")
+            dpg.set_item_label("ui_btn_toggle_debug", "Show Debug")
+        else:
+            dpg.show_item("ui_debug_window")
+            dpg.set_item_label("ui_btn_toggle_debug", "Hide Debug")
+
+    def _on_debug_window_close(self, sender: object = None, app_data: object = None, user_data: object = None) -> None:
+        """Handle debug window close via X button."""
+        dpg.set_item_label("ui_btn_toggle_debug", "Show Debug")
