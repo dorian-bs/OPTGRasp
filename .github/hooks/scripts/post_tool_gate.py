@@ -349,6 +349,21 @@ def _check_python_docs(repo_root: Path, py_files: list[str]) -> list[str]:
                     fails.append(f"{rel}:{line_no}: use 'X | Y' instead of 'Union[X, Y]'")
                     break  # one warning per file
 
+        # Check for bare 'except Exception:' without safety-net comment (warning)
+        if not is_test:
+            lines = source.splitlines()
+            for line_no, line in enumerate(lines, 1):
+                stripped = line.strip()
+                if stripped in ("except Exception:", "except Exception as exc:"):
+                    # Allow if preceding or same line has '# safety-net:' comment
+                    prev_line = lines[line_no - 2].strip() if line_no >= 2 else ""
+                    if "# safety-net:" not in stripped and "# safety-net:" not in prev_line:
+                        fails.append(
+                            f"{rel}:{line_no}: bare 'except Exception' — "
+                            f"catch specific types or add '# safety-net: <reason>' comment"
+                        )
+                        break  # one warning per file
+
         for node in tree.body:
             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 if is_test and node.name.startswith("test_"):

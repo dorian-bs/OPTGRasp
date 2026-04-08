@@ -10,6 +10,8 @@
 - Do NOT modify SharedState without lock protection.
 - Do NOT add backward-compatibility shims — fix the interface directly.
 - Do NOT read more than 5 files before starting implementation — load on demand.
+- Do NOT catch bare `Exception` — always catch the narrowest applicable types.
+- Do NOT let any single source file grow past 1,000 lines — decompose into sub-mixins or modules.
 
 ## Mission
 Optimize tactile grasp simulation for realistic sim-to-real transfer.
@@ -26,6 +28,11 @@ Optimize tactile grasp simulation for realistic sim-to-real transfer.
 3. SharedState UI/physics interactions must be lock-safe
 4. Deterministic scenario synchronization and reset lifecycle
 5. XML path/string loading behavior must stay consistent
+
+## Evolving Governance
+Invariants, frozen references, and governance files CAN be updated when the change is
+justified, documented in the commit message, and all tests remain green. The goal is
+quality evolution, not stasis.
 
 ## Architecture
 - **Dual-thread**: UIManager <-> SharedState <-> PhysicsThread
@@ -78,7 +85,7 @@ src/robot_grasp/
   ui/
     dashboard/     # DearPyGui dashboard (layout, controls, plots, protocols)
     runtime/       # App assembly, physics thread, SharedState, persistence
-src/tests/         # 663+ tests, Python 3.13
+src/tests/         # 830+ tests, Python 3.13
 run/               # Entry points (UI, optimization, profiling, validation)
 data/              # XML scenes, control profiles, sensor models, scenarios
 ```
@@ -160,13 +167,14 @@ Use `robot_grasp.config.runtime_logging`:
 - **Function/method docstrings**: imperative mood ("Compute X", not "Computes" or "Execute X"), Google-style Args/Returns/Raises — public and protected required; private only when >15 lines or non-obvious
 - **Type annotations**: all parameters and return types annotated; use `X | None` not `Optional[X]`
 - **No type duplication**: types live in signatures, not repeated in docstrings
+- **Exception handling**: catch specific types (`ValueError`, `OSError`, `KeyError`), never bare `Exception`
 - Use structured logging, not print()
 
 ## Known Issues
-- 4 pre-existing failures in `test_optimization_fitness_components.py` — do not block on these.
 - CasADi QP solver may return stale solutions when horizon parameters change mid-run — always trigger a controller reset.
 - DearPyGui item tags are API contracts — renaming tags breaks persistence and must be migrated explicitly.
 - Sensor sign conventions differ between model families — check `docs/design/sensor-modeling.md` before modifying inference paths.
+- `optimization.py` was decomposed into sub-mixins (`orchestration.py`, `headless.py`, `workers.py`) — `mock.patch()` targets in tests must reference the module where the code lives, not the original monolith.
 
 ## Agent Specialization
 When delegating or scoping work, use domain specialists defined in `.github/agents/`:

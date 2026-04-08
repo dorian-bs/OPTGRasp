@@ -1,8 +1,8 @@
 ---
 type: agent
 status: active
-updated: 2026-04-07
-version: 3.0
+updated: 2026-04-08
+version: 4.0
 tags: [agent, ui, shared-state, dashboard]
 name: "UI"
 description: "Dashboard layout, SharedState locking, persistence, and UI-thread/physics-thread boundaries."
@@ -38,6 +38,7 @@ Read `docs/design/runtime-architecture.md` and these source modules:
 - Preserve persistence schema compatibility or version changes explicitly.
 - Keep callback side effects deterministic and bounded.
 - All new/modified code must follow `CLAUDE.md > Python Conventions`: imperative docstrings (never "Execute X"), full type annotations with `X | None` syntax, file-specific module docstrings.
+- Catch specific exceptions — never bare `except Exception:` in new code.
 
 ## Hand-Off Protocol
 Hand off to Runtime when SharedState mutations affect physics loop invariants.
@@ -47,6 +48,7 @@ Hand off to Optimization when UI-coupled worker behavior changes.
 - DPG item-tag rename breaking persistence without explicit migration.
 - Callback side-effects outside lock boundary causing non-deterministic state.
 - Reset-sensitive changes not triggering `_request_full_env_reset`.
+- Using `except Exception:` that swallows actionable errors (e.g., `KeyError` from DPG item state).
 
 ## Context Budget
 Read `CLAUDE.md` + domain doc + at most 3 source files before starting.

@@ -1,8 +1,8 @@
 ---
 type: instruction
 status: active
-updated: 2026-04-07
-version: 3.0
+updated: 2026-04-08
+version: 4.0
 tags: [instruction, agentic, governance]
 description: "Convention for editing agentic assets under .github/."
 name: "Agentic Toolkit Governance Convention"
@@ -22,6 +22,14 @@ Apply when editing `.github/` markdown assets.
 5. **Mirror**: update `docs/llm/agent-workflow.md` when active surfaces change.
 6. **Agent sections**: agent files must include Hand-Off Protocol, Known Failure Modes, and Context Budget sections.
 7. **CLAUDE.md reference**: agent Validation sections must reference `CLAUDE.md > Test Commands` instead of inlining commands.
+
+## Evolving Governance
+
+Governance files (agents, instructions, hooks, CLAUDE.md) are living documents.
+Changes that improve accuracy, reflect codebase evolution, or fix stale information are
+welcome. The bar is: the change must be justified, tested, and must not weaken safety
+invariants. Frozen references (paper, equations) follow the same principle — update when
+genuinely necessary, not casually.
 
 ## Validation
 

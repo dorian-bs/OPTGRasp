@@ -165,6 +165,20 @@ MAX_SIZE = 128                       # skip — type is obvious
 - Do not hide behavior changes behind compatibility shims.
 - Preserve deterministic scenario and reset behavior.
 
+## Exception Handling
+
+- `except Exception:` is banned in new code. Catch the narrowest applicable types.
+- Acceptable: `except (ValueError, TypeError, KeyError):`, `except OSError:`, etc.
+- Top-level safety nets in thread/process entry points MAY use `except Exception:` with a
+  `# safety-net: <reason>` comment explaining why the broad catch is necessary.
+- When tightening existing broad catches, verify all failure paths are still handled.
+
+## File Size Discipline
+
+- No single source file should exceed 1,000 lines. If it does, decompose into sub-mixins,
+  helper modules, or separate concerns.
+- When decomposing, update all `mock.patch()` targets in tests to reference the new module.
+
 ## Editing Rhythm
 
 1. Read the target file and immediate collaborators.

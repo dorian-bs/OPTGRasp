@@ -1,8 +1,8 @@
 ---
 type: agent
 status: active
-updated: 2026-04-07
-version: 3.0
+updated: 2026-04-08
+version: 4.0
 tags: [agent, optimization, reproducibility]
 name: "Optimization"
 description: "Headless optimization, objective functions, scenario sampling, and result artifact contracts."
@@ -22,7 +22,10 @@ Read `docs/design/optimization-engine.md` and these source modules:
 - `src/robot_grasp/optimization/core/fitness.py` — fitness evaluation
 - `src/robot_grasp/optimization/variables/registry.py` — variable registry
 - `src/robot_grasp/optimization/headless_runner.py` — headless batch execution
-- `src/robot_grasp/ui/dashboard/analysis/optimization.py` — UI optimization mixin
+- `src/robot_grasp/ui/dashboard/analysis/optimization.py` — DPG optimization controls (659 lines)
+- `src/robot_grasp/ui/dashboard/analysis/orchestration.py` — non-DPG evolution logic (2,896 lines)
+- `src/robot_grasp/ui/dashboard/analysis/headless.py` — headless subprocess mgmt (370 lines)
+- `src/robot_grasp/ui/dashboard/analysis/workers.py` — process-pool worker isolation (474 lines)
 
 ## Mental Model
 1. **UI-driven preference assembly**: optimization mixin captures ranges/selectors and controller/material/scenario constraints.

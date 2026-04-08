@@ -487,17 +487,23 @@ class RobustGraspMPC(ControllerBase):
         lbx = qp_data["lbx"]
         ubx = qp_data["ubx"]
 
-        # Warm-start: shift previous solution.
+        # Warm-start: shift previous solution forward by one step.
         x0 = self._compiled_x0
         prev_du = x0[:N].copy()
         if N > 1:
             x0[:N - 1] = prev_du[1:]
             x0[N - 1] = prev_du[-1]
+        # F_pred: shift [F0, F1, ..., FN] → [F_est, F2, F3, ..., FN, FN]
         prev_f = x0[N:].copy()
-        if prev_f.shape[0] > 1:
-            x0[N + 1: 2 * N + 1] = prev_f[1:-1] if prev_f.shape[0] > 2 else prev_f[1:]
-            x0[2 * N] = prev_f[-1]
         x0[N] = float(self.F_est)
+        if N >= 2:
+            x0[N + 1: 2 * N] = prev_f[2: N + 1]
+        x0[2 * N] = prev_f[N] if prev_f.shape[0] > N else float(self.F_est)
+
+        # Clamp x0 to current bounds to avoid infeasible warm-start.
+        lbx_arr = np.asarray(lbx).flatten()
+        ubx_arr = np.asarray(ubx).flatten()
+        np.clip(x0, lbx_arr, ubx_arr, out=x0)
 
         sol = self._conic_solver(
             h=H,
