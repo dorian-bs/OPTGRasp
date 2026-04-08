@@ -17,6 +17,7 @@ import logging
 import dearpygui.dearpygui as dpg
 import numpy as np
 
+from robot_grasp.config.runtime_logging import log_event
 from robot_grasp.config.scenarios import list_scenario_labels, scenario_id_to_label, scenario_label_to_id
 from robot_grasp.robotics.sensing import defaults as sensor_defaults
 import robot_grasp.ui.runtime.shared.defaults as ui_defaults
@@ -86,8 +87,8 @@ class UILayoutMixin:
                     val = int(getattr(dpg, fn_name)())
                     if val > 0:
                         return val
-                except Exception:
-                    logger.debug("viewport_height_query_failed", extra={"fn_name": str(fn_name)})
+                except (SystemError, RuntimeError, TypeError, ValueError):
+                    log_event(logger, logging.DEBUG, "viewport_height_query_failed", "Viewport height query failed", fn_name=str(fn_name))
                     continue
         return 900
 
@@ -103,8 +104,8 @@ class UILayoutMixin:
                     val = int(getattr(dpg, fn_name)())
                     if val > 0:
                         return val
-                except Exception:
-                    logger.debug("viewport_width_query_failed", extra={"fn_name": str(fn_name)})
+                except (SystemError, RuntimeError, TypeError, ValueError):
+                    log_event(logger, logging.DEBUG, "viewport_width_query_failed", "Viewport width query failed", fn_name=str(fn_name))
                     continue
         return 1600
 
@@ -124,8 +125,8 @@ class UILayoutMixin:
                 rect_w, _ = dpg.get_item_rect_size(self.left_panel_tag)
                 if rect_w > 64:
                     left_inner_w = int(rect_w)
-            except Exception:
-                logger.debug("left_panel_rect_size_failed", extra={"tag": str(self.left_panel_tag)})
+            except (SystemError, RuntimeError):
+                log_event(logger, logging.DEBUG, "left_panel_rect_size_failed", "Left panel rect size query failed", tag=str(self.left_panel_tag))
 
         camera_panel_w = left_inner_w
         if dpg.does_item_exist(self.camera_panel_tag):
@@ -133,8 +134,8 @@ class UILayoutMixin:
                 rect_w, _ = dpg.get_item_rect_size(self.camera_panel_tag)
                 if rect_w > 64:
                     camera_panel_w = int(rect_w)
-            except Exception:
-                logger.debug("camera_panel_rect_size_failed", extra={"tag": str(self.camera_panel_tag)})
+            except (SystemError, RuntimeError):
+                log_event(logger, logging.DEBUG, "camera_panel_rect_size_failed", "Camera panel rect size query failed", tag=str(self.camera_panel_tag))
 
         # Size plots from the actual graph panel when available so titles/axes fit
         # without manual padding hacks or persistent edge gaps.
@@ -147,8 +148,8 @@ class UILayoutMixin:
                     right_w = int(rect_w)
                 if rect_h > 64:
                     right_h = int(rect_h)
-            except Exception:
-                logger.debug("right_panel_rect_size_failed", extra={"tag": str(self.right_panel_tag)})
+            except (SystemError, RuntimeError):
+                log_event(logger, logging.DEBUG, "right_panel_rect_size_failed", "Right panel rect size query failed", tag=str(self.right_panel_tag))
 
         metrics = compute_responsive_layout_metrics(
             viewport_width=vw,
@@ -1513,7 +1514,7 @@ class UILayoutMixin:
                                             scenario_id = scenario_label
                                             try:
                                                 scenario_id = str(scenario_label_to_id(scenario_label))
-                                            except Exception:
+                                            except (KeyError, ValueError):
                                                 scenario_id = str(scenario_label)
                                             tag = f"ui_opt_scenario_cb_{idx}"
                                             self.optimization_scenario_checkbox_tags[scenario_id] = tag

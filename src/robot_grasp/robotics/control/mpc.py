@@ -19,7 +19,6 @@ from __future__ import annotations
 
 import logging
 from enum import Enum
-from typing import Union
 
 import casadi as ca
 import numpy as np
@@ -419,7 +418,7 @@ class RobustGraspMPC(ControllerBase):
         current_force: float,
         dt: float,
         z_accel: float = 0.0,
-        target_force: Union[float, list, np.ndarray] = 1.5,
+        target_force: float | list | np.ndarray = 1.5,
     ) -> float:
         """Solve one MPC step and return bounded control output."""
 

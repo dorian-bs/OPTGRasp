@@ -13,7 +13,7 @@ Invariants and safety constraints:
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Sequence, Union
+from typing import Sequence
 
 import mujoco
 
@@ -45,7 +45,7 @@ class MultiActuatorTopology:
     actuator_dirs: list[float]
 
 
-GripperTopology = Union[BilateralTopology, MultiActuatorTopology, SingleActuatorTopology]
+GripperTopology = BilateralTopology | MultiActuatorTopology | SingleActuatorTopology
 
 
 

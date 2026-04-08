@@ -1,3 +1,10 @@
+---
+type: reference
+status: frozen
+updated: 2026-04-07
+tags: [n1, equations, sensor, reference]
+---
+
 # N1 Equation Sheet
 
 Mathematical contract for the N1 analytical pneumatic sensing family.

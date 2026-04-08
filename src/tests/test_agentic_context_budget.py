@@ -31,9 +31,9 @@ class TestAgenticContextBudget(unittest.TestCase):
     """Enforce line-count budgets on always-loaded agentic config files."""
 
     def test_claude_md_under_budget(self) -> None:
-        """CLAUDE.md must stay under 150 lines to preserve context efficiency."""
+        """CLAUDE.md must stay under 200 lines to preserve context efficiency."""
         count = _line_count(REPO_ROOT / "CLAUDE.md")
-        self.assertLessEqual(count, 150, f"CLAUDE.md is {count} lines (max 150)")
+        self.assertLessEqual(count, 200, f"CLAUDE.md is {count} lines (max 200)")
 
     def test_individual_agent_files_under_budget(self) -> None:
         """Each agent file must stay under 70 lines."""

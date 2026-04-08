@@ -17,7 +17,6 @@ Invariants and safety constraints:
 from __future__ import annotations
 
 import logging
-from typing import Union
 
 import numpy as np
 
@@ -82,7 +81,7 @@ class PIDController(ControllerBase):
         self.last_i = float(self.ki * self.integral)
         return float(open_loop_output)
 
-    def update(self, measurement: float, dt: float, target_force: Union[float, list, np.ndarray, None] = None) -> float:
+    def update(self, measurement: float, dt: float, target_force: float | list | np.ndarray | None = None) -> float:
         """Update PID state and return new bounded command output."""
 
         if dt <= 0.0:

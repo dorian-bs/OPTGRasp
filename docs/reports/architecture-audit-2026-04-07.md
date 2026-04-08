@@ -1,3 +1,10 @@
+---
+type: report
+status: active
+updated: 2026-04-07
+tags: [audit, architecture, report]
+---
+
 # Architecture Audit — src/ Structure, Organisation & Separation
 
 **Date:** 2026-04-07

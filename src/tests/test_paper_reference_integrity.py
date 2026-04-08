@@ -1,10 +1,10 @@
 """Regression guard for the frozen paper reference document.
 
 Role in runtime architecture:
-    Prevents accidental content reduction of docs/paper-hardman-2025.md during
+    Prevents accidental content reduction of docs/reference/paper-hardman-2025.md during
     documentation reworks by enforcing section presence and minimum content floor.
 Key collaborators:
-    - docs/paper-hardman-2025.md
+    - docs/reference/paper-hardman-2025.md
 Invariants and safety constraints:
     - All required sections must remain present in the document.
     - Document must not shrink below its established content floor.
@@ -17,7 +17,7 @@ import unittest
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-PAPER_PATH = REPO_ROOT / "docs" / "paper-hardman-2025.md"
+PAPER_PATH = REPO_ROOT / "docs" / "reference" / "paper-hardman-2025.md"
 
 # Sections that must always exist — derived from paper structure.
 REQUIRED_SECTIONS = [

@@ -68,7 +68,7 @@ def infer_is_passive_model(model_name: str) -> bool:
     return sensor_defaults.canonical_sensor_model_name(model_name) in _PASSIVE_SENSOR_FAMILIES
 
 
-def _repo_root_from_data_dir(data_dir) -> Path:
+def _repo_root_from_data_dir(data_dir: Path) -> Path:
     root = Path(data_dir)
     parents = list(root.parents)
     if len(parents) >= 2:
@@ -78,7 +78,7 @@ def _repo_root_from_data_dir(data_dir) -> Path:
     return root
 
 
-def _resolve_surrogate_artifact_path(artifact_path: Any, data_dir) -> Path:
+def _resolve_surrogate_artifact_path(artifact_path: Any, data_dir: Path) -> Path:
     data_root = Path(data_dir)
     default_path = data_root / "surrogate" / "A2_surrogate.npz"
     if artifact_path is None:
@@ -138,10 +138,10 @@ def _coerce_channel(cfg: Mapping[str, Any]) -> int:
 def build_sensor_processor(
     sensor_name: str,
     config_value: str | Mapping[str, Any],
-    data_dir,
+    data_dir: Path,
     saturate_limits: bool = True,
     strict_mode: bool = False,
-):
+) -> tuple[Any, dict[str, Any], dict[str, Any]]:
     """Build one sensor processor and normalized config from UI/runtime settings."""
 
     saturate_limits = bool(saturate_limits)
@@ -398,14 +398,26 @@ class SensorProcessorCache:
         self._cache: dict[tuple, tuple] = {}
 
     @staticmethod
-    def _make_key(sensor_name, config_value, saturate_limits, strict_mode):
+    def _make_key(
+        sensor_name: str,
+        config_value: str | Mapping[str, Any],
+        saturate_limits: bool,
+        strict_mode: bool,
+    ) -> tuple:
         if isinstance(config_value, Mapping):
             cfg_items = tuple(sorted((str(k), str(v)) for k, v in config_value.items()))
         else:
             cfg_items = (str(config_value),)
         return (str(sensor_name), cfg_items, bool(saturate_limits), bool(strict_mode))
 
-    def get_or_build(self, sensor_name, config_value, data_dir, saturate_limits=True, strict_mode=False):
+    def get_or_build(
+        self,
+        sensor_name: str,
+        config_value: str | Mapping[str, Any],
+        data_dir: Path,
+        saturate_limits: bool = True,
+        strict_mode: bool = False,
+    ) -> tuple[Any, dict[str, Any], dict[str, Any]]:
         """Return cached (processor, normalized_cfg, default_ctx) or build new."""
         key = self._make_key(sensor_name, config_value, saturate_limits, strict_mode)
         cached = self._cache.get(key)
@@ -440,6 +452,6 @@ class SensorProcessorCache:
         )
         return result
 
-    def clear(self):
+    def clear(self) -> None:
         """Clear cache. Call on optimization stop."""
         self._cache.clear()

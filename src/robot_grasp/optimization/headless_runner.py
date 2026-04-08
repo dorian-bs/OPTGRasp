@@ -15,10 +15,13 @@ Invariants and safety constraints:
     - Keep behavior deterministic for fixed inputs and fixed scenario state.
 """
 
+from __future__ import annotations
+
 import json
 import logging
 import time
 from pathlib import Path
+from typing import Any
 
 from robot_grasp.config.paths import ASSETS_DIR
 from robot_grasp.config.runtime_logging import log_event
@@ -30,7 +33,7 @@ from robot_grasp.optimization.core import defaults as opt_defaults
 logger = logging.getLogger(__name__)
 
 
-def discover_optimizable_xmls():
+def discover_optimizable_xmls() -> list[str]:
     """Discover XML assets that are valid optimization targets."""
 
     xmls = []
@@ -47,12 +50,12 @@ def discover_optimizable_xmls():
     return xmls
 
 
-def _sanitize_result_suffix(xml_rel_path):
+def _sanitize_result_suffix(xml_rel_path: str) -> str:
     safe = str(xml_rel_path).replace("/", "_").replace(".xml", "")
     return safe.replace(" ", "_")
 
 
-def _wait_for_reset_cycle(state, timeout_s=12.0):
+def _wait_for_reset_cycle(state: Any, timeout_s: float = 12.0) -> bool:
     deadline = time.time() + float(timeout_s)
     while time.time() < deadline:
         with state.lock:
@@ -62,7 +65,7 @@ def _wait_for_reset_cycle(state, timeout_s=12.0):
     return False
 
 
-def _write_progress_file(progress_path, payload):
+def _write_progress_file(progress_path: Path | None, payload: dict[str, Any]) -> None:
     if progress_path is None:
         return
     try:
@@ -70,11 +73,12 @@ def _write_progress_file(progress_path, payload):
         with tmp_path.open("w", encoding="utf-8") as f:
             json.dump(payload, f, indent=2)
         tmp_path.replace(progress_path)
-    except Exception:
-        pass
+    except (OSError, TypeError, ValueError):
+        log_event(logger, logging.WARNING, "progress_file_write_failed",
+                  "Failed to write optimization progress file", path=str(progress_path))
 
 
-def build_headless_session(state, config, *, session_class=None):
+def build_headless_session(state: Any, config: dict[str, Any], *, session_class: type | None = None) -> Any:
     """Construct a headless optimization session using the given *session_class*.
 
     If *session_class* is ``None`` a late import is used to resolve the
@@ -105,13 +109,13 @@ def build_headless_session(state, config, *, session_class=None):
     return session_class(state, config)
 
 
-def _apply_config(session, config):
+def _apply_config(session: Any, config: dict[str, Any]) -> None:
     """Apply optimization config dict to a session object."""
 
     defaults = dict(opt_defaults.optimization_preferences_defaults())
     defaults["optimization_controller_genes_text"] = ""
 
-    def _cast_like(default_value, raw_value):
+    def _cast_like(default_value: Any, raw_value: Any) -> Any:
         if isinstance(default_value, bool):
             return bool(raw_value)
         if isinstance(default_value, int) and not isinstance(default_value, bool):
@@ -137,15 +141,15 @@ def _apply_config(session, config):
 
 
 def run_headless_optimization_batch(
-    config,
-    xml_list,
+    config: dict[str, Any],
+    xml_list: list[str] | None,
     *,
-    result_prefix="",
-    progress_file="",
-    state_factory=None,
-    physics_factory=None,
-    session_factory=None,
-):
+    result_prefix: str = "",
+    progress_file: str = "",
+    state_factory: Any = None,
+    physics_factory: Any = None,
+    session_factory: Any = None,
+) -> list[dict[str, Any]]:
     """Run optimization batch with one physics thread and no renderer.
 
     *state_factory*, *physics_factory*, and *session_factory* are
@@ -177,8 +181,9 @@ def run_headless_optimization_batch(
         startup_profile = str(config.get("active_profile", "") or "")
         if startup_profile:
             state.load_controller(startup_profile)
-    except Exception:
-        pass
+    except (OSError, ValueError, KeyError):
+        log_event(logger, logging.WARNING, "headless_startup_profile_load_failed",
+                  "Failed to load startup profile for headless optimization, using defaults")
 
     state.load_sensor_preferences()
     state.headless_no_render = True
@@ -242,7 +247,7 @@ def run_headless_optimization_batch(
             xml_total=int(len(xmls)),
         )
 
-        def _on_generation_progress(_payload):
+        def _on_generation_progress(_payload: dict[str, Any]) -> None:
             with state.lock:
                 mean_hist = [float(v) for v in list(getattr(state, "optimization_generation_history", []))]
                 best_hist = [float(v) for v in list(getattr(state, "optimization_best_history", []))]

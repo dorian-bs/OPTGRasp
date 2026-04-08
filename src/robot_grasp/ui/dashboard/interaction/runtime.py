@@ -21,6 +21,7 @@ import time
 import dearpygui.dearpygui as dpg
 import numpy as np
 from robot_grasp.config.paths import ASSETS_DIR
+from robot_grasp.config.runtime_logging import log_event
 from robot_grasp.robotics.robots.profiles import default_camera_for_xml, default_scenario_for_xml
 from robot_grasp.config.scenarios import scenario_id_to_label
 from robot_grasp.robotics.robots.profiles import default_controller_profile_for_xml
@@ -936,7 +937,7 @@ class UIRuntimeMixin:
             # Allow terminal Ctrl+C to stop the UI without a traceback.
             logger.info("GUI loop interrupted by user (Ctrl+C), shutting down.")
         except Exception as e:
-            logger.warning("GUI thread non-fatal exception: %s", e, exc_info=True)
+            log_event(logger, logging.WARNING, "gui_thread_exception", "GUI thread non-fatal exception: %s" % e)
         finally:
             try:
                 if hasattr(self, "_terminate_headless_optimizations"):

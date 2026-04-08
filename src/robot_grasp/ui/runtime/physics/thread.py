@@ -98,7 +98,8 @@ class PhysicsThread(
             )
         )
         self._optimization_control_cfg_cache = None
-        
+        self._stop_event = threading.Event()
+
         self.env = None
         self.renderer = None
         self.free_camera = None
@@ -865,6 +866,10 @@ class PhysicsThread(
         self.capture_frame()
         return True
 
+    def request_stop(self) -> None:
+        """Signal the physics loop to exit at its next iteration boundary."""
+        self._stop_event.set()
+
     def run(self):
         """Run the perpetual physics/control/render loop.
 
@@ -885,7 +890,7 @@ class PhysicsThread(
         with self.state.lock:
             last_ctrl_type = self.state.controller_type
             
-        while True:
+        while not self._stop_event.is_set():
             loop_t0 = time.perf_counter()
             stage_times = {}
 

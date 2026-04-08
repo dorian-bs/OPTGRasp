@@ -12,11 +12,12 @@ Invariants and safety constraints:
     - Keep runtime state transitions explicit and deterministic across reset/start/stop operations.
 """
 
+import json
+import logging
 import math
 import random
 import threading
 import time
-import json
 import collections
 import heapq
 import subprocess
@@ -84,6 +85,8 @@ from robot_grasp.ui.dashboard.helpers.normalization import (
     clamp_int,
     normalize_range_pair,
 )
+
+logger = logging.getLogger(__name__)
 
 
 class UIOptimizationMixin:
@@ -1123,7 +1126,8 @@ class UIOptimizationMixin:
                 for name in list(self._sensor_family_items() or [])
                 if str(name).strip()
             ]
-        except Exception:
+        except (TypeError, ValueError, AttributeError):
+            log_event(logger, logging.DEBUG, "sensor_family_list_failed", "Failed to enumerate sensor families")
             available = []
 
         available = [name for name in available if name]
@@ -1428,7 +1432,7 @@ class UIOptimizationMixin:
     def _scenario_duration_s(scenario_id):
         try:
             scenario = get_scenario(str(scenario_id))
-        except Exception:
+        except (KeyError, ValueError):
             return None
 
         max_candidates = []
@@ -1512,7 +1516,7 @@ class UIOptimizationMixin:
             return False
         try:
             return bool(stop_event.is_set())
-        except Exception:
+        except (RuntimeError, AttributeError):
             return False
 
     def _evaluate_candidate(self, candidate, baseline_overrides, *, scenario_pool=None, rng=None):
@@ -1976,8 +1980,8 @@ class UIOptimizationMixin:
                 return
             try:
                 progress_callback(dict(payload or {}))
-            except Exception:
-                pass
+            except (TypeError, ValueError, RuntimeError):
+                log_event(logger, logging.DEBUG, "progress_callback_failed", "Optimization progress callback failed")
 
         def _safe_metric(raw_value):
             try:
@@ -2470,8 +2474,8 @@ class UIOptimizationMixin:
                                     rng=rng,
                                 )
                                 preview_completed = True
-                            except Exception:
-                                pass
+                            except (RuntimeError, ValueError, TypeError):
+                                log_event(logger, logging.DEBUG, "preview_eval_failed", "Preview candidate evaluation failed")
                             preview_elapsed_s = float(max(0.0, time.perf_counter() - preview_start_s))
                             parallel_preview_eval_runs += 1
                             generation_preview_eval_runs += 1
@@ -2490,7 +2494,7 @@ class UIOptimizationMixin:
                             wait_start_s = float(time.perf_counter())
                             try:
                                 worker_row = future.result() or {}
-                            except Exception as exc:
+                            except (RuntimeError, ValueError, TypeError, OSError) as exc:
                                 worker_row = {
                                     "candidate": dict(candidate),
                                     "fitness": float("-inf"),
@@ -2925,8 +2929,9 @@ class UIOptimizationMixin:
                 "done": True,
             })
 
-        except Exception as exc:
+        except (RuntimeError, ValueError, TypeError, OSError, KeyError) as exc:
             failed_exc = exc
+            log_event(logger, logging.WARNING, "optimization_run_failed", "Optimization run failed", error=str(exc))
             with self.state.lock:
                 self.state.optimization_status = f"failed: {exc}"
 
@@ -2949,8 +2954,8 @@ class UIOptimizationMixin:
             if worker_pool is not None:
                 try:
                     worker_pool.shutdown(wait=True, cancel_futures=True)
-                except Exception:
-                    pass
+                except (RuntimeError, OSError):
+                    log_event(logger, logging.DEBUG, "worker_pool_shutdown_failed", "Worker pool shutdown failed")
 
             # When the user stopped the optimization and a best candidate
             # exists, apply it to the runtime so the shown simulation resets
@@ -3061,8 +3066,8 @@ class UIOptimizationMixin:
                 from robot_grasp.simulator.pinch_task import clear_model_cache
                 clear_xml_cache()
                 clear_model_cache()
-            except Exception:
-                pass
+            except (ImportError, RuntimeError):
+                log_event(logger, logging.DEBUG, "cache_clear_failed", "Failed to clear optimization caches")
 
         if failed_exc is not None and bool(raise_on_failure):
             raise failed_exc
@@ -3141,8 +3146,8 @@ class UIOptimizationMixin:
         if stop_event is not None:
             try:
                 stop_event.set()
-            except Exception:
-                pass
+            except (RuntimeError, AttributeError):
+                log_event(logger, logging.DEBUG, "stop_event_set_failed", "Failed to set optimization stop event")
 
         if headless_active:
             self._terminate_headless_optimizations(wait_s=1.0, status_text="headless stopped by user")
@@ -3438,7 +3443,7 @@ class UIOptimizationMixin:
             for p in active:
                 try:
                     pgid = int(os.getpgid(int(getattr(p, "pid", -1) or -1)))
-                except Exception:
+                except (OSError, ProcessLookupError):
                     pgid = -1
                 if pgid > 0 and pgid not in group_seen:
                     group_seen.add(pgid)
@@ -3449,14 +3454,14 @@ class UIOptimizationMixin:
             for pgid in group_ids:
                 try:
                     os.killpg(pgid, signal.SIGTERM)
-                except Exception:
-                    pass
+                except (OSError, ProcessLookupError):
+                    log_event(logger, logging.DEBUG, "killpg_sigterm_failed", "Failed to send SIGTERM to process group", pgid=pgid)
 
         for p in active:
             try:
                 p.terminate()
-            except Exception:
-                pass
+            except (OSError, ProcessLookupError):
+                log_event(logger, logging.DEBUG, "process_terminate_failed", "Failed to terminate headless process")
 
         deadline = time.time() + float(max(0.0, wait_s))
         for p in active:
@@ -3465,22 +3470,22 @@ class UIOptimizationMixin:
                 break
             try:
                 p.wait(timeout=remaining)
-            except Exception:
-                pass
+            except (OSError, subprocess.TimeoutExpired):
+                log_event(logger, logging.DEBUG, "process_wait_timeout", "Headless process did not exit within timeout")
 
         for p in active:
             if p.poll() is None:
                 try:
                     p.kill()
-                except Exception:
-                    pass
+                except (OSError, ProcessLookupError):
+                    log_event(logger, logging.DEBUG, "process_kill_failed", "Failed to kill headless process")
 
         if os.name != "nt" and group_ids:
             for pgid in group_ids:
                 try:
                     os.killpg(pgid, signal.SIGKILL)
-                except Exception:
-                    pass
+                except (OSError, ProcessLookupError):
+                    log_event(logger, logging.DEBUG, "killpg_sigkill_failed", "Failed to send SIGKILL to process group", pgid=pgid)
 
         self.optimization_headless_process = None
         self.optimization_headless_processes = []
@@ -3499,7 +3504,7 @@ class UIOptimizationMixin:
             if progress_path.exists():
                 try:
                     mtime_ns = int(progress_path.stat().st_mtime_ns)
-                except Exception:
+                except (OSError, ValueError):
                     mtime_ns = -1
                 if mtime_ns > last_progress_mtime_ns:
                     last_progress_mtime_ns = mtime_ns
@@ -3507,8 +3512,8 @@ class UIOptimizationMixin:
                         with progress_path.open("r", encoding="utf-8") as f:
                             payload = json.load(f)
                         self._sync_headless_progress_into_state(payload)
-                    except Exception:
-                        pass
+                    except (OSError, json.JSONDecodeError, ValueError, KeyError):
+                        log_event(logger, logging.DEBUG, "progress_read_failed", "Failed to read headless progress file")
 
             if process.poll() is not None:
                 break
@@ -3519,8 +3524,8 @@ class UIOptimizationMixin:
                 with progress_path.open("r", encoding="utf-8") as f:
                     payload = json.load(f)
                 self._sync_headless_progress_into_state(payload)
-            except Exception:
-                pass
+            except (OSError, json.JSONDecodeError, ValueError, KeyError):
+                log_event(logger, logging.DEBUG, "progress_final_read_failed", "Failed to read final headless progress file")
 
         exit_code = int(process.returncode if process.returncode is not None else 0)
         with self.state.lock:
@@ -3573,7 +3578,7 @@ class UIOptimizationMixin:
 
         try:
             process = subprocess.Popen(cmd, **popen_kwargs)
-        except Exception as exc:
+        except (OSError, ValueError) as exc:
             with self.state.lock:
                 self.state.optimization_status = f"headless launch failed: {exc}"
                 self.state.optimization_running = False
@@ -3919,14 +3924,14 @@ def _parallel_batch_worker_shutdown():
         from robot_grasp.simulator.pinch_task import clear_model_cache
         clear_xml_cache()
         clear_model_cache()
-    except Exception:
+    except (ImportError, RuntimeError):
         pass
 
     stop_event = context.get("stop_event")
     if stop_event is not None:
         try:
             stop_event.set()
-        except Exception:
+        except (RuntimeError, AttributeError):
             pass
     state = context.get("state")
     physics = context.get("physics")
@@ -3935,12 +3940,12 @@ def _parallel_batch_worker_shutdown():
             with state.lock:
                 state.optimization_stop_requested = True
                 state.mode = "pause"
-        except Exception:
+        except (RuntimeError, AttributeError):
             pass
     if physics is not None and physics.is_alive():
         try:
             physics.join(timeout=2.0)
-        except Exception:
+        except (RuntimeError, OSError):
             pass
 
 
@@ -3966,8 +3971,9 @@ def _parallel_batch_worker_init(config, baseline, stop_event=None):
         )
         if startup_profile:
             state.load_controller(startup_profile)
-    except Exception:
-        pass
+    except (OSError, ValueError, KeyError):
+        log_event(logger, logging.WARNING, "worker_startup_profile_load_failed",
+                  "Failed to load startup profile in worker, using defaults")
 
     state.load_sensor_preferences()
     state.headless_no_render = True
@@ -3978,8 +3984,9 @@ def _parallel_batch_worker_init(config, baseline, stop_event=None):
         state.set_last_used_xml(xml_file)
         try:
             state.lift_target_min, state.lift_target_max = infer_lift_target_bounds(xml_file)
-        except Exception:
-            pass
+        except (OSError, ValueError, KeyError):
+            log_event(logger, logging.WARNING, "worker_lift_bounds_failed",
+                      "Failed to infer lift target bounds in worker", xml_file=xml_file)
 
     scenario_fallback = (
         default_scenario_for_xml(xml_file)
@@ -4166,7 +4173,7 @@ def _parallel_batch_worker_evaluate(task_payload):
                 raise RuntimeError("Recovery reset timed out.")
             _PARALLEL_BATCH_WORKER_CONTEXT["physics"] = new_physics
             log_event("optimization.worker_physics_recovered", severity="warning")
-        except Exception as exc:
+        except (RuntimeError, OSError) as exc:
             raise RuntimeError(
                 f"Worker PhysicsThread died and recovery failed: {exc}"
             ) from exc

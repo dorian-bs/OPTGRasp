@@ -54,12 +54,12 @@ def clear_model_cache() -> None:
 # import directly from this module.
 # ------------------------------------------------------------------
 
-def _prepare_xml_string_for_loading(xml_string, xml_path=None):
+def _prepare_xml_string_for_loading(xml_string: str, xml_path: str | None = None) -> str:
     """Resolve relative XML file references against the source XML directory."""
     return _prepare_xml_string_for_loading_impl(xml_string, xml_path=xml_path)
 
 
-def _detect_soft_touch_sensor_names(xml_string):
+def _detect_soft_touch_sensor_names(xml_string: str) -> set[str]:
     """Return touch sensor names whose site is mounted in a body with flex/flexcomp."""
     return _detect_soft_touch_sensor_names_impl(xml_string)
 
@@ -68,7 +68,7 @@ class PinchTaskEnv:
     """Environment wrapper used by runtime and validation workflows."""
 
     @staticmethod
-    def _load_or_cache_model(xml_string):
+    def _load_or_cache_model(xml_string: str) -> tuple[mujoco.MjModel, mujoco.MjData, bool]:
         """Reuse compiled MjModel when XML content is unchanged.
 
         MjModel is immutable after compilation -- sharing it across resets is safe.
@@ -199,7 +199,7 @@ class PinchTaskEnv:
     # Sensor classification caches
     # ------------------------------------------------------------------
 
-    def _build_sensor_classification_cache(self):
+    def _build_sensor_classification_cache(self) -> None:
         """Pre-compute per-sensor family and soft-touch classification dicts."""
         family_cache = {}
         is_soft_touch_cache = {}
@@ -283,7 +283,7 @@ class PinchTaskEnv:
     # Kinematic metadata and observation extraction
     # ------------------------------------------------------------------
 
-    def _build_kinematic_metadata(self):
+    def _build_kinematic_metadata(self) -> None:
         """Pre-compute joint and body IDs used for kinematic observations.
 
         Discovers actuated joint IDs, fingertip body IDs (from sensor sites),
@@ -335,7 +335,7 @@ class PinchTaskEnv:
                 self._object_free_joint_qvel_slice = slice(qvel_adr, qvel_adr + 6)
                 break
 
-    def _get_kinematic_observations(self):
+    def _get_kinematic_observations(self) -> dict[str, Any]:
         """Extract kinematic state from MuJoCo data arrays.
 
         Returns a dict with keys:
@@ -409,7 +409,7 @@ class PinchTaskEnv:
         cfg = self.sensor_configs.get(str(sensor_name), {})
         return _geom.sensor_surface_half_length_m(cfg)
 
-    def _surface_projection_xy(self, sensor_name: str, local_xyz):
+    def _surface_projection_xy(self, sensor_name: str, local_xyz: np.ndarray | None) -> list[float] | None:
         return _geom.surface_projection_xy(
             sensor_name,
             local_xyz,
@@ -425,7 +425,7 @@ class PinchTaskEnv:
     # Sensor metadata
     # ------------------------------------------------------------------
 
-    def _refresh_sensor_metadata(self):
+    def _refresh_sensor_metadata(self) -> None:
         self._sensor_ids = {}
         self._sensor_site_ids = {}
         self._sensor_site_body_ids = {}
@@ -474,7 +474,7 @@ class PinchTaskEnv:
     # Contact analysis delegates
     # ------------------------------------------------------------------
 
-    def _build_sensor_descendant_sets(self):
+    def _build_sensor_descendant_sets(self) -> None:
         """Pre-compute descendant body sets and reverse body-to-sensor map."""
         self._contact_analyzer.build_descendant_sets()
         self._sensor_body_descendants = self._contact_analyzer._sensor_body_descendants
@@ -490,7 +490,7 @@ class PinchTaskEnv:
         self._contact_analyzer.data = self.data
         return self._contact_analyzer.contact_touches_site_branch(contact_idx, site_body_id)
 
-    def _get_step_contact_index(self):
+    def _get_step_contact_index(self) -> dict[str, list[int]]:
         """Return per-sensor contact index for current step. Built once, cached."""
         # Sync data so tests that replace self.data are respected.
         self._contact_analyzer.data = self.data
@@ -628,7 +628,7 @@ class PinchTaskEnv:
     def _zero_modeled_contact_context() -> dict:
         return ContactAnalyzer._zero_modeled_contact_context()
 
-    def _build_contact_context(self, sensor_name: str, raw_scalar=None):
+    def _build_contact_context(self, sensor_name: str, raw_scalar: float | None = None) -> dict[str, Any]:
         is_n1_soft = self._is_n1_soft_touch_sensor(sensor_name)
         is_modeled_soft = self._is_modeled_soft_touch_sensor(sensor_name)
 
@@ -852,7 +852,7 @@ class PinchTaskEnv:
     # Observation extraction
     # ------------------------------------------------------------------
 
-    def _all_sensors_ideal(self):
+    def _all_sensors_ideal(self) -> bool:
         """Return True when every active sensor uses an ideal-family processor."""
         for name in self.active_sensors:
             family = self._sensor_family(name)
@@ -860,7 +860,7 @@ class PinchTaskEnv:
                 return False
         return True
 
-    def _get_observations_fast(self):
+    def _get_observations_fast(self) -> dict[str, Any]:
         """Fast observation path for optimization with ideal sensors.
 
         Skips contact context building, signal_vector calls, and debug dict
@@ -890,7 +890,7 @@ class PinchTaskEnv:
             obs["__ideal_forces__"] = sensor_ideal_forces
         return obs
 
-    def _get_observations(self):
+    def _get_observations(self) -> dict[str, Any]:
         """Extracts data from MuJoCo and applies the Sim2Real MATLAB filters."""
         obs = {}
         sensor_signals = {}

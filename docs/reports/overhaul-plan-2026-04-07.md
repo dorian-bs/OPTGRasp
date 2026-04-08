@@ -1,3 +1,10 @@
+---
+type: report
+status: active
+updated: 2026-04-07
+tags: [overhaul, plan, report]
+---
+
 # OPT Codebase Overhaul Plan
 
 **Date:** 2026-04-07

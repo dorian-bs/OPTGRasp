@@ -29,7 +29,7 @@ Single index of all active agentic assets.
 
 - `.github/prompts/dispatch.prompt.md` — task routing to specialist agents
 - `.github/prompts/review.prompt.md` — parameterized domain review generator
-- `.github/prompts/architecture-refactor.prompt.md` — architecture refactoring prompt pack
+- `docs/prompt-packs/archival/architecture-refactor.prompt.md` — architecture refactoring prompt pack (archival)
 
 ## Instructions
 
@@ -48,6 +48,7 @@ Single index of all active agentic assets.
 - `.github/hooks/python-documentation-quality.json` — hook pipeline config (PreToolUse + PostToolUse)
 - `.github/hooks/scripts/post_tool_gate.py` — unified quality gate
 - `.github/hooks/scripts/pre_tool_safety_gate.py` — destructive operation blocker
+- `.github/hooks/scripts/post_architecture_gate.py` — layer constraint and thread safety gate
 
 ## Project Config
 

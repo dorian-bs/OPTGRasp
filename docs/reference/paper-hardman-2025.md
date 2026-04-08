@@ -1,3 +1,10 @@
+---
+type: reference
+status: frozen
+updated: 2026-04-07
+tags: [paper, hardman-2025, reference]
+---
+
 # Paper Reference — Hardman et al. (2025)
 
 <!-- GOVERNANCE: FROZEN REFERENCE DOCUMENT

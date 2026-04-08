@@ -10,8 +10,14 @@ Invariants and safety constraints:
     - Keep runtime state transitions explicit and deterministic across reset/start/stop operations.
 """
 
+import logging
+
 import dearpygui.dearpygui as dpg
 import numpy as np
+
+from robot_grasp.config.runtime_logging import log_event
+
+logger = logging.getLogger(__name__)
 
 
 class UICameraMixin:
@@ -47,7 +53,8 @@ class UICameraMixin:
                 try:
                     if dpg.is_key_down(getattr(dpg, key_name)):
                         return True
-                except Exception:
+                except (SystemError, RuntimeError):
+                    log_event(logger, logging.DEBUG, "key_query_failed", "DPG key state query failed", key_name=str(key_name))
                     continue
         return False
 
@@ -60,7 +67,8 @@ class UICameraMixin:
                 try:
                     if dpg.is_key_down(getattr(dpg, key_name)):
                         return True
-                except Exception:
+                except (SystemError, RuntimeError):
+                    log_event(logger, logging.DEBUG, "key_query_failed", "DPG key state query failed", key_name=str(key_name))
                     continue
         return False
 
@@ -73,15 +81,16 @@ class UICameraMixin:
         try:
             if dpg.is_item_hovered(target_tag):
                 return True
-        except Exception:
-            pass
+        except (SystemError, RuntimeError):
+            log_event(logger, logging.DEBUG, "hover_query_failed", "DPG hover query failed", tag=str(target_tag))
 
         try:
             mx, my = dpg.get_mouse_pos(local=False)
             x0, y0 = dpg.get_item_rect_min(target_tag)
             x1, y1 = dpg.get_item_rect_max(target_tag)
             return (x0 <= mx <= x1) and (y0 <= my <= y1)
-        except Exception:
+        except (SystemError, RuntimeError, KeyError):
+            log_event(logger, logging.DEBUG, "rect_query_failed", "DPG mouse/rect query failed for camera bounds check", tag=str(target_tag))
             return False
 
     def _poll_camera_orbit(self) -> None:
