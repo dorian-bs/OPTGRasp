@@ -711,9 +711,8 @@ class PhysicsThread(
 
     def _optimization_runtime_pacing_sleep_s(self, speed_scale):
         with self.state.lock:
-            optimization_running = bool(getattr(self.state, "optimization_running", False))
-
-        if not optimization_running:
+            headless_no_render = bool(getattr(self.state, "headless_no_render", False))
+        if headless_no_render:
             self._optimization_pace_anchor_wall_s = None
             self._optimization_pace_anchor_sim_s = None
             self._optimization_pace_scale = None
