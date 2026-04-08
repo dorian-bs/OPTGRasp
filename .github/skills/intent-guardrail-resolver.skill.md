@@ -15,7 +15,7 @@ Resolve the change scope before editing.
 
 ## Steps
 
-1. Load `docs/architecture.md`.
+1. Load `docs/design/runtime-architecture.md`.
 2. Map touched paths to namespace intents or module overrides.
 3. Read relevant domain docs under `docs/` for touched modules.
 4. Return a compact map:

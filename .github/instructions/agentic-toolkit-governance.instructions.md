@@ -19,7 +19,7 @@ Apply when editing `.github/` markdown assets.
 2. **Registry**: update `.github/agentic-assets-registry.md` when adding/removing assets.
 3. **Naming**: kebab-case stems with suffixes: `.agent.md`, `.prompt.md`, `.instructions.md`, `.skill.md`.
 4. **Prompts**: `agent` field must reference an active agent name.
-5. **Mirror**: update `docs/llm-workflow.md` when active surfaces change.
+5. **Mirror**: update `docs/llm/agent-workflow.md` when active surfaces change.
 6. **Agent sections**: agent files must include Hand-Off Protocol, Known Failure Modes, and Context Budget sections.
 7. **CLAUDE.md reference**: agent Validation sections must reference `CLAUDE.md > Test Commands` instead of inlining commands.
 

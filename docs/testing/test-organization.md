@@ -1,6 +1,13 @@
-# Testing
+---
+type: doc
+status: active
+updated: 2026-04-08
+tags: [testing, coverage, markers, merge]
+---
 
-Test organization and behavior contracts.
+# Test Organization
+
+Test structure, pytest markers, coverage map, and collaboration workflows.
 
 ## Running Tests
 
@@ -11,8 +18,11 @@ python -m pytest src/tests -q
 # Full sanity gate (compile + tests)
 bash src/scripts/check_sanity.sh
 
-# Exclude slow/integration tests
-python -m pytest src/tests -q -m "not slow and not integration"
+# Skip slow tests (95% faster) — recommended for development
+python -m pytest src/tests -q -m "not slow"
+
+# Skip slow + subprocess tests (97% faster) — unit tests only
+python -m pytest src/tests -q -m "not slow and not subprocess"
 ```
 
 ## Pytest Markers
@@ -114,26 +124,6 @@ python -m pytest src/tests -q -m "not slow and not integration"
 | `test_integration_headless.py` | Headless pipeline connectivity |
 | `test_integration_optimization.py` | Mini CMA-ES end-to-end |
 | `test_persistence_schema_validation.py` | JSON schema validation for persistence formats |
-
-## Focused Test Commands
-
-```bash
-# Control safety
-python -m pytest src/tests/test_mpc_controller.py src/tests/test_pid_controller.py \
-  src/tests/test_controller_lifecycle_mpc_horizon_refresh.py src/tests/test_runtime_sample_queue.py -q
-
-# UI/shared-state
-python -m pytest src/tests/test_shared_state_controller_io.py \
-  src/tests/test_dashboard_helpers.py src/tests/test_dashboard_mixin_characterization.py -q
-
-# Sensor modeling
-python -m pytest src/tests/test_sensor_presets.py src/tests/test_sensor_physics_models.py \
-  src/tests/test_sensor_channel_bounds.py src/tests/test_sensor_sign_inference.py -q
-
-# Optimization
-python -m pytest src/tests/test_optimization_runtime_speed_scale.py \
-  src/tests/test_optimization_fitness_components.py src/tests/test_optimization_scenario_sampling.py -q
-```
 
 ## Collaboration and Merge Quality
 

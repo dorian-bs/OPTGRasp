@@ -1,6 +1,6 @@
 # Prompt 1 — Merge Dual Tab Bars + Rename Controller to Manual
 
-> **Read first:** `shared-context.md` in this directory, then `CLAUDE.md`, then `docs/ui.md`
+> **Read first:** `shared-context.md` in this directory, then `CLAUDE.md`, then `docs/design/ui-subsystem.md`
 
 ## Goal
 

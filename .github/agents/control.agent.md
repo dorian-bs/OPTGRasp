@@ -16,7 +16,7 @@ You are the control specialist for OPT.
 Preserve deterministic controller behavior, bounded outputs, and explicit fallback semantics while evolving force-control logic.
 
 ## Before Editing
-Read `docs/control.md` and these source modules:
+Read `docs/design/control-system.md` and these source modules:
 - `src/robot_grasp/robotics/control/force_intent.py` — shared phase/command-shaping
 - `src/robot_grasp/robotics/control/pid.py` — PID tracking
 - `src/robot_grasp/robotics/control/mpc.py` — MPC tracking (CasADi QP)

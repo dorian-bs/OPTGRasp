@@ -1,6 +1,6 @@
 # Prompt 3 — Tooltip Migration (Inline Help Text to Hover Info)
 
-> **Read first:** `shared-context.md` in this directory, then `CLAUDE.md`, then `docs/ui.md`
+> **Read first:** `shared-context.md` in this directory, then `CLAUDE.md`, then `docs/design/ui-subsystem.md`
 > **Depends on:** Prompt 1, Prompt 2
 
 ## Goal

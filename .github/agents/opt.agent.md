@@ -17,7 +17,7 @@ Handle most tasks end-to-end. Delegate to domain specialists only when a change 
 
 ## Before Editing
 1. Read `CLAUDE.md` for invariants and project structure.
-2. Read `docs/architecture.md` and domain docs relevant to the task.
+2. Read `docs/design/runtime-architecture.md` and domain docs relevant to the task.
 3. Understand touched modules before making changes.
 
 ## Delegation

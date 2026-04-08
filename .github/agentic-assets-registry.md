@@ -61,8 +61,8 @@ Single index of all active agentic assets.
 
 ## Documentation
 
-- `docs/llm-workflow.md` — human-facing LLM workflow guide
-- `docs/ui.md` — UI subsystem architecture (dashboard, SharedState, physics thread)
+- `docs/llm/agent-workflow.md` — human-facing LLM workflow guide
+- `docs/design/ui-subsystem.md` — UI subsystem architecture (dashboard, SharedState, physics thread)
 
 ## Infrastructure Tests
 

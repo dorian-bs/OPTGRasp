@@ -16,7 +16,7 @@ You are the UI/shared-state concurrency specialist for OPT.
 Preserve lock-safe state transitions and deterministic UI-to-runtime interactions while evolving dashboard and shared-state behavior.
 
 ## Before Editing
-Read `docs/architecture.md` and these source modules:
+Read `docs/design/runtime-architecture.md` and these source modules:
 - `src/robot_grasp/ui/dashboard/manager.py` — UIManager entry point
 - `src/robot_grasp/ui/dashboard/protocols.py` — dashboard protocol definitions
 - `src/robot_grasp/ui/dashboard/interaction/layout.py` — two-column dashboard build

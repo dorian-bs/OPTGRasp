@@ -90,9 +90,9 @@ Check that `_sync_optimization_section_visibility()` in `optimization.py` or
 
 These should work identically because the tags are preserved.
 
-### Step 7: Update docs/ui.md
+### Step 7: Update docs/design/ui-subsystem.md
 
-In `docs/ui.md`, update:
+In `docs/design/ui-subsystem.md`, update:
 1. Tab description: "Settings tabs: Simulation, Plot, Manual, Optimization"
    (was: Simulation, Controller)
 2. Add mention of floating debug window
@@ -126,5 +126,5 @@ After all steps, confirm:
 | Tooltips on all inline help text locations | |
 | Floating debug window works (toggle + X button) | |
 | Optimization visibility sync works | |
-| docs/ui.md updated | |
+| docs/design/ui-subsystem.md updated | |
 | No geometry changes | |

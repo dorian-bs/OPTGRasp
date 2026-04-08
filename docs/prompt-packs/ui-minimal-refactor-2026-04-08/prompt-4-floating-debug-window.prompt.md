@@ -1,6 +1,6 @@
 # Prompt 4 — Floating Debug Window
 
-> **Read first:** `shared-context.md` in this directory, then `CLAUDE.md`, then `docs/ui.md`
+> **Read first:** `shared-context.md` in this directory, then `CLAUDE.md`, then `docs/design/ui-subsystem.md`
 > **Depends on:** Prompt 1, 2, 3
 
 ## Goal

@@ -85,9 +85,9 @@ These should work identically because the tags are preserved and the parent
 change (tree_node -> collapsing_header for some) doesn't affect `dpg.show_item`
 / `dpg.hide_item`.
 
-### Step 6: Update docs/ui.md (if needed)
+### Step 6: Update docs/design/ui-subsystem.md (if needed)
 
-In `docs/ui.md`, the Controls mixin description says:
+In `docs/design/ui-subsystem.md`, the Controls mixin description says:
 > "Settings tabs: Simulation, Controller, Optimization, Advanced"
 
 Update to:
@@ -106,4 +106,4 @@ After all steps, confirm:
 | No stale tab bar references | |
 | All widget tags intact | |
 | Optimization visibility sync works | |
-| docs/ui.md updated | |
+| docs/design/ui-subsystem.md updated | |

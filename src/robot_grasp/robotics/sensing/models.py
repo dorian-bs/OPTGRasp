@@ -241,7 +241,7 @@ class AnalyticalPneumaticSensor(BaseSensor):
         V = c0 + c1 * d + c2 * d^2
     where d is compression depth (meters).
 
-    Multi-channel aggregation (see docs/n1-equations.md):
+    Multi-channel aggregation (see docs/reference/n1-equation-sheet.md):
         1 channel:  direct pass-through.
         2 channels: adaptive blend between mean and max using spread-based weight.
         3+ channels: 0.65 * Q25 + 0.35 * mean (robust to outliers).
@@ -388,7 +388,7 @@ class AnalyticalPneumaticSensor(BaseSensor):
         """Aggregate per-channel signed forces into a single raw aggregate.
 
         Implements the multi-channel aggregation contract from
-        ``docs/n1-equations.md``:
+        ``docs/reference/n1-equation-sheet.md``:
 
         * **1 channel** -- direct pass-through.
         * **2 channels** -- adaptive blend between mean and max using a

@@ -16,7 +16,7 @@ You are the sensor realism specialist for OPT.
 Improve sensing behavior with physically plausible, empirically grounded models while preserving deterministic behavior and explicit fallback semantics.
 
 ## Before Editing
-Read `docs/sensing.md` and these source modules:
+Read `docs/design/sensor-modeling.md` and these source modules:
 - `src/robot_grasp/robotics/sensing/factory.py` — `build_sensor_processor` canonicalization
 - `src/robot_grasp/robotics/sensing/models.py` — sensor model implementations
 - `src/robot_grasp/robotics/sensing/defaults.py` — default configs and bounds

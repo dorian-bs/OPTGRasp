@@ -1,11 +1,11 @@
 ---
 type: doc
 status: active
-updated: 2026-04-07
-tags: [llm, workflow, agents]
+updated: 2026-04-08
+tags: [llm, workflow, agents, skills, hooks]
 ---
 
-# LLM Development Workflow
+# LLM Agent Workflow
 
 Guide for using LLM agents to explore, modify, and validate OPT.
 
@@ -48,7 +48,7 @@ Two prompts in `.github/prompts/`:
 1. Read `CLAUDE.md` for invariants.
 2. Understand touched modules before editing.
 3. Make the smallest coherent change preserving realism and determinism.
-4. Run focused tests (see `CLAUDE.md` for commands).
+4. Run focused tests (see [Test Commands](../testing/test-commands.md)).
 5. Update docs when behavior contracts change.
 
 ## Runtime Logging

@@ -37,17 +37,25 @@ Optimize tactile grasp simulation for realistic sim-to-real transfer.
 
 | Surface | Path |
 |---------|------|
-| Architecture | `docs/architecture.md` |
-| Control | `docs/control.md` |
-| Sensing | `docs/sensing.md` |
-| Optimization | `docs/optimization.md` |
-| Testing | `docs/testing.md` |
-| N1 equations | `docs/n1-equations.md` |
-| Robot onboarding | `docs/robot-onboarding.md` |
-| UI | `docs/ui.md` |
-| Getting started | `docs/getting-started.md` |
-| LLM workflow | `docs/llm-workflow.md` |
-| Paper reference | `docs/paper-hardman-2025.md` |
+| Docs index | `docs/README.md` |
+| Installation | `docs/setup/installation.md` |
+| First run | `docs/setup/first-run.md` |
+| Runtime architecture | `docs/design/runtime-architecture.md` |
+| Module map | `docs/design/module-map.md` |
+| Control system | `docs/design/control-system.md` |
+| Sensor modeling | `docs/design/sensor-modeling.md` |
+| UI subsystem | `docs/design/ui-subsystem.md` |
+| Optimization engine | `docs/design/optimization-engine.md` |
+| N1 equations | `docs/reference/n1-equation-sheet.md` |
+| Paper reference | `docs/reference/paper-hardman-2025.md` |
+| Parameter ranges | `docs/reference/parameter-ranges.md` |
+| Troubleshooting | `docs/reference/troubleshooting.md` |
+| Robot onboarding | `docs/guides/robot-onboarding.md` |
+| Tuning controllers | `docs/guides/tuning-controllers.md` |
+| Adding sensors | `docs/guides/adding-sensor-families.md` |
+| Test organization | `docs/testing/test-organization.md` |
+| Test commands | `docs/testing/test-commands.md` |
+| LLM workflow | `docs/llm/agent-workflow.md` |
 
 ## Layered Loading
 - **Always read**: This file (`CLAUDE.md`) — invariants, structure, commands.
@@ -134,7 +142,7 @@ Use `robot_grasp.config.runtime_logging`:
 - 4 pre-existing failures in `test_optimization_fitness_components.py` — do not block on these.
 - CasADi QP solver may return stale solutions when horizon parameters change mid-run — always trigger a controller reset.
 - DearPyGui item tags are API contracts — renaming tags breaks persistence and must be migrated explicitly.
-- Sensor sign conventions differ between model families — check `docs/sensing.md` before modifying inference paths.
+- Sensor sign conventions differ between model families — check `docs/design/sensor-modeling.md` before modifying inference paths.
 
 ## Agent Specialization
 When delegating or scoping work, use domain specialists defined in `.github/agents/`:

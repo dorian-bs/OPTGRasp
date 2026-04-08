@@ -18,7 +18,7 @@ from robot_grasp.robotics.sensing.models import AnalyticalPneumaticSensor
 
 
 class TestN1MultiChannelAggregation(unittest.TestCase):
-    """Validate multi-channel aggregation per docs/n1-equations.md."""
+    """Validate multi-channel aggregation per docs/reference/n1-equation-sheet.md."""
 
     def test_n1_single_channel_unchanged(self):
         """Single-channel input is returned as-is (direct pass-through)."""

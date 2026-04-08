@@ -1,4 +1,11 @@
-# Optimization and Validation
+---
+type: doc
+status: active
+updated: 2026-04-08
+tags: [optimization, cma-es, headless, fitness, profiling]
+---
+
+# Optimization Engine
 
 Production optimization and model-validation workflows.
 
@@ -36,14 +43,14 @@ python run/optimization/run_headless_optimization.py \
 The headless runner reuses `SharedState` + `PhysicsThread` without a renderer. It mounts the optimization flow, iterates generations, and saves per-XML results. Dependencies are injected — the runner does not import from `ui/`.
 
 Key modules:
-- `optimization/headless_runner.py` - orchestration (dependency-injected, no UI imports)
-- `optimization/core/evolution.py` - CMA-ES encoding/decoding, population tracking
-- `optimization/core/engine.py` - candidate generation, mutation, population stepping, convergence
-- `optimization/core/fitness.py` - fitness weight resolution and score computation
-- `optimization/core/defaults.py` - optimization-local constants (independent of UI defaults)
-- `optimization/core/cross_validation.py` - scenario train/validation split and generalization tracking
-- `optimization/variables/registry.py` - controller gene registry with search bounds
-- `optimization/fitness_accumulator.py` - fitness scoring with event-driven barrier
+- `optimization/headless_runner.py` — orchestration (dependency-injected, no UI imports)
+- `optimization/core/evolution.py` — CMA-ES encoding/decoding, population tracking
+- `optimization/core/engine.py` — candidate generation, mutation, population stepping, convergence
+- `optimization/core/fitness.py` — fitness weight resolution and score computation
+- `optimization/core/defaults.py` — optimization-local constants (independent of UI defaults)
+- `optimization/core/cross_validation.py` — scenario train/validation split and generalization tracking
+- `optimization/variables/registry.py` — controller gene registry with search bounds
+- `optimization/fitness_accumulator.py` — fitness scoring with event-driven barrier
 
 ### Fitness Components
 
@@ -100,7 +107,7 @@ The detector emits a structured `log_event` (`cmaes_early_stop`) when early stop
 
 To disable early stopping, set `patience` higher than `generations` or `min_generations` above the total generation budget.
 
-**Covariance condition number** is computed by `covariance_condition_number()` in `optimization/core/evolution.py`. A high condition number indicates an ill-conditioned search ellipsoid where one dimension dominates -- early stopping is blocked in this state to avoid premature convergence on a degenerate distribution.
+**Covariance condition number** is computed by `covariance_condition_number()` in `optimization/core/evolution.py`. A high condition number indicates an ill-conditioned search ellipsoid where one dimension dominates — early stopping is blocked in this state to avoid premature convergence on a degenerate distribution.
 
 ### Scenario Cross-Validation
 
@@ -162,7 +169,7 @@ Two-phase profiling: finds maximal stable time scale, then profiles optimal batc
 python run/architecture/profile_mpc_rate_horizon_speed.py
 ```
 
-Sweeps MPC solver throughput across rate/horizon/speed-scale combinations. Use to find the speed-scale ceiling for a given MPC configuration.
+Sweeps MPC solver throughput across rate/horizon/speed-scale combinations.
 
 ### Parallel Optimization Profiler
 
@@ -183,38 +190,5 @@ python run/architecture/analyze_codebase_graph.py \
 
 Generates import/call dependency graph and coupling hotspot report.
 
-## Profiling Metrics Glossary
-
-### Controller/Stepping Diagnostics
-
-| Metric | Meaning |
-|--------|---------|
-| `controller_update_stride` | MuJoCo steps between controller updates |
-| `controller_effective_rate_hz` | Actual controller frequency |
-| `controller_last_dt_s` | Wall time of last controller update |
-| `mujoco_sim_dt_s` | MuJoCo timestep |
-| `mujoco_control_steps_per_batch` | Steps per physics batch |
-| `mujoco_batch_dt_s` | Sim time per batch |
-| `mujoco_batches_per_wall_second_est` | Throughput estimate |
-
-### Runtime Performance
-
-| Metric | Meaning |
-|--------|---------|
-| `runtime_perf_compute_utilization_pct` | Fraction of loop spent computing |
-| `runtime_perf_sleep_share_pct` | Fraction of loop sleeping |
-| `runtime_perf_top_stage` | Hottest compute stage |
-| `runtime_perf_top_stage_share_pct` | Hottest stage fraction |
-
-## Quality Gates
-
-```bash
-python -m pytest \
-  src/tests/test_optimization_runtime_speed_scale.py \
-  src/tests/test_optimization_scale_normalization.py \
-  src/tests/test_optimization_fitness_components.py \
-  src/tests/test_optimization_scenario_sampling.py \
-  src/tests/test_optimization_evolution_plot_data.py \
-  src/tests/test_optimization_convergence_detection.py \
-  src/tests/test_optimization_cross_validation.py -q
-```
+> See [Test Commands](../testing/test-commands.md) for optimization-domain validation commands.
+> See [Parameter Ranges](../reference/parameter-ranges.md) for profiling metrics glossary and config parameters.

@@ -5,7 +5,7 @@
 ## Mandatory Pre-reads
 
 1. `CLAUDE.md` — project invariants, architecture, test commands
-2. `docs/ui.md` — UI subsystem architecture, DPG tag contract, callback pipeline
+2. `docs/design/ui-subsystem.md` — UI subsystem architecture, DPG tag contract, callback pipeline
 
 ## Scope Constraints
 

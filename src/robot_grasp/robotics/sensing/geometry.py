@@ -10,7 +10,7 @@ Key collaborators:
     - ``robot_grasp.simulator.pinch_task.PinchTaskEnv``
 Invariants and safety constraints:
     - Sensor sign conventions differ between model families -- callers must
-      check ``docs/sensing.md`` before modifying inference paths.
+      check ``docs/design/sensor-modeling.md`` before modifying inference paths.
     - Right-tip canonicalization must mirror x/y so A2 surface coordinates
       are symmetric with left tips.
 """

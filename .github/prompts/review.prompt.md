@@ -20,13 +20,13 @@ Load the documentation and source modules relevant to the requested domain:
 
 | Domain | Docs to load | Key source modules | Validation commands |
 |---|---|---|---|
-| `architecture` | `docs/architecture.md` | `src/robot_grasp/ui/runtime/shared/state.py`, `src/robot_grasp/ui/runtime/physics/thread.py`, `src/robot_grasp/ui/dashboard/manager.py`, `src/robot_grasp/simulator/contact_analysis.py` | Full suite from `CLAUDE.md > Test Commands` |
-| `codebase-quality` | `docs/architecture.md`, `docs/testing.md` | All `src/robot_grasp/` modules | Full suite from `CLAUDE.md > Test Commands` |
-| `control-runtime-safety` | `docs/control.md`, `docs/architecture.md` | `src/robot_grasp/robotics/control/mpc.py`, `src/robot_grasp/robotics/control/pid.py`, `src/robot_grasp/robotics/control/force_intent.py`, `src/robot_grasp/ui/runtime/physics/thread.py` | Control/runtime from `CLAUDE.md > Test Commands` |
-| `sensor-realism` | `docs/sensing.md`, `docs/n1-equations.md` | `src/robot_grasp/robotics/sensing/models.py`, `src/robot_grasp/robotics/sensing/factory.py`, `src/robot_grasp/robotics/sensing/presets.py`, `src/robot_grasp/robotics/sensing/sign_inference.py`, `src/robot_grasp/robotics/sensing/xml_injection.py` | Sensor from `CLAUDE.md > Test Commands` |
-| `ui-shared-state` | `docs/architecture.md` | `src/robot_grasp/ui/runtime/shared/state.py`, `src/robot_grasp/ui/dashboard/manager.py`, `src/robot_grasp/ui/dashboard/interaction/controls.py` | UI/SharedState from `CLAUDE.md > Test Commands` |
-| `optimization-validation` | `docs/optimization.md` | `src/robot_grasp/optimization/core/evolution.py`, `src/robot_grasp/optimization/core/engine.py`, `src/robot_grasp/optimization/core/fitness.py`, `src/robot_grasp/optimization/headless_runner.py` | Optimization from `CLAUDE.md > Test Commands` |
-| `runtime-performance` | `docs/architecture.md`, `docs/optimization.md` | `src/robot_grasp/ui/runtime/physics/thread.py`, `run/architecture/profile_parallel_optimization.py` | Control/runtime from `CLAUDE.md > Test Commands` |
+| `architecture` | `docs/design/runtime-architecture.md` | `src/robot_grasp/ui/runtime/shared/state.py`, `src/robot_grasp/ui/runtime/physics/thread.py`, `src/robot_grasp/ui/dashboard/manager.py`, `src/robot_grasp/simulator/contact_analysis.py` | Full suite from `CLAUDE.md > Test Commands` |
+| `codebase-quality` | `docs/design/runtime-architecture.md`, `docs/testing/test-organization.md` | All `src/robot_grasp/` modules | Full suite from `CLAUDE.md > Test Commands` |
+| `control-runtime-safety` | `docs/design/control-system.md`, `docs/design/runtime-architecture.md` | `src/robot_grasp/robotics/control/mpc.py`, `src/robot_grasp/robotics/control/pid.py`, `src/robot_grasp/robotics/control/force_intent.py`, `src/robot_grasp/ui/runtime/physics/thread.py` | Control/runtime from `CLAUDE.md > Test Commands` |
+| `sensor-realism` | `docs/design/sensor-modeling.md`, `docs/reference/n1-equation-sheet.md` | `src/robot_grasp/robotics/sensing/models.py`, `src/robot_grasp/robotics/sensing/factory.py`, `src/robot_grasp/robotics/sensing/presets.py`, `src/robot_grasp/robotics/sensing/sign_inference.py`, `src/robot_grasp/robotics/sensing/xml_injection.py` | Sensor from `CLAUDE.md > Test Commands` |
+| `ui-shared-state` | `docs/design/runtime-architecture.md` | `src/robot_grasp/ui/runtime/shared/state.py`, `src/robot_grasp/ui/dashboard/manager.py`, `src/robot_grasp/ui/dashboard/interaction/controls.py` | UI/SharedState from `CLAUDE.md > Test Commands` |
+| `optimization-validation` | `docs/design/optimization-engine.md` | `src/robot_grasp/optimization/core/evolution.py`, `src/robot_grasp/optimization/core/engine.py`, `src/robot_grasp/optimization/core/fitness.py`, `src/robot_grasp/optimization/headless_runner.py` | Optimization from `CLAUDE.md > Test Commands` |
+| `runtime-performance` | `docs/design/runtime-architecture.md`, `docs/design/optimization-engine.md` | `src/robot_grasp/ui/runtime/physics/thread.py`, `run/architecture/profile_parallel_optimization.py` | Control/runtime from `CLAUDE.md > Test Commands` |
 
 ## Execution requirements
 

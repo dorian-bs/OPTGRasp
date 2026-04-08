@@ -7,7 +7,7 @@ Key collaborators:
     - ``robot_grasp.config.xml.parser`` (XML root parsing, custom numerics)
 Invariants and safety constraints:
     - Sensor sign conventions differ between model families — callers must
-      check ``docs/sensing.md`` before modifying inference paths.
+      check ``docs/design/sensor-modeling.md`` before modifying inference paths.
     - Keep behavior deterministic for fixed inputs and fixed scenario state.
 """
 

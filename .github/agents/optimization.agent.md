@@ -16,7 +16,7 @@ You are the optimization and validation specialist for OPT.
 Keep optimization loops reproducible and physically meaningful while preserving stable result schemas and runtime safety constraints.
 
 ## Before Editing
-Read `docs/optimization.md` and these source modules:
+Read `docs/design/optimization-engine.md` and these source modules:
 - `src/robot_grasp/optimization/core/evolution.py` — CMA-ES candidate mechanics
 - `src/robot_grasp/optimization/core/engine.py` — optimization engine
 - `src/robot_grasp/optimization/core/fitness.py` — fitness evaluation

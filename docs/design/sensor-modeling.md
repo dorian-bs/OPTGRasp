@@ -1,3 +1,10 @@
+---
+type: doc
+status: active
+updated: 2026-04-08
+tags: [sensor, n1, p1, a2, tactile]
+---
+
 # Sensor Modeling
 
 Sensor behavior must be empirically grounded while remaining stable in real-time loops.
@@ -55,7 +62,7 @@ Force: $F_i(t) = \max(0, k_i \hat{d}_i(t))$, with deadzone gating and sign multi
 
 **Filtered controller-facing force:** Contact hysteresis on peak force (enter > 0.08, exit < 0.04). Adaptive alpha (0.35 in contact, 0.12 out). Outside-contact deadband at 0.015.
 
-Full equation reference: [docs/n1-equations.md](n1-equations.md)
+Full equation reference: [N1 Equation Sheet](../reference/n1-equation-sheet.md)
 
 ### A2 (Surrogate)
 Uses exported NPZ artifact with selected channels + MLP weights/biases. Training entrypoint: `run/model_validation/train_a2_surrogate.py`.
@@ -70,22 +77,13 @@ Force sign conventions differ between model families and robot configurations. S
 
 **Gripper force sign** (`infer_gripper_force_sign`): Read from XML custom numeric fields (`gripper_force_sign`, `force_control_sign`, `force_sign`). Falls back to distal geometry Z-direction heuristic.
 
-**Per-sensor signs** (`infer_sensor_force_signs`): Hierarchical — global sign → modality sign (tactile, torque, tendon) → per-channel override via `sensor_sign_{name}` custom numeric. Returns a dict mapping sensor names to sign multipliers.
+**Per-sensor signs** (`infer_sensor_force_signs`): Hierarchical — global sign -> modality sign (tactile, torque, tendon) -> per-channel override via `sensor_sign_{name}` custom numeric. Returns a dict mapping sensor names to sign multipliers.
 
 **Warning:** Always check this file and the XML custom numerics before modifying inference paths. Incorrect signs cause silent control inversion.
 
-## Adding a New Family
-
-1. Add family constants and canonicalization in `sensing/defaults.py`.
-2. Add preset support in `sensing/presets.py`.
-3. Implement processor/model in `sensing/models.py` + `sensing/factory.py`.
-4. Add tip template in `sensing/tip_xml_library.py`.
-5. Add tests for routing, bounds, and fallback behavior.
-6. Add calibration artifact/report contract.
-
 ## Tip Material Profiles
 
-`TIP_MATERIAL_PROFILE_PARAMS` is the canonical profile map. Includes material properties (young, damping, poisson) plus contact defaults (friction, conaffinity). Use `tip_material_profile` only -- legacy field names are removed.
+`TIP_MATERIAL_PROFILE_PARAMS` is the canonical profile map. Includes material properties (young, damping, poisson) plus contact defaults (friction, conaffinity). Use `tip_material_profile` only — legacy field names are removed.
 
 Key helpers:
 - `canonical_tip_material_profile(name)`
@@ -102,15 +100,5 @@ No-contact gate: distance > 0.03m = no contact. Depth from penetration when avai
 
 Fallback to `ideal` is allowed as a safe baseline but must stay explicit and observable. It should not silently hide missing calibration in strict-mode flows (optimization, headless).
 
-## Quality Gates
-
-```bash
-python -m pytest \
-  src/tests/test_sensor_physics_models.py \
-  src/tests/test_sensor_presets.py \
-  src/tests/test_sensor_channel_bounds.py \
-  src/tests/test_sensor_sign_inference.py \
-  src/tests/test_sensor_global_toggles.py -q
-```
-
-Validation metrics per family update: fit error vs measured curves, run-to-run variance (fixed seed), fallback activation rate, runtime latency overhead.
+> See [Test Commands](../testing/test-commands.md) for sensor-domain validation commands.
+> See [Adding Sensor Families](../guides/adding-sensor-families.md) for implementing new sensor types.

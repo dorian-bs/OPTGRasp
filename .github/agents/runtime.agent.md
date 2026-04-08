@@ -16,7 +16,7 @@ You are the runtime specialist for OPT.
 Keep runtime behavior deterministic and physically meaningful while evolving simulator loop orchestration, reset lifecycle, and cross-thread coordination.
 
 ## Before Editing
-Read `docs/architecture.md` and these source modules:
+Read `docs/design/runtime-architecture.md` and these source modules:
 - `src/robot_grasp/ui/runtime/physics/thread.py` — main thread class
 - `src/robot_grasp/ui/runtime/physics/protocols.py` — physics protocol definitions
 - `src/robot_grasp/ui/runtime/physics/mixins/loop.py` — stepping loop

@@ -1,6 +1,6 @@
 # Prompt 2 — Optimization Tab Nesting Cleanup
 
-> **Read first:** `shared-context.md` in this directory, then `CLAUDE.md`, then `docs/ui.md`
+> **Read first:** `shared-context.md` in this directory, then `CLAUDE.md`, then `docs/design/ui-subsystem.md`
 > **Depends on:** Prompt 1 (single tab bar must be in place)
 
 ## Goal

@@ -1,3 +1,10 @@
+---
+type: doc
+status: active
+updated: 2026-04-08
+tags: [guide, robot, xml, onboarding]
+---
+
 # Robot and XML Onboarding
 
 How to add new robot models and tune controller profiles.
@@ -7,8 +14,8 @@ How to add new robot models and tune controller profiles.
 OPT infers robot profiles from XML content using token scoring. Profile determines default scenario, camera, control plugins, sensor layout, and actuator topology.
 
 **Modules:**
-- `robotics/robots/profiles.py` - `RobotProfile`, `BindingSpec`, `SensorLayout` dataclasses
-- `robotics/robots/control_plugins.py` - robot-specific plugin resolution
+- `robotics/robots/profiles.py` — `RobotProfile`, `BindingSpec`, `SensorLayout` dataclasses
+- `robotics/robots/control_plugins.py` — robot-specific plugin resolution
 
 ## Onboarding a New Robot XML
 
@@ -55,19 +62,6 @@ Controllable actuator fields are inferred from XML definitions and their `ctrlra
 2. Validate force direction in Force and Position modes.
 3. Validate tactile and torque channel behavior.
 4. Save and reload profile + recipe.
-5. Run tests:
+5. Run focused tests (see [Test Commands](../testing/test-commands.md)).
 
-```bash
-python -m pytest \
-  src/tests/test_robot_profile_defaults.py \
-  src/tests/test_robot_control_plugins.py \
-  src/tests/test_physics_thread_gripper_mapping.py \
-  src/tests/test_pinch_task_xml_paths.py -q
-```
-
-## Common Failure Patterns
-
-- Weak XML naming causes fallback profile selection.
-- Stale persistence payload after schema updates.
-- Include/path mismatch for moved XML assets.
-- Missing surrogate artifact for A2 modeled channels.
+> See [Troubleshooting](../reference/troubleshooting.md) for common onboarding failure patterns.

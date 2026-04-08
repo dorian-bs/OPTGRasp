@@ -1,13 +1,13 @@
 ---
 type: doc
 status: active
-updated: 2026-04-07
+updated: 2026-04-08
 tags: [ui, dashboard, shared-state, dpg]
 ---
 
 # UI Subsystem
 
-Guide for LLM agents working on the dashboard, SharedState, and UI-runtime interaction.
+Guide for working on the dashboard, SharedState, and UI-runtime interaction.
 
 ## Architecture
 
@@ -84,9 +84,4 @@ UI-physics communication. Key contracts:
 4. Callback side-effects must be deterministic and bounded.
 5. Reset-sensitive changes must trigger `_request_full_env_reset`.
 
-## Quality Gate
-
-UI/SharedState tests (see `CLAUDE.md > Test Commands` for canonical commands):
-```bash
-python -m pytest src/tests/test_shared_state_controller_io.py src/tests/test_dashboard_helpers.py src/tests/test_dashboard_mixin_characterization.py -q
-```
+> See [Test Commands](../testing/test-commands.md) for UI/SharedState validation commands.

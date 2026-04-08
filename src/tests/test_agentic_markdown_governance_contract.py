@@ -5,7 +5,7 @@ Role in runtime architecture:
     governance contracts across `.github` and mirrored workflow notes.
 Key collaborators:
     - `.github/agentic-assets-registry.md`
-    - `docs/llm-workflow.md`
+    - `docs/llm/agent-workflow.md`
 Invariants and safety constraints:
     - Active agentic assets must remain indexed and discoverable.
     - Agent, prompt, instruction, and skill filenames stay lowercase kebab-case.
@@ -186,7 +186,7 @@ class TestAgenticMarkdownGovernanceContract(unittest.TestCase):
 
     def test_reference_workflow_doc_exists(self) -> None:
         """Require consolidated workflow doc to exist."""
-        self.assertTrue((REPO_ROOT / "docs" / "llm-workflow.md").exists())
+        self.assertTrue((REPO_ROOT / "docs" / "llm" / "agent-workflow.md").exists())
 
 
 if __name__ == "__main__":

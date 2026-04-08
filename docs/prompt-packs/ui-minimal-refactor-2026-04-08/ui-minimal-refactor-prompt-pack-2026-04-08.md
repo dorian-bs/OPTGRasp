@@ -52,7 +52,7 @@ The current dashboard has two usability issues and two quality-of-life gaps:
 | `interaction/layout.py` | MODERATE — tab merge, tooltip conversion, debug extraction, opt nesting |
 | `interaction/controls.py` | MINOR — debug toggle callback |
 | `analysis/plotting.py` | MINOR — debug visibility check update |
-| `docs/ui.md` | MINOR — documentation update |
+| `docs/design/ui-subsystem.md` | MINOR — documentation update |
 | Test files | Verify only |
 
 ## 5. Execution Order

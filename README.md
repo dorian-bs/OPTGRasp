@@ -42,18 +42,16 @@ Sensing: MuJoCo contacts -> sensor processor (ideal/P1/N1/A2) -> plots + control
 
 ## Documentation
 
-| Doc | Content |
-|-----|---------|
-| [Getting Started](docs/getting-started.md) | Setup, bootstrap, first run |
-| [Architecture](docs/architecture.md) | Runtime topology, SharedState, boot sequence, module map |
-| [Control](docs/control.md) | PID/MPC, force-intent policy, input filtering, tuning |
-| [Sensing](docs/sensing.md) | Sensor families, pipeline, tip materials, calibration |
-| [Optimization](docs/optimization.md) | Headless CLI, profiling tools, metrics glossary |
-| [Robot Onboarding](docs/robot-onboarding.md) | Adding new XMLs, profile inference, verification |
-| [Testing](docs/testing.md) | Test coverage map, focused commands, merge checklist |
-| [N1 Equations](docs/n1-equations.md) | N1 analytical model mathematical reference |
-| [LLM Workflow](docs/llm-workflow.md) | Agent stack, skills, prompts, governance |
-| [Paper Summary](docs/paper-hardman-2025.md) | Hardman 2025 fingertip benchmarking |
+Full index: [docs/README.md](docs/README.md)
+
+| Section | Key Docs |
+|---------|----------|
+| Setup | [Installation](docs/setup/installation.md), [First Run](docs/setup/first-run.md) |
+| Design | [Runtime Architecture](docs/design/runtime-architecture.md), [Control](docs/design/control-system.md), [Sensors](docs/design/sensor-modeling.md), [UI](docs/design/ui-subsystem.md), [Optimization](docs/design/optimization-engine.md) |
+| Reference | [N1 Equations](docs/reference/n1-equation-sheet.md), [Parameters](docs/reference/parameter-ranges.md), [Troubleshooting](docs/reference/troubleshooting.md), [Paper](docs/reference/paper-hardman-2025.md) |
+| Guides | [Robot Onboarding](docs/guides/robot-onboarding.md), [Tuning](docs/guides/tuning-controllers.md), [New Sensors](docs/guides/adding-sensor-families.md) |
+| Testing | [Organization](docs/testing/test-organization.md), [Commands](docs/testing/test-commands.md) |
+| LLM | [Agent Workflow](docs/llm/agent-workflow.md) |
 
 ## Repository Layout
 
@@ -69,7 +67,7 @@ data/                XML assets, sensor data, plots, artifacts
 ## LLM Agent Quickstart
 
 - Repository contract: [CLAUDE.md](CLAUDE.md)
-- Full LLM workflow guide: [docs/llm-workflow.md](docs/llm-workflow.md)
+- Full LLM workflow guide: [docs/llm/agent-workflow.md](docs/llm/agent-workflow.md)
 - Copilot instructions: [.github/copilot-instructions.md](.github/copilot-instructions.md)
 
 Logging for machine-readable traces:
