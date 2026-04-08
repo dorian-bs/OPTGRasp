@@ -435,48 +435,26 @@ def good_function(x: int, y: float | None = None) -> float:
 class TestGateHelpers(unittest.TestCase):
     """Validate helper functions from the unified gate module."""
 
-    def test_select_pytest_targets_routes_and_deduplicates(self) -> None:
-        """Route changed paths to deterministic, deduplicated test targets."""
+    def test_edit_tool_names_includes_core_tools(self) -> None:
+        """Verify EDIT_TOOL_NAMES contains the essential edit-class tools."""
         module = _load_gate_module()
-        changed_files = [
-            "src/robot_grasp/robotics/control/pid.py",
-            "src/robot_grasp/ui/dashboard/manager.py",
-            "src/robot_grasp/robotics/sensing/factory.py",
-            "src/robot_grasp/optimization/headless_runner.py",
-            ".github/hooks/scripts/post_tool_gate.py",
-            "src/robot_grasp/simulator/pinch_task.py",
-        ]
-        targets = module._select_pytest_targets(changed_files)
-        # Should include tests from all 5 suites, deduplicated
-        self.assertGreater(len(targets), 10)
-        self.assertEqual(len(targets), len(set(targets)))
+        for tool in ("edit", "write", "apply_patch"):
+            self.assertIn(tool, module.EDIT_TOOL_NAMES)
 
-    def test_select_pytest_targets_routes_agent_edits(self) -> None:
-        """Route agent file edits to governance test suite."""
+    def test_banned_docstring_regex_catches_execute(self) -> None:
+        """Verify BANNED_DOCSTRING_RE matches 'Execute X' placeholders."""
         module = _load_gate_module()
-        targets = module._select_pytest_targets([".github/agents/control.agent.md"])
-        self.assertTrue(
-            any("test_agentic_markdown_governance_contract" in t for t in targets),
-            "Agent edits must trigger governance tests",
-        )
+        self.assertIsNotNone(module.BANNED_DOCSTRING_RE.match("Execute the task"))
 
-    def test_select_pytest_targets_routes_skill_edits(self) -> None:
-        """Route skill file edits to governance test suite."""
+    def test_banned_docstring_regex_catches_implement_behavior(self) -> None:
+        """Verify BANNED_DOCSTRING_RE matches 'Implement X behavior' placeholders."""
         module = _load_gate_module()
-        targets = module._select_pytest_targets([".github/skills/focused-validation-router.skill.md"])
-        self.assertTrue(
-            any("test_agentic_markdown_governance_contract" in t for t in targets),
-            "Skill edits must trigger governance tests",
-        )
+        self.assertIsNotNone(module.BANNED_DOCSTRING_RE.match("Implement caching behavior"))
 
-    def test_select_pytest_targets_routes_instruction_edits(self) -> None:
-        """Route instruction file edits to governance test suite."""
+    def test_banned_docstring_regex_allows_compute(self) -> None:
+        """Verify BANNED_DOCSTRING_RE does not match good imperative docstrings."""
         module = _load_gate_module()
-        targets = module._select_pytest_targets([".github/instructions/agentic-toolkit-governance.instructions.md"])
-        self.assertTrue(
-            any("test_agentic_markdown_governance_contract" in t for t in targets),
-            "Instruction edits must trigger governance tests",
-        )
+        self.assertIsNone(module.BANNED_DOCSTRING_RE.match("Compute the force derivative"))
 
     def test_fail_open_on_internal_error(self) -> None:
         """Gate exits 0 when main() raises an unexpected exception."""
