@@ -5,7 +5,7 @@ Role in runtime architecture:
     behavior, batch sizing, and worker count normalization used by
     process-parallel optimization evaluation.
 Key collaborators:
-    - `robot_grasp.ui.dashboard.analysis.optimization._ParallelBatchWorkerSession`
+    - `robot_grasp.ui.dashboard.analysis.workers._ParallelBatchWorkerSession`
 Invariants and safety constraints:
     - Keep worker session capable of applying candidate sensor/material updates.
     - Keep headless runs free of preview-evaluation overhead.
@@ -18,7 +18,7 @@ import unittest
 
 import pytest
 
-from robot_grasp.ui.dashboard.analysis.optimization import _ParallelBatchWorkerSession
+from robot_grasp.ui.dashboard.analysis.workers import _ParallelBatchWorkerSession
 from tests._test_helpers import DummyState
 
 
@@ -140,7 +140,7 @@ class TestOptimizationParallelWorkerRuntime(unittest.TestCase):
     def test_worker_shutdown_clears_context(self):
         """Validate _parallel_batch_worker_shutdown clears the global context."""
 
-        import robot_grasp.ui.dashboard.analysis.optimization as opt_mod
+        import robot_grasp.ui.dashboard.analysis.workers as opt_mod
 
         # Set up a fake context
         fake_state = _make_worker_state()
@@ -165,7 +165,7 @@ class TestOptimizationParallelWorkerRuntime(unittest.TestCase):
     def test_worker_shutdown_noop_when_no_context(self):
         """Validate shutdown is safe when context is already None."""
 
-        import robot_grasp.ui.dashboard.analysis.optimization as opt_mod
+        import robot_grasp.ui.dashboard.analysis.workers as opt_mod
 
         opt_mod._PARALLEL_BATCH_WORKER_CONTEXT = None
         # Should not raise
@@ -189,7 +189,7 @@ class TestOptimizationParallelWorkerRuntime(unittest.TestCase):
         """Validate evaluate returns -inf fitness when stop event is set."""
 
         import multiprocessing
-        import robot_grasp.ui.dashboard.analysis.optimization as opt_mod
+        import robot_grasp.ui.dashboard.analysis.workers as opt_mod
 
         stop_event = multiprocessing.Event()
         stop_event.set()
@@ -220,7 +220,7 @@ class TestOptimizationParallelWorkerRuntime(unittest.TestCase):
         """Validate evaluate does not skip when stop event exists but is not set."""
 
         import multiprocessing
-        import robot_grasp.ui.dashboard.analysis.optimization as opt_mod
+        import robot_grasp.ui.dashboard.analysis.workers as opt_mod
 
         stop_event = multiprocessing.Event()
         # Not set — should NOT skip.
@@ -251,7 +251,7 @@ class TestOptimizationParallelWorkerRuntime(unittest.TestCase):
         """Validate shutdown sets the cross-process stop event."""
 
         import multiprocessing
-        import robot_grasp.ui.dashboard.analysis.optimization as opt_mod
+        import robot_grasp.ui.dashboard.analysis.workers as opt_mod
 
         stop_event = multiprocessing.Event()
         self.assertFalse(stop_event.is_set())

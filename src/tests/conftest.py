@@ -27,11 +27,11 @@ def _cleanup_parallel_worker_context():
     """Reset the module-level _PARALLEL_BATCH_WORKER_CONTEXT after every test.
 
     Prevents global state leakage between tests that mutate the worker context
-    in ``robot_grasp.ui.dashboard.analysis.optimization``.
+    in ``robot_grasp.ui.dashboard.analysis.workers``.
     """
     yield
     try:
-        import robot_grasp.ui.dashboard.analysis.optimization as opt_mod
+        import robot_grasp.ui.dashboard.analysis.workers as opt_mod
 
         opt_mod._PARALLEL_BATCH_WORKER_CONTEXT = None
     except (ImportError, AttributeError):

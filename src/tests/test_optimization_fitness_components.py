@@ -73,7 +73,7 @@ class TestOptimizationFitnessComponents(unittest.TestCase):
                 ui.state.debug_info["sim_time_s"] = sim_t + max(0.05, float(seconds) * 25.0)
                 ui.state.optimization_debug_update_seq += 1
 
-        with mock.patch("robot_grasp.ui.dashboard.analysis.optimization.time.sleep", side_effect=_fake_sleep):
+        with mock.patch("robot_grasp.ui.dashboard.analysis.orchestration.time.sleep", side_effect=_fake_sleep):
             fitness, metrics = ui._evaluate_candidate(
                 candidate,
                 baseline_overrides={},

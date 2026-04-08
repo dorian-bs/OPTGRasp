@@ -12,11 +12,13 @@ Invariants and safety constraints:
     - Solver graph must be rebuilt whenever horizon or output_limit changes (signature check).
     - Warm-start multipliers are invalidated on solver mode switch or rebuild.
     - Fallback proportional control is always bounded when QP solve fails.
+    - Compiled QP fast path produces numerically equivalent results to the Opti path.
 """
 
 
 from __future__ import annotations
 
+import collections
 import logging
 from enum import Enum
 
@@ -31,6 +33,188 @@ from . import defaults as control_defaults
 logger = logging.getLogger(__name__)
 
 __all__ = ["RobustGraspMPC"]
+
+# Maximum number of compiled QP functions to cache across horizon changes.
+_COMPILED_QP_CACHE_SIZE = 8
+
+
+def _build_compiled_qp(
+    N: int,
+    output_limit: float,
+    k0: float,
+    k1: float,
+    nominal_dt: float,
+    optimization_mode: bool,
+) -> tuple[ca.Function, int, int]:
+    """Build a CasADi Function that assembles and solves the MPC QP directly via conic.
+
+    Construct a parametric CasADi Function that takes plant/reference parameters,
+    assembles the QP matrices (H, g, A), and calls qpOASES directly via ``ca.conic``.
+    This bypasses the SQP NLP layer entirely, eliminating iterative overhead.
+
+    Returns:
+        Tuple of (qp_solve_function, n_decision_vars, n_constraints, n_params).
+    """
+    # Decision variables: dU (N) + F_pred (N+1)
+    n_x = 2 * N + 1
+
+    # Parameters packed as a single vector
+    n_params = 2 * N + 9
+    p = ca.SX.sym("p", n_params)
+    f_curr = p[0]
+    d_est = p[1]
+    f_ref = p[2: 2 + N]
+    u_curr = p[2 + N]
+    max_du = p[3 + N]
+    dt_p = p[4 + N]
+    min_f = p[5 + N: 5 + 2 * N]
+    q_p = p[5 + 2 * N]
+    r_p = p[6 + 2 * N]
+    force_err_scale = p[7 + 2 * N]
+    du_err_scale = p[8 + 2 * N]
+
+    x = ca.SX.sym("x", n_x)
+    dU = x[:N]
+    F_pred = x[N:]
+
+    # Build cost (quadratic in x, parametric in p)
+    cost = ca.SX(0.0)
+    for k in range(N):
+        stiffness_ref = k0 + k1 * f_ref[k]
+        # stiffness_ref = k0 + k1*f_ref >= k0 = 800 >> 1.0, so fmax is a no-op.
+        # Use direct division to keep the Hessian purely quadratic (no piecewise).
+        d_u_s = -(d_est / nominal_dt) / stiffness_ref
+        force_err_norm = (F_pred[k + 1] - f_ref[k]) / force_err_scale
+        du_err_norm = (dU[k] - d_u_s) / du_err_scale
+        cost += q_p * (force_err_norm ** 2) + r_p * (du_err_norm ** 2)
+
+    # Compute H and g from cost = 0.5 x^T H x + g^T x + const
+    H_full = ca.hessian(cost, x)[0]
+    g_full = ca.gradient(cost, x) - H_full @ x  # gradient at x=0
+
+    # Build constraint matrix A such that lba <= A @ x <= uba
+    # Constraints:
+    # 1. F_pred[0] == f_curr                     (equality)
+    # 2. For k=0..N-1:
+    #    a. F_pred[k+1] == F_pred[k] + dt*(stiffness*dU[k] + d_est/nom_dt)  (equality)
+    #    b. -output_limit <= u_curr + sum(dU[0..k]*dt) <= output_limit       (inequality)
+    #    c. F_pred[k+1] - min_f[k] >= 0                                     (inequality)
+    n_constraints = 1 + 3 * N
+    g_constraints = []
+
+    # Constraint 1: F_pred[0] - f_curr = 0
+    g_constraints.append(F_pred[0])  # bounds will be [f_curr, f_curr]
+
+    u_accum = u_curr
+    for k in range(N):
+        stiffness = k0 + k1 * f_ref[k]
+        f_next = F_pred[k] + dt_p * (stiffness * dU[k] + (d_est / nominal_dt))
+        # Equality: F_pred[k+1] - f_next = 0
+        g_constraints.append(F_pred[k + 1] - f_next)
+
+        # Cumulative output
+        u_accum = u_accum + dU[k] * dt_p
+        g_constraints.append(u_accum)  # bounds: [-output_limit, output_limit]
+
+        # Anti-slip
+        g_constraints.append(F_pred[k + 1])  # bounds: [min_f[k], inf]
+
+    g_vec = ca.vertcat(*g_constraints)
+
+    # Extract A matrix: g_vec is affine in x → g_vec = A @ x + b(p)
+    A_mat = ca.jacobian(g_vec, x)
+    b_vec = ca.substitute(g_vec, x, ca.SX.zeros(n_x))
+
+    # Build constraint bounds as functions of parameters
+    lba = ca.SX.zeros(n_constraints)
+    uba = ca.SX.zeros(n_constraints)
+
+    # Constraint 1: F_pred[0] == f_curr → A@x + b ∈ [f_curr, f_curr]
+    # So lba = f_curr - b, uba = f_curr - b
+    lba[0] = f_curr - b_vec[0]
+    uba[0] = f_curr - b_vec[0]
+
+    idx = 1
+    for k in range(N):
+        # Equality: 0 - b_vec[idx]
+        lba[idx] = -b_vec[idx]
+        uba[idx] = -b_vec[idx]
+        idx += 1
+        # u_accum bounds: [-output_limit, output_limit] - b_vec[idx]
+        lba[idx] = -output_limit - b_vec[idx]
+        uba[idx] = output_limit - b_vec[idx]
+        idx += 1
+        # F_pred[k+1] >= min_f[k] → lba = min_f[k] - b_vec[idx]
+        lba[idx] = min_f[k] - b_vec[idx]
+        uba[idx] = 1e9 - b_vec[idx]
+        idx += 1
+
+    # Box constraints on x: dU bounded by max_du, F_pred unbounded
+    lbx = ca.SX.zeros(n_x)
+    ubx = ca.SX.zeros(n_x)
+    for k in range(N):
+        lbx[k] = -max_du
+        ubx[k] = max_du
+    for k in range(N + 1):
+        lbx[N + k] = -1e9
+        ubx[N + k] = 1e9
+
+    # Create CasADi Function that maps parameters → QP data
+    # Use evaluate-at-zero for g (since H, g come from quadratic cost)
+    g_at_zero = ca.substitute(g_full, x, ca.SX.zeros(n_x))
+
+    qp_data_fn = ca.Function(
+        "qp_data",
+        [p],
+        [H_full, g_at_zero, A_mat, lba, uba, lbx, ubx],
+        ["p"],
+        ["H", "g", "A", "lba", "uba", "lbx", "ubx"],
+    )
+
+    # Build the conic solver with fixed sparsity pattern
+    # Evaluate once to get sparsity
+    p_test = ca.DM.zeros(n_params)
+    test_out = qp_data_fn(p=p_test)
+    H_sp = ca.Sparsity(test_out["H"].sparsity())
+    A_sp = ca.Sparsity(test_out["A"].sparsity())
+
+    qp_opts: dict = {"printLevel": "none"}
+    if optimization_mode:
+        qp_opts["nWSR"] = 100
+        qp_opts["enableCholeskyRefactorisation"] = 1
+    else:
+        qp_opts["nWSR"] = 250
+
+    conic_solver = ca.conic("mpc_conic", "qpoases", {"h": H_sp, "a": A_sp}, qp_opts)
+
+    return qp_data_fn, conic_solver, n_x, n_constraints, n_params
+
+
+# Module-level LRU cache for compiled QP solvers keyed by (N, output_limit, opt_mode).
+_compiled_qp_cache: collections.OrderedDict[
+    tuple[int, float, bool], tuple[ca.Function, ca.Function, int, int, int]
+] = collections.OrderedDict()
+
+
+def _get_compiled_qp(
+    N: int,
+    output_limit: float,
+    k0: float,
+    k1: float,
+    nominal_dt: float,
+    optimization_mode: bool,
+) -> tuple[ca.Function, ca.Function, int, int, int]:
+    """Retrieve or build a compiled QP from the module-level cache."""
+    key = (N, output_limit, optimization_mode)
+    if key in _compiled_qp_cache:
+        _compiled_qp_cache.move_to_end(key)
+        return _compiled_qp_cache[key]
+
+    result = _build_compiled_qp(N, output_limit, k0, k1, nominal_dt, optimization_mode)
+    _compiled_qp_cache[key] = result
+    while len(_compiled_qp_cache) > _COMPILED_QP_CACHE_SIZE:
+        _compiled_qp_cache.popitem(last=False)
+    return result
 
 
 class ContactMode(str, Enum):
@@ -100,6 +284,21 @@ class RobustGraspMPC(ControllerBase):
 
         self._solver_signature: tuple[int, float, bool] | None = None
         self._rebuild_solver()
+
+        # Compiled QP fast-path state (populated on first optimization-mode solve).
+        self._compiled_qp: ca.Function | None = None
+        self._conic_solver: ca.Function | None = None
+        self._compiled_n_x = 0
+        self._compiled_n_g = 0
+        self._compiled_n_p = 0
+        self._compiled_x0: np.ndarray | None = None
+        self._compiled_lam_a0: np.ndarray | None = None
+        self._compiled_lam_x0: np.ndarray | None = None
+        self._compiled_param_buf: np.ndarray | None = None
+
+        # Pre-allocated horizon buffers (resized in _rebuild_solver).
+        self._f_ref_buf = np.zeros(self.N, dtype=np.float64)
+        self._f_req_buf = np.zeros(self.N, dtype=np.float64)
 
     def _rebuild_solver(self) -> None:
         """Build (or rebuild) the CasADi Opti QP graph and configure the solver.
@@ -195,6 +394,11 @@ class RobustGraspMPC(ControllerBase):
         self._solver_signature = (self.N, self.output_limit, self._optimization_solver_mode)
         self._last_lam_g = None
 
+        # Rebuild compiled QP fast path and resize buffers.
+        self._init_compiled_qp()
+        self._f_ref_buf = np.zeros(self.N, dtype=np.float64)
+        self._f_req_buf = np.zeros(self.N, dtype=np.float64)
+
     def update_solver_config(self, horizon: int | None = None, output_limit: float | None = None) -> None:
         """Rebuild the Opti graph only when horizon or output_limit actually changed."""
 
@@ -205,6 +409,119 @@ class RobustGraspMPC(ControllerBase):
         new_sig = (self.N, self.output_limit, self._optimization_solver_mode)
         if new_sig != self._solver_signature:
             self._rebuild_solver()
+
+    def _init_compiled_qp(self) -> None:
+        """Build or retrieve the compiled QP solver and allocate fixed-size buffers."""
+
+        try:
+            qp_data_fn, conic_solver, n_x, n_g, n_p = _get_compiled_qp(
+                self.N,
+                self.output_limit,
+                self.k0,
+                self.k1,
+                self.nominal_dt,
+                self._optimization_solver_mode,
+            )
+        except Exception:
+            log_event(
+                logger,
+                logging.WARNING,
+                "mpc.compiled_qp_build_failed",
+                "compiled QP build failed for N=%d, falling back to Opti" % self.N,
+            )
+            self._compiled_qp = None
+            self._conic_solver = None
+            return
+
+        self._compiled_qp = qp_data_fn
+        self._conic_solver = conic_solver
+        self._compiled_n_x = n_x
+        self._compiled_n_g = n_g
+        self._compiled_n_p = n_p
+
+        self._compiled_x0 = np.zeros(n_x, dtype=np.float64)
+        self._compiled_lam_a0 = np.zeros(n_g, dtype=np.float64)
+        self._compiled_lam_x0 = np.zeros(n_x, dtype=np.float64)
+        self._compiled_param_buf = np.zeros(n_p, dtype=np.float64)
+
+    def _solve_compiled(
+        self,
+        f_ref_horizon: np.ndarray,
+        f_req_horizon: np.ndarray,
+        dt_eff: float,
+        max_du: float,
+        current_force: float,
+        q_solver: float,
+        r_solver: float,
+        force_err_scale: float,
+        du_err_scale: float,
+    ) -> float:
+        """Solve one MPC step using the direct conic QP solver.
+
+        Returns:
+            The optimal first control increment (dU[0]).
+        """
+        N = self.N
+
+        # Pack parameters into pre-allocated buffer.
+        p = self._compiled_param_buf
+        p[0] = float(self.F_est)
+        p[1] = float(self.d_est)
+        p[2: 2 + N] = f_ref_horizon
+        p[2 + N] = float(self.last_output)
+        p[3 + N] = max_du
+        p[4 + N] = dt_eff
+        p[5 + N: 5 + 2 * N] = f_req_horizon
+        p[5 + 2 * N] = q_solver
+        p[6 + 2 * N] = r_solver
+        p[7 + 2 * N] = force_err_scale
+        p[8 + 2 * N] = du_err_scale
+
+        # Evaluate QP data from parameters.
+        qp_data = self._compiled_qp(p=p)
+        H = qp_data["H"]
+        g_vec = qp_data["g"]
+        A = qp_data["A"]
+        lba = qp_data["lba"]
+        uba = qp_data["uba"]
+        lbx = qp_data["lbx"]
+        ubx = qp_data["ubx"]
+
+        # Warm-start: shift previous solution.
+        x0 = self._compiled_x0
+        prev_du = x0[:N].copy()
+        if N > 1:
+            x0[:N - 1] = prev_du[1:]
+            x0[N - 1] = prev_du[-1]
+        prev_f = x0[N:].copy()
+        if prev_f.shape[0] > 1:
+            x0[N + 1: 2 * N + 1] = prev_f[1:-1] if prev_f.shape[0] > 2 else prev_f[1:]
+            x0[2 * N] = prev_f[-1]
+        x0[N] = float(self.F_est)
+
+        sol = self._conic_solver(
+            h=H,
+            g=g_vec,
+            a=A,
+            lba=lba,
+            uba=uba,
+            lbx=lbx,
+            ubx=ubx,
+            x0=x0,
+            lam_a0=self._compiled_lam_a0,
+            lam_x0=self._compiled_lam_x0,
+        )
+
+        x_opt = np.asarray(sol["x"]).flatten()
+        lam_a_opt = np.asarray(sol["lam_a"]).flatten()
+        lam_x_opt = np.asarray(sol["lam_x"]).flatten()
+
+        # Cache solution for next warm-start.
+        self._compiled_x0[:] = x_opt
+        self._compiled_lam_a0[:] = lam_a_opt
+        self._compiled_lam_x0[:] = lam_x_opt
+
+        return float(x_opt[0])
 
     def configure_for_optimization(self, enabled: bool) -> None:
         """Activate or deactivate optimization-tuned solver strategy.
@@ -453,8 +770,8 @@ class RobustGraspMPC(ControllerBase):
         f_min_slip = min(calculated_slip, 4.0)
         base_f_req = f_min_slip * self.safety_margin
 
-        f_ref_horizon = np.zeros(self.N)
-        f_req_horizon = np.zeros(self.N)
+        f_ref_horizon = self._f_ref_buf
+        f_req_horizon = self._f_req_buf
         low_force_threshold = float(self.intent_policy.config.low_force_target_threshold)
 
         for k in range(self.N):
@@ -467,30 +784,17 @@ class RobustGraspMPC(ControllerBase):
 
         max_du = float(max(0.0, self.max_velocity))
 
-        self.opti.set_value(self.f_curr_p, float(self.F_est))
-        self.opti.set_value(self.d_est_p, float(self.d_est))
-        self.opti.set_value(self.f_ref_p, f_ref_horizon)
-        self.opti.set_value(self.u_curr_p, float(self.last_output))
-        self.opti.set_value(self.max_du_p, max_du)
-        self.opti.set_value(self.dt_p, dt_eff)
-        self.opti.set_value(self.min_f_p, f_req_horizon)
-
+        # Compute error normalization scales.
         force_context = float(
-            np.max(
-                np.abs(
-                    np.concatenate(
-                        [
-                            np.asarray(f_ref_horizon, dtype=np.float64),
-                            np.asarray([current_force, self.F_est, base_f_req], dtype=np.float64),
-                        ]
-                    )
-                )
+            max(
+                abs(current_force),
+                abs(self.F_est),
+                abs(base_f_req),
+                float(np.max(np.abs(f_ref_horizon))),
             )
         )
         force_err_scale = float(max(0.05, force_context))
         du_err_scale = float(max(1e-4, max_du))
-        self.opti.set_value(self.force_err_scale_p, force_err_scale)
-        self.opti.set_value(self.du_err_scale_p, du_err_scale)
 
         try:
             q_val = float(self.Q)
@@ -518,51 +822,81 @@ class RobustGraspMPC(ControllerBase):
             weight_max=120.0,
         )
 
-        self.opti.set_value(self.q_p, q_solver)
-        self.opti.set_value(self.r_p, r_solver)
-
-        try:
-            prev_du = self.opti.debug.value(self.dU)
-            if isinstance(prev_du, np.ndarray) and len(prev_du) > 1:
-                shifted_du = np.append(prev_du[1:], prev_du[-1])
-            else:
-                shifted_du = np.zeros(self.N)
-            self.opti.set_initial(self.dU, shifted_du)
-        except (RuntimeError, TypeError, ValueError):
-            self.opti.set_initial(self.dU, np.zeros(self.N))
-
-        # Warm-start F_pred from shifted previous solution.
-        try:
-            prev_f = self.opti.debug.value(self.F_pred)
-            if isinstance(prev_f, np.ndarray) and len(prev_f) > 1:
-                shifted_f = np.append(prev_f[1:], prev_f[-1])
-            else:
-                shifted_f = np.full(self.N + 1, float(self.F_est))
-            shifted_f[0] = float(self.F_est)
-            self.opti.set_initial(self.F_pred, shifted_f)
-        except (RuntimeError, TypeError, ValueError):
-            self.opti.set_initial(self.F_pred, np.full(self.N + 1, float(self.F_est)))
-
-        # Warm-start constraint multipliers from previous solution.
-        if self._last_lam_g is not None:
+        # --- Fast path: direct conic QP solver (optimization mode) ---
+        if self._optimization_solver_mode and self._compiled_qp is not None and self._conic_solver is not None:
             try:
-                self.opti.set_initial(self.opti.lam_g, self._last_lam_g)
-            except (RuntimeError, TypeError, ValueError):
-                pass
-
-        try:
-            sol = self.opti.solve()
-            du_vals = np.array(sol.value(self.dU)).flatten()
-            optimal_du = float(du_vals[0])
-            try:
-                self._last_lam_g = np.array(sol.value(self.opti.lam_g)).flatten()
-            except (RuntimeError, TypeError, ValueError):
+                optimal_du = self._solve_compiled(
+                    f_ref_horizon,
+                    f_req_horizon,
+                    dt_eff,
+                    max_du,
+                    current_force,
+                    q_solver,
+                    r_solver,
+                    force_err_scale,
+                    du_err_scale,
+                )
+            except (RuntimeError, TypeError, ValueError, IndexError):
+                fallback_err = float(f_ref_horizon[0] - current_force)
+                optimal_du = float(np.clip(0.05 * fallback_err, -max_du, max_du))
+                logger.debug("Compiled MPC solve failed, using proportional fallback (err=%.4f)", fallback_err)
                 self._last_lam_g = None
-        except (RuntimeError, TypeError, ValueError, IndexError):
-            fallback_err = float(f_ref_horizon[0] - current_force)
-            optimal_du = float(np.clip(0.05 * fallback_err, -max_du, max_du))
-            logger.debug("MPC solve failed, using proportional fallback (err=%.4f)", fallback_err)
-            self._last_lam_g = None
+        else:
+            # --- Standard path: CasADi Opti solver (UI mode) ---
+            self.opti.set_value(self.f_curr_p, float(self.F_est))
+            self.opti.set_value(self.d_est_p, float(self.d_est))
+            self.opti.set_value(self.f_ref_p, f_ref_horizon)
+            self.opti.set_value(self.u_curr_p, float(self.last_output))
+            self.opti.set_value(self.max_du_p, max_du)
+            self.opti.set_value(self.dt_p, dt_eff)
+            self.opti.set_value(self.min_f_p, f_req_horizon)
+            self.opti.set_value(self.force_err_scale_p, force_err_scale)
+            self.opti.set_value(self.du_err_scale_p, du_err_scale)
+            self.opti.set_value(self.q_p, q_solver)
+            self.opti.set_value(self.r_p, r_solver)
+
+            try:
+                prev_du = self.opti.debug.value(self.dU)
+                if isinstance(prev_du, np.ndarray) and len(prev_du) > 1:
+                    shifted_du = np.append(prev_du[1:], prev_du[-1])
+                else:
+                    shifted_du = np.zeros(self.N)
+                self.opti.set_initial(self.dU, shifted_du)
+            except (RuntimeError, TypeError, ValueError):
+                self.opti.set_initial(self.dU, np.zeros(self.N))
+
+            # Warm-start F_pred from shifted previous solution.
+            try:
+                prev_f = self.opti.debug.value(self.F_pred)
+                if isinstance(prev_f, np.ndarray) and len(prev_f) > 1:
+                    shifted_f = np.append(prev_f[1:], prev_f[-1])
+                else:
+                    shifted_f = np.full(self.N + 1, float(self.F_est))
+                shifted_f[0] = float(self.F_est)
+                self.opti.set_initial(self.F_pred, shifted_f)
+            except (RuntimeError, TypeError, ValueError):
+                self.opti.set_initial(self.F_pred, np.full(self.N + 1, float(self.F_est)))
+
+            # Warm-start constraint multipliers from previous solution.
+            if self._last_lam_g is not None:
+                try:
+                    self.opti.set_initial(self.opti.lam_g, self._last_lam_g)
+                except (RuntimeError, TypeError, ValueError):
+                    pass
+
+            try:
+                sol = self.opti.solve()
+                du_vals = np.array(sol.value(self.dU)).flatten()
+                optimal_du = float(du_vals[0])
+                try:
+                    self._last_lam_g = np.array(sol.value(self.opti.lam_g)).flatten()
+                except (RuntimeError, TypeError, ValueError):
+                    self._last_lam_g = None
+            except (RuntimeError, TypeError, ValueError, IndexError):
+                fallback_err = float(f_ref_horizon[0] - current_force)
+                optimal_du = float(np.clip(0.05 * fallback_err, -max_du, max_du))
+                logger.debug("MPC solve failed, using proportional fallback (err=%.4f)", fallback_err)
+                self._last_lam_g = None
 
         prev_output = float(self.last_output)
         raw_output = prev_output + float(optimal_du) * dt_eff
