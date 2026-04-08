@@ -421,10 +421,7 @@ class PhysicsThread(
 
     def _optimization_speed_scale(self):
         with self.state.lock:
-            running = bool(getattr(self.state, "optimization_running", False))
             raw_scale = float(getattr(self.state, "optimization_speed_scale", ui_defaults.DEFAULT_OPTIMIZATION_RUNTIME_SPEED_SCALE))
-        if not running:
-            return 1.0
         return float(np.clip(raw_scale, ui_defaults.OPTIMIZATION_RUNTIME_SPEED_SCALE_MIN, ui_defaults.OPTIMIZATION_RUNTIME_SPEED_SCALE_MAX))
 
     def _optimization_fidelity_profile(self):
@@ -525,16 +522,14 @@ class PhysicsThread(
     def _runtime_loop_idle_sleep_s(cls, speed_scale, optimization_running, headless_no_render=False):
         """Return optional idle sleep for the runtime loop.
 
-        Manual configuration testing should not incur fixed loop sleeps because
-        they can force sim-time below wall-time on heavier robot/XML settings.
-        Optimization mode keeps the historical sleep behavior and additional
-        pacing so throughput control remains bounded and deterministic.
-        Headless workers skip all sleep for maximum throughput.
+        Headless workers skip all sleep for maximum throughput.  In both
+        manual and optimization modes, a small pacing sleep is applied when
+        speed_scale > 1 to keep throughput bounded and deterministic.
         """
 
         if bool(headless_no_render):
             return 0.0
-        if not bool(optimization_running):
+        if float(speed_scale) <= 1.0:
             return 0.0
         return float(cls._runtime_loop_sleep_s(speed_scale))
 
@@ -550,6 +545,7 @@ class PhysicsThread(
 
         with self.state.lock:
             headless_no_render = bool(getattr(self.state, "headless_no_render", False))
+            live_preview_enabled = bool(getattr(self.state, "live_preview_enabled", True))
             optimization_running = bool(getattr(self.state, "optimization_running", False))
             optimization_capture_frames = bool(
                 getattr(self.state, "optimization_capture_frames", False)
@@ -568,8 +564,11 @@ class PhysicsThread(
                     getattr(ui_defaults, "DEFAULT_OPTIMIZATION_RENDER_MAX_FPS", 20.0),
                 )
             )
+            camera_render_max_fps = float(
+                getattr(self.state, "camera_render_max_fps", getattr(ui_defaults, "DEFAULT_CAMERA_RENDER_MAX_FPS", 30.0))
+            )
 
-        if headless_no_render:
+        if headless_no_render or not live_preview_enabled:
             return False
 
         # In optimization mode, skip frame capture entirely unless the debug
@@ -578,7 +577,18 @@ class PhysicsThread(
             return False
 
         if (not optimization_running) or (not render_decouple):
-            self._optimization_last_render_wall_s = float(time.perf_counter())
+            cam_fps = float(
+                np.clip(
+                    camera_render_max_fps,
+                    float(getattr(ui_defaults, "CAMERA_RENDER_MAX_FPS_MIN", 1.0)),
+                    float(getattr(ui_defaults, "CAMERA_RENDER_MAX_FPS_MAX", 120.0)),
+                )
+            )
+            now_cam = float(time.perf_counter())
+            min_cam_period_s = float(1.0 / max(1e-9, cam_fps))
+            if (now_cam - float(self._optimization_last_render_wall_s)) < min_cam_period_s:
+                return False
+            self._optimization_last_render_wall_s = now_cam
             return True
 
         max_fps = float(

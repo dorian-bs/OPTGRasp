@@ -359,6 +359,9 @@ _FIELD_REGISTRY: dict[str, str] = {
     "optimization_render_max_fps": "UI_WRITABLE",
     "optimization_capture_frames": "UI_WRITABLE",
     "optimization_fidelity_profile": "UI_WRITABLE",
+    "ui_target_fps": "UI_WRITABLE",
+    "camera_render_max_fps": "UI_WRITABLE",
+    "live_preview_enabled": "UI_WRITABLE",
 }
 
 _FIELD_OWNERSHIP_CATEGORIES = frozenset({"UI_WRITABLE", "PHYSICS_WRITABLE", "BOTH_RW", "INTERNAL"})
@@ -493,6 +496,9 @@ class SharedState:
         self.headless_no_render = False
         self.frame_buffer = None
         self.frame_ready = False
+        self.ui_target_fps = ui_defaults.DEFAULT_UI_TARGET_FPS
+        self.camera_render_max_fps = ui_defaults.DEFAULT_CAMERA_RENDER_MAX_FPS
+        self.live_preview_enabled = ui_defaults.DEFAULT_LIVE_PREVIEW_ENABLED
 
         # Camera settings for MuJoCo preview
         self.camera_mode = ui_defaults.DEFAULT_CAMERA_MODE
@@ -640,7 +646,7 @@ class SharedState:
         """Read all physics-relevant fields under a single lock acquisition."""
         with self.lock:
             return PhysicsStateSnapshot(
-                speed_scale=float(getattr(self, "optimization_speed_scale", 1.0) if self.optimization_running else 1.0),
+                speed_scale=float(getattr(self, "optimization_speed_scale", 1.0)),
                 optimization_running=bool(self.optimization_running),
                 optimization_stop_requested=bool(self.optimization_stop_requested),
                 optimization_preview_done=bool(getattr(self, "optimization_preview_done", False)),

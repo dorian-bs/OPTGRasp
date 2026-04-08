@@ -511,8 +511,9 @@ class UIRuntimeMixin:
                     self._drain_runtime_sample_queue_locked()
                     mode = str(getattr(self.state, "mode", ui_defaults.DEFAULT_MODE))
                     runtime_sample_seq = int(getattr(self.state, "runtime_sample_seq", 0))
+                    live_preview_on = bool(getattr(self.state, "live_preview_enabled", True))
 
-                    if self.state.frame_ready and self.state.frame_buffer is not None:
+                    if live_preview_on and self.state.frame_ready and self.state.frame_buffer is not None:
                         frame_payload = self.state.frame_buffer
                         self.state.frame_ready = False
 
@@ -521,6 +522,7 @@ class UIRuntimeMixin:
 
                 if frame_payload is not None:
                     dpg.set_value(self.tex_tag, frame_payload)
+                self._sync_camera_panel_visibility(live_preview_on)
 
                 self._sync_pause_button_label()
 
@@ -925,7 +927,10 @@ class UIRuntimeMixin:
                 self._apply_responsive_layout()
 
                 dpg.render_dearpygui_frame()
-                if mode == "pause":
+                ui_fps = float(getattr(self.state, "ui_target_fps", 60.0))
+                if ui_fps < 120.0:
+                    time.sleep(max(0.0, 1.0 / max(1.0, ui_fps) - 0.001))
+                elif mode == "pause":
                     time.sleep(0.01)
         except KeyboardInterrupt:
             # Allow terminal Ctrl+C to stop the UI without a traceback.

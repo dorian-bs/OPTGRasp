@@ -70,7 +70,7 @@ def compute_responsive_layout_metrics(
     image_available_w = max(240, panel_w - (2 * int(camera_pad)))
     image_s = int(np.clip(image_available_w, 240, max(int(image_cap), image_available_w)))
 
-    panel_target_h = image_s + 88
+    panel_target_h = image_s + 115
     panel_h = int(np.clip(panel_target_h, 320, max(340, int(vh * 0.62))))
     helper_wrap = max(220, image_s)
     button_w = max(120, int((panel_w - (2 * int(camera_pad)) - int(button_gap)) / 2))

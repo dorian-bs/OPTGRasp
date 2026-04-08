@@ -180,6 +180,8 @@ class UILayoutMixin:
             dpg.configure_item("ui_btn_pause", width=metrics.button_width)
         if dpg.does_item_exist("ui_btn_reset_env"):
             dpg.configure_item("ui_btn_reset_env", width=metrics.button_width)
+        if dpg.does_item_exist("ui_opt_speed_scale"):
+            dpg.configure_item("ui_opt_speed_scale", width=max(80, 2 * metrics.button_width - 50))
 
         for plot_tag in (
             "plot_force_tracking",
@@ -262,6 +264,19 @@ class UILayoutMixin:
                         with dpg.group(horizontal=True):
                             dpg.add_button(label="Pause Sim", callback=self._toggle_mode, width=190, tag="ui_btn_pause")
                             dpg.add_button(label="Reset Env", callback=self._trigger_reset, width=190, tag="ui_btn_reset_env")
+                        with dpg.group(horizontal=True):
+                            dpg.add_slider_float(
+                                label="",
+                                default_value=float(getattr(self, "optimization_runtime_speed_scale", ui_defaults.DEFAULT_OPTIMIZATION_RUNTIME_SPEED_SCALE)),
+                                min_value=float(ui_defaults.OPTIMIZATION_RUNTIME_SPEED_SCALE_MIN),
+                                max_value=float(ui_defaults.OPTIMIZATION_RUNTIME_SPEED_SCALE_MAX),
+                                callback=self._set_optimization_param,
+                                user_data="optimization_runtime_speed_scale",
+                                width=322,
+                                format="Speed %.1fx",
+                                tag="ui_opt_speed_scale",
+                            )
+                            dpg.add_button(label="Reset", callback=self._reset_optimization_speed_scale, width=50, tag="ui_btn_opt_reset_speed")
 
                     with dpg.child_window(height=-1, autosize_x=True, border=False, horizontal_scrollbar=False, tag="ui_controls_scroll"):
                         self._refresh_xml_control_schema(self.state.xml_file, reset_values=False)
@@ -1094,23 +1109,6 @@ class UILayoutMixin:
                                         with dpg.group(horizontal=True):
                                             dpg.add_button(label="Start", callback=self._start_optimization, width=icon_btn_w, tag="ui_btn_opt_start")
                                             dpg.add_button(label="Stop", callback=self._stop_optimization, width=icon_btn_w, tag="ui_btn_opt_stop")
-                                        dpg.add_slider_float(
-                                            label="Speed x",
-                                            default_value=float(getattr(self, "optimization_runtime_speed_scale", ui_defaults.DEFAULT_OPTIMIZATION_RUNTIME_SPEED_SCALE)),
-                                            min_value=float(ui_defaults.OPTIMIZATION_RUNTIME_SPEED_SCALE_MIN),
-                                            max_value=float(ui_defaults.OPTIMIZATION_RUNTIME_SPEED_SCALE_MAX),
-                                            callback=self._set_optimization_param,
-                                            user_data="optimization_runtime_speed_scale",
-                                            width=compact_slider_w,
-                                            format="%.2fx",
-                                            tag="ui_opt_speed_scale",
-                                        )
-                                        dpg.add_button(
-                                            label="Reset Speed",
-                                            callback=self._reset_optimization_speed_scale,
-                                            width=compact_action_btn_w,
-                                            tag="ui_btn_opt_reset_speed",
-                                        )
                                         dpg.add_combo(
                                             [
                                                 str(v)
@@ -1553,8 +1551,36 @@ class UILayoutMixin:
 
                             # ── Advanced tab ─────────────────────────────────
                             with dpg.tab(label="Advanced", tag="ui_advanced_tab"):
-                                dpg.add_text("Optimization Run Parameters", color=(180, 180, 180, 255))
-                                dpg.add_text("run parameters will appear after Start", wrap=360, tag="ui_opt_current_run_params_advanced")
+                                dpg.add_text("Performance", color=(180, 180, 180, 255))
+                                dpg.add_slider_float(
+                                    label="UI Update FPS",
+                                    default_value=float(getattr(self.state, "ui_target_fps", ui_defaults.DEFAULT_UI_TARGET_FPS)),
+                                    min_value=float(ui_defaults.UI_TARGET_FPS_MIN),
+                                    max_value=float(ui_defaults.UI_TARGET_FPS_MAX),
+                                    format="%.0f fps",
+                                    callback=self._set_var,
+                                    user_data="ui_target_fps",
+                                    width=compact_slider_w,
+                                    tag="ui_perf_ui_target_fps",
+                                )
+                                dpg.add_slider_float(
+                                    label="Camera Render FPS",
+                                    default_value=float(getattr(self.state, "camera_render_max_fps", ui_defaults.DEFAULT_CAMERA_RENDER_MAX_FPS)),
+                                    min_value=float(ui_defaults.CAMERA_RENDER_MAX_FPS_MIN),
+                                    max_value=float(ui_defaults.CAMERA_RENDER_MAX_FPS_MAX),
+                                    format="%.0f fps",
+                                    callback=self._set_var,
+                                    user_data="camera_render_max_fps",
+                                    width=compact_slider_w,
+                                    tag="ui_perf_camera_render_max_fps",
+                                )
+                                dpg.add_checkbox(
+                                    label="Live Preview",
+                                    default_value=bool(getattr(self.state, "live_preview_enabled", ui_defaults.DEFAULT_LIVE_PREVIEW_ENABLED)),
+                                    callback=self._set_var,
+                                    user_data="live_preview_enabled",
+                                    tag="ui_perf_live_preview_enabled",
+                                )
 
                                 dpg.add_separator()
                                 dpg.add_text("Sensor Sign", color=(180, 180, 180, 255))
@@ -1723,6 +1749,8 @@ class UILayoutMixin:
             with dpg.tree_node(label="Joint Offsets", default_open=False, tag="ui_dbg_group_offsets"):
                 for idx in range(24):
                     dpg.add_text("-", tag=f"ui_dbg_offsets_row_{idx:02d}")
+            with dpg.tree_node(label="Optimization Run Parameters", default_open=False, tag="ui_opt_run_params_tree"):
+                dpg.add_text("run parameters will appear after Start", wrap=360, tag="ui_opt_current_run_params_advanced")
 
     def _finalize_build(self):
         dpg.show_viewport()

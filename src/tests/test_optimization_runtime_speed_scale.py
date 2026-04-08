@@ -125,8 +125,9 @@ class TestOptimizationRuntimeSpeedScale(unittest.TestCase):
             state.optimization_capture_frames = True
             state.optimization_render_decouple = False
             state.optimization_render_max_fps = 1.0
+            state.camera_render_max_fps = 120.0
 
-        worker._optimization_last_render_wall_s = time.perf_counter()
+        worker._optimization_last_render_wall_s = time.perf_counter() - 1.0
         self.assertTrue(worker._should_capture_frame())
 
     def test_refresh_control_batch_steps_tracks_controller_period(self):

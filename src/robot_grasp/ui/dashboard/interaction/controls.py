@@ -1367,6 +1367,17 @@ class UIControlsMixin:
             mode_str = str(getattr(self.state, "mode", ui_defaults.DEFAULT_MODE))
         dpg.set_item_label("ui_btn_pause", "Pause Sim" if mode_str == "run" else "Resume Sim")
 
+    def _sync_camera_panel_visibility(self, live_preview_on: bool) -> None:
+        """Show or hide the camera panel based on the live preview toggle."""
+        tag = getattr(self, "camera_panel_tag", None)
+        if tag is None or not dpg.does_item_exist(tag):
+            return
+        currently_shown = dpg.is_item_shown(tag)
+        if live_preview_on and not currently_shown:
+            dpg.show_item(tag)
+        elif not live_preview_on and currently_shown:
+            dpg.hide_item(tag)
+
     def _set_remove_sensor_saturation_limits(
         self, sender: int | None = None, app_data: object | None = None, user_data: object | None = None
     ) -> None:
