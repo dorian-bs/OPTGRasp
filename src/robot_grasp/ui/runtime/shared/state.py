@@ -888,6 +888,103 @@ class SharedState:
             with self.lock:
                 self.plot_slot_assignments = merged
 
+        # -- Scalar plot fields --
+        with self.lock:
+            # Plot view controls
+            if "plot_time_window" in data:
+                try:
+                    self.plot_time_window = float(data["plot_time_window"])
+                except (TypeError, ValueError):
+                    pass
+            if "plot_full_history" in data:
+                self.plot_full_history = bool(data["plot_full_history"])
+            if "plot_show_legends" in data:
+                self.plot_show_legends = bool(data["plot_show_legends"])
+            if "plot_auto_pad_ratio" in data:
+                try:
+                    val = float(data["plot_auto_pad_ratio"])
+                    self.plot_auto_pad_ratio = max(
+                        ui_defaults.PLOT_AUTO_PAD_RATIO_MIN,
+                        min(ui_defaults.PLOT_AUTO_PAD_RATIO_MAX, val),
+                    )
+                except (TypeError, ValueError):
+                    pass
+            if "plot_layout_preset" in data:
+                raw_preset = str(data["plot_layout_preset"])
+                if raw_preset in ui_defaults.PLOT_LAYOUT_PRESETS:
+                    self.plot_layout_preset = raw_preset
+
+            # Plot visibility flags
+            _bool_fields = (
+                "show_force_plot",
+                "show_adc_plot",
+                "show_torque_plot",
+                "show_diag_plot",
+                "show_force_location_plot",
+                "show_optimization_evolution_plot",
+                "show_optimization_star_plot",
+            )
+            for field in _bool_fields:
+                if field in data:
+                    setattr(self, field, bool(data[field]))
+
+            # Per-axis limits
+            _axis_keys = ("force", "adc", "torque", "diag")
+            for axis in _axis_keys:
+                auto_key = f"{axis}_auto_ylim"
+                min_key = f"{axis}_y_min"
+                max_key = f"{axis}_y_max"
+                if auto_key in data:
+                    setattr(self, auto_key, bool(data[auto_key]))
+                if min_key in data:
+                    try:
+                        setattr(self, min_key, float(data[min_key]))
+                    except (TypeError, ValueError):
+                        pass
+                if max_key in data:
+                    try:
+                        setattr(self, max_key, float(data[max_key]))
+                    except (TypeError, ValueError):
+                        pass
+
+            # UI performance fields
+            if "ui_target_fps" in data:
+                try:
+                    val = float(data["ui_target_fps"])
+                    self.ui_target_fps = max(
+                        ui_defaults.UI_TARGET_FPS_MIN,
+                        min(ui_defaults.UI_TARGET_FPS_MAX, val),
+                    )
+                except (TypeError, ValueError):
+                    pass
+            if "camera_render_max_fps" in data:
+                try:
+                    val = float(data["camera_render_max_fps"])
+                    self.camera_render_max_fps = max(
+                        ui_defaults.CAMERA_RENDER_MAX_FPS_MIN,
+                        min(ui_defaults.CAMERA_RENDER_MAX_FPS_MAX, val),
+                    )
+                except (TypeError, ValueError):
+                    pass
+            if "live_preview_enabled" in data:
+                self.live_preview_enabled = bool(data["live_preview_enabled"])
+
+            # Camera fields
+            _camera_float_fields = (
+                "camera_azimuth",
+                "camera_elevation",
+                "camera_distance",
+                "camera_lookat_x",
+                "camera_lookat_y",
+                "camera_lookat_z",
+            )
+            for field in _camera_float_fields:
+                if field in data:
+                    try:
+                        setattr(self, field, float(data[field]))
+                    except (TypeError, ValueError):
+                        pass
+
     def save_plot_preferences(self) -> bool:
         """Persist UI plot preferences so they survive restarts."""
         payload = self.plot_preferences_payload()
@@ -899,6 +996,34 @@ class SharedState:
         with self.lock:
             return {
                 "schema_version": PLOT_PREFERENCES_SCHEMA_VERSION,
+                # -- Plot view controls --
+                "plot_time_window": float(getattr(self, "plot_time_window", ui_defaults.DEFAULT_PLOT_TIME_WINDOW)),
+                "plot_full_history": bool(getattr(self, "plot_full_history", ui_defaults.DEFAULT_PLOT_FULL_HISTORY)),
+                "plot_show_legends": bool(getattr(self, "plot_show_legends", ui_defaults.DEFAULT_PLOT_SHOW_LEGENDS)),
+                "plot_auto_pad_ratio": float(getattr(self, "plot_auto_pad_ratio", ui_defaults.DEFAULT_PLOT_AUTO_PAD_RATIO)),
+                "plot_layout_preset": str(getattr(self, "plot_layout_preset", ui_defaults.DEFAULT_PLOT_LAYOUT_PRESET)),
+                # -- Plot visibility --
+                "show_force_plot": bool(getattr(self, "show_force_plot", ui_defaults.DEFAULT_SHOW_FORCE_PLOT)),
+                "show_adc_plot": bool(getattr(self, "show_adc_plot", ui_defaults.DEFAULT_SHOW_ADC_PLOT)),
+                "show_torque_plot": bool(getattr(self, "show_torque_plot", ui_defaults.DEFAULT_SHOW_TORQUE_PLOT)),
+                "show_diag_plot": bool(getattr(self, "show_diag_plot", ui_defaults.DEFAULT_SHOW_DIAG_PLOT)),
+                "show_force_location_plot": bool(getattr(self, "show_force_location_plot", ui_defaults.DEFAULT_SHOW_FORCE_LOCATION_PLOT)),
+                "show_optimization_evolution_plot": bool(getattr(self, "show_optimization_evolution_plot", ui_defaults.DEFAULT_SHOW_OPTIMIZATION_EVOLUTION_PLOT)),
+                "show_optimization_star_plot": bool(getattr(self, "show_optimization_star_plot", ui_defaults.DEFAULT_SHOW_OPTIMIZATION_STAR_PLOT)),
+                # -- Per-axis limits --
+                "force_auto_ylim": bool(getattr(self, "force_auto_ylim", ui_defaults.DEFAULT_FORCE_AUTO_YLIM)),
+                "force_y_min": float(getattr(self, "force_y_min", ui_defaults.DEFAULT_FORCE_Y_MIN)),
+                "force_y_max": float(getattr(self, "force_y_max", ui_defaults.DEFAULT_FORCE_Y_MAX)),
+                "adc_auto_ylim": bool(getattr(self, "adc_auto_ylim", ui_defaults.DEFAULT_ADC_AUTO_YLIM)),
+                "adc_y_min": float(getattr(self, "adc_y_min", ui_defaults.DEFAULT_ADC_Y_MIN)),
+                "adc_y_max": float(getattr(self, "adc_y_max", ui_defaults.DEFAULT_ADC_Y_MAX)),
+                "torque_auto_ylim": bool(getattr(self, "torque_auto_ylim", ui_defaults.DEFAULT_TORQUE_AUTO_YLIM)),
+                "torque_y_min": float(getattr(self, "torque_y_min", ui_defaults.DEFAULT_TORQUE_Y_MIN)),
+                "torque_y_max": float(getattr(self, "torque_y_max", ui_defaults.DEFAULT_TORQUE_Y_MAX)),
+                "diag_auto_ylim": bool(getattr(self, "diag_auto_ylim", ui_defaults.DEFAULT_DIAG_AUTO_YLIM)),
+                "diag_y_min": float(getattr(self, "diag_y_min", ui_defaults.DEFAULT_DIAG_Y_MIN)),
+                "diag_y_max": float(getattr(self, "diag_y_max", ui_defaults.DEFAULT_DIAG_Y_MAX)),
+                # -- Curve/slot assignments --
                 "plot_curve_visibility": {
                     str(key): bool(value)
                     for key, value in dict(getattr(self, "plot_curve_visibility", {}) or {}).items()
@@ -909,6 +1034,17 @@ class SharedState:
                     for slot, plot_key in dict(getattr(self, "plot_slot_assignments", {}) or {}).items()
                     if isinstance(slot, str)
                 },
+                # -- UI performance --
+                "ui_target_fps": float(getattr(self, "ui_target_fps", ui_defaults.DEFAULT_UI_TARGET_FPS)),
+                "camera_render_max_fps": float(getattr(self, "camera_render_max_fps", ui_defaults.DEFAULT_CAMERA_RENDER_MAX_FPS)),
+                "live_preview_enabled": bool(getattr(self, "live_preview_enabled", ui_defaults.DEFAULT_LIVE_PREVIEW_ENABLED)),
+                # -- Camera --
+                "camera_azimuth": float(getattr(self, "camera_azimuth", ui_defaults.DEFAULT_CAMERA_AZIMUTH)),
+                "camera_elevation": float(getattr(self, "camera_elevation", ui_defaults.DEFAULT_CAMERA_ELEVATION)),
+                "camera_distance": float(getattr(self, "camera_distance", ui_defaults.DEFAULT_CAMERA_DISTANCE)),
+                "camera_lookat_x": float(getattr(self, "camera_lookat_x", ui_defaults.DEFAULT_CAMERA_LOOKAT_X)),
+                "camera_lookat_y": float(getattr(self, "camera_lookat_y", ui_defaults.DEFAULT_CAMERA_LOOKAT_Y)),
+                "camera_lookat_z": float(getattr(self, "camera_lookat_z", ui_defaults.DEFAULT_CAMERA_LOOKAT_Z)),
             }
 
     def load_sensor_preferences(self) -> None:
@@ -1258,6 +1394,9 @@ class SharedState:
                     value,
                     defaults.get(canonical_key),
                 )
+
+        # Speed scale must always reset to 1x on launch — never restore it.
+        prefs.pop("optimization_runtime_speed_scale", None)
 
         with self.lock:
             self.optimization_preferences = prefs

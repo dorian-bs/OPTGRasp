@@ -17,6 +17,7 @@
     "optimization_pre_contact_velocity_scale_max": 0.5,
     "optimization_result_name": "nice",
     "optimization_evolution_use_moving_average": true,
+    "optimization_runtime_speed_scale": 17.299999,
     "optimization_cma_step_scale": 0.961,
     "optimization_cma_mean_lr": 0.651,
     "optimization_cma_cov_lr": 0.097,

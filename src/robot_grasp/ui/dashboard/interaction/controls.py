@@ -115,16 +115,48 @@ class UIControlsMixin:
             self.state.scenario_max_force_n = float(tuning.get("max_force_n", getattr(ui_defaults, "DEFAULT_SCENARIO_MAX_FORCE_N", 1.0)))
 
     def _sync_scenario_runtime_tuning_ui(self) -> None:
-        """Sync scenario runtime tuning UI widgets to match SharedState values."""
-        with self.state.lock:
-            scenario_id = str(getattr(self.state, "scenario_id", ui_defaults.DEFAULT_SCENARIO_ID) or ui_defaults.DEFAULT_SCENARIO_ID)
-            end_time = float(getattr(self.state, "scenario_end_time_s", getattr(ui_defaults, "DEFAULT_SCENARIO_END_TIME_S", 8.0)))
-            max_force = float(getattr(self.state, "scenario_max_force_n", getattr(ui_defaults, "DEFAULT_SCENARIO_MAX_FORCE_N", 1.0)))
+        """Sync scenario runtime tuning UI widgets to match the currently edited scenario."""
+        edit_id = getattr(self, "_scenario_tuning_edit_id", None)
+        if not edit_id:
+            with self.state.lock:
+                edit_id = str(getattr(self.state, "scenario_id", ui_defaults.DEFAULT_SCENARIO_ID) or ui_defaults.DEFAULT_SCENARIO_ID)
+        tuning = self._scenario_runtime_tuning_for(edit_id)
+        self._set_ui_value_if_exists("ui_scenario_tuning_edit_combo", scenario_id_to_label(edit_id))
+        self._set_ui_value_if_exists("ui_scenario_end_time_s", tuning["end_time_s"])
+        self._set_ui_value_if_exists("ui_scenario_max_force_n", tuning["max_force_n"])
 
-        self._set_ui_visibility_if_exists("ui_scenario_end_time_label", True)
-        self._set_ui_visibility_if_exists("ui_scenario_end_time_s", True)
-        self._set_ui_value_if_exists("ui_scenario_end_time_s", end_time)
-        self._set_ui_value_if_exists("ui_scenario_max_force_n", max_force)
+    def _on_scenario_tuning_edit_change(self, sender: int, app_data: object, user_data: object | None = None) -> None:
+        """Switch which scenario's tuning is shown in the editor fields."""
+        scenario_id = scenario_label_to_id(str(app_data))
+        self._scenario_tuning_edit_id = scenario_id
+        tuning = self._scenario_runtime_tuning_for(scenario_id)
+        self._set_ui_value_if_exists("ui_scenario_end_time_s", tuning["end_time_s"])
+        self._set_ui_value_if_exists("ui_scenario_max_force_n", tuning["max_force_n"])
+
+    def _set_scenario_tuning_field(self, sender: int, app_data: object, user_data: object | None = None) -> None:
+        """Write a scenario tuning field for the currently selected editing scenario."""
+        field = str(user_data or "")
+        value = float(app_data)
+        edit_id = getattr(self, "_scenario_tuning_edit_id", None)
+        if not edit_id:
+            with self.state.lock:
+                edit_id = str(getattr(self.state, "scenario_id", ui_defaults.DEFAULT_SCENARIO_ID) or ui_defaults.DEFAULT_SCENARIO_ID)
+
+        with self.state.lock:
+            tuning_map = dict(getattr(self.state, "scenario_runtime_tuning", {}) or {})
+            scenario_tuning = dict(tuning_map.get(edit_id, {}) or {})
+            scenario_tuning[field] = value
+            tuning_map[edit_id] = scenario_tuning
+            self.state.scenario_runtime_tuning = tuning_map
+
+            active_id = str(getattr(self.state, "scenario_id", ui_defaults.DEFAULT_SCENARIO_ID) or ui_defaults.DEFAULT_SCENARIO_ID)
+            if edit_id == active_id:
+                if field == "end_time_s":
+                    self.state.scenario_end_time_s = value
+                elif field == "max_force_n":
+                    self.state.scenario_max_force_n = value
+
+        self.state.save_sensor_preferences()
 
     def _normalize_callback_value(self, field_name: str, app_data: object) -> object:
         """Normalize and validate a callback value based on field-specific rules."""
@@ -281,6 +313,7 @@ class UIControlsMixin:
         elif field == "scenario_id":
             with self.state.lock:
                 active_scenario_id = str(getattr(self.state, "scenario_id", ui_defaults.DEFAULT_SCENARIO_ID) or ui_defaults.DEFAULT_SCENARIO_ID)
+            self._scenario_tuning_edit_id = active_scenario_id
             self._set_active_scenario_runtime_tuning(active_scenario_id)
             self._sync_scenario_runtime_tuning_ui()
             self.state.save_sensor_preferences()

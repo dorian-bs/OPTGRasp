@@ -292,305 +292,332 @@ class UILayoutMixin:
                                     self.state.active_setup_recipe = default_setup_recipe
                                 recipe_items = saved_setup_recipes if saved_setup_recipes else [""]
 
-                                dpg.add_text("Setup Recipe", color=(180, 180, 180, 255))
-                                dpg.add_combo(
-                                    recipe_items,
-                                    default_value=default_setup_recipe if saved_setup_recipes else "",
-                                    label="Setup Recipe",
-                                    callback=self._load_setup_recipe,
-                                    width=compact_combo_w,
-                                    tag="ui_setup_recipe_combo",
-                                )
-                                dpg.add_input_text(
-                                    default_value=str(getattr(self.state, "setup_recipe_name", ui_defaults.DEFAULT_SETUP_RECIPE_NAME)),
-                                    width=compact_combo_w,
-                                    callback=self._set_var,
-                                    user_data="setup_recipe_name",
-                                    tag="ui_setup_recipe_name",
-                                )
-                                with dpg.group(horizontal=True):
-                                    dpg.add_button(label="Save", callback=self._save_setup_recipe, width=icon_btn_w)
-                                    dpg.add_button(label="Load", callback=self._load_setup_recipe, width=icon_btn_w)
-                                    dpg.add_button(label="Delete", callback=self._delete_setup_recipe, width=icon_btn_w)
+                                # ── Noise ──
+                                with dpg.collapsing_header(label="Noise", default_open=True, tag="ui_global_noise_header"):
+                                    dpg.add_checkbox(
+                                        label="Master Noise Toggle",
+                                        default_value=bool(getattr(self.state, "sensor_noise_master_enabled", getattr(ui_defaults, "DEFAULT_SENSOR_NOISE_MASTER_ENABLED", False))),
+                                        callback=self._set_all_sensor_noise_components_enabled,
+                                        tag="ui_noise_all_enabled",
+                                    )
+                                    with dpg.tree_node(label="Sensor Noise Components", default_open=False, tag="ui_sensor_noise_components_rollup"):
+                                        with dpg.tooltip(parent="ui_sensor_noise_components_rollup"):
+                                            dpg.add_text("Enable and stack multiple noise effects for more realistic signals.", wrap=300)
 
-                                dpg.add_separator()
-                                dpg.add_text("Physics", color=(180, 180, 180, 255))
-                                dpg.add_slider_float(
-                                    label="Gravity Scale",
-                                    default_value=float(getattr(self.state, "gravity_scale", ui_defaults.DEFAULT_GRAVITY_SCALE)),
-                                    min_value=ui_defaults.GRAVITY_SCALE_MIN,
-                                    max_value=ui_defaults.GRAVITY_SCALE_MAX,
-                                    format="%.2fx",
-                                    callback=self._set_var,
-                                    user_data="gravity_scale",
-                                    width=compact_slider_w,
-                                    tag="ui_gravity_scale",
-                                )
-                                dpg.add_combo(
-                                    list(getattr(ui_defaults, "OBJECT_MATERIAL_PRESET_OPTIONS", ("balanced",))),
-                                    default_value=str(
-                                        getattr(
-                                            self.state,
-                                            "grasped_object_material_preset",
-                                            getattr(ui_defaults, "DEFAULT_OBJECT_MATERIAL_PRESET", "balanced"),
+                                        dpg.add_checkbox(
+                                            label="White Noise",
+                                            default_value=bool(getattr(self.state, "sensor_noise_white_enabled", False)),
+                                            callback=self._set_var,
+                                            user_data="sensor_noise_white_enabled",
+                                            tag="ui_noise_white_enabled",
                                         )
-                                    ),
-                                    label="Material Preset",
-                                    callback=self._set_var,
-                                    user_data="grasped_object_material_preset",
-                                    width=compact_combo_w,
-                                    tag="ui_grasped_object_material_preset",
-                                )
-                                with dpg.group(horizontal=True):
-                                    dpg.add_button(label="Reset Gravity", callback=self._reset_gravity_scale, width=compact_action_btn_w)
+                                        with dpg.tooltip(parent="ui_noise_white_enabled"):
+                                            dpg.add_text(str(ui_defaults.SENSOR_NOISE_COMPONENT_DESCRIPTIONS.get("white", "")), wrap=300)
+                                        dpg.add_slider_float(
+                                            label="White Scale",
+                                            default_value=float(getattr(self.state, "sensor_noise_white_scale", 0.0)),
+                                            min_value=ui_defaults.SENSOR_NOISE_SCALE_MIN,
+                                            max_value=ui_defaults.SENSOR_NOISE_SCALE_MAX,
+                                            format="%.3f",
+                                            callback=self._set_var,
+                                            user_data="sensor_noise_white_scale",
+                                            width=compact_slider_w,
+                                            tag="ui_noise_white_scale",
+                                        )
 
-                                dpg.add_separator()
-                                dpg.add_text("Noise", color=(180, 180, 180, 255))
-                                dpg.add_checkbox(
-                                    label="Master Noise Toggle",
-                                    default_value=bool(getattr(self.state, "sensor_noise_master_enabled", getattr(ui_defaults, "DEFAULT_SENSOR_NOISE_MASTER_ENABLED", False))),
-                                    callback=self._set_all_sensor_noise_components_enabled,
-                                    tag="ui_noise_all_enabled",
-                                )
-                                with dpg.tree_node(label="Sensor Noise Components", default_open=False, tag="ui_sensor_noise_components_rollup"):
-                                    with dpg.tooltip(parent="ui_sensor_noise_components_rollup"):
-                                        dpg.add_text("Enable and stack multiple noise effects for more realistic signals.", wrap=300)
+                                        dpg.add_checkbox(
+                                            label="Pink Noise",
+                                            default_value=bool(getattr(self.state, "sensor_noise_pink_enabled", False)),
+                                            callback=self._set_var,
+                                            user_data="sensor_noise_pink_enabled",
+                                            tag="ui_noise_pink_enabled",
+                                        )
+                                        with dpg.tooltip(parent="ui_noise_pink_enabled"):
+                                            dpg.add_text(str(ui_defaults.SENSOR_NOISE_COMPONENT_DESCRIPTIONS.get("pink", "")), wrap=300)
+                                        dpg.add_slider_float(
+                                            label="Pink Scale",
+                                            default_value=float(getattr(self.state, "sensor_noise_pink_scale", 0.0)),
+                                            min_value=ui_defaults.SENSOR_NOISE_SCALE_MIN,
+                                            max_value=ui_defaults.SENSOR_NOISE_SCALE_MAX,
+                                            format="%.3f",
+                                            callback=self._set_var,
+                                            user_data="sensor_noise_pink_scale",
+                                            width=compact_slider_w,
+                                            tag="ui_noise_pink_scale",
+                                        )
 
-                                    dpg.add_checkbox(
-                                        label="White Noise",
-                                        default_value=bool(getattr(self.state, "sensor_noise_white_enabled", False)),
-                                        callback=self._set_var,
-                                        user_data="sensor_noise_white_enabled",
-                                        tag="ui_noise_white_enabled",
-                                    )
-                                    with dpg.tooltip(parent="ui_noise_white_enabled"):
-                                        dpg.add_text(str(ui_defaults.SENSOR_NOISE_COMPONENT_DESCRIPTIONS.get("white", "")), wrap=300)
+                                        dpg.add_checkbox(
+                                            label="Quantization",
+                                            default_value=bool(getattr(self.state, "sensor_noise_quantization_enabled", False)),
+                                            callback=self._set_var,
+                                            user_data="sensor_noise_quantization_enabled",
+                                            tag="ui_noise_quantization_enabled",
+                                        )
+                                        with dpg.tooltip(parent="ui_noise_quantization_enabled"):
+                                            dpg.add_text(str(ui_defaults.SENSOR_NOISE_COMPONENT_DESCRIPTIONS.get("quantization", "")), wrap=300)
+                                        dpg.add_slider_float(
+                                            label="Quantization Scale",
+                                            default_value=float(getattr(self.state, "sensor_noise_quantization_scale", 0.0)),
+                                            min_value=ui_defaults.SENSOR_NOISE_SCALE_MIN,
+                                            max_value=ui_defaults.SENSOR_NOISE_SCALE_MAX,
+                                            format="%.3f",
+                                            callback=self._set_var,
+                                            user_data="sensor_noise_quantization_scale",
+                                            width=compact_slider_w,
+                                            tag="ui_noise_quantization_scale",
+                                        )
+
+                                        dpg.add_checkbox(
+                                            label="Impulse Spikes",
+                                            default_value=bool(getattr(self.state, "sensor_noise_impulse_enabled", False)),
+                                            callback=self._set_var,
+                                            user_data="sensor_noise_impulse_enabled",
+                                            tag="ui_noise_impulse_enabled",
+                                        )
+                                        with dpg.tooltip(parent="ui_noise_impulse_enabled"):
+                                            dpg.add_text(str(ui_defaults.SENSOR_NOISE_COMPONENT_DESCRIPTIONS.get("impulse", "")), wrap=300)
+                                        dpg.add_slider_float(
+                                            label="Impulse Scale",
+                                            default_value=float(getattr(self.state, "sensor_noise_impulse_scale", 0.0)),
+                                            min_value=ui_defaults.SENSOR_NOISE_SCALE_MIN,
+                                            max_value=ui_defaults.SENSOR_NOISE_SCALE_MAX,
+                                            format="%.3f",
+                                            callback=self._set_var,
+                                            user_data="sensor_noise_impulse_scale",
+                                            width=compact_slider_w,
+                                            tag="ui_noise_impulse_scale",
+                                        )
                                     dpg.add_slider_float(
-                                        label="White Scale",
-                                        default_value=float(getattr(self.state, "sensor_noise_white_scale", 0.0)),
-                                        min_value=ui_defaults.SENSOR_NOISE_SCALE_MIN,
-                                        max_value=ui_defaults.SENSOR_NOISE_SCALE_MAX,
+                                        label="Object Pose Noise Scale",
+                                        default_value=float(getattr(self.state, "object_noise_scale", ui_defaults.DEFAULT_OBJECT_NOISE_SCALE)),
+                                        min_value=ui_defaults.OBJECT_NOISE_SCALE_MIN,
+                                        max_value=ui_defaults.OBJECT_NOISE_SCALE_MAX,
                                         format="%.3f",
                                         callback=self._set_var,
-                                        user_data="sensor_noise_white_scale",
+                                        user_data="object_noise_scale",
                                         width=compact_slider_w,
-                                        tag="ui_noise_white_scale",
+                                        tag="ui_object_noise_scale",
+                                    )
+                                    with dpg.group(horizontal=True):
+                                        dpg.add_button(
+                                            label="Reset Sensor Noise",
+                                            callback=self._reset_sensor_noise_settings,
+                                            width=compact_action_btn_w,
+                                        )
+                                        dpg.add_button(
+                                            label="Reset Object Noise",
+                                            callback=self._reset_object_noise_settings,
+                                            width=compact_action_btn_w,
+                                        )
+
+                                # ── Scenario ──
+                                with dpg.collapsing_header(label="Scenario", default_open=True, tag="ui_global_scenario_header"):
+                                    dpg.add_combo(
+                                        list_scenario_labels(),
+                                        default_value=scenario_id_to_label(self.state.scenario_id),
+                                        label="Edit Scenario",
+                                        callback=self._on_scenario_tuning_edit_change,
+                                        width=compact_combo_w,
+                                        tag="ui_scenario_tuning_edit_combo",
+                                    )
+                                    dpg.add_input_float(
+                                        label="End Time (s)",
+                                        default_value=float(getattr(self.state, "scenario_end_time_s", getattr(ui_defaults, "DEFAULT_SCENARIO_END_TIME_S", 8.0))),
+                                        callback=self._set_scenario_tuning_field,
+                                        user_data="end_time_s",
+                                        width=compact_slider_w,
+                                        format="%.3f",
+                                        tag="ui_scenario_end_time_s",
+                                    )
+                                    dpg.add_input_float(
+                                        label="Max Force (N)",
+                                        default_value=float(getattr(self.state, "scenario_max_force_n", getattr(ui_defaults, "DEFAULT_SCENARIO_MAX_FORCE_N", 1.0))),
+                                        callback=self._set_scenario_tuning_field,
+                                        user_data="max_force_n",
+                                        width=compact_slider_w,
+                                        format="%.3f",
+                                        tag="ui_scenario_max_force_n",
                                     )
 
-                                    dpg.add_checkbox(
-                                        label="Pink Noise",
-                                        default_value=bool(getattr(self.state, "sensor_noise_pink_enabled", False)),
-                                        callback=self._set_var,
-                                        user_data="sensor_noise_pink_enabled",
-                                        tag="ui_noise_pink_enabled",
-                                    )
-                                    with dpg.tooltip(parent="ui_noise_pink_enabled"):
-                                        dpg.add_text(str(ui_defaults.SENSOR_NOISE_COMPONENT_DESCRIPTIONS.get("pink", "")), wrap=300)
+                                # ── Physics ──
+                                with dpg.collapsing_header(label="Physics", default_open=True, tag="ui_global_physics_header"):
                                     dpg.add_slider_float(
-                                        label="Pink Scale",
-                                        default_value=float(getattr(self.state, "sensor_noise_pink_scale", 0.0)),
-                                        min_value=ui_defaults.SENSOR_NOISE_SCALE_MIN,
-                                        max_value=ui_defaults.SENSOR_NOISE_SCALE_MAX,
-                                        format="%.3f",
+                                        label="Gravity Scale",
+                                        default_value=float(getattr(self.state, "gravity_scale", ui_defaults.DEFAULT_GRAVITY_SCALE)),
+                                        min_value=ui_defaults.GRAVITY_SCALE_MIN,
+                                        max_value=ui_defaults.GRAVITY_SCALE_MAX,
+                                        format="%.2fx",
                                         callback=self._set_var,
-                                        user_data="sensor_noise_pink_scale",
+                                        user_data="gravity_scale",
                                         width=compact_slider_w,
-                                        tag="ui_noise_pink_scale",
+                                        tag="ui_gravity_scale",
                                     )
+                                    dpg.add_combo(
+                                        list(getattr(ui_defaults, "OBJECT_MATERIAL_PRESET_OPTIONS", ("balanced",))),
+                                        default_value=str(
+                                            getattr(
+                                                self.state,
+                                                "grasped_object_material_preset",
+                                                getattr(ui_defaults, "DEFAULT_OBJECT_MATERIAL_PRESET", "balanced"),
+                                            )
+                                        ),
+                                        label="Material Preset",
+                                        callback=self._set_var,
+                                        user_data="grasped_object_material_preset",
+                                        width=compact_combo_w,
+                                        tag="ui_grasped_object_material_preset",
+                                    )
+                                    with dpg.group(horizontal=True):
+                                        dpg.add_button(label="Reset Gravity", callback=self._reset_gravity_scale, width=compact_action_btn_w)
 
-                                    dpg.add_checkbox(
-                                        label="Quantization",
-                                        default_value=bool(getattr(self.state, "sensor_noise_quantization_enabled", False)),
+                                # ── Setup Recipe ──
+                                with dpg.collapsing_header(label="Setup Recipe", default_open=False, tag="ui_global_setup_recipe_header"):
+                                    dpg.add_combo(
+                                        recipe_items,
+                                        default_value=default_setup_recipe if saved_setup_recipes else "",
+                                        label="Setup Recipe",
+                                        callback=self._load_setup_recipe,
+                                        width=compact_combo_w,
+                                        tag="ui_setup_recipe_combo",
+                                    )
+                                    dpg.add_input_text(
+                                        default_value=str(getattr(self.state, "setup_recipe_name", ui_defaults.DEFAULT_SETUP_RECIPE_NAME)),
+                                        width=compact_combo_w,
                                         callback=self._set_var,
-                                        user_data="sensor_noise_quantization_enabled",
-                                        tag="ui_noise_quantization_enabled",
+                                        user_data="setup_recipe_name",
+                                        tag="ui_setup_recipe_name",
                                     )
-                                    with dpg.tooltip(parent="ui_noise_quantization_enabled"):
-                                        dpg.add_text(str(ui_defaults.SENSOR_NOISE_COMPONENT_DESCRIPTIONS.get("quantization", "")), wrap=300)
-                                    dpg.add_slider_float(
-                                        label="Quantization Scale",
-                                        default_value=float(getattr(self.state, "sensor_noise_quantization_scale", 0.0)),
-                                        min_value=ui_defaults.SENSOR_NOISE_SCALE_MIN,
-                                        max_value=ui_defaults.SENSOR_NOISE_SCALE_MAX,
-                                        format="%.3f",
-                                        callback=self._set_var,
-                                        user_data="sensor_noise_quantization_scale",
-                                        width=compact_slider_w,
-                                        tag="ui_noise_quantization_scale",
-                                    )
-
-                                    dpg.add_checkbox(
-                                        label="Impulse Spikes",
-                                        default_value=bool(getattr(self.state, "sensor_noise_impulse_enabled", False)),
-                                        callback=self._set_var,
-                                        user_data="sensor_noise_impulse_enabled",
-                                        tag="ui_noise_impulse_enabled",
-                                    )
-                                    with dpg.tooltip(parent="ui_noise_impulse_enabled"):
-                                        dpg.add_text(str(ui_defaults.SENSOR_NOISE_COMPONENT_DESCRIPTIONS.get("impulse", "")), wrap=300)
-                                    dpg.add_slider_float(
-                                        label="Impulse Scale",
-                                        default_value=float(getattr(self.state, "sensor_noise_impulse_scale", 0.0)),
-                                        min_value=ui_defaults.SENSOR_NOISE_SCALE_MIN,
-                                        max_value=ui_defaults.SENSOR_NOISE_SCALE_MAX,
-                                        format="%.3f",
-                                        callback=self._set_var,
-                                        user_data="sensor_noise_impulse_scale",
-                                        width=compact_slider_w,
-                                        tag="ui_noise_impulse_scale",
-                                    )
-                                dpg.add_slider_float(
-                                    label="Object Pose Noise Scale",
-                                    default_value=float(getattr(self.state, "object_noise_scale", ui_defaults.DEFAULT_OBJECT_NOISE_SCALE)),
-                                    min_value=ui_defaults.OBJECT_NOISE_SCALE_MIN,
-                                    max_value=ui_defaults.OBJECT_NOISE_SCALE_MAX,
-                                    format="%.3f",
-                                    callback=self._set_var,
-                                    user_data="object_noise_scale",
-                                    width=compact_slider_w,
-                                    tag="ui_object_noise_scale",
-                                )
-                                with dpg.group(horizontal=True):
-                                    dpg.add_button(
-                                        label="Reset Sensor Noise",
-                                        callback=self._reset_sensor_noise_settings,
-                                        width=compact_action_btn_w,
-                                    )
-                                    dpg.add_button(
-                                        label="Reset Object Noise",
-                                        callback=self._reset_object_noise_settings,
-                                        width=compact_action_btn_w,
-                                    )
+                                    with dpg.group(horizontal=True):
+                                        dpg.add_button(label="Save", callback=self._save_setup_recipe, width=icon_btn_w)
+                                        dpg.add_button(label="Load", callback=self._load_setup_recipe, width=icon_btn_w)
+                                        dpg.add_button(label="Delete", callback=self._delete_setup_recipe, width=icon_btn_w)
 
                             with dpg.tab(label="Plot", tag="ui_sim_plot_tab"):
-                                dpg.add_text("View Settings", color=(180, 180, 180, 255))
-                                dpg.add_slider_float(
-                                    label="Time Window (s)",
-                                    default_value=self.state.plot_time_window,
-                                    tag="ui_plot_time_window",
-                                    min_value=1.0,
-                                    max_value=30.0,
-                                    callback=self._set_var,
-                                    user_data="plot_time_window",
-                                    width=compact_slider_w,
-                                )
-                                dpg.add_slider_float(
-                                    label="Auto Y Padding",
-                                    default_value=float(getattr(self.state, "plot_auto_pad_ratio", ui_defaults.DEFAULT_PLOT_AUTO_PAD_RATIO)),
-                                    tag="ui_plot_auto_pad_ratio",
-                                    min_value=ui_defaults.PLOT_AUTO_PAD_RATIO_MIN,
-                                    max_value=ui_defaults.PLOT_AUTO_PAD_RATIO_MAX,
-                                    format="%.2f",
-                                    callback=self._set_var,
-                                    user_data="plot_auto_pad_ratio",
-                                    width=compact_slider_w,
-                                )
-                                with dpg.group(horizontal=True):
-                                    dpg.add_checkbox(
-                                        label="Full History",
-                                        default_value=bool(getattr(self.state, "plot_full_history", ui_defaults.DEFAULT_PLOT_FULL_HISTORY)),
+                                with dpg.collapsing_header(label="View Settings", default_open=True):
+                                    dpg.add_slider_float(
+                                        label="Time Window (s)",
+                                        default_value=self.state.plot_time_window,
+                                        tag="ui_plot_time_window",
+                                        min_value=1.0,
+                                        max_value=30.0,
                                         callback=self._set_var,
-                                        user_data="plot_full_history",
-                                        tag="ui_plot_full_history",
+                                        user_data="plot_time_window",
+                                        width=compact_slider_w,
                                     )
-                                    dpg.add_checkbox(
-                                        label="Show Legends",
-                                        default_value=bool(getattr(self.state, "plot_show_legends", ui_defaults.DEFAULT_PLOT_SHOW_LEGENDS)),
+                                    dpg.add_slider_float(
+                                        label="Auto Y Padding",
+                                        default_value=float(getattr(self.state, "plot_auto_pad_ratio", ui_defaults.DEFAULT_PLOT_AUTO_PAD_RATIO)),
+                                        tag="ui_plot_auto_pad_ratio",
+                                        min_value=ui_defaults.PLOT_AUTO_PAD_RATIO_MIN,
+                                        max_value=ui_defaults.PLOT_AUTO_PAD_RATIO_MAX,
+                                        format="%.2f",
                                         callback=self._set_var,
-                                        user_data="plot_show_legends",
-                                        tag="ui_plot_show_legends",
+                                        user_data="plot_auto_pad_ratio",
+                                        width=compact_slider_w,
                                     )
-                                with dpg.tree_node(label="Per-Axis Limits", default_open=False, tag="ui_plot_axis_limits_tree"):
-                                    for axis_key, axis_label in self._PLOT_AXIS_CONTROL_SPECS:
-                                        with dpg.tree_node(label=axis_label, default_open=False):
-                                            self._build_plot_axis_controls(axis_key)
+                                    with dpg.group(horizontal=True):
+                                        dpg.add_checkbox(
+                                            label="Full History",
+                                            default_value=bool(getattr(self.state, "plot_full_history", ui_defaults.DEFAULT_PLOT_FULL_HISTORY)),
+                                            callback=self._set_var,
+                                            user_data="plot_full_history",
+                                            tag="ui_plot_full_history",
+                                        )
+                                        dpg.add_checkbox(
+                                            label="Show Legends",
+                                            default_value=bool(getattr(self.state, "plot_show_legends", ui_defaults.DEFAULT_PLOT_SHOW_LEGENDS)),
+                                            callback=self._set_var,
+                                            user_data="plot_show_legends",
+                                            tag="ui_plot_show_legends",
+                                        )
+                                    with dpg.tree_node(label="Per-Axis Limits", default_open=False, tag="ui_plot_axis_limits_tree"):
+                                        for axis_key, axis_label in self._PLOT_AXIS_CONTROL_SPECS:
+                                            with dpg.tree_node(label=axis_label, default_open=False):
+                                                self._build_plot_axis_controls(axis_key)
 
-                                dpg.add_separator()
-                                dpg.add_text("Overlay", color=(180, 180, 180, 255))
-                                with dpg.group(horizontal=True):
-                                    dpg.add_checkbox(
-                                        label="Show Previous Run",
-                                        default_value=bool(getattr(self, "show_previous_run_overlay", False)),
-                                        callback=self._toggle_previous_run_overlay,
-                                        tag="ui_plot_prev_run_overlay",
+                                with dpg.collapsing_header(label="Overlay", default_open=False):
+                                    with dpg.group(horizontal=True):
+                                        dpg.add_checkbox(
+                                            label="Show Previous Run",
+                                            default_value=bool(getattr(self, "show_previous_run_overlay", False)),
+                                            callback=self._toggle_previous_run_overlay,
+                                            tag="ui_plot_prev_run_overlay",
+                                        )
+                                        dpg.add_checkbox(
+                                            label="Pin Previous Run",
+                                            default_value=bool(getattr(self, "pin_previous_run_mode", False)),
+                                            callback=self._toggle_pin_previous_run_mode,
+                                            tag="ui_pin_previous_run_mode",
+                                        )
+                                    dpg.add_button(
+                                        label="Set As Prev",
+                                        callback=self._pin_current_run_as_previous,
+                                        width=compact_action_btn_w,
+                                        show=bool(getattr(self, "pin_previous_run_mode", False)),
+                                        tag=self.pin_previous_run_button_tag,
                                     )
-                                    dpg.add_checkbox(
-                                        label="Pin Previous Run",
-                                        default_value=bool(getattr(self, "pin_previous_run_mode", False)),
-                                        callback=self._toggle_pin_previous_run_mode,
-                                        tag="ui_pin_previous_run_mode",
-                                    )
-                                dpg.add_button(
-                                    label="Set As Prev",
-                                    callback=self._pin_current_run_as_previous,
-                                    width=compact_action_btn_w,
-                                    show=bool(getattr(self, "pin_previous_run_mode", False)),
-                                    tag=self.pin_previous_run_button_tag,
-                                )
 
-                                dpg.add_separator()
-                                dpg.add_text("Curves and Layout", color=(180, 180, 180, 255))
-                                curve_sections = [
-                                    ("Force Tracking", "ui_curve_section_force", "show_force_plot", "force"),
-                                    ("Raw Sensors", "ui_curve_section_adc", "show_adc_plot", "adc"),
-                                    ("Joint Torques", "ui_curve_section_torque", "show_torque_plot", "torque"),
-                                    ("Controller Diagnostics", "ui_curve_section_diag", "show_diag_plot", "diag"),
-                                    ("Optimization", "ui_curve_section_optimization", "show_optimization_plot", "optimization"),
-                                    ("Optimization Evolution", "ui_curve_section_optimization_evolution", "show_optimization_evolution_plot", "optimization_evolution"),
-                                    ("Optimization Star", "ui_curve_section_optimization_star", "show_optimization_star_plot", "optimization_star"),
-                                ]
-                                for section_label, section_tag, state_attr, plot_key in curve_sections:
-                                    with dpg.tree_node(
-                                        label=section_label,
-                                        default_open=False,
-                                        tag=section_tag,
-                                        show=bool(getattr(self.state, state_attr, True)),
-                                    ):
-                                        for series_tag, series_label in self._static_curves_for_plot(plot_key):
-                                            dpg.add_checkbox(
-                                                label=series_label,
-                                                default_value=self._curve_default_visible(series_tag, fallback=True),
-                                                callback=self._toggle_plot_curve_visibility,
-                                                user_data=series_tag,
-                                                tag=self._curve_checkbox_tag(series_tag),
-                                            )
-                                        if plot_key == "adc":
-                                            dpg.add_separator()
-                                            dpg.add_text("Active Sensor Channels", color=(180, 180, 180, 255))
-                                            dpg.add_group(tag=self._ADC_DYNAMIC_GROUP_TAG)
-                                        elif plot_key == "torque":
-                                            dpg.add_separator()
-                                            dpg.add_text("Active Torque Channels", color=(180, 180, 180, 255))
-                                            dpg.add_group(tag=self._TORQUE_DYNAMIC_GROUP_TAG)
-                                        elif plot_key == "optimization_evolution":
-                                            dpg.add_separator()
-                                            dpg.add_text("Evolved Parameters", color=(180, 180, 180, 255))
-                                            dpg.add_group(tag=self._OPT_EVO_DYNAMIC_GROUP_TAG)
-                                        elif plot_key == "optimization_star":
-                                            dpg.add_separator()
-                                            dpg.add_text("Recent Batch Best Solutions", color=(180, 180, 180, 255))
-                                            dpg.add_group(tag=self._OPT_STAR_DYNAMIC_GROUP_TAG)
-                                dpg.add_separator()
-                                dpg.add_text("Plot Slots", color=(180, 180, 180, 255))
-                                slot_assignments = dict(getattr(self.state, "plot_slot_assignments", ui_defaults.DEFAULT_PLOT_SLOT_ASSIGNMENTS) or {})
-                                slot_items = list(self._plot_selection_items())
-                                for slot_idx, slot_key in enumerate(ui_defaults.PLOT_SLOT_KEYS, start=1):
-                                    default_slot_plot = str(slot_assignments.get(slot_key, ui_defaults.DEFAULT_PLOT_SLOT_ASSIGNMENTS.get(slot_key, "force")))
-                                    if default_slot_plot not in slot_items:
-                                        default_slot_plot = slot_items[0]
-                                    dpg.add_combo(
-                                        slot_items,
-                                        default_value=default_slot_plot,
-                                        label=f"Slot {slot_idx}",
-                                        callback=self._set_plot_slot_assignment,
-                                        user_data=slot_key,
-                                        width=compact_combo_w,
-                                        tag=self.plot_slot_selector_tags.get(slot_key),
-                                    )
+                                with dpg.collapsing_header(label="Curve Visibility", default_open=False):
+                                    curve_sections = [
+                                        ("Force Tracking", "ui_curve_section_force", "show_force_plot", "force"),
+                                        ("Raw Sensors", "ui_curve_section_adc", "show_adc_plot", "adc"),
+                                        ("Joint Torques", "ui_curve_section_torque", "show_torque_plot", "torque"),
+                                        ("Controller Diagnostics", "ui_curve_section_diag", "show_diag_plot", "diag"),
+                                        ("Optimization", "ui_curve_section_optimization", "show_optimization_plot", "optimization"),
+                                        ("Optimization Evolution", "ui_curve_section_optimization_evolution", "show_optimization_evolution_plot", "optimization_evolution"),
+                                        ("Optimization Star", "ui_curve_section_optimization_star", "show_optimization_star_plot", "optimization_star"),
+                                    ]
+                                    for section_label, section_tag, state_attr, plot_key in curve_sections:
+                                        with dpg.tree_node(
+                                            label=section_label,
+                                            default_open=False,
+                                            tag=section_tag,
+                                            show=bool(getattr(self.state, state_attr, True)),
+                                        ):
+                                            for series_tag, series_label in self._static_curves_for_plot(plot_key):
+                                                dpg.add_checkbox(
+                                                    label=series_label,
+                                                    default_value=self._curve_default_visible(series_tag, fallback=True),
+                                                    callback=self._toggle_plot_curve_visibility,
+                                                    user_data=series_tag,
+                                                    tag=self._curve_checkbox_tag(series_tag),
+                                                )
+                                            if plot_key == "adc":
+                                                dpg.add_separator()
+                                                dpg.add_text("Active Sensor Channels", color=(180, 180, 180, 255))
+                                                dpg.add_group(tag=self._ADC_DYNAMIC_GROUP_TAG)
+                                            elif plot_key == "torque":
+                                                dpg.add_separator()
+                                                dpg.add_text("Active Torque Channels", color=(180, 180, 180, 255))
+                                                dpg.add_group(tag=self._TORQUE_DYNAMIC_GROUP_TAG)
+                                            elif plot_key == "optimization_evolution":
+                                                dpg.add_separator()
+                                                dpg.add_text("Evolved Parameters", color=(180, 180, 180, 255))
+                                                dpg.add_group(tag=self._OPT_EVO_DYNAMIC_GROUP_TAG)
+                                            elif plot_key == "optimization_star":
+                                                dpg.add_separator()
+                                                dpg.add_text("Recent Batch Best Solutions", color=(180, 180, 180, 255))
+                                                dpg.add_group(tag=self._OPT_STAR_DYNAMIC_GROUP_TAG)
+
+                                with dpg.collapsing_header(label="Plot Slots", default_open=True):
+                                    slot_assignments = dict(getattr(self.state, "plot_slot_assignments", ui_defaults.DEFAULT_PLOT_SLOT_ASSIGNMENTS) or {})
+                                    slot_items = list(self._plot_selection_items())
+                                    for slot_idx, slot_key in enumerate(ui_defaults.PLOT_SLOT_KEYS, start=1):
+                                        default_slot_plot = str(slot_assignments.get(slot_key, ui_defaults.DEFAULT_PLOT_SLOT_ASSIGNMENTS.get(slot_key, "force")))
+                                        if default_slot_plot not in slot_items:
+                                            default_slot_plot = slot_items[0]
+                                        dpg.add_combo(
+                                            slot_items,
+                                            default_value=default_slot_plot,
+                                            label=f"Slot {slot_idx}",
+                                            callback=self._set_plot_slot_assignment,
+                                            user_data=slot_key,
+                                            width=compact_combo_w,
+                                            tag=self.plot_slot_selector_tags.get(slot_key),
+                                        )
 
                             # ── Manual tab ───────────────────────────────────
                             with dpg.tab(label="Manual", tag="ui_controller_tab"):
-                                scenario_range_input_w = max(120, int(compact_slider_w * 0.72))
 
                                 with dpg.collapsing_header(label="Environment", default_open=True, tag="ui_environment_rollup"):
                                     dpg.add_combo(self.available_xmls, default_value=self.state.xml_file,
@@ -604,27 +631,6 @@ class UILayoutMixin:
                                         width=compact_combo_w,
                                         tag="ui_scenario_combo",
                                     )
-                                    with dpg.tree_node(label="Scenario Runtime Tuning", default_open=False, tag="ui_scenario_runtime_tuning_tree"):
-                                        dpg.add_text("End Time (s)", color=(180, 180, 180, 255), tag="ui_scenario_end_time_label")
-                                        dpg.add_input_float(
-                                            label="",
-                                            default_value=float(getattr(self.state, "scenario_end_time_s", getattr(ui_defaults, "DEFAULT_SCENARIO_END_TIME_S", 8.0))),
-                                            callback=self._set_var,
-                                            user_data="scenario_end_time_s",
-                                            width=scenario_range_input_w,
-                                            format="%.3f",
-                                            tag="ui_scenario_end_time_s",
-                                        )
-                                        dpg.add_text("Max Force (N)", color=(180, 180, 180, 255), tag="ui_scenario_max_force_label")
-                                        dpg.add_input_float(
-                                            label="",
-                                            default_value=float(getattr(self.state, "scenario_max_force_n", getattr(ui_defaults, "DEFAULT_SCENARIO_MAX_FORCE_N", 1.0))),
-                                            callback=self._set_var,
-                                            user_data="scenario_max_force_n",
-                                            width=scenario_range_input_w,
-                                            format="%.3f",
-                                            tag="ui_scenario_max_force_n",
-                                        )
 
                                 with dpg.collapsing_header(label="Sensors", default_open=False, tag="ui_sensor_models_section"):
                                     dpg.add_checkbox(
@@ -838,7 +844,7 @@ class UILayoutMixin:
 
                             with dpg.tab(label="Optimization", tag="ui_optimization_tab"):
                                 optimization_range_input_w = max(120, int(compact_slider_w * 0.72))
-                                with dpg.collapsing_header(label="Execute", default_open=True):
+                                with dpg.collapsing_header(label="Optimiser Configuration", default_open=True):
                                     dpg.add_combo(
                                         list(getattr(ui_defaults, "OPTIMIZATION_ALGORITHM_ITEMS", ("ga_elite", "cmaes_cov"))),
                                         default_value=str(getattr(self, "optimization_algorithm", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_ALGORITHM", "ga_elite")) or getattr(ui_defaults, "DEFAULT_OPTIMIZATION_ALGORITHM", "ga_elite")),
@@ -1109,39 +1115,42 @@ class UILayoutMixin:
                                         with dpg.group(horizontal=True):
                                             dpg.add_button(label="Start", callback=self._start_optimization, width=icon_btn_w, tag="ui_btn_opt_start")
                                             dpg.add_button(label="Stop", callback=self._stop_optimization, width=icon_btn_w, tag="ui_btn_opt_stop")
-                                        dpg.add_combo(
-                                            [
-                                                str(v)
-                                                for v in list(
-                                                    getattr(
-                                                        ui_defaults,
-                                                        "OPTIMIZATION_FIDELITY_PROFILE_ITEMS",
-                                                        ("faithful", "balanced", "throughput"),
-                                                    )
-                                                )
-                                            ],
-                                            label="Fidelity",
-                                            default_value=str(
-                                                ui_defaults.canonical_optimization_fidelity_profile(
-                                                    getattr(
-                                                        self,
-                                                        "optimization_fidelity_profile",
+                                        dpg.add_text("idle", tag="ui_opt_status")
+                                        dpg.add_text("generation: 0", tag="ui_opt_generation")
+                                        dpg.add_text("best fitness: -", tag="ui_opt_best")
+                                        with dpg.tree_node(label="Run Settings", default_open=False, tag="ui_opt_run_settings_header"):
+                                            dpg.add_combo(
+                                                [
+                                                    str(v)
+                                                    for v in list(
                                                         getattr(
                                                             ui_defaults,
-                                                            "DEFAULT_OPTIMIZATION_FIDELITY_PROFILE",
-                                                            "faithful",
-                                                        ),
+                                                            "OPTIMIZATION_FIDELITY_PROFILE_ITEMS",
+                                                            ("faithful", "balanced", "throughput"),
+                                                        )
                                                     )
-                                                )
-                                            ),
-                                            callback=self._set_optimization_param,
-                                            user_data="optimization_fidelity_profile",
-                                            width=compact_combo_w,
-                                            tag="ui_opt_fidelity_profile",
-                                        )
-                                        with dpg.tooltip(parent="ui_opt_fidelity_profile"):
-                                            dpg.add_text("faithful: best sim/controller realism; balanced/throughput trade fidelity for speed.", wrap=300)
-                                        with dpg.tree_node(label="Settings", default_open=False):
+                                                ],
+                                                label="Fidelity",
+                                                default_value=str(
+                                                    ui_defaults.canonical_optimization_fidelity_profile(
+                                                        getattr(
+                                                            self,
+                                                            "optimization_fidelity_profile",
+                                                            getattr(
+                                                                ui_defaults,
+                                                                "DEFAULT_OPTIMIZATION_FIDELITY_PROFILE",
+                                                                "faithful",
+                                                            ),
+                                                        )
+                                                    )
+                                                ),
+                                                callback=self._set_optimization_param,
+                                                user_data="optimization_fidelity_profile",
+                                                width=compact_combo_w,
+                                                tag="ui_opt_fidelity_profile",
+                                            )
+                                            with dpg.tooltip(parent="ui_opt_fidelity_profile"):
+                                                dpg.add_text("faithful: best sim/controller realism; balanced/throughput trade fidelity for speed.", wrap=300)
                                             dpg.add_input_text(
                                                 label="Result Name",
                                                 default_value=str(getattr(self, "optimization_result_name", "")),
@@ -1197,39 +1206,6 @@ class UILayoutMixin:
                                                 )
                                         with dpg.tree_node(label="Current Simulated Parameters", default_open=False, tag="ui_opt_sim_params_tree"):
                                             dpg.add_text("simulator parameters will appear while running", wrap=360, tag="ui_opt_current_sim_params")
-                                        dpg.add_text("idle", tag="ui_opt_status")
-                                        dpg.add_text("generation: 0", tag="ui_opt_generation")
-                                        dpg.add_text("best fitness: -", tag="ui_opt_best")
-
-                                    with dpg.collapsing_header(label="Results", default_open=False):
-                                        dpg.add_combo(
-                                            [],
-                                            default_value="",
-                                            label="Current Best",
-                                            callback=self._on_select_best_candidate,
-                                            width=compact_combo_w,
-                                            tag="ui_opt_best_candidate_combo",
-                                        )
-                                        dpg.add_button(
-                                            label="Apply Best",
-                                            callback=self._apply_selected_best_candidate,
-                                            width=compact_action_btn_w,
-                                            tag="ui_btn_opt_apply_best",
-                                        )
-                                        dpg.add_combo(
-                                            self.state.get_saved_optimization_results(),
-                                            default_value="",
-                                            label="Saved Results",
-                                            callback=self._on_select_saved_optimization_result,
-                                            width=compact_combo_w,
-                                            tag="ui_opt_saved_result_combo",
-                                        )
-                                        dpg.add_button(
-                                            label="Import Bests",
-                                            callback=self._import_saved_optimization_result,
-                                            width=compact_action_btn_w,
-                                            tag="ui_btn_opt_import_saved",
-                                        )
 
                                 with dpg.collapsing_header(label="Parameters", default_open=False):
                                     with dpg.tree_node(label="Additional Settings", default_open=False):
@@ -1549,83 +1525,108 @@ class UILayoutMixin:
                                                 tag=tag,
                                             )
 
+                                with dpg.collapsing_header(label="Results", default_open=False):
+                                    dpg.add_combo(
+                                        [],
+                                        default_value="",
+                                        label="Current Best",
+                                        callback=self._on_select_best_candidate,
+                                        width=compact_combo_w,
+                                        tag="ui_opt_best_candidate_combo",
+                                    )
+                                    dpg.add_button(
+                                        label="Apply Best",
+                                        callback=self._apply_selected_best_candidate,
+                                        width=compact_action_btn_w,
+                                        tag="ui_btn_opt_apply_best",
+                                    )
+                                    dpg.add_combo(
+                                        self.state.get_saved_optimization_results(),
+                                        default_value="",
+                                        label="Saved Results",
+                                        callback=self._on_select_saved_optimization_result,
+                                        width=compact_combo_w,
+                                        tag="ui_opt_saved_result_combo",
+                                    )
+                                    dpg.add_button(
+                                        label="Import Bests",
+                                        callback=self._import_saved_optimization_result,
+                                        width=compact_action_btn_w,
+                                        tag="ui_btn_opt_import_saved",
+                                    )
+
                             # ── Advanced tab ─────────────────────────────────
                             with dpg.tab(label="Advanced", tag="ui_advanced_tab"):
-                                dpg.add_text("Performance", color=(180, 180, 180, 255))
-                                dpg.add_slider_float(
-                                    label="UI Update FPS",
-                                    default_value=float(getattr(self.state, "ui_target_fps", ui_defaults.DEFAULT_UI_TARGET_FPS)),
-                                    min_value=float(ui_defaults.UI_TARGET_FPS_MIN),
-                                    max_value=float(ui_defaults.UI_TARGET_FPS_MAX),
-                                    format="%.0f fps",
-                                    callback=self._set_var,
-                                    user_data="ui_target_fps",
-                                    width=compact_slider_w,
-                                    tag="ui_perf_ui_target_fps",
-                                )
-                                dpg.add_slider_float(
-                                    label="Camera Render FPS",
-                                    default_value=float(getattr(self.state, "camera_render_max_fps", ui_defaults.DEFAULT_CAMERA_RENDER_MAX_FPS)),
-                                    min_value=float(ui_defaults.CAMERA_RENDER_MAX_FPS_MIN),
-                                    max_value=float(ui_defaults.CAMERA_RENDER_MAX_FPS_MAX),
-                                    format="%.0f fps",
-                                    callback=self._set_var,
-                                    user_data="camera_render_max_fps",
-                                    width=compact_slider_w,
-                                    tag="ui_perf_camera_render_max_fps",
-                                )
-                                dpg.add_checkbox(
-                                    label="Live Preview",
-                                    default_value=bool(getattr(self.state, "live_preview_enabled", ui_defaults.DEFAULT_LIVE_PREVIEW_ENABLED)),
-                                    callback=self._set_var,
-                                    user_data="live_preview_enabled",
-                                    tag="ui_perf_live_preview_enabled",
-                                )
+                                with dpg.collapsing_header(label="Performance", default_open=True):
+                                    dpg.add_slider_float(
+                                        label="UI Update FPS",
+                                        default_value=float(getattr(self.state, "ui_target_fps", ui_defaults.DEFAULT_UI_TARGET_FPS)),
+                                        min_value=float(ui_defaults.UI_TARGET_FPS_MIN),
+                                        max_value=float(ui_defaults.UI_TARGET_FPS_MAX),
+                                        format="%.0f fps",
+                                        callback=self._set_var,
+                                        user_data="ui_target_fps",
+                                        width=compact_slider_w,
+                                        tag="ui_perf_ui_target_fps",
+                                    )
+                                    dpg.add_slider_float(
+                                        label="Camera Render FPS",
+                                        default_value=float(getattr(self.state, "camera_render_max_fps", ui_defaults.DEFAULT_CAMERA_RENDER_MAX_FPS)),
+                                        min_value=float(ui_defaults.CAMERA_RENDER_MAX_FPS_MIN),
+                                        max_value=float(ui_defaults.CAMERA_RENDER_MAX_FPS_MAX),
+                                        format="%.0f fps",
+                                        callback=self._set_var,
+                                        user_data="camera_render_max_fps",
+                                        width=compact_slider_w,
+                                        tag="ui_perf_camera_render_max_fps",
+                                    )
+                                    dpg.add_checkbox(
+                                        label="Live Preview",
+                                        default_value=bool(getattr(self.state, "live_preview_enabled", ui_defaults.DEFAULT_LIVE_PREVIEW_ENABLED)),
+                                        callback=self._set_var,
+                                        user_data="live_preview_enabled",
+                                        tag="ui_perf_live_preview_enabled",
+                                    )
 
-                                dpg.add_separator()
-                                dpg.add_text("Sensor Sign", color=(180, 180, 180, 255))
-                                dpg.add_combo(list(ui_defaults.SENSOR_SIGN_MODE_ITEMS), default_value=str(getattr(self.state, "sensor_sign_mode", ui_defaults.DEFAULT_SENSOR_SIGN_MODE_FALLBACK) or ui_defaults.DEFAULT_SENSOR_SIGN_MODE_FALLBACK), label="Mode",
-                                              callback=self._set_var, user_data="sensor_sign_mode", width=compact_combo_w, tag="ui_sensor_sign_mode")
+                                with dpg.collapsing_header(label="Signal Processing", default_open=False):
+                                    dpg.add_combo(list(ui_defaults.SENSOR_SIGN_MODE_ITEMS), default_value=str(getattr(self.state, "sensor_sign_mode", ui_defaults.DEFAULT_SENSOR_SIGN_MODE_FALLBACK) or ui_defaults.DEFAULT_SENSOR_SIGN_MODE_FALLBACK), label="Sensor Sign Mode",
+                                                  callback=self._set_var, user_data="sensor_sign_mode", width=compact_combo_w, tag="ui_sensor_sign_mode")
+                                    dpg.add_slider_float(label="Proximal Weight", default_value=float(getattr(self.state, "topology_prox_weight", ui_defaults.DEFAULT_TOPOLOGY_PROX_WEIGHT)), min_value=0.0, max_value=1.0,
+                                                         format="%.2f", callback=self._set_var, user_data="topology_prox_weight", width=compact_slider_w, tag="ui_topology_prox")
+                                    dpg.add_slider_float(label="Distal Weight", default_value=float(getattr(self.state, "topology_dist_weight", ui_defaults.DEFAULT_TOPOLOGY_DIST_WEIGHT)), min_value=0.0, max_value=1.0,
+                                                         format="%.2f", callback=self._set_var, user_data="topology_dist_weight", width=compact_slider_w, tag="ui_topology_dist")
+                                    dpg.add_slider_float(label="Balance Gain", default_value=float(getattr(self.state, "topology_balance_gain", ui_defaults.DEFAULT_TOPOLOGY_BALANCE_GAIN)), min_value=0.0, max_value=1.0,
+                                                         format="%.2f", callback=self._set_var, user_data="topology_balance_gain", width=compact_slider_w, tag="ui_topology_bal")
+                                    dpg.add_slider_float(label="Cross Coupling", default_value=float(getattr(self.state, "topology_cross_coupling", ui_defaults.DEFAULT_TOPOLOGY_CROSS_COUPLING)), min_value=0.0, max_value=1.0,
+                                                         format="%.2f", callback=self._set_var, user_data="topology_cross_coupling", width=compact_slider_w, tag="ui_topology_cross")
 
-                                dpg.add_separator()
-                                dpg.add_text("Topology Model", color=(180, 180, 180, 255))
-                                dpg.add_slider_float(label="Proximal Weight", default_value=float(getattr(self.state, "topology_prox_weight", ui_defaults.DEFAULT_TOPOLOGY_PROX_WEIGHT)), min_value=0.0, max_value=1.0,
-                                                     format="%.2f", callback=self._set_var, user_data="topology_prox_weight", width=compact_slider_w, tag="ui_topology_prox")
-                                dpg.add_slider_float(label="Distal Weight", default_value=float(getattr(self.state, "topology_dist_weight", ui_defaults.DEFAULT_TOPOLOGY_DIST_WEIGHT)), min_value=0.0, max_value=1.0,
-                                                     format="%.2f", callback=self._set_var, user_data="topology_dist_weight", width=compact_slider_w, tag="ui_topology_dist")
-                                dpg.add_slider_float(label="Balance Gain", default_value=float(getattr(self.state, "topology_balance_gain", ui_defaults.DEFAULT_TOPOLOGY_BALANCE_GAIN)), min_value=0.0, max_value=1.0,
-                                                     format="%.2f", callback=self._set_var, user_data="topology_balance_gain", width=compact_slider_w, tag="ui_topology_bal")
-                                dpg.add_slider_float(label="Cross Coupling", default_value=float(getattr(self.state, "topology_cross_coupling", ui_defaults.DEFAULT_TOPOLOGY_CROSS_COUPLING)), min_value=0.0, max_value=1.0,
-                                                     format="%.2f", callback=self._set_var, user_data="topology_cross_coupling", width=compact_slider_w, tag="ui_topology_cross")
+                                with dpg.collapsing_header(label="Camera", default_open=False):
+                                    dpg.add_combo(["auto", "free", "fixed"], default_value=self.state.camera_mode, label="Mode",
+                                                  callback=self._set_var, user_data="camera_mode", width=compact_combo_w, tag="ui_camera_mode")
+                                    dpg.add_slider_int(label="Fixed Camera ID", default_value=self.state.camera_id, min_value=0, max_value=32,
+                                                       callback=self._set_var, user_data="camera_id", width=compact_slider_w)
+                                    with dpg.tree_node(label="Pose", default_open=False):
+                                        dpg.add_slider_float(label="Azimuth", default_value=self.state.camera_azimuth, min_value=-180.0, max_value=180.0,
+                                                             callback=self._set_var, user_data="camera_azimuth", width=compact_slider_w, tag="ui_camera_azimuth")
+                                        dpg.add_slider_float(label="Elevation", default_value=self.state.camera_elevation, min_value=-89.0, max_value=89.0,
+                                                             callback=self._set_var, user_data="camera_elevation", width=compact_slider_w, tag="ui_camera_elevation")
+                                        dpg.add_slider_float(label="Distance", default_value=self.state.camera_distance, min_value=0.05, max_value=3.0,
+                                                             callback=self._set_var, user_data="camera_distance", width=compact_slider_w, tag="ui_camera_distance")
+                                    with dpg.tree_node(label="LookAt", default_open=False):
+                                        dpg.add_slider_float(label="LookAt X", default_value=self.state.camera_lookat_x, min_value=-1.0, max_value=1.0,
+                                                             callback=self._set_var, user_data="camera_lookat_x", width=compact_slider_w, tag="ui_camera_lookat_x")
+                                        dpg.add_slider_float(label="LookAt Y", default_value=self.state.camera_lookat_y, min_value=-1.0, max_value=1.0,
+                                                             callback=self._set_var, user_data="camera_lookat_y", width=compact_slider_w, tag="ui_camera_lookat_y")
+                                        dpg.add_slider_float(label="LookAt Z", default_value=self.state.camera_lookat_z, min_value=-1.0, max_value=1.0,
+                                                             callback=self._set_var, user_data="camera_lookat_z", width=compact_slider_w, tag="ui_camera_lookat_z")
 
-                                dpg.add_separator()
-                                dpg.add_text("Camera", color=(180, 180, 180, 255))
-                                dpg.add_combo(["auto", "free", "fixed"], default_value=self.state.camera_mode, label="Mode",
-                                              callback=self._set_var, user_data="camera_mode", width=compact_combo_w, tag="ui_camera_mode")
-                                dpg.add_slider_int(label="Fixed Camera ID", default_value=self.state.camera_id, min_value=0, max_value=32,
-                                                   callback=self._set_var, user_data="camera_id", width=compact_slider_w)
-                                with dpg.tree_node(label="Pose", default_open=False):
-                                    dpg.add_slider_float(label="Azimuth", default_value=self.state.camera_azimuth, min_value=-180.0, max_value=180.0,
-                                                         callback=self._set_var, user_data="camera_azimuth", width=compact_slider_w, tag="ui_camera_azimuth")
-                                    dpg.add_slider_float(label="Elevation", default_value=self.state.camera_elevation, min_value=-89.0, max_value=89.0,
-                                                         callback=self._set_var, user_data="camera_elevation", width=compact_slider_w, tag="ui_camera_elevation")
-                                    dpg.add_slider_float(label="Distance", default_value=self.state.camera_distance, min_value=0.05, max_value=3.0,
-                                                         callback=self._set_var, user_data="camera_distance", width=compact_slider_w, tag="ui_camera_distance")
-                                with dpg.tree_node(label="LookAt", default_open=False):
-                                    dpg.add_slider_float(label="LookAt X", default_value=self.state.camera_lookat_x, min_value=-1.0, max_value=1.0,
-                                                         callback=self._set_var, user_data="camera_lookat_x", width=compact_slider_w, tag="ui_camera_lookat_x")
-                                    dpg.add_slider_float(label="LookAt Y", default_value=self.state.camera_lookat_y, min_value=-1.0, max_value=1.0,
-                                                         callback=self._set_var, user_data="camera_lookat_y", width=compact_slider_w, tag="ui_camera_lookat_y")
-                                    dpg.add_slider_float(label="LookAt Z", default_value=self.state.camera_lookat_z, min_value=-1.0, max_value=1.0,
-                                                         callback=self._set_var, user_data="camera_lookat_z", width=compact_slider_w, tag="ui_camera_lookat_z")
-
-                                dpg.add_separator()
-                                dpg.add_button(
-                                    label="Show Debug",
-                                    callback=self._toggle_debug_window,
-                                    width=compact_action_btn_w,
-                                    tag="ui_btn_toggle_debug",
-                                )
+                                with dpg.collapsing_header(label="Debug", default_open=False):
+                                    dpg.add_button(
+                                        label="Show Debug",
+                                        callback=self._toggle_debug_window,
+                                        width=compact_action_btn_w,
+                                        tag="ui_btn_toggle_debug",
+                                    )
 
                 with dpg.child_window(border=False, width=-1, height=-1, no_scrollbar=True, no_scroll_with_mouse=True, horizontal_scrollbar=False, tag=self.right_panel_tag):
                     dpg.bind_item_theme(self.right_panel_tag, self._right_panel_theme)
