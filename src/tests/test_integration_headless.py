@@ -25,19 +25,21 @@ _INTEGRATION_XML = """\
 <mujoco model="integration_headless">
   <worldbody>
     <body name="finger_left">
-      <joint name="left_j1" type="hinge" axis="0 0 1"/>
+      <joint name="left_j1" type="hinge" axis="0 0 1" damping="0.5"
+             range="-1.57 1.57" limited="true"/>
       <geom name="left_pad" type="box" size="0.01 0.01 0.01" pos="0 0 0.01"/>
       <site name="site_touch_left_tip" pos="0 0 0.02" size="0.003" type="sphere"/>
     </body>
     <body name="finger_right" pos="0.05 0 0">
-      <joint name="right_j1" type="hinge" axis="0 0 1"/>
+      <joint name="right_j1" type="hinge" axis="0 0 1" damping="0.5"
+             range="-1.57 1.57" limited="true"/>
       <geom name="right_pad" type="box" size="0.01 0.01 0.01" pos="0 0 0.01"/>
       <site name="site_touch_right_tip" pos="0 0 0.02" size="0.003" type="sphere"/>
     </body>
   </worldbody>
   <actuator>
-    <position name="left_act" joint="left_j1"/>
-    <position name="right_act" joint="right_j1"/>
+    <position name="left_act" joint="left_j1" kp="5" kv="0.5"/>
+    <position name="right_act" joint="right_j1" kp="5" kv="0.5"/>
   </actuator>
   <sensor>
     <touch name="tactile_left_tip" site="site_touch_left_tip"/>

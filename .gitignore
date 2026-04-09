@@ -43,3 +43,6 @@ data/control_profiles/.ui_optimization_preferences.json
 
 # Claude Code local state
 .claude/
+
+# MuJoCo runtime logs
+MUJOCO_LOG.TXT
