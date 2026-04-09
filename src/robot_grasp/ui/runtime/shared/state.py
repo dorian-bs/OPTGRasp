@@ -359,6 +359,7 @@ _FIELD_REGISTRY: dict[str, str] = {
     "optimization_render_max_fps": "UI_WRITABLE",
     "optimization_capture_frames": "UI_WRITABLE",
     "optimization_fidelity_profile": "UI_WRITABLE",
+    "optimization_gpu_enabled": "UI_WRITABLE",
     "ui_target_fps": "UI_WRITABLE",
     "camera_render_max_fps": "UI_WRITABLE",
     "live_preview_enabled": "UI_WRITABLE",
@@ -595,6 +596,7 @@ class SharedState:
                 getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FIDELITY_PROFILE", "faithful")
             )
         )
+        self.optimization_gpu_enabled = False
 
         self.load_plot_preferences()
         self.load_sensor_preferences()

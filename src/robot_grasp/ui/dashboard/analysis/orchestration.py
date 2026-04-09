@@ -1928,6 +1928,44 @@ class OptimizationOrchestrationMixin:
         ))
         worker_timeout_s = float(max(30.0, self._optimization_segment_wall_timeout_s(total_budget_s, speed_scale) * 3.0))
 
+        # ── GPU evaluator (optional MJX path) ────────────────────────────
+        gpu_evaluator = None
+        use_gpu = bool(getattr(self.state, "optimization_gpu_enabled", False))
+        if use_gpu:
+            try:
+                from robot_grasp.optimization.gpu.availability import is_gpu_available, is_mjx_available
+                if is_mjx_available() and is_gpu_available():
+                    from robot_grasp.config.xml.parser import asset_xml_path
+                    from robot_grasp.optimization.gpu.evaluator import GpuBatchEvaluator
+                    xml_rel = str(baseline.get("xml_file", ""))
+                    xml_abs = str(asset_xml_path(xml_rel))
+                    tip_sensors = self._tip_sensors_for_current_xml()
+                    gpu_evaluator = GpuBatchEvaluator(
+                        xml_path=xml_abs,
+                        sensor_names=tip_sensors,
+                        sim_duration_s=float(baseline.get("scenario_end_time_s", 8.0)),
+                        warmup_s=float(baseline.get("scenario_end_time_s", 8.0)) * 0.15,
+                        target_force=float(baseline.get("target_force", ui_defaults.DEFAULT_TARGET_FORCE)),
+                        controller_type=str(baseline.get("controller_type", "PID")),
+                        controller_params={
+                            k: baseline.get(k) for k in (
+                                "pid_kp", "pid_ki", "pid_kd",
+                                "mpc_q", "mpc_r", "mpc_lf", "mpc_ld", "mpc_horizon",
+                                "out_limit", "max_vel",
+                            ) if k in baseline
+                        },
+                        fitness_weights=resolve_fitness_weights(self),
+                    )
+                    log_event(logger, logging.INFO, "gpu_evaluator_ready",
+                              "GPU batch evaluator initialized for optimization")
+                else:
+                    log_event(logger, logging.WARNING, "mjx_unavailable",
+                              "GPU requested but MJX/GPU not available; falling back to CPU")
+            except (ImportError, RuntimeError, ValueError) as exc:
+                log_event(logger, logging.WARNING, "gpu_evaluator_init_failed",
+                          f"GPU evaluator init failed: {exc}; falling back to CPU")
+                gpu_evaluator = None
+
         try:
             if int(parallel_workers) > 1:
                 from robot_grasp.ui.dashboard.analysis.workers import (
@@ -2140,6 +2178,60 @@ class OptimizationOrchestrationMixin:
 
                     if gen_stop_requested:
                         break
+                elif gpu_evaluator is not None:
+                    # ── GPU batch evaluation path ─────────────────────────
+                    with self.state.lock:
+                        if bool(getattr(self.state, "optimization_stop_requested", False)):
+                            break
+                        self.state.optimization_status = (
+                            f"running generation {gen_idx}/{generations} (GPU)"
+                        )
+                    try:
+                        gpu_results = gpu_evaluator.evaluate_batch(
+                            [dict(c) for c in population], list(scenarios),
+                        )
+                    except (RuntimeError, ValueError, TypeError) as exc:
+                        log_event(logger, logging.ERROR, "gpu_batch_failed",
+                                  f"GPU evaluation failed: {exc}; falling back to CPU for remaining generations")
+                        gpu_evaluator = None
+                        continue  # retry this generation via the else branch
+                    for worker_row in gpu_results:
+                        row_candidate = worker_row.get("candidate") or {}
+                        row_metrics = worker_row.get("metrics") or {}
+                        row = {
+                            "candidate": row_candidate,
+                            "fitness": float(worker_row.get("fitness", float("-inf"))),
+                            "metrics": row_metrics,
+                            "generation": gen_idx,
+                        }
+                        if str(row_metrics.get("worker_error", "") or "").strip():
+                            worker_error_count += 1
+                        eval_wall_s = _safe_metric(row_metrics.get("eval_wall_s", None))
+                        if eval_wall_s is not None:
+                            candidate_eval_wall_s_values.append(float(eval_wall_s))
+                            generation_candidate_eval_wall_s_values.append(float(eval_wall_s))
+                        eval_wall_per_sim_s = _safe_metric(row_metrics.get("eval_wall_per_sim_s", None))
+                        if eval_wall_per_sim_s is not None:
+                            candidate_wall_per_sim_s_values.append(float(eval_wall_per_sim_s))
+                            generation_candidate_wall_per_sim_s_values.append(float(eval_wall_per_sim_s))
+                        controller_compute_ms = _safe_metric(row_metrics.get("mean_controller_compute_ms", None))
+                        if controller_compute_ms is not None:
+                            candidate_controller_compute_ms_values.append(float(controller_compute_ms))
+                            generation_candidate_controller_compute_ms_values.append(float(controller_compute_ms))
+
+                        scored.append(row)
+                        _fitness = float(row.get("fitness", float("-inf")))
+                        if len(global_scored_heap) < global_scored_top_k:
+                            heapq.heappush(global_scored_heap, (_fitness, global_scored_insert_seq, row))
+                        elif _fitness > global_scored_heap[0][0]:
+                            heapq.heapreplace(global_scored_heap, (_fitness, global_scored_insert_seq, row))
+                        global_scored_insert_seq += 1
+                        evaluated_individuals = self._record_optimization_individual_evolution(
+                            dict(row_candidate),
+                            evolution_spec,
+                            evaluated_individuals,
+                            pop_size,
+                        )
                 else:
                     for candidate in population:
                         with self.state.lock:
@@ -2348,7 +2440,7 @@ class OptimizationOrchestrationMixin:
                     "scenarios": scenarios,
                     "population_size": pop_size,
                     "parallel_workers": int(parallel_workers),
-                    "evaluation_backend": "process_pool_hidden" if worker_pool is not None else "single_runtime",
+                    "evaluation_backend": "gpu_mjx" if gpu_evaluator is not None else ("process_pool_hidden" if worker_pool is not None else "single_runtime"),
                     "parallel_preview_enabled": bool(parallel_preview_enabled),
                     "parallel_preview_policy": "once_per_generation",
                     "generations": generations,
