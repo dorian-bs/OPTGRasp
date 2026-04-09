@@ -1,9 +1,13 @@
 ---
 type: doc
 status: active
-updated: 2026-04-08
+updated: 2026-04-09
 tags: [guide, sensor, extension]
 ---
+
+> **Nav:** [Home](../index.md) / [Guides](.)
+>
+> [Robot Onboarding](robot-onboarding.md) | [Tuning Controllers](tuning-controllers.md) | **Adding Sensors**
 
 # Adding Sensor Families
 
@@ -77,3 +81,5 @@ Per family update, verify:
 - Runtime latency overhead
 
 > See [Test Commands](../testing/test-commands.md) for sensor-domain validation commands.
+> See [Sensor Modeling](../design/sensor-modeling.md) for sensor architecture and pipeline.
+> See [N1 Equation Sheet](../reference/n1-equation-sheet.md) for reference sensor math.

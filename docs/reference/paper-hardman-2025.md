@@ -1,9 +1,13 @@
 ---
 type: reference
 status: frozen
-updated: 2026-04-07
+updated: 2026-04-09
 tags: [paper, hardman-2025, reference]
 ---
+
+> **Nav:** [Home](../index.md) / [Reference](.)
+>
+> [Parameter Ranges](parameter-ranges.md) | [Troubleshooting](troubleshooting.md) | [N1 Equations](n1-equation-sheet.md) | **Hardman 2025**
 
 # Paper Reference — Hardman et al. (2025)
 
@@ -306,3 +310,8 @@ Using the dual-finger gripper, the following tasks were demonstrated:
 ## 10 Citation
 
 Hardman D, Dai B, Guan Q, Georgopoulou A, Iida F, Hughes J. Automated Benchmarking of Variable-Property Soft Robotic Fingertips to Enable Task-Optimized Sensor Selection. *Adv Sci.* 2026; 13(15): e09991. doi:10.1002/advs.202509991.
+
+## See Also
+
+> See [Sensor Modeling](../design/sensor-modeling.md) for how these sensor families are implemented in OPT.
+> See [N1 Equation Sheet](n1-equation-sheet.md) for the mathematical contract of the N1 family.

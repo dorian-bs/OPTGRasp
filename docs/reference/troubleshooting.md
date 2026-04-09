@@ -1,9 +1,13 @@
 ---
 type: doc
 status: active
-updated: 2026-04-08
+updated: 2026-04-09
 tags: [reference, troubleshooting, debugging]
 ---
+
+> **Nav:** [Home](../index.md) / [Reference](.)
+>
+> [Parameter Ranges](parameter-ranges.md) | **Troubleshooting** | [N1 Equations](n1-equation-sheet.md) | [Hardman 2025](paper-hardman-2025.md)
 
 # Troubleshooting
 
@@ -57,3 +61,9 @@ The CasADi QP solver may return stale solutions when horizon parameters change m
 | Persistence load fails silently | DPG tag renamed without migration | Restore tag name or add explicit migration |
 | Cross-mixin reference broken | Layout tag changed | DPG item tags are API contracts — never rename without migration |
 | Thread safety violation | SharedState mutation without lock | All cross-thread mutations must acquire the lock |
+
+## See Also
+
+> See [Installation](../setup/installation.md) for environment setup.
+> See [First Run](../setup/first-run.md) for common commands and quick fixes.
+> See [Robot Onboarding](../guides/robot-onboarding.md) for onboarding-specific troubleshooting.

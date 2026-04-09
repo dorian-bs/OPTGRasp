@@ -1,9 +1,13 @@
 ---
 type: doc
 status: active
-updated: 2026-04-08
+updated: 2026-04-09
 tags: [optimization, cma-es, headless, fitness, profiling]
 ---
+
+> **Nav:** [Home](../index.md) / [Design](.)
+>
+> [Runtime](runtime-architecture.md) | [Module Map](module-map.md) | [Control](control-system.md) | [Sensors](sensor-modeling.md) | [UI](ui-subsystem.md) | **Optimization**
 
 # Optimization Engine
 
@@ -192,3 +196,4 @@ Generates import/call dependency graph and coupling hotspot report.
 
 > See [Test Commands](../testing/test-commands.md) for optimization-domain validation commands.
 > See [Parameter Ranges](../reference/parameter-ranges.md) for profiling metrics glossary and config parameters.
+> See [Control System](control-system.md) for controller parameters being optimized.

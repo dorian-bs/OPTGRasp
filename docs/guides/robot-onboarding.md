@@ -1,9 +1,13 @@
 ---
 type: doc
 status: active
-updated: 2026-04-08
+updated: 2026-04-09
 tags: [guide, robot, xml, onboarding]
 ---
+
+> **Nav:** [Home](../index.md) / [Guides](.)
+>
+> **Robot Onboarding** | [Tuning Controllers](tuning-controllers.md) | [Adding Sensors](adding-sensor-families.md)
 
 # Robot and XML Onboarding
 
@@ -65,3 +69,4 @@ Controllable actuator fields are inferred from XML definitions and their `ctrlra
 5. Run focused tests (see [Test Commands](../testing/test-commands.md)).
 
 > See [Troubleshooting](../reference/troubleshooting.md) for common onboarding failure patterns.
+> See [Runtime Architecture](../design/runtime-architecture.md) for XML loading and boot sequence.

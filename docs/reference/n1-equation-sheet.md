@@ -1,9 +1,13 @@
 ---
 type: reference
 status: frozen
-updated: 2026-04-07
+updated: 2026-04-09
 tags: [n1, equations, sensor, reference]
 ---
+
+> **Nav:** [Home](../index.md) / [Reference](.)
+>
+> [Parameter Ranges](parameter-ranges.md) | [Troubleshooting](troubleshooting.md) | **N1 Equations** | [Hardman 2025](paper-hardman-2025.md)
 
 # N1 Equation Sheet
 
@@ -146,3 +150,8 @@ Consider a 2-channel N1 sensor with $c_0 = 0$, $c_1 = 100$, $c_2 = 500$, $k = 20
 - $F_{\text{avg}} = 3.6$, $F_{\max} = 4.0$
 - blend $= \text{clip}(|4.0 - 3.2| / 1.2, 0, 1) = 0.667$
 - $F_{\text{agg}} = 0.667 \times 4.0 + 0.333 \times 3.6 = 3.87$ N
+
+## See Also
+
+> See [Sensor Modeling](../design/sensor-modeling.md) for the full sensor pipeline and family comparison.
+> See [Adding Sensor Families](../guides/adding-sensor-families.md) for implementing new sensor types.

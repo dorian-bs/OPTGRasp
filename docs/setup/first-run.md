@@ -1,9 +1,13 @@
 ---
 type: doc
 status: active
-updated: 2026-04-08
+updated: 2026-04-09
 tags: [setup, first-run, commands]
 ---
+
+> **Nav:** [Home](../index.md) / [Setup](.)
+>
+> [Installation](installation.md) | **First Run**
 
 # First Run
 

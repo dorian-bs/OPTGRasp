@@ -1,9 +1,13 @@
 ---
 type: doc
 status: active
-updated: 2026-04-08
+updated: 2026-04-09
 tags: [control, pid, mpc, force-intent]
 ---
+
+> **Nav:** [Home](../index.md) / [Design](.)
+>
+> [Runtime](runtime-architecture.md) | [Module Map](module-map.md) | **Control** | [Sensors](sensor-modeling.md) | [UI](ui-subsystem.md) | [Optimization](optimization-engine.md)
 
 # Control System
 
@@ -45,7 +49,9 @@ Mode-aware constrained control using CasADi QP. Features disturbance observer, s
 
 Contact modes: `NO_CONTACT`, `RIGID`, `SOFT_ELASTIC`. Mode switching driven by measured force-rise behavior (hysteresis-aware), not command-only proxies.
 
-SQP+qpOASES solver with IPOPT fallback. Fallback behavior is always explicit and bounded.
+Two-tier solver architecture:
+1. **Primary — Compiled QP fast-path:** Calls qpOASES directly via `ca.conic()`, bypassing the SQP NLP layer entirely. Eliminates iterative overhead for 8–100x speedup. Numerically equivalent to the Opti path.
+2. **Fallback — SQP+qpOASES or IPOPT:** Used when the compiled QP build fails (e.g. horizon change mid-run). Fallback behavior is always explicit and bounded.
 
 ## Controller Input Filtering (Smart Force)
 

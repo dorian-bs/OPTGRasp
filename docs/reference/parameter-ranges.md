@@ -1,9 +1,13 @@
 ---
 type: doc
 status: active
-updated: 2026-04-08
+updated: 2026-04-09
 tags: [reference, parameters, metrics, profiling]
 ---
+
+> **Nav:** [Home](../index.md) / [Reference](.)
+>
+> **Parameter Ranges** | [Troubleshooting](troubleshooting.md) | [N1 Equations](n1-equation-sheet.md) | [Hardman 2025](paper-hardman-2025.md)
 
 # Parameter Ranges
 
@@ -95,3 +99,9 @@ Optimization config JSON must include:
 | `runtime_perf_sleep_share_pct` | Fraction of loop sleeping |
 | `runtime_perf_top_stage` | Hottest compute stage |
 | `runtime_perf_top_stage_share_pct` | Hottest stage fraction |
+
+## See Also
+
+> See [Control System](../design/control-system.md) for controller design context.
+> See [Optimization Engine](../design/optimization-engine.md) for optimization config details.
+> See [Tuning Controllers](../guides/tuning-controllers.md) for step-by-step tuning workflow.

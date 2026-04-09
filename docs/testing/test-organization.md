@@ -1,9 +1,13 @@
 ---
 type: doc
 status: active
-updated: 2026-04-08
+updated: 2026-04-09
 tags: [testing, coverage, markers, merge]
 ---
+
+> **Nav:** [Home](../index.md) / [Testing](.)
+>
+> **Test Organization** | [Test Commands](test-commands.md)
 
 # Test Organization
 
@@ -137,3 +141,8 @@ python -m pytest src/tests -q -m "not slow and not subprocess"
 ### Handoff Template
 
 When handing off incomplete work, include: touched files, current test status, known regressions, next steps, and which validation commands to run.
+
+## See Also
+
+> See [Test Commands](test-commands.md) for ready-to-run validation commands.
+> See [Module Map](../design/module-map.md) for the package layout tested by layer constraints.

@@ -1,9 +1,13 @@
 ---
 type: doc
 status: active
-updated: 2026-04-08
+updated: 2026-04-09
 tags: [architecture, runtime, threading, telemetry]
 ---
+
+> **Nav:** [Home](../index.md) / [Design](.)
+>
+> **Runtime** | [Module Map](module-map.md) | [Control](control-system.md) | [Sensors](sensor-modeling.md) | [UI](ui-subsystem.md) | [Optimization](optimization-engine.md)
 
 # Runtime Architecture
 
@@ -123,3 +127,10 @@ Use `run/architecture/profile_unified.py --suite scaling` for reproducible profi
 - `test_xml_builder.py` — XML construction
 - `test_runtime_sample_queue.py` — telemetry transport
 - `test_controller_lifecycle_mpc_horizon_refresh.py` — lifecycle contract
+
+## See Also
+
+> See [Module Map](module-map.md) for package layout and dependency rules.
+> See [Control System](control-system.md) for the force control stack.
+> See [UI Subsystem](ui-subsystem.md) for dashboard and SharedState thread boundary.
+> See [Test Commands](../testing/test-commands.md) for runtime-domain validation commands.

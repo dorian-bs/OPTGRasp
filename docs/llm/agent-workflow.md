@@ -1,9 +1,13 @@
 ---
 type: doc
 status: active
-updated: 2026-04-08
+updated: 2026-04-09
 tags: [llm, workflow, agents, skills, hooks]
 ---
+
+> **Nav:** [Home](../index.md) / [LLM Development](.)
+>
+> **Agent Workflow**
 
 # LLM Agent Workflow
 
@@ -126,3 +130,8 @@ fail-open on internal errors (exit 0).
 - **Naming**: kebab-case file stems with explicit suffixes (`.agent.md`, `.prompt.md`, `.skill.md`, `.instructions.md`)
 - **Frontmatter**: all `.github/` markdown requires `type`, `status`, `updated`, `tags`
 - **Registry**: active assets listed in `.github/agentic-assets-registry.md`
+
+## See Also
+
+> See [Module Map](../design/module-map.md) for the code layout agents navigate.
+> See [Test Organization](../testing/test-organization.md) for test coverage by domain.

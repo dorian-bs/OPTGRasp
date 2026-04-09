@@ -1,9 +1,13 @@
 ---
 type: doc
 status: active
-updated: 2026-04-08
+updated: 2026-04-09
 tags: [ui, dashboard, shared-state, dpg]
 ---
+
+> **Nav:** [Home](../index.md) / [Design](.)
+>
+> [Runtime](runtime-architecture.md) | [Module Map](module-map.md) | [Control](control-system.md) | [Sensors](sensor-modeling.md) | **UI** | [Optimization](optimization-engine.md)
 
 # UI Subsystem
 
@@ -20,7 +24,7 @@ UIManager (DearPyGui) <-> SharedState (lock-protected) <-> PhysicsThread (MuJoCo
 
 ## Dashboard Manager
 
-`src/robot_grasp/ui/dashboard/manager.py` composes 7 feature mixins:
+`src/robot_grasp/ui/dashboard/manager.py` composes 7 direct mixins:
 
 | Mixin | Module | Responsibility |
 |-------|--------|---------------|
@@ -31,6 +35,9 @@ UIManager (DearPyGui) <-> SharedState (lock-protected) <-> PhysicsThread (MuJoCo
 | Plotting | `analysis/plotting.py` | Graph surfaces: force, ADC, torque, diagnostics, optimization |
 | Persistence | `analysis/persistence.py` | Profile save/load, recipe management |
 | Optimization | `analysis/optimization.py` | UI-coupled optimization controls and result display |
+| Orchestration | `analysis/orchestration.py` | Pure-logic CMA-ES evolution and candidate evaluation (inherited via Optimization) |
+| Headless | `analysis/headless.py` | Headless subprocess management (inherited via Optimization) |
+| Workers | `analysis/workers.py` | Process-pool worker isolation for parallel evaluation (standalone) |
 
 ### Callback Pipeline
 
@@ -85,3 +92,5 @@ UI-physics communication. Key contracts:
 5. Reset-sensitive changes must trigger `_request_full_env_reset`.
 
 > See [Test Commands](../testing/test-commands.md) for UI/SharedState validation commands.
+> See [Runtime Architecture](runtime-architecture.md) for the dual-thread model.
+> See [Troubleshooting](../reference/troubleshooting.md) for UI failure modes.

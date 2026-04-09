@@ -1,9 +1,13 @@
 ---
 type: doc
 status: active
-updated: 2026-04-08
+updated: 2026-04-09
 tags: [sensor, n1, p1, a2, tactile]
 ---
+
+> **Nav:** [Home](../index.md) / [Design](.)
+>
+> [Runtime](runtime-architecture.md) | [Module Map](module-map.md) | [Control](control-system.md) | **Sensors** | [UI](ui-subsystem.md) | [Optimization](optimization-engine.md)
 
 # Sensor Modeling
 

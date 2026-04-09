@@ -1,9 +1,13 @@
 ---
 type: doc
 status: active
-updated: 2026-04-08
+updated: 2026-04-09
 tags: [testing, commands, validation]
 ---
+
+> **Nav:** [Home](../index.md) / [Testing](.)
+>
+> [Test Organization](test-organization.md) | **Test Commands**
 
 # Test Commands
 
@@ -105,3 +109,8 @@ python -m pytest src/tests -q -m "not slow"
 # Skip slow + subprocess tests (97% faster) — unit tests only
 python -m pytest src/tests -q -m "not slow and not subprocess"
 ```
+
+## See Also
+
+> See [Test Organization](test-organization.md) for coverage map and merge checklist.
+> See [Troubleshooting](../reference/troubleshooting.md) for diagnosing test failures.

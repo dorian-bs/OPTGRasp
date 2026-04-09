@@ -1,9 +1,13 @@
 ---
 type: doc
 status: active
-updated: 2026-04-08
+updated: 2026-04-09
 tags: [guide, control, tuning, pid, mpc]
 ---
+
+> **Nav:** [Home](../index.md) / [Guides](.)
+>
+> [Robot Onboarding](robot-onboarding.md) | **Tuning Controllers** | [Adding Sensors](adding-sensor-families.md)
 
 # Tuning Controllers
 

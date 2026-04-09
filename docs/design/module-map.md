@@ -1,9 +1,13 @@
 ---
 type: doc
 status: active
-updated: 2026-04-08
+updated: 2026-04-09
 tags: [architecture, modules, dependencies, configuration]
 ---
+
+> **Nav:** [Home](../index.md) / [Design](.)
+>
+> [Runtime](runtime-architecture.md) | **Module Map** | [Control](control-system.md) | [Sensors](sensor-modeling.md) | [UI](ui-subsystem.md) | [Optimization](optimization-engine.md)
 
 # Module Map
 
@@ -21,7 +25,7 @@ src/robot_grasp/
             inference/     actuator controls, limits, topology
             base.py        ControllerBase ABC
             pid.py         PID tracking
-            mpc.py         MPC tracking (CasADi QP)
+            mpc.py         MPC tracking (CasADi QP, compiled fast-path via ca.conic)
             force_intent.py  shared phase/command-shaping
             defaults.py    bounds and catalog
         sensing/
@@ -52,7 +56,7 @@ src/robot_grasp/
             manager.py     UIManager entry point
             helpers/       bounds, normalization, mapping
             interaction/   layout, controls, camera, runtime
-            analysis/      plotting, optimization, persistence
+            analysis/      plotting, optimization, persistence, orchestration, workers, headless
         runtime/
             app.py         runtime assembly
             physics/
@@ -121,3 +125,9 @@ permitted with an inline justification comment.
 | `optimization/` | `ui/` |
 
 These constraints are enforced by `src/tests/test_layer_constraints.py`.
+
+## See Also
+
+> See [Runtime Architecture](runtime-architecture.md) for threading and step pipeline.
+> See [Parameter Ranges](../reference/parameter-ranges.md) for tunable parameter reference.
+> See [Test Commands](../testing/test-commands.md) for domain-specific validation commands.

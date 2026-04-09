@@ -1,9 +1,13 @@
 ---
 type: doc
 status: active
-updated: 2026-04-08
+updated: 2026-04-09
 tags: [setup, installation, bootstrap]
 ---
+
+> **Nav:** [Home](../index.md) / [Setup](.)
+>
+> **Installation** | [First Run](first-run.md)
 
 # Installation
 
@@ -63,3 +67,9 @@ data/
     optimization/
       results/     # Headless optimization result payloads
 ```
+
+## See Also
+
+> See [First Run](first-run.md) for launching the UI and verifying your setup.
+> See [Runtime Architecture](../design/runtime-architecture.md) for the system design overview.
+> See [Troubleshooting](../reference/troubleshooting.md) for setup failure modes and fixes.
