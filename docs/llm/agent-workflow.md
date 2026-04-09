@@ -34,6 +34,8 @@ Agent definitions: `.github/agents/*.agent.md`
 | focused-validation-router | Returns minimal test commands for touched subsystem |
 | runtime-log-contract-check | Audits logging compliance |
 | sim-realism-risk-triage | Flags sim-to-real regressions |
+| verification-gate | Blocks completion claims without fresh test evidence |
+| systematic-debugging | 4-phase root-cause analysis methodology |
 
 Skill definitions: `.github/skills/*.skill.md`
 
@@ -93,6 +95,17 @@ Skills are invoked by agents during task execution. Typical workflow:
 7. If behavior changes were proposed, invokes **sim-realism-risk-triage**.
 
 Each skill definition includes a concrete input/output example.
+
+## Workflow Phases
+
+The agent lifecycle, from task intake to verification:
+
+1. **Pre-flight** — invoke `intent-guardrail-resolver` to map risk tiers.
+   Invoke `sim-realism-risk-triage` if behavior changes are proposed.
+2. **Development** — implement changes. Use `systematic-debugging` when
+   fixing failures. Use `runtime-log-contract-check` when touching runtime paths.
+3. **Verification** — invoke `verification-gate` before claiming completion.
+   This internally uses `focused-validation-router` for test selection.
 
 ## Safety Hooks
 

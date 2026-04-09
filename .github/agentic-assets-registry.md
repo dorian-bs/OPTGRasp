@@ -42,6 +42,8 @@ Single index of all active agentic assets.
 - `.github/skills/focused-validation-router.skill.md` — minimal test command selection
 - `.github/skills/runtime-log-contract-check.skill.md` — logging compliance audit
 - `.github/skills/sim-realism-risk-triage.skill.md` — sim-to-real regression classifier
+- `.github/skills/verification-gate.skill.md` — completion evidence gate
+- `.github/skills/systematic-debugging.skill.md` — 4-phase root-cause methodology
 
 ## Hooks
 
