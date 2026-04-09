@@ -14,6 +14,8 @@ Invariants and safety constraints:
 
 from __future__ import annotations
 
+import contextlib
+import io
 import logging
 from typing import Any
 
@@ -39,7 +41,10 @@ def is_mjx_available() -> bool:
     try:
         import jax  # noqa: F401
         import jaxopt  # noqa: F401
-        from mujoco import mjx  # noqa: F401
+        # mujoco.mjx.warp.__init__ uses bare print() for optional warp
+        # imports — suppress that noise so it doesn't pollute app output.
+        with contextlib.redirect_stdout(io.StringIO()):
+            from mujoco import mjx  # noqa: F401
 
         _mjx_available = True
     except ImportError:

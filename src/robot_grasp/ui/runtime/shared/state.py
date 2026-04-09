@@ -1586,6 +1586,10 @@ class SharedState:
             data.update(self._axis_limits_payload())
             file_name = self._normalize_controller_config_name(self.save_name)
 
+        # Protected profiles are read-only by design — skip silently.
+        if self.is_protected_controller_config_name(file_name):
+            return True
+
         # File I/O outside the lock
         if not self.persistence.write_controller_config(file_name, data):
             return False
