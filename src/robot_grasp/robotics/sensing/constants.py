@@ -59,7 +59,7 @@ TIP_BODY_TYPE_OPTIONS = (
     TIP_BODY_TYPE_FLEXCOMP,
     TIP_BODY_TYPE_BASIC_SOFT,
 )
-DEFAULT_TIP_BODY_TYPE = TIP_BODY_TYPE_FLEXCOMP
+DEFAULT_TIP_BODY_TYPE = TIP_BODY_TYPE_BASIC_SOFT
 
 # ---------------------------------------------------------------------------
 # Tip contact and material profile defaults

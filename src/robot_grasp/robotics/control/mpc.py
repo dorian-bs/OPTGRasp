@@ -178,7 +178,7 @@ def _build_compiled_qp(
     H_sp = ca.Sparsity(test_out["H"].sparsity())
     A_sp = ca.Sparsity(test_out["A"].sparsity())
 
-    qp_opts: dict = {"printLevel": "none"}
+    qp_opts: dict = {"printLevel": "none", "enableRegularisation": 1}
     if optimization_mode:
         qp_opts["nWSR"] = 100
         qp_opts["enableCholeskyRefactorisation"] = 1
@@ -215,6 +215,23 @@ def _get_compiled_qp(
     while len(_compiled_qp_cache) > _COMPILED_QP_CACHE_SIZE:
         _compiled_qp_cache.popitem(last=False)
     return result
+
+
+def _invalidate_compiled_qp_cache(
+    N: int | None = None,
+    output_limit: float | None = None,
+    optimization_mode: bool | None = None,
+) -> None:
+    """Evict cached compiled QP solvers to force fresh qpOASES instances.
+
+    When called with specific parameters, only the matching key is removed.
+    When called with no arguments, the entire cache is cleared.
+    """
+    if N is not None and output_limit is not None and optimization_mode is not None:
+        key = (N, output_limit, optimization_mode)
+        _compiled_qp_cache.pop(key, None)
+    else:
+        _compiled_qp_cache.clear()
 
 
 class ContactMode(str, Enum):
@@ -295,6 +312,7 @@ class RobustGraspMPC(ControllerBase):
         self._compiled_lam_a0: np.ndarray | None = None
         self._compiled_lam_x0: np.ndarray | None = None
         self._compiled_param_buf: np.ndarray | None = None
+        self._cold_start = True  # First solve after build: skip warm-start multipliers
 
         # Pre-allocated horizon buffers (resized in _rebuild_solver).
         self._f_ref_buf = np.zeros(self.N, dtype=np.float64)
@@ -394,8 +412,13 @@ class RobustGraspMPC(ControllerBase):
         self._solver_signature = (self.N, self.output_limit, self._optimization_solver_mode)
         self._last_lam_g = None
 
+        # Evict stale solver from module cache so qpOASES internal active-set
+        # is rebuilt from scratch, preventing homotopy infeasibility from stale state.
+        _invalidate_compiled_qp_cache(self.N, self.output_limit, self._optimization_solver_mode)
+
         # Rebuild compiled QP fast path and resize buffers.
         self._init_compiled_qp()
+        self._cold_start = True
         self._f_ref_buf = np.zeros(self.N, dtype=np.float64)
         self._f_req_buf = np.zeros(self.N, dtype=np.float64)
 
@@ -505,6 +528,12 @@ class RobustGraspMPC(ControllerBase):
         ubx_arr = np.asarray(ubx).flatten()
         np.clip(x0, lbx_arr, ubx_arr, out=x0)
 
+        # On cold start (first solve after rebuild), zero multipliers to avoid
+        # homotopy infeasibility from stale active-set / mismatched constraint structure.
+        if self._cold_start:
+            self._compiled_lam_a0[:] = 0.0
+            self._compiled_lam_x0[:] = 0.0
+
         sol = self._conic_solver(
             h=H,
             g=g_vec,
@@ -526,6 +555,7 @@ class RobustGraspMPC(ControllerBase):
         self._compiled_x0[:] = x_opt
         self._compiled_lam_a0[:] = lam_a_opt
         self._compiled_lam_x0[:] = lam_x_opt
+        self._cold_start = False
 
         return float(x_opt[0])
 
@@ -552,6 +582,21 @@ class RobustGraspMPC(ControllerBase):
             "mpc.optimization_solver_mode",
             "optimization solver mode %s" % ("enabled" if new_mode else "disabled"),
         )
+
+    def seed_observer_state(self, current_force: float) -> None:
+        """Seed observer and output state from actual physics after a rebuild.
+
+        Call this after ``init_controllers()`` to align the MPC internal state
+        with the current physics force, preventing infeasible QPs caused by
+        stale F_est=0 conflicting with non-zero initial measurements.
+
+        Args:
+            current_force: Current contact force from the physics simulation.
+        """
+        self.F_est = max(0.0, float(current_force))
+        self.d_est = 0.0
+        self.last_dU = None
+        self.last_total = 0.0
 
     def _reset_contact_mode_debounce(self) -> None:
         """Reset soft/rigid contact-mode debounce counters."""
@@ -847,6 +892,7 @@ class RobustGraspMPC(ControllerBase):
                 optimal_du = float(np.clip(0.05 * fallback_err, -max_du, max_du))
                 logger.debug("Compiled MPC solve failed, using proportional fallback (err=%.4f)", fallback_err)
                 self._last_lam_g = None
+                self._cold_start = True  # Next solve should cold-start after failure
         else:
             # --- Standard path: CasADi Opti solver (UI mode) ---
             self.opti.set_value(self.f_curr_p, float(self.F_est))

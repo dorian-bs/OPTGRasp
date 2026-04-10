@@ -266,6 +266,16 @@ class PhysicsThreadControlLifecycleMixin:
 
         self.init_env()
         self.init_controllers()
+        # Seed MPC observer from current physics force so the first QP solve
+        # sees consistent initial conditions (prevents homotopy infeasibility).
+        if hasattr(self, "ctrl") and self.ctrl is not None and hasattr(self.ctrl, "seed_observer_state"):
+            current_force = 0.0
+            if hasattr(self, "_get_current_contact_force"):
+                try:
+                    current_force = float(self._get_current_contact_force())
+                except (TypeError, ValueError, AttributeError):
+                    pass
+            self.ctrl.seed_observer_state(current_force)
         if hasattr(self, "_reset_runtime_perf_window"):
             self._reset_runtime_perf_window()
         self.capture_frame()
@@ -284,6 +294,7 @@ class PhysicsThreadControlLifecycleMixin:
     def _maybe_refresh_controller(self, curr_ctrl, last_ctrl_type):
         if curr_ctrl != last_ctrl_type:
             self.init_controllers()
+            self._seed_controller_observer()
             return curr_ctrl
 
         if curr_ctrl == "MPC" and hasattr(self, "ctrl") and self.ctrl is not None:
@@ -293,6 +304,19 @@ class PhysicsThreadControlLifecycleMixin:
             active_horizon = int(getattr(self.ctrl, "N", requested_horizon))
             if active_horizon != requested_horizon:
                 self.init_controllers()
+                self._seed_controller_observer()
                 return curr_ctrl
 
         return last_ctrl_type
+
+    def _seed_controller_observer(self) -> None:
+        """Seed MPC observer from current physics force after a controller rebuild."""
+        if not (hasattr(self, "ctrl") and self.ctrl is not None and hasattr(self.ctrl, "seed_observer_state")):
+            return
+        current_force = 0.0
+        if hasattr(self, "_get_current_contact_force"):
+            try:
+                current_force = float(self._get_current_contact_force())
+            except (TypeError, ValueError, AttributeError):
+                pass
+        self.ctrl.seed_observer_state(current_force)
