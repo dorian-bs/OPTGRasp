@@ -12,6 +12,7 @@
 - Do NOT read more than 5 files before starting implementation — load on demand.
 - Do NOT catch bare `Exception` — always catch the narrowest applicable types.
 - Do NOT let any single source file grow past 1,000 lines — decompose into sub-mixins or modules.
+- Do NOT modify GPU/JAX code (`optimization/gpu/`) until explicitly instructed by the user. This includes `pid_jax.py`, `mpc_jax.py`, `sensors_jax.py`, `evaluator.py`, `batching.py`, and `availability.py`. Known parity issues exist and will be addressed in a dedicated pass — do not attempt fixes preemptively.
 
 ## Mission
 Optimize tactile grasp simulation for realistic sim-to-real transfer.

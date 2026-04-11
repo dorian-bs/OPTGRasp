@@ -684,6 +684,8 @@ class PhysicsThreadLoopMixin:
             perf_tp = float(runtime_perf_snapshot.get("sim_seconds_per_wall_second", 0.0) or 0.0)
             if perf_tp > 0.0:
                 effective_sim_rate = float(perf_tp)
+            elif ema_tp is not None and ema_tp > 0.0:
+                effective_sim_rate = float(ema_tp)
             else:
                 effective_sim_rate = float(max(0.0, float(optimization_speed_scale)))
         else:

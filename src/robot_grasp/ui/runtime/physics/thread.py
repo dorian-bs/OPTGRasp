@@ -59,6 +59,7 @@ class PhysicsThread(
         self.control_steps = int(max(1, round((1.0 / max(1e-3, self.controller_rate_hz)) / self.sim_dt)))
         self.control_rate = float(1.0 / max(1e-9, float(self.control_steps) * float(self.sim_dt)))
         self._optimization_step_credit = 0.0
+        self._prev_speed_scale = None
         self._optimization_pace_anchor_wall_s = None
         self._optimization_pace_anchor_sim_s = None
         self._optimization_pace_scale = None
@@ -175,7 +176,7 @@ class PhysicsThread(
         self._opt_tp_ema_sim_per_wall = None
         self._noise_mode = "full"
         self._build_debug_dict = True
-        self._runtime_perf_window_loops = 120
+        self._runtime_perf_window_loops = ui_defaults.RUNTIME_PERF_WINDOW_LOOPS
         self._runtime_perf_loop_count = 0
         self._runtime_perf_loop_time_s = 0.0
         self._runtime_perf_stage_time_s = {}
@@ -243,7 +244,7 @@ class PhysicsThread(
 
         now_wall = float(time.perf_counter())
         wall_elapsed_s = float(max(1e-9, now_wall - float(self._runtime_perf_window_wall_s)))
-        if self._runtime_perf_loop_count < int(self._runtime_perf_window_loops) and wall_elapsed_s < 1.0:
+        if self._runtime_perf_loop_count < int(self._runtime_perf_window_loops) and wall_elapsed_s < ui_defaults.RUNTIME_PERF_WINDOW_WALL_TIMEOUT_S:
             return
 
         loop_count_f = float(max(1, self._runtime_perf_loop_count))
@@ -310,11 +311,10 @@ class PhysicsThread(
         self._sync_scenario_if_needed(loop_state["scenario_id"], loop_state["xml_rel_path"])
 
     @staticmethod
-    def _optimization_diagnostics_enabled(speed_scale):
+    def _optimization_diagnostics_enabled(speed_scale: float) -> bool:
         """Keep full diagnostics at low speed, reduce overhead at high speed."""
 
-        scale = float(max(1.0, float(speed_scale)))
-        return bool(scale <= 4.0)
+        return max(1.0, speed_scale) <= ui_defaults.OPTIMIZATION_DIAGNOSTICS_GATE_MAX_SCALE
 
     def _control_snapshot(self, control_cfg):
         with self.state.lock:
@@ -513,11 +513,11 @@ class PhysicsThread(
         return profile == "optimization" and self.env is not None
 
     @staticmethod
-    def _runtime_loop_sleep_s(speed_scale):
+    def _runtime_loop_sleep_s(speed_scale: float) -> float:
         """Compute runtime loop sleep while preserving high speed-scale response."""
 
-        scale = float(max(1e-6, float(speed_scale)))
-        return float(max(2e-4, 0.005 / scale))
+        scale = max(1e-6, speed_scale)
+        return max(ui_defaults.RUNTIME_LOOP_SLEEP_FLOOR_S, ui_defaults.RUNTIME_LOOP_SLEEP_BASE_S / scale)
 
     @classmethod
     def _runtime_loop_idle_sleep_s(cls, speed_scale, optimization_running, headless_no_render=False):
@@ -528,9 +528,9 @@ class PhysicsThread(
         speed_scale > 1 to keep throughput bounded and deterministic.
         """
 
-        if bool(headless_no_render):
+        if headless_no_render:
             return 0.0
-        if float(speed_scale) <= 1.0:
+        if speed_scale <= 1.0:
             return 0.0
         return float(cls._runtime_loop_sleep_s(speed_scale))
 
@@ -608,11 +608,11 @@ class PhysicsThread(
         return True
 
     @staticmethod
-    def _optimization_publish_stride(speed_scale):
+    def _optimization_publish_stride(speed_scale: float) -> int:
         """Return debug publish stride to avoid high-scale telemetry bottlenecks."""
 
-        scale = float(max(1.0, float(speed_scale)))
-        return int(max(1, round(scale / 6.0)))
+        scale = max(1.0, speed_scale)
+        return int(max(1, round(scale / ui_defaults.OPTIMIZATION_PUBLISH_STRIDE_DIVISOR)))
 
     @staticmethod
     def _manual_telemetry_publish_hz():
@@ -701,14 +701,12 @@ class PhysicsThread(
         return int(nstep), float(sim_batch_dt)
 
     @staticmethod
-    def _optimization_pacing_sleep_s(speed_scale, sim_elapsed_s, wall_elapsed_s):
+    def _optimization_pacing_sleep_s(speed_scale: float, sim_elapsed_s: float, wall_elapsed_s: float) -> float:
         """Return extra wall sleep needed to track a requested sim/wall ratio."""
 
-        scale = float(max(1e-6, float(speed_scale)))
-        sim_elapsed = float(max(0.0, float(sim_elapsed_s)))
-        wall_elapsed = float(max(0.0, float(wall_elapsed_s)))
-        desired_wall = float(sim_elapsed / scale)
-        return float(max(0.0, desired_wall - wall_elapsed))
+        scale = max(1e-6, speed_scale)
+        desired_wall = max(0.0, sim_elapsed_s) / scale
+        return max(0.0, desired_wall - max(0.0, wall_elapsed_s))
 
     def _optimization_runtime_pacing_sleep_s(self, speed_scale):
         with self.state.lock:
@@ -761,11 +759,11 @@ class PhysicsThread(
         if headless_no_render:
             return 0.0
 
-        sleep_s = float(self._optimization_runtime_pacing_sleep_s(speed_scale))
-        sleep_s = float(min(0.05, max(0.0, sleep_s)))
+        sleep_s = self._optimization_runtime_pacing_sleep_s(speed_scale)
+        sleep_s = min(ui_defaults.OPTIMIZATION_PACING_SLEEP_CAP_S, max(0.0, sleep_s))
         if sleep_s > 1e-6:
             time.sleep(sleep_s)
-        return float(sleep_s)
+        return sleep_s
 
     def _advance_controller_with_sim_time(
         self,
@@ -847,6 +845,7 @@ class PhysicsThread(
         batches = int(self._optimization_step_credit)
         if batches < 1:
             batches = 1
+        batches = min(batches, int(ui_defaults.OPTIMIZATION_SIM_BATCHES_MAX_PER_TICK))
         self._optimization_step_credit -= float(batches)
         return batches
 
@@ -922,6 +921,9 @@ class PhysicsThread(
 
             t_stage = time.perf_counter()
             speed_scale = float(self._optimization_speed_scale())
+            if self._prev_speed_scale is not None and abs(speed_scale - self._prev_speed_scale) > 0.01:
+                self._reset_runtime_perf_window()
+            self._prev_speed_scale = speed_scale
             fidelity_profile = str(self._effective_fidelity_profile())
             self._sync_fidelity_flags(fidelity_profile)
             self._refresh_control_batch_steps(
@@ -1076,6 +1078,7 @@ class PhysicsThread(
             with self.state.lock:
                 optimization_running = bool(getattr(self.state, "optimization_running", False))
                 headless_no_render = bool(getattr(self.state, "headless_no_render", False))
+            speed_scale = float(self._optimization_speed_scale())
             idle_sleep_s = float(self._runtime_loop_idle_sleep_s(speed_scale, optimization_running, headless_no_render=headless_no_render))
             if idle_sleep_s > 1e-6:
                 time.sleep(idle_sleep_s)

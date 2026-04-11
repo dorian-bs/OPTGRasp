@@ -1172,9 +1172,12 @@ class OptimizationOrchestrationMixin:
             with self.state.lock:
                 post_reset_debug_seq = int(getattr(self.state, "optimization_debug_update_seq", 0) or 0)
 
-            wall_deadline = time.perf_counter() + self._optimization_segment_wall_timeout_s(
-                sub_segment_duration,
-                speed_scale,
+            wall_deadline = time.perf_counter() + max(
+                self._optimization_segment_wall_timeout_s(
+                    sub_segment_duration,
+                    speed_scale,
+                ),
+                float(sub_segment_duration) * 2.0,
             )
             debug_event = getattr(self.state, "optimization_debug_update_event", None)
             if isinstance(debug_event, threading.Event):

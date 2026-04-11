@@ -97,7 +97,7 @@
     "slot_3": "optimization_evolution",
     "slot_4": "optimization"
   },
-  "ui_target_fps": 50.0,
+  "ui_target_fps": 40.0,
   "camera_render_max_fps": 20.0,
   "live_preview_enabled": true,
   "camera_azimuth": -90.0,

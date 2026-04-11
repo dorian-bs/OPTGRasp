@@ -5,9 +5,8 @@
     "optimization_sensor_families_text": "N1, A2",
     "optimization_scenarios_text": "Interaction Stress Long",
     "optimization_pop_size": 32,
-    "optimization_parallel_workers": 32,
+    "optimization_parallel_workers": 16,
     "optimization_generations": 120,
-    "optimization_material_backend_body_type": "basic_soft",
     "optimization_controller_genes_text": "controller_type,pid_kp,pid_ki,pid_kd,mpc_q,mpc_r,mpc_lf,mpc_ld,mpc_horizon,pre_contact_velocity_scale,controller_sampling_rate_hz,controller_input_filter_method,controller_input_filter_alpha,controller_input_filter_beta,controller_input_filter_gamma",
     "optimization_controller_types_text": "MPC",
     "optimization_input_filter_methods_text": "robust_lpf",
@@ -17,17 +16,17 @@
     "optimization_mpc_horizon_min": 3,
     "optimization_result_name": "nice",
     "optimization_evolution_use_moving_average": true,
-    "optimization_runtime_speed_scale": 22.0,
+    "optimization_runtime_speed_scale": 4.4,
     "optimization_cma_step_scale": 0.961,
     "optimization_cma_mean_lr": 0.651,
     "optimization_cma_cov_lr": 0.097,
     "optimization_cma_elite_frac": 0.45,
     "optimization_cma_category_mutation_prob": 0.407,
-    "optimization_fitness_error_weight": 10.0,
+    "optimization_fitness_error_weight": 2.01,
     "optimization_fitness_ideal_input_similarity_weight": 0.0,
     "optimization_fitness_overshoot_weight": 0.0,
-    "optimization_fitness_stability_weight": 0.0,
+    "optimization_fitness_stability_weight": 3.775,
     "optimization_fitness_command_effort_weight": 0.0,
-    "optimization_fitness_noise_quality_weight": 0.0
+    "optimization_fitness_noise_quality_weight": 1.912
   }
 }

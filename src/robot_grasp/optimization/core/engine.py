@@ -80,8 +80,8 @@ def evaluation_scenario_sequence(
 def optimization_eval_poll_sleep_s(speed_scale: float) -> float:
     """Return optimization polling sleep with high-speed scaling support."""
 
-    scale = float(max(1e-6, float(speed_scale)))
-    return float(max(5e-4, 0.05 / scale))
+    scale = max(1e-6, speed_scale)
+    return max(opt_defaults.OPTIMIZATION_EVAL_POLL_SLEEP_FLOOR_S, opt_defaults.OPTIMIZATION_EVAL_POLL_SLEEP_BASE_S / scale)
 
 
 def optimization_segment_wall_timeout_s(
@@ -90,9 +90,9 @@ def optimization_segment_wall_timeout_s(
 ) -> float:
     """Return watchdog timeout that still scales for high speed factors."""
 
-    duration_s = float(max(1e-3, float(sub_segment_duration)))
-    scale = float(max(1e-6, float(speed_scale)))
-    return float(max(0.4, (duration_s / scale) * 20.0))
+    duration_s = max(1e-3, sub_segment_duration)
+    scale = max(1e-6, speed_scale)
+    return max(opt_defaults.OPTIMIZATION_SEGMENT_WALL_TIMEOUT_FLOOR_S, (duration_s / scale) * opt_defaults.OPTIMIZATION_SEGMENT_WALL_TIMEOUT_SAFETY_FACTOR)
 
 
 # ---------------------------------------------------------------------------

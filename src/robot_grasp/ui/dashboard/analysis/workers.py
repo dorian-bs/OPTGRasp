@@ -349,7 +349,7 @@ def _parallel_batch_worker_init(
                 ),
                 float(
                     getattr(
-                        ui_defaults, "OPTIMIZATION_RUNTIME_SPEED_SCALE_MAX", 15.0
+                        ui_defaults, "OPTIMIZATION_RUNTIME_SPEED_SCALE_MAX", 22.0
                     )
                 ),
             )
