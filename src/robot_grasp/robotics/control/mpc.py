@@ -314,6 +314,10 @@ class RobustGraspMPC(ControllerBase):
         self._compiled_param_buf: np.ndarray | None = None
         self._cold_start = True  # First solve after build: skip warm-start multipliers
 
+        # Q/R cache.
+        self._cached_qr_key: tuple[float, float] | None = None
+        self._cached_qr_val: tuple[float, float] | None = None
+
         # Pre-allocated horizon buffers (resized in _rebuild_solver).
         self._f_ref_buf = np.zeros(self.N, dtype=np.float64)
         self._f_req_buf = np.zeros(self.N, dtype=np.float64)
@@ -467,6 +471,13 @@ class RobustGraspMPC(ControllerBase):
         self._compiled_lam_x0 = np.zeros(n_x, dtype=np.float64)
         self._compiled_param_buf = np.zeros(n_p, dtype=np.float64)
 
+        # Cache flattened box bounds (they depend only on max_du which is
+        # rewritten into the param buffer each tick, but the lbx/ubx structure
+        # from the QP data function is parameter-dependent so we cache the
+        # numpy-ified arrays to avoid per-tick CasADi DM -> numpy conversion).
+        self._cached_lbx_arr: np.ndarray | None = None
+        self._cached_ubx_arr: np.ndarray | None = None
+
     def _solve_compiled(
         self,
         f_ref_horizon: np.ndarray,
@@ -523,10 +534,9 @@ class RobustGraspMPC(ControllerBase):
             x0[N + 1: 2 * N] = prev_f[2: N + 1]
         x0[2 * N] = prev_f[N] if prev_f.shape[0] > N else float(self.F_est)
 
-        # Clamp x0 to current bounds to avoid infeasible warm-start.
-        lbx_arr = np.asarray(lbx).flatten()
-        ubx_arr = np.asarray(ubx).flatten()
-        np.clip(x0, lbx_arr, ubx_arr, out=x0)
+        # Clamp x0 to current bounds (dU to [-max_du, max_du], F_pred unbounded).
+        # Box bounds change with max_du each tick, so just clamp the dU portion.
+        np.clip(x0[:N], -max_du, max_du, out=x0[:N])
 
         # On cold start (first solve after rebuild), zero multipliers to avoid
         # homotopy infeasibility from stale active-set / mismatched constraint structure.
@@ -547,17 +557,13 @@ class RobustGraspMPC(ControllerBase):
             lam_x0=self._compiled_lam_x0,
         )
 
-        x_opt = np.asarray(sol["x"]).flatten()
-        lam_a_opt = np.asarray(sol["lam_a"]).flatten()
-        lam_x_opt = np.asarray(sol["lam_x"]).flatten()
-
-        # Cache solution for next warm-start.
-        self._compiled_x0[:] = x_opt
-        self._compiled_lam_a0[:] = lam_a_opt
-        self._compiled_lam_x0[:] = lam_x_opt
+        # Cache solution for next warm-start (use .elements() for fast DM -> list).
+        self._compiled_x0[:] = sol["x"].elements()
+        self._compiled_lam_a0[:] = sol["lam_a"].elements()
+        self._compiled_lam_x0[:] = sol["lam_x"].elements()
         self._cold_start = False
 
-        return float(x_opt[0])
+        return float(self._compiled_x0[0])
 
     def configure_for_optimization(self, enabled: bool) -> None:
         """Activate or deactivate optimization-tuned solver strategy.
@@ -685,14 +691,14 @@ class RobustGraspMPC(ControllerBase):
         """Clamp runtime dt to a stable range around the nominal controller dt."""
 
         nominal_dt = float(max(1e-4, self.dt))
-        return float(np.clip(float(dt), 0.25 * nominal_dt, 4.0 * nominal_dt))
+        return max(0.25 * nominal_dt, min(4.0 * nominal_dt, float(dt)))
 
     def _dt_scaled_observer_gain(self, nominal_gain: float, dt: float) -> float:
         """Map nominal per-step gain to the current dt while preserving observer bandwidth."""
 
         dt_nom = float(max(1e-4, self.dt))
         dt_eff = float(max(1e-6, dt))
-        g_nom = float(np.clip(float(nominal_gain), 0.0, 0.999999))
+        g_nom = max(0.0, min(0.999999, float(nominal_gain)))
         # Preserve continuous-time equivalent pole when dt changes.
         return float(1.0 - ((1.0 - g_nom) ** (dt_eff / dt_nom)))
 
@@ -759,27 +765,28 @@ class RobustGraspMPC(ControllerBase):
 
         disturbance_limit = max(0.05, float(self.observer_disturbance_limit))
         d_next = float(self.d_est) + (l_d_eff * meas_error)
-        self.d_est = float(np.clip(d_next, -disturbance_limit, disturbance_limit))
+        self.d_est = max(-disturbance_limit, min(disturbance_limit, d_next))
 
     @staticmethod
     def _normalized_log_weight(raw_value: float, raw_min: float, raw_max: float, *, weight_min: float, weight_max: float) -> float:
         """Map a raw positive tuning value into a bounded log-domain effective weight."""
+        import math
 
-        raw_lo = float(max(1e-9, raw_min))
-        raw_hi = float(max(raw_lo * 1.0001, raw_max))
-        raw = float(np.clip(raw_value, raw_lo, raw_hi))
+        raw_lo = max(1e-9, float(raw_min))
+        raw_hi = max(raw_lo * 1.0001, float(raw_max))
+        raw = max(raw_lo, min(raw_hi, float(raw_value)))
 
-        raw_lo_log = float(np.log10(raw_lo))
-        raw_hi_log = float(np.log10(raw_hi))
-        raw_log = float(np.log10(raw))
-        alpha = float((raw_log - raw_lo_log) / max(1e-9, (raw_hi_log - raw_lo_log)))
-        alpha = float(np.clip(alpha, 0.0, 1.0))
+        raw_lo_log = math.log10(raw_lo)
+        raw_hi_log = math.log10(raw_hi)
+        raw_log = math.log10(raw)
+        denom = raw_hi_log - raw_lo_log
+        alpha = max(0.0, min(1.0, (raw_log - raw_lo_log) / denom)) if denom > 1e-9 else 0.0
 
-        eff_lo = float(max(1e-6, weight_min))
-        eff_hi = float(max(eff_lo * 1.0001, weight_max))
-        eff_lo_log = float(np.log10(eff_lo))
-        eff_hi_log = float(np.log10(eff_hi))
-        return float(10.0 ** (eff_lo_log + alpha * (eff_hi_log - eff_lo_log)))
+        eff_lo = max(1e-6, float(weight_min))
+        eff_hi = max(eff_lo * 1.0001, float(weight_max))
+        eff_lo_log = math.log10(eff_lo)
+        eff_hi_log = math.log10(eff_hi)
+        return 10.0 ** (eff_lo_log + alpha * (eff_hi_log - eff_lo_log))
 
     def update(
         self,
@@ -825,13 +832,11 @@ class RobustGraspMPC(ControllerBase):
         f_req_horizon = self._f_req_buf
         low_force_threshold = float(self.intent_policy.config.low_force_target_threshold)
 
-        for k in range(self.N):
-            if float(target_force_seq[k]) < low_force_threshold:
-                f_ref_horizon[k] = float(target_force_seq[k])
-                f_req_horizon[k] = 0.0
-            else:
-                f_ref_horizon[k] = max(float(target_force_seq[k]), base_f_req)
-                f_req_horizon[k] = base_f_req
+        # Vectorized horizon fill.
+        targets_n = target_force_seq[:self.N]
+        low_mask = targets_n < low_force_threshold
+        f_ref_horizon[:] = np.where(low_mask, targets_n, np.maximum(targets_n, base_f_req))
+        f_req_horizon[:] = np.where(low_mask, 0.0, base_f_req)
 
         max_du = float(max(0.0, self.max_velocity))
 
@@ -841,7 +846,7 @@ class RobustGraspMPC(ControllerBase):
                 abs(current_force),
                 abs(self.F_est),
                 abs(base_f_req),
-                float(np.max(np.abs(f_ref_horizon))),
+                float(np.abs(f_ref_horizon).max()),
             )
         )
         force_err_scale = float(max(0.05, force_context))
@@ -858,20 +863,27 @@ class RobustGraspMPC(ControllerBase):
             r_val = float(control_defaults.DEFAULT_MPC_R)
         r_val = float(max(control_defaults.MPC_R_MIN, min(control_defaults.MPC_R_MAX, r_val)))
 
-        q_solver = self._normalized_log_weight(
-            q_val,
-            control_defaults.MPC_Q_MIN,
-            control_defaults.MPC_Q_MAX,
-            weight_min=0.1,
-            weight_max=30.0,
-        )
-        r_solver = self._normalized_log_weight(
-            r_val,
-            control_defaults.MPC_R_MIN,
-            control_defaults.MPC_R_MAX,
-            weight_min=0.02,
-            weight_max=120.0,
-        )
+        # Cached Q/R computation.
+        qr_key = (q_val, r_val)
+        if self._cached_qr_key == qr_key and self._cached_qr_val is not None:
+            q_solver, r_solver = self._cached_qr_val
+        else:
+            q_solver = self._normalized_log_weight(
+                q_val,
+                control_defaults.MPC_Q_MIN,
+                control_defaults.MPC_Q_MAX,
+                weight_min=0.1,
+                weight_max=30.0,
+            )
+            r_solver = self._normalized_log_weight(
+                r_val,
+                control_defaults.MPC_R_MIN,
+                control_defaults.MPC_R_MAX,
+                weight_min=0.02,
+                weight_max=120.0,
+            )
+            self._cached_qr_key = qr_key
+            self._cached_qr_val = (q_solver, r_solver)
 
         # --- Fast path: direct conic QP solver (optimization mode) ---
         if self._optimization_solver_mode and self._compiled_qp is not None and self._conic_solver is not None:
@@ -952,7 +964,7 @@ class RobustGraspMPC(ControllerBase):
 
         prev_output = float(self.last_output)
         raw_output = prev_output + float(optimal_du) * dt_eff
-        bounded_output = float(np.clip(raw_output, -self.output_limit, self.output_limit))
+        bounded_output = max(-self.output_limit, min(self.output_limit, raw_output))
         bounded_output = self.intent_policy.enforce_tracking_output_bounds(bounded_output, target_f0)
 
         applied_du = float(bounded_output - prev_output)
