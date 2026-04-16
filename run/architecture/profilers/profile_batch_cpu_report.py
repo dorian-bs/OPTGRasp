@@ -89,7 +89,7 @@ def _run_single_worker(xml_rel: str, cfg: dict) -> dict:
     thread.start()
 
     try:
-        wait_for_runtime(state)
+        wait_for_runtime(state, timeout_s=30.0)
         time.sleep(WARMUP_S)
 
         snapshots: list[dict] = []

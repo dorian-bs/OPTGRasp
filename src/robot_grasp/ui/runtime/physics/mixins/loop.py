@@ -271,6 +271,7 @@ class PhysicsThreadLoopMixin:
             )
             self._active_scenario_id = self.scenario_player.scenario_id
             self._scenario_settle_started_at = None
+            self._cached_scenario_tuning = None
 
     def _scenario_should_pause(self, scenario_t_max, target, smart_force, peak_force):
         with self.state.lock:
@@ -336,11 +337,17 @@ class PhysicsThreadLoopMixin:
 
         desired_target = float(np.interp(self.sys_time, t_force, v_force))
 
-        scenario_max_force = float(
-            self._scenario_runtime_tuning(
-                getattr(self.scenario_player, "scenario_id", ui_defaults.DEFAULT_SCENARIO_ID)
-            ).get("max_force_n", getattr(ui_defaults, "DEFAULT_SCENARIO_MAX_FORCE_N", 1.0))
-        )
+        sid = getattr(self.scenario_player, "scenario_id", ui_defaults.DEFAULT_SCENARIO_ID)
+        cache = getattr(self, "_cached_scenario_tuning", None)
+        if cache is not None and cache[0] == sid:
+            scenario_max_force = cache[1]
+        else:
+            scenario_max_force = float(
+                self._scenario_runtime_tuning(sid).get(
+                    "max_force_n", getattr(ui_defaults, "DEFAULT_SCENARIO_MAX_FORCE_N", 1.0)
+                )
+            )
+            self._cached_scenario_tuning = (sid, scenario_max_force)
 
         base_peak = float(np.max(np.abs(v_force))) if len(v_force) else 0.0
         if base_peak > 1e-9:

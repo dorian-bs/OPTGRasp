@@ -295,6 +295,15 @@ class OptimizationOrchestrationMixin:
                 runtime_queue.clear()
                 self.state.runtime_sample_seq = 0
                 self.state.runtime_sample_drop_count = 0
+            tf_queue = getattr(self.state, "target_force_full_queue", None)
+            if tf_queue is not None:
+                tf_queue.clear()
+            tf_time_buf = getattr(self.state, "plot_data_target_force_full_time", None)
+            if tf_time_buf is not None:
+                tf_time_buf.clear()
+            tf_val_buf = getattr(self.state, "plot_data_target_force_full_value", None)
+            if tf_val_buf is not None:
+                tf_val_buf.clear()
             self.state.debug_info = {}
             self.state.optimization_preview_done = False
             self.state.mode = "run"

@@ -29,9 +29,14 @@ import robot_grasp.ui.runtime.shared.defaults as ui_defaults
 _logger = logging.getLogger(__name__)
 
 _SHUTDOWN_JOIN_TIMEOUT_S = 2.0
+_OPTIMIZATION_SHUTDOWN_TIMEOUT_S = 10.0
 
 
-def _graceful_shutdown(physics_worker: PhysicsThread, state: SharedState) -> None:
+def _graceful_shutdown(
+    physics_worker: PhysicsThread,
+    state: SharedState,
+    ui: UIManager | None = None,
+) -> None:
     """Run the ordered shutdown sequence after the UI window closes.
 
     Each step is individually guarded so a failure in one does not prevent the
@@ -40,7 +45,30 @@ def _graceful_shutdown(physics_worker: PhysicsThread, state: SharedState) -> Non
     """
     log_event(_logger, logging.INFO, "shutdown_start", "UI closed, starting graceful shutdown")
 
-    # 1. Signal the physics thread to stop.
+    # 1. Signal any running optimization to stop so its worker pool is cleaned up.
+    try:
+        if ui is not None:
+            stop_event = getattr(ui, "_optimization_stop_event", None)
+            if stop_event is not None:
+                stop_event.set()
+            with state.lock:
+                state.optimization_stop_requested = True
+            worker_thread = getattr(ui, "optimization_worker_thread", None)
+            if worker_thread is not None and worker_thread.is_alive():
+                log_event(_logger, logging.INFO, "shutdown_optimization_join_start",
+                          "Waiting for optimization worker thread to finish")
+                worker_thread.join(timeout=_OPTIMIZATION_SHUTDOWN_TIMEOUT_S)
+                if worker_thread.is_alive():
+                    log_event(_logger, logging.WARNING, "shutdown_optimization_join_timeout",
+                              "Optimization worker thread did not stop within timeout")
+                else:
+                    log_event(_logger, logging.INFO, "shutdown_optimization_joined",
+                              "Optimization worker thread joined cleanly")
+    except (RuntimeError, OSError):
+        log_event(_logger, logging.WARNING, "shutdown_optimization_stop_failed",
+                  "Failed to stop optimization worker")
+
+    # 2. Signal the physics thread to stop.
     try:
         physics_worker.request_stop()
         log_event(_logger, logging.INFO, "shutdown_stop_requested", "Physics thread stop requested")
@@ -48,7 +76,7 @@ def _graceful_shutdown(physics_worker: PhysicsThread, state: SharedState) -> Non
         log_event(_logger, logging.WARNING, "shutdown_stop_request_failed",
                   "Failed to request physics thread stop")
 
-    # 2. Wait for the physics thread to finish.
+    # 3. Wait for the physics thread to finish.
     try:
         physics_worker.join(timeout=_SHUTDOWN_JOIN_TIMEOUT_S)
         if physics_worker.is_alive():
@@ -61,7 +89,7 @@ def _graceful_shutdown(physics_worker: PhysicsThread, state: SharedState) -> Non
         log_event(_logger, logging.WARNING, "shutdown_join_failed",
                   "Exception while joining physics thread")
 
-    # 3. Persist controller state.
+    # 4. Persist controller state.
     try:
         saved = state.save_controller()
         if saved:
@@ -119,7 +147,7 @@ def run_interactive_ui() -> None:
     ui.run()
 
     # --- DearPyGui window closed; begin graceful shutdown ---
-    _graceful_shutdown(physics_worker, state)
+    _graceful_shutdown(physics_worker, state, ui)
 
 
 __all__ = ["run_interactive_ui"]

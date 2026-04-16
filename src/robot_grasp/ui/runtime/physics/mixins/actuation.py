@@ -84,6 +84,8 @@ class PhysicsThreadActuationMixin:
         self.actuator_ctrl_bounds = {}
         self._actuator_name_cache = {}
         self._cached_multi_topology_groups = None
+        self._cached_gripper_ctrl_idx_clamped = None
+        self._cached_gripper_ctrl_idx_raw = None
 
         if self.env is None or self.env.model is None:
             return
@@ -121,6 +123,8 @@ class PhysicsThreadActuationMixin:
             self.additional_gripper_dirs = []
             self._actuator_name_cache = {}
             self._cached_multi_topology_groups = None
+            self._cached_gripper_ctrl_idx_clamped = None
+            self._cached_gripper_ctrl_idx_raw = None
     def _actuator_name_fallback(self, idx: int) -> str:
         """Resolve actuator name via mj_id2name when cache is unavailable."""
         env = getattr(self, "env", None)
@@ -251,6 +255,11 @@ class PhysicsThreadActuationMixin:
         return nxt
 
     def _gripper_control_indices(self, clamp_to_model=True):
+        cache_attr = "_cached_gripper_ctrl_idx_clamped" if clamp_to_model else "_cached_gripper_ctrl_idx_raw"
+        cached = getattr(self, cache_attr, None)
+        if cached is not None:
+            return cached
+
         if isinstance(self.gripper_topology, BilateralTopology):
             indices = list(self.gripper_topology.left_indices) + list(self.gripper_topology.right_indices)
             indices += list(self.additional_gripper_indices)
@@ -273,14 +282,17 @@ class PhysicsThreadActuationMixin:
             unique.append(i)
 
         if not clamp_to_model or self.env is None or self.env.model is None:
-            return unique
+            result = unique
+        else:
+            try:
+                nu = int(self.env.model.nu)
+            except (AttributeError, TypeError, ValueError):
+                result = unique
+            else:
+                result = [i for i in unique if 0 <= i < nu]
 
-        try:
-            nu = int(self.env.model.nu)
-        except (AttributeError, TypeError, ValueError):
-            return unique
-
-        return [i for i in unique if 0 <= i < nu]
+        setattr(self, cache_attr, result)
+        return result
 
     def _actuator_is_ctrl_limited(self, actuator_idx):
         if self.env is None or self.env.model is None:

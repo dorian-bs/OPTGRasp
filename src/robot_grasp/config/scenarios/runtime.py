@@ -32,6 +32,7 @@ class ScenarioPlayer:
         self.scenario: ScenarioDefinition = get_scenario("manual_hold")
         self.binding: RobotBinding | None = None
         self.nu: int = 0
+        self._action_buf: np.ndarray | None = None
 
     def configure(
         self,
@@ -72,11 +73,19 @@ class ScenarioPlayer:
         else:
             self.binding = None
         self.nu = int(nu)
+        self._action_buf: np.ndarray | None = None
 
     def sample(self, t: float) -> np.ndarray:
         """Sample scenario action vector at simulation time `t`."""
 
-        action = np.zeros(max(0, self.nu), dtype=np.float64)
+        buf = self._action_buf
+        nu = max(0, self.nu)
+        if buf is None or buf.shape[0] != nu:
+            buf = np.zeros(nu, dtype=np.float64)
+            self._action_buf = buf
+        else:
+            buf[:] = 0.0
+        action = buf
         if self.binding is None or self.nu <= 0:
             return action
 
