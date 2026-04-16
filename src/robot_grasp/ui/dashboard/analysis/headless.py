@@ -227,6 +227,20 @@ class OptimizationHeadlessMixin:
                 except (OSError, ProcessLookupError):
                     log_event(logger, logging.DEBUG, "killpg_sigterm_failed", "Failed to send SIGTERM to process group", pgid=pgid)
 
+        # On Windows, use taskkill /T to terminate the entire process tree.
+        if os.name == "nt":
+            for p in active:
+                pid = int(getattr(p, "pid", -1) or -1)
+                if pid > 0:
+                    try:
+                        subprocess.run(
+                            ["taskkill", "/F", "/T", "/PID", str(pid)],
+                            capture_output=True,
+                            timeout=5.0,
+                        )
+                    except (OSError, subprocess.TimeoutExpired):
+                        log_event(logger, logging.DEBUG, "taskkill_failed", "taskkill /T failed for headless process", pid=pid)
+
         for p in active:
             try:
                 p.terminate()
@@ -345,6 +359,8 @@ class OptimizationHeadlessMixin:
         popen_kwargs = {"cwd": str(repo_root)}
         if os.name != "nt":
             popen_kwargs["start_new_session"] = True
+        else:
+            popen_kwargs["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP
 
         try:
             process = subprocess.Popen(cmd, **popen_kwargs)

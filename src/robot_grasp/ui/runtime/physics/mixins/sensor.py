@@ -92,65 +92,64 @@ class PhysicsThreadSensorMixin:
     def _apply_sensor_measurement_noise(self, channel, scalar_value, components=None, timing=None):
         if components is None:
             components = self._sensor_noise_component_config()
-        value = float(scalar_value)
-        if (not isinstance(components, dict)) or (not any(bool(v.get("enabled", False)) for v in components.values())):
+        value = scalar_value
+        if (not isinstance(components, dict)) or (not any(v.get("enabled", False) for v in components.values())):
             return value
 
         if timing is None:
             timing = self._sensor_noise_timing()
-        dt_ratio = float(timing["dt_ratio"])
-        sqrt_dt_ratio = float(timing["sqrt_dt_ratio"])
+        dt_ratio = timing["dt_ratio"]
+        sqrt_dt_ratio = timing["sqrt_dt_ratio"]
 
-        channel_key = str(channel or "")
-        mag = max(1.0, abs(value))
         rng = getattr(self, "_noise_rng", None)
         if rng is None:
             return value
 
-        out = float(value)
+        mag = max(1.0, abs(value))
+        out = value
+        noise_states = self._sensor_noise_states
 
         white_cfg = components.get("white", {})
-        if bool(white_cfg.get("enabled", False)):
-            sigma = float(white_cfg.get("scale", 0.0) * 0.03 * mag * sqrt_dt_ratio)
+        if white_cfg.get("enabled", False):
+            sigma = white_cfg.get("scale", 0.0) * 0.03 * mag * sqrt_dt_ratio
             if sigma > 0.0:
-                out = float(out + rng.normal(0.0, sigma))
+                out += rng.normal(0.0, sigma)
 
         pink_cfg = components.get("pink", {})
-        if bool(pink_cfg.get("enabled", False)):
-            sigma = float(pink_cfg.get("scale", 0.0) * 0.03 * mag)
+        if pink_cfg.get("enabled", False):
+            sigma = pink_cfg.get("scale", 0.0) * 0.03 * mag
             if sigma > 0.0:
-                prev = float(getattr(self, "_sensor_noise_states", {}).get(channel_key, 0.0))
+                prev = noise_states.get(channel, 0.0)
                 nominal_decay = 0.98
-                decay = float(max(0.0, min(0.999999, nominal_decay ** dt_ratio)))
+                decay = max(0.0, min(0.999999, nominal_decay ** dt_ratio))
                 denom = max(1e-9, 1.0 - (nominal_decay ** 2))
-                innovation_scale = float(math.sqrt(max(1e-9, (1.0 - (decay ** 2)) / denom)))
-                nxt = (decay * prev) + float(rng.normal(0.0, sigma * 0.2 * innovation_scale))
-                self._sensor_noise_states[channel_key] = float(nxt)
-                out = float(out + nxt)
+                innovation_scale = math.sqrt(max(1e-9, (1.0 - (decay ** 2)) / denom))
+                nxt = (decay * prev) + rng.normal(0.0, sigma * 0.2 * innovation_scale)
+                noise_states[channel] = nxt
+                out += nxt
 
         quant_cfg = components.get("quantization", {})
-        if bool(quant_cfg.get("enabled", False)):
-            q_scale = float(quant_cfg.get("scale", 0.0))
+        if quant_cfg.get("enabled", False):
+            q_scale = quant_cfg.get("scale", 0.0)
             if q_scale > 0.0:
-                noisy = float(out + rng.normal(0.0, (q_scale * 0.03 * mag * 0.6 * sqrt_dt_ratio)))
-                step = max(1e-6, float(q_scale * 0.01 * mag))
-                out = float(np.round(noisy / step) * step)
+                noisy = out + rng.normal(0.0, q_scale * 0.03 * mag * 0.6 * sqrt_dt_ratio)
+                step = max(1e-6, q_scale * 0.01 * mag)
+                out = round(noisy / step) * step
 
         impulse_cfg = components.get("impulse", {})
-        if bool(impulse_cfg.get("enabled", False)):
-            i_scale = float(impulse_cfg.get("scale", 0.0))
+        if impulse_cfg.get("enabled", False):
+            i_scale = impulse_cfg.get("scale", 0.0)
             if i_scale > 0.0:
-                sigma = float(i_scale * 0.03 * mag * sqrt_dt_ratio)
+                sigma = i_scale * 0.03 * mag * sqrt_dt_ratio
                 p_nominal = min(0.03, 0.002 + (0.02 * i_scale))
-                p_impulse = float(1.0 - ((1.0 - p_nominal) ** dt_ratio))
-                p_impulse = float(max(0.0, min(1.0, p_impulse)))
-                if float(rng.uniform(0.0, 1.0)) < p_impulse:
-                    sign = -1.0 if float(rng.uniform(0.0, 1.0)) < 0.5 else 1.0
-                    out = float(out + (sign * 3.0 * sigma))
+                p_impulse = max(0.0, min(1.0, 1.0 - ((1.0 - p_nominal) ** dt_ratio)))
+                if rng.uniform(0.0, 1.0) < p_impulse:
+                    sign = -1.0 if rng.uniform(0.0, 1.0) < 0.5 else 1.0
+                    out += sign * 3.0 * sigma
                 else:
-                    out = float(out + rng.normal(0.0, sigma * 0.35))
+                    out += rng.normal(0.0, sigma * 0.35)
 
-        return float(out)
+        return out
 
     def _apply_sensor_noise_lite(self, channel, scalar_value, components=None, timing=None):
         """Single white-noise component for optimization — skips pink/quant/impulse."""
@@ -394,16 +393,14 @@ class PhysicsThreadSensorMixin:
         return fallback
 
     def _tactile_force_from_adc(self, channel, adc_value):
-        channel = str(channel)
-        adc_value = float(adc_value)
-
-        if channel in self.env.sensor_processors:
-            force_value = float(self.env.sensor_processors[channel].infer_force(adc_value))
+        proc = self.env.sensor_processors.get(channel)
+        if proc is not None:
+            force_value = float(proc.infer_force(adc_value))
         else:
             force_value = adc_value
 
-        channel_sign = float(self.sensor_force_signs.get(channel, self.tactile_force_sign))
-        return float(channel_sign * force_value)
+        channel_sign = self.sensor_force_signs.get(channel, self.tactile_force_sign)
+        return channel_sign * force_value
 
     def _raw_sensor_scalar(self, sensor_name):
         if self.env is None or self.env.model is None or self.env.data is None:
@@ -443,27 +440,26 @@ class PhysicsThreadSensorMixin:
         if isinstance(obs, dict):
             modeled_force_map = obs.get("__ideal_forces__")
             if isinstance(modeled_force_map, dict) and channel in modeled_force_map:
-                try:
-                    raw_force = float(modeled_force_map.get(channel))
-                except (TypeError, ValueError):
-                    raw_force = None
+                raw_force = modeled_force_map[channel]
                 if raw_force is not None:
-                    channel_sign = float(self.sensor_force_signs.get(channel, self.tactile_force_sign))
-                    return float(channel_sign * raw_force)
+                    channel_sign = self.sensor_force_signs.get(channel, self.tactile_force_sign)
+                    return channel_sign * raw_force
 
         raw_force = self._raw_sensor_scalar(channel)
         if raw_force is None:
             return None
-        channel_sign = float(self.sensor_force_signs.get(channel, self.tactile_force_sign))
-        return float(channel_sign * float(raw_force))
+        channel_sign = self.sensor_force_signs.get(channel, self.tactile_force_sign)
+        return channel_sign * raw_force
 
     @staticmethod
     def _aggregate_tactile_force(force_values):
         if not force_values:
             return 0.0
 
-        values = np.array([max(0.0, float(v)) for v in force_values], dtype=np.float64)
-        return float(np.mean(values))
+        total = 0.0
+        for v in force_values:
+            total += v if v > 0.0 else 0.0
+        return total / len(force_values)
 
     def _controller_filter_force_context(self, raw, peak, x_prev=0.0):
         """Build a physically anchored force envelope for input filtering."""
@@ -642,29 +638,26 @@ class PhysicsThreadSensorMixin:
             scalar = obs_scalar(obs, channel)
             if scalar is None:
                 continue
-            noisy_scalar = float(
-                self._apply_sensor_measurement_noise(
-                    channel,
-                    scalar,
-                    components=noise_components,
-                    timing=noise_timing,
-                )
+            noisy_scalar = self._apply_sensor_measurement_noise(
+                channel,
+                scalar,
+                components=noise_components,
+                timing=noise_timing,
             )
             tactile_adc[channel] = noisy_scalar
             ideal_force = self._ideal_tactile_force(channel, obs=obs)
             inferred_force = self._tactile_force_from_adc(channel, noisy_scalar)
             if self._channel_uses_surrogate_family(channel) and (ideal_force is not None):
-                # Surrogate inverse can be reading-invariant; use noisy reading ratio proxy.
                 surrogate_force = self._surrogate_force_from_noisy_reading(
                     clean_reading=scalar,
                     noisy_reading=noisy_scalar,
                     ideal_force=ideal_force,
                 )
-                tactile_force[channel] = float(inferred_force if surrogate_force is None else surrogate_force)
+                tactile_force[channel] = inferred_force if surrogate_force is None else surrogate_force
             else:
-                tactile_force[channel] = float(inferred_force)
+                tactile_force[channel] = inferred_force
             if ideal_force is not None:
-                tactile_ideal_force[channel] = float(ideal_force)
+                tactile_ideal_force[channel] = ideal_force
 
             if include_diagnostics and isinstance(raw_signal_map, dict) and channel in raw_signal_map:
                 vec = np.asarray(raw_signal_map.get(channel), dtype=np.float64).reshape(-1)
@@ -694,7 +687,7 @@ class PhysicsThreadSensorMixin:
 
         raw_smart_force = self._aggregate_tactile_force(list(tactile_force.values()))
         raw_ideal_force = self._aggregate_tactile_force(list(tactile_ideal_force.values()))
-        peak_force = float(max((abs(float(v)) for v in tactile_force.values()), default=0.0))
+        peak_force = max((abs(v) for v in tactile_force.values()), default=0.0)
         smart_force = self._stabilize_smart_force(raw_smart_force, peak_force)
 
         if include_diagnostics:
@@ -718,20 +711,20 @@ class PhysicsThreadSensorMixin:
             geom_length = 0.0
             complex_channel_count = 0
         return (
-            float(smart_force),
-            float(raw_smart_force),
-            float(peak_force),
-            dict(tactile_adc),
-            dict(tactile_force),
-            float(raw_ideal_force),
-            dict(tactile_ideal_force),
-            dict(signal_summaries),
+            smart_force,
+            raw_smart_force,
+            peak_force,
+            tactile_adc,
+            tactile_force,
+            raw_ideal_force,
+            tactile_ideal_force,
+            signal_summaries,
             est_xy,
             ideal_xy,
-            float(contact_radius),
-            float(geom_radius),
-            float(geom_length),
-            int(complex_channel_count),
+            contact_radius,
+            geom_radius,
+            geom_length,
+            complex_channel_count,
         )
 
     def _stabilize_smart_force(self, raw_force, peak_force):
@@ -742,44 +735,43 @@ class PhysicsThreadSensorMixin:
         contact forces, keeping the two stages complementary rather than redundant.
         """
 
-        raw = max(0.0, float(raw_force))
-        peak = max(0.0, float(peak_force))
+        raw = max(0.0, raw_force)
+        peak = max(0.0, peak_force)
 
-        if not bool(getattr(self, "_smart_force_filter_enabled", True)):
-            self._smart_force_filtered = float(raw)
+        if not getattr(self, "_smart_force_filter_enabled", True):
+            self._smart_force_filtered = raw
             self._smart_force_velocity = 0.0
             self._smart_force_acceleration = 0.0
             self._smart_force_filter_initialized = False
             self._smart_force_filter_method_active = ""
-            return float(raw)
+            return raw
 
-        method = str(
-            ui_defaults.canonical_input_filter_method(
-                getattr(self, "_smart_force_filter_method", "lpf")
-            )
+        method = ui_defaults.canonical_input_filter_method(
+            getattr(self, "_smart_force_filter_method", "lpf")
         )
-        active_method = str(getattr(self, "_smart_force_filter_method_active", "") or "")
+        active_method = getattr(self, "_smart_force_filter_method_active", "") or ""
         if active_method != method:
             self._smart_force_filter_initialized = False
             self._smart_force_velocity = 0.0
             self._smart_force_acceleration = 0.0
-            self._smart_force_filter_method_active = str(method)
+            self._smart_force_filter_method_active = method
 
         if method == "abg":
-            return float(self._apply_abg_force_filter(raw, peak))
+            return self._apply_abg_force_filter(raw, peak)
         if method == "robust_lpf":
-            return float(self._apply_robust_lpf_force_filter(raw, peak))
+            return self._apply_robust_lpf_force_filter(raw, peak)
 
-        alpha = float(max(0.0, min(1.0, getattr(self, "_smart_force_alpha", 0.2))))
-        prev = float(getattr(self, "_smart_force_filtered", raw))
+        alpha = max(0.0, min(1.0, getattr(self, "_smart_force_alpha", 0.2)))
+        prev = getattr(self, "_smart_force_filtered", raw)
         if not math.isfinite(prev):
-            prev = float(raw)
-        self._smart_force_filtered = float((alpha * raw) + ((1.0 - alpha) * prev))
+            prev = raw
+        filtered = (alpha * raw) + ((1.0 - alpha) * prev)
+        self._smart_force_filtered = filtered
         self._smart_force_velocity = 0.0
         self._smart_force_acceleration = 0.0
         self._smart_force_filter_initialized = True
 
-        return float(self._smart_force_filtered)
+        return filtered
 
     def _adc_zero_baseline(self, sensor_key, fallback_adc=0.0):
         if not sensor_key:

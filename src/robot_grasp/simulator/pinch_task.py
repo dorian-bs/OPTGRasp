@@ -307,6 +307,14 @@ class PinchTaskEnv:
             base.update(self.sensor_context.get(name, {}))
             self._merged_static_ctx[name] = base
 
+        # Observation loop caches
+        self._obs_ctx_buf: dict[str, dict] = {}
+        self._cached_timestep: float = float(getattr(self.model.opt, "timestep", 0.002))
+        self._sensors_with_signal_vector: set[str] = {
+            name for name in self.active_sensors
+            if hasattr(self.sensor_processors.get(name), "signal_vector")
+        }
+
         # A4: Geometry lookups cached per sensor
         self._cached_tip_radius: dict[str, float] = {}
         self._cached_surface_half_length: dict[str, float] = {}
@@ -406,13 +414,13 @@ class PinchTaskEnv:
         """
         # A5: Joint velocities via vectorized index array
         if self._qvel_idx_arr.size > 0:
-            joint_velocities = self.data.qvel[self._qvel_idx_arr].astype(np.float64)
+            joint_velocities = self.data.qvel[self._qvel_idx_arr].astype(np.float64, copy=False)
         else:
             joint_velocities = np.zeros(0, dtype=np.float64)
 
         # A5: Fingertip body accelerations via vectorized index array
         if self._fingertip_body_id_arr.size > 0:
-            fingertip_accs = self.data.cacc[self._fingertip_body_id_arr].astype(np.float64)
+            fingertip_accs = self.data.cacc[self._fingertip_body_id_arr].astype(np.float64, copy=False)
         else:
             fingertip_accs = np.zeros((0, 6), dtype=np.float64)
 
@@ -425,10 +433,7 @@ class PinchTaskEnv:
         # Object velocity (6-DOF) from free joint
         if self._object_free_joint_qvel_slice is not None:
             try:
-                object_velocity = np.array(
-                    self.data.qvel[self._object_free_joint_qvel_slice],
-                    dtype=np.float64,
-                ).reshape(6)
+                object_velocity = self.data.qvel[self._object_free_joint_qvel_slice].astype(np.float64, copy=False)
             except (IndexError, TypeError, ValueError):
                 object_velocity = np.zeros(6, dtype=np.float64)
         else:
@@ -696,34 +701,23 @@ class PinchTaskEnv:
         is_n1_soft = self._is_n1_soft_touch_sensor(sensor_name)
         is_modeled_soft = self._is_modeled_soft_touch_sensor(sensor_name)
 
-        try:
-            raw_force = max(0.0, float(raw_scalar))
-        except (TypeError, ValueError):
-            raw_force = 0.0
+        raw_force = max(0.0, raw_scalar) if raw_scalar is not None else 0.0
 
-        site_id = int(self._sensor_site_ids.get(sensor_name, -1))
+        site_id = self._sensor_site_ids.get(sensor_name, -1)
 
         # Zero-force short-circuit: when zero raw force AND the pre-filtered
         # contact index shows no contacts for this sensor, skip full scan.
-        ncon = int(getattr(self.data, "ncon", 0))
+        ncon = self.data.ncon
         if ncon > 0 and raw_force < 1e-9:
             step_index = self._get_step_contact_index()
-            sensor_contact_list = step_index.get(str(sensor_name), [])
+            sensor_contact_list = step_index.get(sensor_name, [])
             if not sensor_contact_list:
                 if is_modeled_soft:
                     return self._zero_modeled_contact_context()
                 return {}
 
-        try:
-            sim_time = float(getattr(self.data, "time", 0.0))
-        except (TypeError, ValueError):
-            sim_time = 0.0
-        cache_key = (
-            str(sensor_name),
-            int(site_id),
-            int(ncon),
-            sim_time,
-        )
+        sim_time = self.data.time
+        cache_key = (sensor_name, site_id, ncon, sim_time)
 
         # Accumulate cache entries across sensors within the same step.
         if getattr(self, "_contact_scan_cache_time", None) != sim_time:
@@ -735,7 +729,7 @@ class PinchTaskEnv:
             contact_metrics = self._scan_contact_metrics_for_site(sensor_name, site_id)
             self._contact_scan_cache[cache_key] = contact_metrics
 
-        contact_idx = int(contact_metrics.get("nearest_idx", -1))
+        contact_idx = contact_metrics.get("nearest_idx", -1)
         site_pos = contact_metrics.get("nearest_site_pos")
         contact_pos = contact_metrics.get("nearest_contact_pos")
         if contact_idx < 0 or site_pos is None or contact_pos is None:
@@ -743,33 +737,32 @@ class PinchTaskEnv:
                 return self._zero_modeled_contact_context()
             return {}
 
-        penetration_depth_m = 0.0
         try:
-            penetration_depth_m = max(0.0, -float(self.data.contact[int(contact_idx)].dist))
+            penetration_depth_m = max(0.0, -float(self.data.contact[contact_idx].dist))
         except (TypeError, ValueError, IndexError, AttributeError):
             penetration_depth_m = 0.0
 
-        local_xy = np.array([0.0, 0.0], dtype=np.float64)
         weighted_local = contact_metrics.get("weighted_local")
-        weighted_force_sum = float(contact_metrics.get("weighted_force_sum", 0.0))
-        weighted_count = int(contact_metrics.get("weighted_count", 0))
+        weighted_force_sum = contact_metrics.get("weighted_force_sum", 0.0)
+        weighted_count = contact_metrics.get("weighted_count", 0)
+
         if isinstance(weighted_local, np.ndarray) and weighted_local.size >= 2:
-            local_xy = np.asarray(weighted_local[:2], dtype=np.float64)
+            local_xy = weighted_local[:2]
         else:
             try:
-                site_rot = np.asarray(self.data.site_xmat[site_id], dtype=np.float64).reshape(3, 3)
+                site_rot = self.data.site_xmat[site_id].reshape(3, 3)
                 local = site_rot.T @ (contact_pos - site_pos)
-                local_xy = np.asarray(local[:2], dtype=np.float64)
+                local_xy = local[:2]
             except (TypeError, ValueError, IndexError):
-                local_xy = np.array([0.0, 0.0], dtype=np.float64)
+                local_xy = np.zeros(2, dtype=np.float64)
 
         if isinstance(weighted_local, np.ndarray) and weighted_local.size >= 3:
-            local_xyz = np.asarray(weighted_local[:3], dtype=np.float64)
+            local_xyz = weighted_local[:3]
         else:
             try:
-                site_rot = np.asarray(self.data.site_xmat[site_id], dtype=np.float64).reshape(3, 3)
+                site_rot = self.data.site_xmat[site_id].reshape(3, 3)
                 local = site_rot.T @ (contact_pos - site_pos)
-                local_xyz = np.asarray(local[:3], dtype=np.float64)
+                local_xyz = local[:3]
             except (TypeError, ValueError, IndexError):
                 local_xyz = None
 
@@ -777,16 +770,16 @@ class PinchTaskEnv:
         # weighted centroid onto the axis, freezing the arc coordinate. If that
         # happens, use the strongest contact as the localization anchor.
         if isinstance(local_xyz, np.ndarray) and local_xyz.size >= 3 and weighted_count >= 2:
-            radial = float(np.hypot(float(local_xyz[0]), float(local_xyz[1])))
+            radial = math.hypot(float(local_xyz[0]), float(local_xyz[1]))
             if radial <= 1e-4:
                 strongest_local = contact_metrics.get("strongest_local")
-                strongest_force = float(contact_metrics.get("strongest_force", 0.0))
+                strongest_force = contact_metrics.get("strongest_force", 0.0)
                 if isinstance(strongest_local, np.ndarray) and strongest_local.size >= 3 and strongest_force > 0.0:
-                    local_xyz = np.asarray(strongest_local[:3], dtype=np.float64)
+                    local_xyz = strongest_local[:3]
 
         surface_xy = self._surface_projection_xy(sensor_name, local_xyz)
-        tip_radius = float(self._sensor_tip_radius_m(sensor_name))
-        tip_length = float(2.0 * self._sensor_surface_half_length_m(sensor_name))
+        tip_radius = self._sensor_tip_radius_m(sensor_name)
+        tip_length = 2.0 * self._sensor_surface_half_length_m(sensor_name)
 
         # A2: Use cached wrench from scan instead of re-calling mj_contactForce
         cached_wrench = contact_metrics.get("nearest_wrench")
@@ -795,32 +788,30 @@ class PinchTaskEnv:
         else:
             wrench = np.zeros(6, dtype=np.float64)
             try:
-                mujoco.mj_contactForce(self.model, self.data, int(contact_idx), wrench)
+                mujoco.mj_contactForce(self.model, self.data, contact_idx, wrench)
             except (TypeError, ValueError):
                 wrench[:] = 0.0
 
-        normal_force = float(max(0.0, wrench[0]))
-        summed_normal_force = float(contact_metrics.get("summed_normal_force", 0.0))
-        contact_count = int(contact_metrics.get("contact_count", 0))
+        normal_force = max(0.0, wrench[0])
+        summed_normal_force = contact_metrics.get("summed_normal_force", 0.0)
+        contact_count = contact_metrics.get("contact_count", 0)
         if weighted_force_sum > 0.0:
-            summed_normal_force = float(max(summed_normal_force, weighted_force_sum))
-            contact_count = int(max(contact_count, weighted_count))
+            summed_normal_force = max(summed_normal_force, weighted_force_sum)
+            contact_count = max(contact_count, weighted_count)
         if summed_normal_force <= 0.0 and normal_force > 0.0:
             summed_normal_force = normal_force
 
         has_active_contact = (penetration_depth_m > 0.0) or (summed_normal_force > 0.0)
         if is_modeled_soft:
-            # Correct raw-touch under-reporting by promoting branch-aggregated
-            # contact force when it is significantly higher than raw scalar.
             if raw_force > 0.0 and summed_normal_force > 0.0:
                 if summed_normal_force > ((2.0 * raw_force) + 0.05):
-                    effective_force = float(summed_normal_force)
+                    effective_force = summed_normal_force
                 else:
-                    effective_force = float(raw_force)
+                    effective_force = raw_force
             elif raw_force > 0.0:
-                effective_force = float(raw_force)
+                effective_force = raw_force
             elif has_active_contact and summed_normal_force > 0.0:
-                effective_force = float(summed_normal_force)
+                effective_force = summed_normal_force
             else:
                 effective_force = 0.0
             effective_force = self._clip_modeled_force(effective_force)
@@ -830,33 +821,35 @@ class PinchTaskEnv:
         if is_n1_soft and penetration_depth_m <= 0.0 and effective_force > 0.0:
             stiffness = self._n1_stiffness_n_per_m(sensor_name)
             fallback_depth = effective_force / stiffness
-            penetration_depth_m = max(float(penetration_depth_m), float(fallback_depth))
+            penetration_depth_m = max(penetration_depth_m, fallback_depth)
 
         # -- Tangential force and friction estimate (additive-only) ----------
-        _TANGENTIAL_EPSILON = 1e-6
         if self.include_tangential_forces:
-            summed_tangent_force = float(contact_metrics.get("summed_tangent_force", 0.0))
-            tangent_force_n = float(max(0.0, summed_tangent_force))
-            normal_denom = float(max(summed_normal_force, _TANGENTIAL_EPSILON))
-            friction_estimate = float(tangent_force_n / normal_denom)
+            summed_tangent_force = contact_metrics.get("summed_tangent_force", 0.0)
+            tangent_force_n = max(0.0, summed_tangent_force)
+            normal_denom = max(summed_normal_force, 1e-6)
+            friction_estimate = tangent_force_n / normal_denom
         else:
             tangent_force_n = 0.0
             friction_estimate = 0.0
 
+        diff = contact_pos - site_pos
+        contact_distance = math.sqrt(diff[0]*diff[0] + diff[1]*diff[1] + diff[2]*diff[2])
+
         return {
             "contact_xy": [float(local_xy[0]), float(local_xy[1])],
             "contact_surface_xy": surface_xy if isinstance(surface_xy, list) else [0.0, 0.0],
-            "contact_surface_has_data": bool(surface_xy is not None),
+            "contact_surface_has_data": surface_xy is not None,
             "contact_surface_radius_m": tip_radius,
             "contact_surface_length_m": tip_length,
             "contact_normal_force": normal_force,
-            "contact_normal_force_sum": float(summed_normal_force),
-            "contact_count": int(contact_count),
+            "contact_normal_force_sum": summed_normal_force,
+            "contact_count": contact_count,
             "contact_tangent_force_xy": [float(wrench[1]), float(wrench[2])],
             "contact_tangent_force_n": tangent_force_n,
             "contact_friction_estimate": friction_estimate,
-            "contact_distance_m": float(np.linalg.norm(contact_pos - site_pos)),
-            "compression_depth_m": float(penetration_depth_m),
+            "contact_distance_m": contact_distance,
+            "compression_depth_m": penetration_depth_m,
             "effective_contact_force_n": effective_force,
         }
 
@@ -962,43 +955,53 @@ class PinchTaskEnv:
         sensor_signals = {}
         sensor_contact_context = {}
         sensor_ideal_forces = {}
-        dt = float(getattr(self.model.opt, "timestep", 0.002))
+        dt = self._cached_timestep
         sim_time = float(self.data.time)
 
         for name in self.active_sensors:
-            sensor_id = int(self._sensor_ids.get(name, -1))
+            sensor_id = self._sensor_ids.get(name, -1)
             if sensor_id < 0:
                 continue
             adr = self.model.sensor_adr[sensor_id]
             dim = self.model.sensor_dim[sensor_id]
 
             if dim == 1:
-                # A6: Read scalar directly, skip .copy() slice
                 raw_scalar = float(self.data.sensordata[adr])
-                # A3: Use pre-merged static context instead of rebuilding each step
-                ctx = dict(self._merged_static_ctx.get(name, {}))
                 contact_ctx = self._build_contact_context(name, raw_scalar=raw_scalar)
-                ctx.update(contact_ctx)
-                ctx.setdefault("sim_time", sim_time)
-                if isinstance(contact_ctx, dict) and contact_ctx:
-                    sensor_contact_context[name] = dict(contact_ctx)
+
+                # Build context: start from contact_ctx (fresh dict), overlay static ctx
+                # contact_ctx is newly created each call so safe to mutate.
+                static = self._merged_static_ctx.get(name)
+                if static:
+                    # Static keys are the base, contact_ctx keys override.
+                    # Merge by writing static first, then contact overwrites via loop.
+                    ctx = self._obs_ctx_buf.get(name)
+                    if ctx is None:
+                        ctx = {}
+                        self._obs_ctx_buf[name] = ctx
+                    ctx.clear()
+                    ctx.update(static)
+                    ctx.update(contact_ctx)
+                else:
+                    ctx = contact_ctx
+                ctx["sim_time"] = sim_time
+
+                if contact_ctx:
+                    sensor_contact_context[name] = contact_ctx
 
                 effective_scalar = raw_scalar
                 if self._is_modeled_soft_touch_sensor(name):
-                    try:
-                        effective_scalar = float(contact_ctx.get("effective_contact_force_n", raw_scalar))
-                    except (TypeError, ValueError):
-                        effective_scalar = raw_scalar
+                    effective_scalar = contact_ctx.get("effective_contact_force_n", raw_scalar)
 
-                sensor_ideal_forces[name] = float(effective_scalar)
+                sensor_ideal_forces[name] = effective_scalar
 
                 reading = self.sensor_processors[name].read(effective_scalar, dt=dt, context=ctx)
                 obs[name] = reading
 
-                if hasattr(self.sensor_processors[name], "signal_vector"):
-                    signal = np.asarray(self.sensor_processors[name].signal_vector(), dtype=np.float64).reshape(-1)
-                    if signal.size > 0:
-                        sensor_signals[name] = signal
+                if name in self._sensors_with_signal_vector:
+                    signal = self.sensor_processors[name].signal_vector()
+                    if hasattr(signal, '__len__') and len(signal) > 0:
+                        sensor_signals[name] = np.asarray(signal, dtype=np.float64).reshape(-1)
             else:
                 obs[name] = self.data.sensordata[adr:adr + dim].copy()
 
