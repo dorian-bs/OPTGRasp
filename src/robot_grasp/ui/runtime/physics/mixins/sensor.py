@@ -642,25 +642,14 @@ class PhysicsThreadSensorMixin:
             scalar = obs_scalar(obs, channel)
             if scalar is None:
                 continue
-            noise_mode = str(getattr(self, "_noise_mode", "full") or "full")
-            if noise_mode == "lite":
-                noisy_scalar = float(
-                    self._apply_sensor_noise_lite(
-                        channel,
-                        scalar,
-                        components=noise_components,
-                        timing=noise_timing,
-                    )
+            noisy_scalar = float(
+                self._apply_sensor_measurement_noise(
+                    channel,
+                    scalar,
+                    components=noise_components,
+                    timing=noise_timing,
                 )
-            else:
-                noisy_scalar = float(
-                    self._apply_sensor_measurement_noise(
-                        channel,
-                        scalar,
-                        components=noise_components,
-                        timing=noise_timing,
-                    )
-                )
+            )
             tactile_adc[channel] = noisy_scalar
             ideal_force = self._ideal_tactile_force(channel, obs=obs)
             inferred_force = self._tactile_force_from_adc(channel, noisy_scalar)

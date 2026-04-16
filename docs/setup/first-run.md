@@ -45,7 +45,7 @@ python run/optimization/run_headless_optimization.py \
   --all-xml
 
 # Architecture dependency graph
-python run/architecture/analyze_codebase_graph.py \
+python run/architecture/codebase_analysis/analyze_codebase_graph.py \
   --repo-root . \
   --roots src/robot_grasp run \
   --output-dir .artifacts/architecture

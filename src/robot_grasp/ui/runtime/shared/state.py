@@ -87,7 +87,6 @@ class PhysicsStateSnapshot:
     sensor_noise_quantization_scale: float = 0.0
     sensor_noise_impulse_scale: float = 0.0
     sensor_saturation_limits_enabled: bool = False
-    optimization_fidelity_profile: str = "faithful"
     optimization_speed_scale: float = 15.0
     sim_paused: bool = False
     reset_flag: bool = False
@@ -323,6 +322,9 @@ _FIELD_REGISTRY: dict[str, str] = {
     # -- Live plot / telemetry buffers (physics writes, UI reads) --
     "plot_data": "PHYSICS_WRITABLE",
     "runtime_sample_queue": "BOTH_RW",
+    "target_force_full_queue": "BOTH_RW",
+    "plot_data_target_force_full_time": "BOTH_RW",
+    "plot_data_target_force_full_value": "BOTH_RW",
     "runtime_sample_seq": "PHYSICS_WRITABLE",
     "runtime_sample_drop_count": "PHYSICS_WRITABLE",
     "runtime_perf_snapshot": "PHYSICS_WRITABLE",
@@ -358,7 +360,6 @@ _FIELD_REGISTRY: dict[str, str] = {
     "optimization_render_decouple": "UI_WRITABLE",
     "optimization_render_max_fps": "UI_WRITABLE",
     "optimization_capture_frames": "UI_WRITABLE",
-    "optimization_fidelity_profile": "UI_WRITABLE",
     "optimization_gpu_enabled": "UI_WRITABLE",
     "ui_target_fps": "UI_WRITABLE",
     "camera_render_max_fps": "UI_WRITABLE",
@@ -543,6 +544,12 @@ class SharedState:
         # Physics thread publishes compact samples here; UI thread drains and
         # materializes plot buffers to reduce lock contention between threads.
         self.runtime_sample_queue: collections.deque[dict[str, Any]] = collections.deque(maxlen=RUNTIME_SAMPLE_QUEUE_MAXLEN)
+        # Dedicated full-resolution target force queue — always appended to by
+        # the physics thread (no publish-stride gating) so the UI can plot the
+        # exact target force at every sim batch.
+        self.target_force_full_queue: collections.deque[tuple[float, float]] = collections.deque(maxlen=RUNTIME_SAMPLE_QUEUE_MAXLEN * 4)
+        self.plot_data_target_force_full_time: collections.deque[float] = collections.deque(maxlen=PLOT_HISTORY_MAX_POINTS)
+        self.plot_data_target_force_full_value: collections.deque[float] = collections.deque(maxlen=PLOT_HISTORY_MAX_POINTS)
         self.runtime_sample_seq = 0
         self.runtime_sample_drop_count = 0
         self.runtime_perf_snapshot: dict[str, Any] = {}
@@ -590,11 +597,6 @@ class SharedState:
         )
         self.optimization_capture_frames = bool(
             getattr(ui_defaults, "DEFAULT_OPTIMIZATION_CAPTURE_FRAMES", False)
-        )
-        self.optimization_fidelity_profile = str(
-            ui_defaults.canonical_optimization_fidelity_profile(
-                getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FIDELITY_PROFILE", "faithful")
-            )
         )
         self.optimization_gpu_enabled = False
 
@@ -679,7 +681,6 @@ class SharedState:
                 sensor_noise_quantization_scale=float(self.sensor_noise_quantization_scale),
                 sensor_noise_impulse_scale=float(self.sensor_noise_impulse_scale),
                 sensor_saturation_limits_enabled=bool(self.sensor_saturation_limits_enabled),
-                optimization_fidelity_profile=str(self.optimization_fidelity_profile),
                 optimization_speed_scale=float(self.optimization_speed_scale),
                 sim_paused=bool(getattr(self, "mode", "run") != "run"),
                 reset_flag=bool(self.reset_flag),

@@ -61,7 +61,6 @@ from .constants import (
     DEFAULT_OPTIMIZATION_CTRL_RATE_MIN_HZ,
     DEFAULT_OPTIMIZATION_ELITE_COUNT,
     DEFAULT_OPTIMIZATION_EVAL_DURATION_S,
-    DEFAULT_OPTIMIZATION_FIDELITY_PROFILE,
     DEFAULT_OPTIMIZATION_FITNESS_COMMAND_EFFORT_WEIGHT,
     DEFAULT_OPTIMIZATION_FITNESS_CONTROLLER_COMPUTE_WEIGHT,
     DEFAULT_OPTIMIZATION_FITNESS_ERROR_WEIGHT,
@@ -124,7 +123,6 @@ from .constants import (
     OBJECT_MATERIAL_PRESET_OPTIONS,
     OBJECT_MATERIAL_PRESET_PARAMS,
     OBJECT_MATERIAL_PRESET_SLIPPERY_HARD,
-    OPTIMIZATION_FIDELITY_PROFILES,
     OPT_DAMPING_MAX,
     OPT_DAMPING_MIN,
     OPT_POISSON_MAX,
@@ -256,23 +254,6 @@ def canonical_input_filter_method(method_name: str) -> str:
     return DEFAULT_CONTROLLER_INPUT_FILTER_METHOD
 
 
-def canonical_optimization_fidelity_profile(profile_name: str) -> str:
-    """Return canonical optimization runtime fidelity profile token."""
-
-    token = str(profile_name or DEFAULT_OPTIMIZATION_FIDELITY_PROFILE).strip().lower()
-    if token in {"faithful", "realistic"}:
-        return "faithful"
-    if token in {"balanced"}:
-        return "balanced"
-    if token in {"throughput", "fast"}:
-        return "throughput"
-    if token in {"optimization", "headless"}:
-        return "optimization"
-    if token in OPTIMIZATION_FIDELITY_PROFILES:
-        return token
-    return DEFAULT_OPTIMIZATION_FIDELITY_PROFILE
-
-
 def default_input_filter_method_for_controller(controller_type: str) -> str:
     """Return default controller input filter method for a controller token."""
 
@@ -380,7 +361,6 @@ def optimization_preferences_defaults() -> dict[str, object]:
         "optimization_star_history_count": int(DEFAULT_OPTIMIZATION_STAR_HISTORY_COUNT),
         "optimization_sensor_model_strict_mode": True,
         "optimization_runtime_speed_scale": float(DEFAULT_OPTIMIZATION_RUNTIME_SPEED_SCALE),
-        "optimization_fidelity_profile": str(DEFAULT_OPTIMIZATION_FIDELITY_PROFILE),
         "optimization_use_noisy_measurement": bool(DEFAULT_OPTIMIZATION_USE_NOISY_MEASUREMENT),
         "optimization_algorithm": str(DEFAULT_OPTIMIZATION_ALGORITHM),
         "optimization_cma_step_scale": float(DEFAULT_OPTIMIZATION_CMA_STEP_SCALE),

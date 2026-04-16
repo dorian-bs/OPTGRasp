@@ -161,7 +161,7 @@ class TestUISensorOverrideUpdates(unittest.TestCase):
         """Validate same tip backend selection skips persistence and reset."""
         ui = _DummyControls(_SensorDummyState())
 
-        ui._set_sensor_tip_body_override(None, "flexcomp", "tactile_left_tip")
+        ui._set_sensor_tip_body_override(None, "basic_soft", "tactile_left_tip")
 
         self.assertEqual(ui.state.save_sensor_preferences_calls, 0)
         self.assertEqual(ui.sync_calls, 0)
@@ -171,13 +171,13 @@ class TestUISensorOverrideUpdates(unittest.TestCase):
         """Validate tip backend change updates synced tips once."""
         ui = _DummyControls(_SensorDummyState())
 
-        ui._set_sensor_tip_body_override(None, "basic_soft", "tactile_left_tip")
+        ui._set_sensor_tip_body_override(None, "flexcomp", "tactile_left_tip")
 
         self.assertEqual(ui.state.save_sensor_preferences_calls, 1)
         self.assertEqual(ui.sync_calls, 1)
         self.assertEqual(ui.reset_calls, 1)
-        self.assertEqual(str(ui.state.sensor_model_overrides["tactile_left_tip"].get("tip_body")), "basic_soft")
-        self.assertEqual(str(ui.state.sensor_model_overrides["tactile_right_tip"].get("tip_body")), "basic_soft")
+        self.assertEqual(str(ui.state.sensor_model_overrides["tactile_left_tip"].get("tip_body")), "flexcomp")
+        self.assertEqual(str(ui.state.sensor_model_overrides["tactile_right_tip"].get("tip_body")), "flexcomp")
 
     def test_sync_updates_only_within_same_sensor_type_group(self):
         """Validate sync updates only within same sensor type group."""

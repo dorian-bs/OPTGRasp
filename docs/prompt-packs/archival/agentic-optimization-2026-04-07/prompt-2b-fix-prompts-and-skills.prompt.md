@@ -78,7 +78,7 @@ Replace the entire domain reference table with correct paths:
 | `sensor-realism` | `docs/sensing.md`, `docs/n1-equations.md` | `src/robot_grasp/robotics/sensing/models.py`, `src/robot_grasp/robotics/sensing/factory.py`, `src/robot_grasp/robotics/sensing/presets.py` | Sensor from `CLAUDE.md > Test Commands` |
 | `ui-shared-state` | `docs/architecture.md` | `src/robot_grasp/ui/runtime/shared/state.py`, `src/robot_grasp/ui/dashboard/manager.py`, `src/robot_grasp/ui/dashboard/interaction/controls.py` | UI/SharedState from `CLAUDE.md > Test Commands` |
 | `optimization-validation` | `docs/optimization.md` | `src/robot_grasp/optimization/core/evolution.py`, `src/robot_grasp/optimization/headless_runner.py` | Optimization from `CLAUDE.md > Test Commands` |
-| `runtime-performance` | `docs/architecture.md`, `docs/optimization.md` | `src/robot_grasp/ui/runtime/physics/thread.py`, `run/architecture/profile_parallel_optimization.py` | Control/runtime from `CLAUDE.md > Test Commands` |
+| `runtime-performance` | `docs/architecture.md`, `docs/optimization.md` | `src/robot_grasp/ui/runtime/physics/thread.py`, `run/architecture/profilers/profile_parallel_optimization.py` | Control/runtime from `CLAUDE.md > Test Commands` |
 ```
 
 ### Step 2: Deduplicate dispatch.prompt.md test commands

@@ -83,6 +83,7 @@ class PhysicsThreadActuationMixin:
         self.actuator_name_to_idx = {}
         self.actuator_ctrl_bounds = {}
         self._actuator_name_cache = {}
+        self._cached_multi_topology_groups = None
 
         if self.env is None or self.env.model is None:
             return
@@ -119,7 +120,7 @@ class PhysicsThreadActuationMixin:
             self.additional_gripper_indices = []
             self.additional_gripper_dirs = []
             self._actuator_name_cache = {}
-
+            self._cached_multi_topology_groups = None
     def _actuator_name_fallback(self, idx: int) -> str:
         """Resolve actuator name via mj_id2name when cache is unavailable."""
         env = getattr(self, "env", None)
@@ -450,7 +451,12 @@ class PhysicsThreadActuationMixin:
         return scales
 
     def _multi_topology_groups(self):
+        cached = getattr(self, "_cached_multi_topology_groups", None)
+        if cached is not None:
+            return cached
+
         if not isinstance(self.gripper_topology, MultiActuatorTopology):
+            self._cached_multi_topology_groups = []
             return []
 
         indices = [int(i) for i in self.gripper_topology.actuator_indices]
@@ -480,6 +486,7 @@ class PhysicsThreadActuationMixin:
             )
             sorted_dirs = [float(dir_map.get(int(i), 1.0)) for i in sorted_indices]
             out.append((str(key), sorted_indices, sorted_dirs))
+        self._cached_multi_topology_groups = out
         return out
 
     def _topology_joint_offsets(self, cmd, model_cfg):

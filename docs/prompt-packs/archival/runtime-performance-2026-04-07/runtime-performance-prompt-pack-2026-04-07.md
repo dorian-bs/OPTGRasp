@@ -97,7 +97,7 @@ All prompts must read [shared-context.md](shared-context.md) before starting.
 - `src/robot_grasp/ui/runtime/physics/thread.py` — render path, capture_frame gating
 - `src/robot_grasp/ui/runtime/physics/mixins/loop.py` — _append_plot_and_debug fast-path
 - `src/robot_grasp/robotics/control/mpc/` — MPC solver configuration, CasADi options
-- `run/architecture/profile_unified.py` — profiler re-run for validation
+- `run/architecture/profilers/profile_unified.py` — profiler re-run for validation
 
 ## Dependencies
 
@@ -123,7 +123,7 @@ Each prompt includes focused validation commands. After all prompts complete:
 python -m pytest src/tests/ -q --tb=short
 
 # Performance validation — re-run profiler
-python run/architecture/profile_unified.py --suite full --skip-dearpygui --duration 8 --warmup 3 --tag post-optimization
+python run/architecture/profilers/profile_unified.py --suite full --skip-dearpygui --duration 8 --warmup 3 --tag post-optimization
 
 # Compare before/after
 # Before: render=10.4%, MPC advance=6.5ms, headless drops=12214

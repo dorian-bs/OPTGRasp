@@ -192,11 +192,6 @@ class OptimizationOrchestrationMixin:
                 )
             ),
             "optimization_runtime_speed_scale": float(getattr(self, "optimization_runtime_speed_scale", ui_defaults.DEFAULT_OPTIMIZATION_RUNTIME_SPEED_SCALE)),
-            "optimization_fidelity_profile": str(
-                ui_defaults.canonical_optimization_fidelity_profile(
-                    getattr(self, "optimization_fidelity_profile", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FIDELITY_PROFILE", "faithful"))
-                )
-            ),
             "optimization_sensor_model_strict_mode": bool(getattr(self, "optimization_sensor_model_strict_mode", True)),
             "optimization_use_noisy_measurement": bool(getattr(self, "optimization_use_noisy_measurement", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_USE_NOISY_MEASUREMENT", True))),
             "optimization_algorithm": str(getattr(self, "optimization_algorithm", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_ALGORITHM", "ga_elite")) or getattr(ui_defaults, "DEFAULT_OPTIMIZATION_ALGORITHM", "ga_elite")),
@@ -247,7 +242,6 @@ class OptimizationOrchestrationMixin:
             ),
             "Eval Duration (sim s): auto (derived from selected scenario end-times)",
             f"Speed Scale: x{float(params.get('optimization_runtime_speed_scale', ui_defaults.DEFAULT_OPTIMIZATION_RUNTIME_SPEED_SCALE)):.2f}",
-            f"Fidelity Profile: {str(params.get('optimization_fidelity_profile', getattr(ui_defaults, 'DEFAULT_OPTIMIZATION_FIDELITY_PROFILE', 'faithful')))}",
             f"Fitness Measurement: {'noisy' if bool(params.get('optimization_use_noisy_measurement', getattr(ui_defaults, 'DEFAULT_OPTIMIZATION_USE_NOISY_MEASUREMENT', True))) else 'ideal'}",
             (
                 "Fitness Weights (error, ideal-input, overshoot, stability, effort, compute, noise): "
@@ -1633,11 +1627,6 @@ class OptimizationOrchestrationMixin:
                 ui_defaults.OPTIMIZATION_RUNTIME_SPEED_SCALE_MIN,
                 ui_defaults.OPTIMIZATION_RUNTIME_SPEED_SCALE_MAX,
             ))
-            self.state.optimization_fidelity_profile = str(
-                ui_defaults.canonical_optimization_fidelity_profile(
-                    getattr(self, "optimization_fidelity_profile", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FIDELITY_PROFILE", "faithful"))
-                )
-            )
             self.state.optimization_running = True
             self.state.optimization_stop_requested = False
             self.state.optimization_status = "running generation 0"
@@ -2832,11 +2821,6 @@ class OptimizationOrchestrationMixin:
         self.optimization_star_history_count = int(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_STAR_HISTORY_COUNT", 5))
         self.optimization_sensor_model_strict_mode = True
         self.optimization_runtime_speed_scale = float(ui_defaults.DEFAULT_OPTIMIZATION_RUNTIME_SPEED_SCALE)
-        self.optimization_fidelity_profile = str(
-            ui_defaults.canonical_optimization_fidelity_profile(
-                getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FIDELITY_PROFILE", "faithful")
-            )
-        )
         self.optimization_use_noisy_measurement = bool(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_USE_NOISY_MEASUREMENT", True))
         self.optimization_algorithm = str(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_ALGORITHM", "ga_elite"))
         self.optimization_cma_step_scale = float(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_CMA_STEP_SCALE", 0.35))

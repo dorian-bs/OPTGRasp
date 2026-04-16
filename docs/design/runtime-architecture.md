@@ -109,7 +109,7 @@ Physics thread publishes rolling stage-level timing through `debug_info`:
 - `mujoco_sim_dt_s`, `mujoco_control_steps_per_batch`, `mujoco_batch_dt_s`
 - `runtime_perf_compute_utilization_pct`, `runtime_perf_top_stage`
 
-Use `run/architecture/profile_unified.py --suite scaling` for reproducible profiling.
+Use `run/architecture/profilers/profile_unified.py --suite scaling` for reproducible profiling.
 
 ## Architectural Invariants
 

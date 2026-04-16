@@ -1345,13 +1345,6 @@ class UIPlottingMixin:
         runtime_sleep_share = info.get("runtime_perf_sleep_share_pct", None)
         runtime_top_stage = str(info.get("runtime_perf_top_stage", "-") or "-")
         runtime_top_stage_share = info.get("runtime_perf_top_stage_share_pct", None)
-        opt_fidelity_profile = str(
-            info.get(
-                "optimization_fidelity_profile",
-                getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FIDELITY_PROFILE", "faithful"),
-            )
-            or getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FIDELITY_PROFILE", "faithful")
-        )
         controller_stride = info.get("controller_update_stride", None)
         controller_sampling_rate_hz = info.get("controller_sampling_rate_hz", None)
         controller_effective_rate_hz = info.get("controller_effective_rate_hz", None)
@@ -1398,7 +1391,6 @@ class UIPlottingMixin:
                 stride_txt = str(int(controller_stride))
             except (TypeError, ValueError):
                 pass
-            _append("runtime", f"fidelity_profile: {opt_fidelity_profile}")
             _append("runtime", f"speed_scale_x: {fmt(opt_scale, '.2f')}")
             _append("runtime", f"throughput_target_sim_s_per_wall_s: {fmt(runtime_req_sim_rate, '.2f')}")
             _append("runtime", f"throughput_effective_sim_s_per_wall_s: {fmt(runtime_eff_sim_rate, '.2f')}")
@@ -1655,6 +1647,8 @@ class UIPlottingMixin:
                     key: list(values)
                     for key, values in dict(getattr(self.state, "torque_data", {}) or {}).items()
                 },
+                "target_force_full_time": list(self.state.plot_data_target_force_full_time),
+                "target_force_full_value": list(self.state.plot_data_target_force_full_value),
             }
 
         snapshot["adc_mean"] = self._mean_series_by_time(snapshot["adc"])

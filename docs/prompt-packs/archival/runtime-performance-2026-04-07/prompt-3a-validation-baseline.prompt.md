@@ -22,7 +22,7 @@ Mandatory context:
 - Read the pre-optimization report at `data/plots/performance_profile/latest/performance_report.md`.
 
 Primary scope:
-- `run/architecture/profile_unified.py` (RUN, read-only)
+- `run/architecture/profilers/profile_unified.py` (RUN, read-only)
 - `data/plots/performance_profile/` (output directory)
 
 ## Problem Analysis
@@ -56,7 +56,7 @@ All 430+ tests must pass (4 pre-existing failures in fitness components are know
 ### Step 2: Run full profiling suite
 
 ```bash
-python run/architecture/profile_unified.py \
+python run/architecture/profilers/profile_unified.py \
   --suite full --skip-dearpygui \
   --duration 8 --warmup 3 \
   --tag post-optimization

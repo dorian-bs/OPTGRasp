@@ -38,7 +38,6 @@ def compare_sensor_families(
     *,
     controller_type: str = "PID",
     speed_scale: float = 1.0,
-    fidelity_profile: str = "",
 ) -> dict:
     """Run stage timings for each sensor family and compare observe cost."""
     families = families or list(_DEFAULT_FAMILIES)
@@ -56,7 +55,6 @@ def compare_sensor_families(
                 poll_s=poll_s,
                 controller_type=controller_type,
                 speed_scale=speed_scale,
-                fidelity_profile=fidelity_profile,
                 sensor_model_overrides=overrides,
             )
             agg = aggregate_stage_timings(snapshots)

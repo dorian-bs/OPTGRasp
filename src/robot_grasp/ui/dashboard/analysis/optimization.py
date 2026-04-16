@@ -114,7 +114,6 @@ class UIOptimizationMixin(OptimizationOrchestrationMixin, OptimizationHeadlessMi
             "optimization_input_filter_methods_text",
             "optimization_controller_genes_text",
             "optimization_algorithm",
-            "optimization_fidelity_profile",
         }
         if field not in text_fields:
             return False
@@ -138,17 +137,6 @@ class UIOptimizationMixin(OptimizationOrchestrationMixin, OptimizationHeadlessMi
                 dpg.set_value("ui_opt_algorithm", self.optimization_algorithm)
             if sync_ui:
                 self._sync_optimization_section_visibility()
-
-        if field == "optimization_fidelity_profile":
-            self.optimization_fidelity_profile = str(
-                ui_defaults.canonical_optimization_fidelity_profile(
-                    getattr(self, "optimization_fidelity_profile", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FIDELITY_PROFILE", "faithful"))
-                )
-            )
-            if sync_ui and dpg.does_item_exist("ui_opt_fidelity_profile"):
-                dpg.set_value("ui_opt_fidelity_profile", self.optimization_fidelity_profile)
-            with self.state.lock:
-                self.state.optimization_fidelity_profile = str(self.optimization_fidelity_profile)
 
         if field in {"optimization_material_mode", "optimization_controller_types_text"} and sync_ui:
             self._sync_optimization_section_visibility()
@@ -511,11 +499,6 @@ class UIOptimizationMixin(OptimizationOrchestrationMixin, OptimizationHeadlessMi
                 ui_defaults.OPTIMIZATION_RUNTIME_SPEED_SCALE_MAX,
             ))
             self.state.optimization_preview_done = False
-            self.state.optimization_fidelity_profile = str(
-                ui_defaults.canonical_optimization_fidelity_profile(
-                    getattr(self, "optimization_fidelity_profile", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FIDELITY_PROFILE", "faithful"))
-                )
-            )
 
         self._capture_optimization_current_run_params(headless=False)
         self._optimization_stop_event = None

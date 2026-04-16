@@ -33,7 +33,6 @@ def collect_stage_timings(
     controller_type: str = "PID",
     headless: bool = False,
     speed_scale: float = 1.0,
-    fidelity_profile: str = "",
     controller_rate_hz: float = 0.0,
     sensor_model_overrides: dict | None = None,
 ) -> list[dict]:
@@ -43,7 +42,6 @@ def collect_stage_timings(
         controller_type=controller_type,
         headless=headless,
         speed_scale=speed_scale,
-        fidelity_profile=fidelity_profile,
         controller_rate_hz=controller_rate_hz,
         sensor_model_overrides=sensor_model_overrides,
     )

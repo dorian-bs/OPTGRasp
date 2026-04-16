@@ -24,9 +24,10 @@ from pathlib import Path
 import psutil
 
 _SCRIPT_DIR = Path(__file__).resolve().parent
-_ROOT_DIR = _SCRIPT_DIR.parent.parent
+_ARCH_DIR = _SCRIPT_DIR.parent
+_ROOT_DIR = _ARCH_DIR.parent.parent
 sys.path.insert(0, str(_ROOT_DIR / "src"))
-sys.path.insert(0, str(_SCRIPT_DIR))
+sys.path.insert(0, str(_ARCH_DIR / "_internal"))
 
 from _measure_stages import aggregate_stage_timings
 from _profiler_utils import build_shared_state, safe_mean, safe_stdev, wait_for_runtime

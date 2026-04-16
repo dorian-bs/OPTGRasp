@@ -101,7 +101,6 @@ class PhysicsThreadProtocol(Protocol):
     _controller_update_stride_current: int
     _controller_batch_step_accum: float
     _controller_schedule_signature: Tuple[float, ...] | None
-    _controller_fidelity_profile_current: str
     _optimization_control_cfg_cache: Dict[str, Any] | None
     ctrl: Any | None  # PIDController | RobustGraspMPC | None
     gripper_topology: Any | None
@@ -180,7 +179,6 @@ class PhysicsThreadProtocol(Protocol):
     _sensor_noise_brown: Dict[str, float]
     _sensor_noise_nominal_dt_s: float
     _sensor_noise_sample_dt_s: float
-    _noise_mode: str  # "full" | "lite"
 
     # ------------------------------------------------------------------
     # Force observation cache

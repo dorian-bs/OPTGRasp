@@ -15,7 +15,7 @@ else {
 }
 
 Write-Host "[obsidian-map] regenerating architecture artifacts + Obsidian notes"
-& $pythonBin run/architecture/export_obsidian_module_map.py --run-analysis --clean @args
+& $pythonBin run/architecture/codebase_analysis/export_obsidian_module_map.py --run-analysis --clean @args
 if ($LASTEXITCODE -ne 0) {
     exit $LASTEXITCODE
 }

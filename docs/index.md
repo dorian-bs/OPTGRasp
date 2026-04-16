@@ -43,6 +43,7 @@ Navigation index for the OPT tactile grasp simulation documentation.
 | [Robot Onboarding](guides/robot-onboarding.md) | Adding new robot XMLs, profile inference, verification |
 | [Tuning Controllers](guides/tuning-controllers.md) | Step-by-step tuning workflow for PID and MPC |
 | [Adding Sensor Families](guides/adding-sensor-families.md) | How to implement a new sensor family end-to-end |
+| [Force-Response Validation](guides/force-response-validation.md) | Comparing simulated sensor force response against experimental data |
 
 ## Testing
 

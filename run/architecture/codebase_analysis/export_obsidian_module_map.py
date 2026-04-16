@@ -113,7 +113,7 @@ def run_analysis(repo_root: Path, arch_output_dir: Path, roots: List[str]) -> No
     """Run analysis."""
     cmd = [
         sys.executable,
-        "run/architecture/analyze_codebase_graph.py",
+        "run/architecture/codebase_analysis/analyze_codebase_graph.py",
         "--repo-root",
         str(repo_root),
         "--roots",
@@ -490,7 +490,7 @@ def main() -> int:
     if not nodes_path.exists() or not edges_path.exists():
         raise FileNotFoundError(
             "Missing architecture artifacts. Run with --run-analysis or run "
-            "run/architecture/analyze_codebase_graph.py first."
+            "run/architecture/codebase_analysis/analyze_codebase_graph.py first."
         )
 
     nodes = load_csv(nodes_path)

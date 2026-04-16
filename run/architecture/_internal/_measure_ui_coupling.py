@@ -97,7 +97,6 @@ def profile_ui_coupling(
     state,
     *,
     scale: float,
-    fidelity_profile: str,
     headless_no_render: bool,
     ui_mode: str,
     ui_update_hz: float = 60.0,
@@ -111,11 +110,6 @@ def profile_ui_coupling(
         state.mode = "run"
         state.optimization_running = True
         state.optimization_speed_scale = float(scale)
-        state.optimization_fidelity_profile = str(
-            ui_defaults.canonical_optimization_fidelity_profile(
-                fidelity_profile or "faithful"
-            )
-        )
         state.runtime_sample_drop_count = 0
         runtime_queue = getattr(state, "runtime_sample_queue", None)
         if runtime_queue is not None:
@@ -228,7 +222,6 @@ def profile_with_dearpygui(
     *,
     controller_type: str = "PID",
     speed_scale: float = 1.0,
-    fidelity_profile: str = "",
     warmup_s: float = 5.0,
     sample_s: float = 10.0,
     poll_s: float = 0.1,
@@ -250,16 +243,6 @@ def profile_with_dearpygui(
     state.lift_target = 0.0
     state.optimization_running = True
     state.optimization_speed_scale = float(speed_scale)
-    state.optimization_fidelity_profile = str(
-        ui_defaults.canonical_optimization_fidelity_profile(
-            fidelity_profile
-            or getattr(
-                ui_defaults,
-                "DEFAULT_OPTIMIZATION_FIDELITY_PROFILE",
-                "faithful",
-            )
-        )
-    )
     state.controller_type = str(controller_type).upper()
     state.lift_target_min, state.lift_target_max = infer_lift_target_bounds(xml_rel)
 

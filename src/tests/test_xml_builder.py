@@ -156,8 +156,8 @@ class TestBuildActiveXmlTipInjection(unittest.TestCase):
     def test_injects_family_specific_soft_tip_block(self):
         """Validate injects family specific soft tip block."""
         cfg = {
-            "tactile_left_tip": {"model": "N1", "channel": 0},
-            "tactile_right_tip": {"model": "ideal", "channel": 0},
+            "tactile_left_tip": {"model": "N1", "channel": 0, "tip_body": "flexcomp"},
+            "tactile_right_tip": {"model": "ideal", "channel": 0, "tip_body": "flexcomp"},
         }
         xml_str = build_active_xml(
             self.tmpfile.name,
@@ -185,6 +185,7 @@ class TestBuildActiveXmlTipInjection(unittest.TestCase):
             "tactile_left_tip": {
                 "model": "N1",
                 "channel": 0,
+                "tip_body": "flexcomp",
                 "tip_xml": {
                     "params": {
                         "young": "5.5e4",
@@ -344,8 +345,8 @@ class TestBuildActiveXmlTipInjection(unittest.TestCase):
     def test_family_default_material_profiles_are_applied(self):
         """Validate family default material profiles are applied."""
         cfg = {
-            "tactile_left_tip": {"model": "N1", "channel": 0},
-            "tactile_right_tip": {"model": "A2", "channel": 0},
+            "tactile_left_tip": {"model": "N1", "channel": 0, "tip_body": "flexcomp"},
+            "tactile_right_tip": {"model": "A2", "channel": 0, "tip_body": "flexcomp"},
         }
         xml_str = build_active_xml(
             self.tmpfile.name,
@@ -380,6 +381,7 @@ class TestBuildActiveXmlTipInjection(unittest.TestCase):
             "tactile_left_tip": {
                 "model": "N1",
                 "channel": 0,
+                "tip_body": "flexcomp",
                 "tip_xml": {"params": {"tip_material_profile": "human_touch"}},
             },
             "tactile_right_tip": {"model": "ideal", "channel": 0},
@@ -406,6 +408,7 @@ class TestBuildActiveXmlTipInjection(unittest.TestCase):
             "tactile_left_tip": {
                 "model": "N1",
                 "channel": 0,
+                "tip_body": "flexcomp",
                 "tip_xml": {
                     "params": {
                         "tip_material_profile": "human_touch",
@@ -434,7 +437,7 @@ class TestBuildActiveXmlTipInjection(unittest.TestCase):
     def test_n1_single_tip_is_embedded_with_internal_touch_site(self):
         """Validate n1 single tip is embedded with internal touch site."""
         cfg = {
-            "tactile_left_tip": {"model": "N1", "channel": 0},
+            "tactile_left_tip": {"model": "N1", "channel": 0, "tip_body": "flexcomp"},
             "tactile_right_tip": {"model": "ideal", "channel": 0},
         }
         xml_str = build_active_xml(
@@ -477,7 +480,7 @@ class TestBuildActiveXmlTipInjection(unittest.TestCase):
 
         try:
             cfg = {
-                "tactile_left_tip": {"model": "N1", "channel": 0},
+                "tactile_left_tip": {"model": "N1", "channel": 0, "tip_body": "flexcomp"},
                 "tactile_right_tip": {"model": "ideal", "channel": 0},
             }
             xml_str = build_active_xml(
@@ -565,6 +568,7 @@ class TestBuildActiveXmlTipInjection(unittest.TestCase):
             "tactile_left_tip": {
                 "model": "N1",
                 "channel": 0,
+                "tip_body": "flexcomp",
                 "tip_xml": {
                     "params": {
                         "tip_length_m": "0.080",

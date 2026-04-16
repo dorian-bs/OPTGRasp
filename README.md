@@ -27,7 +27,7 @@ If OpenGL is unstable, use `mjpython` instead of `python`.
 | Interactive UI | `python run/testing_ui/run_ui.py` |
 | Headless optimization | `python run/optimization/run_headless_optimization.py --config <json> --xml <path>` |
 | A2 surrogate training | `python run/model_validation/train_a2_surrogate.py` |
-| Architecture analysis | `python run/architecture/analyze_codebase_graph.py` |
+| Architecture analysis | `python run/architecture/codebase_analysis/analyze_codebase_graph.py` |
 | Full sanity gate | `bash src/scripts/check_sanity.sh` |
 | Run tests | `python -m pytest src/tests -q` |
 

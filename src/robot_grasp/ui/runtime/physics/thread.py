@@ -93,11 +93,6 @@ class PhysicsThread(
         self._controller_update_stride_current = 1
         self._controller_batch_step_accum = 0.0
         self._controller_schedule_signature = None
-        self._controller_fidelity_profile_current = str(
-            ui_defaults.canonical_optimization_fidelity_profile(
-                getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FIDELITY_PROFILE", "faithful")
-            )
-        )
         self._optimization_control_cfg_cache = None
         self._stop_event = threading.Event()
 
@@ -174,7 +169,6 @@ class PhysicsThread(
         self._opt_tp_prev_wall_s = None
         self._opt_tp_prev_sim_s = None
         self._opt_tp_ema_sim_per_wall = None
-        self._noise_mode = "full"
         self._build_debug_dict = True
         self._runtime_perf_window_loops = ui_defaults.RUNTIME_PERF_WINDOW_LOOPS
         self._runtime_perf_loop_count = 0
@@ -308,7 +302,9 @@ class PhysicsThread(
         self._runtime_perf_window_sim_s = float(self.sys_time)
 
     def _sync_scenario_runtime_state(self, loop_state):
-        self._sync_scenario_if_needed(loop_state["scenario_id"], loop_state["xml_rel_path"])
+        scenario_id = getattr(loop_state, "scenario_id", None) or loop_state.get("scenario_id", "")
+        xml_rel_path = getattr(loop_state, "xml_file", None) or loop_state.get("xml_rel_path", "")
+        self._sync_scenario_if_needed(scenario_id, xml_rel_path)
 
     @staticmethod
     def _optimization_diagnostics_enabled(speed_scale: float) -> bool:
@@ -316,18 +312,25 @@ class PhysicsThread(
 
         return max(1.0, speed_scale) <= ui_defaults.OPTIMIZATION_DIAGNOSTICS_GATE_MAX_SCALE
 
-    def _control_snapshot(self, control_cfg):
-        with self.state.lock:
-            target = float(getattr(self.state, "target_force", control_cfg.get("target_force", 0.0)))
+    def _control_snapshot(self, control_cfg, snap=None):
+        if snap is not None:
+            target = float(snap.target_force)
+        else:
+            with self.state.lock:
+                target = float(getattr(self.state, "target_force", control_cfg.get("target_force", 0.0)))
         control_mode = str(control_cfg.get("control_mode", ui_defaults.DEFAULT_CONTROL_MODE) or ui_defaults.DEFAULT_CONTROL_MODE)
         xml_control_values = dict(control_cfg.get("xml_control_values", {}) or {})
         controller_override_active = control_mode in ui_defaults.CONTROL_MODES
         return target, control_mode, xml_control_values, controller_override_active
 
-    def _collect_force_observation_bundle(self):
-        with self.state.lock:
-            optimization_running = bool(getattr(self.state, "optimization_running", False))
-            speed_scale = float(getattr(self.state, "optimization_speed_scale", ui_defaults.DEFAULT_OPTIMIZATION_RUNTIME_SPEED_SCALE))
+    def _collect_force_observation_bundle(self, snap=None):
+        if snap is not None:
+            optimization_running = snap.optimization_running
+            speed_scale = snap.speed_scale
+        else:
+            with self.state.lock:
+                optimization_running = bool(getattr(self.state, "optimization_running", False))
+                speed_scale = float(getattr(self.state, "optimization_speed_scale", ui_defaults.DEFAULT_OPTIMIZATION_RUNTIME_SPEED_SCALE))
 
         use_fast = (
             optimization_running
@@ -425,51 +428,6 @@ class PhysicsThread(
             raw_scale = float(getattr(self.state, "optimization_speed_scale", ui_defaults.DEFAULT_OPTIMIZATION_RUNTIME_SPEED_SCALE))
         return float(np.clip(raw_scale, ui_defaults.OPTIMIZATION_RUNTIME_SPEED_SCALE_MIN, ui_defaults.OPTIMIZATION_RUNTIME_SPEED_SCALE_MAX))
 
-    def _optimization_fidelity_profile(self):
-        """Return active optimization runtime fidelity profile token."""
-
-        with self.state.lock:
-            raw_profile = str(
-                getattr(
-                    self.state,
-                    "optimization_fidelity_profile",
-                    getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FIDELITY_PROFILE", "faithful"),
-                )
-                or getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FIDELITY_PROFILE", "faithful")
-            )
-        return str(ui_defaults.canonical_optimization_fidelity_profile(raw_profile))
-
-    def _effective_fidelity_profile(self):
-        """Auto-select optimization profile when optimization is running."""
-
-        with self.state.lock:
-            optimization_running = bool(getattr(self.state, "optimization_running", False))
-        if optimization_running:
-            user_profile = str(self._optimization_fidelity_profile())
-            if user_profile == "optimization":
-                return "optimization"
-            return user_profile
-        return str(self._optimization_fidelity_profile())
-
-    def _sync_fidelity_flags(self, fidelity_profile):
-        """Update noise mode and debug dict flags from active fidelity profile."""
-
-        profile = str(fidelity_profile or "faithful")
-        if profile == "optimization":
-            self._noise_mode = "lite"
-            with self.state.lock:
-                optimization_running = bool(getattr(self.state, "optimization_running", False))
-            self._build_debug_dict = not optimization_running
-        else:
-            self._noise_mode = "full"
-            self._build_debug_dict = True
-
-    def _reset_optimization_fidelity(self):
-        """Restore standard fidelity settings after optimization."""
-
-        self._noise_mode = "full"
-        self._build_debug_dict = True
-
     def _fast_forward_warmup(self, warmup_sim_s):
         """Run physics without controller or metrics for warmup settling.
 
@@ -509,8 +467,9 @@ class PhysicsThread(
     def _use_fast_forward_warmup(self):
         """Return True when fast-forward warmup should replace counter-based warmup."""
 
-        profile = str(self._effective_fidelity_profile())
-        return profile == "optimization" and self.env is not None
+        with self.state.lock:
+            optimization_running = bool(getattr(self.state, "optimization_running", False))
+        return optimization_running and self.env is not None
 
     @staticmethod
     def _runtime_loop_sleep_s(speed_scale: float) -> float:
@@ -647,16 +606,10 @@ class PhysicsThread(
         rate_hz = float(max(1e-3, float(getattr(self, "controller_rate_hz", ui_defaults.DEFAULT_CONTROLLER_SAMPLING_RATE_HZ))))
         return float(1.0 / rate_hz)
 
-    def _refresh_control_batch_steps(self, fidelity_profile=None):
+    def _refresh_control_batch_steps(self):
         """Refresh nominal MuJoCo control batch from controller period."""
 
         period_s = float(self._controller_period_s())
-
-        profile = str(
-            ui_defaults.canonical_optimization_fidelity_profile(
-                fidelity_profile if fidelity_profile is not None else self._optimization_fidelity_profile()
-            )
-        )
 
         effective_period_s = float(max(1e-6, period_s))
         target_steps = float(max(1.0, effective_period_s / max(1e-9, float(self.sim_dt))))
@@ -668,14 +621,12 @@ class PhysicsThread(
         # Keep nominal noise timing anchored to base controller period.
         self._sensor_noise_nominal_dt_s = float(max(1e-6, period_s))
         self._controller_update_stride_current = 1
-        self._controller_fidelity_profile_current = str(profile)
         return int(self.control_steps)
 
     def _next_control_batch_timing(self):
         """Return deterministic next MuJoCo batch timing aligned to control period."""
 
         period_s = float(self._controller_period_s())
-        profile = str(self._optimization_fidelity_profile())
         target_steps = float(max(1.0, period_s / max(1e-9, float(self.sim_dt))))
 
         schedule_signature = (
@@ -696,7 +647,6 @@ class PhysicsThread(
         self.control_rate = float(1.0 / max(1e-9, sim_batch_dt))
         self._sensor_noise_nominal_dt_s = float(max(1e-6, period_s))
         self._controller_update_stride_current = 1
-        self._controller_fidelity_profile_current = str(profile)
 
         return int(nstep), float(sim_batch_dt)
 
@@ -777,12 +727,10 @@ class PhysicsThread(
         period_s = float(self._controller_period_s())
 
         control_cfg = self.sync_controller_params()
-        fidelity_profile = str(self._optimization_fidelity_profile())
         effective_period_s = float(max(1e-6, period_s))
 
         self._controller_update_stride_current = 1
         self._controller_last_dt_s = float(controller_dt)
-        self._controller_fidelity_profile_current = str(fidelity_profile)
 
         dt_abs_error_s = float(abs(controller_dt - effective_period_s))
         dt_error_pct = float((100.0 * dt_abs_error_s) / max(1e-9, effective_period_s))
@@ -812,7 +760,6 @@ class PhysicsThread(
         control_cfg_with_timing["controller_effective_rate_hz"] = float(1.0 / max(1e-9, effective_period_s))
         control_cfg_with_timing["controller_dt_abs_error_s"] = float(dt_abs_error_s)
         control_cfg_with_timing["controller_dt_error_pct"] = float(dt_error_pct)
-        control_cfg_with_timing["optimization_fidelity_profile"] = str(fidelity_profile)
 
         with self._controller_data_lock:
             self._controller_latest_cmd = float(grip_cmd)
@@ -836,7 +783,10 @@ class PhysicsThread(
             self.sys_time += self.sim_dt
 
     def _optimization_sim_batches(self):
-        scale = float(self._optimization_speed_scale())
+        return self._optimization_sim_batches_from_scale(float(self._optimization_speed_scale()))
+
+    def _optimization_sim_batches_from_scale(self, scale: float) -> int:
+        """Compute sim batches from a pre-read speed scale (avoids lock re-acquisition)."""
         if scale <= 1.0:
             self._optimization_step_credit = 0.0
             return 1
@@ -894,11 +844,11 @@ class PhysicsThread(
             stage_times = {}
 
             t_stage = time.perf_counter()
-            loop_state = self._loop_state_snapshot()
+            snap = self.state.snapshot()
             stage_times["state_snapshot"] = stage_times.get("state_snapshot", 0.0) + (time.perf_counter() - t_stage)
-            mode = loop_state["mode"]
-            reset_flag = loop_state["reset_flag"]
-            curr_ctrl = loop_state["controller_type"]
+            mode = snap.mode
+            reset_flag = snap.reset_flag
+            curr_ctrl = snap.controller_type
 
             t_stage = time.perf_counter()
             mode = self._apply_pending_reset(mode, reset_flag)
@@ -916,20 +866,23 @@ class PhysicsThread(
                 continue
 
             t_stage = time.perf_counter()
-            self._sync_scenario_runtime_state(loop_state)
+            self._sync_scenario_runtime_state(snap)
             stage_times["scenario_sync"] = stage_times.get("scenario_sync", 0.0) + (time.perf_counter() - t_stage)
 
             t_stage = time.perf_counter()
-            speed_scale = float(self._optimization_speed_scale())
+            speed_scale = float(np.clip(
+                snap.speed_scale,
+                ui_defaults.OPTIMIZATION_RUNTIME_SPEED_SCALE_MIN,
+                ui_defaults.OPTIMIZATION_RUNTIME_SPEED_SCALE_MAX,
+            ))
             if self._prev_speed_scale is not None and abs(speed_scale - self._prev_speed_scale) > 0.01:
                 self._reset_runtime_perf_window()
             self._prev_speed_scale = speed_scale
-            fidelity_profile = str(self._effective_fidelity_profile())
-            self._sync_fidelity_flags(fidelity_profile)
-            self._refresh_control_batch_steps(
-                fidelity_profile=fidelity_profile,
-            )
-            sim_batches = self._optimization_sim_batches()
+            optimization_running = snap.optimization_running
+            headless_no_render = snap.headless_no_render
+            self._build_debug_dict = not (optimization_running and headless_no_render)
+            self._refresh_control_batch_steps()
+            sim_batches = self._optimization_sim_batches_from_scale(speed_scale)
             publish_stride = self._optimization_publish_stride(speed_scale)
             self._optimization_publish_stride_current = int(max(1, publish_stride))
             stage_times["speed_scale"] = stage_times.get("speed_scale", 0.0) + (time.perf_counter() - t_stage)
@@ -978,7 +931,7 @@ class PhysicsThread(
                     force_location_geom_radius,
                     force_location_geom_length,
                     force_location_complex_channels,
-                ) = self._collect_force_observation_bundle()
+                ) = self._collect_force_observation_bundle(snap=snap)
                 stage_times["observe"] = stage_times.get("observe", 0.0) + (time.perf_counter() - t_stage)
 
                 t_stage = time.perf_counter()
@@ -995,7 +948,14 @@ class PhysicsThread(
 
                 t_stage = time.perf_counter()
                 grip_cmd, control_cfg = self._controller_snapshot()
-                target, control_mode, xml_control_values, controller_override_active = self._control_snapshot(control_cfg)
+                target, control_mode, xml_control_values, controller_override_active = self._control_snapshot(control_cfg, snap=snap)
+                # _sync_target_force_from_scenario (called above) updates
+                # state.target_force every batch, but _control_snapshot reads
+                # from the per-tick snapshot which is stale.  Re-read the live
+                # value so the published target tracks the scenario at full
+                # resolution regardless of speed scale.
+                with self.state.lock:
+                    target = float(self.state.target_force)
                 stage_times["controller_snapshot"] = stage_times.get("controller_snapshot", 0.0) + (time.perf_counter() - t_stage)
 
                 t_stage = time.perf_counter()
@@ -1012,9 +972,7 @@ class PhysicsThread(
                 self._step_env_action(action, nstep=nstep)
                 stage_times["env_step"] = stage_times.get("env_step", 0.0) + (time.perf_counter() - t_stage)
 
-                with self.state.lock:
-                    optimization_running = bool(getattr(self.state, "optimization_running", False))
-                    headless_no_render = bool(getattr(self.state, "headless_no_render", False))
+                # Use snapshot values -- these cannot change mid-tick (UI is the sole writer).
 
                 # Event-driven fitness accumulation for optimization evaluation.
                 accumulator, eval_reached = self.state.check_eval_target(self.sys_time)
@@ -1036,6 +994,10 @@ class PhysicsThread(
                     should_publish = (batch_idx % publish_stride) == 0 or batch_idx == (sim_batches - 1)
                 else:
                     should_publish = self._manual_telemetry_publish_due(time.perf_counter())
+
+                # Always publish exact target force at full resolution (no stride gating).
+                self.state.target_force_full_queue.append((float(self.sys_time), float(target)))
+
                 if should_publish:
                     t_stage = time.perf_counter()
                     self._append_plot_and_debug(
@@ -1075,10 +1037,6 @@ class PhysicsThread(
             stage_times["scenario_pause_check"] = stage_times.get("scenario_pause_check", 0.0) + (time.perf_counter() - t_stage)
 
             t_stage = time.perf_counter()
-            with self.state.lock:
-                optimization_running = bool(getattr(self.state, "optimization_running", False))
-                headless_no_render = bool(getattr(self.state, "headless_no_render", False))
-            speed_scale = float(self._optimization_speed_scale())
             idle_sleep_s = float(self._runtime_loop_idle_sleep_s(speed_scale, optimization_running, headless_no_render=headless_no_render))
             if idle_sleep_s > 1e-6:
                 time.sleep(idle_sleep_s)

@@ -71,7 +71,7 @@ in the headless path (currently only done in the full debug path at line 825).
 python -m pytest src/tests/ -q --tb=short
 
 # Run profiler with headless+optimization variant
-python run/architecture/profile_unified.py --suite ui --duration 5 --warmup 2 --skip-dearpygui
+python run/architecture/profilers/profile_unified.py --suite ui --duration 5 --warmup 2 --skip-dearpygui
 
 # Verify: headless variant now shows non-zero loop_hz and 0 queue drops
 ```

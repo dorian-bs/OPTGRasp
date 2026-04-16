@@ -38,14 +38,12 @@ def profile_memory(
     *,
     controller_type: str = "PID",
     speed_scale: float = 1.0,
-    fidelity_profile: str = "",
 ) -> dict:
     """Track RSS and GC stats during physics loop execution."""
     state = build_shared_state(
         xml_rel,
         controller_type=controller_type,
         speed_scale=speed_scale,
-        fidelity_profile=fidelity_profile,
     )
     thread = PhysicsThread(state)
     thread.daemon = True

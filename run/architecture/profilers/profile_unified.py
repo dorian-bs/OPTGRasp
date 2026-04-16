@@ -1,7 +1,7 @@
 """Unified OPT runtime performance profiler and report generator.
 
 Usage:
-    python run/architecture/profile_unified.py [--suite SUITE] [--xml XML] [--duration SECS]
+    python run/architecture/profilers/profile_unified.py [--suite SUITE] [--xml XML] [--duration SECS]
 
 Role in runtime architecture:
     Single CLI entrypoint for all runtime performance analysis.  Dispatches
@@ -30,9 +30,10 @@ from pathlib import Path
 
 # ── Ensure project root is importable ─────────────────────────────────────
 _SCRIPT_DIR = Path(__file__).resolve().parent
-_ROOT_DIR = _SCRIPT_DIR.parent.parent
+_ARCH_DIR = _SCRIPT_DIR.parent
+_ROOT_DIR = _ARCH_DIR.parent.parent
 sys.path.insert(0, str(_ROOT_DIR / "src"))
-sys.path.insert(0, str(_SCRIPT_DIR))
+sys.path.insert(0, str(_ARCH_DIR / "_internal"))
 
 import numpy as np
 
@@ -111,7 +112,6 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--scale", type=float, default=15.0)
     parser.add_argument("--ui-update-hz", type=float, default=60.0)
     parser.add_argument("--cpu-headless-scale", type=float, default=15.0)
-    parser.add_argument("--fidelity-profile", type=str, default="")
     parser.add_argument("--skip-cprofile", action="store_true")
     parser.add_argument("--skip-pyinstrument", action="store_true")
     parser.add_argument("--skip-dearpygui", action="store_true")
@@ -150,7 +150,6 @@ def main() -> int:
 
     suite = args.suite
     controller = str(args.controller).upper()
-    fidelity = str(args.fidelity_profile or "")
 
     print(f"{'=' * 60}")
     print(f"  OPT Unified Performance Profiler")
@@ -181,7 +180,7 @@ def main() -> int:
         snapshots = collect_stage_timings(
             xml_rel, warmup_s=args.warmup, sample_s=args.duration,
             poll_s=args.poll_s, controller_type=controller,
-            fidelity_profile=fidelity, controller_rate_hz=args.controller_rate_hz,
+            controller_rate_hz=args.controller_rate_hz,
         )
         agg = aggregate_stage_timings(snapshots)
         results["headless"] = {"snapshots": snapshots, "aggregate": agg}
@@ -199,7 +198,6 @@ def main() -> int:
         profiler = run_cprofile(
             xml_rel, duration_s=args.duration,
             controller_type=controller, speed_scale=1.0,
-            fidelity_profile=fidelity,
         )
         sio = io.StringIO()
         stats = pstats.Stats(profiler, stream=sio)
@@ -231,7 +229,6 @@ def main() -> int:
             print(f"[{step}] Speed-scale sweep: {scales}")
             state = build_shared_state(
                 xml_rel, controller_type=controller,
-                fidelity_profile=fidelity,
                 controller_rate_hz=args.controller_rate_hz,
             )
             thread = PhysicsThread(state)
@@ -286,7 +283,7 @@ def main() -> int:
         print(f"[{step}] UI-coupling variants...")
         state = build_shared_state(
             xml_rel, controller_type=controller, headless=False,
-            speed_scale=args.scale, fidelity_profile=fidelity,
+            speed_scale=args.scale,
             controller_rate_hz=args.controller_rate_hz,
         )
         thread = PhysicsThread(state)
@@ -304,7 +301,7 @@ def main() -> int:
         for v in variants:
             r = normalize_ui_payload(
                 profile_ui_coupling(
-                    state, scale=args.scale, fidelity_profile=fidelity,
+                    state, scale=args.scale,
                     headless_no_render=v["headless"], ui_mode=v["ui_mode"],
                     ui_update_hz=args.ui_update_hz, warmup_s=args.warmup,
                     sample_s=args.duration, poll_s=args.poll_s,
@@ -332,7 +329,7 @@ def main() -> int:
         print(f"[{step}] DearPyGUI live profiling...")
         dpg_result = profile_with_dearpygui(
             xml_rel, controller_type=controller, speed_scale=1.0,
-            fidelity_profile=fidelity, warmup_s=args.warmup,
+            warmup_s=args.warmup,
             sample_s=args.duration, poll_s=args.poll_s,
         )
         results["dearpygui_live"] = dpg_result
@@ -347,7 +344,6 @@ def main() -> int:
         mem_result = profile_memory(
             xml_rel, warmup_s=args.warmup, sample_s=args.duration,
             poll_s=0.1, controller_type=controller, speed_scale=1.0,
-            fidelity_profile=fidelity,
         )
         results["memory"] = mem_result
         print(f"    RSS peak={mem_result['rss_peak_mb']:.1f}MB "
@@ -362,7 +358,7 @@ def main() -> int:
         sensor_result = compare_sensor_families(
             xml_rel, warmup_s=args.warmup, sample_s=args.duration,
             poll_s=args.poll_s, controller_type=controller,
-            speed_scale=1.0, fidelity_profile=fidelity,
+            speed_scale=1.0,
         )
         results["sensor_comparison"] = sensor_result
         generate_sensor_comparison_chart(sensor_result, out_dir / "sensor_comparison.png")
@@ -373,7 +369,7 @@ def main() -> int:
         print(f"[{step}] Controller comparison (PID vs MPC)...")
         ctrl_result = compare_controllers(
             xml_rel, warmup_s=args.warmup, sample_s=args.duration,
-            poll_s=args.poll_s, speed_scale=1.0, fidelity_profile=fidelity,
+            poll_s=args.poll_s, speed_scale=1.0,
         )
         results["controller_comparison"] = ctrl_result
         generate_controller_comparison_chart(ctrl_result, out_dir / "controller_comparison.png")

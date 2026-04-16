@@ -96,7 +96,7 @@ python -m pytest src/tests/test_mpc_controller.py src/tests/test_controller_life
 python -m pytest src/tests/ -q --tb=short
 
 # Re-run controller comparison
-python run/architecture/profile_unified.py --suite controller --duration 5 --warmup 2
+python run/architecture/profilers/profile_unified.py --suite controller --duration 5 --warmup 2
 ```
 
 Expected outcome: MPC advance drops from 6.5 ms to <3 ms.  Loop rate improves

@@ -61,6 +61,7 @@ quality evolution, not stasis.
 | Robot onboarding | `docs/guides/robot-onboarding.md` |
 | Tuning controllers | `docs/guides/tuning-controllers.md` |
 | Adding sensors | `docs/guides/adding-sensor-families.md` |
+| Force-response validation | `docs/guides/force-response-validation.md` |
 | Test organization | `docs/testing/test-organization.md` |
 | Test commands | `docs/testing/test-commands.md` |
 | LLM workflow | `docs/llm/agent-workflow.md` |

@@ -96,7 +96,7 @@ sample queue drops in 8 seconds.
 - `src/robot_grasp/robotics/control/mpc/controller.py` — CasADi QP solver setup
 
 ### Profiling Infrastructure
-- `run/architecture/profile_unified.py` — Orchestrator (300 lines)
+- `run/architecture/profilers/profile_unified.py` — Orchestrator (300 lines)
 - `run/architecture/_measure_*.py` — Measurement modules
 - `run/architecture/_report_generator.py` — Report generation
 
@@ -122,7 +122,7 @@ python -m pytest src/tests/ -q --tb=short
 
 Profiler re-run:
 ```bash
-python run/architecture/profile_unified.py --suite full --skip-dearpygui --duration 8 --warmup 3
+python run/architecture/profilers/profile_unified.py --suite full --skip-dearpygui --duration 8 --warmup 3
 ```
 
 Control/runtime tests:

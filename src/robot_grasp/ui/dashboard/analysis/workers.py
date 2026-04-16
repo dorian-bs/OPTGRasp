@@ -356,19 +356,6 @@ def _parallel_batch_worker_init(
         )
         # Workers run at maximum speed — pacing is skipped for headless
         # processes (see PhysicsThread._apply_optimization_runtime_pacing).
-        # Use the configured fidelity profile so controller quality is uniform.
-        state.optimization_fidelity_profile = str(
-            ui_defaults.canonical_optimization_fidelity_profile(
-                cfg.get(
-                    "optimization_fidelity_profile",
-                    getattr(
-                        ui_defaults,
-                        "DEFAULT_OPTIMIZATION_FIDELITY_PROFILE",
-                        "faithful",
-                    ),
-                )
-            )
-        )
         state.optimization_running = True
         state.optimization_stop_requested = False
         state.mode = "run"

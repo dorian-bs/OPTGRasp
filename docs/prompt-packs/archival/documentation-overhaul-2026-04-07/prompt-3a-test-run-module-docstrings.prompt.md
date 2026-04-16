@@ -52,7 +52,7 @@ Add a module docstring with a one-line summary and Usage section:
 """Profile unified architecture performance.
 
 Usage:
-    python run/architecture/profile_unified.py [--options]
+    python run/architecture/profilers/profile_unified.py [--options]
 """
 ```
 

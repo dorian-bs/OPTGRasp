@@ -153,8 +153,8 @@ Trains MLP surrogate from localization data and exports NPZ artifact for runtime
 ### Unified Profiler
 
 ```bash
-python run/architecture/profile_unified.py --suite scaling
-python run/architecture/profile_unified.py --suite full
+python run/architecture/profilers/profile_unified.py --suite scaling
+python run/architecture/profilers/profile_unified.py --suite full
 ```
 
 Generates reproducible profiling snapshots across optimization speed scales. Output: stage timing, flamegraph, cProfile data.
@@ -162,7 +162,7 @@ Generates reproducible profiling snapshots across optimization speed scales. Out
 ### Max Timescale Profiler
 
 ```bash
-python run/architecture/profile_max_timescale.py
+python run/architecture/profilers/profile_max_timescale.py
 ```
 
 Two-phase profiling: finds maximal stable time scale, then profiles optimal batch size.
@@ -170,7 +170,7 @@ Two-phase profiling: finds maximal stable time scale, then profiles optimal batc
 ### MPC Rate/Horizon Profiler
 
 ```bash
-python run/architecture/profile_mpc_rate_horizon_speed.py
+python run/architecture/profilers/profile_mpc_rate_horizon_speed.py
 ```
 
 Sweeps MPC solver throughput across rate/horizon/speed-scale combinations.
@@ -178,7 +178,7 @@ Sweeps MPC solver throughput across rate/horizon/speed-scale combinations.
 ### Parallel Optimization Profiler
 
 ```bash
-python run/architecture/profile_parallel_optimization.py
+python run/architecture/profilers/profile_parallel_optimization.py
 ```
 
 Process-parallel scaling audit: measures throughput gains from parallel evaluation workers.
@@ -186,7 +186,7 @@ Process-parallel scaling audit: measures throughput gains from parallel evaluati
 ### Architecture Analyzer
 
 ```bash
-python run/architecture/analyze_codebase_graph.py \
+python run/architecture/codebase_analysis/analyze_codebase_graph.py \
   --repo-root . \
   --roots src/robot_grasp run \
   --output-dir .artifacts/architecture

@@ -187,9 +187,6 @@ DEFAULT_OPTIMIZATION_RENDER_MAX_FPS = 20.0
 OPTIMIZATION_RENDER_MAX_FPS_MIN = 1.0
 OPTIMIZATION_RENDER_MAX_FPS_MAX = 120.0
 DEFAULT_OPTIMIZATION_CAPTURE_FRAMES = True
-OPTIMIZATION_FIDELITY_PROFILE_ITEMS = ("faithful", "balanced", "throughput", "optimization")
-OPTIMIZATION_FIDELITY_PROFILES = set(OPTIMIZATION_FIDELITY_PROFILE_ITEMS)
-DEFAULT_OPTIMIZATION_FIDELITY_PROFILE = "faithful"
 DEFAULT_OPTIMIZATION_USE_NOISY_MEASUREMENT = True
 DEFAULT_OPTIMIZATION_ALGORITHM = "cmaes_cov"
 OPTIMIZATION_ALGORITHM_ITEMS = ("ga_elite", "cmaes_cov")
@@ -365,22 +362,6 @@ def canonical_object_material_preset(preset_name):
     return DEFAULT_OBJECT_MATERIAL_PRESET
 
 
-def canonical_optimization_fidelity_profile(profile_name):
-    """Return canonical optimization runtime fidelity profile token."""
-    token = str(profile_name or DEFAULT_OPTIMIZATION_FIDELITY_PROFILE).strip().lower()
-    if token in {"faithful", "realistic"}:
-        return "faithful"
-    if token in {"balanced"}:
-        return "balanced"
-    if token in {"throughput", "fast"}:
-        return "throughput"
-    if token in {"optimization", "headless"}:
-        return "optimization"
-    if token in OPTIMIZATION_FIDELITY_PROFILES:
-        return token
-    return DEFAULT_OPTIMIZATION_FIDELITY_PROFILE
-
-
 def object_material_continuous_from_preset(preset_name):
     """Return continuous material parameters anchored to a preset name."""
     canonical = canonical_object_material_preset(preset_name)
@@ -479,7 +460,6 @@ def optimization_preferences_defaults():
         "optimization_star_history_count": int(DEFAULT_OPTIMIZATION_STAR_HISTORY_COUNT),
         "optimization_sensor_model_strict_mode": True,
         "optimization_runtime_speed_scale": float(DEFAULT_OPTIMIZATION_RUNTIME_SPEED_SCALE),
-        "optimization_fidelity_profile": str(DEFAULT_OPTIMIZATION_FIDELITY_PROFILE),
         "optimization_use_noisy_measurement": bool(DEFAULT_OPTIMIZATION_USE_NOISY_MEASUREMENT),
         "optimization_algorithm": str(DEFAULT_OPTIMIZATION_ALGORITHM),
         "optimization_cma_step_scale": float(DEFAULT_OPTIMIZATION_CMA_STEP_SCALE),

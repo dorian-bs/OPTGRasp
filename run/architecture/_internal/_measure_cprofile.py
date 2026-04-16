@@ -28,14 +28,12 @@ def run_cprofile(
     *,
     controller_type: str = "PID",
     speed_scale: float = 1.0,
-    fidelity_profile: str = "",
 ) -> cProfile.Profile:
     """Profile the physics loop using cProfile."""
     state = build_shared_state(
         xml_rel,
         controller_type=controller_type,
         speed_scale=speed_scale,
-        fidelity_profile=fidelity_profile,
     )
 
     profiler = cProfile.Profile()

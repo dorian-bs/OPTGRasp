@@ -205,7 +205,7 @@ annotations and can break code that introspects them.
   """Profile unified architecture performance.
 
   Usage:
-      python run/architecture/profile_unified.py [--flag]
+      python run/architecture/profilers/profile_unified.py [--flag]
   """
   ```
 - Do NOT modify script logic.

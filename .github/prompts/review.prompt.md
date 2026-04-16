@@ -26,7 +26,7 @@ Load the documentation and source modules relevant to the requested domain:
 | `sensor-realism` | `docs/design/sensor-modeling.md`, `docs/reference/n1-equation-sheet.md` | `src/robot_grasp/robotics/sensing/models.py`, `src/robot_grasp/robotics/sensing/factory.py`, `src/robot_grasp/robotics/sensing/presets.py`, `src/robot_grasp/robotics/sensing/sign_inference.py`, `src/robot_grasp/robotics/sensing/xml_injection.py` | Sensor from `CLAUDE.md > Test Commands` |
 | `ui-shared-state` | `docs/design/runtime-architecture.md` | `src/robot_grasp/ui/runtime/shared/state.py`, `src/robot_grasp/ui/dashboard/manager.py`, `src/robot_grasp/ui/dashboard/interaction/controls.py` | UI/SharedState from `CLAUDE.md > Test Commands` |
 | `optimization-validation` | `docs/design/optimization-engine.md` | `src/robot_grasp/optimization/core/evolution.py`, `src/robot_grasp/optimization/core/engine.py`, `src/robot_grasp/optimization/core/fitness.py`, `src/robot_grasp/optimization/headless_runner.py` | Optimization from `CLAUDE.md > Test Commands` |
-| `runtime-performance` | `docs/design/runtime-architecture.md`, `docs/design/optimization-engine.md` | `src/robot_grasp/ui/runtime/physics/thread.py`, `run/architecture/profile_parallel_optimization.py` | Control/runtime from `CLAUDE.md > Test Commands` |
+| `runtime-performance` | `docs/design/runtime-architecture.md`, `docs/design/optimization-engine.md` | `src/robot_grasp/ui/runtime/physics/thread.py`, `run/architecture/profilers/profile_parallel_optimization.py` | Control/runtime from `CLAUDE.md > Test Commands` |
 
 ## Execution requirements
 
@@ -41,7 +41,7 @@ Load the documentation and source modules relevant to the requested domain:
    - *optimization-validation* -- preference schema use, scenario sampling determinism, objective decomposition, normalization risks, parallel runtime metrics (`worker_error_ratio`, `candidate_eval_wall_s_mean`).
    - *runtime-performance* -- throughput by stage, fidelity profile costs, parallel-orchestration overhead, bottleneck share analysis.
 4. **Preserve safety contracts.** Do not recommend speed or convenience gains that weaken bounded outputs, fallback clarity, deterministic behavior, or thread safety.
-5. **Include profiling artifacts** when relevant (e.g., `run/architecture/profile_parallel_optimization.py` output for optimization or runtime-performance domains).
+5. **Include profiling artifacts** when relevant (e.g., `run/architecture/profilers/profile_parallel_optimization.py` output for optimization or runtime-performance domains).
 
 ## Output format
 

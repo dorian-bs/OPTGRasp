@@ -591,16 +591,6 @@ class PhysicsThreadLoopMixin:
         )
         controller_dt_error_ema_abs_s = float(getattr(self, "_controller_dt_error_ema_abs_s", controller_dt_abs_error_s))
         controller_dt_error_max_s = float(getattr(self, "_controller_dt_error_max_s", controller_dt_abs_error_s))
-        optimization_fidelity_profile = str(
-            control_cfg.get(
-                "optimization_fidelity_profile",
-                getattr(
-                    self,
-                    "_controller_fidelity_profile_current",
-                    getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FIDELITY_PROFILE", "faithful"),
-                ),
-            )
-        )
         mujoco_sim_dt_s = float(getattr(self, "sim_dt", 0.002))
         mujoco_control_steps_per_batch = int(max(1, int(getattr(self, "control_steps", 1))))
         mujoco_batch_dt_s = float(float(mujoco_control_steps_per_batch) * mujoco_sim_dt_s)
@@ -752,7 +742,6 @@ class PhysicsThreadLoopMixin:
                 "controller_dt_error_pct": float(controller_dt_error_pct),
                 "controller_dt_error_ema_abs_s": float(controller_dt_error_ema_abs_s),
                 "controller_dt_error_max_s": float(controller_dt_error_max_s),
-                "optimization_fidelity_profile": str(optimization_fidelity_profile),
                 "physics_loop_rate_hz": float(1.0 / max(1e-9, mujoco_batch_dt_s)),
                 "mujoco_sim_dt_s": float(mujoco_sim_dt_s),
                 "mujoco_control_steps_per_batch": int(mujoco_control_steps_per_batch),
@@ -829,7 +818,7 @@ class PhysicsThreadLoopMixin:
                 debug_payload["runtime_perf"] = dict(runtime_perf_snapshot)
         else:
             # Minimal payload for profiling and runtime health even when full
-            # debug dict is disabled (e.g. optimization fidelity profile).
+            # debug dict is disabled.
             debug_payload = {
                 "sim_time_s": float(self.sys_time),
                 "controller_update_stride": int(controller_stride),
@@ -842,7 +831,6 @@ class PhysicsThreadLoopMixin:
                 "optimization_speed_efficiency": float(
                     effective_sim_rate / max(1e-9, float(optimization_speed_scale))
                 ),
-                "optimization_fidelity_profile": str(optimization_fidelity_profile),
                 "mujoco_sim_dt_s": float(mujoco_sim_dt_s),
                 "mujoco_control_steps_per_batch": int(mujoco_control_steps_per_batch),
                 "mujoco_batch_dt_s": float(mujoco_batch_dt_s),

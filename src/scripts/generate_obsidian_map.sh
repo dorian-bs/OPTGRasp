@@ -14,6 +14,6 @@ else
 fi
 
 echo "[obsidian-map] regenerating architecture artifacts + Obsidian notes"
-"$PYTHON_BIN" run/architecture/export_obsidian_module_map.py --run-analysis --clean "$@"
+"$PYTHON_BIN" run/architecture/codebase_analysis/export_obsidian_module_map.py --run-analysis --clean "$@"
 
 echo "[obsidian-map] done"

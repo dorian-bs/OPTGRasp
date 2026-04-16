@@ -1,7 +1,7 @@
 """Profile process-parallel optimization overhead and scaling.
 
 Usage:
-    python run/architecture/profile_parallel_optimization.py [--xml XML] [--workers N]
+    python run/architecture/profilers/profile_parallel_optimization.py [--xml XML] [--workers N]
 
 Role in runtime architecture:
     Profiles optimization-worker scaling and orchestration overhead for
@@ -26,7 +26,8 @@ from pathlib import Path
 
 # ── Ensure _profiler_utils is importable ───────────────────────────────────
 _SCRIPT_DIR = Path(__file__).resolve().parent
-sys.path.insert(0, str(_SCRIPT_DIR))
+_ARCH_DIR = _SCRIPT_DIR.parent
+sys.path.insert(0, str(_ARCH_DIR / "_internal"))
 
 from _profiler_utils import safe_float, safe_mean, safe_p95
 from robot_grasp.config.paths import OPTIMIZATION_RESULTS_DIR, ensure_dirs
@@ -46,9 +47,6 @@ def _build_config(args):
             "optimization_sensor_families_text": str(args.sensor_families),
             "optimization_scenarios_text": str(args.scenarios),
             "optimization_runtime_speed_scale": float(args.speed_scale),
-            "optimization_fidelity_profile": str(
-                ui_defaults.canonical_optimization_fidelity_profile(args.fidelity_profile)
-            ),
             "optimization_controller_types_text": str(args.controller_types),
             "optimization_sensor_model_strict_mode": bool(args.strict_sensor_mode),
             "optimization_result_name": str(args.result_name or "parallel_profile"),
@@ -185,12 +183,6 @@ def parse_args():
     parser.add_argument("--generations", type=int, default=1)
     parser.add_argument("--repeats", type=int, default=1)
     parser.add_argument("--speed-scale", type=float, default=12.0)
-    parser.add_argument(
-        "--fidelity-profile",
-        type=str,
-        default=str(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FIDELITY_PROFILE", "faithful")),
-        help="faithful, balanced, or throughput",
-    )
     parser.add_argument("--sensor-families", type=str, default="N1")
     parser.add_argument("--scenarios", type=str, default="manual_hold")
     parser.add_argument("--controller-types", type=str, default="MPC")
@@ -293,7 +285,6 @@ def main():
             "generations": int(base_config.get("optimization_generations", 1)),
             "repeats": int(repeats),
             "speed_scale": float(base_config.get("optimization_runtime_speed_scale", 1.0)),
-            "fidelity_profile": str(base_config.get("optimization_fidelity_profile", "faithful")),
             "sensor_families": str(base_config.get("optimization_sensor_families_text", "")),
             "scenarios": str(base_config.get("optimization_scenarios_text", "")),
             "controller_types": str(base_config.get("optimization_controller_types_text", "")),

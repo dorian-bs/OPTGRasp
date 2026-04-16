@@ -153,6 +153,13 @@ class PinchTaskEnv:
 
         self.active_sensors = list(sensor_config.keys())
 
+        # Probe once whether mj_step supports the nstep keyword argument.
+        try:
+            mujoco.mj_step(self.model, self.data, nstep=0)
+            self._mj_step_supports_nstep = True
+        except TypeError:
+            self._mj_step_supports_nstep = False
+
         self.sensor_processors = {}
         self.sensor_configs = {}
         self.sensor_context = {}
@@ -900,15 +907,12 @@ class PinchTaskEnv:
             mujoco.mj_step(self.model, self.data)
             return
 
-        # Prefer MuJoCo's native C-side stepping loop when available.
-        try:
+        # Use C-side batch stepping when supported, otherwise Python loop.
+        if self._mj_step_supports_nstep:
             mujoco.mj_step(self.model, self.data, nstep=steps)
-            return
-        except TypeError:
-            pass
-
-        for _ in range(steps):
-            mujoco.mj_step(self.model, self.data)
+        else:
+            for _ in range(steps):
+                mujoco.mj_step(self.model, self.data)
 
     # ------------------------------------------------------------------
     # Observation extraction

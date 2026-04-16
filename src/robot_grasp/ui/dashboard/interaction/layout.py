@@ -1120,38 +1120,6 @@ class UILayoutMixin:
                                         dpg.add_text("generation: 0", tag="ui_opt_generation")
                                         dpg.add_text("best fitness: -", tag="ui_opt_best")
                                         with dpg.tree_node(label="Run Settings", default_open=False, tag="ui_opt_run_settings_header"):
-                                            dpg.add_combo(
-                                                [
-                                                    str(v)
-                                                    for v in list(
-                                                        getattr(
-                                                            ui_defaults,
-                                                            "OPTIMIZATION_FIDELITY_PROFILE_ITEMS",
-                                                            ("faithful", "balanced", "throughput"),
-                                                        )
-                                                    )
-                                                ],
-                                                label="Fidelity",
-                                                default_value=str(
-                                                    ui_defaults.canonical_optimization_fidelity_profile(
-                                                        getattr(
-                                                            self,
-                                                            "optimization_fidelity_profile",
-                                                            getattr(
-                                                                ui_defaults,
-                                                                "DEFAULT_OPTIMIZATION_FIDELITY_PROFILE",
-                                                                "faithful",
-                                                            ),
-                                                        )
-                                                    )
-                                                ),
-                                                callback=self._set_optimization_param,
-                                                user_data="optimization_fidelity_profile",
-                                                width=compact_combo_w,
-                                                tag="ui_opt_fidelity_profile",
-                                            )
-                                            with dpg.tooltip(parent="ui_opt_fidelity_profile"):
-                                                dpg.add_text("faithful: best sim/controller realism; balanced/throughput trade fidelity for speed.", wrap=300)
                                             dpg.add_input_text(
                                                 label="Result Name",
                                                 default_value=str(getattr(self, "optimization_result_name", "")),

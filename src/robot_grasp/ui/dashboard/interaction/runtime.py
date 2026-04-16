@@ -309,6 +309,15 @@ class UIRuntimeMixin:
                 runtime_queue.clear()
                 self.state.runtime_sample_seq = 0
                 self.state.runtime_sample_drop_count = 0
+            tf_queue = getattr(self.state, "target_force_full_queue", None)
+            if tf_queue is not None:
+                tf_queue.clear()
+            tf_time_buf = getattr(self.state, "plot_data_target_force_full_time", None)
+            if tf_time_buf is not None:
+                tf_time_buf.clear()
+            tf_val_buf = getattr(self.state, "plot_data_target_force_full_value", None)
+            if tf_val_buf is not None:
+                tf_val_buf.clear()
             self.state.debug_info = {}
             self.state.mode = "run"
 
@@ -410,6 +419,16 @@ class UIRuntimeMixin:
                     torque_buf.append(_to_float(torque_map.get(channel, 0.0), 0.0))
 
             drained += 1
+
+        # Drain full-resolution target force queue into dedicated buffers.
+        tf_queue = getattr(self.state, "target_force_full_queue", None)
+        if tf_queue is not None:
+            tf_time_buf = self.state.plot_data_target_force_full_time
+            tf_val_buf = self.state.plot_data_target_force_full_value
+            while tf_queue:
+                t_val, f_val = tf_queue.popleft()
+                tf_time_buf.append(t_val)
+                tf_val_buf.append(f_val)
 
         return drained
 
@@ -543,6 +562,9 @@ class UIRuntimeMixin:
                             "raw_peak": list(self.state.plot_data["force_raw_peak"]),
                             "ideal": list(self.state.plot_data["force_ideal"]),
                         }
+                        # Full-resolution target force (no publish-stride decimation).
+                        target_full_t = list(self.state.plot_data_target_force_full_time)
+                        target_full_v = list(self.state.plot_data_target_force_full_value)
                         force_location = {
                             "est_x": list(self.state.plot_data["force_loc_est_x"]),
                             "est_y": list(self.state.plot_data["force_loc_est_y"]),
@@ -581,6 +603,8 @@ class UIRuntimeMixin:
                     prev_diag = {"err": [], "tot": [], "p": [], "i": [], "d": []}
                     prev_adc_mean = []
                     prev_torque_mean = []
+                    prev_target_full_t: list[float] = []
+                    prev_target_full_v: list[float] = []
                     has_prev = False
                     if isinstance(prev_snapshot, dict):
                         prev_t = list(prev_snapshot.get("time", []))
@@ -591,6 +615,8 @@ class UIRuntimeMixin:
                             prev_diag = dict(prev_snapshot.get("diag", {}) or prev_diag)
                             prev_adc_mean = list(prev_snapshot.get("adc_mean", []))
                             prev_torque_mean = list(prev_snapshot.get("torque_mean", []))
+                            prev_target_full_t = list(prev_snapshot.get("target_force_full_time", []))
+                            prev_target_full_v = list(prev_snapshot.get("target_force_full_value", []))
 
                     has_current = len(t_arr) >= 2
 
@@ -621,7 +647,10 @@ class UIRuntimeMixin:
                         }
                         for key, series_tag in force_series_tags.items():
                             if self._series_is_visible(series_tag, fallback=True):
-                                force_values += self._values_in_view(t_arr, forces.get(key, []), x_min, x_max)
+                                if key == "tgt" and target_full_t:
+                                    force_values += self._values_in_view(target_full_t, target_full_v, x_min, x_max)
+                                else:
+                                    force_values += self._values_in_view(t_arr, forces.get(key, []), x_min, x_max)
                         if has_prev:
                             prev_force_series_tags = {
                                 "tgt": "s_prev_target",
@@ -633,7 +662,11 @@ class UIRuntimeMixin:
                             for key, prev_series_tag in prev_force_series_tags.items():
                                 current_series_tag = force_series_tags.get(key)
                                 if self._paired_previous_curve_visible(current_series_tag, has_prev, fallback=True):
-                                    force_values += self._values_in_view(prev_t_plot, list(prev_forces.get(key, [])), x_min, x_max)
+                                    if key == "tgt" and prev_target_full_t:
+                                        prev_tgt_t_plot = self._overlay_time_axis(prev_target_full_t, plot_cfg.get("full_history", False))
+                                        force_values += self._values_in_view(prev_tgt_t_plot, prev_target_full_v, x_min, x_max)
+                                    else:
+                                        force_values += self._values_in_view(prev_t_plot, list(prev_forces.get(key, [])), x_min, x_max)
                         force_lo, force_hi = self._compute_ylim(
                             force_values,
                             plot_cfg["force_auto"],
@@ -646,22 +679,26 @@ class UIRuntimeMixin:
                         dpg.set_axis_limits("y_axis_f", force_lo, force_hi)
 
                         dpg.set_axis_limits("x_axis_f", x_min, x_max)
-                        dpg.set_value("s_target", [t_arr, forces["tgt"]])
+                        dpg.set_value("s_target", [target_full_t, target_full_v] if target_full_t else [t_arr, forces["tgt"]])
                         dpg.set_value("s_force_filt", [t_arr, forces["filt"]])
                         dpg.set_value("s_force_raw_agg", [t_arr, forces["raw_agg"]])
                         dpg.set_value("s_force_raw_peak", [t_arr, forces["raw_peak"]])
                         dpg.set_value("s_force_ideal", [t_arr, forces["ideal"]])
-                        for current_tag, prev_tag, vals in (
-                            ("s_target", "s_prev_target", list(prev_forces.get("tgt", []))),
-                            ("s_force_filt", "s_prev_force_filt", list(prev_forces.get("filt", []))),
-                            ("s_force_raw_agg", "s_prev_force_raw_agg", list(prev_forces.get("raw_agg", []))),
-                            ("s_force_raw_peak", "s_prev_force_raw_peak", list(prev_forces.get("raw_peak", []))),
-                            ("s_force_ideal", "s_prev_force_ideal", list(prev_forces.get("ideal", []))),
+                        for current_tag, prev_tag, vals, prev_t_series in (
+                            ("s_target", "s_prev_target", list(prev_forces.get("tgt", [])), prev_t_plot),
+                            ("s_force_filt", "s_prev_force_filt", list(prev_forces.get("filt", [])), prev_t_plot),
+                            ("s_force_raw_agg", "s_prev_force_raw_agg", list(prev_forces.get("raw_agg", [])), prev_t_plot),
+                            ("s_force_raw_peak", "s_prev_force_raw_peak", list(prev_forces.get("raw_peak", [])), prev_t_plot),
+                            ("s_force_ideal", "s_prev_force_ideal", list(prev_forces.get("ideal", [])), prev_t_plot),
                         ):
+                            # Use full-resolution target for previous-run overlay when available.
+                            if current_tag == "s_target" and prev_target_full_t:
+                                prev_t_series = self._overlay_time_axis(prev_target_full_t, plot_cfg.get("full_history", False))
+                                vals = prev_target_full_v
                             show_prev_series = self._paired_previous_curve_visible(current_tag, has_prev, fallback=True)
                             self._set_ui_visibility_if_exists(prev_tag, show_prev_series)
                             if dpg.does_item_exist(prev_tag):
-                                dpg.set_value(prev_tag, [prev_t_plot, vals] if show_prev_series else [[], []])
+                                dpg.set_value(prev_tag, [prev_t_series, vals] if show_prev_series else [[], []])
 
                         self._ensure_dynamic_adc_series(tactile_channels)
                         self._sync_curve_visibility_from_plot_items()

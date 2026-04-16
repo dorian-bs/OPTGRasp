@@ -12,9 +12,10 @@ from pathlib import Path
 import numpy as np
 
 _SCRIPT_DIR = Path(__file__).resolve().parent
-_ROOT_DIR = _SCRIPT_DIR.parent.parent
+_ARCH_DIR = _SCRIPT_DIR.parent
+_ROOT_DIR = _ARCH_DIR.parent.parent
 sys.path.insert(0, str(_ROOT_DIR / "src"))
-sys.path.insert(0, str(_SCRIPT_DIR))
+sys.path.insert(0, str(_ARCH_DIR / "_internal"))
 
 ITERATIONS = 2000
 HORIZON = 10

@@ -163,7 +163,6 @@ OPTIMIZATION_PREFERENCES_SCHEMA: dict[str, Any] = {
         "optimization_run_headless": {"type": "boolean"},
         "optimization_seed": {"type": "integer"},
         "optimization_algorithm": {"type": "string"},
-        "optimization_fidelity_profile": {"type": "string"},
         "optimization_use_noisy_measurement": {"type": "boolean"},
         "optimization_runtime_speed_scale": {"type": "number"},
         "optimization_result_name": {"type": "string"},

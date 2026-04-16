@@ -206,7 +206,6 @@ def build_shared_state(
     headless: bool = False,
     optimization: bool = True,
     speed_scale: float = 1.0,
-    fidelity_profile: str = "",
     controller_rate_hz: float = 0.0,
     sensor_model_overrides: dict | None = None,
 ):
@@ -234,16 +233,6 @@ def build_shared_state(
         state.headless_no_render = bool(headless)
         state.optimization_running = bool(optimization)
         state.optimization_speed_scale = float(speed_scale)
-        state.optimization_fidelity_profile = str(
-            ui_defaults.canonical_optimization_fidelity_profile(
-                fidelity_profile
-                or getattr(
-                    ui_defaults,
-                    "DEFAULT_OPTIMIZATION_FIDELITY_PROFILE",
-                    "faithful",
-                )
-            )
-        )
         state.controller_type = str(controller_type).upper()
         if controller_rate_hz > 0.0:
             clipped = float(

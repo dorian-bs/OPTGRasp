@@ -25,7 +25,6 @@ def compare_controllers(
     mpc_rate_hz: float = 50.0,
     mpc_horizon: int = 12,
     speed_scale: float = 1.0,
-    fidelity_profile: str = "",
 ) -> dict:
     """Run stage timings for PID and MPC then compare controller_advance cost."""
     results: dict = {}
@@ -38,7 +37,6 @@ def compare_controllers(
             poll_s=poll_s,
             controller_type=ctrl_type,
             speed_scale=speed_scale,
-            fidelity_profile=fidelity_profile,
             controller_rate_hz=rate_hz,
         )
         agg = aggregate_stage_timings(snapshots)

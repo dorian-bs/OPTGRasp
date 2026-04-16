@@ -200,9 +200,6 @@ class TestOptimizationRuntimeSpeedScale(unittest.TestCase):
         worker.controller_rate_hz = 50.0
         worker._reset_controller_step_scheduler()
 
-        with state.lock:
-            state.optimization_fidelity_profile = "throughput"
-
         nstep, sim_batch_dt = worker._next_control_batch_timing()
         worker._sensor_noise_sample_dt_s = float(sim_batch_dt)
         timing = worker._sensor_noise_timing()
@@ -228,15 +225,11 @@ class TestOptimizationRuntimeSpeedScale(unittest.TestCase):
         }
         scalar = 5.0
 
-        with state.lock:
-            state.optimization_fidelity_profile = "faithful"
         worker._reset_controller_step_scheduler()
         _nstep, base_dt = worker._next_control_batch_timing()
         worker._sensor_noise_sample_dt_s = float(base_dt)
         base_timing = worker._sensor_noise_timing()
 
-        with state.lock:
-            state.optimization_fidelity_profile = "throughput"
         worker._reset_controller_step_scheduler()
         _nstep, fast_dt = worker._next_control_batch_timing()
         worker._sensor_noise_sample_dt_s = float(fast_dt)

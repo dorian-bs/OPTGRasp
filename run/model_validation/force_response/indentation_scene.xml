@@ -1,0 +1,54 @@
+<mujoco model="indentation_validation">
+    <compiler angle="degree"/>
+    <option timestep="0.002" gravity="0 0 -9.81"/>
+
+    <custom>
+        <!-- Opt-in for runtime tip injection — same flag as production scenes -->
+        <numeric name="supports_modeled_tip_blocks" data="1"/>
+    </custom>
+
+    <default>
+        <geom condim="3" friction="1.0 0.1 0.001"/>
+    </default>
+
+    <worldbody>
+        <light pos="0 0 1" dir="0 0 -1" directional="true"/>
+
+        <!-- Indenter probe on vertical rail.
+             Descends along -Z into the fingertip below.
+             Body at z=0.10, probe half-height=0.008, bottom at z=0.092.
+             Slide joint axis 0 0 -1: positive qpos = downward. -->
+        <body name="indenter" pos="0 0 0.10">
+            <joint name="slide_z" type="slide" axis="0 0 -1" damping="2.0"
+                   range="0 0.10"/>
+            <geom name="indenter_geom" type="cylinder" size="0.002 0.008"
+                  rgba="0.3 0.3 0.3 1" mass="0.02" contype="1" conaffinity="15"/>
+        </body>
+
+        <!-- Fingertip anchor: contents replaced at runtime by tip injection.
+             Positioned at origin, tip axis pointing UP (+Z, axis_sign=+1).
+             Placeholder geoms match the basic_soft template structure. -->
+        <body name="left_tip_block_anchor" pos="0 0 0">
+            <!-- Placeholder (replaced by injection) -->
+            <geom name="left_distal_link_geom" type="cylinder"
+                  fromto="0 0 0 0 0 0.06" size="0.0125"
+                  rgba="0.8 0.5 0.3 1" mass="0.018" contype="0" conaffinity="0"/>
+            <geom name="left_placeholder_cap" type="sphere"
+                  pos="0 0 0.06" size="0.0125"
+                  rgba="0.8 0.5 0.3 1" mass="0.012" contype="2" conaffinity="1"/>
+            <site name="site_touch_left_tip" pos="0 0 0.06"
+                  size="0.012" type="sphere" rgba="1 1 0 0.5"/>
+        </body>
+    </worldbody>
+
+    <actuator>
+        <position name="indenter_pos" joint="slide_z" kp="2000" kv="100"
+                  ctrlrange="0 0.08" forcerange="-30 30"/>
+    </actuator>
+
+    <sensor>
+        <!-- Touch sensor — site attribute retargeted by injection -->
+        <touch name="tactile_left_tip" site="site_touch_left_tip"/>
+        <jointpos name="indenter_depth" joint="slide_z"/>
+    </sensor>
+</mujoco>

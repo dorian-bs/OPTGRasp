@@ -25,7 +25,6 @@ class TestDashboardDebugPanel(unittest.TestCase):
                 "scenario_id": "manual_hold",
                 "sim_time_s": 3.25,
                 "optimization_running": True,
-                "optimization_fidelity_profile": "faithful",
                 "optimization_speed_scale": 4.0,
                 "runtime_requested_sim_seconds_per_wall_second": 4.0,
                 "runtime_effective_sim_seconds_per_wall_second": 3.6,
@@ -44,7 +43,6 @@ class TestDashboardDebugPanel(unittest.TestCase):
         )
 
         self.assertIn("debug_refresh_hz: 4.0", grouped["overview"])
-        self.assertIn("fidelity_profile: faithful", grouped["runtime"])
         self.assertIn("throughput_target_sim_s_per_wall_s: 4.00", grouped["runtime"])
         self.assertIn("controller_period_quality_pct: 99.3", grouped["runtime"])
 

@@ -1,7 +1,7 @@
 """Profile true maximal time scale and optimal batch size across controller configs.
 
 Usage:
-    python run/architecture/profile_max_timescale.py [--xml XML] [--scales SCALES]
+    python run/architecture/profilers/profile_max_timescale.py [--xml XML] [--scales SCALES]
 
 Role in runtime architecture:
     Two-phase profiling tool:
@@ -32,11 +32,10 @@ from pathlib import Path
 
 # ── Ensure project root is importable ──────────────────────────────────────
 _SCRIPT_DIR = Path(__file__).resolve().parent
-_ROOT_DIR = _SCRIPT_DIR.parent.parent
+_ARCH_DIR = _SCRIPT_DIR.parent
+_ROOT_DIR = _ARCH_DIR.parent.parent
 sys.path.insert(0, str(_ROOT_DIR / "src"))
-
-# _profiler_utils is a sibling module — insert its directory.
-sys.path.insert(0, str(_SCRIPT_DIR))
+sys.path.insert(0, str(_ARCH_DIR / "_internal"))
 
 from _profiler_utils import (
     safe_mean,
@@ -169,7 +168,6 @@ def run_phase1_sweep(
     pid_rates_hz: list[float],
     mpc_combos: list[tuple[float, int]],
     scales: list[float],
-    fidelity_profile: str,
     warmup_s: float,
     sample_s: float,
 ) -> list[dict]:
@@ -185,9 +183,6 @@ def run_phase1_sweep(
         state.headless_no_render = False  # keep full telemetry path (runtime_perf)
         state.optimization_running = True
         state.optimization_speed_scale = 1.0
-        state.optimization_fidelity_profile = str(
-            ui_defaults.canonical_optimization_fidelity_profile(fidelity_profile or "faithful")
-        )
         state.controller_type = "PID"
         state.controller_sampling_rate_hz = float(pid_rates_hz[0] if pid_rates_hz else 75.0)
     state.lift_target_min, state.lift_target_max = infer_lift_target_bounds(xml_rel)
@@ -321,7 +316,6 @@ def _run_batch_case(
     pop_size: int,
     workers: int,
     speed_scale: float,
-    fidelity_profile: str,
     controller_type: str,
     controller_rate_hz: float,
     mpc_horizon: int,
@@ -335,9 +329,6 @@ def _run_batch_case(
             "optimization_parallel_workers": int(workers),
             "optimization_generations": int(generations),
             "optimization_runtime_speed_scale": float(speed_scale),
-            "optimization_fidelity_profile": str(
-                ui_defaults.canonical_optimization_fidelity_profile(fidelity_profile or "faithful")
-            ),
             "optimization_sensor_families_text": "ideal",
             "optimization_scenarios_text": "manual_hold",
             "optimization_controller_types_text": str(controller_type).upper(),
@@ -398,7 +389,6 @@ def run_phase2_sweep(
     pop_sizes: list[int],
     max_workers: int,
     saturation_scale: float,
-    fidelity_profile: str,
     controller_type: str,
     controller_rate_hz: float,
     mpc_horizon: int,
@@ -429,7 +419,6 @@ def run_phase2_sweep(
                     pop_size=pop_size,
                     workers=w_count,
                     speed_scale=saturation_scale,
-                    fidelity_profile=fidelity_profile,
                     controller_type=controller_type,
                     controller_rate_hz=controller_rate_hz,
                     mpc_horizon=mpc_horizon,
@@ -512,11 +501,6 @@ def parse_args() -> argparse.Namespace:
         type=str,
         default="25:6,50:12,75:24",
         help="Comma-separated 'rate_hz:horizon' MPC combos.",
-    )
-    parser.add_argument(
-        "--fidelity-profile",
-        type=str,
-        default=str(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FIDELITY_PROFILE", "faithful")),
     )
     parser.add_argument("--warmup-s", type=float, default=0.8)
     parser.add_argument("--sample-s", type=float, default=1.5)
@@ -647,9 +631,6 @@ def main() -> int:
     pid_rates = sorted(set(parse_csv_floats(str(args.pid_rates_hz))))
     mpc_combos = parse_mpc_combos(str(args.mpc_combos))
     pop_sizes = sorted(set(parse_csv_ints(str(args.batch_pop_sizes))))
-    fidelity = str(
-        ui_defaults.canonical_optimization_fidelity_profile(str(args.fidelity_profile or "faithful"))
-    )
 
     if not scales:
         raise ValueError("No speed scales provided.")
@@ -666,7 +647,6 @@ def main() -> int:
     output_path.parent.mkdir(parents=True, exist_ok=True)
 
     print(f"\n[profile_max_timescale] XML: {xml_rel}")
-    print(f"[profile_max_timescale] Fidelity: {fidelity}")
     print(f"[profile_max_timescale] Scales: {scales}")
     print(f"[profile_max_timescale] Output: {output_path}\n")
 
@@ -685,7 +665,6 @@ def main() -> int:
             pid_rates_hz=pid_rates,
             mpc_combos=mpc_combos,
             scales=scales,
-            fidelity_profile=fidelity,
             warmup_s=float(args.warmup_s),
             sample_s=float(args.sample_s),
         )
@@ -721,7 +700,6 @@ def main() -> int:
             pop_sizes=pop_sizes,
             max_workers=int(args.batch_max_workers),
             saturation_scale=batch_scale,
-            fidelity_profile=fidelity,
             controller_type=str(args.batch_controller_type).upper(),
             controller_rate_hz=float(args.batch_controller_rate_hz),
             mpc_horizon=int(args.batch_mpc_horizon),
@@ -739,7 +717,6 @@ def main() -> int:
     payload = {
         "created_at_epoch_s": float(time.time()),
         "xml": str(xml_rel),
-        "fidelity_profile": str(fidelity),
         "scales": [float(s) for s in scales],
         "pid_rates_hz": [float(r) for r in pid_rates],
         "mpc_combos": [{"rate_hz": float(r), "horizon": int(h)} for r, h in mpc_combos],

@@ -1,7 +1,7 @@
 """Profile MPC sampling-rate and horizon interaction with speed-scale throughput.
 
 Usage:
-    python run/architecture/profile_mpc_rate_horizon_speed.py [--xml XML] [--controller-rates-hz HZ]
+    python run/architecture/profilers/profile_mpc_rate_horizon_speed.py [--xml XML] [--controller-rates-hz HZ]
 
 Role in runtime architecture:
     Profiles MPC controller performance across combinations of sampling rates,
@@ -27,7 +27,8 @@ from pathlib import Path
 
 # ── Ensure _profiler_utils is importable ───────────────────────────────────
 _SCRIPT_DIR = Path(__file__).resolve().parent
-sys.path.insert(0, str(_SCRIPT_DIR))
+_ARCH_DIR = _SCRIPT_DIR.parent
+sys.path.insert(0, str(_ARCH_DIR / "_internal"))
 
 from _profiler_utils import (
     safe_mean,
@@ -52,7 +53,6 @@ def sample_combination(
     controller_rate_hz: float,
     mpc_horizon: int,
     speed_scale: float,
-    fidelity_profile: str,
     warmup_wall_s: float,
     sample_wall_s: float,
     poll_s: float,
@@ -68,9 +68,6 @@ def sample_combination(
         state.mpc_horizon = int(mpc_horizon)
         state.optimization_running = True
         state.optimization_speed_scale = float(speed_scale)
-        state.optimization_fidelity_profile = str(
-            ui_defaults.canonical_optimization_fidelity_profile(str(fidelity_profile or "faithful"))
-        )
         state.runtime_sample_drop_count = 0
         runtime_queue = getattr(state, "runtime_sample_queue", None)
         if runtime_queue is not None:
@@ -135,7 +132,6 @@ def sample_combination(
         "controller_rate_hz": float(controller_rate_hz),
         "mpc_horizon": int(mpc_horizon),
         "speed_scale": float(speed_scale),
-        "fidelity_profile": str(ui_defaults.canonical_optimization_fidelity_profile(str(fidelity_profile))),
         "window_count": int(len(perf_windows)),
         "avg_sim_seconds_per_wall_second": float(avg_sim_per_wall),
         "avg_loop_hz": float(avg_loop_hz),
@@ -225,12 +221,6 @@ def parse_args() -> argparse.Namespace:
         help="Comma-separated optimization speed scales.",
     )
     parser.add_argument(
-        "--fidelity-profile",
-        type=str,
-        default=str(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FIDELITY_PROFILE", "faithful")),
-        help="Optimization runtime fidelity profile: faithful, balanced, throughput.",
-    )
-    parser.add_argument(
         "--headless-no-render",
         action="store_true",
         help="Run profiling with rendering disabled (recommended for controller cost isolation).",
@@ -279,9 +269,6 @@ def main() -> int:
     state.position_target = 0.0
     state.lift_target = 0.0
     state.controller_type = "MPC"
-    state.optimization_fidelity_profile = str(
-        ui_defaults.canonical_optimization_fidelity_profile(str(args.fidelity_profile or ""))
-    )
     state.lift_target_min, state.lift_target_max = infer_lift_target_bounds(xml_rel)
 
     worker = PhysicsThread(state)
@@ -300,7 +287,6 @@ def main() -> int:
                     controller_rate_hz=float(rate_hz),
                     mpc_horizon=int(horizon),
                     speed_scale=float(scale),
-                    fidelity_profile=str(args.fidelity_profile),
                     warmup_wall_s=float(args.warmup_wall_s),
                     sample_wall_s=float(args.sample_wall_s),
                     poll_s=float(args.poll_s),
@@ -317,9 +303,6 @@ def main() -> int:
         "created_at_epoch_s": float(time.time()),
         "xml": str(xml_rel),
         "controller_type": "MPC",
-        "fidelity_profile": str(
-            ui_defaults.canonical_optimization_fidelity_profile(str(args.fidelity_profile or "faithful"))
-        ),
         "headless_no_render": bool(args.headless_no_render),
         "controller_rates_hz": [float(v) for v in controller_rates_hz],
         "mpc_horizons": [int(v) for v in mpc_horizons],

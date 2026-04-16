@@ -64,7 +64,7 @@ optimization mode skips capture.  Verify that other stage timings are not affect
 python -m pytest src/tests/ -q --tb=short
 
 # Quick profiling to verify render is skipped
-python run/architecture/profile_unified.py --suite quick --duration 5 --warmup 2 --skip-dearpygui
+python run/architecture/profilers/profile_unified.py --suite quick --duration 5 --warmup 2 --skip-dearpygui
 
 # Verify render share dropped from 10.4% to near 0%
 ```
