@@ -16,6 +16,7 @@ Invariants and safety constraints:
 
 from __future__ import annotations
 
+import collections
 import json
 import logging
 import os
@@ -152,6 +153,19 @@ class OptimizationHeadlessMixin:
         if isinstance(best_hist_raw, list):
             best_hist = [float(v) for v in best_hist_raw]
 
+        best_candidates_raw = payload.get("best_candidates", [])
+        best_candidates = []
+        if isinstance(best_candidates_raw, list):
+            for row in best_candidates_raw:
+                if not isinstance(row, dict):
+                    continue
+                best_candidates.append({
+                    "candidate": dict(row.get("candidate", {}) or {}),
+                    "fitness": float(row.get("fitness", float("-inf"))),
+                    "metrics": dict(row.get("metrics", {}) or {}),
+                    "generation": int(row.get("generation", 0) or 0),
+                })
+
         with self.state.lock:
             self.state.optimization_generation = int(max(0, generation))
             self.state.optimization_best_fitness = float(best_fitness)
@@ -163,6 +177,49 @@ class OptimizationHeadlessMixin:
             if best_hist:
                 self.state.optimization_best_history.clear()
                 self.state.optimization_best_history.extend(best_hist)
+            if best_candidates:
+                self.state.optimization_best_candidates = best_candidates
+
+            # Sync evolution tracking data (parameter traces for evolution plot).
+            x_hist_raw = payload.get("individual_index_history")
+            if isinstance(x_hist_raw, list) and x_hist_raw:
+                idx_deque = getattr(self.state, "optimization_individual_index_history", None)
+                if idx_deque is not None:
+                    idx_deque.clear()
+                    idx_deque.extend(float(v) for v in x_hist_raw)
+
+            numeric_raw = payload.get("evolved_numeric_history")
+            if isinstance(numeric_raw, dict) and numeric_raw:
+                maxlen = int(getattr(
+                    getattr(self.state, "optimization_individual_index_history", None),
+                    "maxlen", 500,
+                ) or 500)
+                numeric_hist = {}
+                for key, vals in numeric_raw.items():
+                    if isinstance(vals, list):
+                        numeric_hist[str(key)] = collections.deque(
+                            (float(v) for v in vals), maxlen=maxlen,
+                        )
+                self.state.optimization_evolved_numeric_history = numeric_hist
+
+            categorical_raw = payload.get("evolved_categorical_fraction_history")
+            if isinstance(categorical_raw, dict) and categorical_raw:
+                maxlen = int(getattr(
+                    getattr(self.state, "optimization_individual_index_history", None),
+                    "maxlen", 500,
+                ) or 500)
+                categorical_hist = {}
+                for param, cat_map in categorical_raw.items():
+                    if not isinstance(cat_map, dict):
+                        continue
+                    param_hist = {}
+                    for cat, fracs in cat_map.items():
+                        if isinstance(fracs, list):
+                            param_hist[str(cat)] = collections.deque(
+                                (float(v) for v in fracs), maxlen=maxlen,
+                            )
+                    categorical_hist[str(param)] = param_hist
+                self.state.optimization_evolved_categorical_fraction_history = categorical_hist
 
     def _register_headless_process(self, process):
         processes = list(getattr(self, "optimization_headless_processes", []) or [])
@@ -312,20 +369,81 @@ class OptimizationHeadlessMixin:
                 log_event(logger, logging.DEBUG, "progress_final_read_failed", "Failed to read final headless progress file")
 
         exit_code = int(process.returncode if process.returncode is not None else 0)
+
+        # Auto-apply the best candidate to the live simulation on success.
+        applied = False
+        if exit_code == 0:
+            try:
+                applied = self._apply_headless_best_candidate()
+            except (RuntimeError, ValueError, TypeError, OSError, KeyError):
+                log_event(logger, logging.WARNING, "headless_apply_best_failed",
+                          "Failed to auto-apply best candidate after headless optimization")
+
         with self.state.lock:
             status = str(getattr(self.state, "optimization_status", "") or "")
             if exit_code != 0:
                 self.state.optimization_status = f"headless failed (exit {exit_code})"
+            elif applied:
+                best_fit = float(getattr(self.state, "optimization_best_fitness", float("-inf")))
+                self.state.optimization_status = f"headless finished | best={best_fit:.4f} applied"
             elif not status or status.startswith("headless started"):
                 self.state.optimization_status = "headless finished"
             self.state.optimization_running = False
             self.state.optimization_stop_requested = False
+            self.state.optimization_speed_scale = float(
+                ui_defaults.DEFAULT_OPTIMIZATION_RUNTIME_SPEED_SCALE
+            )
 
         self._unregister_headless_process(process)
         self.optimization_headless_process = None
         self.optimization_headless_monitor_thread = None
 
+    def _apply_headless_best_candidate(self) -> bool:
+        """Apply the best candidate from a headless run to the live simulation.
+
+        Returns True if a candidate was applied, False otherwise.
+        """
+        with self.state.lock:
+            best_candidates = list(getattr(self.state, "optimization_best_candidates", []))
+            baseline_overrides = {
+                str(k): dict(v)
+                for k, v in dict(
+                    getattr(self, "_headless_baseline_sensor_overrides", None)
+                    or getattr(self.state, "sensor_model_overrides", {})
+                    or {}
+                ).items()
+                if isinstance(k, str) and isinstance(v, dict)
+            }
+
+        if not best_candidates:
+            return False
+
+        top = max(best_candidates, key=lambda r: float(r.get("fitness", float("-inf"))))
+        candidate = dict(top.get("candidate", {}) or {})
+        if not candidate:
+            return False
+
+        self._apply_candidate_to_runtime(candidate, baseline_overrides, use_ui_reset=True)
+        log_event(logger, logging.INFO, "headless_best_applied",
+                  "Auto-applied best headless candidate to live simulation",
+                  fitness=float(top.get("fitness", float("-inf"))))
+        return True
+
     def _launch_headless_optimization_all_robots(self, sender=None, app_data=None, user_data=None):
+        # Terminate any previously running headless optimization to prevent
+        # orphan worker processes from accumulating and exhausting memory.
+        primary = getattr(self, "optimization_headless_process", None)
+        has_prior = primary is not None and primary.poll() is None
+        if not has_prior:
+            for p in list(getattr(self, "optimization_headless_processes", []) or []):
+                if p is not None and p.poll() is None:
+                    has_prior = True
+                    break
+        if has_prior:
+            self._terminate_headless_optimizations(
+                wait_s=3.0, status_text="headless replaced by new run",
+            )
+
         config_payload = self._build_headless_optimization_payload()
         out_dir = self.state._optimization_results_dir()
         stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
@@ -336,12 +454,17 @@ class OptimizationHeadlessMixin:
 
         repo_root = Path(__file__).resolve().parents[5]
         script_path = repo_root / "run" / "optimization" / "run_headless_optimization.py"
+
+        with self.state.lock:
+            current_xml = str(getattr(self.state, "xml_file", "") or "")
+
         cmd = [
             sys.executable,
             str(script_path),
             "--config",
             str(config_path),
-            "--all-xml",
+            "--xml",
+            str(current_xml),
             "--progress-file",
             str(progress_path),
         ]
@@ -355,6 +478,12 @@ class OptimizationHeadlessMixin:
             self.state.optimization_best_history.clear()
             self.state.optimization_batch_best_history.clear()
             self.state.optimization_status = f"headless started: {script_path.name}"
+            self.state.mode = "pause"
+            self._headless_baseline_sensor_overrides = {
+                str(k): dict(v)
+                for k, v in dict(getattr(self.state, "sensor_model_overrides", {}) or {}).items()
+                if isinstance(k, str) and isinstance(v, dict)
+            }
 
         popen_kwargs = {"cwd": str(repo_root)}
         if os.name != "nt":

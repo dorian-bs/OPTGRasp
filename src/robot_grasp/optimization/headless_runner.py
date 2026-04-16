@@ -17,6 +17,7 @@ Invariants and safety constraints:
 
 from __future__ import annotations
 
+import collections
 import json
 import logging
 import time
@@ -76,6 +77,33 @@ def _write_progress_file(progress_path: Path | None, payload: dict[str, Any]) ->
     except (OSError, TypeError, ValueError):
         log_event(logger, logging.WARNING, "progress_file_write_failed",
                   "Failed to write optimization progress file", path=str(progress_path))
+
+
+def _snapshot_evolution_data(state: Any) -> dict[str, Any]:
+    """Read evolution tracking data from state under lock and return serializable dicts."""
+    with state.lock:
+        x_hist_raw = getattr(state, "optimization_individual_index_history", None)
+        x_hist = [float(v) for v in list(x_hist_raw)] if x_hist_raw is not None else []
+
+        numeric_raw = dict(getattr(state, "optimization_evolved_numeric_history", {}) or {})
+        numeric = {
+            str(k): [float(v) for v in list(vals or [])]
+            for k, vals in numeric_raw.items()
+        }
+
+        categorical_raw = dict(getattr(state, "optimization_evolved_categorical_fraction_history", {}) or {})
+        categorical: dict[str, dict[str, list[float]]] = {}
+        for param, cat_map in categorical_raw.items():
+            categorical[str(param)] = {
+                str(cat): [float(v) for v in list(fracs or [])]
+                for cat, fracs in dict(cat_map or {}).items()
+            }
+
+    return {
+        "individual_index_history": x_hist,
+        "evolved_numeric_history": numeric,
+        "evolved_categorical_fraction_history": categorical,
+    }
 
 
 def build_headless_session(state: Any, config: dict[str, Any], *, session_class: type | None = None) -> Any:
@@ -255,6 +283,8 @@ def run_headless_optimization_batch(
                 status = str(getattr(state, "optimization_status", "") or "")
                 generation = int(getattr(state, "optimization_generation", 0) or 0)
 
+            evolution_data = _snapshot_evolution_data(state)
+
             _write_progress_file(
                 progress_path,
                 {
@@ -267,6 +297,7 @@ def run_headless_optimization_batch(
                     "generation_best_history": best_hist,
                     "status": str(status),
                     "done": bool(_payload.get("done", False)),
+                    **evolution_data,
                 },
             )
 
@@ -279,9 +310,21 @@ def run_headless_optimization_batch(
                 "best_fitness": float(getattr(state, "optimization_best_fitness", float("-inf"))),
                 "status": str(getattr(state, "optimization_status", "") or ""),
             }
+            best_candidates_raw = list(getattr(state, "optimization_best_candidates", []))
             results.append(
                 dict(result_entry)
             )
+
+        best_candidates_serialized = []
+        for row in best_candidates_raw:
+            if not isinstance(row, dict):
+                continue
+            best_candidates_serialized.append({
+                "candidate": dict(row.get("candidate", {}) or {}),
+                "fitness": float(row.get("fitness", float("-inf"))),
+                "metrics": dict(row.get("metrics", {}) or {}),
+                "generation": int(row.get("generation", 0) or 0),
+            })
 
         _write_progress_file(
             progress_path,
@@ -295,6 +338,8 @@ def run_headless_optimization_batch(
                 "generation_best_history": [float(v) for v in list(getattr(state, "optimization_best_history", []))],
                 "status": str(result_entry["status"]),
                 "done": True,
+                "result_file": str(result_entry["result_file"]),
+                "best_candidates": best_candidates_serialized,
             },
         )
 

@@ -266,6 +266,15 @@ class PhysicsThreadEnvMixin:
         )
         sp_cache = self._get_sensor_processor_cache() if is_optimization else None
         include_tangential = not is_optimization
+
+        # Free the old environment before allocating a new one to reduce peak
+        # memory.  With 32 parallel workers this prevents transient 2x memory
+        # spikes that can trigger MuJoCo "Could not allocate memory" errors.
+        old_env = getattr(self, "env", None)
+        if old_env is not None:
+            self.env = None
+            del old_env
+
         if has_include:
             self.env = PinchTaskEnv(
                 xml_string,
