@@ -15,12 +15,20 @@ Invariants and safety constraints:
 
 from __future__ import annotations
 
+import math
 from pathlib import Path
 from typing import Any, Mapping
 
 import numpy as np
 
 from . import defaults as sensor_defaults
+
+
+def _float_force(value: float | np.ndarray) -> float:
+    """Fast scalar coercion -- avoids np.asarray when input is already a number."""
+    if isinstance(value, (int, float)):
+        return float(value)
+    return float(np.asarray(value, dtype=np.float64).reshape(-1)[0])
 
 
 class BaseSensor:
@@ -65,6 +73,13 @@ class IdealSensor(BaseSensor):
     def _clip_force(self, values: Any) -> Any:
         if not self.saturate_limits:
             return values
+        if isinstance(values, (int, float)):
+            out = float(values)
+            if self.min_force_n is not None:
+                out = max(out, self.min_force_n)
+            if self.max_force_n is not None:
+                out = min(out, self.max_force_n)
+            return out
         out = np.asarray(values, dtype=np.float64)
         if self.min_force_n is not None:
             out = np.maximum(out, self.min_force_n)
@@ -76,6 +91,8 @@ class IdealSensor(BaseSensor):
         """Read raw force directly from MuJoCo sensordata and apply optional saturation clipping."""
         _ = dt
         _ = context
+        if isinstance(ideal_force, (int, float)):
+            return self._clip_force(float(ideal_force))
         arr = self._clip_force(np.asarray(ideal_force, dtype=np.float64))
         if arr.ndim == 0:
             return float(arr)
@@ -83,6 +100,8 @@ class IdealSensor(BaseSensor):
 
     def infer_force(self, reading: float | np.ndarray) -> Any:
         """Return the reading unchanged since ideal readings are already in newtons."""
+        if isinstance(reading, (int, float)):
+            return self._clip_force(float(reading))
         arr = self._clip_force(np.asarray(reading, dtype=np.float64))
         if arr.ndim == 0:
             return float(arr)
@@ -127,7 +146,7 @@ class PassiveMechanicalSensor(BaseSensor):
         self._young_modulus_pa = max(1.0, float(young_modulus_pa))
         self._contact_frequency_hz = max(1.0, float(contact_frequency_hz))
         self._compliance_reference_pa = max(1.0, float(compliance_reference_pa))
-        self._hysteresis_loss_fraction = float(np.clip(hysteresis_loss_fraction, 0.0, 1.0))
+        self._hysteresis_loss_fraction = min(max(float(hysteresis_loss_fraction), 0.0), 1.0)
         self._saturation_ceiling_n = max(0.0, float(saturation_ceiling_n))
         self.min_force_n = None if min_force_n is None else float(min_force_n)
         self.max_force_n = None if max_force_n is None else float(max_force_n)
@@ -136,19 +155,17 @@ class PassiveMechanicalSensor(BaseSensor):
         self._prev_force: float = 0.0
         self._prev_sensed: float = 0.0
 
+        # Pre-compute immutable derived alpha
+        freq_scale = max(1e-6, self._contact_frequency_hz / sensor_defaults.DEFAULT_P1_REFERENCE_FREQUENCY_HZ)
+        effective_ref = self._compliance_reference_pa / freq_scale
+        self._compliance_alpha_cached = float(self._young_modulus_pa / (self._young_modulus_pa + effective_ref))
+
     # -- Derived properties --------------------------------------------------
 
     @property
     def compliance_alpha(self) -> float:
-        """Compliance filter coefficient derived from Young's modulus and contact frequency.
-
-        Higher Young's modulus (stiffer material) yields higher alpha (faster
-        response).  Higher contact frequency relative to the reference also
-        increases alpha.
-        """
-        freq_scale = max(1e-6, self._contact_frequency_hz / sensor_defaults.DEFAULT_P1_REFERENCE_FREQUENCY_HZ)
-        effective_ref = self._compliance_reference_pa / freq_scale
-        return float(self._young_modulus_pa / (self._young_modulus_pa + effective_ref))
+        """Compliance filter coefficient derived from Young's modulus and contact frequency."""
+        return self._compliance_alpha_cached
 
     # -- Internal helpers -----------------------------------------------------
 
@@ -156,7 +173,7 @@ class PassiveMechanicalSensor(BaseSensor):
         """Soft-clamp force at material-dependent ceiling using tanh."""
         if self._saturation_ceiling_n <= 0.0:
             return force_n
-        return float(self._saturation_ceiling_n * np.tanh(force_n / self._saturation_ceiling_n))
+        return float(self._saturation_ceiling_n * math.tanh(force_n / self._saturation_ceiling_n))
 
     def _clip_force(self, value: float) -> float:
         """Apply hard min/max force limits when saturation is enabled."""
@@ -190,7 +207,7 @@ class PassiveMechanicalSensor(BaseSensor):
         Return the filtered sensed force in newtons after optional hard limits.
         """
         _ = dt
-        force_n = float(np.asarray(ideal_force, dtype=np.float64).reshape(-1)[0])
+        force_n = _float_force(ideal_force)
 
         # Temperature placeholder (identity scaling, ready for Phase 2.7)
         temp_scale = self._temperature_scale(context)
@@ -220,7 +237,7 @@ class PassiveMechanicalSensor(BaseSensor):
         For a passive mechanical sensor the reading is already in force units.
         No electrical-to-force conversion is needed.
         """
-        val = float(np.asarray(reading, dtype=np.float64).reshape(-1)[0])
+        val = _float_force(reading)
         return self._clip_force(val)
 
     def signal_vector(self) -> np.ndarray:
@@ -271,7 +288,7 @@ class AnalyticalPneumaticSensor(BaseSensor):
         self.vmax = None if max_voltage_v is None else float(max_voltage_v)
         self.force_deadzone_n = max(0.0, float(force_deadzone_n))
         self.depth_force_consistency_ratio = max(0.0, float(depth_force_consistency_ratio))
-        self.depth_force_blend = float(np.clip(depth_force_blend, 0.0, 1.0))
+        self.depth_force_blend = min(max(float(depth_force_blend), 0.0), 1.0)
         self.depth_dynamics_tau_s = max(0.0, float(depth_dynamics_tau_s))
         self._last_voltage = 0.0
         self._last_depth_m = 0.0
@@ -301,7 +318,7 @@ class AnalyticalPneumaticSensor(BaseSensor):
 
         Apply first-order dynamics and polynomial depth-to-voltage mapping.
         """
-        force_n = max(0.0, float(np.asarray(ideal_force, dtype=np.float64).reshape(-1)[0]))
+        force_n = max(0.0, _float_force(ideal_force))
         force_depth_m = force_n / self.stiffness_n_per_m
         context_depth_m = self._coerce_depth_from_context(context, force_depth_m)
 
@@ -330,7 +347,7 @@ class AnalyticalPneumaticSensor(BaseSensor):
             dt_s = None
 
         if self.depth_dynamics_tau_s > 0.0 and dt_s is not None and dt_s > 0.0:
-            alpha = 1.0 - float(np.exp(-dt_s / self.depth_dynamics_tau_s))
+            alpha = 1.0 - math.exp(-dt_s / self.depth_dynamics_tau_s)
             depth_m = ((1.0 - alpha) * self._last_depth_m) + (alpha * target_depth_m)
         else:
             depth_m = target_depth_m
@@ -347,7 +364,7 @@ class AnalyticalPneumaticSensor(BaseSensor):
     def infer_force(self, reading: float | np.ndarray) -> float:
         """Infer contact force from a voltage reading via polynomial inversion."""
         try:
-            voltage = float(np.asarray(reading, dtype=np.float64).reshape(-1)[0])
+            voltage = _float_force(reading)
         except (TypeError, ValueError, IndexError):
             return 0.0
 
@@ -363,9 +380,10 @@ class AnalyticalPneumaticSensor(BaseSensor):
             b = self.c1
             c = self.c0 - voltage
             disc = max(0.0, (b * b) - (4.0 * a * c))
-            root1 = (-b + np.sqrt(disc)) / (2.0 * a)
-            root2 = (-b - np.sqrt(disc)) / (2.0 * a)
-            candidates = [float(r) for r in (root1, root2) if np.isfinite(r)]
+            sqrt_disc = math.sqrt(disc)
+            root1 = (-b + sqrt_disc) / (2.0 * a)
+            root2 = (-b - sqrt_disc) / (2.0 * a)
+            candidates = [r for r in (root1, root2) if math.isfinite(r)]
             positives = [r for r in candidates if r >= 0.0]
             depth_m = min(positives) if positives else 0.0
 
@@ -408,10 +426,11 @@ class AnalyticalPneumaticSensor(BaseSensor):
             return float(forces[0])
 
         if n_channels == 2:
-            f_avg = float(np.mean(forces))
-            f_max = float(np.max(forces))
-            f_min = float(np.min(forces))
-            blend = float(np.clip(abs(f_max - f_min) / 1.2, 0.0, 1.0))
+            f0, f1 = float(forces[0]), float(forces[1])
+            f_avg = (f0 + f1) * 0.5
+            f_max = max(f0, f1)
+            f_min = min(f0, f1)
+            blend = min(max(abs(f_max - f_min) / 1.2, 0.0), 1.0)
             return blend * f_max + (1.0 - blend) * f_avg
 
         # 3+ channels: median-like blend with lower quantile
@@ -467,6 +486,7 @@ class SurrogateSensor(BaseSensor):
         self._inverse_layers: list[tuple[np.ndarray, np.ndarray]] = []
         self._last_signal = np.zeros((self.output_dim,), dtype=np.float64)
         self._last_force_n = 0.0
+        self._feature_buf = np.zeros(3, dtype=np.float64)
         self._load_artifact_if_available()
 
         # Accept externally supplied inverse weights (override artifact-loaded ones).
@@ -550,11 +570,11 @@ class SurrogateSensor(BaseSensor):
         if not isinstance(context, Mapping):
             return 0.0, 0.0
 
-        # Prefer fingertip-surface coordinates when provided (arc-length, axial).
-        # Keep backward compatibility with legacy local planar contact_xy.
         raw = context.get("contact_surface_xy", None)
         if raw is None:
             raw = context.get("contact_xy", [0.0, 0.0])
+        if isinstance(raw, (list, tuple)) and len(raw) >= 2:
+            return float(raw[0]), float(raw[1])
         arr = np.asarray(raw, dtype=np.float64).reshape(-1)
         x = float(arr[0]) if arr.size > 0 else 0.0
         y = float(arr[1]) if arr.size > 1 else 0.0
@@ -570,15 +590,12 @@ class SurrogateSensor(BaseSensor):
         return max(0.0, self._last_force_n * self.force_to_depth_m_per_n)
 
     def _forward_signal(self, features: np.ndarray) -> np.ndarray:
-        x = np.asarray(features, dtype=np.float64).reshape(3)
-
         if self._layers:
-            out = x
+            out = features
             for idx, (w, b) in enumerate(self._layers):
                 out = (out @ w) + b
                 if idx < (len(self._layers) - 1):
                     out = np.tanh(out)
-            out = np.asarray(out, dtype=np.float64).reshape(-1)
             if out.size != self.output_dim:
                 if out.size < self.output_dim:
                     pad = np.zeros((self.output_dim - out.size,), dtype=np.float64)
@@ -589,8 +606,8 @@ class SurrogateSensor(BaseSensor):
 
         # Deterministic fallback when no artifact is provided.
         idx = np.arange(self.output_dim, dtype=np.float64)
-        phase = (0.9 * x[0]) + (1.3 * x[1]) + (2.2 * x[2])
-        amp = max(0.0, x[2])
+        phase = (0.9 * features[0]) + (1.3 * features[1]) + (2.2 * features[2])
+        amp = max(0.0, features[2])
         base = np.sin((idx + 1.0) * phase) + 0.5 * np.cos((idx + 1.0) * (phase + 0.37))
         return self.output_scale * amp * base
 
@@ -602,7 +619,7 @@ class SurrogateSensor(BaseSensor):
         if self.scalar_mode == "max_abs":
             return float(np.max(np.abs(signal)))
         # default: l2 norm normalized by sqrt(dim)
-        return float(np.linalg.norm(signal) / np.sqrt(float(signal.size)))
+        return math.sqrt(float(np.dot(signal, signal)) / signal.size)
 
     def read(self, ideal_force: float | np.ndarray, dt: float | None = None, context: Mapping[str, Any] | None = None) -> float:
         """Read contact geometry and compute force estimate using surrogate MLP.
@@ -610,21 +627,16 @@ class SurrogateSensor(BaseSensor):
         Map (x, y, depth) features through the forward MLP to produce a signal vector.
         """
         _ = dt
-        raw_force = float(np.asarray(ideal_force, dtype=np.float64).reshape(-1)[0])
+        raw_force = _float_force(ideal_force)
         self._last_force_n = max(0.0, raw_force) if self.saturate_limits else raw_force
 
         x_m, y_m = self._coerce_xy(context)
         depth_m = self._coerce_depth(context)
-        features = np.array(
-            [
-                x_m / self.input_scale_xy_m,
-                y_m / self.input_scale_xy_m,
-                depth_m / self.input_scale_depth_m,
-            ],
-            dtype=np.float64,
-        )
+        self._feature_buf[0] = x_m / self.input_scale_xy_m
+        self._feature_buf[1] = y_m / self.input_scale_xy_m
+        self._feature_buf[2] = depth_m / self.input_scale_depth_m
 
-        self._last_signal = self._forward_signal(features)
+        self._last_signal = self._forward_signal(self._feature_buf)
         return self._clip_scalar_output(self._scalarize(self._last_signal))
 
     def _inverse_forward(self, signal: np.ndarray) -> float:
@@ -638,7 +650,7 @@ class SurrogateSensor(BaseSensor):
             if idx < (len(self._inverse_layers) - 1):
                 x = np.maximum(0.0, x)  # ReLU
         force = float(x.reshape(-1)[0])
-        return float(np.clip(force, 0.0, self.max_force_n))
+        return min(max(force, 0.0), self.max_force_n)
 
     def infer_force(self, reading: float | np.ndarray) -> float:
         """Infer force from the latest signal vector.
@@ -655,7 +667,7 @@ class SurrogateSensor(BaseSensor):
 
     def signal_vector(self) -> np.ndarray:
         """Return the MLP output signal vector for diagnostic logging."""
-        return np.asarray(self._last_signal, dtype=np.float64).copy()
+        return self._last_signal.copy()
 
     def reset(self) -> None:
         """Clear internal state for a new episode."""

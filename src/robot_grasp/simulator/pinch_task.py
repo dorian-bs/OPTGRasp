@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import math
 from pathlib import Path
 from typing import Any
 
@@ -194,6 +195,7 @@ class PinchTaskEnv:
         self._refresh_sensor_metadata()
         self._build_sensor_classification_cache()
         self._build_kinematic_metadata()
+        self._build_perf_caches()
 
     # ------------------------------------------------------------------
     # Sensor classification caches
@@ -280,6 +282,35 @@ class PinchTaskEnv:
             return float(sensor_defaults.DEFAULT_ANALYTICAL_STIFFNESS_N_PER_M)
 
     # ------------------------------------------------------------------
+    # Performance caches (pre-computed at init, avoid per-step overhead)
+    # ------------------------------------------------------------------
+
+    def _build_perf_caches(self) -> None:
+        """Pre-compute reusable buffers, geometry lookups, and merged context dicts."""
+        # A1: Contact loop scratch buffers
+        self._cpos_buf = np.zeros(3, dtype=np.float64)
+        self._diff_buf = np.zeros(3, dtype=np.float64)
+        self._local_buf = np.zeros(3, dtype=np.float64)
+        self._best_wrench_buf = np.zeros(6, dtype=np.float64)
+
+        # A3: Pre-merged static context dicts (default_ctx + sensor_ctx)
+        self._merged_static_ctx: dict[str, dict] = {}
+        for name in self.active_sensors:
+            base = dict(self._default_sensor_context.get(name, {}))
+            base.update(self.sensor_context.get(name, {}))
+            self._merged_static_ctx[name] = base
+
+        # A4: Geometry lookups cached per sensor
+        self._cached_tip_radius: dict[str, float] = {}
+        self._cached_surface_half_length: dict[str, float] = {}
+        self._cached_is_right_tip: dict[str, bool] = {}
+        for name in self.active_sensors:
+            cfg = self.sensor_configs.get(str(name), {})
+            self._cached_tip_radius[name] = _geom.sensor_tip_radius_m(cfg)
+            self._cached_surface_half_length[name] = _geom.sensor_surface_half_length_m(cfg)
+            self._cached_is_right_tip[name] = _geom.is_right_tip_sensor(name)
+
+    # ------------------------------------------------------------------
     # Kinematic metadata and observation extraction
     # ------------------------------------------------------------------
 
@@ -335,6 +366,28 @@ class PinchTaskEnv:
                 self._object_free_joint_qvel_slice = slice(qvel_adr, qvel_adr + 6)
                 break
 
+        # A5: Pre-compute numpy index arrays for vectorized kinematic reads
+        if self._actuated_joint_ids:
+            self._qvel_idx_arr = np.array(
+                [int(self.model.jnt_dofadr[j]) for j in self._actuated_joint_ids],
+                dtype=np.intp,
+            )
+        else:
+            self._qvel_idx_arr = np.array([], dtype=np.intp)
+
+        if self._finger_joint_ids:
+            self._finger_dof_arr = np.array(
+                [int(self.model.jnt_dofadr[j]) for j in self._finger_joint_ids],
+                dtype=np.intp,
+            )
+        else:
+            self._finger_dof_arr = np.array([], dtype=np.intp)
+
+        if self._fingertip_body_ids:
+            self._fingertip_body_id_arr = np.array(self._fingertip_body_ids, dtype=np.intp)
+        else:
+            self._fingertip_body_id_arr = np.array([], dtype=np.intp)
+
     def _get_kinematic_observations(self) -> dict[str, Any]:
         """Extract kinematic state from MuJoCo data arrays.
 
@@ -344,35 +397,23 @@ class PinchTaskEnv:
             gripper_closing_velocity: scalar sum of absolute finger joint velocities.
             object_velocity: 1-D array (6,) of object free-joint qvel, or zeros.
         """
-        # Joint velocities for actuated joints
-        if self._actuated_joint_ids:
-            qvel_indices = [int(self.model.jnt_dofadr[j]) for j in self._actuated_joint_ids]
-            joint_velocities = np.array(
-                [float(self.data.qvel[idx]) for idx in qvel_indices],
-                dtype=np.float64,
-            )
+        # A5: Joint velocities via vectorized index array
+        if self._qvel_idx_arr.size > 0:
+            joint_velocities = self.data.qvel[self._qvel_idx_arr].astype(np.float64)
         else:
             joint_velocities = np.zeros(0, dtype=np.float64)
 
-        # Fingertip body accelerations (6-DOF from data.cacc)
-        if self._fingertip_body_ids:
-            fingertip_accs = np.zeros((len(self._fingertip_body_ids), 6), dtype=np.float64)
-            for i, bid in enumerate(self._fingertip_body_ids):
-                try:
-                    fingertip_accs[i, :] = self.data.cacc[bid]
-                except (IndexError, TypeError, ValueError):
-                    pass
+        # A5: Fingertip body accelerations via vectorized index array
+        if self._fingertip_body_id_arr.size > 0:
+            fingertip_accs = self.data.cacc[self._fingertip_body_id_arr].astype(np.float64)
         else:
             fingertip_accs = np.zeros((0, 6), dtype=np.float64)
 
-        # Gripper closing velocity: sum of absolute qvel across finger joints
-        closing_vel = 0.0
-        for j in self._finger_joint_ids:
-            try:
-                dof_adr = int(self.model.jnt_dofadr[j])
-                closing_vel += abs(float(self.data.qvel[dof_adr]))
-            except (IndexError, TypeError, ValueError):
-                continue
+        # A5: Gripper closing velocity via vectorized index array
+        if self._finger_dof_arr.size > 0:
+            closing_vel = float(np.sum(np.abs(self.data.qvel[self._finger_dof_arr])))
+        else:
+            closing_vel = 0.0
 
         # Object velocity (6-DOF) from free joint
         if self._object_free_joint_qvel_slice is not None:
@@ -398,6 +439,9 @@ class PinchTaskEnv:
     # ------------------------------------------------------------------
 
     def _sensor_tip_radius_m(self, sensor_name: str) -> float:
+        cached = self._cached_tip_radius.get(sensor_name)
+        if cached is not None:
+            return cached
         cfg = self.sensor_configs.get(str(sensor_name), {})
         return _geom.sensor_tip_radius_m(cfg)
 
@@ -406,6 +450,9 @@ class PinchTaskEnv:
         return _geom.sensor_tip_length_m(cfg)
 
     def _sensor_surface_half_length_m(self, sensor_name: str) -> float:
+        cached = self._cached_surface_half_length.get(sensor_name)
+        if cached is not None:
+            return cached
         cfg = self.sensor_configs.get(str(sensor_name), {})
         return _geom.sensor_surface_half_length_m(cfg)
 
@@ -552,6 +599,11 @@ class PinchTaskEnv:
         else:
             contact_iter = range(ncon)
 
+        # A2: Track best wrench to avoid duplicate mj_contactForce in _build_contact_context
+        best_wrench = np.zeros(6, dtype=np.float64)
+        # A1: Use pre-allocated scratch buffers
+        _diff = self._diff_buf
+
         for idx in contact_iter:
             if relevant_indices is None:
                 if not self._contact_touches_site_branch(idx, site_body_id):
@@ -559,7 +611,8 @@ class PinchTaskEnv:
 
             contact = self.data.contact[idx]
             cpos = np.asarray(contact.pos[:3], dtype=np.float64).reshape(3)
-            dist = float(np.linalg.norm(cpos - site_pos))
+            np.subtract(cpos, site_pos, out=_diff)
+            dist = math.sqrt(float(_diff[0]) ** 2 + float(_diff[1]) ** 2 + float(_diff[2]) ** 2)
             if dist < best_dist:
                 best_idx = idx
                 best_dist = dist
@@ -570,23 +623,26 @@ class PinchTaskEnv:
             except (TypeError, ValueError):
                 continue
 
+            # A2: Cache wrench for nearest contact
+            if idx == best_idx:
+                best_wrench[:] = wrench
+
             normal_force = float(max(0.0, wrench[0]))
             total_normal_force += normal_force
-            # Tangential force: L2 norm of wrench tangent components (indices 1,2).
-            tangent_force = float(np.sqrt(wrench[1] ** 2 + wrench[2] ** 2))
+            tangent_force = math.sqrt(float(wrench[1]) ** 2 + float(wrench[2]) ** 2)
             total_tangent_force += tangent_force
             contact_count += 1
 
             if normal_force <= 0.0:
                 continue
 
-            local = site_rot_t @ (cpos - site_pos)
-            weighted_local += normal_force * np.asarray(local[:3], dtype=np.float64)
+            local = site_rot_t @ _diff
+            weighted_local += normal_force * local
             total_weight += normal_force
             used_weighted_contacts += 1
             if normal_force > strongest_force:
                 strongest_force = normal_force
-                strongest_local = np.asarray(local[:3], dtype=np.float64)
+                strongest_local = local.copy()
 
         weighted_local_out = None
         if total_weight > 1e-9:
@@ -616,6 +672,7 @@ class PinchTaskEnv:
             "summed_tangent_force": float(total_tangent_force),
             "contact_count": int(contact_count),
             "site_rot": site_rot,
+            "nearest_wrench": best_wrench,
         }
 
     def _clip_modeled_force(self, force_n: float) -> float:
@@ -724,11 +781,16 @@ class PinchTaskEnv:
         tip_radius = float(self._sensor_tip_radius_m(sensor_name))
         tip_length = float(2.0 * self._sensor_surface_half_length_m(sensor_name))
 
-        wrench = np.zeros(6, dtype=np.float64)
-        try:
-            mujoco.mj_contactForce(self.model, self.data, int(contact_idx), wrench)
-        except (TypeError, ValueError):
-            wrench[:] = 0.0
+        # A2: Use cached wrench from scan instead of re-calling mj_contactForce
+        cached_wrench = contact_metrics.get("nearest_wrench")
+        if cached_wrench is not None and isinstance(cached_wrench, np.ndarray) and cached_wrench.size >= 6:
+            wrench = cached_wrench
+        else:
+            wrench = np.zeros(6, dtype=np.float64)
+            try:
+                mujoco.mj_contactForce(self.model, self.data, int(contact_idx), wrench)
+            except (TypeError, ValueError):
+                wrench[:] = 0.0
 
         normal_force = float(max(0.0, wrench[0]))
         summed_normal_force = float(contact_metrics.get("summed_normal_force", 0.0))
@@ -906,12 +968,11 @@ class PinchTaskEnv:
             adr = self.model.sensor_adr[sensor_id]
             dim = self.model.sensor_dim[sensor_id]
 
-            raw_val = self.data.sensordata[adr:adr+dim].copy()
-
             if dim == 1:
-                ctx = dict(self._default_sensor_context.get(name, {}))
-                ctx.update(self.sensor_context.get(name, {}))
-                raw_scalar = float(raw_val[0]) if raw_val.size > 0 else 0.0
+                # A6: Read scalar directly, skip .copy() slice
+                raw_scalar = float(self.data.sensordata[adr])
+                # A3: Use pre-merged static context instead of rebuilding each step
+                ctx = dict(self._merged_static_ctx.get(name, {}))
                 contact_ctx = self._build_contact_context(name, raw_scalar=raw_scalar)
                 ctx.update(contact_ctx)
                 ctx.setdefault("sim_time", sim_time)
@@ -935,7 +996,7 @@ class PinchTaskEnv:
                     if signal.size > 0:
                         sensor_signals[name] = signal
             else:
-                obs[name] = raw_val
+                obs[name] = self.data.sensordata[adr:adr + dim].copy()
 
         if sensor_signals:
             obs["__sensor_signals__"] = sensor_signals
