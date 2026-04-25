@@ -20,15 +20,21 @@ Invariants and safety constraints:
 # Canonical model names and available options
 DEFAULT_SENSOR_MODEL = "ideal"
 DEFAULT_TACTILE_SENSOR_MODEL = "N1"
-SENSOR_MODEL_OPTIONS = ("ideal", "P1", "N1", "A2")
+SENSOR_MODEL_OPTIONS = ("ideal", "P1", "N1", "A2", "R1", "D1", "H1")
 
 PASSIVE_SENSOR_FAMILIES = {"P1"}
 ANALYTICAL_SENSOR_FAMILIES = {"N1"}
 SURROGATE_SENSOR_FAMILIES = {"A2"}
+RESISTIVE_SENSOR_FAMILIES = {"R1"}
+PIEZOELECTRIC_SENSOR_FAMILIES = {"D1"}
+HALL_SENSOR_FAMILIES = {"H1"}
 MODELED_SENSOR_FAMILIES = (
     PASSIVE_SENSOR_FAMILIES
     | ANALYTICAL_SENSOR_FAMILIES
     | SURROGATE_SENSOR_FAMILIES
+    | RESISTIVE_SENSOR_FAMILIES
+    | PIEZOELECTRIC_SENSOR_FAMILIES
+    | HALL_SENSOR_FAMILIES
 )
 # Families accepted by tip XML injection (includes IDEAL explicitly).
 INJECTABLE_TIP_SENSOR_FAMILIES = MODELED_SENSOR_FAMILIES | {"IDEAL"}
@@ -36,12 +42,18 @@ _PROCESSOR_BY_IMPLEMENTED_MODEL = {
     "P1": "passive",
     "N1": "analytical",
     "A2": "surrogate",
+    "R1": "resistive",
+    "D1": "piezoelectric",
+    "H1": "hall",
 }
 
 SENSOR_FAMILY_DEFAULTS = {
     "passive_families": PASSIVE_SENSOR_FAMILIES,
     "analytical_families": ANALYTICAL_SENSOR_FAMILIES,
     "surrogate_families": SURROGATE_SENSOR_FAMILIES,
+    "resistive_families": RESISTIVE_SENSOR_FAMILIES,
+    "piezoelectric_families": PIEZOELECTRIC_SENSOR_FAMILIES,
+    "hall_families": HALL_SENSOR_FAMILIES,
     "modeled_families": MODELED_SENSOR_FAMILIES,
     "injectable_tip_families": INJECTABLE_TIP_SENSOR_FAMILIES,
     "processor_by_implemented_model": _PROCESSOR_BY_IMPLEMENTED_MODEL,
@@ -124,6 +136,9 @@ TIP_MATERIAL_PROFILE_BY_FAMILY = {
     "P1": TIP_MATERIAL_PROFILE_PASSIVE_STRUCTURAL,
     "N1": TIP_MATERIAL_PROFILE_FORCE_TRACKING,
     "A2": TIP_MATERIAL_PROFILE_SOFT_BIOMIMETIC,
+    "R1": TIP_MATERIAL_PROFILE_PASSIVE_STRUCTURAL,
+    "D1": TIP_MATERIAL_PROFILE_FORCE_TRACKING,
+    "H1": TIP_MATERIAL_PROFILE_SOFT_BIOMIMETIC,
 }
 
 _TIP_MATERIAL_PROFILE_ALIASES = {
@@ -131,14 +146,17 @@ _TIP_MATERIAL_PROFILE_ALIASES = {
     TIP_MATERIAL_PROFILE_PASSIVE_STRUCTURAL: {
         "passive_structural",
         "p1",
+        "r1",
     },
     TIP_MATERIAL_PROFILE_FORCE_TRACKING: {
         "force_tracking",
         "n1",
+        "d1",
     },
     TIP_MATERIAL_PROFILE_SOFT_BIOMIMETIC: {
         "soft_biomimetic",
         "a2",
+        "h1",
     },
     TIP_MATERIAL_PROFILE_HUMAN_TOUCH: {"human_touch"},
 }
@@ -162,6 +180,9 @@ BENCHMARK_MODE_IDEAL = "ideal"
 BENCHMARK_MODE_PASSIVE = "passive"
 BENCHMARK_MODE_ANALYTICAL = "analytical"
 BENCHMARK_MODE_SURROGATE = "surrogate"
+BENCHMARK_MODE_RESISTIVE = "resistive"
+BENCHMARK_MODE_PIEZOELECTRIC = "piezoelectric"
+BENCHMARK_MODE_HALL = "hall"
 
 # Analytical (N1) defaults
 DEFAULT_ANALYTICAL_STIFFNESS_N_PER_M = 3000.0
@@ -191,6 +212,43 @@ DEFAULT_P1_REFERENCE_FREQUENCY_HZ = 500.0  # Hz, reference frequency for alpha n
 DEFAULT_P1_COMPLIANCE_REFERENCE_PA = 1.4e4  # Pa, tuned for alpha ~0.70 at default E
 DEFAULT_P1_HYSTERESIS_LOSS_FRACTION = 0.12  # Fraction of energy lost in loading/unloading
 DEFAULT_P1_SATURATION_CEILING_N = 20.0  # N, soft-clamp ceiling for material-dependent saturation
+
+# Piezoresistive FSR (R1) defaults.
+# Quantum-tunneling conductive polymer: R = R0 / (1 + (F / F_ref)^alpha).
+# Readout via voltage divider with a fixed series resistor against V_cc.
+DEFAULT_R1_R0_OHMS = 1.0e6              # Ohm, no-load resistance of the polymer
+DEFAULT_R1_R_FIXED_OHMS = 1.0e4         # Ohm, divider series resistor
+DEFAULT_R1_V_CC_V = 5.0                 # V, supply voltage
+DEFAULT_R1_ALPHA = 0.85                 # power-law exponent for the F -> R relation
+DEFAULT_R1_F_REF_N = 1.0                # N, reference force normalising the power law
+DEFAULT_R1_HYSTERESIS_FRACTION = 0.05   # fraction reducing alpha on unloading
+DEFAULT_R1_NOISE_V_RMS = 0.0            # V, additive white noise std-dev (0 = deterministic)
+DEFAULT_R1_MIN_VOLTAGE_V = 0.0
+DEFAULT_R1_MAX_VOLTAGE_V = 5.0
+
+# Piezoelectric PVDF (D1) defaults.
+# Charge source Q = d33 * F * n in parallel with sensor capacitance C_s and
+# leakage resistance R_i, giving high-pass behaviour with tau = R_i * C_s.
+DEFAULT_D1_D33_PCN = 25.0               # pC/N, longitudinal piezoelectric coefficient (PVDF-typical)
+DEFAULT_D1_C_S_NF = 1.5                 # nF, sensor capacitance
+DEFAULT_D1_R_I_GOHM = 10.0              # GOhm, leakage resistance (sets tau)
+DEFAULT_D1_N_STACK = 1                  # number of stacked elements
+DEFAULT_D1_NOISE_V_RMS = 0.0            # V, additive white noise std-dev
+DEFAULT_D1_MIN_VOLTAGE_V = -10.0
+DEFAULT_D1_MAX_VOLTAGE_V = 10.0
+DEFAULT_D1_INTEGRATOR_LEAK_TAU_S = 0.5  # s, leaky integrator time-constant for infer_force fallback
+
+# Hall-effect (H1) magnetic tactile defaults.
+# Embedded dipole magnet displaced through an elastomer; B field at the Hall
+# element follows dipole law: B ~ mu0 * m / r^3 along the axis.
+DEFAULT_H1_MAGNET_MOMENT_AM2 = 0.05     # A*m^2, dipole magnetic moment
+DEFAULT_H1_REST_OFFSET_M = 4.0e-3       # m, undeformed magnet-to-Hall distance (z0)
+DEFAULT_H1_K_HALL_V_PER_T = 50.0        # V/T, Hall sensor sensitivity
+DEFAULT_H1_K_ELAST_N_PER_M = 5000.0     # N/m, normal elastomer stiffness mapping force <-> compression
+DEFAULT_H1_LATERAL_K_N_PER_M = 2500.0   # N/m, lateral stiffness used to back out (x,y) from contact_xy
+DEFAULT_H1_NOISE_T_RMS = 0.0            # T, Hall-element field noise std-dev
+DEFAULT_H1_MIN_VOLTAGE_V = -5.0
+DEFAULT_H1_MAX_VOLTAGE_V = 5.0
 
 # Default tip parameter presets used by `presets.py`
 DEFAULT_TIP_LENGTH_M = 0.06
@@ -330,6 +388,40 @@ PASSIVE_MECHANICAL_SENSOR_DEFAULTS = {
     "saturation_ceiling_n": DEFAULT_P1_SATURATION_CEILING_N,
 }
 
+PIEZORESISTIVE_SENSOR_DEFAULTS = {
+    "r0_ohms": DEFAULT_R1_R0_OHMS,
+    "r_fixed_ohms": DEFAULT_R1_R_FIXED_OHMS,
+    "v_cc_v": DEFAULT_R1_V_CC_V,
+    "alpha": DEFAULT_R1_ALPHA,
+    "f_ref_n": DEFAULT_R1_F_REF_N,
+    "hysteresis_fraction": DEFAULT_R1_HYSTERESIS_FRACTION,
+    "noise_v_rms": DEFAULT_R1_NOISE_V_RMS,
+    "min_voltage_v": DEFAULT_R1_MIN_VOLTAGE_V,
+    "max_voltage_v": DEFAULT_R1_MAX_VOLTAGE_V,
+}
+
+PIEZOELECTRIC_SENSOR_DEFAULTS = {
+    "d33_pcn": DEFAULT_D1_D33_PCN,
+    "c_s_nf": DEFAULT_D1_C_S_NF,
+    "r_i_gohm": DEFAULT_D1_R_I_GOHM,
+    "n_stack": DEFAULT_D1_N_STACK,
+    "noise_v_rms": DEFAULT_D1_NOISE_V_RMS,
+    "min_voltage_v": DEFAULT_D1_MIN_VOLTAGE_V,
+    "max_voltage_v": DEFAULT_D1_MAX_VOLTAGE_V,
+    "integrator_leak_tau_s": DEFAULT_D1_INTEGRATOR_LEAK_TAU_S,
+}
+
+HALL_SENSOR_DEFAULTS = {
+    "magnet_moment_am2": DEFAULT_H1_MAGNET_MOMENT_AM2,
+    "rest_offset_m": DEFAULT_H1_REST_OFFSET_M,
+    "k_hall_v_per_t": DEFAULT_H1_K_HALL_V_PER_T,
+    "k_elast_n_per_m": DEFAULT_H1_K_ELAST_N_PER_M,
+    "lateral_k_n_per_m": DEFAULT_H1_LATERAL_K_N_PER_M,
+    "noise_t_rms": DEFAULT_H1_NOISE_T_RMS,
+    "min_voltage_v": DEFAULT_H1_MIN_VOLTAGE_V,
+    "max_voltage_v": DEFAULT_H1_MAX_VOLTAGE_V,
+}
+
 SENSOR_CONTEXT_DEFAULTS = {
     "temperature_c": DEFAULT_SENSOR_CONTEXT_TEMPERATURE_C,
     "human_touch": DEFAULT_SENSOR_CONTEXT_HUMAN_TOUCH,
@@ -351,5 +443,8 @@ DEFAULTS_SECTIONS = {
     "passive_mechanical": PASSIVE_MECHANICAL_SENSOR_DEFAULTS,
     "analytical": ANALYTICAL_SENSOR_DEFAULTS,
     "surrogate": SURROGATE_SENSOR_DEFAULTS,
+    "piezoresistive": PIEZORESISTIVE_SENSOR_DEFAULTS,
+    "piezoelectric": PIEZOELECTRIC_SENSOR_DEFAULTS,
+    "hall": HALL_SENSOR_DEFAULTS,
     "context": SENSOR_CONTEXT_DEFAULTS,
 }

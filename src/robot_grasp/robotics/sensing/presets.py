@@ -73,6 +73,12 @@ def sensor_preset_for_model(model_name: str, sensor_name: str = "") -> dict[str,
             cfg["analytical"] = dict(sensor_defaults.ANALYTICAL_SENSOR_DEFAULTS)
         elif model == "A2":
             cfg["surrogate"] = _surrogate_defaults()
+        elif model == "R1":
+            cfg["piezoresistive"] = dict(sensor_defaults.PIEZORESISTIVE_SENSOR_DEFAULTS)
+        elif model == "D1":
+            cfg["piezoelectric"] = dict(sensor_defaults.PIEZOELECTRIC_SENSOR_DEFAULTS)
+        elif model == "H1":
+            cfg["hall"] = dict(sensor_defaults.HALL_SENSOR_DEFAULTS)
 
     if sensor_name:
         cfg["sensor_name"] = str(sensor_name)

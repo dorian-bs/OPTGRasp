@@ -1,8 +1,8 @@
 ---
 type: doc
 status: active
-updated: 2026-04-09
-tags: [sensor, n1, p1, a2, tactile]
+updated: 2026-04-25
+tags: [sensor, n1, p1, a2, r1, d1, h1, tactile]
 ---
 
 > **Nav:** [Home](../index.md) / [Design](.)
@@ -21,8 +21,13 @@ Sensor behavior must be empirically grounded while remaining stable in real-time
 | `P1` | Passive mechanical | Fingertip proxy relying on contact/material tuning. |
 | `N1` | Analytical pneumatic | Quadratic voltage-depth model with stiffness/compression dynamics. |
 | `A2` | Data-driven surrogate | MLP neural network from NPZ artifact. Maps (x, y, depth) to signal vector. |
+| `R1` | Piezoresistive (FSR) | Force-sensitive resistor with power-law R(F), voltage-divider readout, optional hysteresis. |
+| `D1` | Piezoelectric (PVDF) | Charge-mode element with RC high-pass discharge — responds to dF/dt, blind to static load. |
+| `H1` | Hall-effect magnetic | Magnetic dipole displaced by elastomer compression, multi-axis (Bx, By, Bz) Hall voltages. |
 
 Unknown model names safely fall back to `ideal`. Family routing is normalized and explicit in the factory layer.
+
+Concrete model classes live one-per-file under `robot_grasp/robotics/sensing/models/` (`_base.py`, `ideal.py`, `passive_p1.py`, `pneumatic_n1.py`, `surrogate_a2.py`, `resistive_r1.py`, `piezoelectric_d1.py`, `hall_h1.py`). The package `__init__.py` re-exports the canonical public surface.
 
 ## Sensor Pipeline
 
@@ -74,6 +79,53 @@ Uses exported NPZ artifact with selected channels + MLP weights/biases. Training
 **Forward model:** MLP maps `(x, y, depth)` to signal vector with tanh hidden activations.
 
 **Inverse model (optional):** A separate MLP stored in the same NPZ artifact under `inverse_weights_0`, `inverse_biases_0`, etc. Maps signal vector back to a scalar force estimate using ReLU hidden activations (final layer linear). Output is clamped to `[0, max_force_n]`. When inverse weights are absent, `infer_force()` falls back to the last applied force recorded during `read()`.
+
+### R1 (Piezoresistive FSR)
+Force-sensitive resistor whose bulk resistance follows a power law in applied force, read out via a fixed voltage divider. Implements `PiezoresistiveSensor` in `models/resistive_r1.py`.
+
+**Resistance model:**
+
+$$R(F) = R_0 \,/\, \left(1 + (F / F_\text{ref})^{\alpha}\right)$$
+
+**Divider voltage:**
+
+$$V = V_\text{cc} \cdot R_\text{fixed} \,/\, (R_\text{fixed} + R(F))$$
+
+**Inverse model:** algebraic — solve the divider for $R(F)$, then invert the power law.
+
+Optional unloading hysteresis (fraction of last peak voltage) and white voltage noise. Saturation clamps to `max_voltage_v`. Reference: [Wikipedia — Force-sensing resistor](https://en.wikipedia.org/wiki/Force-sensing_resistor).
+
+### D1 (Piezoelectric)
+Charge-generating element (PVDF or PZT) bled through finite input impedance — first-order high-pass dynamics. Static force is unrecoverable. Implements `PiezoelectricSensor` in `models/piezoelectric_d1.py`.
+
+**Sensitivity:** $S = d_{33} \cdot n / C_s$ (V/N), with $\tau = R_i \cdot C_s$.
+
+**Discrete update (backward Euler):**
+
+$$V_{k+1} = (V_k + S \cdot \Delta F) \,/\, (1 + \Delta t / \tau)$$
+
+**Inverse model:** static force is not observable from voltage alone; `infer_force` returns a leaky-integrator estimate of $\int F\,dt$ scaled by `integrator_leak_tau_s` rather than a true inversion.
+
+Reference: [Wikipedia — Piezoelectric sensor](https://en.wikipedia.org/wiki/Piezoelectric_sensor).
+
+### H1 (Hall-effect Magnetic)
+Permanent magnet embedded in compliant elastomer, displaced toward a Hall sensor by contact compression. The full magnetic dipole field couples normal and lateral force into a 3-axis voltage vector. Implements `HallEffectSensor` in `models/hall_h1.py`.
+
+**Geometry:** axial gap $z = z_0 - F / k_\text{elast}$; lateral offset $(x, y)$ from contact XY scaled by lateral compliance.
+
+**Dipole field at Hall element:**
+
+$$B_x = \frac{\mu_0 m}{4\pi} \cdot \frac{3 x z}{r^5}, \quad B_y = \frac{\mu_0 m}{4\pi} \cdot \frac{3 y z}{r^5}, \quad B_z = \frac{\mu_0 m}{4\pi} \cdot \frac{3 z^2 - r^2}{r^5}$$
+
+with $r = \sqrt{x^2 + y^2 + z^2}$.
+
+**Hall voltages:** $V_i = k_\text{hall} \cdot B_i$ for each axis. Scalar `read()` returns $V_z$; `signal_vector()` returns the full $(V_x, V_y, V_z)$.
+
+**Inverse model:** assumes axial-only contact; inverts the on-axis $B_z(z)$ relation to recover $z$, then $F = k_\text{elast} (z_0 - z)$.
+
+**Fallback:** missing `contact_xy` in context collapses to single-axis $B_z$ with a debug log — never silent zero.
+
+Reference: [Wikipedia — Hall effect sensor](https://en.wikipedia.org/wiki/Hall_effect_sensor), [Magnetic dipole](https://en.wikipedia.org/wiki/Magnetic_dipole).
 
 ## Sign Conventions
 

@@ -23,8 +23,11 @@ from typing import Any, Mapping
 from . import defaults as sensor_defaults
 from robot_grasp.robotics.sensing.models import (
     AnalyticalPneumaticSensor,
+    HallEffectSensor,
     IdealSensor,
     PassiveMechanicalSensor,
+    PiezoelectricSensor,
+    PiezoresistiveSensor,
     SurrogateSensor,
 )
 
@@ -44,6 +47,9 @@ __all__ = [
 _PASSIVE_SENSOR_FAMILIES = sensor_defaults.PASSIVE_SENSOR_FAMILIES
 _ANALYTICAL_SENSOR_FAMILIES = sensor_defaults.ANALYTICAL_SENSOR_FAMILIES
 _SURROGATE_SENSOR_FAMILIES = sensor_defaults.SURROGATE_SENSOR_FAMILIES
+_RESISTIVE_SENSOR_FAMILIES = sensor_defaults.RESISTIVE_SENSOR_FAMILIES
+_PIEZOELECTRIC_SENSOR_FAMILIES = sensor_defaults.PIEZOELECTRIC_SENSOR_FAMILIES
+_HALL_SENSOR_FAMILIES = sensor_defaults.HALL_SENSOR_FAMILIES
 
 
 class SensorModelResolutionError(RuntimeError):
@@ -116,13 +122,26 @@ def infer_default_sensor_context(model_name: str) -> dict[str, Any]:
         benchmark_mode = sensor_defaults.BENCHMARK_MODE_ANALYTICAL
     elif canonical in _SURROGATE_SENSOR_FAMILIES:
         benchmark_mode = sensor_defaults.BENCHMARK_MODE_SURROGATE
+    elif canonical in _RESISTIVE_SENSOR_FAMILIES:
+        benchmark_mode = sensor_defaults.BENCHMARK_MODE_RESISTIVE
+    elif canonical in _PIEZOELECTRIC_SENSOR_FAMILIES:
+        benchmark_mode = sensor_defaults.BENCHMARK_MODE_PIEZOELECTRIC
+    elif canonical in _HALL_SENSOR_FAMILIES:
+        benchmark_mode = sensor_defaults.BENCHMARK_MODE_HALL
+
+    is_electrical = canonical in (
+        _ANALYTICAL_SENSOR_FAMILIES
+        | _RESISTIVE_SENSOR_FAMILIES
+        | _PIEZOELECTRIC_SENSOR_FAMILIES
+        | _HALL_SENSOR_FAMILIES
+    )
 
     return {
         "temperature_c": sensor_defaults.DEFAULT_SENSOR_CONTEXT_TEMPERATURE_C,
         "human_touch": sensor_defaults.DEFAULT_SENSOR_CONTEXT_HUMAN_TOUCH,
         "benchmark_mode": benchmark_mode,
         "is_ac": canonical in _SURROGATE_SENSOR_FAMILIES,
-        "is_electrical": False,
+        "is_electrical": is_electrical,
         "is_passive": canonical in _PASSIVE_SENSOR_FAMILIES,
         "compression_depth_m": sensor_defaults.DEFAULT_SENSOR_CONTEXT_COMPRESSION_DEPTH_M,
     }
@@ -359,6 +378,68 @@ def build_sensor_processor(
             surrogate_cfg_norm = dict(normalized_cfg["surrogate"])
             surrogate_cfg_norm["artifact_path"] = str(artifact_path)
             normalized_cfg["surrogate"] = surrogate_cfg_norm
+        return processor, normalized_cfg, infer_default_sensor_context(requested_model)
+
+    if requested_model in _RESISTIVE_SENSOR_FAMILIES:
+        resistive_cfg = normalized_cfg.get("piezoresistive", {})
+        if not isinstance(resistive_cfg, Mapping):
+            resistive_cfg = {}
+
+        processor = PiezoresistiveSensor(
+            saturate_limits=saturate_limits,
+            r0_ohms=float(resistive_cfg.get("r0_ohms", sensor_defaults.DEFAULT_R1_R0_OHMS)),
+            r_fixed_ohms=float(resistive_cfg.get("r_fixed_ohms", sensor_defaults.DEFAULT_R1_R_FIXED_OHMS)),
+            v_cc_v=float(resistive_cfg.get("v_cc_v", sensor_defaults.DEFAULT_R1_V_CC_V)),
+            alpha=float(resistive_cfg.get("alpha", sensor_defaults.DEFAULT_R1_ALPHA)),
+            f_ref_n=float(resistive_cfg.get("f_ref_n", sensor_defaults.DEFAULT_R1_F_REF_N)),
+            hysteresis_fraction=float(
+                resistive_cfg.get("hysteresis_fraction", sensor_defaults.DEFAULT_R1_HYSTERESIS_FRACTION)
+            ),
+            noise_v_rms=float(resistive_cfg.get("noise_v_rms", sensor_defaults.DEFAULT_R1_NOISE_V_RMS)),
+            min_voltage_v=resistive_cfg.get("min_voltage_v", sensor_defaults.DEFAULT_R1_MIN_VOLTAGE_V) if saturate_limits else None,
+            max_voltage_v=resistive_cfg.get("max_voltage_v", sensor_defaults.DEFAULT_R1_MAX_VOLTAGE_V) if saturate_limits else None,
+        )
+        normalized_cfg.setdefault("processor", "resistive")
+        return processor, normalized_cfg, infer_default_sensor_context(requested_model)
+
+    if requested_model in _PIEZOELECTRIC_SENSOR_FAMILIES:
+        piezo_cfg = normalized_cfg.get("piezoelectric", {})
+        if not isinstance(piezo_cfg, Mapping):
+            piezo_cfg = {}
+
+        processor = PiezoelectricSensor(
+            saturate_limits=saturate_limits,
+            d33_pcn=float(piezo_cfg.get("d33_pcn", sensor_defaults.DEFAULT_D1_D33_PCN)),
+            c_s_nf=float(piezo_cfg.get("c_s_nf", sensor_defaults.DEFAULT_D1_C_S_NF)),
+            r_i_gohm=float(piezo_cfg.get("r_i_gohm", sensor_defaults.DEFAULT_D1_R_I_GOHM)),
+            n_stack=int(piezo_cfg.get("n_stack", sensor_defaults.DEFAULT_D1_N_STACK)),
+            noise_v_rms=float(piezo_cfg.get("noise_v_rms", sensor_defaults.DEFAULT_D1_NOISE_V_RMS)),
+            min_voltage_v=piezo_cfg.get("min_voltage_v", sensor_defaults.DEFAULT_D1_MIN_VOLTAGE_V) if saturate_limits else None,
+            max_voltage_v=piezo_cfg.get("max_voltage_v", sensor_defaults.DEFAULT_D1_MAX_VOLTAGE_V) if saturate_limits else None,
+            integrator_leak_tau_s=float(
+                piezo_cfg.get("integrator_leak_tau_s", sensor_defaults.DEFAULT_D1_INTEGRATOR_LEAK_TAU_S)
+            ),
+        )
+        normalized_cfg.setdefault("processor", "piezoelectric")
+        return processor, normalized_cfg, infer_default_sensor_context(requested_model)
+
+    if requested_model in _HALL_SENSOR_FAMILIES:
+        hall_cfg = normalized_cfg.get("hall", {})
+        if not isinstance(hall_cfg, Mapping):
+            hall_cfg = {}
+
+        processor = HallEffectSensor(
+            saturate_limits=saturate_limits,
+            magnet_moment_am2=float(hall_cfg.get("magnet_moment_am2", sensor_defaults.DEFAULT_H1_MAGNET_MOMENT_AM2)),
+            rest_offset_m=float(hall_cfg.get("rest_offset_m", sensor_defaults.DEFAULT_H1_REST_OFFSET_M)),
+            k_hall_v_per_t=float(hall_cfg.get("k_hall_v_per_t", sensor_defaults.DEFAULT_H1_K_HALL_V_PER_T)),
+            k_elast_n_per_m=float(hall_cfg.get("k_elast_n_per_m", sensor_defaults.DEFAULT_H1_K_ELAST_N_PER_M)),
+            lateral_k_n_per_m=float(hall_cfg.get("lateral_k_n_per_m", sensor_defaults.DEFAULT_H1_LATERAL_K_N_PER_M)),
+            noise_t_rms=float(hall_cfg.get("noise_t_rms", sensor_defaults.DEFAULT_H1_NOISE_T_RMS)),
+            min_voltage_v=hall_cfg.get("min_voltage_v", sensor_defaults.DEFAULT_H1_MIN_VOLTAGE_V) if saturate_limits else None,
+            max_voltage_v=hall_cfg.get("max_voltage_v", sensor_defaults.DEFAULT_H1_MAX_VOLTAGE_V) if saturate_limits else None,
+        )
+        normalized_cfg.setdefault("processor", "hall")
         return processor, normalized_cfg, infer_default_sensor_context(requested_model)
 
     # Unknown families are intentionally degraded to ideal to keep runtime stable.
