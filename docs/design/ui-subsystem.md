@@ -82,6 +82,11 @@ UI-physics communication. Key contracts:
   queue; UI thread drains and plots.
 - **Reset lifecycle.** UI sets reset intent -> physics thread consumes it atomically ->
   rebuilds env/controller -> emits reset-sync event.
+- **Per-channel force-location buffers.** `plot_data_force_loc_channels: dict[channel,
+  {x,y,force,ideal_force,depth: deque}]` is populated lazily by the UI drain from
+  per-step `force_loc_samples` payloads. Channels with no contact in a step receive a
+  NaN entry to break trail continuity. Plot axis bounds derive from the active fingertip
+  geometry (radius, length) — no hardcoded ±0.02 m.
 
 ## Invariants
 

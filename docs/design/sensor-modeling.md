@@ -148,9 +148,13 @@ Key helpers:
 
 ## Sensor Context
 
-Each tactile site gets nearest-contact context: contact XY, force proxy, compression depth, surface projection for A2 coordinates.
+Each tactile site receives a list of `FingertipContactSample` manifolds (one per distinct contact cluster on the tip), built once per sim step in `simulator/contact_analysis.collect_fingertip_samples`. The strongest manifold becomes the "primary" context (`compression_depth_m`, `tangent_force_n`, `surface_xy`) for sensors and the controller; the full manifold list is exposed under `ctx["contact_manifolds"]` and published per-channel for the UI.
 
-No-contact gate: distance > 0.03m = no contact. Depth from penetration when available, otherwise $d = F / k$.
+Penetration depth is computed along the fingertip-surface normal: `d = max(0, -contact.dist) * |n_contact · n_tip|`, so grazing tangential contacts no longer over-state depth. Tip normals come from `geometry.tip_normal_at_local()` (radial in the cylinder, sphere-radial on hemispherical caps).
+
+Multi-contact rule: contacts on opposite sides of the same tip emit two manifolds (clustered by surface-XY proximity ≤ 0.4 × tip_radius). Earlier force-weighted XY aggregation that collapsed antagonist contacts to ~(0,0) has been removed.
+
+No-contact gate: distance > 0.03 m = no contact. N1's depth-from-force fallback ($d = F / k$) lives in the N1 processor.
 
 ## Fallback Philosophy
 

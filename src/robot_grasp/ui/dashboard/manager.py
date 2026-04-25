@@ -56,6 +56,8 @@ class UIManager(
         self.dynamic_torque_checks = {}
         self.dynamic_adc_tags = {}
         self.dynamic_adc_noisy_tags = {}
+        self.dynamic_force_loc_tags: dict[str, str] = {}
+        self.dynamic_force_loc_trail_tags: dict[str, str] = {}
         self.dynamic_opt_numeric_tags = {}
         self.dynamic_opt_categorical_tags = {}
         self.dynamic_opt_star_tags = {}

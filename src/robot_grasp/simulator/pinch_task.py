@@ -697,16 +697,50 @@ class PinchTaskEnv:
     def _zero_modeled_contact_context() -> dict:
         return ContactAnalyzer._zero_modeled_contact_context()
 
+    def _get_fingertip_manifolds(self, sensor_name: str) -> list:
+        """Lazily collect per-channel manifolds for the current sim step.
+
+        The collector runs once per step across all channels and the result is
+        cached on the instance keyed by ``data.time``. Sensors that need their
+        own channel's manifold list pull from this single cache instead of
+        each running an independent contact scan.
+        """
+        try:
+            sim_time = float(self.data.time)
+        except (TypeError, ValueError, AttributeError):
+            sim_time = 0.0
+        ncon = int(getattr(self.data, "ncon", 0))
+
+        cache = getattr(self, "_fingertip_samples_cache", None)
+        cache_time = getattr(self, "_fingertip_samples_cache_time", None)
+        cache_ncon = getattr(self, "_fingertip_samples_cache_ncon", None)
+
+        if cache is None or cache_time != sim_time or cache_ncon != ncon:
+            tip_radius_map = {
+                name: self._sensor_tip_radius_m(name) for name in self._sensor_site_ids
+            }
+            half_len_map = {
+                name: self._sensor_surface_half_length_m(name) for name in self._sensor_site_ids
+            }
+            # Sync data on the analyzer (tests may have hot-swapped self.data).
+            self._contact_analyzer.data = self.data
+            cache = self._contact_analyzer.collect_fingertip_samples(
+                sensor_site_ids=self._sensor_site_ids,
+                sensor_tip_radius_m=tip_radius_map,
+                sensor_surface_half_length_m=half_len_map,
+            )
+            self._fingertip_samples_cache = cache
+            self._fingertip_samples_cache_time = sim_time
+            self._fingertip_samples_cache_ncon = ncon
+
+        return list(cache.get(str(sensor_name), []))
+
     def _build_contact_context(self, sensor_name: str, raw_scalar: float | None = None) -> dict[str, Any]:
         is_n1_soft = self._is_n1_soft_touch_sensor(sensor_name)
         is_modeled_soft = self._is_modeled_soft_touch_sensor(sensor_name)
 
         raw_force = max(0.0, raw_scalar) if raw_scalar is not None else 0.0
 
-        site_id = self._sensor_site_ids.get(sensor_name, -1)
-
-        # Zero-force short-circuit: when zero raw force AND the pre-filtered
-        # contact index shows no contacts for this sensor, skip full scan.
         ncon = self.data.ncon
         if ncon > 0 and raw_force < 1e-9:
             step_index = self._get_step_contact_index()
@@ -716,90 +750,60 @@ class PinchTaskEnv:
                     return self._zero_modeled_contact_context()
                 return {}
 
-        sim_time = self.data.time
-        cache_key = (sensor_name, site_id, ncon, sim_time)
-
-        # Accumulate cache entries across sensors within the same step.
-        if getattr(self, "_contact_scan_cache_time", None) != sim_time:
-            self._contact_scan_cache = {}
-            self._contact_scan_cache_time = sim_time
-
-        contact_metrics = self._contact_scan_cache.get(cache_key)
-        if not isinstance(contact_metrics, dict):
-            contact_metrics = self._scan_contact_metrics_for_site(sensor_name, site_id)
-            self._contact_scan_cache[cache_key] = contact_metrics
-
-        contact_idx = contact_metrics.get("nearest_idx", -1)
-        site_pos = contact_metrics.get("nearest_site_pos")
-        contact_pos = contact_metrics.get("nearest_contact_pos")
-        if contact_idx < 0 or site_pos is None or contact_pos is None:
+        manifolds = self._get_fingertip_manifolds(sensor_name)
+        if not manifolds:
             if is_modeled_soft:
                 return self._zero_modeled_contact_context()
             return {}
 
-        try:
-            penetration_depth_m = max(0.0, -float(self.data.contact[contact_idx].dist))
-        except (TypeError, ValueError, IndexError, AttributeError):
-            penetration_depth_m = 0.0
-
-        weighted_local = contact_metrics.get("weighted_local")
-        weighted_force_sum = contact_metrics.get("weighted_force_sum", 0.0)
-        weighted_count = contact_metrics.get("weighted_count", 0)
-
-        if isinstance(weighted_local, np.ndarray) and weighted_local.size >= 2:
-            local_xy = weighted_local[:2]
-        else:
-            try:
-                site_rot = self.data.site_xmat[site_id].reshape(3, 3)
-                local = site_rot.T @ (contact_pos - site_pos)
-                local_xy = local[:2]
-            except (TypeError, ValueError, IndexError):
-                local_xy = np.zeros(2, dtype=np.float64)
-
-        if isinstance(weighted_local, np.ndarray) and weighted_local.size >= 3:
-            local_xyz = weighted_local[:3]
-        else:
-            try:
-                site_rot = self.data.site_xmat[site_id].reshape(3, 3)
-                local = site_rot.T @ (contact_pos - site_pos)
-                local_xyz = local[:3]
-            except (TypeError, ValueError, IndexError):
-                local_xyz = None
-
-        # On rigid/non-flexcomp contacts, symmetric manifolds can collapse the
-        # weighted centroid onto the axis, freezing the arc coordinate. If that
-        # happens, use the strongest contact as the localization anchor.
-        if isinstance(local_xyz, np.ndarray) and local_xyz.size >= 3 and weighted_count >= 2:
-            radial = math.hypot(float(local_xyz[0]), float(local_xyz[1]))
-            if radial <= 1e-4:
-                strongest_local = contact_metrics.get("strongest_local")
-                strongest_force = contact_metrics.get("strongest_force", 0.0)
-                if isinstance(strongest_local, np.ndarray) and strongest_local.size >= 3 and strongest_force > 0.0:
-                    local_xyz = strongest_local[:3]
-
-        surface_xy = self._surface_projection_xy(sensor_name, local_xyz)
+        primary = manifolds[0]
         tip_radius = self._sensor_tip_radius_m(sensor_name)
         tip_length = 2.0 * self._sensor_surface_half_length_m(sensor_name)
 
-        # A2: Use cached wrench from scan instead of re-calling mj_contactForce
-        cached_wrench = contact_metrics.get("nearest_wrench")
-        if cached_wrench is not None and isinstance(cached_wrench, np.ndarray) and cached_wrench.size >= 6:
-            wrench = cached_wrench
-        else:
-            wrench = np.zeros(6, dtype=np.float64)
-            try:
-                mujoco.mj_contactForce(self.model, self.data, contact_idx, wrench)
-            except (TypeError, ValueError):
-                wrench[:] = 0.0
+        ctx = primary.to_context_dict(tip_radius_m=tip_radius, tip_length_m=tip_length)
 
-        normal_force = max(0.0, wrench[0])
-        summed_normal_force = contact_metrics.get("summed_normal_force", 0.0)
-        contact_count = contact_metrics.get("contact_count", 0)
-        if weighted_force_sum > 0.0:
-            summed_normal_force = max(summed_normal_force, weighted_force_sum)
-            contact_count = max(contact_count, weighted_count)
-        if summed_normal_force <= 0.0 and normal_force > 0.0:
-            summed_normal_force = normal_force
+        # Expose the full per-channel manifold list for UI per-channel scatter
+        # publication. Each entry is JSON-friendly so it survives queueing.
+        ctx["contact_manifolds"] = [
+            {
+                "surface_xy": list(m.surface_xy) if m.surface_xy is not None else None,
+                "local_xyz": list(m.local_xyz),
+                "normal_force_n": float(m.normal_force_n),
+                "tangent_force_n": float(m.tangent_force_n),
+                "compression_depth_m": float(m.penetration_depth_m),
+                "contact_count": int(m.contact_count),
+            }
+            for m in manifolds
+        ]
+
+        # Override the wrench-derived tangent components on the primary manifold
+        # with per-axis components when available (sensor models that need a
+        # signed tangent vector still get one). We re-query the wrench only
+        # for the primary manifold; the collector already cached it earlier.
+        try:
+            wrench = np.zeros(6, dtype=np.float64)
+            mujoco.mj_contactForce(self.model, self.data, int(primary.contact_index), wrench)
+            ctx["contact_tangent_force_xy"] = [float(wrench[1]), float(wrench[2])]
+        except (TypeError, ValueError):
+            pass
+
+        normal_force = float(primary.normal_force_n)
+        summed_normal_force = float(sum(m.normal_force_n for m in manifolds))
+        contact_count = int(sum(m.contact_count for m in manifolds))
+        ctx["contact_normal_force_sum"] = summed_normal_force
+        ctx["contact_count"] = contact_count
+
+        penetration_depth_m = float(primary.penetration_depth_m)
+
+        # Tangential force / friction estimate (additive-only when enabled).
+        if self.include_tangential_forces:
+            summed_tangent_force = float(sum(m.tangent_force_n for m in manifolds))
+            normal_denom = max(summed_normal_force, 1e-6)
+            ctx["contact_tangent_force_n"] = summed_tangent_force
+            ctx["contact_friction_estimate"] = summed_tangent_force / normal_denom
+        else:
+            ctx["contact_tangent_force_n"] = 0.0
+            ctx["contact_friction_estimate"] = 0.0
 
         has_active_contact = (penetration_depth_m > 0.0) or (summed_normal_force > 0.0)
         if is_modeled_soft:
@@ -818,40 +822,15 @@ class PinchTaskEnv:
         else:
             effective_force = normal_force
 
-        if is_n1_soft and penetration_depth_m <= 0.0 and effective_force > 0.0:
-            stiffness = self._n1_stiffness_n_per_m(sensor_name)
-            fallback_depth = effective_force / stiffness
-            penetration_depth_m = max(penetration_depth_m, fallback_depth)
+        # N1 keeps its own depth-from-force fallback inside its processor
+        # (see ``AnalyticalPneumaticSensor._coerce_depth_from_context``); the
+        # historical pinch_task-side fallback was redundant and is removed.
+        _ = is_n1_soft  # reserved for future N1-specific context fields
 
-        # -- Tangential force and friction estimate (additive-only) ----------
-        if self.include_tangential_forces:
-            summed_tangent_force = contact_metrics.get("summed_tangent_force", 0.0)
-            tangent_force_n = max(0.0, summed_tangent_force)
-            normal_denom = max(summed_normal_force, 1e-6)
-            friction_estimate = tangent_force_n / normal_denom
-        else:
-            tangent_force_n = 0.0
-            friction_estimate = 0.0
+        ctx["compression_depth_m"] = penetration_depth_m
+        ctx["effective_contact_force_n"] = float(effective_force)
 
-        diff = contact_pos - site_pos
-        contact_distance = math.sqrt(diff[0]*diff[0] + diff[1]*diff[1] + diff[2]*diff[2])
-
-        return {
-            "contact_xy": [float(local_xy[0]), float(local_xy[1])],
-            "contact_surface_xy": surface_xy if isinstance(surface_xy, list) else [0.0, 0.0],
-            "contact_surface_has_data": surface_xy is not None,
-            "contact_surface_radius_m": tip_radius,
-            "contact_surface_length_m": tip_length,
-            "contact_normal_force": normal_force,
-            "contact_normal_force_sum": summed_normal_force,
-            "contact_count": contact_count,
-            "contact_tangent_force_xy": [float(wrench[1]), float(wrench[2])],
-            "contact_tangent_force_n": tangent_force_n,
-            "contact_friction_estimate": friction_estimate,
-            "contact_distance_m": contact_distance,
-            "compression_depth_m": penetration_depth_m,
-            "effective_contact_force_n": effective_force,
-        }
+        return ctx
 
     # ------------------------------------------------------------------
     # Public API

@@ -351,8 +351,7 @@ class PhysicsThread(
             raw_ideal_force,
             tactile_ideal_force_map,
             sensor_signal_summaries,
-            force_location_est_xy,
-            force_location_ideal_xy,
+            force_loc_samples,
             force_location_radius,
             force_location_geom_radius,
             force_location_geom_length,
@@ -370,6 +369,7 @@ class PhysicsThread(
             tactile_force_map = {k: 0.0 for k in tactile_force_map.keys()}
             tactile_ideal_force_map = {k: 0.0 for k in tactile_ideal_force_map.keys()}
             sensor_signal_summaries = {}
+            force_loc_samples = []
 
         self._latest_tactile_force_map = dict(tactile_force_map)
         return (
@@ -382,8 +382,7 @@ class PhysicsThread(
             raw_ideal_force,
             tactile_ideal_force_map,
             sensor_signal_summaries,
-            force_location_est_xy,
-            force_location_ideal_xy,
+            force_loc_samples,
             force_location_radius,
             force_location_geom_radius,
             force_location_geom_length,
@@ -896,8 +895,7 @@ class PhysicsThread(
             raw_ideal_force = 0.0
             tactile_ideal_force_map = {}
             sensor_signal_summaries = {}
-            force_location_est_xy = (float("nan"), float("nan"))
-            force_location_ideal_xy = (float("nan"), float("nan"))
+            force_loc_samples = []
             force_location_radius = 0.0
             force_location_geom_radius = 0.0
             force_location_geom_length = 0.0
@@ -925,8 +923,7 @@ class PhysicsThread(
                     raw_ideal_force,
                     tactile_ideal_force_map,
                     sensor_signal_summaries,
-                    force_location_est_xy,
-                    force_location_ideal_xy,
+                    force_loc_samples,
                     force_location_radius,
                     force_location_geom_radius,
                     force_location_geom_length,
@@ -1014,8 +1011,7 @@ class PhysicsThread(
                         tactile_force_map=tactile_force_map,
                         tactile_ideal_force_map=tactile_ideal_force_map,
                         sensor_signal_summaries=sensor_signal_summaries,
-                        force_location_est_xy=force_location_est_xy,
-                        force_location_ideal_xy=force_location_ideal_xy,
+                        force_loc_samples=force_loc_samples,
                         force_location_radius=force_location_radius,
                         force_location_geom_radius=force_location_geom_radius,
                         force_location_geom_length=force_location_geom_length,

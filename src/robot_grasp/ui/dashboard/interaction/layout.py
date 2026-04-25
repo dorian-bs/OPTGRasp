@@ -1747,10 +1747,6 @@ class UILayoutMixin:
                             dpg.set_axis_limits("x_axis_force_loc", -0.02, 0.02)
                             dpg.set_axis_limits("y_axis_force_loc", -0.02, 0.02)
                             dpg.add_line_series([], [], label="Unwrapped Capped Surface", parent="y_axis_force_loc", tag="s_force_loc_geom")
-                            dpg.add_line_series([], [], label="Estimator Path", parent="y_axis_force_loc", tag="s_force_loc_est_path")
-                            dpg.add_line_series([], [], label="Ideal Path", parent="y_axis_force_loc", tag="s_force_loc_ideal_path")
-                            dpg.add_scatter_series([], [], label="Estimator (latest)", parent="y_axis_force_loc", tag="s_force_loc_est_latest")
-                            dpg.add_scatter_series([], [], label="Ideal (latest)", parent="y_axis_force_loc", tag="s_force_loc_ideal_latest")
 
                         with dpg.plot(label="Optimization Fitness", height=400, width=540, tag="plot_optimization", show=False):
                             dpg.add_plot_legend(tag="legend_optimization", show=bool(getattr(self.state, "plot_show_legends", True)))

@@ -73,6 +73,61 @@ def surface_projection_xy(sensor_name, local_xyz, *, tip_radius_m, surface_half_
     return [x_arc, y_surface]
 
 
+def tip_normal_at_local(local_xyz, *, tip_radius_m, surface_half_length_m):
+    """Outward unit normal of the cylinder+hemisphere tip surface at *local_xyz*.
+
+    Args:
+        local_xyz: 3-element array-like point in site-local frame.
+        tip_radius_m: cylindrical radius (also hemispherical cap radius).
+        surface_half_length_m: half the axial sensing length of the cylinder.
+
+    Returns:
+        ``(nx, ny, nz)`` unit vector in the same site-local frame, or ``None``
+        if a normal cannot be defined (degenerate radial position on cylinder).
+    """
+    if local_xyz is None:
+        return None
+    try:
+        xyz = np.asarray(local_xyz, dtype=np.float64).reshape(3)
+    except (TypeError, ValueError):
+        return None
+
+    half_len = float(max(0.0, surface_half_length_m))
+    z = float(xyz[2])
+
+    if z > half_len:
+        cx, cy, cz = 0.0, 0.0, half_len
+    elif z < -half_len:
+        cx, cy, cz = 0.0, 0.0, -half_len
+    else:
+        cx, cy, cz = 0.0, 0.0, z
+
+    nx = float(xyz[0]) - cx
+    ny = float(xyz[1]) - cy
+    nz = float(xyz[2]) - cz
+    norm = float(np.sqrt(nx * nx + ny * ny + nz * nz))
+    if norm <= 1e-9:
+        return None
+    return (nx / norm, ny / norm, nz / norm)
+
+
+def axis_bounds_from_tip(tip_radius_m, tip_length_m, *, padding=1.05):
+    """Return ``(x_lim, y_lim)`` plot bounds for the unwrapped tip surface.
+
+    The arc coordinate spans ``[-pi*r, +pi*r]`` (full cylinder unwrap); the
+    axial coordinate spans the cylinder length plus the hemispherical caps,
+    i.e. ``[-(L/2 + r), +(L/2 + r)]``. ``padding`` >= 1 leaves a margin so
+    extreme samples are not clipped to the plot border.
+    """
+    radius = float(max(1e-6, tip_radius_m))
+    length = float(max(0.0, tip_length_m))
+    half_len = 0.5 * length
+    pad = float(max(1.0, padding))
+    x_max = pad * np.pi * radius
+    y_max = pad * (half_len + radius)
+    return ((-x_max, x_max), (-y_max, y_max))
+
+
 def is_right_tip_sensor(sensor_name):
     """Return True when *sensor_name* designates a right-side fingertip."""
     tokens = [

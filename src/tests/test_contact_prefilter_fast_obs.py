@@ -110,7 +110,7 @@ class TestStepContactIndex(unittest.TestCase):
 
 
 class TestContactScanCacheAccumulation(unittest.TestCase):
-    """Verify _contact_scan_cache accumulates within a step."""
+    """Verify per-step fingertip-samples cache is shared across sensors."""
 
     def test_cache_accumulates_across_sensors(self):
         env = PinchTaskEnv(
@@ -120,12 +120,11 @@ class TestContactScanCacheAccumulation(unittest.TestCase):
         )
         env.reset()
         # Calling _build_contact_context for two sensors in the same step
-        # should leave both entries in the cache.
-        env._build_contact_context("tactile_left_tip", raw_scalar=0.0)
-        env._build_contact_context("tactile_right_tip", raw_scalar=0.0)
-        # Cache should contain at least 2 entries (not be overwritten).
-        # The cache_time should match current sim_time.
-        self.assertEqual(env._contact_scan_cache_time, float(env.data.time))
+        # should share the per-step manifold cache (single collector pass).
+        env._build_contact_context("tactile_left_tip", raw_scalar=1.0)
+        env._build_contact_context("tactile_right_tip", raw_scalar=1.0)
+        self.assertEqual(env._fingertip_samples_cache_time, float(env.data.time))
+        self.assertIsInstance(env._fingertip_samples_cache, dict)
 
 
 class TestZeroForceShortCircuit(unittest.TestCase):

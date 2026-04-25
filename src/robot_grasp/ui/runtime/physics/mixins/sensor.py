@@ -347,36 +347,43 @@ class PhysicsThreadSensorMixin:
         self._complex_channels = frozenset(complex_set)
 
     @staticmethod
-    def _weighted_xy(contact_xy_by_channel, weight_map):
-        if (not isinstance(contact_xy_by_channel, dict)) or (not isinstance(weight_map, dict)):
-            return None
-
-        weighted_sum = np.zeros(2, dtype=np.float64)
-        total_weight = 0.0
+    def _build_per_channel_force_loc_samples(
+        contact_xy_by_channel,
+        force_map,
+        ideal_force_map,
+        depth_map,
+    ):
+        samples = []
+        if not isinstance(contact_xy_by_channel, dict):
+            return samples
         for channel, xy in contact_xy_by_channel.items():
-            if channel not in weight_map:
-                continue
-            try:
-                w = max(0.0, float(weight_map.get(channel, 0.0)))
-            except (TypeError, ValueError):
-                w = 0.0
-            if w <= 0.0:
-                continue
-
             try:
                 xy_arr = np.asarray(xy, dtype=np.float64).reshape(-1)
             except (TypeError, ValueError):
                 continue
             if xy_arr.size < 2:
                 continue
-
-            weighted_sum += w * np.array([float(xy_arr[0]), float(xy_arr[1])], dtype=np.float64)
-            total_weight += w
-
-        if total_weight <= 1e-9:
-            return None
-        out = weighted_sum / total_weight
-        return float(out[0]), float(out[1])
+            try:
+                force_v = float(force_map.get(channel, 0.0)) if isinstance(force_map, dict) else 0.0
+            except (TypeError, ValueError):
+                force_v = 0.0
+            try:
+                ideal_v = float(ideal_force_map.get(channel, 0.0)) if isinstance(ideal_force_map, dict) else 0.0
+            except (TypeError, ValueError):
+                ideal_v = 0.0
+            try:
+                depth_v = float(depth_map.get(channel, 0.0)) if isinstance(depth_map, dict) else 0.0
+            except (TypeError, ValueError):
+                depth_v = 0.0
+            samples.append({
+                "channel": str(channel),
+                "x": float(xy_arr[0]),
+                "y": float(xy_arr[1]),
+                "force": force_v,
+                "ideal_force": ideal_v,
+                "depth": depth_v,
+            })
+        return samples
 
     def _active_tactile_channels(self, obs):
         configured = [
@@ -627,6 +634,7 @@ class PhysicsThreadSensorMixin:
         tactile_ideal_force = {}
         signal_summaries = {}
         contact_xy_by_channel = {}
+        depth_by_channel = {}
         noise_components = self._sensor_noise_component_config()
         noise_timing = self._sensor_noise_timing()
         raw_signal_map = obs.get("__sensor_signals__", {}) if (include_diagnostics and isinstance(obs, dict)) else {}
@@ -682,6 +690,7 @@ class PhysicsThreadSensorMixin:
                     if isinstance(xy, (list, tuple, np.ndarray)) and len(xy) >= 2:
                         try:
                             contact_xy_by_channel[channel] = (float(xy[0]), float(xy[1]))
+                            depth_by_channel[channel] = float(ctx.get("compression_depth_m", 0.0))
                         except (TypeError, ValueError):
                             pass
 
@@ -691,8 +700,12 @@ class PhysicsThreadSensorMixin:
         smart_force = self._stabilize_smart_force(raw_smart_force, peak_force)
 
         if include_diagnostics:
-            est_xy = self._weighted_xy(contact_xy_by_channel, tactile_force)
-            ideal_xy = self._weighted_xy(contact_xy_by_channel, tactile_ideal_force)
+            force_loc_samples = self._build_per_channel_force_loc_samples(
+                contact_xy_by_channel,
+                tactile_force,
+                tactile_ideal_force,
+                depth_by_channel,
+            )
             contact_radius = 0.0
             if contact_xy_by_channel:
                 radii = [
@@ -704,8 +717,7 @@ class PhysicsThreadSensorMixin:
             geom_radius = float(self._nominal_force_location_geom_radius_m())
             geom_length = float(self._nominal_force_location_geom_length_m())
         else:
-            est_xy = (float("nan"), float("nan"))
-            ideal_xy = (float("nan"), float("nan"))
+            force_loc_samples = []
             contact_radius = 0.0
             geom_radius = 0.0
             geom_length = 0.0
@@ -719,8 +731,7 @@ class PhysicsThreadSensorMixin:
             raw_ideal_force,
             tactile_ideal_force,
             signal_summaries,
-            est_xy,
-            ideal_xy,
+            force_loc_samples,
             contact_radius,
             geom_radius,
             geom_length,

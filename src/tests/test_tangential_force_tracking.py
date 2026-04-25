@@ -13,6 +13,22 @@ from unittest import mock
 import numpy as np
 
 from robot_grasp.simulator.pinch_task import PinchTaskEnv
+from robot_grasp.simulator.contact_analysis import FingertipContactSample
+
+
+def _make_manifold(*, channel="tactile_left_tip", normal_force_n=0.0, tangent_force_n=0.0,
+                   penetration_depth_m=0.0, local_xyz=(0.0, 0.0, 0.0),
+                   surface_xy=(0.0, 0.0), contact_count=1, contact_index=0):
+    return FingertipContactSample(
+        channel=channel,
+        normal_force_n=float(normal_force_n),
+        tangent_force_n=float(tangent_force_n),
+        penetration_depth_m=float(penetration_depth_m),
+        local_xyz=tuple(float(v) for v in local_xyz),
+        surface_xy=None if surface_xy is None else (float(surface_xy[0]), float(surface_xy[1])),
+        contact_count=int(contact_count),
+        contact_index=int(contact_index),
+    )
 
 
 _MINIMAL_XML = """\
@@ -88,31 +104,14 @@ class TestFrictionEstimateBoundedZeroOne(unittest.TestCase):
         )
         env.reset()
 
-        # Patch _scan_contact_metrics_for_site to return controlled values.
-        site_pos = np.array([0.0, 0.0, 0.02], dtype=np.float64)
-        contact_pos = np.array([0.001, 0.0, 0.02], dtype=np.float64)
-        fake_metrics = {
-            "nearest_idx": 0,
-            "nearest_site_pos": site_pos,
-            "nearest_contact_pos": contact_pos,
-            "nearest_dist": 0.001,
-            "weighted_local": np.array([0.001, 0.0, 0.0], dtype=np.float64),
-            "weighted_force_sum": 2.0,
-            "weighted_count": 1,
-            "strongest_local": np.array([0.001, 0.0, 0.0], dtype=np.float64),
-            "strongest_force": 2.0,
-            "summed_normal_force": 2.0,
-            "summed_tangent_force": 0.5,
-            "contact_count": 1,
-            "site_rot": np.eye(3, dtype=np.float64),
-        }
-        # Provide a fake contact in data to avoid index errors.
-        fake_contact = mock.MagicMock()
-        fake_contact.pos = contact_pos
-        fake_contact.dist = -0.001
-        with mock.patch.object(env, "_scan_contact_metrics_for_site", return_value=fake_metrics):
-            env._contact_scan_cache = {}
-            env._contact_scan_cache_time = None
+        # Patch _get_fingertip_manifolds to return controlled manifold values.
+        manifolds = [_make_manifold(normal_force_n=2.0, tangent_force_n=0.5,
+                                    penetration_depth_m=0.001,
+                                    local_xyz=(0.001, 0.0, 0.0),
+                                    surface_xy=(0.001, 0.0))]
+        with mock.patch.object(env, "_get_fingertip_manifolds", return_value=manifolds), \
+             mock.patch("robot_grasp.simulator.pinch_task.mujoco.mj_contactForce",
+                        side_effect=lambda _m, _d, _i, w: w.__setitem__(slice(None), 0.0)):
             ctx = env._build_contact_context("tactile_left_tip", raw_scalar=2.0)
 
         friction = ctx.get("contact_friction_estimate", 0.0)
@@ -155,26 +154,13 @@ class TestTangentialGateDisabledInOptimization(unittest.TestCase):
         env.reset()
 
         # Even with synthetic non-zero tangential data, the gate should zero it.
-        site_pos = np.array([0.0, 0.0, 0.02], dtype=np.float64)
-        contact_pos = np.array([0.001, 0.0, 0.02], dtype=np.float64)
-        fake_metrics = {
-            "nearest_idx": 0,
-            "nearest_site_pos": site_pos,
-            "nearest_contact_pos": contact_pos,
-            "nearest_dist": 0.001,
-            "weighted_local": np.array([0.001, 0.0, 0.0], dtype=np.float64),
-            "weighted_force_sum": 2.0,
-            "weighted_count": 1,
-            "strongest_local": np.array([0.001, 0.0, 0.0], dtype=np.float64),
-            "strongest_force": 2.0,
-            "summed_normal_force": 2.0,
-            "summed_tangent_force": 1.5,
-            "contact_count": 1,
-            "site_rot": np.eye(3, dtype=np.float64),
-        }
-        with mock.patch.object(env, "_scan_contact_metrics_for_site", return_value=fake_metrics):
-            env._contact_scan_cache = {}
-            env._contact_scan_cache_time = None
+        manifolds = [_make_manifold(normal_force_n=2.0, tangent_force_n=1.5,
+                                    penetration_depth_m=0.001,
+                                    local_xyz=(0.001, 0.0, 0.0),
+                                    surface_xy=(0.001, 0.0))]
+        with mock.patch.object(env, "_get_fingertip_manifolds", return_value=manifolds), \
+             mock.patch("robot_grasp.simulator.pinch_task.mujoco.mj_contactForce",
+                        side_effect=lambda _m, _d, _i, w: w.__setitem__(slice(None), 0.0)):
             ctx = env._build_contact_context("tactile_left_tip", raw_scalar=2.0)
 
         self.assertEqual(ctx.get("contact_tangent_force_n", -1.0), 0.0)
@@ -203,26 +189,13 @@ class TestTangentialForceSignConsistentWithNormal(unittest.TestCase):
         )
         env.reset()
 
-        site_pos = np.array([0.0, 0.0, 0.02], dtype=np.float64)
-        contact_pos = np.array([0.001, 0.0, 0.02], dtype=np.float64)
-        fake_metrics = {
-            "nearest_idx": 0,
-            "nearest_site_pos": site_pos,
-            "nearest_contact_pos": contact_pos,
-            "nearest_dist": 0.001,
-            "weighted_local": np.array([0.001, 0.0, 0.0], dtype=np.float64),
-            "weighted_force_sum": 3.0,
-            "weighted_count": 1,
-            "strongest_local": np.array([0.001, 0.0, 0.0], dtype=np.float64),
-            "strongest_force": 3.0,
-            "summed_normal_force": 3.0,
-            "summed_tangent_force": 0.8,
-            "contact_count": 1,
-            "site_rot": np.eye(3, dtype=np.float64),
-        }
-        with mock.patch.object(env, "_scan_contact_metrics_for_site", return_value=fake_metrics):
-            env._contact_scan_cache = {}
-            env._contact_scan_cache_time = None
+        manifolds = [_make_manifold(normal_force_n=3.0, tangent_force_n=0.8,
+                                    penetration_depth_m=0.001,
+                                    local_xyz=(0.001, 0.0, 0.0),
+                                    surface_xy=(0.001, 0.0))]
+        with mock.patch.object(env, "_get_fingertip_manifolds", return_value=manifolds), \
+             mock.patch("robot_grasp.simulator.pinch_task.mujoco.mj_contactForce",
+                        side_effect=lambda _m, _d, _i, w: w.__setitem__(slice(None), 0.0)):
             ctx = env._build_contact_context("tactile_left_tip", raw_scalar=3.0)
 
         normal_force = ctx.get("contact_normal_force_sum", 0.0)

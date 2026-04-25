@@ -26,6 +26,30 @@ from robot_grasp.simulator.pinch_task import (
   _detect_soft_touch_sensor_names,
   _prepare_xml_string_for_loading,
 )
+from robot_grasp.simulator.contact_analysis import FingertipContactSample
+
+
+def _make_manifold(
+    *,
+    channel="tactile_left_tip",
+    normal_force_n=0.0,
+    tangent_force_n=0.0,
+    penetration_depth_m=0.0,
+    local_xyz=(0.0, 0.0, 0.0),
+    surface_xy=(0.0, 0.0),
+    contact_count=1,
+    contact_index=0,
+):
+    return FingertipContactSample(
+        channel=channel,
+        normal_force_n=float(normal_force_n),
+        tangent_force_n=float(tangent_force_n),
+        penetration_depth_m=float(penetration_depth_m),
+        local_xyz=tuple(float(v) for v in local_xyz),
+        surface_xy=None if surface_xy is None else (float(surface_xy[0]), float(surface_xy[1])),
+        contact_count=int(contact_count),
+        contact_index=int(contact_index),
+    )
 
 # ---------------------------------------------------------------------------
 # Shared minimal XML constants
@@ -206,20 +230,7 @@ class TestPinchTaskXmlPathResolution(unittest.TestCase):
         )
         env._is_modeled_soft_touch_sensor = lambda sensor_name: str(sensor_name) == "tactile_left_tip"
         env._is_n1_soft_touch_sensor = lambda sensor_name: str(sensor_name) == "tactile_left_tip"
-        env._scan_contact_metrics_for_site = lambda sensor_name, site_id: {
-          "nearest_idx": -1,
-          "nearest_site_pos": None,
-          "nearest_contact_pos": None,
-          "nearest_dist": float("inf"),
-          "weighted_local": None,
-          "weighted_force_sum": 0.0,
-          "weighted_count": 0,
-          "strongest_local": None,
-          "strongest_force": 0.0,
-          "summed_normal_force": 0.0,
-          "contact_count": 0,
-          "site_rot": None,
-        }
+        env._get_fingertip_manifolds = lambda sensor_name: []
 
         ctx = env._build_contact_context("tactile_left_tip", raw_scalar=2.5)
 
@@ -240,20 +251,9 @@ class TestPinchTaskXmlPathResolution(unittest.TestCase):
         )
         env._is_modeled_soft_touch_sensor = lambda sensor_name: str(sensor_name) == "tactile_left_tip"
         env._is_n1_soft_touch_sensor = lambda sensor_name: str(sensor_name) == "tactile_left_tip"
-        env._scan_contact_metrics_for_site = lambda sensor_name, site_id: {
-          "nearest_idx": 0,
-          "nearest_site_pos": np.asarray(env.data.site_xpos[int(site_id)], dtype=np.float64).reshape(3),
-          "nearest_contact_pos": np.asarray(env.data.site_xpos[int(site_id)], dtype=np.float64).reshape(3),
-          "nearest_dist": 0.0,
-          "weighted_local": None,
-          "weighted_force_sum": 0.0,
-          "weighted_count": 0,
-          "strongest_local": None,
-          "strongest_force": 0.0,
-          "summed_normal_force": 1.4,
-          "contact_count": 1,
-          "site_rot": np.eye(3, dtype=np.float64),
-        }
+        env._get_fingertip_manifolds = lambda sensor_name: [
+            _make_manifold(normal_force_n=1.4, contact_count=1, contact_index=0),
+        ]
 
         with mock.patch("robot_grasp.simulator.pinch_task.mujoco.mj_contactForce") as mock_force:
             def _fill_wrench(_model, _data, _contact_idx, wrench):
@@ -280,31 +280,19 @@ class TestPinchTaskXmlPathResolution(unittest.TestCase):
         )
         env._is_modeled_soft_touch_sensor = lambda sensor_name: str(sensor_name) == "tactile_left_tip"
         env._is_n1_soft_touch_sensor = lambda sensor_name: str(sensor_name) == "tactile_left_tip"
-        env._scan_contact_metrics_for_site = lambda sensor_name, site_id: {
-          "nearest_idx": 0,
-          "nearest_site_pos": np.asarray(env.data.site_xpos[int(site_id)], dtype=np.float64).reshape(3),
-          "nearest_contact_pos": np.asarray(env.data.site_xpos[int(site_id)], dtype=np.float64).reshape(3),
-          "nearest_dist": 0.0,
-          "weighted_local": None,
-          "weighted_force_sum": 0.0,
-          "weighted_count": 0,
-          "strongest_local": None,
-          "strongest_force": 0.0,
-          "summed_normal_force": 1.2,
-          "contact_count": 3,
-          "site_rot": np.eye(3, dtype=np.float64),
-        }
+        env._get_fingertip_manifolds = lambda sensor_name: [
+            _make_manifold(normal_force_n=1.2, contact_count=3, contact_index=0),
+        ]
 
         with mock.patch("robot_grasp.simulator.pinch_task.mujoco.mj_contactForce") as mock_force:
             def _fill_wrench(_model, _data, _contact_idx, wrench):
                 wrench[:] = 0.0
-                wrench[0] = 0.2
 
             mock_force.side_effect = _fill_wrench
             ctx = env._build_contact_context("tactile_left_tip", raw_scalar=0.03)
 
         self.assertIsInstance(ctx, dict)
-        self.assertAlmostEqual(float(ctx.get("contact_normal_force", -1.0)), 0.2, places=8)
+        self.assertAlmostEqual(float(ctx.get("contact_normal_force", -1.0)), 1.2, places=8)
         self.assertAlmostEqual(float(ctx.get("contact_normal_force_sum", -1.0)), 1.2, places=8)
         self.assertAlmostEqual(float(ctx.get("effective_contact_force_n", -1.0)), 1.2, places=8)
         self.assertEqual(int(ctx.get("contact_count", -1)), 3)
@@ -322,25 +310,13 @@ class TestPinchTaskXmlPathResolution(unittest.TestCase):
         )
         env._is_modeled_soft_touch_sensor = lambda sensor_name: str(sensor_name) == "tactile_left_tip"
         env._is_n1_soft_touch_sensor = lambda sensor_name: str(sensor_name) == "tactile_left_tip"
-        env._scan_contact_metrics_for_site = lambda sensor_name, site_id: {
-          "nearest_idx": 0,
-          "nearest_site_pos": np.asarray(env.data.site_xpos[int(site_id)], dtype=np.float64).reshape(3),
-          "nearest_contact_pos": np.asarray(env.data.site_xpos[int(site_id)], dtype=np.float64).reshape(3),
-          "nearest_dist": 0.0,
-          "weighted_local": None,
-          "weighted_force_sum": 0.0,
-          "weighted_count": 0,
-          "strongest_local": None,
-          "strongest_force": 0.0,
-          "summed_normal_force": 350.0,
-          "contact_count": 4,
-          "site_rot": np.eye(3, dtype=np.float64),
-        }
+        env._get_fingertip_manifolds = lambda sensor_name: [
+            _make_manifold(normal_force_n=350.0, contact_count=4, contact_index=0),
+        ]
 
         with mock.patch("robot_grasp.simulator.pinch_task.mujoco.mj_contactForce") as mock_force:
             def _fill_wrench(_model, _data, _contact_idx, wrench):
                 wrench[:] = 0.0
-                wrench[0] = 20.0
 
             mock_force.side_effect = _fill_wrench
             ctx = env._build_contact_context("tactile_left_tip", raw_scalar=0.02)
@@ -453,6 +429,31 @@ class TestPinchTaskXmlPathResolution(unittest.TestCase):
         self.assertIsInstance(proj, list)
         self.assertAlmostEqual(float(proj[0]), 0.0, places=8)
         self.assertAlmostEqual(float(proj[1]), 0.0, places=8)
+
+    def test_surface_projection_left_right_symmetric_for_mirrored_inputs(self):
+        """Mirrored local coords on left/right tips produce mirrored arc coordinates."""
+        xml_in = _MINIMAL_DUAL_FINGER_XML.replace(
+            'model="test_dual_finger"', 'model="surface_projection_lr_mirror_test"'
+        )
+        env = PinchTaskEnv(
+            xml_in,
+            sensor_config={
+                "tactile_left_tip": {"model": "A2", "channel": 0},
+                "tactile_right_tip": {"model": "A2", "channel": 1},
+            },
+            load_from_path=False,
+        )
+        r_left = float(env._sensor_tip_radius_m("tactile_left_tip"))
+        r_right = float(env._sensor_tip_radius_m("tactile_right_tip"))
+        # Same axial slice, x>0 on left and x<0 on right (mirrored across the
+        # body) should both land on the same arc coordinate after the right-tip
+        # canonicalization.
+        local_left = np.array([0.6 * r_left, 0.4 * r_left, 0.0], dtype=np.float64)
+        local_right = np.array([-0.6 * r_right, -0.4 * r_right, 0.0], dtype=np.float64)
+        proj_left = env._surface_projection_xy("tactile_left_tip", local_left)
+        proj_right = env._surface_projection_xy("tactile_right_tip", local_right)
+        self.assertAlmostEqual(float(proj_left[0]), float(proj_right[0]), places=8)
+        self.assertAlmostEqual(float(proj_left[1]), float(proj_right[1]), places=8)
 
     def test_weighted_local_point_uses_site_frame_anchor(self):
         """Validate weighted local point uses site frame anchor."""

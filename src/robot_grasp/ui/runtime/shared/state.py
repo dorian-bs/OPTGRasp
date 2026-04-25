@@ -329,6 +329,9 @@ _FIELD_REGISTRY: dict[str, str] = {
 
     # -- Live plot / telemetry buffers (physics writes, UI reads) --
     "plot_data": "PHYSICS_WRITABLE",
+    "plot_data_force_loc_channels": "BOTH_RW",
+    "force_location_axis_x_lim": "BOTH_RW",
+    "force_location_axis_y_lim": "BOTH_RW",
     "runtime_sample_queue": "BOTH_RW",
     "target_force_full_queue": "BOTH_RW",
     "plot_data_target_force_full_time": "BOTH_RW",
@@ -557,10 +560,18 @@ class SharedState:
             for k in [
                 "time", "target_force", "meas_force",
                 "force_filtered", "force_raw_aggregate", "force_raw_peak", "force_ideal",
-                "force_loc_est_x", "force_loc_est_y", "force_loc_ideal_x", "force_loc_ideal_y",
                 "ctrl_error", "ctrl_total", "ctrl_p", "ctrl_i", "ctrl_d"
             ]
         }
+        # Per-channel force-location buffers populated lazily by the UI drain.
+        # Structure: { channel_name: {"x": deque, "y": deque, "force": deque,
+        #              "ideal_force": deque, "depth": deque} }.
+        # NaN entries break trail continuity when a channel has no contact this step.
+        self.plot_data_force_loc_channels: dict[str, dict[str, collections.deque[float]]] = {}
+        # Geometry-derived axis bounds for the unwrapped tip surface plot.
+        # Recomputed when the active sensor profile changes.
+        self.force_location_axis_x_lim: tuple[float, float] = (-0.02, 0.02)
+        self.force_location_axis_y_lim: tuple[float, float] = (-0.02, 0.02)
         # Physics thread publishes compact samples here; UI thread drains and
         # materializes plot buffers to reduce lock contention between threads.
         self.runtime_sample_queue: collections.deque[dict[str, Any]] = collections.deque(maxlen=RUNTIME_SAMPLE_QUEUE_MAXLEN)

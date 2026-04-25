@@ -13,6 +13,7 @@ Invariants and safety constraints:
 """
 
 import bisect
+import collections
 import logging
 import re
 import threading
@@ -27,6 +28,9 @@ from robot_grasp.config.scenarios import scenario_id_to_label
 from robot_grasp.robotics.robots.profiles import default_controller_profile_for_xml
 from robot_grasp.ui.runtime.shared.camera import apply_camera_config_to_state
 import robot_grasp.ui.runtime.shared.defaults as ui_defaults
+
+# Maximum history length for per-channel force-location buffers (NaN-padded for trail breaks).
+PLOT_FORCE_LOC_HISTORY_MAX = 4096
 
 logger = logging.getLogger(__name__)
 
@@ -346,10 +350,6 @@ class UIRuntimeMixin:
         raw_aggregate_force_buf = plot_data["force_raw_aggregate"]
         raw_peak_force_buf = plot_data["force_raw_peak"]
         ideal_force_buf = plot_data["force_ideal"]
-        force_loc_est_x_buf = plot_data["force_loc_est_x"]
-        force_loc_est_y_buf = plot_data["force_loc_est_y"]
-        force_loc_ideal_x_buf = plot_data["force_loc_ideal_x"]
-        force_loc_ideal_y_buf = plot_data["force_loc_ideal_y"]
         ctrl_error_buf = plot_data["ctrl_error"]
         ctrl_total_buf = plot_data["ctrl_total"]
         ctrl_p_buf = plot_data["ctrl_p"]
@@ -360,6 +360,24 @@ class UIRuntimeMixin:
         tactile_data_noisy = dict(getattr(self.state, "tactile_data_noisy", {}) or {})
         tactile_force_data = dict(getattr(self.state, "tactile_force_data", {}) or {})
         torque_data = dict(getattr(self.state, "torque_data", {}) or {})
+
+        force_loc_channels = getattr(self.state, "plot_data_force_loc_channels", None)
+        if force_loc_channels is None:
+            force_loc_channels = {}
+            self.state.plot_data_force_loc_channels = force_loc_channels
+
+        def _ensure_channel_buffers(channel_name: str) -> dict:
+            buffers = force_loc_channels.get(channel_name)
+            if buffers is None:
+                buffers = {
+                    "x": collections.deque(maxlen=PLOT_FORCE_LOC_HISTORY_MAX),
+                    "y": collections.deque(maxlen=PLOT_FORCE_LOC_HISTORY_MAX),
+                    "force": collections.deque(maxlen=PLOT_FORCE_LOC_HISTORY_MAX),
+                    "ideal_force": collections.deque(maxlen=PLOT_FORCE_LOC_HISTORY_MAX),
+                    "depth": collections.deque(maxlen=PLOT_FORCE_LOC_HISTORY_MAX),
+                }
+                force_loc_channels[channel_name] = buffers
+            return buffers
 
         while queue:
             sample = queue.popleft()
@@ -373,12 +391,7 @@ class UIRuntimeMixin:
             raw_peak_force = _to_float(sample.get("raw_peak_force", 0.0), 0.0)
             raw_ideal_force = _to_float(sample.get("raw_ideal_force", 0.0), 0.0)
 
-            est_xy = sample.get("force_loc_est_xy", (float("nan"), float("nan")))
-            ideal_xy = sample.get("force_loc_ideal_xy", (float("nan"), float("nan")))
-            est_x = _to_float(est_xy[0] if isinstance(est_xy, (list, tuple)) and len(est_xy) >= 2 else float("nan"), float("nan"))
-            est_y = _to_float(est_xy[1] if isinstance(est_xy, (list, tuple)) and len(est_xy) >= 2 else float("nan"), float("nan"))
-            ideal_x = _to_float(ideal_xy[0] if isinstance(ideal_xy, (list, tuple)) and len(ideal_xy) >= 2 else float("nan"), float("nan"))
-            ideal_y = _to_float(ideal_xy[1] if isinstance(ideal_xy, (list, tuple)) and len(ideal_xy) >= 2 else float("nan"), float("nan"))
+            est_xy_samples = sample.get("force_loc_samples", []) or []
 
             tactile_raw_map = dict(sample.get("tactile_raw_map", {}) or {})
             tactile_noisy_map = dict(sample.get("tactile_noisy_map", {}) or {})
@@ -392,10 +405,29 @@ class UIRuntimeMixin:
             raw_aggregate_force_buf.append(raw_smart_force)
             raw_peak_force_buf.append(raw_peak_force)
             ideal_force_buf.append(raw_ideal_force)
-            force_loc_est_x_buf.append(est_x)
-            force_loc_est_y_buf.append(est_y)
-            force_loc_ideal_x_buf.append(ideal_x)
-            force_loc_ideal_y_buf.append(ideal_y)
+            seen_channels: set[str] = set()
+            for entry in est_xy_samples:
+                if not isinstance(entry, dict):
+                    continue
+                channel_name = str(entry.get("channel") or "").strip()
+                if not channel_name:
+                    continue
+                buffers = _ensure_channel_buffers(channel_name)
+                buffers["x"].append(_to_float(entry.get("x"), float("nan")))
+                buffers["y"].append(_to_float(entry.get("y"), float("nan")))
+                buffers["force"].append(_to_float(entry.get("force"), float("nan")))
+                buffers["ideal_force"].append(_to_float(entry.get("ideal_force"), float("nan")))
+                buffers["depth"].append(_to_float(entry.get("depth"), float("nan")))
+                seen_channels.add(channel_name)
+            for channel_name, buffers in force_loc_channels.items():
+                if channel_name in seen_channels:
+                    continue
+                # NaN entry breaks trail continuity for channels with no contact this step.
+                buffers["x"].append(float("nan"))
+                buffers["y"].append(float("nan"))
+                buffers["force"].append(float("nan"))
+                buffers["ideal_force"].append(float("nan"))
+                buffers["depth"].append(float("nan"))
             ctrl_error_buf.append(_to_float(sample.get("ctrl_error", 0.0), 0.0))
             ctrl_total_buf.append(_to_float(sample.get("ctrl_total", 0.0), 0.0))
             ctrl_p_buf.append(_to_float(sample.get("ctrl_p", 0.0), 0.0))
@@ -514,7 +546,7 @@ class UIRuntimeMixin:
                 t_arr = []
                 mode = ui_defaults.DEFAULT_MODE
                 forces = {"tgt": [], "filt": [], "raw_agg": [], "raw_peak": [], "ideal": []}
-                force_location = {"est_x": [], "est_y": [], "ideal_x": [], "ideal_y": []}
+                force_location = {}
                 tactile_channels = []
                 tactile_data = {}
                 tactile_data_noisy = {}
@@ -566,11 +598,17 @@ class UIRuntimeMixin:
                         target_full_t = list(self.state.plot_data_target_force_full_time)
                         target_full_v = list(self.state.plot_data_target_force_full_value)
                         force_location = {
-                            "est_x": list(self.state.plot_data["force_loc_est_x"]),
-                            "est_y": list(self.state.plot_data["force_loc_est_y"]),
-                            "ideal_x": list(self.state.plot_data["force_loc_ideal_x"]),
-                            "ideal_y": list(self.state.plot_data["force_loc_ideal_y"]),
+                            channel_name: {
+                                "x": list(buffers.get("x", [])),
+                                "y": list(buffers.get("y", [])),
+                                "force": list(buffers.get("force", [])),
+                                "ideal_force": list(buffers.get("ideal_force", [])),
+                                "depth": list(buffers.get("depth", [])),
+                            }
+                            for channel_name, buffers in (getattr(self.state, "plot_data_force_loc_channels", {}) or {}).items()
                         }
+                        force_loc_axis_x = tuple(getattr(self.state, "force_location_axis_x_lim", (-0.02, 0.02)))
+                        force_loc_axis_y = tuple(getattr(self.state, "force_location_axis_y_lim", (-0.02, 0.02)))
                         tactile_channels = list(getattr(self.state, "tactile_channels", []))
                         tactile_data = {
                             k: list(v)
@@ -838,31 +876,21 @@ class UIRuntimeMixin:
                             if dpg.does_item_exist(prev_tag):
                                 dpg.set_value(prev_tag, [prev_t_plot, vals] if show_prev_series else [[], []])
 
-                        est_x = list(force_location.get("est_x", []))
-                        est_y = list(force_location.get("est_y", []))
-                        ideal_x = list(force_location.get("ideal_x", []))
-                        ideal_y = list(force_location.get("ideal_y", []))
+                        active_force_loc_channels = list(force_location.keys())
+                        self._ensure_dynamic_force_loc_series(active_force_loc_channels)
 
-                        est_x, est_y = self._aligned_xy(est_x, est_y)
-                        ideal_x, ideal_y = self._aligned_xy(ideal_x, ideal_y)
+                        all_x: list[float] = []
+                        all_y: list[float] = []
+                        for channel_name, channel_data in force_location.items():
+                            cx = channel_data.get("x", [])
+                            cy = channel_data.get("y", [])
+                            for x, y in zip(cx, cy):
+                                fx = float(x)
+                                fy = float(y)
+                                if np.isfinite(fx) and np.isfinite(fy):
+                                    all_x.append(fx)
+                                    all_y.append(fy)
 
-                        est_pairs = [
-                            (float(x), float(y))
-                            for x, y in zip(est_x, est_y)
-                            if np.isfinite(float(x)) and np.isfinite(float(y))
-                        ]
-                        ideal_pairs = [
-                            (float(x), float(y))
-                            for x, y in zip(ideal_x, ideal_y)
-                            if np.isfinite(float(x)) and np.isfinite(float(y))
-                        ]
-                        est_plot_x = [x for x, _ in est_pairs]
-                        est_plot_y = [y for _, y in est_pairs]
-                        ideal_plot_x = [x for x, _ in ideal_pairs]
-                        ideal_plot_y = [y for _, y in ideal_pairs]
-
-                        all_x = [float(v) for v in est_plot_x + ideal_plot_x]
-                        all_y = [float(v) for v in est_plot_y + ideal_plot_y]
                         geom_radius = 0.0
                         geom_length = 0.0
                         try:
@@ -897,13 +925,11 @@ class UIRuntimeMixin:
                         t_vals = np.linspace(0.0, 1.0, cap_samples)
                         w_vals = [float(np.sqrt(max(0.0, 1.0 - (t * t)))) for t in t_vals]
 
-                        # Bottom cap: right seam -> bottom apex -> left seam
                         bot_right_x = [float(half_width * w) for w in w_vals]
                         bot_right_y = [float(y_cyl_min - (base_radius * t)) for t in t_vals]
                         bot_left_x = [float(-half_width * w) for w in reversed(w_vals)]
                         bot_left_y = [float(y_cyl_min - (base_radius * t)) for t in reversed(t_vals)]
 
-                        # Top cap: left seam -> top apex -> right seam
                         top_left_x = [float(-half_width * w) for w in w_vals]
                         top_left_y = [float(y_cyl_max + (base_radius * t)) for t in t_vals]
                         top_right_x = [float(half_width * w) for w in reversed(w_vals)]
@@ -933,20 +959,27 @@ class UIRuntimeMixin:
                             dpg.set_axis_limits("y_axis_force_loc", y_min_bound, y_max_bound)
                         if dpg.does_item_exist("s_force_loc_geom"):
                             dpg.set_value("s_force_loc_geom", [geom_x, geom_y])
-                        if dpg.does_item_exist("s_force_loc_est_path"):
-                            dpg.set_value("s_force_loc_est_path", [est_plot_x, est_plot_y])
-                        if dpg.does_item_exist("s_force_loc_ideal_path"):
-                            dpg.set_value("s_force_loc_ideal_path", [ideal_plot_x, ideal_plot_y])
-                        if dpg.does_item_exist("s_force_loc_est_latest"):
-                            dpg.set_value(
-                                "s_force_loc_est_latest",
-                                [[float(est_plot_x[-1])], [float(est_plot_y[-1])]] if est_plot_x and est_plot_y else [[], []],
-                            )
-                        if dpg.does_item_exist("s_force_loc_ideal_latest"):
-                            dpg.set_value(
-                                "s_force_loc_ideal_latest",
-                                [[float(ideal_plot_x[-1])], [float(ideal_plot_y[-1])]] if ideal_plot_x and ideal_plot_y else [[], []],
-                            )
+
+                        for channel_name in active_force_loc_channels:
+                            channel_data = force_location.get(channel_name, {})
+                            cx = list(channel_data.get("x", []))
+                            cy = list(channel_data.get("y", []))
+                            trail_pairs = [
+                                (float(x), float(y))
+                                for x, y in zip(cx, cy)
+                                if np.isfinite(float(x)) and np.isfinite(float(y))
+                            ]
+                            trail_x = [p[0] for p in trail_pairs]
+                            trail_y = [p[1] for p in trail_pairs]
+                            scatter_tag = self.dynamic_force_loc_tags.get(channel_name)
+                            trail_tag = self.dynamic_force_loc_trail_tags.get(channel_name)
+                            if scatter_tag and dpg.does_item_exist(scatter_tag):
+                                dpg.set_value(
+                                    scatter_tag,
+                                    [[trail_x[-1]], [trail_y[-1]]] if trail_x else [[], []],
+                                )
+                            if trail_tag and dpg.does_item_exist(trail_tag):
+                                dpg.set_value(trail_tag, [trail_x, trail_y])
 
                         self._sync_plot_curve_visibility()
                         self._last_plotted_t = float(last_t)

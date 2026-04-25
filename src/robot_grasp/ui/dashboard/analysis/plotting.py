@@ -575,6 +575,38 @@ class UIPlottingMixin:
 
         self._sync_dynamic_adc_curve_controls(channel_names)
 
+    def _ensure_dynamic_force_loc_series(self, channel_names):
+        """Create per-channel scatter + trail series for the force-location plot."""
+        active = set(channel_names)
+
+        for channel in list(self.dynamic_force_loc_tags.keys()):
+            if channel not in active:
+                series_tag = self.dynamic_force_loc_tags.pop(channel)
+                if dpg.does_item_exist(series_tag):
+                    dpg.delete_item(series_tag)
+                trail_tag = self.dynamic_force_loc_trail_tags.pop(channel, None)
+                if trail_tag and dpg.does_item_exist(trail_tag):
+                    dpg.delete_item(trail_tag)
+
+        if not dpg.does_item_exist("y_axis_force_loc"):
+            return
+
+        for channel in channel_names:
+            if channel in self.dynamic_force_loc_tags:
+                continue
+            scatter_tag = f"s_force_loc_pt_{self._safe_tag(channel)}"
+            trail_tag = f"s_force_loc_trail_{self._safe_tag(channel)}"
+            if not dpg.does_item_exist(trail_tag):
+                dpg.add_line_series([], [], label=f"{channel} (trail)", parent="y_axis_force_loc", tag=trail_tag)
+            if not dpg.does_item_exist(scatter_tag):
+                dpg.add_scatter_series([], [], label=channel, parent="y_axis_force_loc", tag=scatter_tag)
+            self.dynamic_force_loc_tags[channel] = scatter_tag
+            self.dynamic_force_loc_trail_tags[channel] = trail_tag
+            self._remember_curve_label(scatter_tag, fallback_label=channel)
+            self._remember_curve_label(trail_tag, fallback_label=f"{channel} (trail)")
+            self._apply_curve_visibility_to_series(scatter_tag)
+            self._apply_curve_visibility_to_series(trail_tag)
+
     def _toggle_torque_channel(self, sender, app_data, user_data):
         channel = user_data
         visible = bool(app_data)
@@ -1549,8 +1581,6 @@ class UIPlottingMixin:
             "s_force_raw_agg",
             "s_force_raw_peak",
             "s_force_ideal",
-            "s_force_loc_est_path",
-            "s_force_loc_ideal_path",
             "s_force_loc_geom",
             "s_prev_target",
             "s_prev_force_filt",
@@ -1573,7 +1603,14 @@ class UIPlottingMixin:
             if dpg.does_item_exist(tag):
                 dpg.set_value(tag, empty_xy)
 
-        for tag in ("s_force_loc_est_latest", "s_force_loc_ideal_latest"):
+        for tag in ("s_force_loc_geom",):
+            if dpg.does_item_exist(tag):
+                dpg.set_value(tag, empty_xy)
+
+        for tag in getattr(self, "dynamic_force_loc_tags", {}).values():
+            if dpg.does_item_exist(tag):
+                dpg.set_value(tag, empty_xy)
+        for tag in getattr(self, "dynamic_force_loc_trail_tags", {}).values():
             if dpg.does_item_exist(tag):
                 dpg.set_value(tag, empty_xy)
 
@@ -1623,10 +1660,13 @@ class UIPlottingMixin:
                     "ideal": list(self.state.plot_data.get("force_ideal", [])),
                 },
                 "force_location": {
-                    "est_x": list(self.state.plot_data.get("force_loc_est_x", [])),
-                    "est_y": list(self.state.plot_data.get("force_loc_est_y", [])),
-                    "ideal_x": list(self.state.plot_data.get("force_loc_ideal_x", [])),
-                    "ideal_y": list(self.state.plot_data.get("force_loc_ideal_y", [])),
+                    channel_name: {
+                        key: list(buf)
+                        for key, buf in (channel_buffers or {}).items()
+                    }
+                    for channel_name, channel_buffers in (
+                        getattr(self.state, "plot_data_force_loc_channels", {}) or {}
+                    ).items()
                 },
                 "diag": {
                     "err": list(self.state.plot_data.get("ctrl_error", [])),
