@@ -33,8 +33,6 @@ class RobotControlPlugin:
     xml_tokens: tuple[str, ...] = tuple()
     tactile_sensor_tokens: tuple[str, ...] = ("tactile", "touch", "fingertip")
     gripper_actuator_tokens: tuple[str, ...] = ("finger", "grip", "claw", "j1", "j2", "prox", "dist")
-    preferred_grasp_site_tokens: tuple[str, ...] = ("grasp", "pinch", "tcp", "ee", "target", "contact", "center")
-    excluded_task_actuator_tokens: tuple[str, ...] = ("finger", "grip", "claw", "prox", "dist")
 
 
 _GENERIC_PLUGIN = RobotControlPlugin(plugin_id="generic")
@@ -46,8 +44,6 @@ _REGISTERED_PLUGINS: tuple[RobotControlPlugin, ...] = (
         xml_tokens=("pincer",),
         tactile_sensor_tokens=("tactile", "touch", "fingertip", "tip", "pad"),
         gripper_actuator_tokens=("finger", "grip", "claw", "j1", "j2", "prox", "dist", "front", "back", "middle"),
-        preferred_grasp_site_tokens=("grasp", "pinch", "center", "fingertip", "tip"),
-        excluded_task_actuator_tokens=("finger", "grip", "claw", "prox", "dist", "tip", "pad"),
     ),
     RobotControlPlugin(
         plugin_id="robotiq_2f85",
@@ -55,8 +51,6 @@ _REGISTERED_PLUGINS: tuple[RobotControlPlugin, ...] = (
         xml_tokens=("robotiq", "2f85"),
         tactile_sensor_tokens=("tactile", "touch", "fingertip", "tip", "pad"),
         gripper_actuator_tokens=("finger", "grip", "claw", "driver", "inner", "outer", "knuckle"),
-        preferred_grasp_site_tokens=("grasp", "pinch", "tcp", "tip", "pad"),
-        excluded_task_actuator_tokens=("finger", "grip", "claw", "driver", "inner", "outer", "knuckle"),
     ),
 )
 

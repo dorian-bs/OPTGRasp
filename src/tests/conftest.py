@@ -4,7 +4,6 @@ Role in runtime architecture:
     Provides test infrastructure: shared fixtures, autouse cleanup for global
     state isolation, and pytest marker registration.
 Key collaborators:
-    - ``_test_helpers.DummyState`` — re-exported as a pytest fixture
     - ``robot_grasp.ui.dashboard.analysis.optimization`` — global context cleanup
 Invariants and safety constraints:
     - Autouse fixtures must restore module-level globals after each test.
@@ -12,14 +11,6 @@ Invariants and safety constraints:
 """
 
 import pytest
-
-from _test_helpers import DummyState  # noqa: F401 — re-export for fixture
-
-
-@pytest.fixture
-def dummy_state():
-    """Create a fresh DummyState with default threading.Lock."""
-    return DummyState()
 
 
 @pytest.fixture(autouse=True)

@@ -22,8 +22,8 @@
       "tip_material_profile": "force_tracking"
     }
   },
-  "scenario_end_time_s": 60.0,
-  "scenario_max_force_n": 4.0,
+  "scenario_end_time_s": 12.5,
+  "scenario_max_force_n": 3.5,
   "scenario_runtime_tuning": {
     "lift_cycle": {
       "end_time_s": 8.8,

@@ -24,12 +24,6 @@ _SUPPORTED_MODELS = {
 }
 
 
-def _tip_params_for_model(model: str) -> dict[str, object]:
-    return {
-        "tip_material_profile": sensor_defaults.default_tip_material_profile_for_family(model),
-    }
-
-
 def _base_preset(model: str) -> dict[str, object]:
     cfg: dict[str, object] = dict(
         sensor_defaults.default_sensor_config_entry(
@@ -40,26 +34,13 @@ def _base_preset(model: str) -> dict[str, object]:
 
     if model in _SUPPORTED_MODELS:
         cfg["tip_xml"] = {
-            "params": _tip_params_for_model(model),
+            "params": {
+                "tip_material_profile": sensor_defaults.default_tip_material_profile_for_family(model),
+            },
         }
         cfg["tip_body"] = sensor_defaults.DEFAULT_TIP_BODY_TYPE
 
     return cfg
-
-
-def _analytical_defaults() -> dict[str, object]:
-    return {
-        "stiffness_n_per_m": sensor_defaults.DEFAULT_ANALYTICAL_STIFFNESS_N_PER_M,
-        "voltage_bias_v": sensor_defaults.DEFAULT_ANALYTICAL_VOLTAGE_BIAS_V,
-        "voltage_gain_v_per_m": sensor_defaults.DEFAULT_ANALYTICAL_VOLTAGE_GAIN_V_PER_M,
-        "voltage_quadratic_v_per_m2": sensor_defaults.DEFAULT_ANALYTICAL_VOLTAGE_QUADRATIC_V_PER_M2,
-        "min_voltage_v": sensor_defaults.DEFAULT_ANALYTICAL_MIN_VOLTAGE_V,
-        "max_voltage_v": sensor_defaults.DEFAULT_ANALYTICAL_MAX_VOLTAGE_V,
-        "force_deadzone_n": sensor_defaults.DEFAULT_ANALYTICAL_FORCE_DEADZONE_N,
-        "depth_force_consistency_ratio": sensor_defaults.DEFAULT_ANALYTICAL_DEPTH_FORCE_CONSISTENCY_RATIO,
-        "depth_force_blend": sensor_defaults.DEFAULT_ANALYTICAL_DEPTH_FORCE_BLEND,
-        "depth_dynamics_tau_s": sensor_defaults.DEFAULT_ANALYTICAL_DEPTH_DYNAMICS_TAU_S,
-    }
 
 
 def _surrogate_defaults() -> dict[str, object]:
@@ -71,16 +52,6 @@ def _surrogate_defaults() -> dict[str, object]:
         "output_scale": sensor_defaults.DEFAULT_SURROGATE_OUTPUT_SCALE,
         "scalar_mode": sensor_defaults.DEFAULT_SURROGATE_SCALAR_MODE,
         "force_to_depth_m_per_n": sensor_defaults.DEFAULT_SURROGATE_FORCE_TO_DEPTH_M_PER_N,
-    }
-
-
-def _passive_mechanical_defaults() -> dict[str, object]:
-    return {
-        "young_modulus_pa": sensor_defaults.DEFAULT_P1_YOUNG_MODULUS_PA,
-        "contact_frequency_hz": sensor_defaults.DEFAULT_P1_CONTACT_FREQUENCY_HZ,
-        "compliance_reference_pa": sensor_defaults.DEFAULT_P1_COMPLIANCE_REFERENCE_PA,
-        "hysteresis_loss_fraction": sensor_defaults.DEFAULT_P1_HYSTERESIS_LOSS_FRACTION,
-        "saturation_ceiling_n": sensor_defaults.DEFAULT_P1_SATURATION_CEILING_N,
     }
 
 
@@ -97,9 +68,9 @@ def sensor_preset_for_model(model_name: str, sensor_name: str = "") -> dict[str,
     else:
         cfg = _base_preset(model)
         if model == "P1":
-            cfg["passive_mechanical"] = _passive_mechanical_defaults()
+            cfg["passive_mechanical"] = dict(sensor_defaults.PASSIVE_MECHANICAL_SENSOR_DEFAULTS)
         elif model == "N1":
-            cfg["analytical"] = _analytical_defaults()
+            cfg["analytical"] = dict(sensor_defaults.ANALYTICAL_SENSOR_DEFAULTS)
         elif model == "A2":
             cfg["surrogate"] = _surrogate_defaults()
 

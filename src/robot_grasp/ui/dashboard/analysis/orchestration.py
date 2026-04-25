@@ -28,15 +28,12 @@ import numpy as np
 
 from robot_grasp.optimization.core.evolution import (
     build_optimization_evolution_spec,
-    candidate_category_value,
     candidate_to_vector,
     clip_candidate,
     clip_range,
     continuous_gene_specs,
-    normalize_to_unit,
     psd_covariance,
     record_optimization_individual_evolution,
-    sample_uniform,
     vector_to_candidate,
 )
 from robot_grasp.optimization.core.fitness import (
@@ -818,14 +815,6 @@ class OptimizationOrchestrationMixin:
     @staticmethod
     def _clip_range(lo, hi, hard_lo, hard_hi):
         return clip_range(lo, hi, hard_lo, hard_hi)
-
-    @staticmethod
-    def _sample_uniform(rng, lo, hi):
-        return sample_uniform(rng, lo, hi)
-
-    @staticmethod
-    def _normalize_to_unit(value, lo, hi):
-        return normalize_to_unit(value, lo, hi)
 
     def _optimization_evolution_spec(
         self,
