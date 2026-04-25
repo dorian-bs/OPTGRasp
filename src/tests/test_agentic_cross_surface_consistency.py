@@ -9,9 +9,8 @@ Key collaborators:
     - `.github/prompts/dispatch.prompt.md`
     - `.github/skills/focused-validation-router.skill.md`
 Invariants and safety constraints:
-    - Every active agent must be listed in CLAUDE.md agent specialization table.
-    - Dispatch prompt must reference all active agents.
-    - Validation router must cover all 5 runtime domains.
+    - Every active agent must be referenced in CLAUDE.md.
+    - Validation router must cover all runtime domains.
     - No stale flat src/*.py paths in prompts.
 """
 
@@ -67,32 +66,6 @@ class TestAgenticCrossSurfaceConsistency(unittest.TestCase):
             self.assertIn(
                 name, claude_text,
                 f"Agent '{name}' from {agent_names[name].name} not found in CLAUDE.md",
-            )
-
-    def test_claude_md_agent_table_complete(self) -> None:
-        """Every active agent file must have an entry in CLAUDE.md agent table."""
-        claude_text = (REPO_ROOT / "CLAUDE.md").read_text(encoding="utf-8")
-        agent_names = _active_agent_names()
-
-        for name in agent_names:
-            self.assertIn(
-                name, claude_text,
-                f"Active agent '{name}' missing from CLAUDE.md agent table",
-            )
-
-    def test_dispatch_prompt_references_all_active_agents(self) -> None:
-        """Dispatch prompt must mention all active agent names."""
-        dispatch_path = REPO_ROOT / ".github" / "prompts" / "dispatch.prompt.md"
-        if not dispatch_path.exists():
-            self.skipTest("dispatch.prompt.md not found")
-
-        dispatch_text = dispatch_path.read_text(encoding="utf-8")
-        agent_names = _active_agent_names()
-
-        for name in agent_names:
-            self.assertIn(
-                name, dispatch_text,
-                f"Agent '{name}' not referenced in dispatch.prompt.md",
             )
 
     def test_validation_router_covers_all_domains(self) -> None:

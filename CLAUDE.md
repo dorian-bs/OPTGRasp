@@ -1,39 +1,26 @@
 # OPT — Tactile Grasp Simulation
 
-> **LLM Agent Entry Point**: This file is your starting point. Read it fully
-> before any task. For domain work, also read the relevant doc from Key Paths.
-
-## Behavioral Directives
-- Do NOT reduce sensing or control realism for speed gains.
-- Do NOT call DearPyGui item APIs from worker threads.
-- Do NOT use `print()` for diagnostics — use `log_event()` from `robot_grasp.config.runtime_logging`.
-- Do NOT modify SharedState without lock protection.
-- Do NOT add backward-compatibility shims — fix the interface directly.
-- Do NOT read more than 5 files before starting implementation — load on demand.
-- Do NOT catch bare `Exception` — always catch the narrowest applicable types.
-- Do NOT let any single source file grow past 1,000 lines — decompose into sub-mixins or modules.
-- Do NOT modify GPU/JAX code (`optimization/gpu/`) until explicitly instructed by the user. This includes `pid_jax.py`, `mpc_jax.py`, `sensors_jax.py`, `evaluator.py`, `batching.py`, and `availability.py`. Known parity issues exist and will be addressed in a dedicated pass — do not attempt fixes preemptively.
+> **LLM Agent Entry Point**: Read this file fully before any task. For domain work, also read the relevant doc from Key Paths.
 
 ## Mission
 Optimize tactile grasp simulation for realistic sim-to-real transfer.
 
 ## Priority Order
-1. Physical and control realism
-2. Deterministic runtime behavior
-3. Performance and developer velocity
-4. Convenience and compatibility
+realism > determinism > performance > convenience
 
 ## Non-Negotiable Invariants
-1. No realism reduction in sensing/control for speed gains
-2. Force-control outputs must be bounded with explicit fallback behavior
-3. SharedState UI/physics interactions must be lock-safe
-4. Deterministic scenario synchronization and reset lifecycle
-5. XML path/string loading behavior must stay consistent
+1. No realism reduction in sensing/control for speed gains.
+2. Force-control outputs bounded with explicit fallback in every phase.
+3. SharedState UI/physics interactions lock-safe; never call DearPyGui from worker threads.
+4. Deterministic scenario synchronization and reset lifecycle.
+5. XML path/string loading behavior must stay consistent.
+6. Use `log_event()` from `robot_grasp.config.runtime_logging`, never `print()`.
+7. No `except Exception:` in new code — catch the narrowest applicable types.
+8. No backward-compatibility shims — fix interfaces directly.
+9. No source file >1,000 lines — decompose.
+10. Do NOT modify GPU/JAX code (`optimization/gpu/`: `pid_jax.py`, `mpc_jax.py`, `sensors_jax.py`, `evaluator.py`, `batching.py`, `availability.py`) without explicit instruction; known parity issues will be addressed in a dedicated pass.
 
-## Evolving Governance
-Invariants, frozen references, and governance files CAN be updated when the change is
-justified, documented in the commit message, and all tests remain green. The goal is
-quality evolution, not stasis.
+Governance files (this file, agents, instructions, hooks) may be updated when justified, documented in the commit, and tests stay green.
 
 ## Architecture
 - **Dual-thread**: UIManager <-> SharedState <-> PhysicsThread
@@ -41,10 +28,27 @@ quality evolution, not stasis.
 - **Control**: ForceIntentPolicy -> PID or MPC (CasADi QP) -> topology mapping -> MuJoCo ctrl
 - **Optimization**: CMA-ES headless evolution reusing SharedState + PhysicsThread
 
+## Project Layout
+```
+src/robot_grasp/
+  config/          paths, logging, scenarios, XML
+  robotics/control/   PID, MPC, ForceIntentPolicy, base ABC, defaults
+  robotics/sensing/   sensor models, factory, presets, sign inference
+  robotics/robots/    robot profiles, control plugins
+  simulator/          MuJoCo PinchTaskEnv, contact analysis
+  optimization/core/  engine, evolution, fitness, defaults
+  optimization/variables/  variable registry
+  ui/dashboard/       DearPyGui dashboard
+  ui/runtime/         app assembly, physics thread, SharedState, persistence
+src/tests/   pytest suite, Python 3.13
+run/         entry points (UI, optimization, profiling, validation)
+data/        XML scenes, control profiles, sensor models, scenarios
+```
+
 ## Key Paths
 
 | Surface | Path |
-|---------|------|
+|---|---|
 | Docs index | `docs/index.md` |
 | Installation | `docs/setup/installation.md` |
 | First run | `docs/setup/first-run.md` |
@@ -67,66 +71,22 @@ quality evolution, not stasis.
 | LLM workflow | `docs/llm/agent-workflow.md` |
 
 ## Layered Loading
-- **Always read**: This file (`CLAUDE.md`) — invariants, structure, commands.
-- **Read before editing domain code**: The relevant `docs/` file for the touched domain.
-- **Read on demand**: Source files for the specific modules being changed.
-- **Do not pre-read**: Other agents' source modules, unrelated docs, test files (read only when debugging).
-
-## Project Layout
-```
-src/robot_grasp/
-  config/          # Paths, logging, scenarios, XML parsing
-  robotics/
-    control/       # PID, MPC, ForceIntentPolicy, inference, base ABC, defaults
-    sensing/       # Sensor models, factory, presets, sign inference, geometry, calibration
-    robots/        # Robot profiles, control plugins
-  simulator/       # MuJoCo PinchTaskEnv, contact analysis
-  optimization/
-    core/          # Engine, evolution, fitness, defaults
-    variables/     # Variable registry
-  ui/
-    dashboard/     # DearPyGui dashboard (layout, controls, plots, protocols)
-    runtime/       # App assembly, physics thread, SharedState, persistence
-src/tests/         # 830+ tests, Python 3.13
-run/               # Entry points (UI, optimization, profiling, validation)
-data/              # XML scenes, control profiles, sensor models, scenarios
-```
+1. Always read this file.
+2. Read the domain doc matching touched paths.
+3. Read at most 3 source files before first edit; load more on demand.
+4. Do not pre-read unrelated modules or tests.
 
 ## Documentation Structure
-
-All documentation lives under `docs/` in categorized subdirectories. No loose
-`.md` files in `docs/` root except `index.md`.
-
-| Directory | Purpose | Examples |
-|-----------|---------|---------|
-| `setup/` | Installation and first-run | prerequisites, bootstrap, env vars |
-| `design/` | System design and domain architecture | runtime, control, sensing, UI, optimization |
-| `reference/` | Stable lookup tables and frozen references | equations, parameter ranges, paper refs |
-| `guides/` | Step-by-step how-to procedures | onboarding, tuning, adding sensors |
-| `testing/` | Test organization and commands | coverage map, focused commands |
-| `llm/` | LLM agent workflow and tooling | agent stack, skills, hooks |
-| `reports/` | Time-stamped audits and reports | architecture audit, refactor reports |
-| `prompt-packs/` | Prompt packs (archival and active) | grouped prompt sequences |
-
-**Rules:**
-- New docs MUST be placed in the appropriate subdirectory — never in `docs/` root.
-- Files use kebab-case names (e.g. `runtime-architecture.md`).
-- Every doc requires YAML frontmatter: `type`, `status`, `updated`, `tags`.
-- When adding a new doc, update `docs/index.md` and the Key Paths table above.
-- Test commands are canonically defined in this file — do not duplicate in domain docs.
-- Frozen reference files (paper, equations) must not be condensed or reduced.
+All docs live in subdirectories under `docs/` (no loose files except `index.md`). Allowed: `setup/`, `design/`, `reference/`, `guides/`, `testing/`, `llm/`, `reports/`, `prompt-packs/`. Files use kebab-case. Every doc requires frontmatter (`type`, `status`, `updated`, `tags`). When adding a doc, update `docs/index.md` and the Key Paths table. Frozen references (paper, equations) must not be condensed.
 
 ## Execution Loop
-1. Understand touched modules before editing
-2. Check guardrails from relevant doc
-3. Implement smallest coherent batch
-4. Run focused tests for touched invariants
-5. Update docs when behavior contracts change
+1. Understand touched modules.
+2. Check guardrails from the relevant doc.
+3. Implement the smallest coherent batch.
+4. Run focused tests for touched invariants.
+5. Update docs when behavior contracts change.
 
 ## Test Commands (Canonical Source)
-
-All agents, skills, and prompts reference this section.
-Do not duplicate these commands in other files.
 
 Full suite:
 ```bash
@@ -159,33 +119,16 @@ python -m pytest src/tests/test_agentic_markdown_governance_contract.py src/test
 ```
 
 ## Logging
-Use `robot_grasp.config.runtime_logging`:
-- `configure_runtime_logging()` / `log_event()`
-- Env: `OPT_LOG_LEVEL` (default INFO), `OPT_LOG_FORMAT` (text/json), `OPT_LOG_FILE`, `OPT_RUN_ID`
+`configure_runtime_logging()` / `log_event()`. Env: `OPT_LOG_LEVEL` (default INFO), `OPT_LOG_FORMAT` (text/json), `OPT_LOG_FILE`, `OPT_RUN_ID`.
 
 ## Python Conventions
-- **Module docstrings**: one-line summary + "Role in runtime architecture:", "Key collaborators:", "Invariants and safety constraints:" — content must be file-specific, not boilerplate (`__init__.py`: one-sentence minimum; test files: one-line scope identifier)
-- **Class docstrings**: imperative one-line summary + purpose/lifecycle — never "Implement X behavior"
-- **Function/method docstrings**: imperative mood ("Compute X", not "Computes" or "Execute X"), Google-style Args/Returns/Raises — public and protected required; private only when >15 lines or non-obvious
-- **Type annotations**: all parameters and return types annotated; use `X | None` not `Optional[X]`
-- **No type duplication**: types live in signatures, not repeated in docstrings
-- **Exception handling**: catch specific types (`ValueError`, `OSError`, `KeyError`), never bare `Exception`
-- Use structured logging, not print()
+See `.github/instructions/python-documentation-convention.instructions.md` (auto-applied on every `*.py` edit and enforced by `post_tool_gate.py`).
 
 ## Known Issues
-- CasADi QP solver may return stale solutions when horizon parameters change mid-run — always trigger a controller reset.
-- DearPyGui item tags are API contracts — renaming tags breaks persistence and must be migrated explicitly.
-- Sensor sign conventions differ between model families — check `docs/design/sensor-modeling.md` before modifying inference paths.
-- `optimization.py` was decomposed into sub-mixins (`orchestration.py`, `headless.py`, `workers.py`) — `mock.patch()` targets in tests must reference the module where the code lives, not the original monolith.
+- CasADi QP may return stale solutions when horizon parameters change mid-run — trigger controller reset.
+- DearPyGui item tags are persistence contracts — migrate explicitly on rename.
+- Sensor sign conventions differ across model families — check `docs/design/sensor-modeling.md` before editing inference paths.
+- `optimization.py` was decomposed into `orchestration.py`, `headless.py`, `workers.py` — `mock.patch()` targets must reference the module where the code now lives.
 
-## Agent Specialization
-When delegating or scoping work, use domain specialists defined in `.github/agents/`:
-
-| Agent | Scope |
-|-------|-------|
-| AOPT | Orchestrator — cross-cutting or unclear ownership |
-| Control | PID/MPC, force-intent, output bounds |
-| Runtime | Physics loop, reset lifecycle, stepping |
-| Sensor | Sensor realism, calibration, fallback |
-| UI | Dashboard, SharedState, persistence |
-| Optimization | Headless optimization, sampling |
+## Agent
+Single development agent: **AOPT** (`.github/agents/opt.agent.md`). Handles every subsystem end-to-end via the domain map embedded in its file.

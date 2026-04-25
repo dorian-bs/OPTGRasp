@@ -36,33 +36,47 @@ class TestAgenticContextBudget(unittest.TestCase):
         self.assertLessEqual(count, 200, f"CLAUDE.md is {count} lines (max 200)")
 
     def test_individual_agent_files_under_budget(self) -> None:
-        """Each agent file must stay under 70 lines."""
+        """Each agent file must stay under 60 lines."""
         for path in sorted((REPO_ROOT / ".github" / "agents").glob("*.agent.md")):
-            count = _line_count(path)
-            self.assertLessEqual(
-                count, 70,
-                f"{path.name} is {count} lines (max 70)",
-            )
-
-    def test_individual_skill_files_under_budget(self) -> None:
-        """Each skill file must stay under 60 lines."""
-        for path in sorted((REPO_ROOT / ".github" / "skills").glob("*.skill.md")):
             count = _line_count(path)
             self.assertLessEqual(
                 count, 60,
                 f"{path.name} is {count} lines (max 60)",
             )
 
+    def test_individual_skill_files_under_budget(self) -> None:
+        """Each skill file must stay under 30 lines."""
+        for path in sorted((REPO_ROOT / ".github" / "skills").glob("*.skill.md")):
+            count = _line_count(path)
+            self.assertLessEqual(
+                count, 30,
+                f"{path.name} is {count} lines (max 30)",
+            )
+
+    def test_individual_instruction_files_under_budget(self) -> None:
+        """Each instruction file must stay under 80 lines."""
+        for path in sorted((REPO_ROOT / ".github" / "instructions").glob("*.instructions.md")):
+            count = _line_count(path)
+            self.assertLessEqual(
+                count, 80,
+                f"{path.name} is {count} lines (max 80)",
+            )
+
+    def test_copilot_instructions_under_budget(self) -> None:
+        """`.github/copilot-instructions.md` must stay under 10 lines."""
+        count = _line_count(REPO_ROOT / ".github" / "copilot-instructions.md")
+        self.assertLessEqual(count, 10, f"copilot-instructions.md is {count} lines (max 10)")
+
     def test_total_always_loaded_config_under_budget(self) -> None:
-        """Sum of CLAUDE.md + all agents + all instructions must stay under 800 lines."""
+        """Sum of CLAUDE.md + all agents + all instructions must stay under 400 lines."""
         total = _line_count(REPO_ROOT / "CLAUDE.md")
         for path in (REPO_ROOT / ".github" / "agents").glob("*.agent.md"):
             total += _line_count(path)
         for path in (REPO_ROOT / ".github" / "instructions").glob("*.instructions.md"):
             total += _line_count(path)
         self.assertLessEqual(
-            total, 800,
-            f"Total always-loaded config is {total} lines (max 800)",
+            total, 400,
+            f"Total always-loaded config is {total} lines (max 400)",
         )
 
 
