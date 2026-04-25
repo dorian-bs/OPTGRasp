@@ -9,7 +9,7 @@ tags: [llm, workflow]
 
 # LLM Agent Workflow
 
-Read `CLAUDE.md` first. The OPT project uses one development agent — **AOPT** (`.github/agents/opt.agent.md`) — which embeds a path → docs/sources domain map for on-demand context loading.
+Read `CLAUDE.md` first. The OPT project does not register a specialized subagent — work with the default Claude Code agent. `CLAUDE.md > Key Paths` plus `docs/design/module-map.md` provide the path → docs/sources map for on-demand context loading.
 
 ## Loop
 1. Read `CLAUDE.md` for invariants.

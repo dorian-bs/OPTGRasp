@@ -112,6 +112,10 @@ class PhysicsStateSnapshot:
     gravity_scale: float = 1.0
     grasped_object_material_preset: str = "balanced"
     grasped_object_material_override_params: object = None
+    grasped_object_shape: str = "cube"
+    grasped_object_size_preset: str = "medium"
+    grasped_object_mass_kg: float = 0.01
+    grasped_object_mesh: str = ""
     headless_no_render: bool = False
     render_w: int = 400
     render_h: int = 400
@@ -198,6 +202,10 @@ _FIELD_REGISTRY: dict[str, str] = {
     # -- Material --
     "grasped_object_material_preset": "UI_WRITABLE",
     "grasped_object_material_override_params": "UI_WRITABLE",
+    "grasped_object_shape": "UI_WRITABLE",
+    "grasped_object_size_preset": "UI_WRITABLE",
+    "grasped_object_mass_kg": "UI_WRITABLE",
+    "grasped_object_mesh": "UI_WRITABLE",
 
     # -- Controller IO / persistence --
     "save_name": "UI_WRITABLE",
@@ -413,6 +421,18 @@ class SharedState:
             getattr(ui_defaults, "DEFAULT_OBJECT_MATERIAL_PRESET", "balanced")
         )
         self.grasped_object_material_override_params = None
+        self.grasped_object_shape = str(
+            getattr(ui_defaults, "DEFAULT_OBJECT_SHAPE", "cube")
+        )
+        self.grasped_object_size_preset = str(
+            getattr(ui_defaults, "DEFAULT_OBJECT_SIZE_PRESET", "medium")
+        )
+        self.grasped_object_mass_kg = float(
+            getattr(ui_defaults, "DEFAULT_OBJECT_MASS_KG", 0.01)
+        )
+        self.grasped_object_mesh = str(
+            getattr(ui_defaults, "DEFAULT_OBJECT_MESH", "")
+        )
 
         # Controller IO
         self.save_name = ui_defaults.DEFAULT_CONTROLLER_CONFIG_NAME
@@ -706,6 +726,10 @@ class SharedState:
                 gravity_scale=float(self.gravity_scale),
                 grasped_object_material_preset=str(self.grasped_object_material_preset),
                 grasped_object_material_override_params=self.grasped_object_material_override_params,
+                grasped_object_shape=str(self.grasped_object_shape),
+                grasped_object_size_preset=str(self.grasped_object_size_preset),
+                grasped_object_mass_kg=float(self.grasped_object_mass_kg),
+                grasped_object_mesh=str(self.grasped_object_mesh),
                 headless_no_render=bool(self.headless_no_render),
                 render_w=int(self.render_w),
                 render_h=int(self.render_h),
@@ -1169,6 +1193,30 @@ class SharedState:
                     getattr(ui_defaults, "DEFAULT_OBJECT_MATERIAL_PRESET", "balanced"),
                 )
             )
+            self.grasped_object_shape = ui_defaults.canonical_object_shape(
+                data.get(
+                    "grasped_object_shape",
+                    getattr(ui_defaults, "DEFAULT_OBJECT_SHAPE", "cube"),
+                )
+            )
+            self.grasped_object_size_preset = ui_defaults.canonical_object_size_preset(
+                data.get(
+                    "grasped_object_size_preset",
+                    getattr(ui_defaults, "DEFAULT_OBJECT_SIZE_PRESET", "medium"),
+                )
+            )
+            self.grasped_object_mass_kg = ui_defaults.canonical_object_mass_kg(
+                data.get(
+                    "grasped_object_mass_kg",
+                    getattr(ui_defaults, "DEFAULT_OBJECT_MASS_KG", 0.01),
+                )
+            )
+            self.grasped_object_mesh = ui_defaults.canonical_object_mesh(
+                data.get(
+                    "grasped_object_mesh",
+                    getattr(ui_defaults, "DEFAULT_OBJECT_MESH", ""),
+                )
+            )
 
             # New multi-component noise config.
             raw_components = data.get("sensor_noise_components", None)
@@ -1346,6 +1394,26 @@ class SharedState:
                             "grasped_object_material_preset",
                             getattr(ui_defaults, "DEFAULT_OBJECT_MATERIAL_PRESET", "balanced"),
                         )
+                    )
+                ),
+                "grasped_object_shape": str(
+                    ui_defaults.canonical_object_shape(
+                        getattr(self, "grasped_object_shape", getattr(ui_defaults, "DEFAULT_OBJECT_SHAPE", "cube"))
+                    )
+                ),
+                "grasped_object_size_preset": str(
+                    ui_defaults.canonical_object_size_preset(
+                        getattr(self, "grasped_object_size_preset", getattr(ui_defaults, "DEFAULT_OBJECT_SIZE_PRESET", "medium"))
+                    )
+                ),
+                "grasped_object_mass_kg": float(
+                    ui_defaults.canonical_object_mass_kg(
+                        getattr(self, "grasped_object_mass_kg", getattr(ui_defaults, "DEFAULT_OBJECT_MASS_KG", 0.01))
+                    )
+                ),
+                "grasped_object_mesh": str(
+                    ui_defaults.canonical_object_mesh(
+                        getattr(self, "grasped_object_mesh", getattr(ui_defaults, "DEFAULT_OBJECT_MESH", ""))
                     )
                 ),
                 "sensor_noise_components": {

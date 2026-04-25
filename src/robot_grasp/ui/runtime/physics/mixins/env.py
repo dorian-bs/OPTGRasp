@@ -258,11 +258,13 @@ class PhysicsThreadEnvMixin:
             object_material_params = dict(object_material_override)
         else:
             object_material_params = ui_defaults.object_material_preset_params(object_material_preset)
+        object_config = ui_defaults.object_config_from_state(self.state)
         xml_string = build_active_xml(
             xml_path,
             self.active_sensor_names,
             sensor_config=active_config,
             object_material_params=object_material_params,
+            object_config=object_config,
         )
         sp_cache = self._get_sensor_processor_cache() if is_optimization else None
         include_tangential = not is_optimization

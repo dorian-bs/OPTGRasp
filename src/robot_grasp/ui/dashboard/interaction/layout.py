@@ -20,6 +20,7 @@ import numpy as np
 from robot_grasp.config.runtime_logging import log_event
 from robot_grasp.config.scenarios import list_scenario_labels, scenario_id_to_label, scenario_label_to_id
 from robot_grasp.robotics.sensing import defaults as sensor_defaults
+from robot_grasp.simulator import object_xml_library as _object_xml_library
 import robot_grasp.ui.runtime.shared.defaults as ui_defaults
 from robot_grasp.ui.dashboard.helpers.layout_geometry import compute_responsive_layout_metrics
 
@@ -467,6 +468,75 @@ class UILayoutMixin:
                                         user_data="grasped_object_material_preset",
                                         width=compact_combo_w,
                                         tag="ui_grasped_object_material_preset",
+                                    )
+                                    dpg.add_combo(
+                                        list(getattr(ui_defaults, "OBJECT_SHAPE_OPTIONS", ("cube",))),
+                                        default_value=str(
+                                            getattr(
+                                                self.state,
+                                                "grasped_object_shape",
+                                                getattr(ui_defaults, "DEFAULT_OBJECT_SHAPE", "cube"),
+                                            )
+                                        ),
+                                        label="Object Shape",
+                                        callback=self._set_var,
+                                        user_data="grasped_object_shape",
+                                        width=compact_combo_w,
+                                        tag="ui_grasped_object_shape",
+                                    )
+                                    dpg.add_combo(
+                                        list(getattr(ui_defaults, "OBJECT_SIZE_PRESET_OPTIONS", ("medium",))),
+                                        default_value=str(
+                                            getattr(
+                                                self.state,
+                                                "grasped_object_size_preset",
+                                                getattr(ui_defaults, "DEFAULT_OBJECT_SIZE_PRESET", "medium"),
+                                            )
+                                        ),
+                                        label="Object Size",
+                                        callback=self._set_var,
+                                        user_data="grasped_object_size_preset",
+                                        width=compact_combo_w,
+                                        tag="ui_grasped_object_size_preset",
+                                    )
+                                    dpg.add_input_float(
+                                        label="Object Mass (kg)",
+                                        default_value=float(
+                                            getattr(
+                                                self.state,
+                                                "grasped_object_mass_kg",
+                                                getattr(ui_defaults, "DEFAULT_OBJECT_MASS_KG", 0.01),
+                                            )
+                                        ),
+                                        min_value=float(getattr(ui_defaults, "OBJECT_MASS_MIN_KG", 0.001)),
+                                        max_value=float(getattr(ui_defaults, "OBJECT_MASS_MAX_KG", 2.0)),
+                                        min_clamped=True,
+                                        max_clamped=True,
+                                        format="%.4f",
+                                        step=0.001,
+                                        callback=self._set_var,
+                                        user_data="grasped_object_mass_kg",
+                                        width=compact_slider_w,
+                                        tag="ui_grasped_object_mass_kg",
+                                    )
+                                    _mesh_options = list(_object_xml_library.available_object_meshes()) or [""]
+                                    _mesh_default = str(
+                                        getattr(
+                                            self.state,
+                                            "grasped_object_mesh",
+                                            getattr(ui_defaults, "DEFAULT_OBJECT_MESH", ""),
+                                        )
+                                    )
+                                    if _mesh_default and _mesh_default not in _mesh_options:
+                                        _mesh_options = [_mesh_default, *_mesh_options]
+                                    dpg.add_combo(
+                                        _mesh_options,
+                                        default_value=_mesh_default if _mesh_default in _mesh_options else (_mesh_options[0] if _mesh_options else ""),
+                                        label="Object Mesh",
+                                        callback=self._set_var,
+                                        user_data="grasped_object_mesh",
+                                        width=compact_combo_w,
+                                        tag="ui_grasped_object_mesh",
                                     )
                                     with dpg.group(horizontal=True):
                                         dpg.add_button(label="Reset Gravity", callback=self._reset_gravity_scale, width=compact_action_btn_w)

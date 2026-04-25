@@ -10,7 +10,6 @@ tags: [agentic, registry]
 - `CLAUDE.md` — project contract
 - `.github/copilot-instructions.md`
 - `.github/agentic-assets-registry.md`
-- `.github/agents/opt.agent.md` — AOPT (sole agent)
 - `.github/prompts/review.prompt.md`
 - `.github/instructions/agentic-toolkit-governance.instructions.md`
 - `.github/instructions/python-documentation-convention.instructions.md`

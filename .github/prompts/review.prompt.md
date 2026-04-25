@@ -13,7 +13,7 @@ Generate a review for OPT domain **{{domain}}**.
 Input: {{input}}
 
 Steps:
-1. Load docs and sources for `{{domain}}` from `CLAUDE.md > Key Paths` and the AOPT agent's domain map.
+1. Load docs and sources for `{{domain}}` from `CLAUDE.md > Key Paths` and `docs/design/module-map.md`.
 2. Run the matching command set from `CLAUDE.md > Test Commands`.
 3. Apply domain checks: bounded outputs, fallback semantics, lock safety, sampling determinism, schema stability — whichever apply.
 4. Reject any recommendation that weakens realism, determinism, or thread safety.

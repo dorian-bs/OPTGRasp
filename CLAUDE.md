@@ -131,4 +131,4 @@ See `.github/instructions/python-documentation-convention.instructions.md` (auto
 - `optimization.py` was decomposed into `orchestration.py`, `headless.py`, `workers.py` — `mock.patch()` targets must reference the module where the code now lives.
 
 ## Agent
-Single development agent: **AOPT** (`.github/agents/opt.agent.md`). Handles every subsystem end-to-end via the domain map embedded in its file.
+No specialized subagent is configured. Use the default Claude Code agent and follow this file plus the matching `docs/design/` doc for any task.

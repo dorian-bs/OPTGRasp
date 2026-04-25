@@ -19,6 +19,7 @@ from copy import deepcopy
 
 import robot_grasp.robotics.control.defaults as control_defaults
 import robot_grasp.robotics.sensing.defaults as sensor_defaults
+from robot_grasp.simulator import object_xml_library as _object_xml_library
 
 from .constants import *  # noqa: F401,F403
 
@@ -393,3 +394,42 @@ def export_defaults() -> dict[str, object]:
     """Return a deep-copied snapshot of grouped UI/runtime defaults."""
 
     return {name: deepcopy(values) for name, values in DEFAULTS_SECTIONS.items()}
+
+
+def canonical_object_shape(name) -> str:
+    """Return canonical grasped-object shape token with safe fallback."""
+
+    return _object_xml_library.canonical_object_shape(name)
+
+
+def canonical_object_size_preset(name) -> str:
+    """Return canonical grasped-object size preset token with safe fallback."""
+
+    return _object_xml_library.canonical_object_size_preset(name)
+
+
+def canonical_object_mass_kg(value) -> float:
+    """Return clamped grasped-object mass in kilograms with safe fallback."""
+
+    return _object_xml_library.canonical_object_mass_kg(value)
+
+
+def canonical_object_mesh(name) -> str:
+    """Return canonical mesh filename with safe fallback to first available."""
+
+    return _object_xml_library.canonical_object_mesh(name)
+
+
+def object_config_from_state(state) -> dict[str, object]:
+    """Return object_config dict consumed by inject_modeled_object."""
+
+    shape = canonical_object_shape(getattr(state, "grasped_object_shape", None))
+    size_preset = canonical_object_size_preset(getattr(state, "grasped_object_size_preset", None))
+    mass_kg = canonical_object_mass_kg(getattr(state, "grasped_object_mass_kg", None))
+    mesh = canonical_object_mesh(getattr(state, "grasped_object_mesh", None))
+    return {
+        "shape": shape,
+        "size_preset": size_preset,
+        "mass_kg": float(mass_kg),
+        "mesh_filename": mesh,
+    }

@@ -74,6 +74,10 @@ def build_full_setup_recipe_payload(
                     "sensor_noise_components": dict(sensor_prefs.get("sensor_noise_components", {}) or {}),
                     "object_noise_scale": float(sensor_prefs.get("object_noise_scale", ui_defaults_module.DEFAULT_OBJECT_NOISE_SCALE)),
                     "grasped_object_material_preset": str(sensor_prefs.get("grasped_object_material_preset", getattr(ui_defaults_module, "DEFAULT_OBJECT_MATERIAL_PRESET", "balanced"))),
+                    "grasped_object_shape": str(sensor_prefs.get("grasped_object_shape", getattr(ui_defaults_module, "DEFAULT_OBJECT_SHAPE", "cube"))),
+                    "grasped_object_size_preset": str(sensor_prefs.get("grasped_object_size_preset", getattr(ui_defaults_module, "DEFAULT_OBJECT_SIZE_PRESET", "medium"))),
+                    "grasped_object_mass_kg": float(sensor_prefs.get("grasped_object_mass_kg", getattr(ui_defaults_module, "DEFAULT_OBJECT_MASS_KG", 0.01))),
+                    "grasped_object_mesh": str(sensor_prefs.get("grasped_object_mesh", getattr(ui_defaults_module, "DEFAULT_OBJECT_MESH", ""))),
                 },
                 "scenario": {
                     "scenario_id": str(getattr(state, "scenario_id", ui_defaults_module.DEFAULT_SCENARIO_ID) or ui_defaults_module.DEFAULT_SCENARIO_ID),

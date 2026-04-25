@@ -53,6 +53,7 @@ def _make_xml_cache_key(
     active_sensors: frozenset[str],
     sensor_config: Mapping[str, Any] | None,
     object_material_params: Mapping[str, Any] | None,
+    object_config: Mapping[str, Any] | None,
 ) -> str:
     """Build a content-addressable cache key from all XML-determining inputs."""
     raw = (
@@ -60,6 +61,7 @@ def _make_xml_cache_key(
         tuple(sorted(active_sensors)),
         _freeze_mapping(sensor_config),
         _freeze_mapping(object_material_params),
+        _freeze_mapping(object_config),
     )
     return hashlib.sha256(repr(raw).encode()).hexdigest()
 
@@ -144,11 +146,12 @@ def build_active_xml(
     active_sensors: Iterable[str],
     sensor_config: Mapping[str, Any] | None = None,
     object_material_params: Mapping[str, Any] | None = None,
+    object_config: Mapping[str, Any] | None = None,
 ) -> str:
     """Build active XML with selected sensors and optional tip-block injection."""
 
     active_sensor_set = frozenset(str(name) for name in active_sensors if str(name))
-    cache_key = _make_xml_cache_key(base_xml_path, active_sensor_set, sensor_config, object_material_params)
+    cache_key = _make_xml_cache_key(base_xml_path, active_sensor_set, sensor_config, object_material_params, object_config)
 
     with _xml_cache_lock:
         cached = _xml_build_cache.get(cache_key)
@@ -170,6 +173,11 @@ def build_active_xml(
         from robot_grasp.robotics.sensing.xml_injection import inject_modeled_tip_blocks
 
         inject_modeled_tip_blocks(root, sensor_config=sensor_config)
+
+    if isinstance(object_config, Mapping):
+        from robot_grasp.simulator.object_injection import inject_modeled_object
+
+        inject_modeled_object(root, object_config=object_config)
 
     _inject_object_material_params(root, object_material_params)
 

@@ -17,6 +17,7 @@ import math
 
 import robot_grasp.robotics.control.defaults as control_defaults
 import robot_grasp.robotics.sensing.defaults as sensor_defaults
+from robot_grasp.simulator import object_xml_library as _object_xml_library
 
 # Generic runtime
 DEFAULT_MODE = "run"
@@ -109,6 +110,16 @@ OBJECT_MATERIAL_PRESET_PARAMS = {
         "solimp": "0.92 0.98 0.0015 0.5 2",
     },
 }
+
+# Grasped-object shape catalog (Setup panel - dynamic object injection).
+OBJECT_SHAPE_OPTIONS = _object_xml_library.OBJECT_SHAPES
+OBJECT_SIZE_PRESET_OPTIONS = _object_xml_library.OBJECT_SIZE_PRESETS
+DEFAULT_OBJECT_SHAPE = _object_xml_library.DEFAULT_OBJECT_SHAPE
+DEFAULT_OBJECT_SIZE_PRESET = _object_xml_library.DEFAULT_OBJECT_SIZE_PRESET
+DEFAULT_OBJECT_MASS_KG = _object_xml_library.DEFAULT_OBJECT_MASS_KG
+OBJECT_MASS_MIN_KG = _object_xml_library.OBJECT_MASS_MIN_KG
+OBJECT_MASS_MAX_KG = _object_xml_library.OBJECT_MASS_MAX_KG
+DEFAULT_OBJECT_MESH = ""
 
 # Controller/profile naming
 DEFAULT_CONTROLLER_CONFIG_NAME = "default_config"
@@ -523,6 +534,13 @@ RUNTIME_DEFAULTS = {
     "object_noise_scale_bounds": (OBJECT_NOISE_SCALE_MIN, OBJECT_NOISE_SCALE_MAX),
     "object_material_preset": DEFAULT_OBJECT_MATERIAL_PRESET,
     "object_material_preset_options": OBJECT_MATERIAL_PRESET_OPTIONS,
+    "grasped_object_shape": DEFAULT_OBJECT_SHAPE,
+    "grasped_object_shape_options": OBJECT_SHAPE_OPTIONS,
+    "grasped_object_size_preset": DEFAULT_OBJECT_SIZE_PRESET,
+    "grasped_object_size_preset_options": OBJECT_SIZE_PRESET_OPTIONS,
+    "grasped_object_mass_kg": DEFAULT_OBJECT_MASS_KG,
+    "grasped_object_mass_bounds_kg": (OBJECT_MASS_MIN_KG, OBJECT_MASS_MAX_KG),
+    "grasped_object_mesh": DEFAULT_OBJECT_MESH,
     "controller_config_name": DEFAULT_CONTROLLER_CONFIG_NAME,
     "controller_config_filename": DEFAULT_CONTROLLER_CONFIG_FILENAME,
     "setup_recipe_name": DEFAULT_SETUP_RECIPE_NAME,

@@ -203,6 +203,16 @@ class UIControlsMixin:
                 str(getattr(ui_defaults, "DEFAULT_OBJECT_MATERIAL_PRESET", "balanced")).strip(),
                 False,
             ),
+            "grasped_object_shape": (
+                {str(v).strip() for v in list(getattr(ui_defaults, "OBJECT_SHAPE_OPTIONS", ("cube",)))},
+                str(getattr(ui_defaults, "DEFAULT_OBJECT_SHAPE", "cube")).strip(),
+                True,
+            ),
+            "grasped_object_size_preset": (
+                {str(v).strip() for v in list(getattr(ui_defaults, "OBJECT_SIZE_PRESET_OPTIONS", ("medium",)))},
+                str(getattr(ui_defaults, "DEFAULT_OBJECT_SIZE_PRESET", "medium")).strip(),
+                True,
+            ),
         }
 
         if field in strict_choice_fields:
@@ -336,7 +346,7 @@ class UIControlsMixin:
                 else:
                     value = float(getattr(self.state, "scenario_max_force_n", getattr(ui_defaults, "DEFAULT_SCENARIO_MAX_FORCE_N", 1.0)))
             self._set_ui_value_if_exists("ui_scenario_end_time_s" if field == "scenario_end_time_s" else "ui_scenario_max_force_n", value)
-        elif field in {"gravity_scale", "sensor_sign_mode", "grasped_object_material_preset"}:
+        elif field in {"gravity_scale", "sensor_sign_mode", "grasped_object_material_preset", "grasped_object_shape", "grasped_object_size_preset", "grasped_object_mass_kg", "grasped_object_mesh"}:
             self._request_full_env_reset(preserve_camera=True)
         elif field == "plot_show_legends":
             self._sync_plot_legend_visibility()
@@ -345,7 +355,7 @@ class UIControlsMixin:
             with self.state.lock:
                 xml_rel = str(getattr(self.state, "xml_file", "") or "")
             self._sync_sensor_config_controls(xml_rel_path=xml_rel, reset_values=False)
-        elif field in {"sensor_noise_type", "sensor_noise_scale", "object_noise_scale", "grasped_object_material_preset"} or field.startswith("sensor_noise_"):
+        elif field in {"sensor_noise_type", "sensor_noise_scale", "object_noise_scale", "grasped_object_material_preset", "grasped_object_shape", "grasped_object_size_preset", "grasped_object_mass_kg", "grasped_object_mesh"} or field.startswith("sensor_noise_"):
             if field.startswith("sensor_noise_") and field not in {"sensor_noise_type", "sensor_noise_scale"}:
                 with self.state.lock:
                     noise_type, noise_scale = self.state._primary_sensor_noise_component()
