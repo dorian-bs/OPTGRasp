@@ -26,7 +26,11 @@ import numpy as np
 
 from robot_grasp.config.paths import SCENARIO_DATA_DIR
 from robot_grasp.config.runtime_logging import log_event
-from robot_grasp.config.scenarios.models import ScenarioDefinition
+from robot_grasp.config.scenarios.models import (
+    SCENARIO_KIND_FORCE_TARGET,
+    SCENARIO_KINDS,
+    ScenarioDefinition,
+)
 
 _logger = logging.getLogger(__name__)
 
@@ -80,6 +84,12 @@ def _validate_scenario_data(data: dict) -> None:
                     f"force_targets row {row_idx} has {len(row)} columns, expected 2"
                 )
 
+    kind = data.get("kind", SCENARIO_KIND_FORCE_TARGET)
+    if not isinstance(kind, str) or kind not in SCENARIO_KINDS:
+        raise ValueError(
+            f"'kind' must be one of {sorted(SCENARIO_KINDS)}, got {kind!r}"
+        )
+
 
 def _load_scenario_from_json(path: str) -> ScenarioDefinition:
     """Load a single scenario definition from a JSON file on disk.
@@ -106,6 +116,7 @@ def _load_scenario_from_json(path: str) -> ScenarioDefinition:
         force_values = ft[:, 1]
 
     default_camera = data.get("default_camera")
+    kind = str(data.get("kind", SCENARIO_KIND_FORCE_TARGET))
 
     return ScenarioDefinition(
         scenario_id=data["scenario_id"],
@@ -116,6 +127,7 @@ def _load_scenario_from_json(path: str) -> ScenarioDefinition:
         target_force_times=force_times,
         target_force_values=force_values,
         default_camera=default_camera,
+        kind=kind,
     )
 
 
@@ -146,6 +158,7 @@ def scenario_to_dict(scenario: ScenarioDefinition) -> dict:
         "keyframes": keyframes,
         "force_targets": force_targets,
         "default_camera": scenario.default_camera,
+        "kind": scenario.kind,
     }
 
 
@@ -252,6 +265,15 @@ def scenario_label_to_id(label: str) -> str:
     return SCENARIO_LABEL_TO_ID.get(str(label), "manual_hold")
 
 
+def is_position_trajectory_scenario(scenario_id: str) -> bool:
+    """Return True when the scenario is an open-loop position trajectory."""
+
+    scenario = SCENARIO_REGISTRY.get(resolve_scenario_id(scenario_id))
+    if scenario is None:
+        return False
+    return str(scenario.kind) == "position_trajectory"
+
+
 
 
 __all__ = [
@@ -263,4 +285,5 @@ __all__ = [
     "scenario_id_to_label",
     "scenario_label_to_id",
     "scenario_to_dict",
+    "is_position_trajectory_scenario",
 ]

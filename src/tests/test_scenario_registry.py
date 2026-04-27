@@ -449,5 +449,43 @@ class TestVariableChannelCountScenario(unittest.TestCase):
                 tmp_path.unlink()
 
 
+class TestScenarioKindField(unittest.TestCase):
+    """Validate the optional ``kind`` field on ScenarioDefinition and round-trip."""
+
+    def test_default_kind_is_force_target(self):
+        scenario = get_scenario("manual_hold")
+        self.assertEqual(scenario.kind, "force_target")
+
+    def test_position_scenarios_have_correct_kind(self):
+        self.assertEqual(get_scenario("position_triangular").kind, "position_trajectory")
+        self.assertEqual(get_scenario("position_smoothstep").kind, "position_trajectory")
+
+    def test_invalid_kind_raises(self):
+        bad_data = {
+            "scenario_id": "test_bad_kind",
+            "label": "Test Bad Kind",
+            "channels": ["a"],
+            "keyframes": [[0.0, 0.0], [1.0, 0.0]],
+            "force_targets": None,
+            "default_camera": None,
+            "kind": "totally_invalid_kind",
+        }
+        tmp_path = SCENARIO_DATA_DIR / "test_bad_kind.json"
+        try:
+            tmp_path.parent.mkdir(parents=True, exist_ok=True)
+            with open(tmp_path, "w") as fh:
+                json.dump(bad_data, fh)
+            with self.assertRaises(ValueError):
+                _load_scenario_from_json(str(tmp_path))
+        finally:
+            if tmp_path.exists():
+                tmp_path.unlink()
+
+    def test_kind_round_trips_through_scenario_to_dict(self):
+        scenario = get_scenario("position_triangular")
+        as_dict = scenario_to_dict(scenario)
+        self.assertEqual(as_dict["kind"], "position_trajectory")
+
+
 if __name__ == "__main__":
     unittest.main()

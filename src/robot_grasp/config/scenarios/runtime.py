@@ -12,15 +12,24 @@ Invariants and safety constraints:
     - Keep behavior deterministic for fixed inputs and fixed scenario state.
     - Channel mirroring in ``sample()`` must use negated absolute values for
       symmetry with the scenario convention.
+    - Position-trajectory scenarios encode normalized values in ``[-1, 1]`` and
+      normalized times in ``[0, 1]``; the runtime rescales by the configured
+      ``max_displacement_deg`` (converted to radians) and ``duration_s``.
 """
 
 
 from __future__ import annotations
 
+import math
+
 import numpy as np
 
 from robot_grasp.config.scenarios.catalog import get_scenario, resolve_scenario_id
-from robot_grasp.config.scenarios.models import RobotBinding, ScenarioDefinition
+from robot_grasp.config.scenarios.models import (
+    SCENARIO_KIND_POSITION_TRAJECTORY,
+    RobotBinding,
+    ScenarioDefinition,
+)
 
 
 class ScenarioPlayer:
@@ -33,6 +42,8 @@ class ScenarioPlayer:
         self.binding: RobotBinding | None = None
         self.nu: int = 0
         self._action_buf: np.ndarray | None = None
+        self.max_displacement_deg: float = 0.0
+        self.duration_s: float = 1.0
 
     def configure(
         self,
@@ -41,6 +52,8 @@ class ScenarioPlayer:
         binding: RobotBinding | None = None,
         *,
         xml_rel_path: str = "",
+        max_displacement_deg: float = 0.0,
+        duration_s: float = 1.0,
     ) -> None:
         """Configure active scenario and actuator binding for current robot XML.
 
@@ -52,6 +65,10 @@ class ScenarioPlayer:
             xml_rel_path: Kept for backward callers; binding resolution should
                 be done by the caller using
                 ``robot_grasp.robotics.robots.profiles.infer_binding_spec``.
+            max_displacement_deg: Peak joint displacement applied to position
+                trajectory scenarios; ignored for force-target scenarios.
+            duration_s: Wall-clock duration of one full position trajectory
+                cycle; only used for position trajectory scenarios.
         """
 
         self.scenario_id = resolve_scenario_id(scenario_id)
@@ -74,6 +91,19 @@ class ScenarioPlayer:
             self.binding = None
         self.nu = int(nu)
         self._action_buf: np.ndarray | None = None
+        self.max_displacement_deg = float(max_displacement_deg)
+        self.duration_s = float(duration_s) if float(duration_s) > 0.0 else 1.0
+
+    def set_position_runtime(self, max_displacement_deg: float, duration_s: float) -> None:
+        """Update position trajectory scaling without rebinding the scenario."""
+
+        self.max_displacement_deg = float(max_displacement_deg)
+        self.duration_s = float(duration_s) if float(duration_s) > 0.0 else 1.0
+
+    def is_position_trajectory(self) -> bool:
+        """Return True when the active scenario is an open-loop position trajectory."""
+
+        return str(getattr(self.scenario, "kind", "")) == SCENARIO_KIND_POSITION_TRAJECTORY
 
     def sample(self, t: float) -> np.ndarray:
         """Sample scenario action vector at simulation time `t`."""
@@ -89,21 +119,38 @@ class ScenarioPlayer:
         if self.binding is None or self.nu <= 0:
             return action
 
+        position_trajectory = self.is_position_trajectory()
+        if position_trajectory:
+            phase = float(t) / max(self.duration_s, 1e-9)
+            if phase < 0.0:
+                phase = 0.0
+            elif phase > 1.0:
+                phase = 1.0
+            scale = float(self.max_displacement_deg) * math.pi / 180.0
+        else:
+            phase = float(t)
+            scale = 1.0
+
         channel_values: dict[str, float] = {}
         for col_idx, channel in enumerate(self.scenario.channels):
-            channel_values[str(channel)] = float(np.interp(t, self.scenario.times, self.scenario.values[:, col_idx]))
+            raw = float(np.interp(phase, self.scenario.times, self.scenario.values[:, col_idx]))
+            if position_trajectory:
+                raw *= scale
+            channel_values[str(channel)] = raw
 
         # --- Channel mirroring / fallback logic ---
         # Binding channels that are not directly present in the scenario
         # (e.g. robot-specific finger joints) are derived from canonical
-        # left_j1/right_j1 or left_j2/right_j2 channels.
+        # left_j1/right_j1 or left_j2/right_j2 channels. Position trajectories
+        # use the same fallback so robots whose XML names differ from the
+        # canonical channel set still receive the scaled command.
         for binding_channel in self.binding.channel_to_index.keys():
             channel = str(binding_channel)
             if channel in channel_values:
                 continue
 
             lname = channel.lower()
-            # Skip canonical channels themselves — they are already interpolated.
+            # Skip canonical channels themselves -- they are already interpolated.
             if lname in {"left_j1", "right_j1", "left_j2", "right_j2"}:
                 continue
 

@@ -62,6 +62,7 @@ from robot_grasp.optimization.variables.registry import (
 )
 from robot_grasp.config.scenarios import (
     get_scenario,
+    is_position_trajectory_scenario,
     list_scenario_labels,
     scenario_id_to_label,
     scenario_label_to_id,
@@ -191,7 +192,7 @@ class OptimizationOrchestrationMixin:
             "optimization_runtime_speed_scale": float(getattr(self, "optimization_runtime_speed_scale", ui_defaults.DEFAULT_OPTIMIZATION_RUNTIME_SPEED_SCALE)),
             "optimization_sensor_model_strict_mode": bool(getattr(self, "optimization_sensor_model_strict_mode", True)),
             "optimization_use_noisy_measurement": bool(getattr(self, "optimization_use_noisy_measurement", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_USE_NOISY_MEASUREMENT", True))),
-            "optimization_algorithm": str(getattr(self, "optimization_algorithm", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_ALGORITHM", "ga_elite")) or getattr(ui_defaults, "DEFAULT_OPTIMIZATION_ALGORITHM", "ga_elite")),
+            "optimization_algorithm": str(getattr(self, "optimization_algorithm", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_ALGORITHM", "ga")) or getattr(ui_defaults, "DEFAULT_OPTIMIZATION_ALGORITHM", "ga")),
             "optimization_cma_step_scale": float(getattr(self, "optimization_cma_step_scale", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_CMA_STEP_SCALE", 0.35))),
             "optimization_cma_mean_lr": float(getattr(self, "optimization_cma_mean_lr", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_CMA_MEAN_LR", 0.60))),
             "optimization_cma_cov_lr": float(getattr(self, "optimization_cma_cov_lr", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_CMA_COV_LR", 0.30))),
@@ -231,7 +232,7 @@ class OptimizationOrchestrationMixin:
             f"Headless: {bool(params.get('headless', False))}",
             f"Strict Sensor Models: {bool(params.get('optimization_sensor_model_strict_mode', True))}",
             f"Controller: {params.get('controller_type', '')}",
-            f"Algorithm: {str(params.get('optimization_algorithm', getattr(ui_defaults, 'DEFAULT_OPTIMIZATION_ALGORITHM', 'ga_elite')))}",
+            f"Algorithm: {str(params.get('optimization_algorithm', getattr(ui_defaults, 'DEFAULT_OPTIMIZATION_ALGORITHM', 'ga')))}",
             f"Population / Generations: {int(params.get('optimization_pop_size', ui_defaults.DEFAULT_OPTIMIZATION_POPULATION_SIZE))} / {int(params.get('optimization_generations', ui_defaults.DEFAULT_OPTIMIZATION_GENERATIONS))}",
             (
                 "Parallel Workers (hidden): "
@@ -551,7 +552,8 @@ class OptimizationOrchestrationMixin:
                 scenario_id = token
             label = scenario_id_to_label(scenario_id)
             normalized.append(scenario_label_to_id(label))
-        return sorted(set(normalized))
+        filtered = [sid for sid in normalized if not is_position_trajectory_scenario(sid)]
+        return sorted(set(filtered))
 
     def _selected_optimization_material_body_type(self):
         raw = getattr(self, "optimization_material_backend_body_type", sensor_defaults.DEFAULT_TIP_BODY_TYPE)
@@ -690,7 +692,8 @@ class OptimizationOrchestrationMixin:
         for scenario_id in scenario_ids:
             label = scenario_id_to_label(scenario_id)
             normalized.append(scenario_label_to_id(label))
-        return sorted(set(normalized))
+        filtered = [sid for sid in normalized if not is_position_trajectory_scenario(sid)]
+        return sorted(set(filtered))
 
     def _selected_sensor_families_no_default(self, raw_text):
         tokens = self._split_csv_tokens(raw_text)
@@ -806,11 +809,8 @@ class OptimizationOrchestrationMixin:
 
     @staticmethod
     def _selected_optimization_algorithm(raw_text):
-        algo = str(raw_text or getattr(ui_defaults, "DEFAULT_OPTIMIZATION_ALGORITHM", "ga_elite")).strip().lower()
-        valid = set(getattr(ui_defaults, "OPTIMIZATION_ALGORITHM_ITEMS", ("ga_elite", "cmaes_cov")))
-        if algo in valid:
-            return algo
-        return str(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_ALGORITHM", "ga_elite"))
+        from robot_grasp.optimization.core import defaults as opt_defaults
+        return opt_defaults.canonical_optimization_algorithm(raw_text)
 
     @staticmethod
     def _clip_range(lo, hi, hard_lo, hard_hi):
@@ -1859,7 +1859,7 @@ class OptimizationOrchestrationMixin:
             self.optimization_parallel_workers = int(parallel_workers)
             self._save_optimization_preferences()
         optimization_algorithm = self._selected_optimization_algorithm(
-            getattr(self, "optimization_algorithm", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_ALGORITHM", "ga_elite"))
+            getattr(self, "optimization_algorithm", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_ALGORITHM", "ga"))
         )
 
         population = [
@@ -2354,7 +2354,7 @@ class OptimizationOrchestrationMixin:
                     break
 
                 elites = [dict(item["candidate"]) for item in scored[:elite_count]]
-                if optimization_algorithm == "cmaes_cov":
+                if optimization_algorithm == "cmaes":
                     next_population = self._cmaes_next_population(
                         rng,
                         scored,
@@ -2827,7 +2827,7 @@ class OptimizationOrchestrationMixin:
         self.optimization_sensor_model_strict_mode = True
         self.optimization_runtime_speed_scale = float(ui_defaults.DEFAULT_OPTIMIZATION_RUNTIME_SPEED_SCALE)
         self.optimization_use_noisy_measurement = bool(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_USE_NOISY_MEASUREMENT", True))
-        self.optimization_algorithm = str(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_ALGORITHM", "ga_elite"))
+        self.optimization_algorithm = str(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_ALGORITHM", "ga"))
         self.optimization_cma_step_scale = float(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_CMA_STEP_SCALE", 0.35))
         self.optimization_cma_mean_lr = float(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_CMA_MEAN_LR", 0.60))
         self.optimization_cma_cov_lr = float(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_CMA_COV_LR", 0.30))

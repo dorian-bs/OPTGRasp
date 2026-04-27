@@ -55,8 +55,13 @@ def _build_compiled_qp(
     Returns:
         Tuple of (qp_solve_function, n_decision_vars, n_constraints, n_params).
     """
-    # Decision variables: dU (N) + F_pred (N+1)
-    n_x = 2 * N + 1
+    # Decision variables: dU (N) + F_pred (N+1) + slacks (3N: u-lo, u-hi, anti-slip)
+    # Slacks soften the actuator-output and anti-slip constraints; the actual
+    # actuator limit is hard-clamped post-solve, and anti-slip is a preference,
+    # not a physical wall, so heavily penalised slacks keep the QP feasible
+    # under saturation/contact-loss without distorting tracking when slack is
+    # 0. Dynamics equality and dU slew bounds remain hard.
+    n_x = 5 * N + 1
 
     # Parameters packed as a single vector
     n_params = 2 * N + 9
@@ -75,7 +80,15 @@ def _build_compiled_qp(
 
     x = ca.SX.sym("x", n_x)
     dU = x[:N]
-    F_pred = x[N:]
+    F_pred = x[N: 2 * N + 1]
+    s_u_lo = x[2 * N + 1: 3 * N + 1]
+    s_u_hi = x[3 * N + 1: 4 * N + 1]
+    s_slip = x[4 * N + 1: 5 * N + 1]
+
+    # Slack penalties: linear dominates so slacks stay zero when feasible,
+    # quadratic keeps the Hessian strictly PSD on slack rows for qpOASES.
+    w_slack_lin = 1.0e3
+    w_slack_quad = 1.0e1
 
     # Build cost (quadratic in x, parametric in p)
     cost = ca.SX(0.0)
@@ -87,19 +100,22 @@ def _build_compiled_qp(
         force_err_norm = (F_pred[k + 1] - f_ref[k]) / force_err_scale
         du_err_norm = (dU[k] - d_u_s) / du_err_scale
         cost += q_p * (force_err_norm ** 2) + r_p * (du_err_norm ** 2)
+        cost += w_slack_lin * (s_u_lo[k] + s_u_hi[k] + s_slip[k])
+        cost += w_slack_quad * (s_u_lo[k] ** 2 + s_u_hi[k] ** 2 + s_slip[k] ** 2)
 
     # Compute H and g from cost = 0.5 x^T H x + g^T x + const
     H_full = ca.hessian(cost, x)[0]
     g_full = ca.gradient(cost, x) - H_full @ x  # gradient at x=0
 
     # Build constraint matrix A such that lba <= A @ x <= uba
-    # Constraints:
-    # 1. F_pred[0] == f_curr                     (equality)
+    # Constraints (slacks are non-negative via box bounds on x):
+    # 1. F_pred[0] == f_curr                                           (equality)
     # 2. For k=0..N-1:
-    #    a. F_pred[k+1] == F_pred[k] + dt*(stiffness*dU[k] + d_est/nom_dt)  (equality)
-    #    b. -output_limit <= u_curr + sum(dU[0..k]*dt) <= output_limit       (inequality)
-    #    c. F_pred[k+1] - min_f[k] >= 0                                     (inequality)
-    n_constraints = 1 + 3 * N
+    #    a. F_pred[k+1] == F_pred[k] + dt*(stiffness*dU[k] + d_est/nom_dt)   (eq)
+    #    b. u_curr + sum(dU[0..k]*dt) + s_u_lo[k] >= -output_limit          (soft)
+    #    c. u_curr + sum(dU[0..k]*dt) - s_u_hi[k] <=  output_limit          (soft)
+    #    d. F_pred[k+1] + s_slip[k] - min_f[k] >= 0                         (soft anti-slip)
+    n_constraints = 1 + 4 * N
     g_constraints = []
 
     # Constraint 1: F_pred[0] - f_curr = 0
@@ -112,12 +128,13 @@ def _build_compiled_qp(
         # Equality: F_pred[k+1] - f_next = 0
         g_constraints.append(F_pred[k + 1] - f_next)
 
-        # Cumulative output
+        # Cumulative output (soft, two rows: lower and upper with slack relief)
         u_accum = u_accum + dU[k] * dt_p
-        g_constraints.append(u_accum)  # bounds: [-output_limit, output_limit]
+        g_constraints.append(u_accum + s_u_lo[k])  # >= -output_limit
+        g_constraints.append(u_accum - s_u_hi[k])  # <=  output_limit
 
-        # Anti-slip
-        g_constraints.append(F_pred[k + 1])  # bounds: [min_f[k], inf]
+        # Soft anti-slip: F_pred[k+1] + s_slip[k] >= min_f[k]
+        g_constraints.append(F_pred[k + 1] + s_slip[k])
 
     g_vec = ca.vertcat(*g_constraints)
 
@@ -140,16 +157,20 @@ def _build_compiled_qp(
         lba[idx] = -b_vec[idx]
         uba[idx] = -b_vec[idx]
         idx += 1
-        # u_accum bounds: [-output_limit, output_limit] - b_vec[idx]
+        # u_accum + s_u_lo >= -output_limit  (s_u_lo >= 0 enforced via lbx)
         lba[idx] = -output_limit - b_vec[idx]
+        uba[idx] = 1e9
+        idx += 1
+        # u_accum - s_u_hi <= output_limit
+        lba[idx] = -1e9
         uba[idx] = output_limit - b_vec[idx]
         idx += 1
-        # F_pred[k+1] >= min_f[k] → lba = min_f[k] - b_vec[idx]
+        # F_pred[k+1] + s_slip >= min_f[k]
         lba[idx] = min_f[k] - b_vec[idx]
-        uba[idx] = 1e9 - b_vec[idx]
+        uba[idx] = 1e9
         idx += 1
 
-    # Box constraints on x: dU bounded by max_du, F_pred unbounded
+    # Box constraints: dU bounded by max_du; F_pred unbounded; slacks >= 0.
     lbx = ca.SX.zeros(n_x)
     ubx = ca.SX.zeros(n_x)
     for k in range(N):
@@ -158,6 +179,9 @@ def _build_compiled_qp(
     for k in range(N + 1):
         lbx[N + k] = -1e9
         ubx[N + k] = 1e9
+    for k in range(3 * N):
+        lbx[2 * N + 1 + k] = 0.0
+        ubx[2 * N + 1 + k] = 1e9
 
     # Create CasADi Function that maps parameters → QP data
     # Use evaluate-at-zero for g (since H, g come from quadratic cost)
@@ -178,7 +202,15 @@ def _build_compiled_qp(
     H_sp = ca.Sparsity(test_out["H"].sparsity())
     A_sp = ca.Sparsity(test_out["A"].sparsity())
 
-    qp_opts: dict = {"printLevel": "none", "enableRegularisation": 1}
+    qp_opts: dict = {
+        "printLevel": "none",
+        "enableRegularisation": 1,
+        "error_on_fail": False,
+        "print_in": False,
+        "print_out": False,
+        "print_problem": False,
+        "print_time": False,
+    }
     if optimization_mode:
         qp_opts["nWSR"] = 100
         qp_opts["enableCholeskyRefactorisation"] = 1
@@ -333,6 +365,10 @@ class RobustGraspMPC(ControllerBase):
 
         self.dU = self.opti.variable(self.N)
         self.F_pred = self.opti.variable(self.N + 1)
+        # Slacks for soft constraints (≥0). See _build_compiled_qp for rationale.
+        self.s_u_lo = self.opti.variable(self.N)
+        self.s_u_hi = self.opti.variable(self.N)
+        self.s_slip = self.opti.variable(self.N)
 
         self.f_curr_p = self.opti.parameter()
         self.d_est_p = self.opti.parameter()
@@ -348,6 +384,14 @@ class RobustGraspMPC(ControllerBase):
 
         cost = 0.0
         self.opti.subject_to(self.F_pred[0] == self.f_curr_p)
+        # Slack non-negativity
+        for k in range(self.N):
+            self.opti.subject_to(self.s_u_lo[k] >= 0)
+            self.opti.subject_to(self.s_u_hi[k] >= 0)
+            self.opti.subject_to(self.s_slip[k] >= 0)
+
+        w_slack_lin = 1.0e3
+        w_slack_quad = 1.0e1
 
         u_k = self.u_curr_p
         for k in range(self.N):
@@ -364,15 +408,21 @@ class RobustGraspMPC(ControllerBase):
             force_err_norm = (self.F_pred[k + 1] - self.f_ref_p[k]) / self.force_err_scale_p
             du_err_norm = (self.dU[k] - d_u_s) / self.du_err_scale_p
             cost += self.q_p * (force_err_norm ** 2) + self.r_p * (du_err_norm ** 2)
+            cost += w_slack_lin * (self.s_u_lo[k] + self.s_u_hi[k] + self.s_slip[k])
+            cost += w_slack_quad * (self.s_u_lo[k] ** 2 + self.s_u_hi[k] ** 2 + self.s_slip[k] ** 2)
 
             self.opti.subject_to(self.dU[k] >= -self.max_du_p)
             self.opti.subject_to(self.dU[k] <= self.max_du_p)
 
             u_k = u_k + (self.dU[k] * self.dt_p)
-            self.opti.subject_to(u_k >= -self.output_limit)
-            self.opti.subject_to(u_k <= self.output_limit)
+            # Soft actuator-output bounds: hard clamp is enforced post-solve
+            # (see step()), so in-QP relaxation is safe and avoids infeasibility
+            # when the actuator saturates while anti-slip wants higher force.
+            self.opti.subject_to(u_k + self.s_u_lo[k] >= -self.output_limit)
+            self.opti.subject_to(u_k - self.s_u_hi[k] <= self.output_limit)
 
-            self.opti.subject_to(self.F_pred[k + 1] >= self.min_f_p[k])
+            # Soft anti-slip: preference, not a physical wall.
+            self.opti.subject_to(self.F_pred[k + 1] + self.s_slip[k] >= self.min_f_p[k])
 
         self.opti.minimize(cost)
 
@@ -390,6 +440,11 @@ class RobustGraspMPC(ControllerBase):
                         "printLevel": "none",
                         "nWSR": 100,
                         "enableCholeskyRefactorisation": 1,
+                        "error_on_fail": False,
+                        "print_in": False,
+                        "print_out": False,
+                        "print_problem": False,
+                        "print_time": False,
                     },
                 }
             else:
@@ -400,7 +455,15 @@ class RobustGraspMPC(ControllerBase):
                     "print_status": False,
                     "print_time": False,
                     "max_iter": 20,
-                    "qpsol_options": {"printLevel": "none", "nWSR": 250},
+                    "qpsol_options": {
+                        "printLevel": "none",
+                        "nWSR": 250,
+                        "error_on_fail": False,
+                        "print_in": False,
+                        "print_out": False,
+                        "print_problem": False,
+                        "print_time": False,
+                    },
                 }
             self.opti.solver("sqpmethod", s_opts_sqp)
         except (RuntimeError, ValueError):
@@ -538,14 +601,16 @@ class RobustGraspMPC(ControllerBase):
             x0[:N - 1] = prev_du[1:]
             x0[N - 1] = prev_du[-1]
         # F_pred: shift [F0, F1, ..., FN] → [F_est, F2, F3, ..., FN, FN]
-        prev_f = x0[N:].copy()
+        prev_f = x0[N: 2 * N + 1].copy()
         x0[N] = float(self.F_est)
         if N >= 2:
             x0[N + 1: 2 * N] = prev_f[2: N + 1]
         x0[2 * N] = prev_f[N] if prev_f.shape[0] > N else float(self.F_est)
+        # Reset slacks to 0 each step; the QP will reactivate them only if needed.
+        x0[2 * N + 1:] = 0.0
 
-        # Clamp x0 to current bounds (dU to [-max_du, max_du], F_pred unbounded).
-        # Box bounds change with max_du each tick, so just clamp the dU portion.
+        # Clamp x0 to current bounds (dU to [-max_du, max_du], F_pred unbounded,
+        # slacks already zero ≥ 0).
         np.clip(x0[:N], -max_du, max_du, out=x0[:N])
 
         # On cold start (first solve after rebuild), zero multipliers to avoid
@@ -566,6 +631,12 @@ class RobustGraspMPC(ControllerBase):
             lam_a0=self._compiled_lam_a0,
             lam_x0=self._compiled_lam_x0,
         )
+
+        # With error_on_fail disabled the solver reports failure via stats()
+        # rather than raising. Convert to RuntimeError so the caller's fallback
+        # path runs and the warm-start state gets reset.
+        if not self._conic_solver.stats().get("success", True):
+            raise RuntimeError("qpOASES reported infeasible/failed solve")
 
         # Cache solution for next warm-start (use .elements() for fast DM -> list).
         self._compiled_x0[:] = sol["x"].elements()
@@ -853,7 +924,10 @@ class RobustGraspMPC(ControllerBase):
 
         safe_mu = max(self.mu, 1e-6)
         calculated_slip = (self.m * (9.81 + z_accel)) / (2.0 * safe_mu)
-        f_min_slip = min(calculated_slip, 4.0)
+        # Clamp to non-negative: negative slip-floor is meaningless (downward
+        # net acceleration just means no grip is required). Cap above for sane
+        # tracking horizons.
+        f_min_slip = float(min(max(calculated_slip, 0.0), 4.0))
         base_f_req = f_min_slip * self.safety_margin
 
         f_ref_horizon = self._f_ref_buf

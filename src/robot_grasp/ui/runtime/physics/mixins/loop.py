@@ -144,6 +144,11 @@ class PhysicsThreadLoopMixin:
                 item = {}
             active_end = float(getattr(self.state, "scenario_end_time_s", getattr(ui_defaults, "DEFAULT_SCENARIO_END_TIME_S", 8.0)))
             active_max_force = float(getattr(self.state, "scenario_max_force_n", getattr(ui_defaults, "DEFAULT_SCENARIO_MAX_FORCE_N", 1.0)))
+            active_max_disp = float(getattr(
+                self.state,
+                "scenario_max_displacement_deg",
+                getattr(ui_defaults, "DEFAULT_SCENARIO_MAX_DISPLACEMENT_DEG", 30.0),
+            ))
         if not isinstance(item, dict):
             item = {}
         max_force = float(item.get("max_force_n", active_max_force))
@@ -164,7 +169,20 @@ class PhysicsThreadLoopMixin:
             ),
         ))
 
-        return {"end_time_s": end_time, "max_force_n": max_force}
+        max_disp = float(item.get("max_displacement_deg", active_max_disp))
+        max_disp = float(max(
+            float(getattr(ui_defaults, "SCENARIO_MAX_DISPLACEMENT_MIN_DEG", 0.0)),
+            min(
+                float(getattr(ui_defaults, "SCENARIO_MAX_DISPLACEMENT_MAX_DEG", 90.0)),
+                max_disp,
+            ),
+        ))
+
+        return {
+            "end_time_s": end_time,
+            "max_force_n": max_force,
+            "max_displacement_deg": max_disp,
+        }
 
     def capture_frame(self):
         """Render one frame and publish it into shared UI frame buffers."""
@@ -272,6 +290,24 @@ class PhysicsThreadLoopMixin:
             self._active_scenario_id = self.scenario_player.scenario_id
             self._scenario_settle_started_at = None
             self._cached_scenario_tuning = None
+        self._refresh_position_player_tuning()
+
+    def _refresh_position_player_tuning(self):
+        """Push current tuning (max displacement, duration) into the scenario player.
+
+        Cheap when the active scenario is not a position trajectory; for
+        position trajectories it ensures live UI edits to the displacement and
+        duration sliders take effect on the next sample.
+        """
+
+        if not getattr(self.scenario_player, "is_position_trajectory", lambda: False)():
+            return
+        sid = str(getattr(self.scenario_player, "scenario_id", ui_defaults.DEFAULT_SCENARIO_ID))
+        tuning = self._scenario_runtime_tuning(sid)
+        self.scenario_player.set_position_runtime(
+            max_displacement_deg=float(tuning.get("max_displacement_deg", 0.0)),
+            duration_s=float(tuning.get("end_time_s", 1.0)),
+        )
 
     def _scenario_should_pause(self, scenario_t_max, target, smart_force, peak_force):
         with self.state.lock:

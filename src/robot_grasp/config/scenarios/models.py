@@ -20,6 +20,13 @@ from typing import Sequence
 import numpy as np
 
 
+SCENARIO_KIND_FORCE_TARGET = "force_target"
+SCENARIO_KIND_POSITION_TRAJECTORY = "position_trajectory"
+SCENARIO_KINDS: frozenset[str] = frozenset(
+    {SCENARIO_KIND_FORCE_TARGET, SCENARIO_KIND_POSITION_TRAJECTORY}
+)
+
+
 @dataclass(frozen=True)
 class ScenarioDefinition:
     """Time-parameterized actuator scenario definition with optional force targets."""
@@ -32,6 +39,7 @@ class ScenarioDefinition:
     target_force_times: np.ndarray | None = None
     target_force_values: np.ndarray | None = None
     default_camera: dict[str, object] | None = None
+    kind: str = SCENARIO_KIND_FORCE_TARGET
 
 
 @dataclass(frozen=True)
@@ -42,4 +50,10 @@ class RobotBinding:
     channel_to_index: dict[str, int]
 
 
-__all__ = ["ScenarioDefinition", "RobotBinding"]
+__all__ = [
+    "ScenarioDefinition",
+    "RobotBinding",
+    "SCENARIO_KIND_FORCE_TARGET",
+    "SCENARIO_KIND_POSITION_TRAJECTORY",
+    "SCENARIO_KINDS",
+]

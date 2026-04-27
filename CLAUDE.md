@@ -66,9 +66,12 @@ data/        XML scenes, control profiles, sensor models, scenarios
 | Tuning controllers | `docs/guides/tuning-controllers.md` |
 | Adding sensors | `docs/guides/adding-sensor-families.md` |
 | Force-response validation | `docs/guides/force-response-validation.md` |
+| Fingertip characterization | `docs/guides/fingertip-characterization.md` |
 | Test organization | `docs/testing/test-organization.md` |
 | Test commands | `docs/testing/test-commands.md` |
 | LLM workflow | `docs/llm/agent-workflow.md` |
+| Optimisation audit (2026-04-27) | `docs/reports/optimization-audit-2026-04-27.md` |
+| Optimisation overhaul pack | `docs/prompt-packs/optimization-overhaul-2026-04-27/` |
 
 ## Layered Loading
 1. Always read this file.

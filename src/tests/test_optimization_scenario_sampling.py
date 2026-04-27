@@ -17,6 +17,7 @@ from unittest import mock
 import pytest
 
 from robot_grasp.ui.dashboard.analysis.optimization import UIOptimizationMixin
+from robot_grasp.ui.dashboard.analysis.orchestration import OptimizationOrchestrationMixin
 
 from _test_helpers import DummyState, BaseDummyOptimization
 
@@ -175,6 +176,34 @@ class _StaleFirstSampleOptimization(BaseDummyOptimization):
         _ = sub_segment_duration
         _ = speed_scale
         return 0.2
+
+
+class TestPositionScenariosFilteredFromPool(unittest.TestCase):
+    """Position trajectory scenarios must not enter the optimization scenario pool."""
+
+    def _make_orchestrator(self, raw_text):
+        instance = OptimizationOrchestrationMixin.__new__(OptimizationOrchestrationMixin)
+        instance.state = DummyState(scenario_id="manual_hold")
+        instance.optimization_scenarios_text = raw_text
+        return instance
+
+    def test_position_scenarios_excluded_from_selected_ids(self):
+        ui = self._make_orchestrator("")
+        selected = OptimizationOrchestrationMixin._selected_scenario_ids(
+            ui, "manual_hold,position_triangular,position_smoothstep,grip_pulses"
+        )
+        self.assertNotIn("position_triangular", selected)
+        self.assertNotIn("position_smoothstep", selected)
+        self.assertIn("manual_hold", selected)
+        self.assertIn("grip_pulses", selected)
+
+    def test_no_default_variant_also_filters_positions(self):
+        ui = self._make_orchestrator("")
+        selected = OptimizationOrchestrationMixin._selected_scenario_ids_from_text_no_default(
+            ui, "position_triangular,manual_hold"
+        )
+        self.assertNotIn("position_triangular", selected)
+        self.assertIn("manual_hold", selected)
 
 
 if __name__ == "__main__":

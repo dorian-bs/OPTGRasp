@@ -30,6 +30,10 @@ from robot_grasp.optimization.variables.registry import (
     controller_gene_search_bounds,
 )
 from robot_grasp.robotics.sensing import defaults as sensor_defaults
+from robot_grasp.robotics.sensing.costs import (
+    NOISE_QUALITY_PRESET_OPTIONS,
+    canonical_noise_quality_preset,
+)
 
 
 def clip_range(
@@ -80,6 +84,7 @@ def build_optimization_evolution_spec(
     poisson_range,
     material_cfg,
     controller_cfg,
+    noise_quality_cfg=None,
 ):
     """Build optimization evolution spec."""
     numeric_bounds = {}
@@ -107,6 +112,17 @@ def build_optimization_evolution_spec(
         numeric_bounds["object_young"] = (float(young_range[0]), float(young_range[1]))
         numeric_bounds["object_damping"] = (float(damping_range[0]), float(damping_range[1]))
         numeric_bounds["object_poisson"] = (float(poisson_range[0]), float(poisson_range[1]))
+
+    nq_cfg = dict(noise_quality_cfg or {})
+    if bool(nq_cfg.get("coevolve", False)):
+        presets = [
+            str(canonical_noise_quality_preset(v))
+            for v in list(nq_cfg.get("presets", []) or [])
+            if str(v)
+        ]
+        presets = sorted({p for p in presets if p in NOISE_QUALITY_PRESET_OPTIONS})
+        if len(presets) > 1:
+            categorical_values["noise_quality_preset"] = presets
 
     opt_genes = set(controller_cfg.get("opt_genes", set())) if bool(controller_cfg.get("enabled", False)) else set()
     if bool(controller_cfg.get("enabled", False)):
@@ -230,6 +246,9 @@ def clip_candidate(candidate):
 
     if "tip_material_profile" in out:
         out["tip_material_profile"] = sensor_defaults.canonical_tip_material_profile(out.get("tip_material_profile", sensor_defaults.DEFAULT_TIP_MATERIAL_PROFILE))
+
+    if "noise_quality_preset" in out:
+        out["noise_quality_preset"] = canonical_noise_quality_preset(out.get("noise_quality_preset"))
 
     for object_key, fallback, lo, hi in (
         ("object_young", opt_defaults.OPT_YOUNG_MIN, opt_defaults.OPT_YOUNG_MIN, opt_defaults.OPT_YOUNG_MAX),

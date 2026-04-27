@@ -59,6 +59,18 @@ SENSOR_FAMILY_DEFAULTS = {
     "processor_by_implemented_model": _PROCESSOR_BY_IMPLEMENTED_MODEL,
 }
 
+# RGBA (0–255) plot colors for each sensor family; used by the UI to keep
+# family curves visually consistent across all optimization plots.
+SENSOR_FAMILY_COLORS = {
+    "ideal": (180, 180, 180, 255),  # neutral gray
+    "P1":    ( 70, 140, 230, 255),  # blue  — passive elastomeric
+    "N1":    (230, 130,  30, 255),  # orange — analytical pneumatic
+    "A2":    ( 60, 195,  90, 255),  # green  — MLP surrogate
+    "R1":    (220,  60,  60, 255),  # red    — piezoresistive FSR
+    "D1":    (170,  80, 220, 255),  # purple — piezoelectric PVDF
+    "H1":    ( 40, 200, 210, 255),  # cyan   — Hall-effect magnetic
+}
+
 # Generic sensor runtime defaults
 DEFAULT_SENSOR_CHANNEL = 0
 DEFAULT_SENSOR_SATURATION_LIMITS_ENABLED = True

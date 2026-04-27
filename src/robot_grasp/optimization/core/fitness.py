@@ -19,6 +19,9 @@ from typing import Any, Sequence
 import numpy as np
 
 from robot_grasp.optimization.core import defaults as opt_defaults
+from robot_grasp.robotics.sensing.costs import (
+    manufacturing_cost as compute_manufacturing_cost,
+)
 
 
 # ---------------------------------------------------------------------------
@@ -80,6 +83,12 @@ def resolve_fitness_weights(source: object) -> dict[str, float]:
             "OPTIMIZATION_FITNESS_NOISE_QUALITY_WEIGHT_MIN",
             "OPTIMIZATION_FITNESS_NOISE_QUALITY_WEIGHT_MAX",
         ),
+        "manufacturing_cost": _w(
+            "optimization_fitness_manufacturing_cost_weight",
+            "DEFAULT_OPTIMIZATION_FITNESS_MANUFACTURING_COST_WEIGHT",
+            "OPTIMIZATION_FITNESS_MANUFACTURING_COST_WEIGHT_MIN",
+            "OPTIMIZATION_FITNESS_MANUFACTURING_COST_WEIGHT_MAX",
+        ),
     }
 
 
@@ -94,12 +103,21 @@ def compute_fitness_score(
     command_efforts: Sequence[float],
     controller_compute_ms_values: Sequence[float],
     weights: dict[str, float],
+    *,
+    manufacturing_cost_usd: float = 0.0,
 ) -> tuple[float, dict[str, Any]]:
     """Compute multi-objective fitness and per-metric diagnostics.
 
     Returns ``(fitness, metrics)`` where *fitness* is a negative-sum
     penalty score (higher = better) and *metrics* carries per-term
     breakdowns.
+
+    The ``manufacturing_cost_usd`` keyword carries the candidate's bill-of-
+    materials cost (sensor family + noise preset).  It is divided by
+    ``DEFAULT_OPTIMIZATION_FITNESS_MANUFACTURING_COST_NORMALIZER_USD`` so the
+    raw USD scale doesn't dominate the other penalty terms before the
+    user-controlled ``manufacturing_cost`` weight applies.  Default 0.0
+    keeps existing call sites unchanged.
     """
 
     mean_error = float(np.mean(force_errors))
@@ -123,6 +141,17 @@ def compute_fitness_score(
     command_effort_weight = float(weights.get("command_effort", 0.05))
     controller_compute_weight = float(weights.get("controller_compute", 0.0))
     noise_quality_weight = float(weights.get("noise_quality", 0.15))
+    manufacturing_cost_weight = float(weights.get("manufacturing_cost", 0.0))
+
+    cost_normalizer = float(
+        getattr(
+            opt_defaults,
+            "DEFAULT_OPTIMIZATION_FITNESS_MANUFACTURING_COST_NORMALIZER_USD",
+            100.0,
+        )
+    )
+    cost_usd = float(max(0.0, manufacturing_cost_usd))
+    normalized_cost = cost_usd / max(1e-9, cost_normalizer)
 
     fitness = float(
         -(
@@ -133,6 +162,7 @@ def compute_fitness_score(
             + (command_effort_weight * mean_abs_command)
             + (controller_compute_weight * mean_controller_compute_ms)
             + (noise_quality_weight * mean_abs_consecutive_diff)
+            + (manufacturing_cost_weight * normalized_cost)
         )
     )
 
@@ -144,6 +174,8 @@ def compute_fitness_score(
         "mean_abs_command": mean_abs_command,
         "mean_controller_compute_ms": mean_controller_compute_ms,
         "mean_abs_consecutive_diff": mean_abs_consecutive_diff,
+        "manufacturing_cost_usd": cost_usd,
+        "manufacturing_cost_normalized": normalized_cost,
         "error_weight": error_weight,
         "ideal_input_weight": ideal_input_weight,
         "overshoot_weight": overshoot_weight,
@@ -151,9 +183,25 @@ def compute_fitness_score(
         "command_effort_weight": command_effort_weight,
         "controller_compute_weight": controller_compute_weight,
         "noise_quality_weight": noise_quality_weight,
+        "manufacturing_cost_weight": manufacturing_cost_weight,
     }
 
     return fitness, metrics
+
+
+def candidate_manufacturing_cost(candidate: dict | None) -> float:
+    """Return the manufacturing cost (USD) implied by a candidate dict.
+
+    The cost is the sum of the per-family sensor cost (using the
+    candidate's ``family`` token, falling back to ``ideal``) and the cost
+    of the candidate's ``noise_quality_preset`` (default ``medium``).
+    """
+
+    if not isinstance(candidate, dict):
+        return 0.0
+    family = str(candidate.get("family", "ideal") or "ideal")
+    preset = str(candidate.get("noise_quality_preset", "") or "")
+    return float(compute_manufacturing_cost(family, preset))
 
 
 # ---------------------------------------------------------------------------

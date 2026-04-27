@@ -77,7 +77,7 @@ class UIControlsMixin:
         return clamp_float_value(value, float(lo), float(hi), float(fallback))
 
     def _scenario_runtime_tuning_for(self, scenario_id: str | None) -> dict:
-        """Return runtime tuning parameters (end_time_s, max_force_n) for the given scenario."""
+        """Return runtime tuning parameters (end_time_s, max_force_n, max_displacement_deg) for the given scenario."""
         scenario_key = str(scenario_id or ui_defaults.DEFAULT_SCENARIO_ID).strip() or ui_defaults.DEFAULT_SCENARIO_ID
         with self.state.lock:
             tuning_map = dict(getattr(self.state, "scenario_runtime_tuning", {}) or {})
@@ -97,14 +97,25 @@ class UIControlsMixin:
             float(getattr(ui_defaults, "SCENARIO_END_TIME_MAX_S", 60.0)),
         ))
 
+        max_displacement = float(item.get(
+            "max_displacement_deg",
+            getattr(ui_defaults, "DEFAULT_SCENARIO_MAX_DISPLACEMENT_DEG", 30.0),
+        ))
+        max_displacement = float(np.clip(
+            max_displacement,
+            float(getattr(ui_defaults, "SCENARIO_MAX_DISPLACEMENT_MIN_DEG", 0.0)),
+            float(getattr(ui_defaults, "SCENARIO_MAX_DISPLACEMENT_MAX_DEG", 90.0)),
+        ))
+
         return {
             "scenario_id": scenario_key,
             "end_time_s": end_time,
             "max_force_n": max_force,
+            "max_displacement_deg": max_displacement,
         }
 
     def _set_active_scenario_runtime_tuning(self, scenario_id: str | None) -> None:
-        """Set SharedState scenario end-time and max-force from stored tuning for the given scenario."""
+        """Set SharedState scenario end-time, max-force, and max-displacement from stored tuning for the given scenario."""
         tuning = self._scenario_runtime_tuning_for(scenario_id)
         with self.state.lock:
             self.state.scenario_end_time_s = float(
@@ -113,6 +124,12 @@ class UIControlsMixin:
                 else float(getattr(ui_defaults, "DEFAULT_SCENARIO_END_TIME_S", 8.0))
             )
             self.state.scenario_max_force_n = float(tuning.get("max_force_n", getattr(ui_defaults, "DEFAULT_SCENARIO_MAX_FORCE_N", 1.0)))
+            self.state.scenario_max_displacement_deg = float(
+                tuning.get(
+                    "max_displacement_deg",
+                    getattr(ui_defaults, "DEFAULT_SCENARIO_MAX_DISPLACEMENT_DEG", 30.0),
+                )
+            )
 
     def _sync_scenario_runtime_tuning_ui(self) -> None:
         """Sync scenario runtime tuning UI widgets to match the currently edited scenario."""
@@ -124,6 +141,7 @@ class UIControlsMixin:
         self._set_ui_value_if_exists("ui_scenario_tuning_edit_combo", scenario_id_to_label(edit_id))
         self._set_ui_value_if_exists("ui_scenario_end_time_s", tuning["end_time_s"])
         self._set_ui_value_if_exists("ui_scenario_max_force_n", tuning["max_force_n"])
+        self._set_ui_value_if_exists("ui_scenario_max_displacement_deg", tuning["max_displacement_deg"])
 
     def _on_scenario_tuning_edit_change(self, sender: int, app_data: object, user_data: object | None = None) -> None:
         """Switch which scenario's tuning is shown in the editor fields."""
@@ -132,6 +150,7 @@ class UIControlsMixin:
         tuning = self._scenario_runtime_tuning_for(scenario_id)
         self._set_ui_value_if_exists("ui_scenario_end_time_s", tuning["end_time_s"])
         self._set_ui_value_if_exists("ui_scenario_max_force_n", tuning["max_force_n"])
+        self._set_ui_value_if_exists("ui_scenario_max_displacement_deg", tuning["max_displacement_deg"])
 
     def _set_scenario_tuning_field(self, sender: int, app_data: object, user_data: object | None = None) -> None:
         """Write a scenario tuning field for the currently selected editing scenario."""
@@ -155,6 +174,8 @@ class UIControlsMixin:
                     self.state.scenario_end_time_s = value
                 elif field == "max_force_n":
                     self.state.scenario_max_force_n = value
+                elif field == "max_displacement_deg":
+                    self.state.scenario_max_displacement_deg = value
 
         self.state.save_sensor_preferences()
 
@@ -232,6 +253,11 @@ class UIControlsMixin:
                 float(getattr(ui_defaults, "SCENARIO_MAX_FORCE_MIN_N", 0.05)),
                 float(getattr(ui_defaults, "SCENARIO_MAX_FORCE_MAX_N", 25.0)),
                 float(getattr(ui_defaults, "DEFAULT_SCENARIO_MAX_FORCE_N", 1.0)),
+            ),
+            "scenario_max_displacement_deg": (
+                float(getattr(ui_defaults, "SCENARIO_MAX_DISPLACEMENT_MIN_DEG", 0.0)),
+                float(getattr(ui_defaults, "SCENARIO_MAX_DISPLACEMENT_MAX_DEG", 90.0)),
+                float(getattr(ui_defaults, "DEFAULT_SCENARIO_MAX_DISPLACEMENT_DEG", 30.0)),
             ),
             "gravity_scale": (
                 ui_defaults.GRAVITY_SCALE_MIN,
@@ -328,24 +354,35 @@ class UIControlsMixin:
             self._sync_scenario_runtime_tuning_ui()
             self.state.save_sensor_preferences()
             self._trigger_reset()
-        elif field in {"scenario_end_time_s", "scenario_max_force_n"}:
+        elif field in {"scenario_end_time_s", "scenario_max_force_n", "scenario_max_displacement_deg"}:
+            tuning_key_for_field = {
+                "scenario_end_time_s": "end_time_s",
+                "scenario_max_force_n": "max_force_n",
+                "scenario_max_displacement_deg": "max_displacement_deg",
+            }
+            ui_widget_for_field = {
+                "scenario_end_time_s": "ui_scenario_end_time_s",
+                "scenario_max_force_n": "ui_scenario_max_force_n",
+                "scenario_max_displacement_deg": "ui_scenario_max_displacement_deg",
+            }
+            default_for_field = {
+                "scenario_end_time_s": float(getattr(ui_defaults, "DEFAULT_SCENARIO_END_TIME_S", 8.0)),
+                "scenario_max_force_n": float(getattr(ui_defaults, "DEFAULT_SCENARIO_MAX_FORCE_N", 1.0)),
+                "scenario_max_displacement_deg": float(getattr(ui_defaults, "DEFAULT_SCENARIO_MAX_DISPLACEMENT_DEG", 30.0)),
+            }
             with self.state.lock:
                 scenario_id = str(getattr(self.state, "scenario_id", ui_defaults.DEFAULT_SCENARIO_ID) or ui_defaults.DEFAULT_SCENARIO_ID)
                 tuning_map = dict(getattr(self.state, "scenario_runtime_tuning", {}) or {})
                 scenario_tuning = dict(tuning_map.get(scenario_id, {}) or {})
-                if field == "scenario_end_time_s":
-                    scenario_tuning["end_time_s"] = float(getattr(self.state, "scenario_end_time_s", getattr(ui_defaults, "DEFAULT_SCENARIO_END_TIME_S", 8.0)))
-                else:
-                    scenario_tuning["max_force_n"] = float(getattr(self.state, "scenario_max_force_n", getattr(ui_defaults, "DEFAULT_SCENARIO_MAX_FORCE_N", 1.0)))
+                scenario_tuning[tuning_key_for_field[field]] = float(
+                    getattr(self.state, field, default_for_field[field])
+                )
                 tuning_map[scenario_id] = scenario_tuning
                 self.state.scenario_runtime_tuning = tuning_map
             self.state.save_sensor_preferences()
             with self.state.lock:
-                if field == "scenario_end_time_s":
-                    value = float(getattr(self.state, "scenario_end_time_s", getattr(ui_defaults, "DEFAULT_SCENARIO_END_TIME_S", 8.0)))
-                else:
-                    value = float(getattr(self.state, "scenario_max_force_n", getattr(ui_defaults, "DEFAULT_SCENARIO_MAX_FORCE_N", 1.0)))
-            self._set_ui_value_if_exists("ui_scenario_end_time_s" if field == "scenario_end_time_s" else "ui_scenario_max_force_n", value)
+                value = float(getattr(self.state, field, default_for_field[field]))
+            self._set_ui_value_if_exists(ui_widget_for_field[field], value)
         elif field in {"gravity_scale", "sensor_sign_mode", "grasped_object_material_preset", "grasped_object_shape", "grasped_object_size_preset", "grasped_object_mass_kg", "grasped_object_mesh"}:
             self._request_full_env_reset(preserve_camera=True)
         elif field == "plot_show_legends":
@@ -1735,6 +1772,13 @@ class UIControlsMixin:
                 "ui_scenario_combo": scenario_id_to_label(self.state.scenario_id),
                 "ui_scenario_end_time_s": float(getattr(self.state, "scenario_end_time_s", getattr(ui_defaults, "DEFAULT_SCENARIO_END_TIME_S", 8.0))),
                 "ui_scenario_max_force_n": float(getattr(self.state, "scenario_max_force_n", getattr(ui_defaults, "DEFAULT_SCENARIO_MAX_FORCE_N", 1.0))),
+                "ui_scenario_max_displacement_deg": float(
+                    getattr(
+                        self.state,
+                        "scenario_max_displacement_deg",
+                        getattr(ui_defaults, "DEFAULT_SCENARIO_MAX_DISPLACEMENT_DEG", 30.0),
+                    )
+                ),
                 "ui_gravity_scale": float(getattr(self.state, "gravity_scale", ui_defaults.DEFAULT_GRAVITY_SCALE)),
                 "ui_sensor_noise_type": str(getattr(self.state, "sensor_noise_type", ui_defaults.DEFAULT_SENSOR_NOISE_TYPE) or ui_defaults.DEFAULT_SENSOR_NOISE_TYPE),
                 "ui_sensor_noise_scale": float(getattr(self.state, "sensor_noise_scale", ui_defaults.DEFAULT_SENSOR_NOISE_SCALE)),
@@ -1791,7 +1835,7 @@ class UIControlsMixin:
                     )
                 ),
                 "ui_opt_use_noisy_measurement": bool(getattr(self, "optimization_use_noisy_measurement", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_USE_NOISY_MEASUREMENT", True))),
-                "ui_opt_algorithm": str(getattr(self, "optimization_algorithm", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_ALGORITHM", "ga_elite")) or getattr(ui_defaults, "DEFAULT_OPTIMIZATION_ALGORITHM", "ga_elite")),
+                "ui_opt_algorithm": str(getattr(self, "optimization_algorithm", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_ALGORITHM", "ga")) or getattr(ui_defaults, "DEFAULT_OPTIMIZATION_ALGORITHM", "ga")),
                 "ui_opt_speed_scale": float(getattr(self, "optimization_runtime_speed_scale", ui_defaults.DEFAULT_OPTIMIZATION_RUNTIME_SPEED_SCALE)),
                 "ui_opt_cma_step_scale": float(getattr(self, "optimization_cma_step_scale", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_CMA_STEP_SCALE", 0.35))),
                 "ui_opt_cma_mean_lr": float(getattr(self, "optimization_cma_mean_lr", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_CMA_MEAN_LR", 0.60))),

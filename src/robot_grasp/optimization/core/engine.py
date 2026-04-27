@@ -40,6 +40,10 @@ from robot_grasp.optimization.variables.registry import (
     controller_default_fixed_values,
 )
 from robot_grasp.robotics.sensing import defaults as sensor_defaults
+from robot_grasp.robotics.sensing.costs import (
+    DEFAULT_NOISE_QUALITY_PRESET,
+    canonical_noise_quality_preset,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -99,6 +103,24 @@ def optimization_segment_wall_timeout_s(
 # Candidate generation
 # ---------------------------------------------------------------------------
 
+def _resolve_noise_quality_preset(rng, candidate, noise_quality_cfg):
+    """Stamp a candidate with a canonical ``noise_quality_preset`` token.
+
+    ``noise_quality_cfg`` keys:
+        * ``coevolve`` (bool) — when True, sample from ``presets``.
+        * ``presets`` (list[str]) — canonical preset tokens to choose from.
+        * ``fixed`` (str) — preset to apply when not coevolving.
+    """
+
+    cfg = dict(noise_quality_cfg or {})
+    if bool(cfg.get("coevolve", False)):
+        presets = [str(p) for p in list(cfg.get("presets", []) or []) if str(p)]
+        if presets:
+            return canonical_noise_quality_preset(str(rng.choice(presets)))
+        return canonical_noise_quality_preset(DEFAULT_NOISE_QUALITY_PRESET)
+    return canonical_noise_quality_preset(cfg.get("fixed", DEFAULT_NOISE_QUALITY_PRESET))
+
+
 def random_candidate(
     rng,
     sensor_groups: Sequence,
@@ -109,6 +131,7 @@ def random_candidate(
     poisson_range: tuple[float, float],
     material_cfg: dict[str, Any],
     controller_cfg: dict[str, Any],
+    noise_quality_cfg: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Generate a fully random candidate within the configured search space."""
 
@@ -120,6 +143,7 @@ def random_candidate(
         "tip_body": sensor_defaults.canonical_tip_body_type(
             material_cfg.get("tip_body", sensor_defaults.DEFAULT_TIP_BODY_TYPE)
         ),
+        "noise_quality_preset": _resolve_noise_quality_preset(rng, None, noise_quality_cfg),
     }
     if str(material_cfg.get("mode", "continuous")) == "continuous":
         if bool(material_cfg.get("enabled", True)):
@@ -201,6 +225,7 @@ def mutate_candidate(
     material_cfg: dict[str, Any],
     controller_cfg: dict[str, Any],
     mutation_ratio: float,
+    noise_quality_cfg: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Gaussian mutation of an existing candidate."""
 
@@ -208,6 +233,13 @@ def mutate_candidate(
     out["tip_body"] = sensor_defaults.canonical_tip_body_type(
         out.get("tip_body", material_cfg.get("tip_body", sensor_defaults.DEFAULT_TIP_BODY_TYPE))
     )
+    nq_cfg = dict(noise_quality_cfg or {})
+    if bool(nq_cfg.get("coevolve", False)) and rng.random() < 0.2:
+        out["noise_quality_preset"] = _resolve_noise_quality_preset(rng, out, nq_cfg)
+    elif "noise_quality_preset" not in out:
+        out["noise_quality_preset"] = _resolve_noise_quality_preset(rng, out, nq_cfg)
+    else:
+        out["noise_quality_preset"] = canonical_noise_quality_preset(out.get("noise_quality_preset"))
 
     if rng.random() < 0.2:
         out["sensor_group"] = list(rng.choice(sensor_groups))
@@ -313,6 +345,7 @@ def cmaes_next_population(
     cma_state: dict[str, Any],
     cma_params: dict[str, float],
     mutation_ratio: float,
+    noise_quality_cfg: dict[str, Any] | None = None,
 ) -> list[dict[str, Any]]:
     """Breed next generation via CMA-ES covariance adaptation.
 
@@ -348,6 +381,7 @@ def cmaes_next_population(
                 material_cfg,
                 controller_cfg,
                 mutation_ratio,
+                noise_quality_cfg=noise_quality_cfg,
             )
             next_population.append(child)
         return next_population
@@ -438,6 +472,12 @@ def cmaes_next_population(
 
         if bool(controller_cfg.get("enabled", False)) and ("controller_type" in opt_genes) and (rng.random() < category_mut_prob):
             child["controller_type"] = str(rng.choice(controller_cfg.get("types", [opt_defaults.DEFAULT_CONTROLLER_TYPE])))
+
+        nq_cfg = dict(noise_quality_cfg or {})
+        if bool(nq_cfg.get("coevolve", False)) and (rng.random() < category_mut_prob):
+            child["noise_quality_preset"] = _resolve_noise_quality_preset(rng, child, nq_cfg)
+        elif "noise_quality_preset" not in child:
+            child["noise_quality_preset"] = _resolve_noise_quality_preset(rng, child, nq_cfg)
 
         next_population.append(clip_candidate(child))
 

@@ -109,6 +109,7 @@ class PhysicsStateSnapshot:
     scenario_id: str = "squeeze_hold"
     scenario_end_time_s: float = 8.0
     scenario_max_force_n: float = 1.0
+    scenario_max_displacement_deg: float = 30.0
     gravity_scale: float = 1.0
     grasped_object_material_preset: str = "balanced"
     grasped_object_material_override_params: object = None
@@ -183,6 +184,7 @@ _FIELD_REGISTRY: dict[str, str] = {
     "scenario_runtime_tuning": "UI_WRITABLE",
     "scenario_end_time_s": "UI_WRITABLE",
     "scenario_max_force_n": "UI_WRITABLE",
+    "scenario_max_displacement_deg": "UI_WRITABLE",
     "gravity_scale": "UI_WRITABLE",
 
     # -- Sensor noise (legacy + component) --
@@ -407,6 +409,9 @@ class SharedState:
         self.scenario_runtime_tuning: dict[str, dict[str, float]] = {}
         self.scenario_end_time_s = float(getattr(ui_defaults, "DEFAULT_SCENARIO_END_TIME_S", 8.0))
         self.scenario_max_force_n = float(getattr(ui_defaults, "DEFAULT_SCENARIO_MAX_FORCE_N", 1.0))
+        self.scenario_max_displacement_deg = float(
+            getattr(ui_defaults, "DEFAULT_SCENARIO_MAX_DISPLACEMENT_DEG", 30.0)
+        )
         self.gravity_scale = ui_defaults.DEFAULT_GRAVITY_SCALE
         self.sensor_noise_type = ui_defaults.DEFAULT_SENSOR_NOISE_TYPE
         self.sensor_noise_scale = ui_defaults.DEFAULT_SENSOR_NOISE_SCALE
@@ -734,6 +739,9 @@ class SharedState:
                 scenario_id=str(self.scenario_id),
                 scenario_end_time_s=float(self.scenario_end_time_s),
                 scenario_max_force_n=float(self.scenario_max_force_n),
+                scenario_max_displacement_deg=float(
+                    getattr(self, "scenario_max_displacement_deg", 30.0)
+                ),
                 gravity_scale=float(self.gravity_scale),
                 grasped_object_material_preset=str(self.grasped_object_material_preset),
                 grasped_object_material_override_params=self.grasped_object_material_override_params,
@@ -1170,12 +1178,35 @@ class SharedState:
                 )
             )
 
+            try:
+                raw_max_disp = float(
+                    data.get(
+                        "scenario_max_displacement_deg",
+                        getattr(ui_defaults, "DEFAULT_SCENARIO_MAX_DISPLACEMENT_DEG", 30.0),
+                    )
+                )
+            except (TypeError, ValueError):
+                raw_max_disp = float(getattr(ui_defaults, "DEFAULT_SCENARIO_MAX_DISPLACEMENT_DEG", 30.0))
+            self.scenario_max_displacement_deg = float(
+                max(
+                    float(getattr(ui_defaults, "SCENARIO_MAX_DISPLACEMENT_MIN_DEG", 0.0)),
+                    min(
+                        float(getattr(ui_defaults, "SCENARIO_MAX_DISPLACEMENT_MAX_DEG", 90.0)),
+                        raw_max_disp,
+                    ),
+                )
+            )
+
             current_scenario = str(getattr(self, "scenario_id", ui_defaults.DEFAULT_SCENARIO_ID) or ui_defaults.DEFAULT_SCENARIO_ID)
             current_tuning = dict(self.scenario_runtime_tuning.get(current_scenario, {}) or {})
             if "max_force_n" in current_tuning:
                 self.scenario_max_force_n = float(current_tuning.get("max_force_n", self.scenario_max_force_n))
             if "end_time_s" in current_tuning:
                 self.scenario_end_time_s = float(current_tuning.get("end_time_s", self.scenario_end_time_s))
+            if "max_displacement_deg" in current_tuning:
+                self.scenario_max_displacement_deg = float(
+                    current_tuning.get("max_displacement_deg", self.scenario_max_displacement_deg)
+                )
 
             if "sensor_sync_all_tips" in data:
                 self.sensor_sync_all_tips = bool(data.get("sensor_sync_all_tips", ui_defaults.DEFAULT_SENSOR_SYNC_ALL_TIPS))
@@ -1386,6 +1417,13 @@ class SharedState:
                 },
                 "scenario_end_time_s": float(getattr(self, "scenario_end_time_s", getattr(ui_defaults, "DEFAULT_SCENARIO_END_TIME_S", 8.0))),
                 "scenario_max_force_n": float(getattr(self, "scenario_max_force_n", getattr(ui_defaults, "DEFAULT_SCENARIO_MAX_FORCE_N", 1.0))),
+                "scenario_max_displacement_deg": float(
+                    getattr(
+                        self,
+                        "scenario_max_displacement_deg",
+                        getattr(ui_defaults, "DEFAULT_SCENARIO_MAX_DISPLACEMENT_DEG", 30.0),
+                    )
+                ),
                 "scenario_runtime_tuning": {
                     str(scenario_id): {
                         **({"end_time_s": float(tuning.get("end_time_s", 0.0))} if "end_time_s" in tuning else {}),

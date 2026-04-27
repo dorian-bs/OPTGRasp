@@ -14,6 +14,10 @@ Invariants and safety constraints:
 
 import robot_grasp.robotics.control.defaults as control_defaults
 import robot_grasp.robotics.sensing.defaults as sensor_defaults
+from robot_grasp.robotics.sensing.costs import (
+    DEFAULT_NOISE_QUALITY_PRESET,
+    NOISE_QUALITY_PRESET_OPTIONS,
+)
 
 # ---------------------------------------------------------------------------
 # Generic runtime
@@ -188,8 +192,17 @@ OPTIMIZATION_RENDER_MAX_FPS_MIN = 1.0
 OPTIMIZATION_RENDER_MAX_FPS_MAX = 120.0
 DEFAULT_OPTIMIZATION_CAPTURE_FRAMES = True
 DEFAULT_OPTIMIZATION_USE_NOISY_MEASUREMENT = True
-DEFAULT_OPTIMIZATION_ALGORITHM = "cmaes_cov"
-OPTIMIZATION_ALGORITHM_ITEMS = ("ga_elite", "cmaes_cov")
+DEFAULT_OPTIMIZATION_ALGORITHM = "cmaes"
+OPTIMIZATION_ALGORITHM_ITEMS = ("ga", "cmaes")
+# Legacy persisted tokens migrated on load (no two-way back-compat shim).
+_OPTIMIZATION_ALGORITHM_LEGACY_ALIASES = {
+    "cmaes_cov": "cmaes",
+    "cma-es": "cmaes",
+    "cma_es": "cmaes",
+    "ga_elite": "ga",
+    "genetic": "ga",
+    "evolutionary": "ga",
+}
 
 DEFAULT_OPTIMIZATION_CMA_STEP_SCALE = 1.0
 OPTIMIZATION_CMA_STEP_SCALE_MIN = 0.05
@@ -232,6 +245,13 @@ OPTIMIZATION_FITNESS_CONTROLLER_COMPUTE_WEIGHT_MAX = 10.0
 DEFAULT_OPTIMIZATION_FITNESS_NOISE_QUALITY_WEIGHT = 0.15
 OPTIMIZATION_FITNESS_NOISE_QUALITY_WEIGHT_MIN = 0.0
 OPTIMIZATION_FITNESS_NOISE_QUALITY_WEIGHT_MAX = 10.0
+DEFAULT_OPTIMIZATION_FITNESS_MANUFACTURING_COST_WEIGHT = 0.0
+OPTIMIZATION_FITNESS_MANUFACTURING_COST_WEIGHT_MIN = 0.0
+OPTIMIZATION_FITNESS_MANUFACTURING_COST_WEIGHT_MAX = 10.0
+# Cost normalisation divisor used when summing manufacturing_cost into the
+# fitness penalty.  USD figures are divided by this so the term sits on a
+# similar magnitude to the other (unitless) terms before its weight applies.
+DEFAULT_OPTIMIZATION_FITNESS_MANUFACTURING_COST_NORMALIZER_USD = 100.0
 DEFAULT_OPTIMIZATION_FITNESS_WARMUP_SKIP_S = 0.05
 OPTIMIZATION_FITNESS_WARMUP_SKIP_S_MIN = 0.0
 OPTIMIZATION_FITNESS_WARMUP_SKIP_S_MAX = 5.0
@@ -344,6 +364,25 @@ def canonical_input_filter_method(method_name):
     if token in CONTROLLER_INPUT_FILTER_METHODS:
         return token
     return DEFAULT_CONTROLLER_INPUT_FILTER_METHOD
+
+
+def canonical_optimization_algorithm(algorithm_name):
+    """Return canonical optimisation algorithm token (``cmaes`` or ``ga``).
+
+    Migrates legacy persisted tokens (``cmaes_cov``, ``ga_elite``, etc.) on
+    load.  Unknown values fall back to ``DEFAULT_OPTIMIZATION_ALGORITHM`` so
+    a corrupt preference file never crashes the optimisation start path.
+    """
+
+    token = str(algorithm_name or "").strip().lower()
+    if not token:
+        return DEFAULT_OPTIMIZATION_ALGORITHM
+    if token in OPTIMIZATION_ALGORITHM_ITEMS:
+        return token
+    aliased = _OPTIMIZATION_ALGORITHM_LEGACY_ALIASES.get(token)
+    if aliased is not None:
+        return aliased
+    return DEFAULT_OPTIMIZATION_ALGORITHM
 
 
 def canonical_object_material_preset(preset_name):
@@ -483,6 +522,12 @@ def optimization_preferences_defaults():
         "optimization_fitness_noise_quality_weight": float(
             DEFAULT_OPTIMIZATION_FITNESS_NOISE_QUALITY_WEIGHT
         ),
+        "optimization_fitness_manufacturing_cost_weight": float(
+            DEFAULT_OPTIMIZATION_FITNESS_MANUFACTURING_COST_WEIGHT
+        ),
+        "optimization_noise_quality_preset": str(DEFAULT_NOISE_QUALITY_PRESET),
+        "optimization_noise_quality_presets_text": ", ".join(NOISE_QUALITY_PRESET_OPTIONS),
+        "optimization_coevolve_noise_quality_preset": False,
         "optimization_fitness_warmup_skip_s": float(DEFAULT_OPTIMIZATION_FITNESS_WARMUP_SKIP_S),
         "optimization_seed": int(DEFAULT_OPTIMIZATION_SEED),
     }

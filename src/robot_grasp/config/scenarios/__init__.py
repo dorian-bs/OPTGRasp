@@ -16,6 +16,7 @@ Invariants and safety constraints:
 
 from .catalog import (
     get_scenario,
+    is_position_trajectory_scenario,
     list_scenario_ids,
     list_scenario_labels,
     scenario_id_to_label,
@@ -32,6 +33,7 @@ __all__ = [
     "RobotBinding",
     "ScenarioPlayer",
     "get_scenario",
+    "is_position_trajectory_scenario",
     "list_scenario_ids",
     "list_scenario_labels",
     "scenario_id_to_label",

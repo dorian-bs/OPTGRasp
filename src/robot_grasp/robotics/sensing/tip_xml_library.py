@@ -28,6 +28,18 @@ _DEFAULT_FLEX_TOUCH_OFFSET_M = float(getattr(sensor_defaults, "DEFAULT_FLEX_TOUC
 _REMOVED_PROFILE_KEYS = ("tip_contact_profile", "contact_profile", "material_profile")
 
 
+def _family_rgba_strings(family: str) -> tuple[str, str]:
+    """Return (shaft_rgba, tip_rgba) MuJoCo strings derived from SENSOR_FAMILY_COLORS.
+
+    Shaft is rendered at 82 % brightness to give visual depth against the tip.
+    """
+    rgba = sensor_defaults.SENSOR_FAMILY_COLORS.get(family, (128, 128, 128, 255))
+    r, g, b = rgba[0] / 255.0, rgba[1] / 255.0, rgba[2] / 255.0
+    shaft = f"{r * 0.82:.3f} {g * 0.82:.3f} {b * 0.82:.3f} 1"
+    tip   = f"{r:.3f} {g:.3f} {b:.3f} 1"
+    return shaft, tip
+
+
 _FLEXCOMP_TEMPLATE = """\
 <geom name="{side}_distal_link_geom" type="cylinder" fromto="0 0 0 0 0 {distal_link_end_z_flex}" size="{shaft_radius}" rgba="{shaft_rgba}"
     solref="{solref}" solimp="{solimp}" friction="{friction}" mass="{distal_link_mass}" contype="0" conaffinity="0"/>
@@ -431,15 +443,10 @@ def _default_params(side: str, family: str, axis_sign: int) -> dict[str, Any]:
 
     if side == "left":
         params["tip_contype"] = "2"
-        base_shaft_rgba = "0.45 0.78 0.92 1"
-        base_tip_rgba = "0.45 0.78 0.92 1"
     else:
         params["tip_contype"] = "8"
-        base_shaft_rgba = "0.35 0.78 0.55 1"
-        base_tip_rgba = "0.35 0.78 0.55 1"
 
-    params["shaft_rgba"] = base_shaft_rgba
-    params["tip_rgba"] = base_tip_rgba
+    params["shaft_rgba"], params["tip_rgba"] = _family_rgba_strings(family)
 
     _apply_parametric_geometry(
         params,
@@ -452,28 +459,6 @@ def _default_params(side: str, family: str, axis_sign: int) -> dict[str, Any]:
         explicit_keys=set(),
         force=True,
     )
-
-    if family == "N1":
-        if side == "left":
-            params["shaft_rgba"] = "0.88 0.56 0.30 1"
-            params["tip_rgba"] = "0.92 0.62 0.35 1"
-        else:
-            params["shaft_rgba"] = "0.89 0.60 0.36 1"
-            params["tip_rgba"] = "0.92 0.66 0.40 1"
-    elif family == "A2":
-        if side == "left":
-            params["shaft_rgba"] = "0.28 0.68 0.85 1"
-            params["tip_rgba"] = "0.34 0.74 0.89 1"
-        else:
-            params["shaft_rgba"] = "0.32 0.72 0.88 1"
-            params["tip_rgba"] = "0.38 0.78 0.91 1"
-    elif family == "P1":
-        if side == "left":
-            params["shaft_rgba"] = "0.76 0.76 0.80 1"
-            params["tip_rgba"] = "0.82 0.82 0.86 1"
-        else:
-            params["shaft_rgba"] = "0.70 0.74 0.76 1"
-            params["tip_rgba"] = "0.76 0.79 0.81 1"
 
     return params
 

@@ -321,6 +321,13 @@ class PhysicsThread(
         control_mode = str(control_cfg.get("control_mode", ui_defaults.DEFAULT_CONTROL_MODE) or ui_defaults.DEFAULT_CONTROL_MODE)
         xml_control_values = dict(control_cfg.get("xml_control_values", {}) or {})
         controller_override_active = control_mode in ui_defaults.CONTROL_MODES
+        if getattr(self.scenario_player, "is_position_trajectory", lambda: False)():
+            # Position-trajectory scenarios drive actuators directly via the
+            # scenario player; the force/PID/MPC chain and Position-mode UI
+            # overrides must not touch the action vector.
+            control_mode = "Position"
+            controller_override_active = False
+            target = 0.0
         return target, control_mode, xml_control_values, controller_override_active
 
     def _collect_force_observation_bundle(self, snap=None):

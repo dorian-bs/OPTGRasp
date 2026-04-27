@@ -18,6 +18,7 @@ import time
 import numpy as np
 import dearpygui.dearpygui as dpg
 import robot_grasp.ui.runtime.shared.defaults as ui_defaults
+from robot_grasp.robotics.sensing.constants import SENSOR_FAMILY_COLORS
 from robot_grasp.ui.dashboard.helpers.mapping import (
     categorical_label,
     numeric_label,
@@ -210,6 +211,20 @@ class UIPlottingMixin:
             return
         if fallback_label:
             self.plot_curve_labels[series_tag] = str(fallback_label)
+
+    def _get_or_create_family_theme(self, family: str):
+        if not hasattr(self, "_family_theme_ids"):
+            self._family_theme_ids = {}
+        if family in self._family_theme_ids:
+            return self._family_theme_ids[family]
+        color = SENSOR_FAMILY_COLORS.get(family)
+        if color is None:
+            return None
+        with dpg.theme() as theme_id:
+            with dpg.theme_component(dpg.mvLineSeries):
+                dpg.add_theme_color(dpg.mvPlotCol_Line, color, category=dpg.mvThemeCat_Plots)
+        self._family_theme_ids[family] = theme_id
+        return theme_id
 
     def _curve_label_for_tag(self, series_tag):
         if series_tag in self.plot_curve_labels:
@@ -924,7 +939,7 @@ class UIPlottingMixin:
                 rank = {"lpf": 0, "abg": 1}
                 return (*base, int(rank.get(cat_s.lower(), 10_000)), cat_s)
             if param_s == "family":
-                rank = {"ideal": 0, "P1": 1, "N1": 2, "A2": 3}
+                rank = {"ideal": 0, "P1": 1, "N1": 2, "A2": 3, "R1": 4, "D1": 5, "H1": 6}
                 return (*base, int(rank.get(cat_s, 10_000)), cat_s)
             if param_s == "object_material_preset":
                 rank = {
@@ -984,6 +999,10 @@ class UIPlottingMixin:
                 tag = f"s_opt_evo_cat_{self._safe_tag(param)}_{self._safe_tag(category)}"
                 if not dpg.does_item_exist(tag):
                     dpg.add_line_series([], [], label=label, parent="y_axis_opt_evo", tag=tag)
+                    if str(param) == "family":
+                        theme_id = self._get_or_create_family_theme(str(category))
+                        if theme_id is not None:
+                            dpg.bind_item_theme(tag, theme_id)
                 self.dynamic_opt_categorical_tags[pair] = tag
             else:
                 dpg.set_item_label(tag, label)

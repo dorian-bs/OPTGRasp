@@ -44,6 +44,7 @@ Navigation index for the OPT tactile grasp simulation documentation.
 | [Tuning Controllers](guides/tuning-controllers.md) | Step-by-step tuning workflow for PID and MPC |
 | [Adding Sensor Families](guides/adding-sensor-families.md) | How to implement a new sensor family end-to-end |
 | [Force-Response Validation](guides/force-response-validation.md) | Comparing simulated sensor force response against experimental data |
+| [Fingertip Characterization](guides/fingertip-characterization.md) | Open-loop position scenarios for isolated fingertip sensor characterization |
 
 ## Testing
 
@@ -65,6 +66,7 @@ Navigation index for the OPT tactile grasp simulation documentation.
 | [Architecture Audit](reports/architecture-audit-2026-04-07.md) | Full codebase audit — dependency violations, god objects, coupling |
 | [Overhaul Plan](reports/overhaul-plan-2026-04-07.md) | 4-phase evolution plan with 28 prompt packs |
 | [Test Suite Refactor](reports/test-suite-refactor-report.md) | Marker infrastructure, performance profile, remaining debt |
+| [Optimisation Audit 2026-04-27](reports/optimization-audit-2026-04-27.md) | Optimisation subsystem audit, CMA-ES algorithm explanation, cost-aware fitness |
 
 ## Prompt Packs
 

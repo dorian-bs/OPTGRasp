@@ -18,7 +18,12 @@ import dearpygui.dearpygui as dpg
 import numpy as np
 
 from robot_grasp.config.runtime_logging import log_event
-from robot_grasp.config.scenarios import list_scenario_labels, scenario_id_to_label, scenario_label_to_id
+from robot_grasp.config.scenarios import (
+    is_position_trajectory_scenario,
+    list_scenario_labels,
+    scenario_id_to_label,
+    scenario_label_to_id,
+)
 from robot_grasp.robotics.sensing import defaults as sensor_defaults
 from robot_grasp.simulator import object_xml_library as _object_xml_library
 import robot_grasp.ui.runtime.shared.defaults as ui_defaults
@@ -439,6 +444,25 @@ class UILayoutMixin:
                                         width=compact_slider_w,
                                         format="%.3f",
                                         tag="ui_scenario_max_force_n",
+                                    )
+                                    dpg.add_input_float(
+                                        label="Max Displacement (deg)",
+                                        default_value=float(
+                                            getattr(
+                                                self.state,
+                                                "scenario_max_displacement_deg",
+                                                getattr(ui_defaults, "DEFAULT_SCENARIO_MAX_DISPLACEMENT_DEG", 30.0),
+                                            )
+                                        ),
+                                        callback=self._set_scenario_tuning_field,
+                                        user_data="max_displacement_deg",
+                                        width=compact_slider_w,
+                                        format="%.2f",
+                                        min_value=float(getattr(ui_defaults, "SCENARIO_MAX_DISPLACEMENT_MIN_DEG", 0.0)),
+                                        max_value=float(getattr(ui_defaults, "SCENARIO_MAX_DISPLACEMENT_MAX_DEG", 90.0)),
+                                        min_clamped=True,
+                                        max_clamped=True,
+                                        tag="ui_scenario_max_displacement_deg",
                                     )
 
                                 # ── Physics ──
@@ -917,8 +941,8 @@ class UILayoutMixin:
                                 optimization_range_input_w = max(120, int(compact_slider_w * 0.72))
                                 with dpg.collapsing_header(label="Optimiser Configuration", default_open=True):
                                     dpg.add_combo(
-                                        list(getattr(ui_defaults, "OPTIMIZATION_ALGORITHM_ITEMS", ("ga_elite", "cmaes_cov"))),
-                                        default_value=str(getattr(self, "optimization_algorithm", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_ALGORITHM", "ga_elite")) or getattr(ui_defaults, "DEFAULT_OPTIMIZATION_ALGORITHM", "ga_elite")),
+                                        list(getattr(ui_defaults, "OPTIMIZATION_ALGORITHM_ITEMS", ("ga", "cmaes"))),
+                                        default_value=str(getattr(self, "optimization_algorithm", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_ALGORITHM", "ga")) or getattr(ui_defaults, "DEFAULT_OPTIMIZATION_ALGORITHM", "ga")),
                                         label="Optimizer",
                                         callback=self._set_optimization_param,
                                         user_data="optimization_algorithm",
@@ -1558,6 +1582,8 @@ class UILayoutMixin:
                                                 scenario_id = str(scenario_label_to_id(scenario_label))
                                             except (KeyError, ValueError):
                                                 scenario_id = str(scenario_label)
+                                            if is_position_trajectory_scenario(scenario_id):
+                                                continue
                                             tag = f"ui_opt_scenario_cb_{idx}"
                                             self.optimization_scenario_checkbox_tags[scenario_id] = tag
                                             dpg.add_checkbox(

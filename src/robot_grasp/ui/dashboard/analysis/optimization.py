@@ -423,9 +423,9 @@ class UIOptimizationMixin(OptimizationOrchestrationMixin, OptimizationHeadlessMi
 
         algorithm = self._selected_optimization_algorithm(getattr(self, "optimization_algorithm", ""))
         if dpg.does_item_exist("ui_opt_algorithm_ga_tree"):
-            dpg.configure_item("ui_opt_algorithm_ga_tree", show=(algorithm == "ga_elite"))
+            dpg.configure_item("ui_opt_algorithm_ga_tree", show=(algorithm == "ga"))
         if dpg.does_item_exist("ui_opt_algorithm_cma_tree"):
-            dpg.configure_item("ui_opt_algorithm_cma_tree", show=(algorithm == "cmaes_cov"))
+            dpg.configure_item("ui_opt_algorithm_cma_tree", show=(algorithm == "cmaes"))
 
     def _sync_optimization_saved_result_list(self):
         items = self.state.get_saved_optimization_results()
