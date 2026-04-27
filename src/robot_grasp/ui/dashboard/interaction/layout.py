@@ -1273,22 +1273,21 @@ class UILayoutMixin:
                                     with dpg.tree_node(label="Sensor", default_open=False):
                                         selected_families = set(self._selected_sensor_families(getattr(self, "optimization_sensor_families_text", "")))
                                         self.optimization_sensor_family_checkbox_tags = {}
-                                        with dpg.tree_node(label="Fingertip Sensor Families", default_open=False):
-                                            for idx, family_name in enumerate(self._sensor_family_items()):
-                                                family_value = "ideal" if str(family_name).strip().lower() == "ideal" else str(family_name).strip().upper()
-                                                tag = f"ui_opt_sensor_family_cb_{idx}"
-                                                self.optimization_sensor_family_checkbox_tags[family_value] = tag
-                                                dpg.add_checkbox(
-                                                    label=str(family_value),
-                                                    default_value=(family_value in selected_families),
-                                                    callback=self._set_optimization_selector_checkbox,
-                                                    user_data={"kind": "sensor_family", "value": family_value},
-                                                    tag=tag,
-                                                )
+                                        dpg.add_text("Fingertip Sensor Families", color=(180, 180, 180, 255))
+                                        for idx, family_name in enumerate(self._sensor_family_items()):
+                                            family_value = "ideal" if str(family_name).strip().lower() == "ideal" else str(family_name).strip().upper()
+                                            tag = f"ui_opt_sensor_family_cb_{idx}"
+                                            self.optimization_sensor_family_checkbox_tags[family_value] = tag
+                                            dpg.add_checkbox(
+                                                label=str(family_value),
+                                                default_value=(family_value in selected_families),
+                                                callback=self._set_optimization_selector_checkbox,
+                                                user_data={"kind": "sensor_family", "value": family_value},
+                                                tag=tag,
+                                            )
 
                                     with dpg.tree_node(label="Controller", default_open=False):
                                         selected_controller_types = self._selected_controller_types(getattr(self, "optimization_controller_types_text", ui_defaults.DEFAULT_OPTIMIZATION_CONTROLLER_TYPES))
-                                        selected_filter_methods = self._selected_input_filter_methods(getattr(self, "optimization_input_filter_methods_text", ""))
                                         dpg.add_combo(
                                             list(ui_defaults.CONTROLLER_TYPE_ITEMS),
                                             default_value=str((selected_controller_types or [ui_defaults.DEFAULT_CONTROLLER_TYPE])[0]),
@@ -1298,18 +1297,7 @@ class UILayoutMixin:
                                             width=compact_combo_w,
                                             tag="ui_opt_controller_types",
                                         )
-                                        dpg.add_combo(
-                                            list(getattr(ui_defaults, "CONTROLLER_INPUT_FILTER_METHOD_ITEMS", ("lpf", "abg", "robust_lpf"))),
-                                            default_value=str(
-                                                (selected_filter_methods or [getattr(ui_defaults, "DEFAULT_CONTROLLER_INPUT_FILTER_METHOD", "lpf")])[0]
-                                            ),
-                                            label="Input Filter Method",
-                                            callback=self._set_optimization_param,
-                                            user_data="optimization_input_filter_methods_text",
-                                            width=compact_combo_w,
-                                            tag="ui_opt_input_filter_methods",
-                                        )
-                                        with dpg.tree_node(label="Shared Ranges", default_open=False, tag="ui_opt_controller_shared_group"):
+                                        with dpg.group(tag="ui_opt_controller_shared_group"):
                                             dpg.add_separator()
                                             dpg.add_text("Sampling Freq (Hz) | (min,max)", color=(180, 180, 180, 255))
                                             with dpg.group(horizontal=True):
@@ -1320,23 +1308,7 @@ class UILayoutMixin:
                                             with dpg.group(horizontal=True):
                                                 dpg.add_input_float(label="", default_value=float(getattr(self, "optimization_pre_contact_velocity_scale_min", ui_defaults.DEFAULT_OPTIMIZATION_PRE_CONTACT_VELOCITY_SCALE_MIN)), callback=self._set_optimization_param, user_data="optimization_pre_contact_velocity_scale_min", width=optimization_range_input_w, format="%.3f", tag="ui_opt_pre_contact_vel_scale_min")
                                                 dpg.add_input_float(label="", default_value=float(getattr(self, "optimization_pre_contact_velocity_scale_max", ui_defaults.DEFAULT_OPTIMIZATION_PRE_CONTACT_VELOCITY_SCALE_MAX)), callback=self._set_optimization_param, user_data="optimization_pre_contact_velocity_scale_max", width=optimization_range_input_w, format="%.3f", tag="ui_opt_pre_contact_vel_scale_max")
-                                            with dpg.tree_node(label="Input Filter Ranges", default_open=False, tag="ui_opt_controller_filter_ranges_group"):
-                                                dpg.add_separator()
-                                                dpg.add_text("Input Alpha | (min,max)", color=(180, 180, 180, 255))
-                                                with dpg.group(horizontal=True):
-                                                    dpg.add_input_float(label="", default_value=float(getattr(self, "optimization_input_alpha_min", ui_defaults.DEFAULT_OPTIMIZATION_INPUT_ALPHA_MIN)), callback=self._set_optimization_param, user_data="optimization_input_alpha_min", width=optimization_range_input_w, format="%.4f", tag="ui_opt_input_alpha_min")
-                                                    dpg.add_input_float(label="", default_value=float(getattr(self, "optimization_input_alpha_max", ui_defaults.DEFAULT_OPTIMIZATION_INPUT_ALPHA_MAX)), callback=self._set_optimization_param, user_data="optimization_input_alpha_max", width=optimization_range_input_w, format="%.4f", tag="ui_opt_input_alpha_max")
-                                                dpg.add_separator()
-                                                dpg.add_text("Input Beta | (min,max)", color=(180, 180, 180, 255))
-                                                with dpg.group(horizontal=True):
-                                                    dpg.add_input_float(label="", default_value=float(getattr(self, "optimization_input_beta_min", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_INPUT_BETA_MIN", 0.0))), callback=self._set_optimization_param, user_data="optimization_input_beta_min", width=optimization_range_input_w, format="%.4f", tag="ui_opt_input_beta_min")
-                                                    dpg.add_input_float(label="", default_value=float(getattr(self, "optimization_input_beta_max", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_INPUT_BETA_MAX", 1.0))), callback=self._set_optimization_param, user_data="optimization_input_beta_max", width=optimization_range_input_w, format="%.4f", tag="ui_opt_input_beta_max")
-                                                dpg.add_separator()
-                                                dpg.add_text("Input Gamma | (min,max)", color=(180, 180, 180, 255))
-                                                with dpg.group(horizontal=True):
-                                                    dpg.add_input_float(label="", default_value=float(getattr(self, "optimization_input_gamma_min", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_INPUT_GAMMA_MIN", 0.0))), callback=self._set_optimization_param, user_data="optimization_input_gamma_min", width=optimization_range_input_w, format="%.4f", tag="ui_opt_input_gamma_min")
-                                                    dpg.add_input_float(label="", default_value=float(getattr(self, "optimization_input_gamma_max", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_INPUT_GAMMA_MAX", 1.0))), callback=self._set_optimization_param, user_data="optimization_input_gamma_max", width=optimization_range_input_w, format="%.4f", tag="ui_opt_input_gamma_max")
-                                        with dpg.tree_node(label="PID Ranges", default_open=False, tag="ui_opt_controller_pid_group"):
+                                        with dpg.group(tag="ui_opt_controller_pid_group"):
                                             dpg.add_separator()
                                             dpg.add_text("Kp | (min,max)", color=(180, 180, 180, 255))
                                             with dpg.group(horizontal=True):
@@ -1353,7 +1325,7 @@ class UILayoutMixin:
                                                 dpg.add_input_float(label="", default_value=float(getattr(self, "optimization_pid_kd_min", ui_defaults.DEFAULT_PID_KD_MIN)), callback=self._set_optimization_param, user_data="optimization_pid_kd_min", width=optimization_range_input_w, format="%.6f", tag="ui_opt_pid_kd_min")
                                                 dpg.add_input_float(label="", default_value=float(getattr(self, "optimization_pid_kd_max", ui_defaults.DEFAULT_PID_KD_MAX)), callback=self._set_optimization_param, user_data="optimization_pid_kd_max", width=optimization_range_input_w, format="%.6f", tag="ui_opt_pid_kd_max")
 
-                                        with dpg.tree_node(label="MPC Ranges", default_open=False, tag="ui_opt_controller_mpc_group"):
+                                        with dpg.group(tag="ui_opt_controller_mpc_group"):
                                             dpg.add_separator()
                                             dpg.add_text("Q | (min,max)", color=(180, 180, 180, 255))
                                             with dpg.group(horizontal=True):
@@ -1383,6 +1355,36 @@ class UILayoutMixin:
                                             with dpg.tooltip(parent="ui_opt_controller_fixed_group"):
                                                 dpg.add_text("Controller coevolution disabled: optimization uses manual controller values from the active configuration.", wrap=300)
 
+                                    with dpg.tree_node(label="Filtering", default_open=False):
+                                        selected_filter_methods = self._selected_input_filter_methods(getattr(self, "optimization_input_filter_methods_text", ""))
+                                        with dpg.group(tag="ui_opt_filtering_group"):
+                                            dpg.add_combo(
+                                                list(getattr(ui_defaults, "CONTROLLER_INPUT_FILTER_METHOD_ITEMS", ("lpf", "abg", "robust_lpf"))),
+                                                default_value=str(
+                                                    (selected_filter_methods or [getattr(ui_defaults, "DEFAULT_CONTROLLER_INPUT_FILTER_METHOD", "lpf")])[0]
+                                                ),
+                                                label="Input Filter Method",
+                                                callback=self._set_optimization_param,
+                                                user_data="optimization_input_filter_methods_text",
+                                                width=compact_combo_w,
+                                                tag="ui_opt_input_filter_methods",
+                                            )
+                                            dpg.add_separator()
+                                            dpg.add_text("Input Alpha | (min,max)", color=(180, 180, 180, 255))
+                                            with dpg.group(horizontal=True):
+                                                dpg.add_input_float(label="", default_value=float(getattr(self, "optimization_input_alpha_min", ui_defaults.DEFAULT_OPTIMIZATION_INPUT_ALPHA_MIN)), callback=self._set_optimization_param, user_data="optimization_input_alpha_min", width=optimization_range_input_w, format="%.4f", tag="ui_opt_input_alpha_min")
+                                                dpg.add_input_float(label="", default_value=float(getattr(self, "optimization_input_alpha_max", ui_defaults.DEFAULT_OPTIMIZATION_INPUT_ALPHA_MAX)), callback=self._set_optimization_param, user_data="optimization_input_alpha_max", width=optimization_range_input_w, format="%.4f", tag="ui_opt_input_alpha_max")
+                                            dpg.add_separator()
+                                            dpg.add_text("Input Beta | (min,max)", color=(180, 180, 180, 255))
+                                            with dpg.group(horizontal=True):
+                                                dpg.add_input_float(label="", default_value=float(getattr(self, "optimization_input_beta_min", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_INPUT_BETA_MIN", 0.0))), callback=self._set_optimization_param, user_data="optimization_input_beta_min", width=optimization_range_input_w, format="%.4f", tag="ui_opt_input_beta_min")
+                                                dpg.add_input_float(label="", default_value=float(getattr(self, "optimization_input_beta_max", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_INPUT_BETA_MAX", 1.0))), callback=self._set_optimization_param, user_data="optimization_input_beta_max", width=optimization_range_input_w, format="%.4f", tag="ui_opt_input_beta_max")
+                                            dpg.add_separator()
+                                            dpg.add_text("Input Gamma | (min,max)", color=(180, 180, 180, 255))
+                                            with dpg.group(horizontal=True):
+                                                dpg.add_input_float(label="", default_value=float(getattr(self, "optimization_input_gamma_min", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_INPUT_GAMMA_MIN", 0.0))), callback=self._set_optimization_param, user_data="optimization_input_gamma_min", width=optimization_range_input_w, format="%.4f", tag="ui_opt_input_gamma_min")
+                                                dpg.add_input_float(label="", default_value=float(getattr(self, "optimization_input_gamma_max", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_INPUT_GAMMA_MAX", 1.0))), callback=self._set_optimization_param, user_data="optimization_input_gamma_max", width=optimization_range_input_w, format="%.4f", tag="ui_opt_input_gamma_max")
+
                                     with dpg.tree_node(label="Material", default_open=False):
                                         material_body_items = list(self._sensor_tip_body_items())
                                         selected_material_body = self._normalize_tip_body_type(
@@ -1406,7 +1408,8 @@ class UILayoutMixin:
                                             width=compact_combo_w,
                                             tag="ui_opt_material_mode",
                                         )
-                                        with dpg.tree_node(label="Preset Families", default_open=False, tag="ui_opt_material_presets_tree"):
+                                        with dpg.group(tag="ui_opt_material_presets_tree"):
+                                            dpg.add_text("Preset Families", color=(180, 180, 180, 255))
                                             selected_presets = set(self._selected_material_presets(getattr(self, "optimization_material_presets_text", "")))
                                             profile_options = list(self._tip_profile_items_for_body(selected_material_body))
                                             self.optimization_material_preset_checkbox_tags = {}
@@ -1422,7 +1425,8 @@ class UILayoutMixin:
                                                         user_data={"kind": "material_preset", "value": preset_name},
                                                         tag=tag,
                                                     )
-                                        with dpg.tree_node(label="Object Material Presets (Fixed Anchor)", default_open=False, tag="ui_opt_object_material_presets_tree"):
+                                        with dpg.group(tag="ui_opt_object_material_presets_tree"):
+                                            dpg.add_text("Object Material Presets (Fixed Anchor)", color=(180, 180, 180, 255))
                                             selected_object_presets = set(self._selected_object_material_presets(getattr(self, "optimization_object_material_presets_text", "")))
                                             object_preset_options = [
                                                 str(v)

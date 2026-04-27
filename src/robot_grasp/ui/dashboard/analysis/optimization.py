@@ -412,6 +412,8 @@ class UIOptimizationMixin(OptimizationOrchestrationMixin, OptimizationHeadlessMi
         selected_controller_types = set(self._selected_controller_types(getattr(self, "optimization_controller_types_text", ui_defaults.DEFAULT_OPTIMIZATION_CONTROLLER_TYPES)))
         if dpg.does_item_exist("ui_opt_controller_shared_group"):
             dpg.configure_item("ui_opt_controller_shared_group", show=coevolve_controller)
+        if dpg.does_item_exist("ui_opt_filtering_group"):
+            dpg.configure_item("ui_opt_filtering_group", show=coevolve_controller)
         if dpg.does_item_exist("ui_opt_controller_pid_group"):
             dpg.configure_item("ui_opt_controller_pid_group", show=(coevolve_controller and ("PID" in selected_controller_types)))
         if dpg.does_item_exist("ui_opt_controller_mpc_group"):
