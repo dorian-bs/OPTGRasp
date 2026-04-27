@@ -613,6 +613,24 @@ class RobustGraspMPC(ControllerBase):
         self.d_est = 0.0
         self.last_dU = None
         self.last_total = 0.0
+        # Reset compiled-QP warm-start so qpOASES doesn't homotopy from the
+        # previous episode's active set into incompatible new parameters
+        # (root cause of "Premature homotopy termination because QP is infeasible"
+        # during CMA-ES batches).
+        if self._compiled_x0 is not None:
+            self._compiled_x0[:] = 0.0
+        if self._compiled_lam_a0 is not None:
+            self._compiled_lam_a0[:] = 0.0
+        if self._compiled_lam_x0 is not None:
+            self._compiled_lam_x0[:] = 0.0
+        self._cold_start = True
+        self._last_lam_g = None
+        # Evict the cached qpOASES instance so the next solve gets a fresh
+        # active-set free of cross-episode state. The next call to
+        # _init_compiled_qp (or the first solve via _get_compiled_qp) will
+        # rebuild it.
+        _invalidate_compiled_qp_cache(self.N, self.output_limit, self._optimization_solver_mode)
+        self._init_compiled_qp()
 
     def _reset_contact_mode_debounce(self) -> None:
         """Reset soft/rigid contact-mode debounce counters."""
@@ -914,7 +932,19 @@ class RobustGraspMPC(ControllerBase):
                 optimal_du = float(np.clip(0.05 * fallback_err, -max_du, max_du))
                 logger.debug("Compiled MPC solve failed, using proportional fallback (err=%.4f)", fallback_err)
                 self._last_lam_g = None
-                self._cold_start = True  # Next solve should cold-start after failure
+                # Cold-start AND zero the primal warm-start so the next solve
+                # doesn't carry forward an infeasible guess that triggered this
+                # failure. Also evict the qpOASES instance so its internal
+                # active-set is rebuilt from scratch.
+                if self._compiled_x0 is not None:
+                    self._compiled_x0[:] = 0.0
+                if self._compiled_lam_a0 is not None:
+                    self._compiled_lam_a0[:] = 0.0
+                if self._compiled_lam_x0 is not None:
+                    self._compiled_lam_x0[:] = 0.0
+                self._cold_start = True
+                _invalidate_compiled_qp_cache(self.N, self.output_limit, self._optimization_solver_mode)
+                self._init_compiled_qp()
         else:
             # --- Standard path: CasADi Opti solver (UI mode) ---
             self.opti.set_value(self.f_curr_p, float(self.F_est))
