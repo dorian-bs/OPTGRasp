@@ -2600,19 +2600,20 @@ class OptimizationOrchestrationMixin:
                 except (RuntimeError, OSError):
                     log_event(logger, logging.DEBUG, "worker_pool_shutdown_failed", "Worker pool shutdown failed")
 
-            # When the user stopped the optimization and a best candidate
-            # exists, apply it to the runtime so the shown simulation resets
-            # to the best-found solution instead of restoring the baseline.
+            # Whether the user stopped the run or it completed naturally,
+            # apply the best-found candidate to the runtime so the manual
+            # tab reflects it and can be tweaked further. Fall back to the
+            # baseline restore only when no candidate is available.
             stopped_by_user = False
             best_candidate_to_apply = None
+            best_entry = None
             with self.state.lock:
                 stopped_by_user = bool(getattr(self.state, "optimization_stop_requested", False))
-            if stopped_by_user and global_scored_heap:
+            if global_scored_heap:
                 best_entry = max(global_scored_heap, key=lambda item: float(item[0]))
                 best_candidate_to_apply = dict(best_entry[2].get("candidate", {}) or {})
 
-            if best_candidate_to_apply and stopped_by_user:
-                # Apply the best-found candidate so the UI shows it running.
+            if best_candidate_to_apply:
                 self._apply_candidate_to_runtime(
                     best_candidate_to_apply,
                     baseline["sensor_model_overrides"],
@@ -2624,9 +2625,15 @@ class OptimizationOrchestrationMixin:
                     self.state.optimization_stop_requested = False
                     self.state.optimization_preview_done = False
                     best_fitness = float(best_entry[0])
+                    end_reason = "stopped by user" if stopped_by_user else "completed"
                     self.state.optimization_status = (
-                        f"stopped by user | best={best_fitness:.4f} applied"
+                        f"{end_reason} | best={best_fitness:.4f} applied"
                     )
+                if hasattr(self, "_sync_ui_from_state"):
+                    try:
+                        self._sync_ui_from_state()
+                    except (RuntimeError, AttributeError):
+                        log_event(logger, logging.DEBUG, "ui_sync_after_best_apply_failed", "UI sync after best-candidate apply failed")
             else:
                 with self.state.lock:
                     self.state.sensor_model_overrides = dict(baseline["sensor_model_overrides"])
