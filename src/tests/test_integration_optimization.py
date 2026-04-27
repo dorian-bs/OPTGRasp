@@ -71,13 +71,11 @@ class TestMiniOptimizationLoop(unittest.TestCase):
         compute_ms = rng.uniform(0.0, 5.0, size=n_samples).tolist()
 
         weights = {
-            "error": 1.0,
-            "ideal_input": 0.35,
+            "tracking": 1.0,
             "overshoot": 0.60,
-            "stability": 0.20,
-            "command_effort": 0.05,
-            "controller_compute": 0.0,
-            "noise_quality": 0.15,
+            "smoothness": 0.25,
+            "effort": 0.05,
+            "cost": 0.0,
         }
 
         fitness, _ = compute_fitness_score(

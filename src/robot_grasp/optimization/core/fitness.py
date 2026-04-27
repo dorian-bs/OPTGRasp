@@ -41,17 +41,11 @@ def resolve_fitness_weights(source: object) -> dict[str, float]:
         return float(np.clip(raw, lo, hi))
 
     return {
-        "error": _w(
-            "optimization_fitness_error_weight",
-            "DEFAULT_OPTIMIZATION_FITNESS_ERROR_WEIGHT",
-            "OPTIMIZATION_FITNESS_ERROR_WEIGHT_MIN",
-            "OPTIMIZATION_FITNESS_ERROR_WEIGHT_MAX",
-        ),
-        "ideal_input": _w(
-            "optimization_fitness_ideal_input_similarity_weight",
-            "DEFAULT_OPTIMIZATION_FITNESS_IDEAL_INPUT_SIMILARITY_WEIGHT",
-            "OPTIMIZATION_FITNESS_IDEAL_INPUT_SIMILARITY_WEIGHT_MIN",
-            "OPTIMIZATION_FITNESS_IDEAL_INPUT_SIMILARITY_WEIGHT_MAX",
+        "tracking": _w(
+            "optimization_fitness_tracking_weight",
+            "DEFAULT_OPTIMIZATION_FITNESS_TRACKING_WEIGHT",
+            "OPTIMIZATION_FITNESS_TRACKING_WEIGHT_MIN",
+            "OPTIMIZATION_FITNESS_TRACKING_WEIGHT_MAX",
         ),
         "overshoot": _w(
             "optimization_fitness_overshoot_weight",
@@ -59,35 +53,23 @@ def resolve_fitness_weights(source: object) -> dict[str, float]:
             "OPTIMIZATION_FITNESS_OVERSHOOT_WEIGHT_MIN",
             "OPTIMIZATION_FITNESS_OVERSHOOT_WEIGHT_MAX",
         ),
-        "stability": _w(
-            "optimization_fitness_stability_weight",
-            "DEFAULT_OPTIMIZATION_FITNESS_STABILITY_WEIGHT",
-            "OPTIMIZATION_FITNESS_STABILITY_WEIGHT_MIN",
-            "OPTIMIZATION_FITNESS_STABILITY_WEIGHT_MAX",
+        "smoothness": _w(
+            "optimization_fitness_smoothness_weight",
+            "DEFAULT_OPTIMIZATION_FITNESS_SMOOTHNESS_WEIGHT",
+            "OPTIMIZATION_FITNESS_SMOOTHNESS_WEIGHT_MIN",
+            "OPTIMIZATION_FITNESS_SMOOTHNESS_WEIGHT_MAX",
         ),
-        "command_effort": _w(
-            "optimization_fitness_command_effort_weight",
-            "DEFAULT_OPTIMIZATION_FITNESS_COMMAND_EFFORT_WEIGHT",
-            "OPTIMIZATION_FITNESS_COMMAND_EFFORT_WEIGHT_MIN",
-            "OPTIMIZATION_FITNESS_COMMAND_EFFORT_WEIGHT_MAX",
+        "effort": _w(
+            "optimization_fitness_effort_weight",
+            "DEFAULT_OPTIMIZATION_FITNESS_EFFORT_WEIGHT",
+            "OPTIMIZATION_FITNESS_EFFORT_WEIGHT_MIN",
+            "OPTIMIZATION_FITNESS_EFFORT_WEIGHT_MAX",
         ),
-        "controller_compute": _w(
-            "optimization_fitness_controller_compute_weight",
-            "DEFAULT_OPTIMIZATION_FITNESS_CONTROLLER_COMPUTE_WEIGHT",
-            "OPTIMIZATION_FITNESS_CONTROLLER_COMPUTE_WEIGHT_MIN",
-            "OPTIMIZATION_FITNESS_CONTROLLER_COMPUTE_WEIGHT_MAX",
-        ),
-        "noise_quality": _w(
-            "optimization_fitness_noise_quality_weight",
-            "DEFAULT_OPTIMIZATION_FITNESS_NOISE_QUALITY_WEIGHT",
-            "OPTIMIZATION_FITNESS_NOISE_QUALITY_WEIGHT_MIN",
-            "OPTIMIZATION_FITNESS_NOISE_QUALITY_WEIGHT_MAX",
-        ),
-        "manufacturing_cost": _w(
-            "optimization_fitness_manufacturing_cost_weight",
-            "DEFAULT_OPTIMIZATION_FITNESS_MANUFACTURING_COST_WEIGHT",
-            "OPTIMIZATION_FITNESS_MANUFACTURING_COST_WEIGHT_MIN",
-            "OPTIMIZATION_FITNESS_MANUFACTURING_COST_WEIGHT_MAX",
+        "cost": _w(
+            "optimization_fitness_cost_weight",
+            "DEFAULT_OPTIMIZATION_FITNESS_COST_WEIGHT",
+            "OPTIMIZATION_FITNESS_COST_WEIGHT_MIN",
+            "OPTIMIZATION_FITNESS_COST_WEIGHT_MAX",
         ),
     }
 
@@ -116,7 +98,7 @@ def compute_fitness_score(
     materials cost (sensor family + noise preset).  It is divided by
     ``DEFAULT_OPTIMIZATION_FITNESS_MANUFACTURING_COST_NORMALIZER_USD`` so the
     raw USD scale doesn't dominate the other penalty terms before the
-    user-controlled ``manufacturing_cost`` weight applies.  Default 0.0
+    user-controlled ``cost`` weight applies.  Default 0.0
     keeps existing call sites unchanged.
     """
 
@@ -134,14 +116,14 @@ def compute_fitness_score(
         float(np.mean(np.abs(np.diff(errors_arr)))) if len(errors_arr) > 1 else 0.0
     )
 
-    error_weight = float(weights.get("error", 1.0))
-    ideal_input_weight = float(weights.get("ideal_input", 0.35))
+    smoothness_penalty = float(std_abs_error + mean_abs_consecutive_diff)
+    effort_penalty = float(mean_abs_command)
+
+    tracking_weight = float(weights.get("tracking", 1.0))
     overshoot_weight = float(weights.get("overshoot", 0.60))
-    stability_weight = float(weights.get("stability", 0.20))
-    command_effort_weight = float(weights.get("command_effort", 0.05))
-    controller_compute_weight = float(weights.get("controller_compute", 0.0))
-    noise_quality_weight = float(weights.get("noise_quality", 0.15))
-    manufacturing_cost_weight = float(weights.get("manufacturing_cost", 0.0))
+    smoothness_weight = float(weights.get("smoothness", 0.25))
+    effort_weight = float(weights.get("effort", 0.05))
+    cost_weight = float(weights.get("cost", 0.0))
 
     cost_normalizer = float(
         getattr(
@@ -155,14 +137,11 @@ def compute_fitness_score(
 
     fitness = float(
         -(
-            (error_weight * mean_error)
-            + (ideal_input_weight * mean_ideal_input_gap)
+            (tracking_weight * mean_error)
             + (overshoot_weight * mean_overshoot)
-            + (stability_weight * std_abs_error)
-            + (command_effort_weight * mean_abs_command)
-            + (controller_compute_weight * mean_controller_compute_ms)
-            + (noise_quality_weight * mean_abs_consecutive_diff)
-            + (manufacturing_cost_weight * normalized_cost)
+            + (smoothness_weight * smoothness_penalty)
+            + (effort_weight * effort_penalty)
+            + (cost_weight * normalized_cost)
         )
     )
 
@@ -174,16 +153,15 @@ def compute_fitness_score(
         "mean_abs_command": mean_abs_command,
         "mean_controller_compute_ms": mean_controller_compute_ms,
         "mean_abs_consecutive_diff": mean_abs_consecutive_diff,
+        "smoothness_penalty": smoothness_penalty,
+        "effort_penalty": effort_penalty,
         "manufacturing_cost_usd": cost_usd,
         "manufacturing_cost_normalized": normalized_cost,
-        "error_weight": error_weight,
-        "ideal_input_weight": ideal_input_weight,
+        "tracking_weight": tracking_weight,
         "overshoot_weight": overshoot_weight,
-        "stability_weight": stability_weight,
-        "command_effort_weight": command_effort_weight,
-        "controller_compute_weight": controller_compute_weight,
-        "noise_quality_weight": noise_quality_weight,
-        "manufacturing_cost_weight": manufacturing_cost_weight,
+        "smoothness_weight": smoothness_weight,
+        "effort_weight": effort_weight,
+        "cost_weight": cost_weight,
     }
 
     return fitness, metrics

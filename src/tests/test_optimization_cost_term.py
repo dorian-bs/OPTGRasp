@@ -50,16 +50,16 @@ class TestManufacturingCostFitnessTerm(unittest.TestCase):
     def test_candidate_helper_falls_back_to_ideal(self):
         self.assertEqual(candidate_manufacturing_cost({}), 0.0 + 25.0)
 
-    def test_resolve_weights_includes_manufacturing_cost(self):
+    def test_resolve_weights_includes_cost(self):
         weights = resolve_fitness_weights(_Source())
-        self.assertIn("manufacturing_cost", weights)
+        self.assertIn("cost", weights)
         self.assertEqual(
-            weights["manufacturing_cost"],
-            float(opt_defaults.DEFAULT_OPTIMIZATION_FITNESS_MANUFACTURING_COST_WEIGHT),
+            weights["cost"],
+            float(opt_defaults.DEFAULT_OPTIMIZATION_FITNESS_COST_WEIGHT),
         )
 
     def test_zero_weight_does_not_affect_fitness(self):
-        weights = resolve_fitness_weights(_Source(optimization_fitness_manufacturing_cost_weight=0.0))
+        weights = resolve_fitness_weights(_Source(optimization_fitness_cost_weight=0.0))
         fit_no_cost, _ = compute_fitness_score(
             [0.1], [0.0], [0.0], [0.0], [0.0], weights, manufacturing_cost_usd=0.0
         )
@@ -69,7 +69,7 @@ class TestManufacturingCostFitnessTerm(unittest.TestCase):
         self.assertAlmostEqual(fit_no_cost, fit_with_cost, places=10)
 
     def test_positive_weight_penalises_expensive_candidates(self):
-        weights = resolve_fitness_weights(_Source(optimization_fitness_manufacturing_cost_weight=1.0))
+        weights = resolve_fitness_weights(_Source(optimization_fitness_cost_weight=1.0))
         fit_cheap, met_cheap = compute_fitness_score(
             [0.0], [0.0], [0.0], [0.0], [0.0], weights, manufacturing_cost_usd=0.0
         )

@@ -7,7 +7,7 @@ Key collaborators:
     - `robot_grasp.ui.dashboard.analysis.optimization.UIOptimizationMixin`
 Invariants and safety constraints:
     - Keep fitness components deterministic under fixed synthetic inputs.
-    - Preserve explicit weighting semantics for overshoot and ideal-input gaps.
+    - Preserve explicit weighting semantics for tracking, overshoot, and cost-like effort.
 """
 
 import threading
@@ -93,29 +93,27 @@ class TestOptimizationFitnessComponents(unittest.TestCase):
 
         self.assertAlmostEqual(fit_low, fit_high, places=8)
 
-    def test_ideal_input_similarity_penalizes_gap(self):
-        """Validate ideal-input mismatch reduces fitness when weighted."""
+    def test_tracking_penalizes_target_error(self):
+        """Validate target-tracking mismatch reduces fitness when weighted."""
 
         aligned = _FitnessDummy({"target_force": 1.0, "smart_force": 1.0, "ideal_force": 1.0})
-        misaligned = _FitnessDummy({"target_force": 1.0, "smart_force": 1.0, "ideal_force": 0.3})
-        aligned.optimization_fitness_error_weight = 0.0
-        misaligned.optimization_fitness_error_weight = 0.0
-        aligned.optimization_fitness_ideal_input_similarity_weight = 1.0
-        misaligned.optimization_fitness_ideal_input_similarity_weight = 1.0
+        misaligned = _FitnessDummy({"target_force": 1.0, "smart_force": 0.3, "ideal_force": 0.3})
+        aligned.optimization_fitness_tracking_weight = 1.0
+        misaligned.optimization_fitness_tracking_weight = 1.0
 
         fit_aligned, metrics_aligned = self._run_eval(aligned)
         fit_misaligned, metrics_misaligned = self._run_eval(misaligned)
 
         self.assertGreater(fit_aligned, fit_misaligned)
-        self.assertLess(metrics_aligned.get("mean_abs_ideal_input_gap", 1.0), metrics_misaligned.get("mean_abs_ideal_input_gap", 0.0))
+        self.assertLess(metrics_aligned.get("mean_abs_error", 1.0), metrics_misaligned.get("mean_abs_error", 0.0))
 
     def test_overshoot_penalizes_excess_force(self):
         """Validate overshoot terms penalize excess measured force."""
 
         nominal = _FitnessDummy({"target_force": 1.0, "smart_force": 1.0, "ideal_force": 1.0})
         overshoot = _FitnessDummy({"target_force": 1.0, "smart_force": 1.7, "ideal_force": 1.7})
-        nominal.optimization_fitness_error_weight = 0.0
-        overshoot.optimization_fitness_error_weight = 0.0
+        nominal.optimization_fitness_tracking_weight = 0.0
+        overshoot.optimization_fitness_tracking_weight = 0.0
         nominal.optimization_fitness_overshoot_weight = 1.0
         overshoot.optimization_fitness_overshoot_weight = 1.0
 
@@ -125,37 +123,37 @@ class TestOptimizationFitnessComponents(unittest.TestCase):
         self.assertGreater(fit_nominal, fit_overshoot)
         self.assertLess(metrics_nominal.get("mean_overshoot", 1.0), metrics_overshoot.get("mean_overshoot", 0.0))
 
-    def test_controller_compute_weight_penalizes_expensive_settings(self):
-        """Validate controller compute-time penalty lowers fitness when weighted."""
+    def test_effort_weight_penalizes_large_commands(self):
+        """Validate effort penalty lowers fitness when weighted."""
 
-        low_compute = _FitnessDummy(
+        low_effort = _FitnessDummy(
             {
                 "target_force": 1.0,
                 "smart_force": 1.0,
                 "ideal_force": 1.0,
-                "controller_compute_ms": 0.20,
+                "grip_cmd": 0.10,
             }
         )
-        high_compute = _FitnessDummy(
+        high_effort = _FitnessDummy(
             {
                 "target_force": 1.0,
                 "smart_force": 1.0,
                 "ideal_force": 1.0,
-                "controller_compute_ms": 2.00,
+                "grip_cmd": 0.80,
             }
         )
-        low_compute.optimization_fitness_error_weight = 0.0
-        high_compute.optimization_fitness_error_weight = 0.0
-        low_compute.optimization_fitness_controller_compute_weight = 1.0
-        high_compute.optimization_fitness_controller_compute_weight = 1.0
+        low_effort.optimization_fitness_tracking_weight = 0.0
+        high_effort.optimization_fitness_tracking_weight = 0.0
+        low_effort.optimization_fitness_effort_weight = 1.0
+        high_effort.optimization_fitness_effort_weight = 1.0
 
-        fit_low, metrics_low = self._run_eval(low_compute)
-        fit_high, metrics_high = self._run_eval(high_compute)
+        fit_low, metrics_low = self._run_eval(low_effort)
+        fit_high, metrics_high = self._run_eval(high_effort)
 
         self.assertGreater(fit_low, fit_high)
         self.assertLess(
-            metrics_low.get("mean_controller_compute_ms", 1.0),
-            metrics_high.get("mean_controller_compute_ms", 0.0),
+            metrics_low.get("mean_abs_command", 1.0),
+            metrics_high.get("mean_abs_command", 0.0),
         )
 
     def test_candidate_metrics_expose_wall_time_signals(self):

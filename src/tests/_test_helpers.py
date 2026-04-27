@@ -44,13 +44,11 @@ class BaseDummyOptimization(UIOptimizationMixin):
         self.state = state
         self.optimization_use_noisy_measurement = True
         self.optimization_runtime_speed_scale = 10.0
-        self.optimization_fitness_error_weight = 1.0
-        self.optimization_fitness_ideal_input_similarity_weight = 0.0
+        self.optimization_fitness_tracking_weight = 1.0
         self.optimization_fitness_overshoot_weight = 0.0
-        self.optimization_fitness_stability_weight = 0.0
-        self.optimization_fitness_command_effort_weight = 0.0
-        self.optimization_fitness_controller_compute_weight = 0.0
-        self.optimization_fitness_noise_quality_weight = 0.0
+        self.optimization_fitness_smoothness_weight = 0.0
+        self.optimization_fitness_effort_weight = 0.0
+        self.optimization_fitness_cost_weight = 0.0
         self.optimization_fitness_warmup_skip_s = 0.0
         for key, value in overrides.items():
             setattr(self, key, value)

@@ -196,7 +196,7 @@ class TestResultContract:
             overshoots=[0.0, 0.05, 0.0],
             command_efforts=[0.3, 0.4, 0.35],
             controller_compute_ms_values=[0.0],
-            weights={"error": 1.0, "overshoot": 0.6, "stability": 0.2},
+            weights={"tracking": 1.0, "overshoot": 0.6, "smoothness": 0.2},
         )
 
         assert isinstance(fitness, float)
@@ -209,7 +209,7 @@ class TestResultContract:
     def test_fitness_changes_with_different_errors(self):
         from robot_grasp.optimization.core.fitness import compute_fitness_score
 
-        weights = {"error": 1.0, "overshoot": 0.6}
+        weights = {"tracking": 1.0, "overshoot": 0.6}
 
         f1, _ = compute_fitness_score(
             force_errors=[0.01] * 10,
@@ -262,14 +262,11 @@ class TestGpuEvaluatorMocked:
         evaluator = GpuBatchEvaluator.__new__(GpuBatchEvaluator)
         evaluator._jnp = None
         evaluator._fitness_weights = {
-            "error": 0.0,
-            "ideal_input": 0.0,
+            "tracking": 0.0,
             "overshoot": 0.0,
-            "stability": 0.0,
-            "command_effort": 0.0,
-            "controller_compute": 0.0,
-            "noise_quality": 0.0,
-            "manufacturing_cost": 1.0,
+            "smoothness": 0.0,
+            "effort": 0.0,
+            "cost": 1.0,
         }
         evaluator._sim_duration_s = 1.0
 

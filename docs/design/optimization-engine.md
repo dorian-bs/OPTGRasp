@@ -1,7 +1,7 @@
 ---
 type: doc
 status: active
-updated: 2026-04-27
+updated: 2026-04-28
 tags: [optimization, cma-es, headless, fitness, profiling]
 ---
 
@@ -64,11 +64,11 @@ Fitness is computed by `compute_fitness_score()` in `optimization/core/fitness.p
 
 | Component | Weight Key | Description |
 |-----------|-----------|-------------|
-| Force tracking RMSE | `w_tracking` | Primary — distance from target force |
-| Overshoot penalty | `w_overshoot` | Penalizes exceeding target |
-| Settling time | `w_settling` | Time to reach steady-state |
-| Control effort | `w_effort` | Total actuator energy |
-| Contact stability | `w_stability` | Contact/release oscillation penalty |
+| Force tracking | `tracking` | Primary objective — mean distance from target force |
+| Overshoot safety | `overshoot` | Penalizes measured force above target |
+| Smoothness | `smoothness` | Combines error variance and step-to-step jitter |
+| Runtime effort | `effort` | Penalizes actuator command magnitude |
+| Manufacturing cost | `cost` | Penalizes estimated sensor-family and noise-quality preset cost |
 
 ### Gene Encoding
 

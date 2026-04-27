@@ -72,13 +72,11 @@ from .constants import (
     DEFAULT_OPTIMIZATION_CTRL_RATE_MIN_HZ,
     DEFAULT_OPTIMIZATION_ELITE_COUNT,
     DEFAULT_OPTIMIZATION_EVAL_DURATION_S,
-    DEFAULT_OPTIMIZATION_FITNESS_COMMAND_EFFORT_WEIGHT,
-    DEFAULT_OPTIMIZATION_FITNESS_CONTROLLER_COMPUTE_WEIGHT,
-    DEFAULT_OPTIMIZATION_FITNESS_ERROR_WEIGHT,
-    DEFAULT_OPTIMIZATION_FITNESS_IDEAL_INPUT_SIMILARITY_WEIGHT,
-    DEFAULT_OPTIMIZATION_FITNESS_NOISE_QUALITY_WEIGHT,
+    DEFAULT_OPTIMIZATION_FITNESS_COST_WEIGHT,
+    DEFAULT_OPTIMIZATION_FITNESS_EFFORT_WEIGHT,
     DEFAULT_OPTIMIZATION_FITNESS_OVERSHOOT_WEIGHT,
-    DEFAULT_OPTIMIZATION_FITNESS_STABILITY_WEIGHT,
+    DEFAULT_OPTIMIZATION_FITNESS_SMOOTHNESS_WEIGHT,
+    DEFAULT_OPTIMIZATION_FITNESS_TRACKING_WEIGHT,
     DEFAULT_OPTIMIZATION_FITNESS_WARMUP_SKIP_S,
     DEFAULT_OPTIMIZATION_FIXED_SENSOR_FAMILY,
     DEFAULT_OPTIMIZATION_GENERATIONS,
@@ -381,21 +379,11 @@ def optimization_preferences_defaults() -> dict[str, object]:
         "optimization_cma_elite_frac": float(DEFAULT_OPTIMIZATION_CMA_ELITE_FRAC),
         "optimization_cma_cov_reg": float(DEFAULT_OPTIMIZATION_CMA_COV_REG),
         "optimization_cma_category_mutation_prob": float(DEFAULT_OPTIMIZATION_CMA_CATEGORY_MUTATION_PROB),
-        "optimization_fitness_error_weight": float(DEFAULT_OPTIMIZATION_FITNESS_ERROR_WEIGHT),
-        "optimization_fitness_ideal_input_similarity_weight": float(
-            DEFAULT_OPTIMIZATION_FITNESS_IDEAL_INPUT_SIMILARITY_WEIGHT
-        ),
+        "optimization_fitness_tracking_weight": float(DEFAULT_OPTIMIZATION_FITNESS_TRACKING_WEIGHT),
         "optimization_fitness_overshoot_weight": float(DEFAULT_OPTIMIZATION_FITNESS_OVERSHOOT_WEIGHT),
-        "optimization_fitness_stability_weight": float(DEFAULT_OPTIMIZATION_FITNESS_STABILITY_WEIGHT),
-        "optimization_fitness_command_effort_weight": float(
-            DEFAULT_OPTIMIZATION_FITNESS_COMMAND_EFFORT_WEIGHT
-        ),
-        "optimization_fitness_controller_compute_weight": float(
-            DEFAULT_OPTIMIZATION_FITNESS_CONTROLLER_COMPUTE_WEIGHT
-        ),
-        "optimization_fitness_noise_quality_weight": float(
-            DEFAULT_OPTIMIZATION_FITNESS_NOISE_QUALITY_WEIGHT
-        ),
+        "optimization_fitness_smoothness_weight": float(DEFAULT_OPTIMIZATION_FITNESS_SMOOTHNESS_WEIGHT),
+        "optimization_fitness_effort_weight": float(DEFAULT_OPTIMIZATION_FITNESS_EFFORT_WEIGHT),
+        "optimization_fitness_cost_weight": float(DEFAULT_OPTIMIZATION_FITNESS_COST_WEIGHT),
         "optimization_fitness_warmup_skip_s": float(DEFAULT_OPTIMIZATION_FITNESS_WARMUP_SKIP_S),
         "optimization_seed": int(DEFAULT_OPTIMIZATION_SEED),
     }
