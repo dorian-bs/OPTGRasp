@@ -25,7 +25,10 @@ from typing import Any
 import numpy as np
 
 from robot_grasp.config.runtime_logging import log_event
-from robot_grasp.optimization.core.fitness import compute_fitness_score
+from robot_grasp.optimization.core.fitness import (
+    candidate_manufacturing_cost,
+    compute_fitness_score,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -246,6 +249,7 @@ class GpuBatchEvaluator:
                 command_efforts=command_efforts.tolist(),
                 controller_compute_ms_values=[0.0],
                 weights=self._fitness_weights,
+                manufacturing_cost_usd=candidate_manufacturing_cost(candidate),
             )
 
             metrics["eval_wall_s"] = float(wall_elapsed / batch_size)

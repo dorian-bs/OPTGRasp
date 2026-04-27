@@ -1,7 +1,7 @@
 ---
 type: doc
 status: active
-updated: 2026-04-09
+updated: 2026-04-27
 tags: [optimization, cma-es, headless, fitness, profiling]
 ---
 
@@ -41,6 +41,8 @@ python run/optimization/run_headless_optimization.py \
 ```
 
 **Options:** `--config` (required JSON), `--xml` (repeatable path under `data/assets`), `--all-xml`, `--result-prefix`, `--progress-file` (JSON snapshot during run).
+
+Headless optimization always runs with strict sensor-model checks enabled. Missing calibration artifacts or unknown sensor families must fail fast rather than falling back to an ideal or deterministic surrogate path.
 
 ### Architecture
 
@@ -89,6 +91,7 @@ Schema validation is enforced by `PersistenceService` using structural validator
 - Deterministic scenario ordering.
 - Schema-versioned result payloads.
 - Same `SharedState` and control lifecycle as interactive mode.
+- Strict sensor-model validation in headless runs; realism fallbacks are UI-only experimentation tools, not optimization defaults.
 
 ### Convergence Detection and Early Stopping
 

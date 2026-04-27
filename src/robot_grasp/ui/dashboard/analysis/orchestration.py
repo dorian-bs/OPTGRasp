@@ -37,6 +37,7 @@ from robot_grasp.optimization.core.evolution import (
     vector_to_candidate,
 )
 from robot_grasp.optimization.core.fitness import (
+    candidate_manufacturing_cost,
     compute_fitness_score,
     controller_compute_stage_ms as _controller_compute_stage_ms_impl,
     resolve_fitness_weights,
@@ -1273,6 +1274,7 @@ class OptimizationOrchestrationMixin:
         fitness, metrics = compute_fitness_score(
             force_errors, ideal_input_gaps, overshoots,
             command_efforts, controller_compute_ms_values, weights,
+            manufacturing_cost_usd=candidate_manufacturing_cost(candidate),
         )
         eval_wall_s = float(max(0.0, time.perf_counter() - eval_wall_start_s))
         eval_wall_per_sim_s = float(eval_wall_s / max(1e-9, float(total_sim_elapsed)))
@@ -1400,6 +1402,7 @@ class OptimizationOrchestrationMixin:
         fitness, metrics = compute_fitness_score(
             force_errors, ideal_input_gaps, overshoots,
             command_efforts, controller_compute_ms_values, weights,
+            manufacturing_cost_usd=candidate_manufacturing_cost(candidate),
         )
         eval_wall_s = float(max(0.0, time.perf_counter() - eval_wall_start_s))
         eval_wall_per_sim_s = float(eval_wall_s / max(1e-9, float(total_sim_elapsed)))

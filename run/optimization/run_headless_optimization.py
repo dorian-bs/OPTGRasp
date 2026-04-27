@@ -21,6 +21,7 @@ import argparse
 import json
 import logging
 import sys
+import sys
 from pathlib import Path
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
@@ -95,7 +96,7 @@ def main():
         xml_count=int(len(selected_xml)),
         result_count=int(len(results)),
     )
-    print(json.dumps({"results": results}, indent=2))
+    sys.stdout.write(json.dumps({"results": results}, indent=2) + "\n")
 
 
 if __name__ == "__main__":

@@ -670,17 +670,20 @@ class SharedState:
     def check_eval_target(self, current_sim_time: float) -> tuple[object, bool]:
         """Check if eval target reached. Returns (accumulator, reached).
 
-        Called from physics thread hot path — reads without lock.
+        Called from the physics thread hot path while optimization/session
+        control may concurrently install or clear eval targets from another
+        thread.
         """
-        target = self._eval_target_sim_time
-        if target is None:
-            return None, False
-        if self._eval_sim_start is None:
-            self._eval_sim_start = current_sim_time
-        elapsed = current_sim_time - self._eval_sim_start
-        if elapsed >= target:
-            return self._eval_accumulator, True
-        return self._eval_accumulator, False
+        with self.lock:
+            target = self._eval_target_sim_time
+            if target is None:
+                return None, False
+            if self._eval_sim_start is None:
+                self._eval_sim_start = current_sim_time
+            elapsed = current_sim_time - self._eval_sim_start
+            if elapsed >= target:
+                return self._eval_accumulator, True
+            return self._eval_accumulator, False
 
     def snapshot(self) -> PhysicsStateSnapshot:
         """Read all physics-relevant fields under a single lock acquisition."""

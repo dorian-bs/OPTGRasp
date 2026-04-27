@@ -11,6 +11,7 @@ Invariants and safety constraints:
       the manufacturing-cost feature.
 """
 
+import inspect
 import unittest
 
 from robot_grasp.optimization.core import defaults as opt_defaults
@@ -79,6 +80,19 @@ class TestManufacturingCostFitnessTerm(unittest.TestCase):
         self.assertAlmostEqual(met_pricey["manufacturing_cost_usd"], 215.0)
         normalizer = float(opt_defaults.DEFAULT_OPTIMIZATION_FITNESS_MANUFACTURING_COST_NORMALIZER_USD)
         self.assertAlmostEqual(met_pricey["manufacturing_cost_normalized"], 215.0 / normalizer)
+
+
+class TestLiveOptimizationCostWiring(unittest.TestCase):
+    """Validate live evaluation paths pass candidate BOM cost into scoring."""
+
+    def test_orchestration_polling_and_event_driven_score_with_candidate_cost(self):
+        from robot_grasp.ui.dashboard.analysis.orchestration import OptimizationOrchestrationMixin
+
+        polling_source = inspect.getsource(OptimizationOrchestrationMixin._evaluate_candidate_polling)
+        event_source = inspect.getsource(OptimizationOrchestrationMixin._evaluate_candidate_event_driven)
+        expected = "manufacturing_cost_usd=candidate_manufacturing_cost(candidate)"
+        self.assertIn(expected, polling_source)
+        self.assertIn(expected, event_source)
 
 
 if __name__ == "__main__":

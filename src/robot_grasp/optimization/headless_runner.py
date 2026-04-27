@@ -78,6 +78,28 @@ def _write_progress_file(progress_path: Path | None, payload: dict[str, Any]) ->
                   "Failed to write optimization progress file", path=str(progress_path))
 
 
+def _require_headless_strict_sensor_mode(config: dict[str, Any]) -> None:
+    """Reject headless optimization configs that permit sensor-model fallbacks."""
+
+    raw_mode = config.get("optimization_sensor_model_strict_mode", True)
+    if isinstance(raw_mode, str):
+        strict_mode = raw_mode.strip().lower() not in {"0", "false", "no", "off", ""}
+    else:
+        strict_mode = bool(raw_mode)
+    if strict_mode:
+        return
+    log_event(
+        logger,
+        logging.ERROR,
+        "headless_strict_sensor_mode_required",
+        "Headless optimization requires strict sensor model checks",
+    )
+    raise ValueError(
+        "Headless optimization requires optimization_sensor_model_strict_mode=true "
+        "so missing calibration artifacts cannot silently fall back."
+    )
+
+
 def _snapshot_evolution_data(state: Any) -> dict[str, Any]:
     """Read evolution tracking data from state under lock and return serializable dicts."""
     with state.lock:
@@ -200,6 +222,8 @@ def run_headless_optimization_batch(
     if str(progress_file or "").strip():
         progress_path = Path(str(progress_file)).resolve()
 
+    _require_headless_strict_sensor_mode(config)
+
     # ── Resolve factories ─────────────────────────────────────────────────
     if state_factory is None:
         import robot_grasp.ui.runtime.shared as _ui_shared
@@ -219,7 +243,7 @@ def run_headless_optimization_batch(
 
     state.load_sensor_preferences()
     state.headless_no_render = True
-    state.sensor_model_strict_mode = bool(config.get("optimization_sensor_model_strict_mode", True))
+    state.sensor_model_strict_mode = True
     state.xml_file = xmls[0]
     state.set_last_used_xml(state.xml_file)
     state.lift_target_min, state.lift_target_max = infer_lift_target_bounds(state.xml_file)

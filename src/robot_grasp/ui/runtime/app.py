@@ -130,6 +130,15 @@ def run_interactive_ui() -> None:
         state.xml_file = last_xml
     else:
         state.xml_file = available_xmls[0]
+        if isinstance(last_xml, str) and last_xml:
+            log_event(
+                _logger,
+                logging.WARNING,
+                "startup_last_xml_unavailable",
+                "Last used XML was unavailable; falling back to first discovered XML",
+                last_xml=last_xml,
+                selected_xml=state.xml_file,
+            )
 
     state.set_last_used_xml(state.xml_file)
     state.lift_target_min, state.lift_target_max = infer_lift_target_bounds(state.xml_file)

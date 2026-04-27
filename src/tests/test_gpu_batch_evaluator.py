@@ -255,6 +255,47 @@ class TestGpuEvaluatorMocked:
         assert isinstance(is_mjx_available(), bool)
         assert isinstance(is_gpu_available(), bool)
 
+    def test_gpu_evaluator_scores_candidate_manufacturing_cost(self):
+        """GPU result scoring must include candidate-specific BOM cost."""
+        from robot_grasp.optimization.gpu.evaluator import GpuBatchEvaluator
+
+        evaluator = GpuBatchEvaluator.__new__(GpuBatchEvaluator)
+        evaluator._jnp = None
+        evaluator._fitness_weights = {
+            "error": 0.0,
+            "ideal_input": 0.0,
+            "overshoot": 0.0,
+            "stability": 0.0,
+            "command_effort": 0.0,
+            "controller_compute": 0.0,
+            "noise_quality": 0.0,
+            "manufacturing_cost": 1.0,
+        }
+        evaluator._sim_duration_s = 1.0
+
+        def _fake_run(_candidates, batch_size):
+            return {
+                "force_errors": np.zeros((batch_size, 3), dtype=np.float64),
+                "overshoots": np.zeros((batch_size, 3), dtype=np.float64),
+                "command_efforts": np.zeros((batch_size, 3), dtype=np.float64),
+            }
+
+        evaluator._run_batched_simulation = _fake_run
+
+        results = evaluator.evaluate_batch(
+            [
+                {"family": "ideal", "noise_quality_preset": "medium"},
+                {"family": "A2", "noise_quality_preset": "low"},
+            ],
+            ["manual_hold"],
+        )
+
+        cheap_metrics = results[0]["metrics"]
+        costly_metrics = results[1]["metrics"]
+        assert cheap_metrics["manufacturing_cost_usd"] == 25.0
+        assert costly_metrics["manufacturing_cost_usd"] == 215.0
+        assert results[0]["fitness"] > results[1]["fitness"]
+
 
 # ---------------------------------------------------------------------------
 # pyproject.toml optional dependency group

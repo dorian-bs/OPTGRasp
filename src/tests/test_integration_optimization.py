@@ -24,6 +24,24 @@ from robot_grasp.optimization.core.evolution import clip_candidate
 from robot_grasp.optimization.core import defaults as opt_defaults
 
 
+class TestHeadlessOptimizationStrictMode(unittest.TestCase):
+    """Validate headless optimization rejects realism-reducing sensor fallbacks."""
+
+    def test_headless_rejects_disabled_strict_sensor_mode_before_runtime_start(self):
+        from robot_grasp.optimization.headless_runner import run_headless_optimization_batch
+
+        for disabled_value in (False, "false"):
+            with self.subTest(disabled_value=disabled_value):
+                with self.assertRaises(ValueError):
+                    run_headless_optimization_batch(
+                        {"optimization_sensor_model_strict_mode": disabled_value},
+                        ["pincer/two_finger/scene.xml"],
+                        state_factory=lambda: self.fail("state factory should not be called"),
+                        physics_factory=lambda _state: self.fail("physics factory should not be called"),
+                        session_factory=lambda _state, _config: self.fail("session factory should not be called"),
+                    )
+
+
 @pytest.mark.integration
 class TestMiniOptimizationLoop(unittest.TestCase):
     """Run a tiny CMA-ES-like loop: generate, score, rank, repeat."""

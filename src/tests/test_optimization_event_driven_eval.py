@@ -149,6 +149,35 @@ class TestSharedStateEvalSignaling(unittest.TestCase):
         _, reached = state.check_eval_target(11.0)
         self.assertTrue(reached)
 
+    def test_check_eval_target_uses_shared_lock(self):
+        """Eval checks must share the same lock discipline as start/clear."""
+
+        class _ProbeLock:
+            def __init__(self):
+                self.enter_count = 0
+                self.depth = 0
+
+            def __enter__(self):
+                self.enter_count += 1
+                self.depth += 1
+                return self
+
+            def __exit__(self, exc_type, exc, tb):
+                self.depth -= 1
+                return False
+
+        state = SharedState(headless=True)
+        probe_lock = _ProbeLock()
+        state.lock = probe_lock
+        acc = FitnessAccumulator()
+        event = threading.Event()
+
+        state.start_eval(1.0, acc, event)
+        state.check_eval_target(0.0)
+
+        self.assertGreaterEqual(probe_lock.enter_count, 2)
+        self.assertEqual(probe_lock.depth, 0)
+
 
 class TestEvaluationDispatchRouting(unittest.TestCase):
     """Validate _evaluate_candidate routes to correct implementation."""
