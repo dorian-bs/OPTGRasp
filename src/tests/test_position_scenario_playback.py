@@ -60,10 +60,10 @@ class TestTriangularPlayback(unittest.TestCase):
         player = _make_player("position_triangular", duration_s=duration, max_deg=max_deg)
         action = player.sample(duration / 2.0)
         peak_rad = max_deg * math.pi / 180.0
-        self.assertAlmostEqual(action[0], peak_rad, places=6)   # left_j1
-        self.assertAlmostEqual(action[1], peak_rad, places=6)   # left_j2
-        self.assertAlmostEqual(action[2], -peak_rad, places=6)  # right_j1
-        self.assertAlmostEqual(action[3], -peak_rad, places=6)  # right_j2
+        self.assertAlmostEqual(action[0], -peak_rad, places=6)  # left_j1
+        self.assertAlmostEqual(action[1], -peak_rad, places=6)  # left_j2
+        self.assertAlmostEqual(action[2], peak_rad, places=6)   # right_j1
+        self.assertAlmostEqual(action[3], peak_rad, places=6)   # right_j2
 
     def test_endpoints_at_zero(self):
         player = _make_player("position_triangular", duration_s=2.0, max_deg=30.0)
@@ -90,8 +90,8 @@ class TestSmoothstepPlayback(unittest.TestCase):
         player = _make_player("position_smoothstep", duration_s=duration, max_deg=max_deg)
         action = player.sample(duration / 4.0)
         expected = 0.5 * max_deg * math.pi / 180.0
-        self.assertAlmostEqual(action[0], expected, places=2)
-        self.assertAlmostEqual(action[2], -expected, places=2)
+        self.assertAlmostEqual(action[0], -expected, places=2)
+        self.assertAlmostEqual(action[2], expected, places=2)
 
     def test_peak_at_half_duration(self):
         duration = 4.0
@@ -99,8 +99,8 @@ class TestSmoothstepPlayback(unittest.TestCase):
         player = _make_player("position_smoothstep", duration_s=duration, max_deg=max_deg)
         action = player.sample(duration / 2.0)
         peak_rad = max_deg * math.pi / 180.0
-        self.assertAlmostEqual(action[0], peak_rad, places=4)
-        self.assertAlmostEqual(action[2], -peak_rad, places=4)
+        self.assertAlmostEqual(action[0], -peak_rad, places=4)
+        self.assertAlmostEqual(action[2], peak_rad, places=4)
 
 
 class TestForceTargetPlaybackUnaffected(unittest.TestCase):

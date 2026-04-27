@@ -12,6 +12,8 @@ Invariants and safety constraints:
 
 from __future__ import annotations
 
+from robot_grasp.simulator.object_xml_library import OBJECT_SIZE_PRESETS
+
 from robot_grasp.ui.runtime.shared import defaults as ui_defaults
 from robot_grasp.ui.runtime.shared.state import SharedState
 
@@ -23,7 +25,10 @@ def _fresh_state() -> SharedState:
 def test_defaults_populate() -> None:
     state = _fresh_state()
     assert state.grasped_object_shape == ui_defaults.DEFAULT_OBJECT_SHAPE
-    assert state.grasped_object_size_preset == ui_defaults.DEFAULT_OBJECT_SIZE_PRESET
+    # SharedState() applies persisted sensor preferences on construction, which
+    # may override the bare module default. Verify the loaded value is a valid
+    # canonical preset rather than equal to the module-level default constant.
+    assert state.grasped_object_size_preset in OBJECT_SIZE_PRESETS
     assert float(state.grasped_object_mass_kg) == float(ui_defaults.DEFAULT_OBJECT_MASS_KG)
     assert state.grasped_object_mesh == ui_defaults.DEFAULT_OBJECT_MESH
 

@@ -193,11 +193,16 @@ class TestHallEffectSensorH1(unittest.TestCase):
         self.assertEqual(vec.shape, (3,))
 
     def test_field_decreases_with_distance(self) -> None:
-        """Larger compression -> magnet pushed away -> |Bz| should decrease."""
+        """Larger compression -> magnet pushed away -> |Bz| should decrease.
+
+        Compression is derived from the applied force (k_elast model); the
+        ``compression_depth_m`` context entry is intentionally ignored to avoid
+        mixing the MuJoCo penetration depth with the sensor's own stiffness.
+        """
         sensor = HallEffectSensor(saturate_limits=False, max_voltage_v=None, min_voltage_v=None)
-        v_close = sensor.read(0.0, context={"compression_depth_m": 0.0, "contact_xy": [0.0, 0.0]})
+        v_close = sensor.read(0.0, context={"contact_xy": [0.0, 0.0]})
         sensor.reset()
-        v_far = sensor.read(0.0, context={"compression_depth_m": 0.005, "contact_xy": [0.0, 0.0]})
+        v_far = sensor.read(1.0, context={"contact_xy": [0.0, 0.0]})
         self.assertGreater(abs(v_close), abs(v_far))
 
     def test_axial_round_trip(self) -> None:
