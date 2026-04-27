@@ -225,7 +225,7 @@ class PinchTaskEnv:
             is_soft_touch_cache[str(name)] = (
                 str(name) in self._soft_touch_sensor_names
                 and bool(family)
-                and family.upper() != "IDEAL"
+                and family.upper() not in {"IDEAL", "H1", "HALL"}
             )
             is_n1_cache[str(name)] = (
                 family == "N1"
@@ -267,7 +267,7 @@ class PinchTaskEnv:
         return (
             key in self._soft_touch_sensor_names
             and bool(family)
-            and family.upper() != "IDEAL"
+            and family.upper() not in {"IDEAL", "H1", "HALL"}
         )
 
     def _n1_stiffness_n_per_m(self, sensor_name: str) -> float:

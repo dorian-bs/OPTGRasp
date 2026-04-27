@@ -31,7 +31,9 @@ Concrete model classes live one-per-file under `robot_grasp/robotics/sensing/mod
 
 ## Soft-Touch Routing Policy
 
-Every non-`ideal` family is routed through the modeled contact "tip-peak" force in the simulator (`robot_grasp.simulator.pinch_task.PinchTaskEnv._is_modeled_soft_touch_sensor`). Only the `ideal` family receives the raw MuJoCo touch reading verbatim. This guarantees that `P1`, `N1`, `A2`, `R1`, `D1`, and `H1` see the same compliant-contact force used by the controller's tip-peak estimator, rather than the bare ideal force.
+Every non-`ideal` family **except H1** is routed through the modeled contact "tip-peak" force in the simulator (`robot_grasp.simulator.pinch_task.PinchTaskEnv._is_modeled_soft_touch_sensor`). Only `ideal` and `H1` receive the raw MuJoCo touch reading verbatim. This guarantees that `P1`, `N1`, `A2`, `R1`, and `D1` see the same compliant-contact force used by the controller's tip-peak estimator, rather than the bare ideal force.
+
+**Why H1 is excluded:** H1's forward model contains an internal elastomer compliance stage (`compression = F / k_elast → z-displacement → dipole field`). Feeding it `effective_contact_force_n` — which itself is derived from contact mechanics — would compound two independent compliance models and produce voltages that cannot be faithfully inverted back. H1 therefore receives `raw_scalar` (the raw MuJoCo touch sensor value) so its own mechanical model is the sole transduction path.
 
 ## Forward/Inverse Parity Contract
 

@@ -93,20 +93,22 @@ class TestSoftTouchRoutingPolicy(unittest.TestCase):
     """All non-ideal families must be routed through modeled soft-touch force."""
 
     def test_non_ideal_families_are_modeled(self):
-        """The classification helper accepts every non-ideal family."""
+        """Soft-touch routing routes P1/N1/A2/R1/D1; excludes ideal and H1/HALL."""
         from robot_grasp.robotics.sensing import defaults as sensor_defaults
 
+        _EXCLUDED = {"IDEAL", "H1", "HALL"}
         for model_name, expected in {
-            "passive_p1": True,
-            "analytical_n1": True,
-            "surrogate_a2": True,
-            "resistive_r1": True,
-            "piezoelectric_d1": True,
-            "hall_h1": True,
+            "p1": True,
+            "n1": True,
+            "a2": True,
+            "r1": True,
+            "d1": True,
+            "h1": False,
+            "hall_h1": False,
             sensor_defaults.DEFAULT_SENSOR_MODEL: False,
         }.items():
             family = sensor_defaults.infer_sensor_family(model_name)
-            is_modeled = bool(family) and family.upper() != "IDEAL"
+            is_modeled = bool(family) and family.upper() not in _EXCLUDED
             self.assertEqual(
                 is_modeled,
                 expected,
