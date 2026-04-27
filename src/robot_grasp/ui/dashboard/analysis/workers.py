@@ -36,7 +36,15 @@ _PARALLEL_BATCH_WORKER_CONTEXT: dict | None = None
 
 
 class _ParallelBatchWorkerSession(OptimizationOrchestrationMixin, UIControlsMixin):
-    """Minimal non-DPG session reused by hidden process workers."""
+    """Minimal non-DPG session reused by hidden process workers.
+
+    NOTE: ``UIControlsMixin`` is required despite the headless context — the
+    orchestration mixin calls a number of pure helpers that live on
+    ``UIControlsMixin`` (sensor name normalisation, tip-material defaults,
+    scenario CSV parsing, …).  A future refactor should extract those pure
+    helpers into a shared utility module so the worker can drop the dashboard
+    dependency entirely; until then, do NOT remove this base class.
+    """
 
     def __init__(
         self,
@@ -124,14 +132,14 @@ def _parallel_batch_worker_shutdown() -> None:
 
         clear_xml_cache()
         clear_model_cache()
-    except Exception:
+    except Exception:  # safety-net: worker-local cache teardown must never raise at exit
         pass
 
     stop_event = context.get("stop_event")
     if stop_event is not None:
         try:
             stop_event.set()
-        except Exception:
+        except Exception:  # safety-net: cross-process Event may already be torn down
             pass
     state = context.get("state")
     physics = context.get("physics")
@@ -140,12 +148,12 @@ def _parallel_batch_worker_shutdown() -> None:
             with state.lock:
                 state.optimization_stop_requested = True
                 state.mode = "pause"
-        except Exception:
+        except Exception:  # safety-net: state may be partially constructed during exit
             pass
     if physics is not None and physics.is_alive():
         try:
             physics.join(timeout=2.0)
-        except Exception:
+        except Exception:  # safety-net: best-effort thread join during shutdown
             pass
 
 
@@ -184,7 +192,7 @@ def _parallel_batch_worker_init(
         )
         if startup_profile:
             state.load_controller(startup_profile)
-    except Exception:
+    except Exception:  # safety-net: optional startup profile load is best-effort
         pass
 
     state.load_sensor_preferences()
@@ -201,7 +209,7 @@ def _parallel_batch_worker_init(
             state.lift_target_min, state.lift_target_max = infer_lift_target_bounds(
                 xml_file
             )
-        except Exception:
+        except Exception:  # safety-net: lift-target inference is advisory; defaults stand
             pass
 
     scenario_fallback = (
@@ -429,7 +437,7 @@ def _parallel_batch_worker_evaluate(task_payload: dict) -> dict:
             log_event(
                 "optimization.worker_physics_recovered", severity="warning"
             )
-        except Exception as exc:
+        except Exception as exc:  # safety-net: any recovery failure is fatal — wrap and re-raise
             raise RuntimeError(
                 f"Worker PhysicsThread died and recovery failed: {exc}"
             ) from exc

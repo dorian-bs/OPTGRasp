@@ -318,7 +318,7 @@ class PhysicsThreadSensorMixin:
             sig = np.asarray(processor.signal_vector(), dtype=np.float64).reshape(-1)
             if sig.size > 1:
                 return True
-        except Exception:
+        except Exception:  # safety-net: signal_vector may not be implemented on every sensor
             pass
         return False
 
@@ -341,7 +341,7 @@ class PhysicsThreadSensorMixin:
                     sig = np.asarray(processor.signal_vector(), dtype=np.float64).reshape(-1)
                     if sig.size > 1:
                         complex_set.add(ch)
-                except Exception:
+                except Exception:  # safety-net: signal_vector may not be implemented on every sensor
                     pass
         self._surrogate_channels = frozenset(surrogate_set)
         self._complex_channels = frozenset(complex_set)

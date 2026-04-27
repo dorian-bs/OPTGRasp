@@ -182,7 +182,7 @@ def _build_registry() -> dict[str, ScenarioDefinition]:
             # Use the scenario_id from the JSON payload, not the filename stem,
             # but key the registry by the payload id to avoid collisions.
             registry[loaded.scenario_id] = loaded
-        except Exception:
+        except (OSError, ValueError, KeyError, TypeError):
             log_event(
                 _logger,
                 logging.WARNING,

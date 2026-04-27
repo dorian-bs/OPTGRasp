@@ -19,7 +19,6 @@ Invariants and safety constraints:
 from __future__ import annotations
 
 import collections
-import random
 from typing import Any, Sequence
 
 import numpy as np

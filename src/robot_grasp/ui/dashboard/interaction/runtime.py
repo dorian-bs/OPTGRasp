@@ -103,7 +103,7 @@ class UIRuntimeMixin:
             return False
         try:
             return bool(dpg.is_item_shown(tag))
-        except Exception:
+        except Exception:  # safety-net: DPG tag may have been destroyed mid-query
             return True
 
     def _plot_surfaces_visible(self) -> bool:
@@ -502,7 +502,7 @@ class UIRuntimeMixin:
             try:
                 cfg = dict(dpg.get_item_configuration(series_tag) or {})
                 return bool(cfg.get("show", bool(fallback)))
-            except Exception:
+            except Exception:  # safety-net: DPG configuration query may race with item destruction
                 pass
         return bool(self._curve_default_visible(series_tag, fallback=fallback))
 
@@ -1006,7 +1006,7 @@ class UIRuntimeMixin:
         except KeyboardInterrupt:
             # Allow terminal Ctrl+C to stop the UI without a traceback.
             logger.info("GUI loop interrupted by user (Ctrl+C), shutting down.")
-        except Exception as e:
+        except Exception as e:  # safety-net: GUI thread must surface, not crash
             log_event(logger, logging.WARNING, "gui_thread_exception", "GUI thread non-fatal exception: %s" % e)
         finally:
             try:
@@ -1016,9 +1016,9 @@ class UIRuntimeMixin:
                 self.state.save_sensor_preferences()
                 if hasattr(self, "_save_setup_recipe_on_exit"):
                     self._save_setup_recipe_on_exit()
-            except Exception:
+            except Exception:  # safety-net: shutdown persistence must not block exit
                 pass
             try:
                 dpg.destroy_context()
-            except Exception:
+            except Exception:  # safety-net: DPG context teardown is best-effort
                 pass

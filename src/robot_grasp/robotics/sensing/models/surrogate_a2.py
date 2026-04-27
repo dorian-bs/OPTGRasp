@@ -233,10 +233,20 @@ class SurrogateSensor(BaseSensor):
         return min(max(force, 0.0), self.max_force_n)
 
     def infer_force(self, reading: float | np.ndarray) -> float:
-        """Infer force from the latest signal vector via inverse MLP or last force."""
-        _ = reading
+        """Infer force from a signal vector (or the last cached one) via inverse MLP.
+
+        If *reading* is array-like with the model's output dimensionality, it is
+        used directly as the inverse-MLP input — making the call idempotent and
+        decoupled from any prior ``read()``.  Scalar or mismatched-shape inputs
+        fall back to the most recent cached signal.
+        """
         if self._inverse_layers:
-            return self._inverse_forward(self._last_signal)
+            signal = self._last_signal
+            if isinstance(reading, np.ndarray):
+                arr = np.asarray(reading, dtype=np.float64).reshape(-1)
+                if arr.size == self.output_dim:
+                    signal = arr
+            return self._inverse_forward(signal)
         return float(self._last_force_n)
 
     def signal_vector(self) -> np.ndarray:

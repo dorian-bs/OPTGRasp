@@ -174,7 +174,7 @@ class UIPlottingMixin:
                 continue
             try:
                 current_parent = dpg.get_item_parent(plot_tag)
-            except Exception:
+            except Exception:  # safety-net: DPG tag may have been destroyed mid-refresh
                 logger.debug("plot_get_item_parent_failed", extra={"plot_tag": str(plot_tag), "slot": str(slot_key)})
                 current_parent = None
             if current_parent != parent_tag:
@@ -201,7 +201,7 @@ class UIPlottingMixin:
         if dpg.does_item_exist(series_tag):
             try:
                 current = str(dpg.get_item_label(series_tag) or "")
-            except Exception:
+            except Exception:  # safety-net: DPG tag may be torn down during plot rebuild
                 current = ""
         if current:
             self.plot_curve_labels[series_tag] = current
@@ -223,7 +223,7 @@ class UIPlottingMixin:
         if dpg.does_item_exist(series_tag):
             try:
                 current = str(dpg.get_item_label(series_tag) or "")
-            except Exception:
+            except Exception:  # safety-net: DPG tag may be torn down between checks
                 current = ""
             if current:
                 return current
@@ -251,7 +251,7 @@ class UIPlottingMixin:
             return bool(fallback)
         try:
             cfg = dict(dpg.get_item_configuration(series_tag) or {})
-        except Exception:
+        except Exception:  # safety-net: DPG configuration query may race with item destruction
             return bool(fallback)
         return bool(cfg.get("show", bool(fallback)))
 
@@ -1282,7 +1282,7 @@ class UIPlottingMixin:
             return False
         try:
             return bool(dpg.is_item_shown(probe_tag))
-        except Exception:
+        except Exception:  # safety-net: probe tag may have been destroyed
             return False
 
     def _debug_panel_refresh_hz(self):

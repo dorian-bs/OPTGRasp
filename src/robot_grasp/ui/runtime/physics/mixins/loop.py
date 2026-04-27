@@ -517,7 +517,7 @@ class PhysicsThreadLoopMixin:
             if debug_event is not None:
                 try:
                     debug_event.set()
-                except Exception:
+                except Exception:  # safety-net: debug event may be torn down between checks
                     pass
             return
 
@@ -882,5 +882,5 @@ class PhysicsThreadLoopMixin:
         if debug_event is not None:
             try:
                 debug_event.set()
-            except Exception:
+            except Exception:  # safety-net: debug event may be torn down between checks
                 pass

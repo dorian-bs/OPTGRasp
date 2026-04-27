@@ -17,7 +17,6 @@ Invariants and safety constraints:
 
 from __future__ import annotations
 
-import collections
 import json
 import logging
 import time
@@ -116,6 +115,11 @@ def build_headless_session(state: Any, config: dict[str, Any], *, session_class:
 
     if session_class is None:
         # Late import — only triggered when callers omit session_class.
+        # ``UIControlsMixin`` is required because the optimization mixin calls
+        # pure helpers (sensor name normalisation, tip-material defaults, etc.)
+        # that currently live on ``UIControlsMixin``. A future refactor should
+        # extract those into a shared utility module so this harness can drop
+        # the dashboard dependency.
         import robot_grasp.ui.dashboard.interaction.controls as _ui_controls
         import robot_grasp.ui.dashboard.analysis.optimization as _ui_optimization
         UIControlsMixin = _ui_controls.UIControlsMixin

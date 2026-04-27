@@ -287,7 +287,7 @@ class PhysicsThreadControlLifecycleMixin:
         if reset_event is not None:
             try:
                 reset_event.set()
-            except Exception:
+            except Exception:  # safety-net: optimization reset event may be torn down
                 pass
         return next_mode
 

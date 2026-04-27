@@ -233,7 +233,7 @@ class TestInferRuntimeActuatorControls(unittest.TestCase):
             "robot_grasp.robotics.control.inference.actuator_controls.parse_xml_root",
             return_value=root,
         ):
-            mock_mj.MjModel.from_xml_path.side_effect = Exception("compile failed")
+            mock_mj.MjModel.from_xml_path.side_effect = RuntimeError("compile failed")
             specs = infer_runtime_actuator_controls("dummy.xml")
 
         self.assertEqual(len(specs), 1)

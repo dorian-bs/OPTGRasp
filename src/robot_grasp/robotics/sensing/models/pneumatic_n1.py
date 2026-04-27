@@ -20,13 +20,19 @@ from __future__ import annotations
 import math
 from typing import Any, Mapping
 
+import logging
+
 import numpy as np
 
+from robot_grasp.config.runtime_logging import log_event
 from .. import defaults as sensor_defaults
 from ._base import BaseSensor, _float_force
 
 
 __all__ = ["AnalyticalPneumaticSensor"]
+
+
+logger = logging.getLogger(__name__)
 
 
 class AnalyticalPneumaticSensor(BaseSensor):
@@ -70,6 +76,7 @@ class AnalyticalPneumaticSensor(BaseSensor):
         self.depth_dynamics_tau_s = max(0.0, float(depth_dynamics_tau_s))
         self._last_voltage = 0.0
         self._last_depth_m = 0.0
+        self._warned_missing_dt = False
 
     def _clip_voltage(self, voltage_v: float) -> float:
         if not self.saturate_limits:
@@ -122,6 +129,21 @@ class AnalyticalPneumaticSensor(BaseSensor):
             alpha = 1.0 - math.exp(-dt_s / self.depth_dynamics_tau_s)
             depth_m = ((1.0 - alpha) * self._last_depth_m) + (alpha * target_depth_m)
         else:
+            if (
+                self.depth_dynamics_tau_s > 0.0
+                and not self._warned_missing_dt
+            ):
+                # First-order depth dynamics requested but caller did not
+                # provide a positive ``dt`` — the low-pass filter is silently
+                # disabled. Warn once so callers can wire ``dt`` through.
+                log_event(
+                    logger,
+                    logging.WARNING,
+                    "n1.dt_missing_dynamics_disabled",
+                    "tau_s=%.4g configured but dt unavailable; depth dynamics disabled"
+                    % self.depth_dynamics_tau_s,
+                )
+                self._warned_missing_dt = True
             depth_m = target_depth_m
 
         depth_m = max(0.0, float(depth_m))
@@ -172,6 +194,7 @@ class AnalyticalPneumaticSensor(BaseSensor):
         """Clear internal state for a new episode."""
         self._last_voltage = 0.0
         self._last_depth_m = 0.0
+        self._warned_missing_dt = False
 
     @staticmethod
     def aggregate_channel_forces(channel_forces: np.ndarray) -> float:

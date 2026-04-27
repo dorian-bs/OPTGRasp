@@ -117,8 +117,11 @@ class PiezoresistiveSensor(BaseSensor):
         v_unloaded = self._divider_voltage(0.0, self.alpha)
         if voltage <= v_unloaded:
             return 0.0
-        if voltage >= self.v_cc_v - 1e-12:
-            return float("inf")
+        # Clamp voltage just below V_cc so the divider inversion below cannot
+        # blow up to ``+inf`` (which would propagate as NaN through downstream
+        # filters). The resulting force is large but finite, matching how a
+        # real ADC saturates near the rail.
+        voltage = min(voltage, self.v_cc_v - 1e-6)
 
         # Solve V = V_cc * R_fixed / (R_fixed + R) for R, then R for F.
         r_polymer = self.r_fixed_ohms * (self.v_cc_v / voltage - 1.0)

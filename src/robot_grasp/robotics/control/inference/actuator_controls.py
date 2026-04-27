@@ -19,6 +19,12 @@ import logging
 
 import mujoco
 
+# Capture FatalError at import time so ``except`` clauses below refer to the
+# real exception class even when callers mock the ``mujoco`` module attribute
+# in tests (otherwise the mocked attribute is a ``MagicMock`` and ``except``
+# raises ``TypeError`` because the operand is not a class).
+_MujocoFatalError = mujoco.FatalError
+
 logger = logging.getLogger(__name__)
 
 from robot_grasp.config.paths import ASSETS_DIR
@@ -75,21 +81,21 @@ def infer_model_actuator_controls(xml_rel_path: str) -> list[dict[str, object]]:
 
     try:
         model = mujoco.MjModel.from_xml_path(str(ASSETS_DIR / str(xml_rel_path)))
-    except Exception:
+    except (OSError, ValueError, RuntimeError, _MujocoFatalError):
         logger.warning("Failed to compile MuJoCo model from '%s'", xml_rel_path, exc_info=True)
         return []
 
     specs: list[dict[str, object]] = []
     try:
         nu = int(model.nu)
-    except Exception:
+    except (AttributeError, TypeError, ValueError):
         logger.warning("Failed to read actuator count from model for '%s'", xml_rel_path, exc_info=True)
         return []
 
     for idx in range(nu):
         try:
             actuator_name = mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_ACTUATOR, idx) or f"actuator_{idx}"
-        except Exception:
+        except (RuntimeError, IndexError, ValueError):
             logger.debug("Could not resolve actuator name for index %d", idx, exc_info=True)
             actuator_name = f"actuator_{idx}"
 
@@ -101,14 +107,14 @@ def infer_model_actuator_controls(xml_rel_path: str) -> list[dict[str, object]]:
                 jname = mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_JOINT, trnadr)
                 if jname:
                     joint_name = str(jname)
-        except Exception:
+        except (AttributeError, IndexError, RuntimeError, ValueError):
             logger.debug("Could not resolve joint name for actuator %d", idx, exc_info=True)
             joint_name = ""
 
         try:
             ctrl_lo = float(model.actuator_ctrlrange[idx, 0])
             ctrl_hi = float(model.actuator_ctrlrange[idx, 1])
-        except Exception:
+        except (AttributeError, IndexError, TypeError, ValueError):
             logger.debug("Could not read ctrlrange for actuator %d, using defaults", idx, exc_info=True)
             ctrl_lo, ctrl_hi = -1.0, 1.0
 

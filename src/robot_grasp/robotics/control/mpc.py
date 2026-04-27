@@ -403,7 +403,7 @@ class RobustGraspMPC(ControllerBase):
                     "qpsol_options": {"printLevel": "none", "nWSR": 250},
                 }
             self.opti.solver("sqpmethod", s_opts_sqp)
-        except Exception:
+        except (RuntimeError, ValueError):
             log_event(
                 logger,
                 logging.WARNING,
@@ -449,7 +449,7 @@ class RobustGraspMPC(ControllerBase):
                 self.nominal_dt,
                 self._optimization_solver_mode,
             )
-        except Exception:
+        except (RuntimeError, ValueError, MemoryError):
             log_event(
                 logger,
                 logging.WARNING,
@@ -471,13 +471,6 @@ class RobustGraspMPC(ControllerBase):
         self._compiled_lam_x0 = np.zeros(n_x, dtype=np.float64)
         self._compiled_param_buf = np.zeros(n_p, dtype=np.float64)
 
-        # Cache flattened box bounds (they depend only on max_du which is
-        # rewritten into the param buffer each tick, but the lbx/ubx structure
-        # from the QP data function is parameter-dependent so we cache the
-        # numpy-ified arrays to avoid per-tick CasADi DM -> numpy conversion).
-        self._cached_lbx_arr: np.ndarray | None = None
-        self._cached_ubx_arr: np.ndarray | None = None
-
     def _solve_compiled(
         self,
         f_ref_horizon: np.ndarray,
@@ -495,6 +488,23 @@ class RobustGraspMPC(ControllerBase):
         Returns:
             The optimal first control increment (dU[0]).
         """
+        # Defensive signature guard: if N / output_limit / optimization_mode
+        # have drifted from the values used to build the compiled QP (e.g. a
+        # caller mutated ``self.N`` directly instead of going through
+        # ``update_solver_config``), the cached graph and warm-start buffers
+        # are stale and the solver would return a solution for the wrong
+        # horizon. Rebuild and force a cold start before solving.
+        current_sig = (self.N, self.output_limit, self._optimization_solver_mode)
+        if current_sig != self._solver_signature:
+            log_event(
+                logger,
+                logging.WARNING,
+                "mpc.signature_drift",
+                "compiled QP signature drift detected (have=%s, want=%s); rebuilding"
+                % (self._solver_signature, current_sig),
+            )
+            self._rebuild_solver()
+
         N = self.N
 
         # Pack parameters into pre-allocated buffer.
