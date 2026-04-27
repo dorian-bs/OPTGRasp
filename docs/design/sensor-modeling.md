@@ -1,7 +1,7 @@
 ---
 type: doc
 status: active
-updated: 2026-04-25
+updated: 2026-04-27
 tags: [sensor, n1, p1, a2, r1, d1, h1, tactile]
 ---
 
@@ -29,6 +29,14 @@ Unknown model names safely fall back to `ideal`. Family routing is normalized an
 
 Concrete model classes live one-per-file under `robot_grasp/robotics/sensing/models/` (`_base.py`, `ideal.py`, `passive_p1.py`, `pneumatic_n1.py`, `surrogate_a2.py`, `resistive_r1.py`, `piezoelectric_d1.py`, `hall_h1.py`). The package `__init__.py` re-exports the canonical public surface.
 
+## Soft-Touch Routing Policy
+
+Every non-`ideal` family is routed through the modeled contact "tip-peak" force in the simulator (`robot_grasp.simulator.pinch_task.PinchTaskEnv._is_modeled_soft_touch_sensor`). Only the `ideal` family receives the raw MuJoCo touch reading verbatim. This guarantees that `P1`, `N1`, `A2`, `R1`, `D1`, and `H1` see the same compliant-contact force used by the controller's tip-peak estimator, rather than the bare ideal force.
+
+## Forward/Inverse Parity Contract
+
+For each non-trivial family, `infer_force(read(F))` must reconstruct the applied force `F` within a documented tolerance. The contract is exercised by `src/tests/test_sensor_roundtrip_fidelity.py`. D1 is an explicit exception — its high-pass physics make true static-force recovery impossible — so the test instead asserts the documented behavior: tracking during the dynamic phase and decay during sustained static contact.
+
 ## Sensor Pipeline
 
 1. **Canonicalize** the requested model via sensing defaults (normalize name, infer family).
@@ -42,6 +50,12 @@ Concrete model classes live one-per-file under `robot_grasp/robotics/sensing/mod
 Real passive mechanical sensor with compliance, hysteresis, and saturation dynamics. Implements `PassiveMechanicalSensor` in `sensing/models.py`.
 
 **Forward model:** Applies compliance transfer function with configurable stiffness, then saturation clipping and asymmetric hysteresis (loading/unloading paths differ).
+
+**Inverse model:** algebraic inversion of the same chain. Given the previous filter output `s_prev` and current reading `s`:
+
+$$\hat{F}_\text{filtered} = (s - (1 - \alpha) \cdot s_\text{prev}) / \alpha$$
+
+with the loading/unloading branch of $\alpha$ selected from $\text{sign}(s - s_\text{prev})$. The soft-saturation step is then inverted via $\text{atanh}$ (clamped to avoid singularities), and the temperature scale is divided out.
 
 **Temperature context:** Defined but currently unused (placeholder for future thermal coupling).
 
@@ -104,7 +118,11 @@ Charge-generating element (PVDF or PZT) bled through finite input impedance — 
 
 $$V_{k+1} = (V_k + S \cdot \Delta F) \,/\, (1 + \Delta t / \tau)$$
 
-**Inverse model:** static force is not observable from voltage alone; `infer_force` returns a leaky-integrator estimate of $\int F\,dt$ scaled by `integrator_leak_tau_s` rather than a true inversion.
+**Inverse model (rate-based):** the discrete forward update is inverted at each step to recover $\Delta F$ from the measured voltages:
+
+$$\Delta F_k \approx (V_{k+1} \cdot (1 + \Delta t / \tau) - V_k) / S$$
+
+A bounded leaky integrator with time constant `integrator_leak_tau_s` accumulates $\Delta F_k$ into the force estimate returned by `infer_force`. The estimate **tracks the applied force during dynamic phases and decays toward zero during sustained static contact** — this is the documented and physically faithful static-blindness behavior of a charge-mode piezoelectric sensor. Controllers that need an absolute static force should not rely on D1 alone.
 
 Reference: [Wikipedia — Piezoelectric sensor](https://en.wikipedia.org/wiki/Piezoelectric_sensor).
 
@@ -121,7 +139,7 @@ with $r = \sqrt{x^2 + y^2 + z^2}$.
 
 **Hall voltages:** $V_i = k_\text{hall} \cdot B_i$ for each axis. Scalar `read()` returns $V_z$; `signal_vector()` returns the full $(V_x, V_y, V_z)$.
 
-**Inverse model:** assumes axial-only contact; inverts the on-axis $B_z(z)$ relation to recover $z$, then $F = k_\text{elast} (z_0 - z)$.
+**Inverse model:** assumes axial-only contact; inverts the on-axis $B_z(z)$ relation to recover $z$, then $F = k_\text{elast} (z_0 - z)$. Lateral shear information present in $V_x, V_y$ is **not** consumed by `infer_force` — callers that need shear must read the full $(V_x, V_y, V_z)$ vector via `signal_vector` and post-process it externally.
 
 **Fallback:** missing `contact_xy` in context collapses to single-axis $B_z$ with a debug log — never silent zero.
 

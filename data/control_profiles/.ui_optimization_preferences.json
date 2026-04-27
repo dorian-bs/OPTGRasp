@@ -2,7 +2,7 @@
   "schema_version": 1,
   "storage": "delta_from_defaults",
   "optimization_preferences": {
-    "optimization_sensor_families_text": "D1",
+    "optimization_sensor_families_text": "H1",
     "optimization_scenarios_text": "Interaction Stress Long",
     "optimization_pop_size": 32,
     "optimization_parallel_workers": 16,
@@ -15,7 +15,7 @@
     "optimization_mpc_horizon_min": 3,
     "optimization_result_name": "nice",
     "optimization_evolution_use_moving_average": true,
-    "optimization_runtime_speed_scale": 22.0,
+    "optimization_runtime_speed_scale": 21.799999,
     "optimization_cma_step_scale": 0.961,
     "optimization_cma_mean_lr": 0.651,
     "optimization_cma_cov_lr": 0.097,

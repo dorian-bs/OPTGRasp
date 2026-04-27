@@ -13,6 +13,9 @@ Invariants and safety constraints:
       ``saturate_limits`` is True.
     - Falls back to single-axis ``Bz`` when ``contact_xy`` is missing from
       context (logged at debug level, never silent failure).
+    - ``infer_force`` recovers normal force from the axial ``Bz`` channel
+      only; lateral shear information present in ``Bx``/``By`` must be read
+      from ``signal_vector`` and post-processed by the caller.
 """
 
 

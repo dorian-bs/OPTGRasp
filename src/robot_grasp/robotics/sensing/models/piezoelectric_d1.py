@@ -10,9 +10,11 @@ Key collaborators:
 Invariants and safety constraints:
     - The forward step requires a finite ``dt``; when it is missing or zero
       the previous voltage is held (no spurious deltas).
-    - ``infer_force`` ships a leaky-integrator fallback so downstream loops
-      get a usable force estimate, but the result decays toward zero with
-      ``integrator_leak_tau_s`` to honour the static-blindness invariant.
+    - ``infer_force`` performs a rate-based inversion of the high-pass
+      dynamics: ``dF`` is recovered from the discrete voltage update and
+      accumulated through a bounded leaky integrator. The estimate decays
+      toward zero during sustained static contact, honouring the physical
+      static-blindness invariant of a real piezoelectric sensor.
 """
 
 
@@ -106,32 +108,46 @@ class PiezoelectricSensor(BaseSensor):
         except (TypeError, ValueError):
             dt_s = None
 
+        prev_voltage = self._voltage_v
         delta_force = force_n - self._prev_force_n
         if dt_s is None or dt_s <= 0.0:
-            # No timestep supplied: hold previous voltage (preserves charge).
             voltage = self._voltage_v
         else:
             decay = 1.0 + (dt_s / self._tau_s)
             voltage = (self._voltage_v + self._sensitivity_v_per_n * delta_force) / decay
 
-            # Leaky force integrator for the infer_force fallback path.
-            leak = math.exp(-dt_s / self.integrator_leak_tau_s)
-            self._integrated_force_n = leak * self._integrated_force_n + (1.0 - leak) * force_n
-
         if self.noise_v_rms > 0.0:
             voltage += float(self._rng.normal(0.0, self.noise_v_rms))
 
-        self._voltage_v = self._clip_voltage(voltage)
+        measured_voltage = self._clip_voltage(voltage)
+
+        if dt_s is not None and dt_s > 0.0:
+            decay = 1.0 + (dt_s / self._tau_s)
+            if abs(self._sensitivity_v_per_n) > 1e-12:
+                delta_force_recovered = (
+                    measured_voltage * decay - prev_voltage
+                ) / self._sensitivity_v_per_n
+            else:
+                delta_force_recovered = 0.0
+            leak = math.exp(-dt_s / self.integrator_leak_tau_s)
+            self._integrated_force_n = (
+                leak * self._integrated_force_n + delta_force_recovered
+            )
+
+        self._voltage_v = measured_voltage
         self._prev_force_n = force_n
         return self._voltage_v
 
     def infer_force(self, reading: float | np.ndarray) -> float:
-        """Return the leaky-integrated force estimate.
+        """Return the rate-inverted, bounded-integrator force estimate.
 
-        The piezoelectric voltage encodes ``dF/dt`` not ``F`` itself, so a true
-        algebraic inversion is impossible. We return the running leaky-integrator
-        value; controllers that need an absolute force should treat this as a
-        decaying-confidence estimate rather than a calibrated reading.
+        The inversion recovers ``dF`` per step from the discrete high-pass
+        update and accumulates it through a leaky integrator with time
+        constant ``integrator_leak_tau_s``. The estimate tracks the applied
+        force during dynamic phases and decays toward zero under sustained
+        static contact, mirroring the physical static-blindness of charge-mode
+        piezoelectric sensors. The ``reading`` argument is accepted for API
+        symmetry; the inversion uses voltage history captured during ``read``.
         """
         _ = reading
         return float(self._integrated_force_n)

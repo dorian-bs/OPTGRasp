@@ -32,6 +32,7 @@ Navigation index for the OPT tactile grasp simulation documentation.
 | Doc | Content |
 |-----|---------|
 | [N1 Equation Sheet](reference/n1-equation-sheet.md) | Mathematical contract for N1 analytical pneumatic sensing |
+| [Fingertip Sensors Deep Dive](reference/fingertip-sensors-deep-dive.md) | Full physics/math/implementation walkthrough of every sensor family + soft-contact stack |
 | [Paper — Hardman 2025](reference/paper-hardman-2025.md) | Fingertip benchmarking paper reference (frozen) |
 | [Parameter Ranges](reference/parameter-ranges.md) | Controller parameters, optimization config, profiling metrics |
 | [Troubleshooting](reference/troubleshooting.md) | Failure modes and fixes across all domains |

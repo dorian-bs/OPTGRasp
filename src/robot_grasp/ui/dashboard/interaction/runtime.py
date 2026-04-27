@@ -1004,8 +1004,7 @@ class UIRuntimeMixin:
                 elif mode == "pause":
                     time.sleep(0.01)
         except KeyboardInterrupt:
-            # Allow terminal Ctrl+C to stop the UI without a traceback.
-            logger.info("GUI loop interrupted by user (Ctrl+C), shutting down.")
+            log_event(logger, logging.INFO, "gui_keyboard_interrupt", "GUI loop interrupted by user (Ctrl+C), shutting down.")
         except Exception as e:  # safety-net: GUI thread must surface, not crash
             log_event(logger, logging.WARNING, "gui_thread_exception", "GUI thread non-fatal exception: %s" % e)
         finally:
