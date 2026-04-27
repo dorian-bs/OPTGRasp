@@ -89,7 +89,9 @@
     "s_opt_star_poly_01": true,
     "s_opt_star_poly_02": true,
     "s_opt_star_poly_03": true,
-    "s_opt_star_poly_04": true
+    "s_opt_star_poly_04": true,
+    "s_opt_evo_cat_family_R1": true,
+    "s_opt_evo_cat_family_H1": true
   },
   "plot_slot_assignments": {
     "slot_1": "force",

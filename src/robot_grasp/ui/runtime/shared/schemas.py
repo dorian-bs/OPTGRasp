@@ -151,6 +151,7 @@ OPTIMIZATION_PREFERENCES_SCHEMA: dict[str, Any] = {
         "optimization_sensor_groups_text": {"type": "string"},
         "optimization_link_selected_tips": {"type": "boolean"},
         "optimization_sensor_families_text": {"type": "string"},
+        "optimization_noise_quality_presets_text": {"type": "string"},
         "optimization_scenarios_text": {"type": "string"},
         "optimization_pop_size": {"type": "integer"},
         "optimization_parallel_workers": {"type": "integer"},

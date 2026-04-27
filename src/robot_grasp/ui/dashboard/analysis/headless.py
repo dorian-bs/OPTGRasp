@@ -60,6 +60,7 @@ class OptimizationHeadlessMixin:
             "optimization_material_mode": str(getattr(self, "optimization_material_mode", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_MATERIAL_MODE", "continuous")) or "continuous"),
             "optimization_material_backend_body_type": str(self._selected_optimization_material_body_type()),
             "optimization_material_presets_text": str(getattr(self, "optimization_material_presets_text", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_MATERIAL_PRESETS", "balanced, force_tracking, human_touch")) or ""),
+            "optimization_noise_quality_presets_text": str(getattr(self, "optimization_noise_quality_presets_text", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_NOISE_QUALITY_PRESETS_TEXT", "low, medium, high")) or ""),
             "optimization_object_material_presets_text": str(
                 getattr(
                     self,

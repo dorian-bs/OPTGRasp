@@ -71,6 +71,7 @@ from robot_grasp.config.scenarios import (
 from robot_grasp.config.paths import RUNTIME_PERSISTENCE_DIR
 from robot_grasp.config.runtime_logging import log_event
 from robot_grasp.robotics.sensing import defaults as sensor_defaults
+from robot_grasp.robotics.sensing.costs import noise_quality_preset_scales
 import robot_grasp.ui.runtime.shared.defaults as ui_defaults
 from robot_grasp.ui.dashboard.helpers.normalization import (
     clamp_float,
@@ -144,6 +145,7 @@ class OptimizationOrchestrationMixin:
             "optimization_material_mode": str(getattr(self, "optimization_material_mode", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_MATERIAL_MODE", "continuous")) or "continuous"),
             "optimization_material_backend_body_type": str(self._selected_optimization_material_body_type()),
             "optimization_material_presets_text": str(getattr(self, "optimization_material_presets_text", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_MATERIAL_PRESETS", "balanced, force_tracking, human_touch")) or ""),
+            "optimization_noise_quality_presets_text": str(getattr(self, "optimization_noise_quality_presets_text", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_NOISE_QUALITY_PRESETS_TEXT", "low, medium, high")) or ""),
             "optimization_object_material_presets_text": str(getattr(self, "optimization_object_material_presets_text", ", ".join([str(v) for v in list(getattr(ui_defaults, "OBJECT_MATERIAL_PRESET_OPTIONS", ("balanced",)))])) or ""),
             "optimization_material_fixed_family": str(getattr(self, "optimization_material_fixed_family", sensor_defaults.DEFAULT_TIP_MATERIAL_PROFILE) or sensor_defaults.DEFAULT_TIP_MATERIAL_PROFILE),
             "optimization_material_fixed_young": float(getattr(self, "optimization_material_fixed_young", ui_defaults.OPT_YOUNG_MIN)),
@@ -612,6 +614,27 @@ class OptimizationOrchestrationMixin:
             self._save_optimization_preferences()
             return
 
+        if kind == "noise_preset":
+            selected = set(
+                self._selected_noise_presets(
+                    getattr(
+                        self,
+                        "optimization_noise_quality_presets_text",
+                        ui_defaults.DEFAULT_OPTIMIZATION_NOISE_QUALITY_PRESETS_TEXT,
+                    )
+                )
+            )
+            preset_name = ui_defaults.canonical_noise_quality_preset(value)
+            if checked:
+                selected.add(preset_name)
+            else:
+                selected.discard(preset_name)
+            preferred_order = [str(v) for v in list(ui_defaults.NOISE_QUALITY_PRESET_OPTIONS)]
+            ordered = [name for name in preferred_order if name in selected]
+            self.optimization_noise_quality_presets_text = ", ".join(ordered)
+            self._save_optimization_preferences()
+            return
+
         if kind == "object_material_preset":
             selected = set(self._selected_object_material_presets(getattr(self, "optimization_object_material_presets_text", "")))
             preset_name = ui_defaults.canonical_object_material_preset(value)
@@ -746,6 +769,18 @@ class OptimizationOrchestrationMixin:
         return sorted(set(selected))
 
     @staticmethod
+    def _selected_noise_presets(raw_text):
+        tokens = OptimizationOrchestrationMixin._split_csv_tokens(raw_text)
+        allowed = set(ui_defaults.NOISE_QUALITY_PRESET_OPTIONS)
+        selected = []
+        for token in tokens:
+            preset = ui_defaults.canonical_noise_quality_preset(token)
+            if preset in allowed and str(token).strip():
+                selected.append(preset)
+        preferred_order = [str(v) for v in list(ui_defaults.NOISE_QUALITY_PRESET_OPTIONS)]
+        return [name for name in preferred_order if name in set(selected)]
+
+    @staticmethod
     def _selected_object_material_presets(raw_text):
         tokens = OptimizationOrchestrationMixin._split_csv_tokens(raw_text)
         preferred_order = [str(v) for v in list(getattr(ui_defaults, "OBJECT_MATERIAL_PRESET_OPTIONS", ("balanced",)))]
@@ -827,6 +862,7 @@ class OptimizationOrchestrationMixin:
         poisson_range,
         material_cfg,
         controller_cfg,
+        noise_quality_cfg=None,
     ):
         return build_optimization_evolution_spec(
             sensor_groups=sensor_groups,
@@ -836,7 +872,28 @@ class OptimizationOrchestrationMixin:
             poisson_range=poisson_range,
             material_cfg=material_cfg,
             controller_cfg=controller_cfg,
+            noise_quality_cfg=noise_quality_cfg,
         )
+
+    def _build_optimization_noise_quality_cfg(self):
+        presets = self._selected_noise_presets(
+            getattr(
+                self,
+                "optimization_noise_quality_presets_text",
+                ui_defaults.DEFAULT_OPTIMIZATION_NOISE_QUALITY_PRESETS_TEXT,
+            )
+        )
+        if not presets:
+            return {
+                "coevolve": False,
+                "presets": [str(ui_defaults.DEFAULT_NOISE_QUALITY_PRESET)],
+                "fixed": str(ui_defaults.DEFAULT_NOISE_QUALITY_PRESET),
+            }
+        return {
+            "coevolve": len(presets) > 1,
+            "presets": list(presets),
+            "fixed": str(presets[0]),
+        }
 
     def _record_optimization_individual_evolution(self, candidate, spec, evaluated_count, pop_size=1):
         return record_optimization_individual_evolution(
@@ -952,6 +1009,15 @@ class OptimizationOrchestrationMixin:
             if "controller_input_filter_gamma" in config:
                 self.state.controller_input_filter_gamma = float(config.get("controller_input_filter_gamma", getattr(self.state, "controller_input_filter_gamma", getattr(ui_defaults, "DEFAULT_CONTROLLER_INPUT_FILTER_GAMMA", 0.01))))
             self.state.controller_input_filter_enabled = True
+
+            preset_token = ui_defaults.canonical_noise_quality_preset(config.get("noise_quality_preset"))
+            preset_scales = noise_quality_preset_scales(preset_token)
+            any_active = any(float(v) > 0.0 for v in preset_scales.values())
+            self.state.sensor_noise_master_enabled = bool(any_active)
+            for component_key, scale_value in preset_scales.items():
+                scale_float = float(scale_value)
+                setattr(self.state, f"sensor_noise_{component_key}_enabled", bool(scale_float > 0.0))
+                setattr(self.state, f"sensor_noise_{component_key}_scale", scale_float)
 
             active_type = str(getattr(self.state, "controller_type", ui_defaults.DEFAULT_CONTROLLER_TYPE) or ui_defaults.DEFAULT_CONTROLLER_TYPE)
             if active_type == "MPC":
@@ -1429,11 +1495,13 @@ class OptimizationOrchestrationMixin:
         poisson_range,
         material_cfg,
         controller_cfg,
+        noise_quality_cfg=None,
     ):
         return _random_candidate_impl(
             rng, sensor_groups, families, scenarios,
             young_range, damping_range, poisson_range,
             material_cfg, controller_cfg,
+            noise_quality_cfg=noise_quality_cfg,
         )
 
     def _mutate_candidate(
@@ -1448,12 +1516,14 @@ class OptimizationOrchestrationMixin:
         poisson_range,
         material_cfg,
         controller_cfg,
+        noise_quality_cfg=None,
     ):
         mutation_ratio = float(getattr(self, "optimization_mutation_std_ratio", ui_defaults.DEFAULT_OPTIMIZATION_MUTATION_STD_RATIO))
         return _mutate_candidate_impl(
             rng, base, sensor_groups, families, scenarios,
             young_range, damping_range, poisson_range,
             material_cfg, controller_cfg, mutation_ratio,
+            noise_quality_cfg=noise_quality_cfg,
         )
 
     @staticmethod
@@ -1487,6 +1557,7 @@ class OptimizationOrchestrationMixin:
         material_cfg,
         controller_cfg,
         cma_state,
+        noise_quality_cfg=None,
     ):
         mutation_ratio = float(getattr(self, "optimization_mutation_std_ratio", ui_defaults.DEFAULT_OPTIMIZATION_MUTATION_STD_RATIO))
         cma_params = resolve_cma_params(self)
@@ -1496,6 +1567,7 @@ class OptimizationOrchestrationMixin:
             young_range, damping_range, poisson_range,
             material_cfg, controller_cfg,
             cma_state, cma_params, mutation_ratio,
+            noise_quality_cfg=noise_quality_cfg,
         )
 
     def _wait_for_optimization_runtime_reset(self, timeout_s=12.0):
@@ -1801,6 +1873,8 @@ class OptimizationOrchestrationMixin:
             "fixed_poisson": float(getattr(self, "optimization_material_fixed_poisson", ui_defaults.OPT_POISSON_MIN)),
         }
 
+        noise_quality_cfg = self._build_optimization_noise_quality_cfg()
+
         evolution_spec = self._optimization_evolution_spec(
             sensor_groups=sensor_groups,
             families=families,
@@ -1809,6 +1883,7 @@ class OptimizationOrchestrationMixin:
             poisson_range=poisson_range,
             material_cfg=material_cfg,
             controller_cfg=controller_cfg,
+            noise_quality_cfg=noise_quality_cfg,
         )
         evolution_category_counts = {
             str(param): {str(category): 0 for category in list(categories or [])}
@@ -1866,7 +1941,7 @@ class OptimizationOrchestrationMixin:
         )
 
         population = [
-            self._random_candidate(rng, sensor_groups, families, scenarios, young_range, damping_range, poisson_range, material_cfg, controller_cfg)
+            self._random_candidate(rng, sensor_groups, families, scenarios, young_range, damping_range, poisson_range, material_cfg, controller_cfg, noise_quality_cfg=noise_quality_cfg)
             for _ in range(pop_size)
         ]
 
@@ -2372,6 +2447,7 @@ class OptimizationOrchestrationMixin:
                         material_cfg,
                         controller_cfg,
                         cma_state,
+                        noise_quality_cfg=noise_quality_cfg,
                     )
                 else:
                     next_population = [dict(c) for c in elites]
@@ -2388,6 +2464,7 @@ class OptimizationOrchestrationMixin:
                             poisson_range,
                             material_cfg,
                             controller_cfg,
+                            noise_quality_cfg=noise_quality_cfg,
                         )
                         next_population.append(child)
                 population = next_population
@@ -2776,6 +2853,7 @@ class OptimizationOrchestrationMixin:
         self.optimization_material_mode = str(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_MATERIAL_MODE", "continuous"))
         self.optimization_material_backend_body_type = str(sensor_defaults.DEFAULT_TIP_BODY_TYPE)
         self.optimization_material_presets_text = str(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_MATERIAL_PRESETS", "balanced, force_tracking, human_touch"))
+        self.optimization_noise_quality_presets_text = str(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_NOISE_QUALITY_PRESETS_TEXT", "low, medium, high"))
         self.optimization_object_material_presets_text = ", ".join(
             [str(v) for v in list(getattr(ui_defaults, "OBJECT_MATERIAL_PRESET_OPTIONS", ("balanced",)))]
         )

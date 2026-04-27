@@ -105,13 +105,9 @@ class HallEffectSensor(BaseSensor):
         return float(arr[0]), float(arr[1])
 
     def _coerce_compression_m(self, context: Mapping[str, Any] | None, force_n: float) -> float:
-        if isinstance(context, Mapping):
-            try:
-                depth = float(context.get("compression_depth_m", float("nan")))
-                if math.isfinite(depth) and depth >= 0.0:
-                    return depth
-            except (TypeError, ValueError):
-                pass
+        # compression_depth_m in context is MuJoCo's contact penetration depth, derived from
+        # a different contact-stiffness model than k_elast. Using it here would corrupt the
+        # forward model (wrong z → wrong voltage → wrong inferred force). Always derive from force.
         return max(0.0, force_n) / self.k_elast_n_per_m
 
     def _dipole_field(self, x: float, y: float, z: float) -> np.ndarray:

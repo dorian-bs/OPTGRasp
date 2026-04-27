@@ -32,6 +32,16 @@ from robot_grasp.robotics.control.defaults import (  # noqa: F401
     mpc_r_to_log10,
 )
 
+# Re-export noise-quality preset metadata so dashboard code can reach it
+# through ``ui_defaults`` without importing the sensing.costs module directly.
+from robot_grasp.robotics.sensing.costs import (  # noqa: F401
+    DEFAULT_NOISE_QUALITY_PRESET,
+    NOISE_QUALITY_PRESET_OPTIONS,
+    canonical_noise_quality_preset,
+)
+
+DEFAULT_OPTIMIZATION_NOISE_QUALITY_PRESETS_TEXT = ", ".join(NOISE_QUALITY_PRESET_OPTIONS)
+
 # Import names from constants for local use in functions below.
 from .constants import (
     CONTROLLER_INPUT_FILTER_METHOD_ITEMS,
@@ -320,6 +330,7 @@ def optimization_preferences_defaults() -> dict[str, object]:
         "optimization_material_mode": str(DEFAULT_OPTIMIZATION_MATERIAL_MODE),
         "optimization_material_backend_body_type": str(sensor_defaults.DEFAULT_TIP_BODY_TYPE),
         "optimization_material_presets_text": str(DEFAULT_OPTIMIZATION_MATERIAL_PRESETS),
+        "optimization_noise_quality_presets_text": str(DEFAULT_OPTIMIZATION_NOISE_QUALITY_PRESETS_TEXT),
         "optimization_object_material_presets_text": ", ".join(material_options),
         "optimization_material_fixed_family": str(DEFAULT_OPTIMIZATION_MATERIAL_FIXED_FAMILY),
         "optimization_material_fixed_young": float(OPT_YOUNG_MIN),

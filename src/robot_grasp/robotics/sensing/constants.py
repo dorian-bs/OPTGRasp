@@ -259,8 +259,8 @@ DEFAULT_H1_K_HALL_V_PER_T = 50.0        # V/T, Hall sensor sensitivity
 DEFAULT_H1_K_ELAST_N_PER_M = 5000.0     # N/m, normal elastomer stiffness mapping force <-> compression
 DEFAULT_H1_LATERAL_K_N_PER_M = 2500.0   # N/m, lateral stiffness used to back out (x,y) from contact_xy
 DEFAULT_H1_NOISE_T_RMS = 0.0            # T, Hall-element field noise std-dev
-DEFAULT_H1_MIN_VOLTAGE_V = -5.0
-DEFAULT_H1_MAX_VOLTAGE_V = 5.0
+DEFAULT_H1_MIN_VOLTAGE_V = -15.0
+DEFAULT_H1_MAX_VOLTAGE_V = 15.0
 
 # Default tip parameter presets used by `presets.py`
 DEFAULT_TIP_LENGTH_M = 0.06

@@ -108,6 +108,7 @@ class UIOptimizationMixin(OptimizationOrchestrationMixin, OptimizationHeadlessMi
             "optimization_material_mode",
             "optimization_material_backend_body_type",
             "optimization_material_presets_text",
+            "optimization_noise_quality_presets_text",
             "optimization_object_material_presets_text",
             "optimization_material_fixed_family",
             "optimization_controller_types_text",
@@ -317,6 +318,19 @@ class UIOptimizationMixin(OptimizationOrchestrationMixin, OptimizationHeadlessMi
         for family_name, tag in dict(getattr(self, "optimization_material_preset_checkbox_tags", {}) or {}).items():
             if dpg.does_item_exist(tag):
                 dpg.set_value(tag, str(family_name) in selected_material_presets)
+
+        selected_noise_presets = set(
+            self._selected_noise_presets(
+                getattr(
+                    self,
+                    "optimization_noise_quality_presets_text",
+                    ui_defaults.DEFAULT_OPTIMIZATION_NOISE_QUALITY_PRESETS_TEXT,
+                )
+            )
+        )
+        for preset_name, tag in dict(getattr(self, "optimization_noise_preset_checkbox_tags", {}) or {}).items():
+            if dpg.does_item_exist(tag):
+                dpg.set_value(tag, str(preset_name) in selected_noise_presets)
 
         selected_object_material_presets = set(self._selected_object_material_presets(getattr(self, "optimization_object_material_presets_text", "")))
         for preset_name, tag in dict(getattr(self, "optimization_object_material_preset_checkbox_tags", {}) or {}).items():

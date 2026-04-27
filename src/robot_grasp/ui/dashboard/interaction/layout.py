@@ -1310,6 +1310,22 @@ class UILayoutMixin:
                                                 tag=tag,
                                             )
 
+                                        dpg.add_separator()
+                                        selected_noise_presets = set(self._selected_noise_presets(getattr(self, "optimization_noise_quality_presets_text", ui_defaults.DEFAULT_OPTIMIZATION_NOISE_QUALITY_PRESETS_TEXT)))
+                                        self.optimization_noise_preset_checkbox_tags = {}
+                                        dpg.add_text("Noise Quality Presets", color=(180, 180, 180, 255))
+                                        for idx, preset_name in enumerate(ui_defaults.NOISE_QUALITY_PRESET_OPTIONS):
+                                            preset_value = str(preset_name)
+                                            tag = f"ui_opt_noise_preset_cb_{idx}"
+                                            self.optimization_noise_preset_checkbox_tags[preset_value] = tag
+                                            dpg.add_checkbox(
+                                                label=preset_value,
+                                                default_value=(preset_value in selected_noise_presets),
+                                                callback=self._set_optimization_selector_checkbox,
+                                                user_data={"kind": "noise_preset", "value": preset_value},
+                                                tag=tag,
+                                            )
+
                                     with dpg.tree_node(label="Controller", default_open=False):
                                         selected_controller_types = self._selected_controller_types(getattr(self, "optimization_controller_types_text", ui_defaults.DEFAULT_OPTIMIZATION_CONTROLLER_TYPES))
                                         dpg.add_combo(

@@ -25,7 +25,7 @@ from robot_grasp.robotics.sensing.costs import (
 class TestNoiseQualityPresets(unittest.TestCase):
     def test_options_match_table_keys(self):
         self.assertEqual(set(NOISE_QUALITY_PRESET_OPTIONS), set(NOISE_QUALITY_PRESETS.keys()))
-        self.assertEqual(NOISE_QUALITY_PRESET_OPTIONS, ("low", "medium", "high"))
+        self.assertEqual(NOISE_QUALITY_PRESET_OPTIONS, ("ideal", "low", "medium", "high"))
 
     def test_cost_strictly_decreases_with_noise(self):
         c_low = noise_quality_preset_cost("low")
@@ -34,6 +34,12 @@ class TestNoiseQualityPresets(unittest.TestCase):
         self.assertGreater(c_low, c_med)
         self.assertGreater(c_med, c_high)
         self.assertGreaterEqual(c_high, 0.0)
+
+    def test_ideal_preset_has_zero_noise(self):
+        scales = noise_quality_preset_scales("ideal")
+        for value in scales.values():
+            self.assertEqual(float(value), 0.0)
+        self.assertEqual(noise_quality_preset_cost("ideal"), 0.0)
 
     def test_scales_have_four_components(self):
         for preset in NOISE_QUALITY_PRESET_OPTIONS:

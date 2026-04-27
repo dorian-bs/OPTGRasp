@@ -49,6 +49,15 @@ UNKNOWN_SENSOR_FAMILY_COST_USD: float = 200.0
 # ---------------------------------------------------------------------------
 
 NOISE_QUALITY_PRESETS: dict[str, dict[str, float]] = {
+    # Analytical reference: zero noise, not buildable.  Mirrors the "ideal"
+    # sensor family convention (cost 0, used for benchmark/testing only).
+    "ideal": {
+        "cost_usd": 0.0,
+        "white": 0.0,
+        "pink": 0.0,
+        "quantization": 0.0,
+        "impulse": 0.0,
+    },
     # Lab-grade transducer + premium ADC + EMI shielding.
     "low": {
         "cost_usd": 75.0,
@@ -77,7 +86,7 @@ NOISE_QUALITY_PRESETS: dict[str, dict[str, float]] = {
     },
 }
 
-NOISE_QUALITY_PRESET_OPTIONS: tuple[str, ...] = ("low", "medium", "high")
+NOISE_QUALITY_PRESET_OPTIONS: tuple[str, ...] = ("ideal", "low", "medium", "high")
 DEFAULT_NOISE_QUALITY_PRESET: str = "medium"
 
 
