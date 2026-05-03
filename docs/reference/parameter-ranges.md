@@ -1,8 +1,8 @@
 ---
 type: doc
 status: active
-updated: 2026-04-09
-tags: [reference, parameters, metrics, profiling]
+updated: 2026-05-03
+tags: [reference, parameters, metrics, profiling, optimization]
 ---
 
 > **Nav:** [Home](../index.md) / [Reference](.)
@@ -49,17 +49,42 @@ Consolidated reference for tunable parameters across control, optimization, and 
 | `topology_balance_gain` | Balance between proximal/distal |
 | `topology_cross_coupling` | Cross-coupling between fingers |
 
-## Optimization Config Schema
+## Optimization Runtime and Evolution
 
-Optimization config JSON must include:
+The headless runner consumes optimization-tab export fields, not a small custom
+schema. The most important numeric defaults and bounds are:
 
-| Field | Type | Description |
+| Parameter | Default | Typical Bound or Limit | Notes |
+|-----------|---------|------------------------|-------|
+| `optimization_pop_size` | `16` | `2` to `64` | Population size per generation |
+| `optimization_parallel_workers` | `8` | `>= 1` | Worker count for parallel evaluation |
+| `optimization_generations` | `40` | `1` to `200` | Total generation budget |
+| `optimization_eval_duration_s` | `2.0` | `0.25` to `15.0` | Per-candidate rollout duration |
+| `optimization_runtime_speed_scale` | `1.0` | `0.25` to `22.0` | Physics/runtime acceleration multiplier |
+| `optimization_mutation_std_ratio` | `0.15` | `0.0` to `1.0` | Legacy GA mutation scale |
+| `optimization_elite_count` | `2` | `>= 1` | Elite carry-over count |
+| `optimization_seed` | `0` | integer | Deterministic seed for candidate generation |
+| `optimization_cma_step_scale` | `1.0` | `0.05` to `3.0` | CMA-ES global step size |
+| `optimization_cma_mean_lr` | `0.65` | `0.05` to `1.0` | CMA-ES mean learning rate |
+| `optimization_cma_cov_lr` | `0.10` | `0.01` to `1.0` | CMA-ES covariance learning rate |
+| `optimization_cma_elite_frac` | `0.45` | `0.05` to `0.9` | Fraction of elites used in CMA updates |
+| `optimization_cma_cov_reg` | `1e-5` | `1e-8` to `1e-2` | Covariance regularization floor |
+| `optimization_cma_category_mutation_prob` | `0.3` | `0.0` to `1.0` | Mutation probability for categorical genes |
+
+### Optimization Export Field Groups
+
+| Field Group | Representative Keys | Meaning |
 |-------|------|-------------|
-| `generations` | int | Total generation budget |
-| `population_size` | int | Candidates per generation |
-| `scenarios` | list[str] | Scenario IDs for evaluation |
-| `fitness_weights` | dict | Component weight overrides |
-| `controller_type` | str | `"pid"` or `"mpc"` |
+| Search targets | `optimization_sensor_groups_text`, `optimization_sensor_families_text`, `optimization_scenarios_text` | Which fingertips, sensor families, and scenarios are in scope |
+| Controller search | `optimization_controller_genes_text`, `optimization_controller_types_text`, `optimization_input_filter_methods_text` | Which controller genes and filter methods can evolve |
+| Material search | `optimization_coevolve_material`, `optimization_material_mode`, `optimization_material_presets_text`, `optimization_material_fixed_*` | Whether material properties are evolved or fixed |
+| Sensor noise and cost | `optimization_noise_quality_preset`, `optimization_noise_quality_presets_text`, `optimization_coevolve_noise_quality_preset` | Noise-quality search surface tied to the manufacturing-cost term |
+| Runtime realism | `optimization_sensor_model_strict_mode`, `optimization_use_noisy_measurement` | Controls realism and fallback behavior during evaluation |
+| Objective weights | `optimization_fitness_*`, `optimization_fitness_warmup_skip_s` | Scoring trade-offs used by `compute_fitness_score()` |
+
+Headless optimization requires `optimization_sensor_model_strict_mode=true`.
+The runner rejects configs that would silently fall back to idealized sensor
+behavior.
 
 ### Convergence Detection Defaults
 
@@ -104,4 +129,5 @@ Optimization config JSON must include:
 
 > See [Control System](../design/control-system.md) for controller design context.
 > See [Optimization Engine](../design/optimization-engine.md) for optimization config details.
+> See [Manufacturing Cost Model](manufacturing-cost-model.md) for the cost-term inputs and preset values.
 > See [Tuning Controllers](../guides/tuning-controllers.md) for step-by-step tuning workflow.

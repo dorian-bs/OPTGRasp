@@ -1,7 +1,7 @@
 ---
 type: doc
 status: active
-updated: 2026-04-09
+updated: 2026-05-03
 tags: [control, pid, mpc, force-intent]
 ---
 
@@ -12,6 +12,10 @@ tags: [control, pid, mpc, force-intent]
 # Control System
 
 Force control stack for robust grasp tracking across contact regimes.
+
+If you are here to tune controller behavior rather than extend the internals,
+start with [Tuning Controllers](../guides/tuning-controllers.md) and use this
+page as the design reference.
 
 ## Control Path
 
@@ -52,6 +56,16 @@ Contact modes: `NO_CONTACT`, `RIGID`, `SOFT_ELASTIC`. Mode switching driven by m
 Two-tier solver architecture:
 1. **Primary — Compiled QP fast-path:** Calls qpOASES directly via `ca.conic()`, bypassing the SQP NLP layer entirely. Eliminates iterative overhead for 8–100x speedup. Numerically equivalent to the Opti path.
 2. **Fallback — SQP+qpOASES or IPOPT:** Used when the compiled QP build fails (e.g. horizon change mid-run). Fallback behavior is always explicit and bounded.
+
+### MPC Performance Note
+
+The direct compiled-QP path was introduced because the old Opti-based solve path
+became a bottleneck during optimization batches, especially at larger horizons.
+The current fast path reduces solve cost by roughly 8.6x to 102x across the
+measured horizon sweep while keeping the bounded fallback path available.
+
+Use the [MPC runtime cost report](../reports/mpc-optimization-runtime-cost-2026-04-08.md)
+for the benchmark table and design rationale.
 
 ## Controller Input Filtering (Smart Force)
 

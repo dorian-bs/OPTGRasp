@@ -1,11 +1,37 @@
 ---
 type: guide
 status: active
-updated: 2026-04-16
+updated: 2026-05-03
 tags: [performance, profiling, optimization, agent-workflow]
 ---
 
-# Micro-Profile & Iterative Optimization Prompt
+> **Nav:** [Home](../index.md) / [Guides](.)
+>
+> **Micro-Profile & Iterative Optimization** | [Force-Response Validation](force-response-validation.md) | [Optimization Engine](../design/optimization-engine.md) | [Test Commands](../testing/test-commands.md)
+
+# Micro-Profile & Iterative Optimization
+
+Reusable workflow and prompt for performance work on a known hot path.
+
+Use this page when you already know which function or module is too slow and
+you want a disciplined, measurement-first optimization loop. The core rule is
+simple: baseline first, then one change at a time, then re-measure.
+
+## When To Use It
+
+- You have identified a specific slow path in runtime, optimization, or
+   validation code.
+- You want an agent or contributor to optimize without batching speculative
+   changes.
+- You need before and after measurements that survive code review.
+
+## How To Use This Page
+
+1. Identify the target function or module.
+2. Provide the prompt below to the agent together with the target path.
+3. Require focused tests and profiling after every single change.
+4. Keep the final report with the benchmark deltas so future regressions have a
+    baseline.
 
 > Give this prompt to an agent along with the target function/module to optimize.
 

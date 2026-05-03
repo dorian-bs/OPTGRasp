@@ -56,8 +56,10 @@ data/        XML scenes, control profiles, sensor models, scenarios
 | Module map | `docs/design/module-map.md` |
 | Control system | `docs/design/control-system.md` |
 | Sensor modeling | `docs/design/sensor-modeling.md` |
+| GPU acceleration | `docs/design/gpu-acceleration.md` |
 | UI subsystem | `docs/design/ui-subsystem.md` |
 | Optimization engine | `docs/design/optimization-engine.md` |
+| Manufacturing cost model | `docs/reference/manufacturing-cost-model.md` |
 | N1 equations | `docs/reference/n1-equation-sheet.md` |
 | Paper reference | `docs/reference/paper-hardman-2025.md` |
 | Parameter ranges | `docs/reference/parameter-ranges.md` |
@@ -67,9 +69,11 @@ data/        XML scenes, control profiles, sensor models, scenarios
 | Adding sensors | `docs/guides/adding-sensor-families.md` |
 | Force-response validation | `docs/guides/force-response-validation.md` |
 | Fingertip characterization | `docs/guides/fingertip-characterization.md` |
+| Micro-profile workflow | `docs/guides/micro-profile-iterative-optimization.md` |
 | Test organization | `docs/testing/test-organization.md` |
 | Test commands | `docs/testing/test-commands.md` |
 | LLM workflow | `docs/llm/agent-workflow.md` |
+| MPC runtime cost report | `docs/reports/mpc-optimization-runtime-cost-2026-04-08.md` |
 | Optimisation audit (2026-04-27) | `docs/reports/optimization-audit-2026-04-27.md` |
 | Optimisation overhaul pack | `docs/prompt-packs/optimization-overhaul-2026-04-27/` |
 

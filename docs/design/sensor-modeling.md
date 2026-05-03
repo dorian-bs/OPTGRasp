@@ -1,7 +1,7 @@
 ---
 type: doc
 status: active
-updated: 2026-04-27
+updated: 2026-05-03
 tags: [sensor, n1, p1, a2, r1, d1, h1, tactile]
 ---
 
@@ -26,6 +26,10 @@ Sensor behavior must be empirically grounded while remaining stable in real-time
 | `H1` | Hall-effect magnetic | Magnetic dipole displaced by elastomer compression, multi-axis (Bx, By, Bz) Hall voltages. |
 
 Unknown model names safely fall back to `ideal`. Family routing is normalized and explicit in the factory layer.
+
+Optimization uses a separate [Manufacturing Cost Model](../reference/manufacturing-cost-model.md)
+to score sensor-family and noise-quality choices. That cost reference is about
+search trade-offs, not about the forward physics documented here.
 
 Concrete model classes live one-per-file under `robot_grasp/robotics/sensing/models/` (`_base.py`, `ideal.py`, `passive_p1.py`, `pneumatic_n1.py`, `surrogate_a2.py`, `resistive_r1.py`, `piezoelectric_d1.py`, `hall_h1.py`). The package `__init__.py` re-exports the canonical public surface.
 
@@ -182,3 +186,5 @@ Fallback to `ideal` is allowed as a safe baseline but must stay explicit and obs
 
 > See [Test Commands](../testing/test-commands.md) for sensor-domain validation commands.
 > See [Adding Sensor Families](../guides/adding-sensor-families.md) for implementing new sensor types.
+> See [Force-Response Validation](../guides/force-response-validation.md) for comparison against experimental data.
+> See [Manufacturing Cost Model](../reference/manufacturing-cost-model.md) for optimization-side family and noise costs.

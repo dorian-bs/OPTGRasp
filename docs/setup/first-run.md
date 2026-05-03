@@ -1,7 +1,7 @@
 ---
 type: doc
 status: active
-updated: 2026-04-09
+updated: 2026-05-03
 tags: [setup, first-run, commands]
 ---
 
@@ -10,6 +10,10 @@ tags: [setup, first-run, commands]
 > [Installation](installation.md) | **First Run**
 
 # First Run
+
+This page is the fast path for common entry points. Use [docs/index.md](../index.md)
+when you need the full documentation map and [run/README.md](../../run/README.md)
+when you need the executable script inventory.
 
 ## Run the Interactive UI
 
@@ -36,12 +40,12 @@ python run/model_validation/train_a2_surrogate.py
 
 # Headless optimization (single XML)
 python run/optimization/run_headless_optimization.py \
-  --config data/plots/optimization/example_config.json \
+  --config data/control_profiles/optimization_fixed_defaults.json \
   --xml pincer/two_finger/scene.xml
 
 # Headless optimization (all XMLs)
 python run/optimization/run_headless_optimization.py \
-  --config data/plots/optimization/example_config.json \
+  --config data/control_profiles/optimization_fixed_defaults.json \
   --all-xml
 
 # Architecture dependency graph
@@ -57,4 +61,5 @@ python run/architecture/codebase_analysis/analyze_codebase_graph.py \
 - [Control System](../design/control-system.md) — force control and tuning
 - [Sensor Modeling](../design/sensor-modeling.md) — sensor families and pipeline
 - [Optimization Engine](../design/optimization-engine.md) — headless optimization and profiling
+- [run/README.md](../../run/README.md) — executable scripts and profiling tools
 - [Robot Onboarding](../guides/robot-onboarding.md) — adding new robot XMLs

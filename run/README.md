@@ -1,7 +1,7 @@
 ---
 type: doc
 status: active
-updated: 2026-04-27
+updated: 2026-05-03
 tags: [run, entry-points, navigation]
 ---
 
@@ -29,8 +29,10 @@ This directory contains all executable scripts. The library lives under
 > **Known duplication**: `model_validation/` contains both top-level scripts and a
 > nested `model_validation/force_response/` package with identical filenames
 > (`compare_force_response.py`, `experimental_data.py`, `indentation_sim.py`).
-> One copy is the canonical entry point; the other is library code consumed by
-> the package. Confirm with the maintainer before deleting either set.
+> Prefer the top-level `run/model_validation/*.py` commands for repo-root usage
+> and user-facing documentation. The nested `force_response/` copies are older
+> standalone surfaces with their own import bootstrapping and are not the
+> primary entry points referenced by the README or docs.
 
 ## Architecture / profiling (developer tooling)
 
@@ -59,3 +61,5 @@ investigating performance regressions or producing architectural reports.
 - Scripts under `architecture/` and `model_validation/` are **not** part of
   the test suite and may grow stale; check with the team before relying on
   their output for production decisions.
+- See `docs/index.md` and `docs/guides/force-response-validation.md` for the
+  canonical documentation routes into these scripts.

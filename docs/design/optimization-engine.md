@@ -1,13 +1,13 @@
 ---
 type: doc
 status: active
-updated: 2026-04-28
-tags: [optimization, cma-es, headless, fitness, profiling]
+updated: 2026-05-03
+tags: [optimization, cma-es, headless, fitness, profiling, gpu]
 ---
 
 > **Nav:** [Home](../index.md) / [Design](.)
 >
-> [Runtime](runtime-architecture.md) | [Module Map](module-map.md) | [Control](control-system.md) | [Sensors](sensor-modeling.md) | [UI](ui-subsystem.md) | **Optimization**
+> [Runtime](runtime-architecture.md) | [Module Map](module-map.md) | [Control](control-system.md) | [Sensors](sensor-modeling.md) | [UI](ui-subsystem.md) | **Optimization** | [GPU Acceleration](gpu-acceleration.md)
 
 # Optimization Engine
 
@@ -18,25 +18,27 @@ Production optimization and model-validation workflows.
 **Entrypoint:** `run/optimization/run_headless_optimization.py`
 
 Runs evolutionary optimization without the UI renderer. Optimizes controller parameters across one or more XML assets.
+The runner consumes JSON exported from the dashboard optimization tab and maps
+its `optimization_*` fields onto a headless session before starting the batch.
 
 ### CLI
 
 ```bash
 # Single XML
 python run/optimization/run_headless_optimization.py \
-  --config data/plots/optimization/example_config.json \
+  --config data/control_profiles/optimization_fixed_defaults.json \
   --xml pincer/two_finger/scene.xml
 
 # Multiple XMLs
 python run/optimization/run_headless_optimization.py \
-  --config data/plots/optimization/example_config.json \
+  --config data/control_profiles/optimization_fixed_defaults.json \
   --xml pincer/two_finger/scene.xml \
   --xml pincer/two_finger/other_scene.xml \
   --result-prefix nightly
 
 # All supported XMLs
 python run/optimization/run_headless_optimization.py \
-  --config data/plots/optimization/example_config.json \
+  --config data/control_profiles/optimization_fixed_defaults.json \
   --all-xml
 ```
 
@@ -47,6 +49,14 @@ Headless optimization always runs with strict sensor-model checks enabled. Missi
 ### Architecture
 
 The headless runner reuses `SharedState` + `PhysicsThread` without a renderer. It mounts the optimization flow, iterates generations, and saves per-XML results. Dependencies are injected — the runner does not import from `ui/`.
+
+```text
+Interactive mode:
+  UIManager <-> SharedState <-> PhysicsThread
+
+Headless mode:
+  Headless runner <-> SharedState <-> PhysicsThread
+```
 
 Key modules:
 - `optimization/headless_runner.py` — orchestration (dependency-injected, no UI imports)
@@ -68,22 +78,31 @@ Fitness is computed by `compute_fitness_score()` in `optimization/core/fitness.p
 | Overshoot safety | `overshoot` | Penalizes measured force above target |
 | Smoothness | `smoothness` | Combines error variance and step-to-step jitter |
 | Runtime effort | `effort` | Penalizes actuator command magnitude |
-| Manufacturing cost | `cost` | Penalizes estimated sensor-family and noise-quality preset cost |
+| Manufacturing cost | `cost` | Penalizes estimated sensor-family and noise-quality preset cost. See [Manufacturing Cost Model](../reference/manufacturing-cost-model.md). |
 
 ### Gene Encoding
 
 Each candidate is a flat numpy vector mapping to controller parameters via the variable registry (`optimization/variables/registry.py`). Bounds are per-gene with log-scale support for parameters spanning orders of magnitude (MPC weights).
 
-### Config Schema
+### Exported Config Surface
 
-Optimization config JSON must include:
-- `generations` (int): Total generation budget
-- `population_size` (int): Candidates per generation
-- `scenarios` (list[str]): Scenario IDs for evaluation
-- `fitness_weights` (dict): Component weight overrides
-- `controller_type` (str): `"pid"` or `"mpc"`
+The headless runner no longer consumes a tiny standalone schema. It expects the
+same exported optimization-tab fields used by the UI and fills missing values
+from `optimization_preferences_defaults()`.
 
-Schema validation is enforced by `PersistenceService` using structural validators in `ui/runtime/shared/schemas.py`.
+| Field Group | Representative Keys | Purpose |
+|---|---|---|
+| Search-space selection | `optimization_sensor_groups_text`, `optimization_sensor_families_text`, `optimization_scenarios_text` | Chooses the robot tips, sensor families, and scenario set evaluated by the batch |
+| Controller search surface | `optimization_controller_genes_text`, `optimization_controller_types_text`, `optimization_input_filter_methods_text` | Chooses which controller parameters and filter methods can evolve |
+| Evolution budget | `optimization_pop_size`, `optimization_generations`, `optimization_parallel_workers`, `optimization_algorithm`, `optimization_seed`, `optimization_cma_*` | Sets population size, generation count, worker count, algorithm, and CMA-ES tuning |
+| Runtime and realism | `optimization_eval_duration_s`, `optimization_runtime_speed_scale`, `optimization_sensor_model_strict_mode`, `optimization_use_noisy_measurement` | Controls evaluation duration, simulation speed, strict sensor validation, and noisy measurement use |
+| Objective weights | `optimization_fitness_tracking_weight`, `optimization_fitness_overshoot_weight`, `optimization_fitness_smoothness_weight`, `optimization_fitness_effort_weight`, `optimization_fitness_cost_weight`, `optimization_fitness_warmup_skip_s` | Sets the scoring trade-offs |
+| Material and hardware coevolution | `optimization_coevolve_material`, `optimization_material_*`, `optimization_noise_quality_preset`, `optimization_noise_quality_presets_text`, `optimization_coevolve_noise_quality_preset` | Expands the search beyond controller gains into materials and sensing cost/noise choices |
+| Output naming | `optimization_result_name` | Names saved result payloads |
+
+Important runtime rule: `optimization_sensor_model_strict_mode` must stay true
+for headless runs. The runner rejects configs that allow silent sensor-model
+fallbacks.
 
 ### Reproducibility
 
@@ -92,6 +111,16 @@ Schema validation is enforced by `PersistenceService` using structural validator
 - Schema-versioned result payloads.
 - Same `SharedState` and control lifecycle as interactive mode.
 - Strict sensor-model validation in headless runs; realism fallbacks are UI-only experimentation tools, not optimization defaults.
+
+### Acceleration Paths
+
+- **CPU path**: authoritative reference implementation for optimization.
+- **GPU path**: optional batch-acceleration surface with known parity gaps in
+  force-intent logic, scenario replay, fitness metrics, MPC constraints, and
+  candidate parameter application.
+
+Use [GPU Acceleration](gpu-acceleration.md) when you need throughput guidance,
+but validate final candidates on CPU.
 
 ### Convergence Detection and Early Stopping
 
@@ -142,6 +171,13 @@ To disable early stopping, set `patience` higher than `generations` or `min_gene
 - Train and validation sets are always disjoint; duplicates in the input pool are removed.
 
 The `summary()` method returns a dict with `validation_fitness_history`, `generalization_gap_history`, `final_validation_fitness`, `final_generalization_gap`, and `mean_generalization_gap` for inclusion in optimization result payloads.
+
+### Outputs
+
+Each XML run emits a result payload and may also write a progress snapshot when
+`--progress-file` is supplied. Progress snapshots include the current XML,
+generation index, best fitness, generation histories, and completion status so
+long runs can be monitored without opening the UI.
 
 ## A2 Surrogate Training
 
@@ -198,5 +234,6 @@ python run/architecture/codebase_analysis/analyze_codebase_graph.py \
 Generates import/call dependency graph and coupling hotspot report.
 
 > See [Test Commands](../testing/test-commands.md) for optimization-domain validation commands.
-> See [Parameter Ranges](../reference/parameter-ranges.md) for profiling metrics glossary and config parameters.
+> See [Parameter Ranges](../reference/parameter-ranges.md) for profiling metrics, defaults, and optimization field ranges.
+> See [Manufacturing Cost Model](../reference/manufacturing-cost-model.md) for the cost-term inputs.
 > See [Control System](control-system.md) for controller parameters being optimized.

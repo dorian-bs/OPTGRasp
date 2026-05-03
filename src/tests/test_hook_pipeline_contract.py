@@ -65,14 +65,25 @@ class TestHookPipelineContract(unittest.TestCase):
         command = data["hooks"]["PostToolUse"][0]["command"]
         self.assertIn("post_tool_gate.py", command)
 
-    def test_pipeline_command_uses_shared_payload_and_repo_python_fallback(self) -> None:
-        """Require shared payload piping and deterministic interpreter fallback wiring."""
+    def test_pipeline_commands_use_shell_neutral_python_invocation(self) -> None:
+        """Require python-based command wiring without Bash-specific syntax."""
         data = json.loads(HOOK_CONFIG_PATH.read_text(encoding="utf-8"))
-        for entry in data["hooks"]["PostToolUse"]:
-            command = entry["command"]
-            self.assertIn('PAYLOAD="$(cat)"', command)
-            self.assertIn('PY_BIN="$REPO_ROOT/.venv/bin/python"', command)
-            self.assertIn('if [ ! -x "$PY_BIN" ]; then PY_BIN="python3"; fi', command)
+        commands = [
+            data["hooks"]["PreToolUse"][0]["command"],
+            data["hooks"]["PostToolUse"][0]["command"],
+            data["hooks"]["PostToolUse"][1]["command"],
+        ]
+        expected_scripts = [
+            "pre_tool_safety_gate.py",
+            "post_tool_gate.py",
+            "post_architecture_gate.py",
+        ]
+
+        for command, expected_script in zip(commands, expected_scripts):
+            self.assertTrue(command.strip().startswith("python "))
+            self.assertIn(expected_script, command)
+            self.assertNotIn('PAYLOAD="$(cat)"', command)
+            self.assertNotIn('if [ ! -x "$PY_BIN" ]; then PY_BIN="python3"; fi', command)
 
     def test_pipeline_referenced_gate_scripts_exist(self) -> None:
         """Ensure all hook scripts referenced by the pipeline exist."""
