@@ -1,7 +1,7 @@
 ---
 type: reference
 status: active
-updated: 2026-04-07
+updated: 2026-05-03
 tags: [performance, runtime, profiling, context]
 ---
 
@@ -45,7 +45,7 @@ profiler and `data/plots/performance_profile/latest/` for the full results.
 |----------|---------------|-------|
 | `mjr_readPixels` | 0.948 | Dominant render cost |
 | `_get_observations` | 0.862 | Sensor observation pipeline |
-| `mjr_render` | 0.208 | GPU render |
+| `mjr_render` | 0.208 | Graphics render |
 | `_compute_force_observation` | 0.607 | Sensor force computation |
 | `_append_plot_and_debug` | 0.461 | Telemetry publication |
 | `_advance_controller_with_sim_time` | 0.245 | Controller advance |

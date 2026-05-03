@@ -26,7 +26,6 @@ prompt(s) you are about to execute, then the listed source files.
   and it is read-only).
 - No source file >1,000 lines.
 - Use `log_event()`, never `print()`.
-- Do NOT modify `optimization/gpu/` files unless the user explicitly says so.
 
 ## Subsystem Map
 

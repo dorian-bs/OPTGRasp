@@ -2,12 +2,12 @@
 type: doc
 status: active
 updated: 2026-05-03
-tags: [optimization, cma-es, headless, fitness, profiling, gpu]
+tags: [optimization, cma-es, headless, fitness, profiling]
 ---
 
 > **Nav:** [Home](../index.md) / [Design](.)
 >
-> [Runtime](runtime-architecture.md) | [Module Map](module-map.md) | [Control](control-system.md) | [Sensors](sensor-modeling.md) | [UI](ui-subsystem.md) | **Optimization** | [GPU Acceleration](gpu-acceleration.md)
+> [Runtime](runtime-architecture.md) | [Module Map](module-map.md) | [Control](control-system.md) | [Sensors](sensor-modeling.md) | [UI](ui-subsystem.md) | **Optimization**
 
 # Optimization Engine
 
@@ -112,15 +112,12 @@ fallbacks.
 - Same `SharedState` and control lifecycle as interactive mode.
 - Strict sensor-model validation in headless runs; realism fallbacks are UI-only experimentation tools, not optimization defaults.
 
-### Acceleration Paths
+### Execution Modes
 
-- **CPU path**: authoritative reference implementation for optimization.
-- **GPU path**: optional batch-acceleration surface with known parity gaps in
-  force-intent logic, scenario replay, fitness metrics, MPC constraints, and
-  candidate parameter application.
-
-Use [GPU Acceleration](gpu-acceleration.md) when you need throughput guidance,
-but validate final candidates on CPU.
+Optimization runs on the CPU reference path only. When
+`optimization_parallel_workers > 1`, orchestration fans out evaluations across
+hidden worker processes; otherwise it evaluates candidates in the single shared
+runtime.
 
 ### Convergence Detection and Early Stopping
 

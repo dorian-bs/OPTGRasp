@@ -1,7 +1,7 @@
 ---
 type: prompt-pack
 status: active
-updated: 2026-04-10
+updated: 2026-05-03
 tags: [tech-debt, refactor, governance, thread-safety, decomposition]
 ---
 
@@ -32,10 +32,6 @@ A senior-dev audit identified **62 concrete issues** across 7 major areas:
    `Exception` catches, and a 185-line update method.
 7. Cross-cutting: 5 files exceed the 1000-line governance limit, 7 bare
    `Exception` catches, and missing type annotations throughout SharedState.
-
-> **Note**: GPU/JAX parity issues (pid_jax.py, mpc_jax.py, evaluator.py) are
-> known but **excluded from this pack** — they will be addressed in a dedicated
-> pass when the user explicitly requests it. Do not modify `optimization/gpu/`.
 
 ## Context File
 
@@ -105,4 +101,3 @@ Phase 3 (serial):   prompt-7   (validation gate — needs all prior prompts)
 8. No method exceeds 200 lines
 9. `test_layer_constraints.py` passes (import layering preserved)
 10. `test_agentic_markdown_governance_contract.py` passes
-11. No files under `optimization/gpu/` were modified

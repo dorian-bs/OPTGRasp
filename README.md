@@ -39,7 +39,7 @@ If OpenGL is unstable, use `mjpython` instead of `python`.
 | Runtime and architecture | [docs/design/runtime-architecture.md](docs/design/runtime-architecture.md), [docs/design/module-map.md](docs/design/module-map.md) |
 | Control and tuning | [docs/design/control-system.md](docs/design/control-system.md), [docs/guides/tuning-controllers.md](docs/guides/tuning-controllers.md), [docs/reference/parameter-ranges.md](docs/reference/parameter-ranges.md) |
 | Sensors and validation | [docs/design/sensor-modeling.md](docs/design/sensor-modeling.md), [docs/guides/adding-sensor-families.md](docs/guides/adding-sensor-families.md), [docs/guides/force-response-validation.md](docs/guides/force-response-validation.md), [docs/reference/manufacturing-cost-model.md](docs/reference/manufacturing-cost-model.md) |
-| Optimization and profiling | [docs/design/optimization-engine.md](docs/design/optimization-engine.md), [docs/design/gpu-acceleration.md](docs/design/gpu-acceleration.md), [docs/guides/micro-profile-iterative-optimization.md](docs/guides/micro-profile-iterative-optimization.md) |
+| Optimization and profiling | [docs/design/optimization-engine.md](docs/design/optimization-engine.md), [docs/guides/micro-profile-iterative-optimization.md](docs/guides/micro-profile-iterative-optimization.md) |
 | Troubleshooting and tests | [docs/reference/troubleshooting.md](docs/reference/troubleshooting.md), [docs/testing/test-commands.md](docs/testing/test-commands.md), [docs/testing/test-organization.md](docs/testing/test-organization.md) |
 | Contributor and agent surfaces | [CLAUDE.md](CLAUDE.md), [docs/llm/agent-workflow.md](docs/llm/agent-workflow.md), [.github/copilot-instructions.md](.github/copilot-instructions.md) |
 

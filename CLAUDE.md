@@ -18,7 +18,7 @@ realism > determinism > performance > convenience
 7. No `except Exception:` in new code — catch the narrowest applicable types.
 8. No backward-compatibility shims — fix interfaces directly.
 9. No source file >1,000 lines — decompose.
-10. Do NOT modify GPU/JAX code (`optimization/gpu/`: `pid_jax.py`, `mpc_jax.py`, `sensors_jax.py`, `evaluator.py`, `batching.py`, `availability.py`) without explicit instruction; known parity issues will be addressed in a dedicated pass.
+10. Optimization evaluation remains CPU-only; keep UI, runtime, and docs aligned with that contract.
 
 Governance files (this file, agents, instructions, hooks) may be updated when justified, documented in the commit, and tests stay green.
 
@@ -56,7 +56,6 @@ data/        XML scenes, control profiles, sensor models, scenarios
 | Module map | `docs/design/module-map.md` |
 | Control system | `docs/design/control-system.md` |
 | Sensor modeling | `docs/design/sensor-modeling.md` |
-| GPU acceleration | `docs/design/gpu-acceleration.md` |
 | UI subsystem | `docs/design/ui-subsystem.md` |
 | Optimization engine | `docs/design/optimization-engine.md` |
 | Manufacturing cost model | `docs/reference/manufacturing-cost-model.md` |

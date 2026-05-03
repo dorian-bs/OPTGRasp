@@ -1,7 +1,7 @@
 ---
 type: prompt-pack-context
 status: active
-updated: 2026-04-10
+updated: 2026-05-03
 tags: [tech-debt, refactor, governance, thread-safety, decomposition]
 ---
 
@@ -18,10 +18,6 @@ module. All prompts in this pack must read this file before starting.
 The audit identified **62 concrete issues** across 7 major areas. The table
 below summarizes the top-level gaps; per-prompt sections detail the specific
 items.
-
-> **Note**: GPU/JAX parity issues are known but **excluded from this pack** —
-> they will be addressed in a dedicated pass when the user explicitly requests it.
-> Do not modify any files under `optimization/gpu/`.
 
 | # | Gap | Severity | Affected Modules | Prompt |
 |---|-----|----------|------------------|--------|

@@ -21,7 +21,7 @@ or deep reference material as needed.
 | Understand the runtime loop and shared-state boundaries | [Runtime Architecture](design/runtime-architecture.md) |
 | Tune or debug controller behavior | [Control System](design/control-system.md), [Tuning Controllers](guides/tuning-controllers.md), [Parameter Ranges](reference/parameter-ranges.md) |
 | Work on sensor families, calibration, or validation | [Sensor Modeling](design/sensor-modeling.md), [Adding Sensor Families](guides/adding-sensor-families.md), [Force-Response Validation](guides/force-response-validation.md), [Fingertip Characterization](guides/fingertip-characterization.md), [Manufacturing Cost Model](reference/manufacturing-cost-model.md) |
-| Run or extend optimization workflows | [Optimization Engine](design/optimization-engine.md), [Micro-Profile & Iterative Optimization](guides/micro-profile-iterative-optimization.md), [GPU Acceleration](design/gpu-acceleration.md), [Parameter Ranges](reference/parameter-ranges.md) |
+| Run or extend optimization workflows | [Optimization Engine](design/optimization-engine.md), [Micro-Profile & Iterative Optimization](guides/micro-profile-iterative-optimization.md), [Parameter Ranges](reference/parameter-ranges.md) |
 | Diagnose failures or find the right regression command | [Troubleshooting](reference/troubleshooting.md), [Test Commands](testing/test-commands.md), [Test Organization](testing/test-organization.md) |
 
 ## Repository Surfaces
@@ -50,7 +50,6 @@ or deep reference material as needed.
 | [Sensor Modeling](design/sensor-modeling.md) | Sensor families (ideal/P1/N1/A2), pipeline, sign conventions, tip materials |
 | [UI Subsystem](design/ui-subsystem.md) | Dashboard mixins, SharedState thread boundary, DPG item-tag contract |
 | [Optimization Engine](design/optimization-engine.md) | Headless CLI, CMA-ES, fitness components, convergence, cross-validation |
-| [GPU Acceleration](design/gpu-acceleration.md) | Optional JAX/MJX acceleration path, availability contract, parity guardrails |
 
 ## Reference
 

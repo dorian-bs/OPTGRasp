@@ -1,7 +1,7 @@
 ---
 type: prompt
 status: active
-updated: 2026-04-10
+updated: 2026-05-03
 tags: [tech-debt, orchestration, ui, decomposition, duplication]
 depends-on: [prompt-1-shared-state-decomposition]
 ---
@@ -162,7 +162,7 @@ OPTIMIZATION_NO_DATA_FITNESS_PENALTY = -1e6
 OPTIMIZATION_RESET_TIMEOUT_S = 12.0
 OPTIMIZATION_BUDGET_GUARD_MULTIPLIER = 256
 OPTIMIZATION_MIN_WORKER_TIMEOUT_S = 30.0
-GPU_WARMUP_FRACTION = 0.15
+OPTIMIZATION_WARMUP_FRACTION = 0.15
 
 # layout tab builders
 DEFAULT_LEFT_PANEL_WIDTH = 420

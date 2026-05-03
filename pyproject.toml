@@ -36,11 +36,6 @@ docs = [
     "sphinx>=7.0,<9.0",
     "sphinx-rtd-theme>=2.0,<3.0",
 ]
-gpu = [
-    "jax[cuda12]>=0.4.20",
-    "mujoco-mjx>=3.0",
-    "jaxopt>=0.8",
-]
 
 [tool.setuptools.packages.find]
 where = ["src"]

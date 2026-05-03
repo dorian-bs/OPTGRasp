@@ -1646,22 +1646,6 @@ class UILayoutMixin:
                                         user_data="live_preview_enabled",
                                         tag="ui_perf_live_preview_enabled",
                                     )
-                                    _mjx_ok = False
-                                    try:
-                                        from robot_grasp.optimization.gpu.availability import is_mjx_available
-                                        _mjx_ok = is_mjx_available()
-                                    except ImportError:
-                                        pass
-                                    dpg.add_checkbox(
-                                        label="GPU Acceleration (MJX)",
-                                        default_value=bool(getattr(self.state, "optimization_gpu_enabled", False)),
-                                        callback=self._set_var,
-                                        user_data="optimization_gpu_enabled",
-                                        tag="ui_perf_gpu_enabled",
-                                        enabled=_mjx_ok,
-                                    )
-                                    if not _mjx_ok:
-                                        dpg.add_text("(JAX/MJX not installed)", color=(150, 150, 150))
 
                                 with dpg.collapsing_header(label="Signal Processing", default_open=False):
                                     dpg.add_combo(list(ui_defaults.SENSOR_SIGN_MODE_ITEMS), default_value=str(getattr(self.state, "sensor_sign_mode", ui_defaults.DEFAULT_SENSOR_SIGN_MODE_FALLBACK) or ui_defaults.DEFAULT_SENSOR_SIGN_MODE_FALLBACK), label="Sensor Sign Mode",
