@@ -76,7 +76,13 @@ class PiezoelectricSensor(BaseSensor):
         self._sensitivity_v_per_n: float = (self.d33_c_per_n * self.n_stack) / self.c_s_f
         self._prev_force_n: float = 0.0
         self._voltage_v: float = 0.0
+        self._infer_prev_voltage_v: float = 0.0
         self._integrated_force_n: float = 0.0
+        self._last_step_prev_voltage_v: float = 0.0
+        self._last_step_prev_integrated_force_n: float = 0.0
+        self._last_step_decay: float = 1.0
+        self._last_step_leak: float = 1.0
+        self._last_step_has_inverse: bool = False
 
     @property
     def tau_s(self) -> float:
@@ -98,6 +104,25 @@ class PiezoelectricSensor(BaseSensor):
             out = min(out, self.vmax)
         return out
 
+    def _integrate_voltage_reading(
+        self,
+        *,
+        measured_voltage_v: float,
+        prev_voltage_v: float,
+        prev_integrated_force_n: float,
+        decay: float,
+        leak: float,
+    ) -> float:
+        """Invert one high-pass voltage sample into the leaky force estimate."""
+
+        if abs(self._sensitivity_v_per_n) <= 1e-12:
+            delta_force_recovered = 0.0
+        else:
+            delta_force_recovered = (
+                float(measured_voltage_v) * float(decay) - float(prev_voltage_v)
+            ) / self._sensitivity_v_per_n
+        return float((float(leak) * float(prev_integrated_force_n)) + delta_force_recovered)
+
     def read(self, ideal_force: float | np.ndarray, dt: float | None = None, context: Mapping[str, Any] | None = None) -> float:
         """Step the high-pass dynamics and return the new sensor voltage."""
         _ = context
@@ -108,7 +133,6 @@ class PiezoelectricSensor(BaseSensor):
         except (TypeError, ValueError):
             dt_s = None
 
-        prev_voltage = self._voltage_v
         delta_force = force_n - self._prev_force_n
         if dt_s is None or dt_s <= 0.0:
             voltage = self._voltage_v
@@ -123,16 +147,24 @@ class PiezoelectricSensor(BaseSensor):
 
         if dt_s is not None and dt_s > 0.0:
             decay = 1.0 + (dt_s / self._tau_s)
-            if abs(self._sensitivity_v_per_n) > 1e-12:
-                delta_force_recovered = (
-                    measured_voltage * decay - prev_voltage
-                ) / self._sensitivity_v_per_n
-            else:
-                delta_force_recovered = 0.0
             leak = math.exp(-dt_s / self.integrator_leak_tau_s)
-            self._integrated_force_n = (
-                leak * self._integrated_force_n + delta_force_recovered
+            prev_infer_voltage = self._infer_prev_voltage_v
+            prev_integrated_force = self._integrated_force_n
+            self._last_step_prev_voltage_v = prev_infer_voltage
+            self._last_step_prev_integrated_force_n = prev_integrated_force
+            self._last_step_decay = decay
+            self._last_step_leak = leak
+            self._last_step_has_inverse = True
+            self._integrated_force_n = self._integrate_voltage_reading(
+                measured_voltage_v=measured_voltage,
+                prev_voltage_v=prev_infer_voltage,
+                prev_integrated_force_n=prev_integrated_force,
+                decay=decay,
+                leak=leak,
             )
+            self._infer_prev_voltage_v = measured_voltage
+        else:
+            self._last_step_has_inverse = False
 
         self._voltage_v = measured_voltage
         self._prev_force_n = force_n
@@ -146,10 +178,30 @@ class PiezoelectricSensor(BaseSensor):
         constant ``integrator_leak_tau_s``. The estimate tracks the applied
         force during dynamic phases and decays toward zero under sustained
         static contact, mirroring the physical static-blindness of charge-mode
-        piezoelectric sensors. The ``reading`` argument is accepted for API
-        symmetry; the inversion uses voltage history captured during ``read``.
+        piezoelectric sensors. When the runtime injects measurement noise after
+        ``read``, the supplied ``reading`` replaces the clean voltage for the
+        current inverse step so plotted/controller force estimates remain
+        measurement-driven.
         """
-        _ = reading
+
+        if not self._last_step_has_inverse:
+            return float(self._integrated_force_n)
+
+        try:
+            measured_voltage = _float_force(reading)
+        except (IndexError, TypeError, ValueError):
+            return float(self._integrated_force_n)
+        if not math.isfinite(measured_voltage):
+            return float(self._integrated_force_n)
+
+        self._integrated_force_n = self._integrate_voltage_reading(
+            measured_voltage_v=measured_voltage,
+            prev_voltage_v=self._last_step_prev_voltage_v,
+            prev_integrated_force_n=self._last_step_prev_integrated_force_n,
+            decay=self._last_step_decay,
+            leak=self._last_step_leak,
+        )
+        self._infer_prev_voltage_v = measured_voltage
         return float(self._integrated_force_n)
 
     def signal_vector(self) -> np.ndarray:
@@ -160,4 +212,10 @@ class PiezoelectricSensor(BaseSensor):
         """Clear voltage, previous force and the leaky integrator state."""
         self._prev_force_n = 0.0
         self._voltage_v = 0.0
+        self._infer_prev_voltage_v = 0.0
         self._integrated_force_n = 0.0
+        self._last_step_prev_voltage_v = 0.0
+        self._last_step_prev_integrated_force_n = 0.0
+        self._last_step_decay = 1.0
+        self._last_step_leak = 1.0
+        self._last_step_has_inverse = False

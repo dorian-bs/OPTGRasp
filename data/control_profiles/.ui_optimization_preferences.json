@@ -2,7 +2,7 @@
   "schema_version": 1,
   "storage": "delta_from_defaults",
   "optimization_preferences": {
-    "optimization_sensor_families_text": "N1",
+    "optimization_sensor_families_text": "D1",
     "optimization_scenarios_text": "Interaction Stress Long",
     "optimization_pop_size": 32,
     "optimization_parallel_workers": 16,

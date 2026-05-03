@@ -69,6 +69,7 @@ class PiezoresistiveSensor(BaseSensor):
 
         self._rng = np.random.default_rng(rng_seed)
         self._prev_force: float = 0.0
+        self._last_effective_alpha: float = self.alpha
         self._last_voltage: float = self._divider_voltage(0.0, self.alpha)
 
     @staticmethod
@@ -97,13 +98,14 @@ class PiezoresistiveSensor(BaseSensor):
 
         effective_alpha = self.alpha
         if force_n < self._prev_force and self.hysteresis_fraction > 0.0:
-            effective_alpha *= (1.0 - self.hysteresis_fraction)
+            effective_alpha = max(1e-3, effective_alpha * (1.0 - self.hysteresis_fraction))
 
         voltage = self._divider_voltage(force_n, effective_alpha)
         if self.noise_v_rms > 0.0:
             voltage += float(self._rng.normal(0.0, self.noise_v_rms))
 
         self._prev_force = force_n
+        self._last_effective_alpha = effective_alpha
         self._last_voltage = self._clip_voltage(voltage)
         return self._last_voltage
 
@@ -114,7 +116,8 @@ class PiezoresistiveSensor(BaseSensor):
         except (TypeError, ValueError, IndexError):
             return 0.0
 
-        v_unloaded = self._divider_voltage(0.0, self.alpha)
+        effective_alpha = max(1e-3, float(self._last_effective_alpha))
+        v_unloaded = self._divider_voltage(0.0, effective_alpha)
         if voltage <= v_unloaded:
             return 0.0
         # Clamp voltage just below V_cc so the divider inversion below cannot
@@ -130,7 +133,7 @@ class PiezoresistiveSensor(BaseSensor):
         ratio = self.r0_ohms / r_polymer - 1.0
         if ratio <= 0.0:
             return 0.0
-        return float(self.f_ref_n * ratio ** (1.0 / self.alpha))
+        return float(self.f_ref_n * ratio ** (1.0 / effective_alpha))
 
     def signal_vector(self) -> np.ndarray:
         """Return the latest divider voltage as a single-element vector."""
@@ -139,4 +142,5 @@ class PiezoresistiveSensor(BaseSensor):
     def reset(self) -> None:
         """Clear hysteresis state and reset cached unloaded voltage."""
         self._prev_force = 0.0
+        self._last_effective_alpha = self.alpha
         self._last_voltage = self._divider_voltage(0.0, self.alpha)

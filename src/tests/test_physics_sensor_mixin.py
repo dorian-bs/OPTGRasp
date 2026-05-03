@@ -15,9 +15,11 @@ Invariants and safety constraints:
 import math
 import threading
 import unittest
+from types import SimpleNamespace
 
 import numpy as np
 
+from robot_grasp.robotics.sensing.models import PiezoelectricSensor
 from robot_grasp.ui.runtime.physics.mixins.sensor import PhysicsThreadSensorMixin
 from tests._test_helpers import DummyState
 import robot_grasp.ui.runtime.shared.defaults as ui_defaults
@@ -225,6 +227,36 @@ class TestApplySensorNoiseLite(unittest.TestCase):
             for _ in range(50)
         ]
         self.assertTrue(any(abs(v - 4.0) > 1e-6 for v in values))
+
+
+class TestComputeForceObservation(unittest.TestCase):
+    """Validate force observation uses measurement-driven sensor inversion."""
+
+    def test_d1_force_map_uses_noisy_runtime_voltage(self) -> None:
+        harness = _SensorHarness()
+        sensor = PiezoelectricSensor(noise_v_rms=0.0)
+        clean_voltage = sensor.read(1.0, dt=1e-3)
+        clean_estimate = sensor.infer_force(clean_voltage)
+
+        channel = "tactile_left_tip"
+        harness.sensor_layout = SimpleNamespace(tactile_channels=[channel])
+        harness.env = SimpleNamespace(sensor_processors={channel: sensor})
+        harness.sensor_force_signs = {}
+        harness.tactile_force_sign = 1.0
+        harness.active_sensor_config = {channel: {"model": "D1"}}
+        harness._apply_sensor_measurement_noise = (
+            lambda _channel, scalar, components=None, timing=None: scalar + 0.05
+        )
+
+        result = harness._compute_force_observation(
+            {channel: clean_voltage, "__ideal_forces__": {channel: 1.0}},
+            include_diagnostics=False,
+        )
+        tactile_adc = result[3]
+        tactile_force = result[4]
+
+        self.assertAlmostEqual(tactile_adc[channel], clean_voltage + 0.05)
+        self.assertGreater(tactile_force[channel], clean_estimate + 1.0)
 
 
 # ---- Force filtering tests ----

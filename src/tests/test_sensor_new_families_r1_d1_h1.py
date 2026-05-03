@@ -91,12 +91,21 @@ class TestPiezoresistiveSensorR1(unittest.TestCase):
         v_unload = sensor.read(2.0)
         self.assertLessEqual(v_unload, v_load + 1e-12)
 
+    def test_unloading_branch_inverse_tracks_high_static_force(self) -> None:
+        sensor = PiezoresistiveSensor(hysteresis_fraction=0.2, noise_v_rms=0.0)
+        _ = sensor.read(3.6)
+        for f in (3.5, 3.25, 3.0, 2.75, 2.5):
+            v = sensor.read(f)
+            f_est = sensor.infer_force(v)
+            self.assertAlmostEqual(f, f_est, places=6)
+
     def test_reset_restores_no_load_state(self) -> None:
         """After reset the previous-force state and last voltage match unloaded."""
         sensor = PiezoresistiveSensor()
         sensor.read(4.0)
         sensor.reset()
         self.assertEqual(sensor._prev_force, 0.0)
+        self.assertAlmostEqual(sensor._last_effective_alpha, sensor.alpha)
         self.assertAlmostEqual(sensor._last_voltage, sensor._divider_voltage(0.0, sensor.alpha))
 
 
@@ -157,6 +166,24 @@ class TestPiezoelectricSensorD1(unittest.TestCase):
         f_est = sensor.infer_force(sensor._voltage_v)
         self.assertTrue(math.isfinite(f_est))
         self.assertGreater(f_est, 0.0)
+
+    def test_infer_force_uses_supplied_measurement_voltage(self) -> None:
+        sensor = PiezoelectricSensor(noise_v_rms=0.0)
+        clean_voltage = sensor.read(1.0, dt=1e-3)
+        clean_estimate = sensor.infer_force(clean_voltage)
+
+        noisy_estimate = sensor.infer_force(clean_voltage + 0.05)
+
+        self.assertGreater(noisy_estimate, clean_estimate + 1.0)
+
+    def test_repeated_infer_force_does_not_double_integrate_same_step(self) -> None:
+        sensor = PiezoelectricSensor(noise_v_rms=0.0)
+        noisy_voltage = sensor.read(1.0, dt=1e-3) + 0.05
+
+        first_estimate = sensor.infer_force(noisy_voltage)
+        second_estimate = sensor.infer_force(noisy_voltage)
+
+        self.assertAlmostEqual(first_estimate, second_estimate, places=12)
 
     def test_reset_clears_state(self) -> None:
         """After reset the voltage, integrator, and previous force are cleared."""

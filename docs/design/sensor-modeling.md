@@ -107,7 +107,7 @@ $$R(F) = R_0 \,/\, \left(1 + (F / F_\text{ref})^{\alpha}\right)$$
 
 $$V = V_\text{cc} \cdot R_\text{fixed} \,/\, (R_\text{fixed} + R(F))$$
 
-**Inverse model:** algebraic — solve the divider for $R(F)$, then invert the power law.
+**Inverse model:** algebraic — solve the divider for $R(F)$, then invert the power law using the same loading/unloading exponent selected by the latest forward sample.
 
 Optional unloading hysteresis (fraction of last peak voltage) and white voltage noise. Saturation clamps to `max_voltage_v`. Reference: [Wikipedia — Force-sensing resistor](https://en.wikipedia.org/wiki/Force-sensing_resistor).
 
