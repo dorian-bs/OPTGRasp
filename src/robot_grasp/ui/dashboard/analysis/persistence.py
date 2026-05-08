@@ -1,0 +1,543 @@
+"""Runtime module for robot_grasp.ui.dashboard.analysis.persistence.
+
+Role in runtime architecture:
+    Implements dashboard interaction, layout, persistence, and visualization adapters.
+Key collaborators:
+    - `robot_grasp.robotics.sensing.defaults`
+    - `robot_grasp.ui.runtime.shared.defaults`
+    - `robot_grasp.ui.dashboard.helpers.normalization.clamp_float`
+    - `robot_grasp.ui.dashboard.helpers.persistence_payloads.build_compact_setup_recipe_payload`
+Invariants and safety constraints:
+    - Preserve lock-safe SharedState access boundaries between UI and physics threads.
+    - Keep runtime state transitions explicit and deterministic across reset/start/stop operations.
+"""
+
+import logging
+
+import dearpygui.dearpygui as dpg
+import numpy as np
+from robot_grasp.robotics.sensing import defaults as sensor_defaults
+import robot_grasp.ui.runtime.shared.defaults as ui_defaults
+from robot_grasp.ui.dashboard.helpers.normalization import clamp_float
+from robot_grasp.ui.dashboard.helpers.persistence_payloads import (
+    build_compact_setup_recipe_payload,
+    build_full_setup_recipe_payload,
+    normalize_noise_components_from_xml_piece,
+    normalize_plot_slot_assignments_from_piece,
+    normalize_scenario_tuning_from_piece,
+    normalize_sensor_overrides_for_recipe,
+    parse_setup_recipe_pieces,
+)
+
+
+logger = logging.getLogger(__name__)
+
+
+class UIPersistenceMixin:
+    """Provide setup recipe and controller profile persistence for the dashboard.
+
+    Manage save, load, and delete operations for setup recipes and controller
+    configurations. Handle autosave on exit, recipe application, and UI state
+    synchronization for persistence-related controls.
+    """
+    def _save_setup_recipe_on_exit(self):
+        """Persist current setup state on app exit using the latest recipe schema."""
+        with self.state.lock:
+            preferred_name = str(getattr(self.state, "setup_recipe_name", "") or "").strip()
+
+        autosave_target = (not preferred_name) or self.state.is_protected_setup_recipe_name(preferred_name)
+        if autosave_target:
+            preferred_name = "autosave_setup_recipe"
+
+        payload = self._build_setup_recipe_payload(compact_autosave=bool(autosave_target))
+
+        saved = self.state.save_setup_recipe(preferred_name, payload)
+        if saved:
+            return True
+
+        # Fallback suffixing when a chosen autosave name is not writable for any reason.
+        base = "autosave_setup_recipe"
+        saved_recipes = set(self.state.get_saved_setup_recipes())
+        suffix = 1
+        while suffix <= 50:
+            candidate = f"{base}_{suffix}"
+            normalized = self.state._normalize_setup_recipe_name(candidate)
+            if normalized in saved_recipes and self.state.is_protected_setup_recipe_name(normalized):
+                suffix += 1
+                continue
+            if self.state.save_setup_recipe(candidate, payload):
+                return True
+            suffix += 1
+        return False
+
+    def _build_setup_recipe_payload(self, *, compact_autosave=False):
+        if compact_autosave:
+            return build_compact_setup_recipe_payload(self.state, ui_defaults)
+
+        sensor_prefs = self.state.sensor_preferences_payload()
+        plot_prefs = self.state.plot_preferences_payload()
+        return build_full_setup_recipe_payload(
+            self.state,
+            sensor_prefs=sensor_prefs,
+            plot_prefs=plot_prefs,
+            ui_defaults_module=ui_defaults,
+        )
+
+    def _apply_setup_recipe(self, recipe_name):
+        recipe = self.state.load_setup_recipe(recipe_name)
+        if not isinstance(recipe, dict):
+            logger.warning(
+                "setup_recipe_invalid_payload",
+                extra={
+                    "recipe_name": str(recipe_name),
+                    "payload_type": type(recipe).__name__,
+                },
+            )
+            return
+
+        pieces = parse_setup_recipe_pieces(recipe)
+
+        if bool(recipe.get("use_live_preferences", False)):
+            self.state.load_plot_preferences()
+            self.state.load_sensor_preferences()
+            self.state.load_optimization_preferences()
+
+        xml_piece = pieces.xml_map
+        scenario_piece = pieces.scenario
+        profile_piece = pieces.controller_profile
+        control_piece = pieces.control
+        sensor_piece = pieces.sensor_models
+        camera_piece = pieces.camera_defaults
+        plot_piece = pieces.plot_defaults
+
+        selected_xml = str(xml_piece.get("xml_file", "") or "")
+        if selected_xml in self.available_xmls:
+            self._set_ui_value_if_exists("ui_xml_file", selected_xml)
+            self._handle_xml_file_change(selected_xml)
+
+        gravity_scale = xml_piece.get("gravity_scale", None)
+        if gravity_scale is not None:
+            gravity_scale = clamp_float(
+                gravity_scale,
+                ui_defaults.GRAVITY_SCALE_MIN,
+                ui_defaults.GRAVITY_SCALE_MAX,
+                ui_defaults.DEFAULT_GRAVITY_SCALE,
+            )
+            with self.state.lock:
+                self.state.gravity_scale = gravity_scale
+
+        component_state = normalize_noise_components_from_xml_piece(xml_piece, ui_defaults)
+
+        object_noise_scale = clamp_float(
+            xml_piece.get("object_noise_scale", ui_defaults.DEFAULT_OBJECT_NOISE_SCALE),
+            ui_defaults.OBJECT_NOISE_SCALE_MIN,
+            ui_defaults.OBJECT_NOISE_SCALE_MAX,
+            ui_defaults.DEFAULT_OBJECT_NOISE_SCALE,
+        )
+
+        with self.state.lock:
+            raw_noise_master = xml_piece.get("sensor_noise_master_enabled", None)
+            if raw_noise_master is None:
+                self.state.sensor_noise_master_enabled = any(
+                    bool(component_state.get(key, {}).get("enabled", False))
+                    for key in ui_defaults.SENSOR_NOISE_COMPONENT_KEYS
+                )
+            else:
+                self.state.sensor_noise_master_enabled = bool(raw_noise_master)
+            for key in ui_defaults.SENSOR_NOISE_COMPONENT_KEYS:
+                setattr(self.state, f"sensor_noise_{key}_enabled", bool(component_state.get(key, {}).get("enabled", False)))
+                setattr(self.state, f"sensor_noise_{key}_scale", float(component_state.get(key, {}).get("scale", 0.0)))
+            legacy_noise_type, legacy_noise_scale = self.state._primary_sensor_noise_component()
+            self.state.sensor_noise_type = str(legacy_noise_type)
+            self.state.sensor_noise_scale = float(legacy_noise_scale)
+            self.state.object_noise_scale = object_noise_scale
+            self.state.grasped_object_material_preset = str(
+                xml_piece.get(
+                    "grasped_object_material_preset",
+                    getattr(ui_defaults, "DEFAULT_OBJECT_MATERIAL_PRESET", "balanced"),
+                )
+            ).strip() or str(getattr(ui_defaults, "DEFAULT_OBJECT_MATERIAL_PRESET", "balanced"))
+
+        scenario_id = str(scenario_piece.get("scenario_id", "") or "")
+        if scenario_id:
+            with self.state.lock:
+                self.state.scenario_id = scenario_id
+
+        parsed_scenario_tuning_map = normalize_scenario_tuning_from_piece(scenario_piece, ui_defaults)
+
+        raw_scenario_end_time = scenario_piece.get("scenario_end_time_s", None)
+        raw_scenario_max_force = scenario_piece.get("scenario_max_force_n", None)
+        with self.state.lock:
+            self.state.scenario_runtime_tuning = dict(parsed_scenario_tuning_map)
+            if raw_scenario_end_time is not None:
+                self.state.scenario_end_time_s = clamp_float(
+                    raw_scenario_end_time,
+                    float(getattr(ui_defaults, "SCENARIO_END_TIME_MIN_S", 0.25)),
+                    float(getattr(ui_defaults, "SCENARIO_END_TIME_MAX_S", 60.0)),
+                    float(getattr(ui_defaults, "DEFAULT_SCENARIO_END_TIME_S", 8.0)),
+                )
+            if raw_scenario_max_force is not None:
+                self.state.scenario_max_force_n = clamp_float(
+                    raw_scenario_max_force,
+                    float(getattr(ui_defaults, "SCENARIO_MAX_FORCE_MIN_N", 0.05)),
+                    float(getattr(ui_defaults, "SCENARIO_MAX_FORCE_MAX_N", 25.0)),
+                    float(getattr(ui_defaults, "DEFAULT_SCENARIO_MAX_FORCE_N", 1.0)),
+                )
+
+            active_scenario_id = str(getattr(self.state, "scenario_id", ui_defaults.DEFAULT_SCENARIO_ID) or ui_defaults.DEFAULT_SCENARIO_ID)
+            active_tuning = dict(self.state.scenario_runtime_tuning.get(active_scenario_id, {}) or {})
+            if "end_time_s" in active_tuning:
+                self.state.scenario_end_time_s = float(active_tuning.get("end_time_s", self.state.scenario_end_time_s))
+            if "max_force_n" in active_tuning:
+                self.state.scenario_max_force_n = float(active_tuning.get("max_force_n", self.state.scenario_max_force_n))
+
+        control_mode = str(control_piece.get("control_mode", "") or "")
+        force_command_mode = str(control_piece.get("force_command_mode", "") or "")
+        sensor_sign_mode = str(control_piece.get("sensor_sign_mode", "") or "").strip().lower()
+        raw_sampling_rate = control_piece.get("controller_sampling_rate_hz", ui_defaults.DEFAULT_CONTROLLER_SAMPLING_RATE_HZ)
+        try:
+            sampling_rate = float(raw_sampling_rate)
+        except (TypeError, ValueError):
+            sampling_rate = float(ui_defaults.DEFAULT_CONTROLLER_SAMPLING_RATE_HZ)
+        sampling_rate = float(np.clip(sampling_rate, ui_defaults.CONTROLLER_SAMPLING_RATE_MIN_HZ, ui_defaults.CONTROLLER_SAMPLING_RATE_MAX_HZ))
+        with self.state.lock:
+            if control_mode in ui_defaults.CONTROL_MODES:
+                self.state.control_mode = control_mode
+            if force_command_mode in ui_defaults.FORCE_COMMAND_MODES:
+                self.state.force_command_mode = force_command_mode
+            if sensor_sign_mode in ui_defaults.SENSOR_SIGN_MODES:
+                self.state.sensor_sign_mode = sensor_sign_mode
+            self.state.controller_sampling_rate_hz = sampling_rate
+
+        raw_sensor_overrides = sensor_piece.get("overrides", {})
+        parsed_sensor_overrides = normalize_sensor_overrides_for_recipe(raw_sensor_overrides, sensor_defaults)
+        with self.state.lock:
+            self.state.sensor_model_overrides = parsed_sensor_overrides
+            self.state.sensor_saturation_limits_enabled = bool(sensor_piece.get("saturation_limits_enabled", ui_defaults.DEFAULT_SENSOR_SATURATION_LIMITS_ENABLED))
+            self.state.sensor_sync_all_tips = bool(sensor_piece.get("sync_all_tips", ui_defaults.DEFAULT_SENSOR_SYNC_ALL_TIPS))
+            self.state.controller_input_filter_enabled = bool(sensor_piece.get("controller_input_filter_enabled", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ENABLED))
+            self.state.controller_input_filter_method = str(
+                sensor_piece.get("controller_input_filter_method", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_METHOD)
+            ).strip().lower() or str(ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_METHOD)
+            raw_alpha = sensor_piece.get("controller_input_filter_alpha", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ALPHA)
+            try:
+                alpha = float(raw_alpha)
+            except (TypeError, ValueError):
+                alpha = float(ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ALPHA)
+            self.state.controller_input_filter_alpha = float(np.clip(alpha, ui_defaults.CONTROLLER_INPUT_FILTER_ALPHA_MIN, ui_defaults.CONTROLLER_INPUT_FILTER_ALPHA_MAX))
+            raw_beta = sensor_piece.get("controller_input_filter_beta", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_BETA)
+            try:
+                beta = float(raw_beta)
+            except (TypeError, ValueError):
+                beta = float(ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_BETA)
+            self.state.controller_input_filter_beta = float(np.clip(beta, ui_defaults.CONTROLLER_INPUT_FILTER_BETA_MIN, ui_defaults.CONTROLLER_INPUT_FILTER_BETA_MAX))
+            raw_gamma = sensor_piece.get("controller_input_filter_gamma", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_GAMMA)
+            try:
+                gamma = float(raw_gamma)
+            except (TypeError, ValueError):
+                gamma = float(ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_GAMMA)
+            self.state.controller_input_filter_gamma = float(np.clip(gamma, ui_defaults.CONTROLLER_INPUT_FILTER_GAMMA_MIN, ui_defaults.CONTROLLER_INPUT_FILTER_GAMMA_MAX))
+        self.state.save_sensor_preferences()
+        self._sync_sensor_config_controls(self.state.xml_file, reset_values=False)
+        self._sync_sensor_saturation_button_state()
+
+        if camera_piece:
+            self._apply_default_camera_config(camera_piece)
+
+        if plot_piece:
+            with self.state.lock:
+                for key in (
+                    "plot_time_window",
+                    "plot_full_history",
+                    "plot_show_legends",
+                    "plot_auto_pad_ratio",
+                    "show_force_plot",
+                    "show_adc_plot",
+                    "show_torque_plot",
+                    "show_diag_plot",
+                    "show_force_location_plot",
+                ):
+                    if key in plot_piece:
+                        setattr(self.state, key, plot_piece[key])
+                loaded_curve_visibility = plot_piece.get("plot_curve_visibility", None)
+                if isinstance(loaded_curve_visibility, dict):
+                    self.state.plot_curve_visibility = {
+                        str(key): bool(value)
+                        for key, value in loaded_curve_visibility.items()
+                        if isinstance(key, str)
+                    }
+                valid_plot_keys = list(getattr(self, "_plot_selection_items", lambda: [])())
+                normalized_slot_assignments = normalize_plot_slot_assignments_from_piece(
+                    plot_piece,
+                    ui_defaults,
+                    valid_plot_keys,
+                )
+                if isinstance(normalized_slot_assignments, dict):
+                    self.state.plot_slot_assignments = normalized_slot_assignments
+
+        profile_name = str(profile_piece.get("profile_name", "") or "")
+        if profile_name and profile_name in self.state.get_saved_configs():
+            self._load_controller(None, profile_name)
+
+        self.state._set_last_used_setup_recipe(recipe_name)
+        with self.state.lock:
+            self.state.setup_recipe_name = str(recipe_name).replace(".json", "")
+
+        self.state.save_plot_preferences()
+
+        self._sync_ui_from_state()
+        self._sync_plot_visibility()
+        self._set_ui_value_if_exists("ui_setup_recipe_combo", self.state.active_setup_recipe)
+        self._request_full_env_reset(preserve_camera=True)
+
+    def _refresh_setup_recipe_list(self):
+        recipes = self.state.get_saved_setup_recipes()
+        if not dpg.does_item_exist("ui_setup_recipe_combo"):
+            return
+        dpg.configure_item("ui_setup_recipe_combo", items=recipes)
+        selected = dpg.get_value("ui_setup_recipe_combo")
+        if selected not in recipes and recipes:
+            dpg.set_value("ui_setup_recipe_combo", recipes[0])
+
+    def _save_setup_recipe(self, sender, app_data):
+        self._ensure_editable_setup_recipe_name()
+        with self.state.lock:
+            recipe_name = str(getattr(self.state, "setup_recipe_name", "") or "").strip()
+        if not recipe_name:
+            recipe_name = ui_defaults.DEFAULT_SETUP_RECIPE_NAME
+        payload = self._build_setup_recipe_payload()
+        if self.state.save_setup_recipe(recipe_name, payload):
+            self._refresh_setup_recipe_list()
+            self._set_ui_value_if_exists("ui_setup_recipe_combo", self.state.active_setup_recipe)
+
+    def _ensure_editable_setup_recipe_name(self):
+        with self.state.lock:
+            current_name = str(getattr(self.state, "setup_recipe_name", "") or "")
+        if not self.state.is_protected_setup_recipe_name(current_name):
+            return
+
+        base_name = f"{ui_defaults.DEFAULT_SETUP_RECIPE_NAME}_copy"
+        saved_recipes = set(self.state.get_saved_setup_recipes())
+        candidate = base_name
+        suffix = 1
+        while self.state._normalize_setup_recipe_name(candidate) in saved_recipes:
+            candidate = f"{base_name}_{suffix}"
+            suffix += 1
+
+        with self.state.lock:
+            self.state.setup_recipe_name = candidate
+        self._set_ui_value_if_exists("ui_setup_recipe_name", candidate)
+
+    def _load_setup_recipe(self, sender, app_data):
+        selected = str(app_data or "")
+        if not selected and dpg.does_item_exist("ui_setup_recipe_combo"):
+            selected = str(dpg.get_value("ui_setup_recipe_combo") or "")
+        if not selected:
+            return
+        self._apply_setup_recipe(selected)
+
+    def _delete_setup_recipe(self, sender=None, app_data=None, user_data=None):
+        selected = ""
+        if dpg.does_item_exist("ui_setup_recipe_combo"):
+            selected = str(dpg.get_value("ui_setup_recipe_combo") or "")
+
+        if not selected:
+            with self.state.lock:
+                selected = str(getattr(self.state, "setup_recipe_name", "") or "")
+
+        if not selected:
+            return
+
+        if self.state.delete_setup_recipe(selected):
+            self._refresh_setup_recipe_list()
+            recipes = self.state.get_saved_setup_recipes()
+            next_selection = recipes[0] if recipes else ""
+            self._set_ui_value_if_exists("ui_setup_recipe_combo", next_selection)
+            if next_selection:
+                with self.state.lock:
+                    self.state.setup_recipe_name = str(next_selection).replace(".json", "")
+                self._set_ui_value_if_exists("ui_setup_recipe_name", self.state.setup_recipe_name)
+
+    def _reset_gravity_scale(self, sender=None, app_data=None, user_data=None):
+        with self.state.lock:
+            self.state.gravity_scale = ui_defaults.DEFAULT_GRAVITY_SCALE
+        self._set_ui_value_if_exists("ui_gravity_scale", ui_defaults.DEFAULT_GRAVITY_SCALE)
+        self._request_full_env_reset(preserve_camera=True)
+
+    def _reset_sensor_noise_settings(self, sender=None, app_data=None, user_data=None):
+        with self.state.lock:
+            self.state.sensor_noise_type = ui_defaults.DEFAULT_SENSOR_NOISE_TYPE
+            self.state.sensor_noise_scale = ui_defaults.DEFAULT_SENSOR_NOISE_SCALE
+            self.state.sensor_noise_master_enabled = bool(getattr(ui_defaults, "DEFAULT_SENSOR_NOISE_MASTER_ENABLED", False))
+            for key in ui_defaults.SENSOR_NOISE_COMPONENT_KEYS:
+                setattr(self.state, f"sensor_noise_{key}_enabled", False)
+                setattr(self.state, f"sensor_noise_{key}_scale", float(ui_defaults.SENSOR_NOISE_COMPONENT_DEFAULT_SCALE.get(key, 0.0)))
+        self._set_ui_value_if_exists("ui_sensor_noise_type", ui_defaults.DEFAULT_SENSOR_NOISE_TYPE)
+        self._set_ui_value_if_exists("ui_sensor_noise_scale", ui_defaults.DEFAULT_SENSOR_NOISE_SCALE)
+        self._set_ui_value_if_exists("ui_noise_all_enabled", False)
+        self._set_ui_value_if_exists("ui_noise_white_enabled", False)
+        self._set_ui_value_if_exists("ui_noise_pink_enabled", False)
+        self._set_ui_value_if_exists("ui_noise_quantization_enabled", False)
+        self._set_ui_value_if_exists("ui_noise_impulse_enabled", False)
+        self._set_ui_value_if_exists("ui_noise_white_scale", 0.0)
+        self._set_ui_value_if_exists("ui_noise_pink_scale", 0.0)
+        self._set_ui_value_if_exists("ui_noise_quantization_scale", 0.0)
+        self._set_ui_value_if_exists("ui_noise_impulse_scale", 0.0)
+        self.state.save_sensor_preferences()
+
+    def _reset_object_noise_settings(self, sender=None, app_data=None, user_data=None):
+        with self.state.lock:
+            self.state.object_noise_scale = ui_defaults.DEFAULT_OBJECT_NOISE_SCALE
+        self._set_ui_value_if_exists("ui_object_noise_scale", ui_defaults.DEFAULT_OBJECT_NOISE_SCALE)
+        self._request_full_env_reset(preserve_camera=True)
+
+    def _save_controller(self, sender, app_data):
+        self._ensure_editable_save_name()
+        if self.state.save_controller():
+            self._refresh_config_list()
+            self._set_ui_value_if_exists("ui_config_combo", self.state.active_profile)
+
+    def _delete_controller(self, sender=None, app_data=None, user_data=None):
+        selected = ""
+        if dpg.does_item_exist("ui_config_combo"):
+            selected = str(dpg.get_value("ui_config_combo") or "")
+
+        if not selected:
+            with self.state.lock:
+                selected = str(getattr(self.state, "save_name", "") or "")
+
+        if not selected:
+            return
+
+        if self.state.delete_controller(selected):
+            self._refresh_config_list()
+            configs = self.state.get_saved_configs()
+            next_selection = configs[0] if configs else ui_defaults.DEFAULT_CONTROLLER_CONFIG_FILENAME
+            self._set_ui_value_if_exists("ui_config_combo", next_selection)
+            with self.state.lock:
+                self.state.save_name = str(next_selection).replace(".json", "")
+            self._set_ui_value_if_exists("ui_save_name", self.state.save_name)
+
+    def _ensure_editable_save_name(self):
+        with self.state.lock:
+            current_name = str(getattr(self.state, "save_name", "") or "")
+        if not self.state.is_protected_controller_config_name(current_name):
+            return
+
+        base_name = f"{ui_defaults.DEFAULT_CONTROLLER_CONFIG_NAME}_copy"
+        saved_configs = set(self.state.get_saved_configs())
+        candidate = base_name
+        suffix = 1
+        while self.state._normalize_controller_config_name(candidate) in saved_configs:
+            candidate = f"{base_name}_{suffix}"
+            suffix += 1
+
+        with self.state.lock:
+            self.state.save_name = candidate
+        self._set_ui_value_if_exists("ui_save_name", candidate)
+
+    def _reset_controller(self):
+        snapshot = getattr(self, "_startup_controller_snapshot", None)
+
+        def _snapshot_float(field, fallback):
+            if not isinstance(snapshot, dict):
+                return float(fallback)
+            try:
+                return float(snapshot.get(field, fallback))
+            except (TypeError, ValueError):
+                return float(fallback)
+
+        def _snapshot_int(field, fallback):
+            if not isinstance(snapshot, dict):
+                return int(fallback)
+            try:
+                return int(snapshot.get(field, fallback))
+            except (TypeError, ValueError):
+                return int(fallback)
+
+        with self.state.lock:
+            controller_type = str(getattr(self.state, "controller_type", ui_defaults.DEFAULT_CONTROLLER_TYPE) or ui_defaults.DEFAULT_CONTROLLER_TYPE)
+            if controller_type not in ui_defaults.CONTROLLER_TYPES:
+                controller_type = ui_defaults.DEFAULT_CONTROLLER_TYPE
+
+            pid_kp_default = _snapshot_float("pid_kp", ui_defaults.DEFAULT_PID_KP)
+            pid_ki_default = _snapshot_float("pid_ki", ui_defaults.DEFAULT_PID_KI)
+            pid_kd_default = _snapshot_float("pid_kd", ui_defaults.DEFAULT_PID_KD)
+            mpc_q_default = _snapshot_float("mpc_q", ui_defaults.DEFAULT_MPC_Q)
+            mpc_r_default = _snapshot_float("mpc_r", ui_defaults.DEFAULT_MPC_R)
+            mpc_lf_default = _snapshot_float("mpc_lf", ui_defaults.DEFAULT_MPC_LF)
+            mpc_ld_default = _snapshot_float("mpc_ld", ui_defaults.DEFAULT_MPC_LD)
+            mpc_horizon_default = _snapshot_int("mpc_horizon", ui_defaults.DEFAULT_MPC_HORIZON)
+
+            if controller_type == "PID":
+                self.state.pid_kp = float(np.clip(pid_kp_default, float(getattr(self.state, "pid_kp_min", 0.0)), float(getattr(self.state, "pid_kp_max", 0.5))))
+                self.state.pid_ki = float(np.clip(pid_ki_default, float(getattr(self.state, "pid_ki_min", 0.0)), float(getattr(self.state, "pid_ki_max", 0.2))))
+                self.state.pid_kd = float(np.clip(pid_kd_default, float(getattr(self.state, "pid_kd_min", 0.0)), float(getattr(self.state, "pid_kd_max", 0.1))))
+            elif controller_type == "MPC":
+                self.state.mpc_q = float(np.clip(mpc_q_default, ui_defaults.MPC_Q_MIN, ui_defaults.MPC_Q_MAX))
+                self.state.mpc_r = float(np.clip(mpc_r_default, ui_defaults.MPC_R_MIN, ui_defaults.MPC_R_MAX))
+                self.state.mpc_lf = float(np.clip(mpc_lf_default, ui_defaults.MPC_LF_MIN, ui_defaults.MPC_LF_MAX))
+                self.state.mpc_ld = float(np.clip(mpc_ld_default, ui_defaults.MPC_LD_MIN, ui_defaults.MPC_LD_MAX))
+                self.state.mpc_horizon = int(np.clip(mpc_horizon_default, ui_defaults.MPC_HORIZON_MIN, ui_defaults.MPC_HORIZON_MAX))
+
+        self._sync_ui_from_state()
+        self._request_sim_reset(preserve_camera=True)
+
+    def _load_controller(self, sender, app_data):
+        if app_data:
+            with self.state.lock:
+                prev_gravity = float(getattr(self.state, "gravity_scale", ui_defaults.DEFAULT_GRAVITY_SCALE))
+                prev_controller_type = str(getattr(self.state, "controller_type", ui_defaults.DEFAULT_CONTROLLER_TYPE) or ui_defaults.DEFAULT_CONTROLLER_TYPE)
+            normalized_name = self.state._normalize_controller_config_name(app_data)
+            self.state.load_controller(app_data)
+            if normalized_name == ui_defaults.DEFAULT_CONTROLLER_CONFIG_FILENAME:
+                with self.state.lock:
+                    if prev_controller_type in ui_defaults.CONTROLLER_TYPES:
+                        self.state.controller_type = prev_controller_type
+                    active_type = str(getattr(self.state, "controller_type", ui_defaults.DEFAULT_CONTROLLER_TYPE) or ui_defaults.DEFAULT_CONTROLLER_TYPE)
+                    if active_type == "MPC":
+                        self.state.controller_input_filter_method = str(
+                            ui_defaults.canonical_input_filter_method(
+                                getattr(self.state, "mpc_controller_input_filter_method", ui_defaults.DEFAULT_MPC_CONTROLLER_INPUT_FILTER_METHOD)
+                            )
+                        )
+                        self.state.controller_input_filter_alpha = float(getattr(self.state, "mpc_controller_input_filter_alpha", ui_defaults.DEFAULT_MPC_CONTROLLER_INPUT_FILTER_ALPHA))
+                        self.state.controller_input_filter_beta = float(getattr(self.state, "mpc_controller_input_filter_beta", ui_defaults.DEFAULT_MPC_CONTROLLER_INPUT_FILTER_BETA))
+                        self.state.controller_input_filter_gamma = float(getattr(self.state, "mpc_controller_input_filter_gamma", ui_defaults.DEFAULT_MPC_CONTROLLER_INPUT_FILTER_GAMMA))
+                        self.state.controller_sampling_rate_hz = float(getattr(self.state, "mpc_controller_sampling_rate_hz", ui_defaults.DEFAULT_MPC_CONTROLLER_SAMPLING_RATE_HZ))
+                    else:
+                        self.state.controller_input_filter_method = str(
+                            ui_defaults.canonical_input_filter_method(
+                                getattr(self.state, "pid_controller_input_filter_method", ui_defaults.DEFAULT_PID_CONTROLLER_INPUT_FILTER_METHOD)
+                            )
+                        )
+                        self.state.controller_input_filter_alpha = float(getattr(self.state, "pid_controller_input_filter_alpha", ui_defaults.DEFAULT_PID_CONTROLLER_INPUT_FILTER_ALPHA))
+                        self.state.controller_input_filter_beta = float(getattr(self.state, "pid_controller_input_filter_beta", ui_defaults.DEFAULT_PID_CONTROLLER_INPUT_FILTER_BETA))
+                        self.state.controller_input_filter_gamma = float(getattr(self.state, "pid_controller_input_filter_gamma", ui_defaults.DEFAULT_PID_CONTROLLER_INPUT_FILTER_GAMMA))
+                        self.state.controller_sampling_rate_hz = float(getattr(self.state, "pid_controller_sampling_rate_hz", ui_defaults.DEFAULT_PID_CONTROLLER_SAMPLING_RATE_HZ))
+            self.state.save_plot_preferences()
+            self.state.save_sensor_preferences()
+            self._ensure_editable_save_name()
+            self._sync_ui_from_state()
+            with self.state.lock:
+                curr_gravity = float(getattr(self.state, "gravity_scale", ui_defaults.DEFAULT_GRAVITY_SCALE))
+            if abs(curr_gravity - prev_gravity) > 1e-9:
+                self._request_sim_reset(preserve_camera=True)
+
+    def _load_selected_controller(self, sender=None, app_data=None, user_data=None):
+        selected = ""
+        if dpg.does_item_exist("ui_config_combo"):
+            selected = str(dpg.get_value("ui_config_combo") or "")
+        if selected:
+            self._load_controller(None, selected)
+
+    def _refresh_config_list(self):
+        configs = self.state.get_saved_configs()
+        if not configs:
+            configs = [ui_defaults.DEFAULT_CONTROLLER_CONFIG_NAME]
+        if not dpg.does_item_exist("ui_config_combo"):
+            return
+        dpg.configure_item("ui_config_combo", items=configs)
+        current = dpg.get_value("ui_config_combo")
+        if current not in configs:
+            dpg.set_value("ui_config_combo", configs[0])

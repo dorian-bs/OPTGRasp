@@ -1,0 +1,3 @@
+# Single-source dependencies from pyproject.toml + dev extras (pytest).
+# For reproducible builds with pinned versions, see requirements.lock.
+-e .[dev]

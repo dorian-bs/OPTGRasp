@@ -1,0 +1,17 @@
+{
+  "schema_version": 2,
+  "use_live_preferences": true,
+  "pieces": {
+    "xml_map": {
+      "xml_file": "pincer/two_finger/pincer_lifting_modular_tips.xml",
+      "gravity_scale": 1.0
+    },
+    "scenario": {
+      "scenario_id": "manual_hold"
+    },
+    "controller_profile": {
+      "profile_name": "default_config.json"
+    }
+  },
+  "recipe_name": "autosave_setup_recipe"
+}

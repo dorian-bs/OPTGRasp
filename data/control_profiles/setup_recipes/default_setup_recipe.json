@@ -1,0 +1,42 @@
+{
+    "schema_version": 1,
+    "pieces": {
+        "xml_map": {
+            "xml_file": "pincer/pincer_hanging.xml",
+            "gravity_scale": 1.0
+        },
+        "scenario": {
+            "scenario_id": "manual_hold"
+        },
+        "controller_profile": {
+            "profile_name": "default_config.json"
+        },
+        "control": {
+            "control_mode": "Force"
+        },
+        "sensor_models": {
+            "overrides": {}
+        },
+        "camera_defaults": {
+            "azimuth": -90.0,
+            "elevation": -8.0,
+            "distance": 0.72,
+            "lookat": [
+                0.0,
+                0.0,
+                0.25
+            ]
+        },
+        "plot_defaults": {
+            "plot_time_window": 6.0,
+            "plot_full_history": false,
+            "plot_auto_pad_ratio": 0.1,
+            "plot_layout_preset": "all",
+            "show_force_plot": true,
+            "show_adc_plot": true,
+            "show_torque_plot": true,
+            "show_diag_plot": true
+        }
+    },
+    "recipe_name": "default_setup_recipe"
+}

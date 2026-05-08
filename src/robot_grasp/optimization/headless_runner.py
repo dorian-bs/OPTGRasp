@@ -1,0 +1,374 @@
+"""Headless optimization runner with dependency-injected runtime.
+
+Role in runtime architecture:
+    Orchestrates headless optimization batch runs.  Accepts runtime
+    factories (state, physics, session) as required keyword arguments
+    so the optimization package carries no direct UI dependency.
+Key collaborators:
+    - ``robot_grasp.config.paths.ASSETS_DIR``
+    - ``robot_grasp.config.runtime_logging.log_event``
+    - ``robot_grasp.robotics.robots.profiles.default_scenario_for_xml``
+    - ``robot_grasp.robotics.control.inference.actuator_limits.infer_lift_target_bounds``
+    - ``robot_grasp.optimization.core.defaults``
+Invariants and safety constraints:
+    - No imports from ``robot_grasp.ui`` are allowed in this module.
+    - Keep behavior deterministic for fixed inputs and fixed scenario state.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import time
+from pathlib import Path
+from typing import Any
+
+from robot_grasp.config.paths import ASSETS_DIR
+from robot_grasp.config.runtime_logging import log_event
+from robot_grasp.robotics.robots.profiles import default_scenario_for_xml
+from robot_grasp.robotics.control.inference.actuator_limits import infer_lift_target_bounds
+from robot_grasp.optimization.core import defaults as opt_defaults
+
+
+logger = logging.getLogger(__name__)
+
+
+def discover_optimizable_xmls() -> list[str]:
+    """Discover XML assets that are valid optimization targets."""
+
+    xmls = []
+    for xml_path in ASSETS_DIR.rglob("*.xml"):
+        rel_path = xml_path.relative_to(ASSETS_DIR).as_posix()
+        if rel_path.startswith("mujoco_menagerie/") \
+           or rel_path.startswith("pincer/more_finger") \
+           or rel_path.startswith("pincer/unused") \
+           or rel_path.startswith("robotiq_2f85") \
+           or rel_path.startswith("validation"):
+            continue
+        xmls.append(rel_path)
+    xmls.sort()
+    return xmls
+
+
+def _sanitize_result_suffix(xml_rel_path: str) -> str:
+    safe = str(xml_rel_path).replace("/", "_").replace(".xml", "")
+    return safe.replace(" ", "_")
+
+
+def _wait_for_reset_cycle(state: Any, timeout_s: float = 12.0) -> bool:
+    deadline = time.time() + float(timeout_s)
+    while time.time() < deadline:
+        with state.lock:
+            if not bool(getattr(state, "reset_flag", False)):
+                return True
+        time.sleep(0.05)
+    return False
+
+
+def _write_progress_file(progress_path: Path | None, payload: dict[str, Any]) -> None:
+    if progress_path is None:
+        return
+    try:
+        tmp_path = progress_path.with_suffix(progress_path.suffix + ".tmp")
+        with tmp_path.open("w", encoding="utf-8") as f:
+            json.dump(payload, f, indent=2)
+        tmp_path.replace(progress_path)
+    except (OSError, TypeError, ValueError):
+        log_event(logger, logging.WARNING, "progress_file_write_failed",
+                  "Failed to write optimization progress file", path=str(progress_path))
+
+
+def _require_headless_strict_sensor_mode(config: dict[str, Any]) -> None:
+    """Reject headless optimization configs that permit sensor-model fallbacks."""
+
+    raw_mode = config.get("optimization_sensor_model_strict_mode", True)
+    if isinstance(raw_mode, str):
+        strict_mode = raw_mode.strip().lower() not in {"0", "false", "no", "off", ""}
+    else:
+        strict_mode = bool(raw_mode)
+    if strict_mode:
+        return
+    log_event(
+        logger,
+        logging.ERROR,
+        "headless_strict_sensor_mode_required",
+        "Headless optimization requires strict sensor model checks",
+    )
+    raise ValueError(
+        "Headless optimization requires optimization_sensor_model_strict_mode=true "
+        "so missing calibration artifacts cannot silently fall back."
+    )
+
+
+def _snapshot_evolution_data(state: Any) -> dict[str, Any]:
+    """Read evolution tracking data from state under lock and return serializable dicts."""
+    with state.lock:
+        x_hist_raw = getattr(state, "optimization_individual_index_history", None)
+        x_hist = [float(v) for v in list(x_hist_raw)] if x_hist_raw is not None else []
+
+        numeric_raw = dict(getattr(state, "optimization_evolved_numeric_history", {}) or {})
+        numeric = {
+            str(k): [float(v) for v in list(vals or [])]
+            for k, vals in numeric_raw.items()
+        }
+
+        categorical_raw = dict(getattr(state, "optimization_evolved_categorical_fraction_history", {}) or {})
+        categorical: dict[str, dict[str, list[float]]] = {}
+        for param, cat_map in categorical_raw.items():
+            categorical[str(param)] = {
+                str(cat): [float(v) for v in list(fracs or [])]
+                for cat, fracs in dict(cat_map or {}).items()
+            }
+
+    return {
+        "individual_index_history": x_hist,
+        "evolved_numeric_history": numeric,
+        "evolved_categorical_fraction_history": categorical,
+    }
+
+
+def build_headless_session(state: Any, config: dict[str, Any], *, session_class: type | None = None) -> Any:
+    """Construct a headless optimization session using the given *session_class*.
+
+    If *session_class* is ``None`` a late import is used to resolve the
+    UI-based session class.  Callers outside the optimization package
+    should always pass *session_class* explicitly.
+    """
+
+    if session_class is None:
+        # Late import — only triggered when callers omit session_class.
+        # ``UIControlsMixin`` is required because the optimization mixin calls
+        # pure helpers (sensor name normalisation, tip-material defaults, etc.)
+        # that currently live on ``UIControlsMixin``. A future refactor should
+        # extract those into a shared utility module so this harness can drop
+        # the dashboard dependency.
+        import robot_grasp.ui.dashboard.interaction.controls as _ui_controls
+        import robot_grasp.ui.dashboard.analysis.optimization as _ui_optimization
+        UIControlsMixin = _ui_controls.UIControlsMixin
+        UIOptimizationMixin = _ui_optimization.UIOptimizationMixin
+
+        class _LazyHeadlessSession(UIOptimizationMixin, UIControlsMixin):
+            """Minimal non-DPG harness created via late import."""
+
+            def __init__(self, _state, _config):
+                self.state = _state
+                self.available_xmls = []
+                self.optimization_sensor_group_checkbox_tags = {}
+                self.optimization_sensor_family_checkbox_tags = {}
+                self.optimization_scenario_checkbox_tags = {}
+                _apply_config(self, _config)
+
+        session_class = _LazyHeadlessSession
+
+    return session_class(state, config)
+
+
+def _apply_config(session: Any, config: dict[str, Any]) -> None:
+    """Apply optimization config dict to a session object."""
+
+    defaults = dict(opt_defaults.optimization_preferences_defaults())
+    defaults["optimization_controller_genes_text"] = ""
+
+    def _cast_like(default_value: Any, raw_value: Any) -> Any:
+        if isinstance(default_value, bool):
+            return bool(raw_value)
+        if isinstance(default_value, int) and not isinstance(default_value, bool):
+            try:
+                return int(raw_value)
+            except (TypeError, ValueError):
+                return int(default_value)
+        if isinstance(default_value, float):
+            try:
+                return float(raw_value)
+            except (TypeError, ValueError):
+                return float(default_value)
+        return str(raw_value or "")
+
+    for field_name, default_value in defaults.items():
+        raw_value = config.get(field_name, default_value)
+        setattr(session, field_name, _cast_like(default_value, raw_value))
+
+    session.optimization_selected_saved_result = ""
+    session.optimization_selected_best_candidate = ""
+    session.optimization_best_candidate_map = {}
+    session.optimization_worker_thread = None
+
+
+def run_headless_optimization_batch(
+    config: dict[str, Any],
+    xml_list: list[str] | None,
+    *,
+    result_prefix: str = "",
+    progress_file: str = "",
+    state_factory: Any = None,
+    physics_factory: Any = None,
+    session_factory: Any = None,
+) -> list[dict[str, Any]]:
+    """Run optimization batch with one physics thread and no renderer.
+
+    *state_factory*, *physics_factory*, and *session_factory* are
+    optional callables for dependency injection.  When omitted, the
+    function falls back to late imports from ``robot_grasp.ui.runtime``.
+    Callers inside the optimization package should always provide all
+    three factories; run/ entrypoints may rely on the late-import
+    fallback.
+    """
+
+    xmls = [str(x) for x in list(xml_list or []) if str(x).strip()]
+    if not xmls:
+        raise ValueError("No XML files selected for headless optimization.")
+
+    progress_path = None
+    if str(progress_file or "").strip():
+        progress_path = Path(str(progress_file)).resolve()
+
+    _require_headless_strict_sensor_mode(config)
+
+    # ── Resolve factories ─────────────────────────────────────────────────
+    if state_factory is None:
+        import robot_grasp.ui.runtime.shared as _ui_shared
+        state_factory = _ui_shared.SharedState
+    if physics_factory is None:
+        import robot_grasp.ui.runtime.physics as _ui_physics
+        physics_factory = _ui_physics.PhysicsThread
+
+    state = state_factory()
+    try:
+        startup_profile = str(config.get("active_profile", "") or "")
+        if startup_profile:
+            state.load_controller(startup_profile)
+    except (OSError, ValueError, KeyError):
+        log_event(logger, logging.WARNING, "headless_startup_profile_load_failed",
+                  "Failed to load startup profile for headless optimization, using defaults")
+
+    state.load_sensor_preferences()
+    state.headless_no_render = True
+    state.sensor_model_strict_mode = True
+    state.xml_file = xmls[0]
+    state.set_last_used_xml(state.xml_file)
+    state.lift_target_min, state.lift_target_max = infer_lift_target_bounds(state.xml_file)
+    state.scenario_id = default_scenario_for_xml(state.xml_file)
+    state.target_force = float(config.get("target_force", 0.0) or 0.0)
+    state.position_target = 0.0
+    state.lift_target = 0.0
+
+    physics = physics_factory(state)
+    physics.start()
+
+    if session_factory is not None:
+        session = session_factory(state, config)
+    else:
+        session = build_headless_session(state, config)
+
+    results = []
+
+    for xml_rel_path in xmls:
+        xml_index = int(len(results))
+        with state.lock:
+            state.xml_file = str(xml_rel_path)
+            state.scenario_id = default_scenario_for_xml(xml_rel_path)
+            state.reset_flag = True
+        if not _wait_for_reset_cycle(state):
+            raise RuntimeError(
+                f"Runtime reset timed out for xml '{xml_rel_path}'. Strict sensor model checks may have rejected the active sensor configuration."
+            )
+
+        suffix = _sanitize_result_suffix(xml_rel_path)
+        base_name = str(result_prefix or config.get("optimization_result_name", "") or "headless_opt")
+        session.optimization_result_name = f"{base_name}_{suffix}"
+
+        _write_progress_file(
+            progress_path,
+            {
+                "xml": str(xml_rel_path),
+                "xml_index": int(xml_index),
+                "xml_total": int(len(xmls)),
+                "generation": 0,
+                "best_fitness": float("-inf"),
+                "generation_mean_history": [],
+                "generation_best_history": [],
+                "status": f"running {xml_rel_path} generation 0/{int(session.optimization_generations)}",
+                "done": False,
+            },
+        )
+
+        log_event(
+            logger,
+            logging.INFO,
+            "headless_optimization_xml_start",
+            "Running headless optimization for XML",
+            xml=str(xml_rel_path),
+            result_name=str(session.optimization_result_name),
+            xml_index=int(xml_index),
+            xml_total=int(len(xmls)),
+        )
+
+        def _on_generation_progress(_payload: dict[str, Any]) -> None:
+            with state.lock:
+                mean_hist = [float(v) for v in list(getattr(state, "optimization_generation_history", []))]
+                best_hist = [float(v) for v in list(getattr(state, "optimization_best_history", []))]
+                best_fit = float(getattr(state, "optimization_best_fitness", float("-inf")))
+                status = str(getattr(state, "optimization_status", "") or "")
+                generation = int(getattr(state, "optimization_generation", 0) or 0)
+
+            evolution_data = _snapshot_evolution_data(state)
+
+            _write_progress_file(
+                progress_path,
+                {
+                    "xml": str(xml_rel_path),
+                    "xml_index": int(xml_index),
+                    "xml_total": int(len(xmls)),
+                    "generation": int(generation),
+                    "best_fitness": float(best_fit),
+                    "generation_mean_history": mean_hist,
+                    "generation_best_history": best_hist,
+                    "status": str(status),
+                    "done": bool(_payload.get("done", False)),
+                    **evolution_data,
+                },
+            )
+
+        session._run_optimization_worker(progress_callback=_on_generation_progress, raise_on_failure=True)
+
+        with state.lock:
+            result_entry = {
+                "xml": str(xml_rel_path),
+                "result_file": str(getattr(state, "optimization_saved_result_name", "") or ""),
+                "best_fitness": float(getattr(state, "optimization_best_fitness", float("-inf"))),
+                "status": str(getattr(state, "optimization_status", "") or ""),
+            }
+            best_candidates_raw = list(getattr(state, "optimization_best_candidates", []))
+            results.append(
+                dict(result_entry)
+            )
+
+        best_candidates_serialized = []
+        for row in best_candidates_raw:
+            if not isinstance(row, dict):
+                continue
+            best_candidates_serialized.append({
+                "candidate": dict(row.get("candidate", {}) or {}),
+                "fitness": float(row.get("fitness", float("-inf"))),
+                "metrics": dict(row.get("metrics", {}) or {}),
+                "generation": int(row.get("generation", 0) or 0),
+            })
+
+        _write_progress_file(
+            progress_path,
+            {
+                "xml": str(xml_rel_path),
+                "xml_index": int(xml_index),
+                "xml_total": int(len(xmls)),
+                "generation": int(session.optimization_generations),
+                "best_fitness": float(result_entry["best_fitness"]),
+                "generation_mean_history": [float(v) for v in list(getattr(state, "optimization_generation_history", []))],
+                "generation_best_history": [float(v) for v in list(getattr(state, "optimization_best_history", []))],
+                "status": str(result_entry["status"]),
+                "done": True,
+                "result_file": str(result_entry["result_file"]),
+                "best_candidates": best_candidates_serialized,
+            },
+        )
+
+    return results

@@ -1,93 +1,75 @@
-# Manipulator Sensor Optimization
+# OPT - Tactile Grasp Simulation
 
+MuJoCo-based robotics platform for tactile sensing, force and position grasp
+control, model validation, and morphology plus sensor co-design.
 
+## Primary Workflows
 
-## Getting started
+| Workflow | Command | Read First |
+|---|---|---|
+| Interactive UI | `python run/testing_ui/run_ui.py` | [docs/setup/first-run.md](docs/setup/first-run.md), [docs/design/runtime-architecture.md](docs/design/runtime-architecture.md), [docs/design/ui-subsystem.md](docs/design/ui-subsystem.md) |
+| Headless optimization | `python run/optimization/run_headless_optimization.py --config <json> --xml <path>` | [docs/design/optimization-engine.md](docs/design/optimization-engine.md), [docs/guides/micro-profile-iterative-optimization.md](docs/guides/micro-profile-iterative-optimization.md), [docs/reference/parameter-ranges.md](docs/reference/parameter-ranges.md) |
+| Force-response validation | `python run/model_validation/compare_force_response.py --sensor <family> --orientation <mode>` | [docs/guides/force-response-validation.md](docs/guides/force-response-validation.md), [docs/design/sensor-modeling.md](docs/design/sensor-modeling.md) |
+| Fingertip characterization | `python run/model_validation/indentation_sim.py` | [docs/guides/fingertip-characterization.md](docs/guides/fingertip-characterization.md), [docs/design/sensor-modeling.md](docs/design/sensor-modeling.md) |
+| A2 surrogate training | `python run/model_validation/train_a2_surrogate.py` | [docs/guides/force-response-validation.md](docs/guides/force-response-validation.md), [docs/design/sensor-modeling.md](docs/design/sensor-modeling.md) |
+| Architecture and profiling | `python run/architecture/codebase_analysis/analyze_codebase_graph.py` | [run/README.md](run/README.md), [docs/guides/micro-profile-iterative-optimization.md](docs/guides/micro-profile-iterative-optimization.md) |
 
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
+## Quick Start
 
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
+This assumes the environment is already installed. For prerequisites, platform
+notes, and bootstrap details, start with [docs/setup/installation.md](docs/setup/installation.md).
 
-## Add your files
+```bash
+# Bootstrap (macOS/Linux)
+bash src/scripts/bootstrap.sh
 
-* [Create](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#create-a-file) or [upload](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#upload-a-file) files
-* [Add files using the command line](https://docs.gitlab.com/topics/git/add_files/#add-files-to-a-git-repository) or push an existing Git repository with the following command:
-
+# Launch the interactive UI
+python run/testing_ui/run_ui.py
 ```
-cd existing_repo
-git remote add origin https://gitlab.epfl.ch/create-lab/generative-robot-design/manipulator-sensor-optimization.git
-git branch -M main
-git push -uf origin main
+
+If OpenGL is unstable, use `mjpython` instead of `python`.
+
+## Documentation Map
+
+| Area | Open |
+|---|---|
+| Master index | [docs/index.md](docs/index.md) |
+| Setup and first run | [docs/setup/installation.md](docs/setup/installation.md), [docs/setup/first-run.md](docs/setup/first-run.md) |
+| Executable entry points | [run/README.md](run/README.md) |
+| Runtime and architecture | [docs/design/runtime-architecture.md](docs/design/runtime-architecture.md), [docs/design/module-map.md](docs/design/module-map.md) |
+| Control and tuning | [docs/design/control-system.md](docs/design/control-system.md), [docs/guides/tuning-controllers.md](docs/guides/tuning-controllers.md), [docs/reference/parameter-ranges.md](docs/reference/parameter-ranges.md) |
+| Sensors and validation | [docs/design/sensor-modeling.md](docs/design/sensor-modeling.md), [docs/guides/adding-sensor-families.md](docs/guides/adding-sensor-families.md), [docs/guides/force-response-validation.md](docs/guides/force-response-validation.md), [docs/reference/manufacturing-cost-model.md](docs/reference/manufacturing-cost-model.md) |
+| Optimization and profiling | [docs/design/optimization-engine.md](docs/design/optimization-engine.md), [docs/guides/micro-profile-iterative-optimization.md](docs/guides/micro-profile-iterative-optimization.md) |
+| Troubleshooting and tests | [docs/reference/troubleshooting.md](docs/reference/troubleshooting.md), [docs/testing/test-commands.md](docs/testing/test-commands.md), [docs/testing/test-organization.md](docs/testing/test-organization.md) |
+| Contributor and agent surfaces | [CLAUDE.md](CLAUDE.md), [docs/llm/agent-workflow.md](docs/llm/agent-workflow.md), [.github/copilot-instructions.md](.github/copilot-instructions.md) |
+
+## Runtime Model
+
+```text
+UI loop (UIManager) <-> SharedState <-> Physics loop (PhysicsThread)
+
+Control: force intent policy -> PID/MPC -> topology mapping -> clamp -> MuJoCo
+Sensing: MuJoCo contacts -> sensor processor -> filtered force -> plots + control
+Optimization: headless runner -> SharedState -> PhysicsThread -> fitness
 ```
 
-## Integrate with your tools
+## Common Entry Points
 
-* [Set up project integrations](https://gitlab.epfl.ch/create-lab/generative-robot-design/manipulator-sensor-optimization/-/settings/integrations)
+| Task | Command |
+|---|---|
+| Interactive UI | `python run/testing_ui/run_ui.py` |
+| Headless optimization | `python run/optimization/run_headless_optimization.py --config <json> --xml <path>` |
+| A2 surrogate training | `python run/model_validation/train_a2_surrogate.py` |
+| Force-response validation | `python run/model_validation/compare_force_response.py --sensor <family> --orientation <mode>` |
+| Full test suite | `python -m pytest src/tests -q` |
 
-## Collaborate with your team
+## Repository Layout
 
-* [Invite team members and collaborators](https://docs.gitlab.com/ee/user/project/members/)
-* [Create a new merge request](https://docs.gitlab.com/ee/user/project/merge_requests/creating_merge_requests.html)
-* [Automatically close issues from merge requests](https://docs.gitlab.com/ee/user/project/issues/managing_issues.html#closing-issues-automatically)
-* [Enable merge request approvals](https://docs.gitlab.com/ee/user/project/merge_requests/approvals/)
-* [Set auto-merge](https://docs.gitlab.com/user/project/merge_requests/auto_merge/)
-
-## Test and Deploy
-
-Use the built-in continuous integration in GitLab.
-
-* [Get started with GitLab CI/CD](https://docs.gitlab.com/ee/ci/quick_start/)
-* [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/ee/user/application_security/sast/)
-* [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/ee/topics/autodevops/requirements.html)
-* [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/ee/user/clusters/agent/)
-* [Set up protected environments](https://docs.gitlab.com/ee/ci/environments/protected_environments.html)
-
-***
-
-# Editing this README
-
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
-
-## Suggestions for a good README
-
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
-
-## Name
-Choose a self-explaining name for your project.
-
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
-
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
-
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
-
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
-
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
-
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
-
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
-
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
-
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
-
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
-
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
-
-## License
-For open source projects, say how it is licensed.
-
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+```text
+run/                 executable entry points, validation scripts, profiling tools
+src/robot_grasp/     runtime, control, sensing, optimization, and UI modules
+src/tests/           behavior and regression tests
+docs/                setup, design, guides, reference, reports, testing, llm
+data/                XML assets, control profiles, scenarios, sensor data, plots
+.github/             instructions, prompts, hooks, CI, agent assets
+```

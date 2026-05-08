@@ -1,0 +1,89 @@
+{
+  "schema_version": 1,
+  "sensor_model_overrides": {
+    "tactile_left_tip": {
+      "model": "D1",
+      "channel": 0,
+      "tip_material_profile_mode": "custom",
+      "young": 1000.0,
+      "damping": 0.069383,
+      "poisson": 0.122376,
+      "tip_body": "basic_soft",
+      "tip_material_profile": "human_touch"
+    },
+    "tactile_right_tip": {
+      "model": "D1",
+      "channel": 0,
+      "tip_material_profile_mode": "custom",
+      "young": 1000.0,
+      "damping": 0.069383,
+      "poisson": 0.122376,
+      "tip_body": "basic_soft",
+      "tip_material_profile": "human_touch"
+    }
+  },
+  "scenario_end_time_s": 60.0,
+  "scenario_max_force_n": 4.0,
+  "scenario_max_displacement_deg": 0.0,
+  "scenario_runtime_tuning": {
+    "lift_cycle": {
+      "end_time_s": 8.8,
+      "max_force_n": 1.800001
+    },
+    "squeeze_hold": {
+      "end_time_s": 8.599999,
+      "max_force_n": 1.0
+    },
+    "grip_pulses": {
+      "end_time_s": 7.6,
+      "max_force_n": 1.000001
+    },
+    "interaction_stress_long": {
+      "end_time_s": 12.5,
+      "max_force_n": 3.5
+    },
+    "manual_hold": {
+      "end_time_s": 60.0,
+      "max_force_n": 4.0
+    },
+    "position_smoothstep": {}
+  },
+  "controller_type": "MPC",
+  "sensor_sync_all_tips": true,
+  "sensor_noise_master_enabled": true,
+  "object_noise_scale": 1.0,
+  "grasped_object_material_preset": "balanced",
+  "grasped_object_shape": "cube",
+  "grasped_object_size_preset": "large",
+  "grasped_object_mass_kg": 0.01,
+  "grasped_object_mesh": "",
+  "sensor_noise_components": {
+    "white": {
+      "enabled": false,
+      "scale": 0.0
+    },
+    "pink": {
+      "enabled": false,
+      "scale": 0.0
+    },
+    "quantization": {
+      "enabled": false,
+      "scale": 0.0
+    },
+    "impulse": {
+      "enabled": false,
+      "scale": 0.0
+    }
+  },
+  "controller_input_filter_enabled": true,
+  "pid_controller_input_filter_method": "robust_lpf",
+  "mpc_controller_input_filter_method": "robust_lpf",
+  "pid_controller_input_filter_alpha": 0.27359,
+  "mpc_controller_input_filter_alpha": 0.135709,
+  "pid_controller_input_filter_beta": 1.0,
+  "mpc_controller_input_filter_beta": 0.025257,
+  "pid_controller_input_filter_gamma": 0.623974,
+  "mpc_controller_input_filter_gamma": 0.935229,
+  "pid_controller_sampling_rate_hz": 90.0,
+  "mpc_controller_sampling_rate_hz": 95.599998
+}
