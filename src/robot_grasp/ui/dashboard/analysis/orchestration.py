@@ -1706,6 +1706,8 @@ class OptimizationOrchestrationMixin:
             self.state.optimization_best_history.clear()
             self.state.optimization_batch_best_history.clear()
             self.state.optimization_best_candidates = []
+            self.state.optimization_per_family_stats = {}
+            self.state.optimization_per_family_best_history = {}
 
         _emit_progress({
             "generation": 0,
@@ -1895,6 +1897,7 @@ class OptimizationOrchestrationMixin:
         with self.state.lock:
             maxlen = int(getattr(self.state.optimization_generation_history, "maxlen", 500) or 500)
             self.state.optimization_individual_index_history = collections.deque(maxlen=maxlen)
+            self.state.optimization_individual_family_history = collections.deque(maxlen=maxlen)
             self.state.optimization_evolved_numeric_history = {
                 str(k): collections.deque(maxlen=maxlen)
                 for k in dict(evolution_spec.get("numeric_bounds", {}) or {}).keys()
@@ -1905,6 +1908,10 @@ class OptimizationOrchestrationMixin:
                     for category in list(categories or [])
                 }
                 for param, categories in dict(evolution_spec.get("categorical_values", {}) or {}).items()
+            }
+            self.state.optimization_evolved_categorical_raw_history = {
+                str(param): collections.deque(maxlen=maxlen)
+                for param in dict(evolution_spec.get("categorical_values", {}) or {}).keys()
             }
             self.state.optimization_evolved_categorical_window_history = {
                 str(param): collections.deque(maxlen=pop_size)
@@ -2281,7 +2288,9 @@ class OptimizationOrchestrationMixin:
 
                 scored.sort(key=lambda r: float(r.get("fitness", float("-inf"))), reverse=True)
                 generation_best = float(scored[0]["fitness"])
-                generation_mean = float(np.mean([float(r["fitness"]) for r in scored]))
+                _active_fam_set = set(active_families)
+                _active_scored = [r for r in scored if str((r.get("candidate") or {}).get("family", "")) in _active_fam_set]
+                generation_mean = float(np.mean([float(r["fitness"]) for r in _active_scored])) if _active_scored else float("-inf")
 
                 if worker_pool is None:
                     generation_best_row = scored[0]
@@ -2302,6 +2311,48 @@ class OptimizationOrchestrationMixin:
                     new_best = max(prev_best, generation_best)
                     self.state.optimization_best_fitness = float(new_best)
                     self.state.optimization_best_history.append(float(new_best))
+
+                    # Per-family stats: best fitness, generation, evaluated, σ-proxy.
+                    per_family_stats = {}
+                    per_family_hist = dict(getattr(self.state, "optimization_per_family_best_history", {}) or {})
+                    maxlen = int(getattr(self.state.optimization_generation_history, "maxlen", 500) or 500)
+                    fam_partition: dict[str, list] = {f: [] for f in active_families}
+                    for item in scored:
+                        fam = str(item.get("candidate", {}).get("family", "") or "")
+                        if fam in fam_partition:
+                            fam_partition[fam].append(item)
+                    for fam in active_families:
+                        fam_items = fam_partition.get(fam, [])
+                        fam_best = float(fam_items[0]["fitness"]) if fam_items else float("-inf")
+                        fam_state = cma_states.get(fam, {})
+                        cov = fam_state.get("cov") if isinstance(fam_state, dict) else None
+                        sigma = float(np.mean(np.diag(np.asarray(cov)))) if cov is not None else float("nan")
+                        prev_fam_best = float(per_family_stats.get(fam, {}).get("best_fitness", float("-inf")))
+                        gen_best_fam = max(prev_fam_best, fam_best)
+                        per_family_stats[fam] = {
+                            "best_fitness": float(gen_best_fam),
+                            "generation": int(gen_idx),
+                            "evaluated": int(len(fam_items)),
+                            "sigma": float(sigma),
+                        }
+                        fam_deque = per_family_hist.get(fam)
+                        if fam_deque is None:
+                            fam_deque = collections.deque(maxlen=maxlen)
+                            per_family_hist[fam] = fam_deque
+                        if np.isfinite(fam_best):
+                            fam_deque.append(fam_best)
+                    self.state.optimization_per_family_stats = per_family_stats
+                    self.state.optimization_per_family_best_history = per_family_hist
+
+                    if global_scored_heap:
+                        _heap_best = max(global_scored_heap, key=lambda _it: float(_it[0]))
+                        _heap_row = _heap_best[2]
+                        self.state.optimization_best_candidates = [{
+                            "candidate": dict(_heap_row.get("candidate", {}) or {}),
+                            "fitness": float(_heap_row.get("fitness", float("-inf"))),
+                            "metrics": dict(_heap_row.get("metrics", {}) or {}),
+                            "generation": int(_heap_row.get("generation", gen_idx) or gen_idx),
+                        }]
 
                 _emit_progress({
                     "generation": int(gen_idx),
@@ -2664,7 +2715,10 @@ class OptimizationOrchestrationMixin:
                 self._apply_candidate_to_runtime(
                     best_candidate_to_apply,
                     baseline["sensor_model_overrides"],
-                    use_ui_reset=True,
+                    # use_ui_reset=False: this runs on the worker thread; _request_full_env_reset
+                    # calls DPG directly and will SIGSEGV if the context is already destroyed
+                    # on shutdown. The UI render cycle picks up the state change on the next frame.
+                    use_ui_reset=False,
                 )
                 with self.state.lock:
                     self.state.optimization_speed_scale = float(ui_defaults.DEFAULT_OPTIMIZATION_RUNTIME_SPEED_SCALE)
@@ -2676,11 +2730,9 @@ class OptimizationOrchestrationMixin:
                     self.state.optimization_status = (
                         f"{end_reason} | best={best_fitness:.4f} applied"
                     )
-                if hasattr(self, "_sync_ui_from_state"):
-                    try:
-                        self._sync_ui_from_state()
-                    except (RuntimeError, AttributeError):
-                        log_event(logger, logging.DEBUG, "ui_sync_after_best_apply_failed", "UI sync after best-candidate apply failed")
+                # Do NOT call _sync_ui_from_state() here: this runs on the worker thread,
+                # and the DPG context may already be destroyed on app shutdown (SIGSEGV).
+                # State changes are picked up by the UI render cycle on the next frame.
             else:
                 with self.state.lock:
                     self.state.sensor_model_overrides = dict(baseline["sensor_model_overrides"])

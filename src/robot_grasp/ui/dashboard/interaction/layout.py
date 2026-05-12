@@ -686,6 +686,20 @@ class UILayoutMixin:
                                                 dpg.add_text("Active Torque Channels", color=(180, 180, 180, 255))
                                                 dpg.add_group(tag=self._TORQUE_DYNAMIC_GROUP_TAG)
                                             elif plot_key == "optimization_evolution":
+                                                _evo_fam_items = ["all"] + [
+                                                    ("ideal" if str(f).strip().lower() == "ideal" else str(f).strip().upper())
+                                                    for f in self._sensor_family_items()
+                                                ]
+                                                dpg.add_combo(
+                                                    _evo_fam_items,
+                                                    default_value="all",
+                                                    label="Family Filter",
+                                                    callback=self._set_optimization_evo_family_filter,
+                                                    width=compact_combo_w,
+                                                    tag="ui_opt_evo_family_filter",
+                                                )
+                                                with dpg.tooltip(parent="ui_opt_evo_family_filter"):
+                                                    dpg.add_text("Show only individuals from this sensor family.", wrap=260)
                                                 dpg.add_separator()
                                                 dpg.add_text("Evolved Parameters", color=(180, 180, 180, 255))
                                                 dpg.add_group(tag=self._OPT_EVO_DYNAMIC_GROUP_TAG)
@@ -949,16 +963,23 @@ class UILayoutMixin:
                                         width=compact_combo_w,
                                         tag="ui_opt_algorithm",
                                     )
-                                    dpg.add_input_int(
+                                    _init_workers = int(getattr(self, "optimization_parallel_workers", 1) or 1)
+                                    _init_families = self._selected_sensor_families(getattr(self, "optimization_sensor_families_text", ""))
+                                    _init_n_fam = max(1, len(list(_init_families)))
+                                    _pop_items = [str(v) for v in self._valid_population_sizes(_init_workers, _init_n_fam)]
+                                    _pop_default = str(int(getattr(self, "optimization_pop_size", 8)))
+                                    if _pop_default not in _pop_items and _pop_items:
+                                        _pop_default = _pop_items[0]
+                                    dpg.add_combo(
+                                        _pop_items,
                                         label="Population",
-                                        default_value=int(getattr(self, "optimization_pop_size", 8)),
-                                        min_value=2,
-                                        max_value=64,
-                                        callback=self._set_optimization_param,
-                                        user_data="optimization_pop_size",
-                                        width=compact_slider_w,
+                                        default_value=_pop_default,
+                                        callback=self._on_population_combo_changed,
+                                        width=compact_combo_w,
                                         tag="ui_opt_population",
                                     )
+                                    with dpg.tooltip(parent="ui_opt_population"):
+                                        dpg.add_text("Must be a common multiple of (parallel workers × selected families).", wrap=280)
                                     pop_size = int(
                                         getattr(
                                             self,
@@ -1187,6 +1208,28 @@ class UILayoutMixin:
                                         dpg.add_text("idle", tag="ui_opt_status")
                                         dpg.add_text("generation: 0", tag="ui_opt_generation")
                                         dpg.add_text("best fitness: -", tag="ui_opt_best")
+                                        with dpg.tree_node(label="Best Individual", default_open=False, tag="ui_opt_best_individual_tree"):
+                                            dpg.add_text("-", tag="ui_opt_best_ind_header", color=(200, 230, 200, 255))
+                                            dpg.add_text("-", tag="ui_opt_best_ind_cost", color=(220, 200, 180, 255))
+                                            dpg.add_separator()
+                                            with dpg.tree_node(label="Controller", default_open=True, tag="ui_opt_best_ind_ctrl_tree"):
+                                                dpg.add_text("-", tag="ui_opt_best_ind_ctrl", wrap=360)
+                                            with dpg.tree_node(label="Material", default_open=True, tag="ui_opt_best_ind_mat_tree"):
+                                                dpg.add_text("-", tag="ui_opt_best_ind_mat", wrap=360)
+                                            with dpg.tree_node(label="Fitness Breakdown", default_open=False, tag="ui_opt_best_ind_metrics_tree"):
+                                                dpg.add_text("-", tag="ui_opt_best_ind_metrics", wrap=360)
+                                        with dpg.tree_node(label="Per-Family Progress", default_open=True, tag="ui_opt_per_family_tree"):
+                                            _fam_items = self._sensor_family_items()
+                                            self.optimization_per_family_widget_tags = {}
+                                            for _fam in _fam_items:
+                                                _fam_key = "ideal" if str(_fam).strip().lower() == "ideal" else str(_fam).strip().upper()
+                                                with dpg.group(horizontal=False, tag=f"ui_opt_fam_group_{_fam_key}", show=False):
+                                                    dpg.add_text(
+                                                        f"[{_fam_key}]  best: -  gen: -  eval: -  var: -",
+                                                        tag=f"ui_opt_fam_{_fam_key}",
+                                                        color=(180, 220, 255, 255),
+                                                    )
+                                                self.optimization_per_family_widget_tags[_fam_key] = f"ui_opt_fam_{_fam_key}"
                                         with dpg.tree_node(label="Run Settings", default_open=False, tag="ui_opt_run_settings_header"):
                                             dpg.add_input_text(
                                                 label="Result Name",
@@ -1758,8 +1801,14 @@ class UILayoutMixin:
                             dpg.add_plot_axis(dpg.mvYAxis, label="Fitness", tag="y_axis_opt")
                             dpg.set_axis_limits("x_axis_opt", 1.0, 2.0)
                             dpg.set_axis_limits("y_axis_opt", -1.0, 1.0)
-                            dpg.add_line_series([], [], label="Best Fitness", parent="y_axis_opt", tag="s_opt_best")
+                            dpg.add_line_series([], [], label="Best Fitness (all)", parent="y_axis_opt", tag="s_opt_best")
                             dpg.add_line_series([], [], label="Mean Fitness", parent="y_axis_opt", tag="s_opt_avg")
+                            for _fam in self._sensor_family_items():
+                                _fam_key = "ideal" if str(_fam).strip().lower() == "ideal" else str(_fam).strip().upper()
+                                dpg.add_line_series(
+                                    [], [], label=f"Best ({_fam_key})",
+                                    parent="y_axis_opt", tag=f"s_opt_best_{_fam_key}",
+                                )
 
                         with dpg.plot(label="Optimization Evolution (Per Individual)", height=400, width=540, tag="plot_optimization_evolution", show=False):
                             dpg.add_plot_legend(tag="legend_optimization_evolution", show=bool(getattr(self.state, "plot_show_legends", True)))

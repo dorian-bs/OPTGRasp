@@ -792,8 +792,11 @@ class UIPlottingMixin:
                 return None
             return float(value)
 
+        evo_family_filter = str(getattr(self, "optimization_evolution_family_filter", "") or "").strip()
+
         with self.state.lock:
             x_hist_ref = getattr(self.state, "optimization_individual_index_history", [])
+            fam_hist_ref = list(getattr(self.state, "optimization_individual_family_history", []) or [])
             x_hist_len = int(len(x_hist_ref))
             x_hist_last = _finite_or_none(x_hist_ref[-1] if x_hist_len > 0 else None)
 
@@ -823,6 +826,7 @@ class UIPlottingMixin:
             int(moving_avg_window),
             int(x_hist_len),
             x_hist_last,
+            str(evo_family_filter),
             tuple(numeric_meta),
             tuple(categorical_meta),
         )
@@ -831,18 +835,46 @@ class UIPlottingMixin:
         self._optimization_evolution_signature = evolution_signature
 
         with self.state.lock:
-            x_hist = [float(v) for v in list(getattr(self.state, "optimization_individual_index_history", []))]
-            numeric_hist = {
+            x_hist_full = [float(v) for v in list(getattr(self.state, "optimization_individual_index_history", []))]
+            fam_hist_full = list(fam_hist_ref)
+            numeric_hist_full = {
                 str(k): [float(v) for v in list(vals or [])]
                 for k, vals in dict(getattr(self.state, "optimization_evolved_numeric_history", {}) or {}).items()
             }
-            categorical_hist = {
+            categorical_hist_full = {
                 str(param): {
                     str(category): [float(v) for v in list(fracs or [])]
                     for category, fracs in dict(cat_map or {}).items()
                 }
                 for param, cat_map in dict(getattr(self.state, "optimization_evolved_categorical_fraction_history", {}) or {}).items()
             }
+            raw_cat_hist_full = {
+                str(k): [str(v) for v in list(vals or [])]
+                for k, vals in dict(getattr(self.state, "optimization_evolved_categorical_raw_history", {}) or {}).items()
+            }
+
+        if evo_family_filter:
+            _mask = [i for i, fam in enumerate(fam_hist_full) if str(fam) == evo_family_filter]
+            x_hist = [x_hist_full[i] for i in _mask if i < len(x_hist_full)]
+            numeric_hist = {k: [vals[i] for i in _mask if i < len(vals)] for k, vals in numeric_hist_full.items()}
+            # Recompute categorical fractions from raw per-individual choices filtered to this family.
+            _window = max(1, int(moving_avg_window))
+            categorical_hist = {}
+            for param, raw_series in raw_cat_hist_full.items():
+                filtered_choices = [raw_series[i] for i in _mask if i < len(raw_series)]
+                all_cats = sorted(set(filtered_choices))
+                param_hist: dict[str, list[float]] = {cat: [] for cat in all_cats}
+                for end_idx in range(len(filtered_choices)):
+                    window_slice = filtered_choices[max(0, end_idx - _window + 1): end_idx + 1]
+                    n_window = len(window_slice)
+                    for cat in all_cats:
+                        param_hist[cat].append(float(window_slice.count(cat)) / float(n_window))
+                if param_hist:
+                    categorical_hist[param] = param_hist
+        else:
+            x_hist = x_hist_full
+            numeric_hist = numeric_hist_full
+            categorical_hist = categorical_hist_full
 
         if "PID" not in selected_controller_types:
             numeric_hist = {k: vals for k, vals in numeric_hist.items() if not str(k).startswith("pid_")}
@@ -1019,6 +1051,8 @@ class UIPlottingMixin:
         if dpg.does_item_exist("x_axis_opt_evo"):
             x_min, x_max = self._optimization_evolution_x_axis_limits(x_hist)
             dpg.set_axis_limits("x_axis_opt_evo", x_min, x_max)
+            x_label = f"Individual Index ({evo_family_filter})" if evo_family_filter else "Evaluated Individual Index"
+            dpg.set_item_label("x_axis_opt_evo", x_label)
         if dpg.does_item_exist("y_axis_opt_evo"):
             dpg.set_axis_limits("y_axis_opt_evo", 0.0, 1.0)
 

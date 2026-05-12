@@ -1,7 +1,7 @@
 ---
 type: doc
 status: active
-updated: 2026-05-03
+updated: 2026-05-12
 tags: [optimization, cma-es, headless, fitness, profiling]
 ---
 
@@ -82,7 +82,21 @@ Fitness is computed by `compute_fitness_score()` in `optimization/core/fitness.p
 
 ### Gene Encoding
 
-Each candidate is a flat numpy vector mapping to controller parameters via the variable registry (`optimization/variables/registry.py`). Bounds are per-gene with log-scale support for parameters spanning orders of magnitude (MPC weights).
+Each candidate carries a fixed-family token plus a flat numpy vector of continuous controller and material parameters. The vector is encoded via `candidate_to_vector()` / `vector_to_candidate()` in `optimization/core/evolution.py`. Bounds are per-gene with log-scale support for parameters spanning orders of magnitude (MPC weights).
+
+### Per-Family Independent Genomes
+
+Each active sensor family (ideal, P1, N1, A2, R1, D1, H1) evolves its own independent CMA-ES distribution — its own mean vector and covariance matrix. A candidate's `family` field is the **partition key**: it is fixed at creation time and is never mutated. Fitness from family A updates only family A's Gaussian; family B's distribution is never touched.
+
+**Population split:** the total population is divided evenly across active families (remainder seats distributed round-robin). With `pop_size=32` and 3 families: 11 / 11 / 10.
+
+**Per-family evolution spec:** `build_per_family_specs()` in `optimization/core/evolution.py` returns one spec per active family. The `family` key does not appear in `categorical_values` — sensor groups, controller types, and noise presets remain evolvable within each family's spec.
+
+**Data path:** `cmaes_next_generation_multi_family()` in `optimization/core/engine.py` fans the per-family breeder across active families, derives a deterministic per-family sub-RNG from `(session_seed, family)`, and concatenates the per-family offspring into a single next-generation population. `split_population_across_families()` computes the even population split.
+
+**State:** `cma_states: dict[family, {"mean": ndarray, "cov": ndarray}]` is held in memory in the optimization session. It is not persisted across UI restarts.
+
+**UI feedback:** the optimization panel shows a "Per-Family Progress" panel with one row per active family reporting best fitness, generation count, evaluated count, and σ-proxy (`mean(diag(cov))`). The fitness plot shows one curve per active family alongside the global best and mean curves.
 
 ### Exported Config Surface
 
@@ -92,7 +106,7 @@ from `optimization_preferences_defaults()`.
 
 | Field Group | Representative Keys | Purpose |
 |---|---|---|
-| Search-space selection | `optimization_sensor_groups_text`, `optimization_sensor_families_text`, `optimization_scenarios_text` | Chooses the robot tips, sensor families, and scenario set evaluated by the batch |
+| Search-space selection | `optimization_sensor_groups_text`, `optimization_sensor_families_text`, `optimization_scenarios_text` | Selects robot tips, sensor families (each family gets its own independent CMA-ES), and scenario set |
 | Controller search surface | `optimization_controller_genes_text`, `optimization_controller_types_text`, `optimization_input_filter_methods_text` | Chooses which controller parameters and filter methods can evolve |
 | Evolution budget | `optimization_pop_size`, `optimization_generations`, `optimization_parallel_workers`, `optimization_algorithm`, `optimization_seed`, `optimization_cma_*` | Sets population size, generation count, worker count, algorithm, and CMA-ES tuning |
 | Runtime and realism | `optimization_eval_duration_s`, `optimization_runtime_speed_scale`, `optimization_sensor_model_strict_mode`, `optimization_use_noisy_measurement` | Controls evaluation duration, simulation speed, strict sensor validation, and noisy measurement use |

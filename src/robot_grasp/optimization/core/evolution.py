@@ -166,12 +166,17 @@ def record_optimization_individual_evolution(state, candidate, spec, evaluated_c
     numeric_bounds = dict(spec.get("numeric_bounds", {}) or {})
     categorical_values = dict(spec.get("categorical_values", {}) or {})
 
+    candidate_family = str(candidate.get("family", "") or "")
+
     with state.lock:
         x_hist = getattr(state, "optimization_individual_index_history", None)
         if x_hist is None:
             return total
         maxlen = int(getattr(x_hist, "maxlen", 500) or 500)
         x_hist.append(float(total))
+        fam_hist = getattr(state, "optimization_individual_family_history", None)
+        if fam_hist is not None:
+            fam_hist.append(candidate_family)
 
         numeric_hist = dict(getattr(state, "optimization_evolved_numeric_history", {}) or {})
         categorical_hist = dict(getattr(state, "optimization_evolved_categorical_fraction_history", {}) or {})
@@ -204,9 +209,19 @@ def record_optimization_individual_evolution(state, candidate, spec, evaluated_c
                 series.append(float(count_in_window) / float(n_window))
             categorical_hist[key] = key_hist
 
+        raw_cat_hist = dict(getattr(state, "optimization_evolved_categorical_raw_history", {}) or {})
+        for key, categories in categorical_values.items():
+            chosen = candidate_category_value(key, candidate)
+            raw_series = raw_cat_hist.get(key)
+            if raw_series is None:
+                raw_series = collections.deque(maxlen=maxlen)
+                raw_cat_hist[key] = raw_series
+            raw_series.append(str(chosen))
+
         state.optimization_evolved_numeric_history = numeric_hist
         state.optimization_evolved_categorical_fraction_history = categorical_hist
         state.optimization_evolved_categorical_window_history = window_hist
+        state.optimization_evolved_categorical_raw_history = raw_cat_hist
 
     return total
 

@@ -365,8 +365,12 @@ _FIELD_REGISTRY: dict[str, str] = {
     "optimization_batch_best_history": "BOTH_RW",
     "optimization_best_candidates": "BOTH_RW",
     "optimization_individual_index_history": "BOTH_RW",
+    "optimization_individual_family_history": "BOTH_RW",
     "optimization_evolved_numeric_history": "BOTH_RW",
     "optimization_evolved_categorical_fraction_history": "BOTH_RW",
+    "optimization_evolved_categorical_raw_history": "BOTH_RW",
+    "optimization_per_family_stats": "BOTH_RW",
+    "optimization_per_family_best_history": "BOTH_RW",
     "optimization_saved_result_name": "BOTH_RW",
     "optimization_preferences": "UI_WRITABLE",
     "optimization_speed_scale": "UI_WRITABLE",
@@ -619,8 +623,12 @@ class SharedState:
         self.optimization_batch_best_history: collections.deque[float] = collections.deque(maxlen=OPTIMIZATION_HISTORY_MAX_POINTS)
         self.optimization_best_candidates: list[dict[str, Any]] = []
         self.optimization_individual_index_history: collections.deque[int] = collections.deque(maxlen=OPTIMIZATION_HISTORY_MAX_POINTS)
+        self.optimization_individual_family_history: collections.deque[str] = collections.deque(maxlen=OPTIMIZATION_HISTORY_MAX_POINTS)
         self.optimization_evolved_numeric_history: dict[str, collections.deque[float]] = {}
         self.optimization_evolved_categorical_fraction_history: dict[str, collections.deque[float]] = {}
+        self.optimization_evolved_categorical_raw_history: dict[str, collections.deque[str]] = {}
+        self.optimization_per_family_stats: dict[str, dict] = {}
+        self.optimization_per_family_best_history: dict[str, collections.deque] = {}
         self.optimization_saved_result_name = ""
         self.optimization_preferences: dict[str, Any] = {}
         self.optimization_speed_scale = float(ui_defaults.DEFAULT_OPTIMIZATION_RUNTIME_SPEED_SCALE)

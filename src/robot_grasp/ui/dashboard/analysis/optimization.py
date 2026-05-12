@@ -252,6 +252,8 @@ class UIOptimizationMixin(OptimizationOrchestrationMixin, OptimizationHeadlessMi
                 self._sync_optimization_parallel_workers_ui()
         if field == "optimization_parallel_workers" and sync_ui and dpg.does_item_exist("ui_opt_parallel_workers"):
             dpg.set_value("ui_opt_parallel_workers", str(int(value)))
+        if field == "optimization_parallel_workers" and sync_ui:
+            self._sync_optimization_population_combo()
         if field in {"optimization_mpc_horizon_min", "optimization_mpc_horizon_max"} and sync_ui and dpg.does_item_exist("ui_opt_mpc_horizon_range"):
             lo_i = int(getattr(self, "optimization_mpc_horizon_min", value))
             hi_i = int(getattr(self, "optimization_mpc_horizon_max", value))
@@ -586,6 +588,7 @@ class UIOptimizationMixin(OptimizationOrchestrationMixin, OptimizationHeadlessMi
             stop_requested = bool(getattr(self.state, "optimization_stop_requested", False))
             generation = int(getattr(self.state, "optimization_generation", 0) or 0)
             best = float(getattr(self.state, "optimization_best_fitness", float("-inf")))
+            per_family_stats = dict(getattr(self.state, "optimization_per_family_stats", {}) or {})
 
         if dpg.does_item_exist("ui_opt_status"):
             dpg.set_value("ui_opt_status", status)
@@ -597,8 +600,34 @@ class UIOptimizationMixin(OptimizationOrchestrationMixin, OptimizationHeadlessMi
             else:
                 dpg.set_value("ui_opt_best", "best fitness: -")
 
+        # Per-family progress rows — show only active families.
+        for fam, fam_stats in per_family_stats.items():
+            group_tag = f"ui_opt_fam_group_{fam}"
+            text_tag = f"ui_opt_fam_{fam}"
+            fam_best = float(fam_stats.get("best_fitness", float("-inf")))
+            fam_gen = int(fam_stats.get("generation", 0))
+            fam_eval = int(fam_stats.get("evaluated", 0))
+            fam_sigma = float(fam_stats.get("sigma", float("nan")))
+            best_str = f"{fam_best:.4f}" if np.isfinite(fam_best) else "-"
+            sigma_str = f"{fam_sigma:.4f}" if np.isfinite(fam_sigma) else "-"
+            row_text = f"[{fam}]  best: {best_str}  gen: {fam_gen}  eval: {fam_eval}  var: {sigma_str}"
+            if dpg.does_item_exist(group_tag):
+                dpg.configure_item(group_tag, show=True)
+            if dpg.does_item_exist(text_tag):
+                dpg.set_value(text_tag, row_text)
+        # Hide rows for families not in the active set.
+        for fam in list(getattr(self, "optimization_per_family_widget_tags", {}) or {}):
+            if fam not in per_family_stats:
+                group_tag = f"ui_opt_fam_group_{fam}"
+                if dpg.does_item_exist(group_tag):
+                    dpg.configure_item(group_tag, show=False)
+
+        # Disable Start when no families are selected.
+        families_selected = bool(
+            self._selected_sensor_families(getattr(self, "optimization_sensor_families_text", ""))
+        )
         if dpg.does_item_exist("ui_btn_opt_start"):
-            dpg.configure_item("ui_btn_opt_start", enabled=(not running))
+            dpg.configure_item("ui_btn_opt_start", enabled=(not running) and families_selected)
         if dpg.does_item_exist("ui_btn_opt_stop"):
             dpg.configure_item("ui_btn_opt_stop", enabled=(running and (not stop_requested)))
 
@@ -607,28 +636,35 @@ class UIOptimizationMixin(OptimizationOrchestrationMixin, OptimizationHeadlessMi
 
         self._sync_optimization_best_candidate_combo()
         self._sync_optimization_saved_result_list()
+        self._sync_optimization_best_individual_rolldown()
+        self._sync_optimization_population_combo()
+        self._sync_optimization_evo_family_filter_combo()
 
     def _update_optimization_plot_series(self):
         with self.state.lock:
             mean_hist = list(getattr(self.state, "optimization_generation_history", []))
             best_hist = list(getattr(self.state, "optimization_best_history", []))
+            per_family_hist = dict(getattr(self.state, "optimization_per_family_best_history", {}) or {})
 
         mean_y = [float(v) for v in mean_hist]
         best_y = [float(v) for v in best_hist]
+        fam_ys = {fam: [float(v) for v in list(hist)] for fam, hist in per_family_hist.items()}
 
         signature = (
             len(mean_y),
             len(best_y),
             (mean_y[-1] if mean_y else None),
             (best_y[-1] if best_y else None),
+            tuple((fam, len(vals)) for fam, vals in sorted(fam_ys.items())),
         )
         if signature == getattr(self, "_optimization_plot_signature", None):
             return
 
         self._optimization_plot_signature = signature
 
+        max_fam_len = max((len(v) for v in fam_ys.values()), default=0)
+        max_len = max(len(mean_y), len(best_y), max_fam_len)
         x_cache = getattr(self, "_optimization_plot_x_cache", None)
-        max_len = max(len(mean_y), len(best_y))
         if not isinstance(x_cache, list) or len(x_cache) < max_len:
             x_cache = [float(i + 1) for i in range(max_len)]
             self._optimization_plot_x_cache = x_cache
@@ -641,18 +677,156 @@ class UIOptimizationMixin(OptimizationOrchestrationMixin, OptimizationHeadlessMi
         if dpg.does_item_exist("s_opt_best"):
             dpg.set_value("s_opt_best", [x_best, best_y])
 
-        y_values = mean_y + best_y
+        # Per-family best-fitness curves — only show families active in this run.
+        all_y_values = list(mean_y) + list(best_y)
+        active_fam_keys = set(fam_ys.keys())
+        all_known_fam_keys = set(getattr(self, "optimization_per_family_widget_tags", {}) or {})
+        for fam, fam_hist_vals in fam_ys.items():
+            tag = f"s_opt_best_{fam}"
+            if dpg.does_item_exist(tag) and fam_hist_vals:
+                x_fam = x_cache[:len(fam_hist_vals)]
+                dpg.set_value(tag, [x_fam, fam_hist_vals])
+                dpg.show_item(tag)
+                all_y_values.extend(fam_hist_vals)
+        for fam in all_known_fam_keys - active_fam_keys:
+            tag = f"s_opt_best_{fam}"
+            if dpg.does_item_exist(tag):
+                dpg.hide_item(tag)
+
         if dpg.does_item_exist("x_axis_opt"):
-            max_x = max(max_len, 1)
-            dpg.set_axis_limits("x_axis_opt", 1.0, float(max_x) + 0.25)
+            dpg.set_axis_limits("x_axis_opt", 1.0, float(max(max_len, 1)) + 0.25)
 
         if dpg.does_item_exist("y_axis_opt"):
-            if y_values:
-                lo = float(min(y_values))
-                hi = float(max(y_values))
+            finite_y = [v for v in all_y_values if np.isfinite(v)]
+            if finite_y:
+                lo = float(min(finite_y))
+                hi = float(max(finite_y))
                 if hi <= lo:
                     hi = lo + 1.0
                 pad = max(0.01, 0.1 * (hi - lo))
                 dpg.set_axis_limits("y_axis_opt", lo - pad, hi + pad)
             else:
                 dpg.set_axis_limits("y_axis_opt", -1.0, 1.0)
+
+    @staticmethod
+    def _valid_population_sizes(workers: int, n_families: int, max_pop: int = 128) -> list[int]:
+        """Return pop_size values divisible by both workers and n_families."""
+        import math
+        step = math.lcm(max(1, int(workers)), max(1, int(n_families)))
+        return [step * k for k in range(1, max_pop // step + 1) if step * k <= max_pop] or [step]
+
+    def _on_population_combo_changed(self, sender=None, app_data=None, user_data=None):
+        _ = sender
+        _ = user_data
+        try:
+            value = int(str(app_data).strip())
+        except (ValueError, TypeError):
+            return
+        self._set_optimization_int_param("optimization_pop_size", value, sync_ui=True)
+
+    def _sync_optimization_population_combo(self) -> None:
+        workers = int(getattr(self, "optimization_parallel_workers", 1) or 1)
+        families = self._selected_sensor_families(getattr(self, "optimization_sensor_families_text", ""))
+        n_families = max(1, len(list(families)))
+        valid = self._valid_population_sizes(workers, n_families)
+        valid_set = set(valid)
+        current = int(getattr(self, "optimization_pop_size", valid[0]))
+        if current not in valid_set:
+            current = min(valid, key=lambda v: abs(v - current))
+            self.optimization_pop_size = current
+        if dpg.does_item_exist("ui_opt_population"):
+            dpg.configure_item("ui_opt_population", items=[str(v) for v in valid])
+            dpg.set_value("ui_opt_population", str(current))
+
+    def _set_optimization_evo_family_filter(self, sender=None, app_data=None, user_data=None) -> None:
+        _ = sender
+        _ = user_data
+        selected = str(app_data or "").strip()
+        self.optimization_evolution_family_filter = "" if selected == "all" else selected
+        self._optimization_evolution_signature = None
+
+    def _sync_optimization_evo_family_filter_combo(self) -> None:
+        families = self._selected_sensor_families(getattr(self, "optimization_sensor_families_text", ""))
+        items = ["all"] + [
+            ("ideal" if str(f).strip().lower() == "ideal" else str(f).strip().upper())
+            for f in families
+        ]
+        if dpg.does_item_exist("ui_opt_evo_family_filter"):
+            dpg.configure_item("ui_opt_evo_family_filter", items=items)
+            current = str(getattr(self, "optimization_evolution_family_filter", "") or "")
+            if current and current not in items:
+                self.optimization_evolution_family_filter = ""
+                current = "all"
+            dpg.set_value("ui_opt_evo_family_filter", current if current else "all")
+
+    def _sync_optimization_best_individual_rolldown(self) -> None:
+        with self.state.lock:
+            candidates = list(getattr(self.state, "optimization_best_candidates", []) or [])
+        if not candidates:
+            for tag in ("ui_opt_best_ind_header", "ui_opt_best_ind_cost", "ui_opt_best_ind_ctrl", "ui_opt_best_ind_mat", "ui_opt_best_ind_metrics"):
+                if dpg.does_item_exist(tag):
+                    dpg.set_value(tag, "-")
+            return
+
+        row = candidates[0]
+        cand = dict(row.get("candidate") or {})
+        metrics = dict(row.get("metrics") or {})
+        fitness = float(row.get("fitness", float("-inf")))
+        generation = int(row.get("generation", 0) or 0)
+        family = str(cand.get("family", "-") or "-")
+        sensor_group = str(cand.get("sensor_group", "-") or "-")
+        scenario_id = str(cand.get("scenario_id", "-") or "-")
+        ctrl_type = str(cand.get("controller_type", "-") or "-")
+        noise_preset = str(cand.get("noise_quality_preset", "-") or "-")
+
+        header = f"family: {family}  ctrl: {ctrl_type}  gen: {generation}  fitness: {fitness:.4f}"
+        if dpg.does_item_exist("ui_opt_best_ind_header"):
+            dpg.set_value("ui_opt_best_ind_header", header)
+
+        cost_usd = float(metrics.get("manufacturing_cost_usd", 0.0))
+        cost_str = f"cost: ${cost_usd:.2f}  noise: {noise_preset}  group: {sensor_group}  scenario: {scenario_id}"
+        if dpg.does_item_exist("ui_opt_best_ind_cost"):
+            dpg.set_value("ui_opt_best_ind_cost", cost_str)
+
+        ctrl_lines = []
+        if ctrl_type.upper() == "PID":
+            ctrl_lines += [
+                f"kp: {cand.get('pid_kp', '-'):.4g}" if isinstance(cand.get("pid_kp"), float) else f"kp: {cand.get('pid_kp', '-')}",
+                f"ki: {cand.get('pid_ki', '-'):.4g}" if isinstance(cand.get("pid_ki"), float) else f"ki: {cand.get('pid_ki', '-')}",
+                f"kd: {cand.get('pid_kd', '-'):.4g}" if isinstance(cand.get("pid_kd"), float) else f"kd: {cand.get('pid_kd', '-')}",
+            ]
+        elif ctrl_type.upper() == "MPC":
+            ctrl_lines += [
+                f"q: {cand.get('mpc_q', '-'):.4g}" if isinstance(cand.get("mpc_q"), float) else f"q: {cand.get('mpc_q', '-')}",
+                f"r: {cand.get('mpc_r', '-'):.4g}" if isinstance(cand.get("mpc_r"), float) else f"r: {cand.get('mpc_r', '-')}",
+                f"lf: {cand.get('mpc_lf', '-'):.4g}" if isinstance(cand.get("mpc_lf"), float) else f"lf: {cand.get('mpc_lf', '-')}",
+                f"ld: {cand.get('mpc_ld', '-'):.4g}" if isinstance(cand.get("mpc_ld"), float) else f"ld: {cand.get('mpc_ld', '-')}",
+                f"horizon: {cand.get('mpc_horizon', '-')}",
+            ]
+        rate = cand.get("controller_sampling_rate_hz")
+        if rate is not None:
+            ctrl_lines.append(f"rate: {rate:.1f} Hz" if isinstance(rate, float) else f"rate: {rate} Hz")
+        if dpg.does_item_exist("ui_opt_best_ind_ctrl"):
+            dpg.set_value("ui_opt_best_ind_ctrl", "  ".join(ctrl_lines) if ctrl_lines else "-")
+
+        mat_parts = []
+        for key, label in (("young", "E"), ("damping", "d"), ("poisson", "v")):
+            val = cand.get(key)
+            if val is not None:
+                mat_parts.append(f"{label}: {val:.4g}" if isinstance(val, float) else f"{label}: {val}")
+        if dpg.does_item_exist("ui_opt_best_ind_mat"):
+            dpg.set_value("ui_opt_best_ind_mat", "  ".join(mat_parts) if mat_parts else "-")
+
+        metric_parts = []
+        for mkey, mlabel in (
+            ("mean_abs_error", "err"),
+            ("mean_overshoot", "overshoot"),
+            ("smoothness_penalty", "smooth"),
+            ("effort_penalty", "effort"),
+            ("manufacturing_cost_normalized", "cost_norm"),
+        ):
+            val = metrics.get(mkey)
+            if val is not None:
+                metric_parts.append(f"{mlabel}: {val:.4g}" if isinstance(val, float) else f"{mlabel}: {val}")
+        if dpg.does_item_exist("ui_opt_best_ind_metrics"):
+            dpg.set_value("ui_opt_best_ind_metrics", "  ".join(metric_parts) if metric_parts else "-")
