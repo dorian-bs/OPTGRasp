@@ -95,8 +95,9 @@ def build_optimization_evolution_spec(
         numeric_bounds["damping"] = (float(damping_range[0]), float(damping_range[1]))
         numeric_bounds["poisson"] = (float(poisson_range[0]), float(poisson_range[1]))
 
-    if bool(material_cfg.get("enabled", True)) and (len(list(families or [])) > 1):
-        categorical_values["family"] = [str(v) for v in list(families or [])]
+    # `family` is the partition key for per-fingertip-sensor independent
+    # CMA-ES instances and is NOT a gene of any spec.
+    _ = families  # accepted for backward-compatible signature; not encoded
 
     sensor_group_tokens = ["+".join(sorted([str(v) for v in list(group or [])])) for group in list(sensor_groups or [])]
     sensor_group_tokens = [tok for tok in sensor_group_tokens if tok]

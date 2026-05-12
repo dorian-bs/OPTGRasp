@@ -63,7 +63,11 @@ class TestOptimizationEvolutionPlotData(unittest.TestCase):
         self.assertIn("pid_kp", spec["numeric_bounds"])
         self.assertIn("mpc_horizon", spec["numeric_bounds"])
 
-        self.assertIn("family", spec["categorical_values"])
+        self.assertNotIn(
+            "family",
+            spec["categorical_values"],
+            "family is the per-fingertip-sensor partition key — not a gene",
+        )
         self.assertNotIn("scenario_id", spec["categorical_values"])
         self.assertIn("sensor_group", spec["categorical_values"])
         self.assertIn("controller_type", spec["categorical_values"])

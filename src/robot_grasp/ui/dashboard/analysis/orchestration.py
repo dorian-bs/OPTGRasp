@@ -44,13 +44,15 @@ from robot_grasp.optimization.core.fitness import (
 )
 from robot_grasp.optimization.core.engine import (
     ConvergenceDetector,
-    cmaes_next_population as _cmaes_next_population_impl,
+    cmaes_next_generation_multi_family as _cmaes_next_generation_multi_family_impl,
+    cmaes_next_population_for_family as _cmaes_next_population_for_family_impl,
     evaluation_scenario_sequence as _evaluation_scenario_sequence_impl,
     mutate_candidate as _mutate_candidate_impl,
     optimization_eval_poll_sleep_s as _optimization_eval_poll_sleep_s_impl,
     optimization_segment_wall_timeout_s as _optimization_segment_wall_timeout_s_impl,
     random_candidate as _random_candidate_impl,
     resolve_cma_params,
+    split_population_across_families,
 )
 from robot_grasp.optimization.variables.registry import (
     CONTROLLER_GENE_LABELS,
@@ -1533,32 +1535,34 @@ class OptimizationOrchestrationMixin:
     def _psd_covariance(cov, diag_floor):
         return psd_covariance(cov, diag_floor)
 
-    def _cmaes_next_population(
+    def _cmaes_next_generation_multi_family(
         self,
         rng,
-        scored,
+        scored_by_family,
         pop_size,
         elite_count,
+        active_families,
         sensor_groups,
-        families,
         scenarios,
         young_range,
         damping_range,
         poisson_range,
         material_cfg,
         controller_cfg,
-        cma_state,
+        cma_states,
         noise_quality_cfg=None,
     ):
         mutation_ratio = float(getattr(self, "optimization_mutation_std_ratio", ui_defaults.DEFAULT_OPTIMIZATION_MUTATION_STD_RATIO))
         cma_params = resolve_cma_params(self)
-        return _cmaes_next_population_impl(
-            rng, scored, pop_size, elite_count,
-            sensor_groups, families, scenarios,
+        session_seed = int(getattr(self, "optimization_seed", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_SEED", 0)))
+        return _cmaes_next_generation_multi_family_impl(
+            rng, scored_by_family, pop_size, elite_count,
+            active_families, sensor_groups, scenarios,
             young_range, damping_range, poisson_range,
             material_cfg, controller_cfg,
-            cma_state, cma_params, mutation_ratio,
+            cma_states, cma_params, mutation_ratio,
             noise_quality_cfg=noise_quality_cfg,
+            session_seed=session_seed,
         )
 
     def _wait_for_optimization_runtime_reset(self, timeout_s=12.0):
@@ -1931,16 +1935,36 @@ class OptimizationOrchestrationMixin:
             getattr(self, "optimization_algorithm", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_ALGORITHM", "ga"))
         )
 
-        population = [
-            self._random_candidate(rng, sensor_groups, families, scenarios, young_range, damping_range, poisson_range, material_cfg, controller_cfg, noise_quality_cfg=noise_quality_cfg)
-            for _ in range(pop_size)
-        ]
+        # Build initial population balanced across active sensor families so
+        # each family's CMA-ES starts with its own evidence (no inter-family
+        # genome leakage).
+        active_families = [str(f) for f in list(families or []) if str(f)]
+        if not active_families:
+            raise ValueError("optimization requires at least one active sensor family")
+        family_splits = split_population_across_families(pop_size, active_families)
+        population = []
+        for fam, fam_pop in family_splits.items():
+            for _ in range(int(fam_pop)):
+                population.append(
+                    self._random_candidate(
+                        rng,
+                        sensor_groups,
+                        [fam],
+                        scenarios,
+                        young_range,
+                        damping_range,
+                        poisson_range,
+                        material_cfg,
+                        controller_cfg,
+                        noise_quality_cfg=noise_quality_cfg,
+                    )
+                )
 
         global_scored_top_k = int(ui_defaults.OPTIMIZATION_RESULT_TOP_K)
         global_scored_heap = []  # min-heap of (fitness, insertion_order, row)
         global_scored_insert_seq = 0
         total_evaluated_count = 0
-        cma_state = {}
+        cma_states: dict[str, dict] = {fam: {} for fam in active_families}
         convergence_detector = ConvergenceDetector(
             fitness_tolerance=float(getattr(
                 self, "optimization_convergence_fitness_tolerance",
@@ -2311,7 +2335,19 @@ class OptimizationOrchestrationMixin:
                 )
 
                 # -- Convergence detection and early stopping ----------------
-                if convergence_detector.update(gen_idx, generation_best, cma_state):
+                # Convergence checks the most degenerate per-family covariance:
+                # if ANY family is still ill-conditioned we keep evolving.
+                convergence_cma_state = None
+                if cma_states:
+                    worst = None
+                    for fam_state in cma_states.values():
+                        cov = fam_state.get("cov") if isinstance(fam_state, dict) else None
+                        if cov is None:
+                            worst = fam_state
+                            break
+                        worst = fam_state if worst is None else worst
+                    convergence_cma_state = worst
+                if convergence_detector.update(gen_idx, generation_best, convergence_cma_state):
                     early_stopped = True
                     with self.state.lock:
                         self.state.optimization_status = (
@@ -2332,40 +2368,74 @@ class OptimizationOrchestrationMixin:
 
                 elites = [dict(item["candidate"]) for item in scored[:elite_count]]
                 if optimization_algorithm == "cmaes":
-                    next_population = self._cmaes_next_population(
+                    # Partition scored candidates by family so each per-family
+                    # CMA-ES only sees evidence from its own fingertip runs.
+                    scored_by_family: dict[str, list] = {fam: [] for fam in active_families}
+                    for item in scored:
+                        cand_family = str(item.get("candidate", {}).get("family", "") or "")
+                        if cand_family in scored_by_family:
+                            scored_by_family[cand_family].append(item)
+                    next_population = self._cmaes_next_generation_multi_family(
                         rng,
-                        scored,
+                        scored_by_family,
                         pop_size,
                         elite_count,
+                        active_families,
                         sensor_groups,
-                        families,
                         scenarios,
                         young_range,
                         damping_range,
                         poisson_range,
                         material_cfg,
                         controller_cfg,
-                        cma_state,
+                        cma_states,
                         noise_quality_cfg=noise_quality_cfg,
                     )
                 else:
-                    next_population = [dict(c) for c in elites]
-                    while len(next_population) < pop_size:
-                        parent = dict(rng.choice(elites))
-                        child = self._mutate_candidate(
-                            rng,
-                            parent,
-                            sensor_groups,
-                            families,
-                            scenarios,
-                            young_range,
-                            damping_range,
-                            poisson_range,
-                            material_cfg,
-                            controller_cfg,
-                            noise_quality_cfg=noise_quality_cfg,
-                        )
-                        next_population.append(child)
+                    # Family-stratified GA: partition scored by family and
+                    # breed each family's slice from its own elites so the
+                    # genome never crosses fingertip-sensor boundaries.
+                    scored_by_family_ga: dict[str, list] = {fam: [] for fam in active_families}
+                    for item in scored:
+                        cand_family = str(item.get("candidate", {}).get("family", "") or "")
+                        if cand_family in scored_by_family_ga:
+                            scored_by_family_ga[cand_family].append(item)
+                    family_splits_next = split_population_across_families(pop_size, active_families)
+                    elite_per_family = max(1, int(elite_count) // max(1, len(active_families)))
+                    next_population = []
+                    for fam, fam_pop in family_splits_next.items():
+                        fam_scored = scored_by_family_ga.get(fam, [])
+                        fam_elites = [dict(item["candidate"]) for item in fam_scored[:elite_per_family]] or [
+                            self._random_candidate(
+                                rng, sensor_groups, [fam], scenarios,
+                                young_range, damping_range, poisson_range,
+                                material_cfg, controller_cfg,
+                                noise_quality_cfg=noise_quality_cfg,
+                            )
+                        ]
+                        fam_pop_target = int(fam_pop)
+                        fam_population = [dict(c) for c in fam_elites[:fam_pop_target]]
+                        for parent_cand in fam_population:
+                            parent_cand["family"] = fam
+                        while len(fam_population) < fam_pop_target:
+                            parent = dict(rng.choice(fam_elites))
+                            parent["family"] = fam
+                            child = self._mutate_candidate(
+                                rng,
+                                parent,
+                                sensor_groups,
+                                [fam],
+                                scenarios,
+                                young_range,
+                                damping_range,
+                                poisson_range,
+                                material_cfg,
+                                controller_cfg,
+                                noise_quality_cfg=noise_quality_cfg,
+                            )
+                            child["family"] = fam
+                            fam_population.append(child)
+                        next_population.extend(fam_population)
                 population = next_population
 
             top_candidates = sorted(

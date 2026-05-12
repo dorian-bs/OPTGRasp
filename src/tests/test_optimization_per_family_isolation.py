@@ -1,0 +1,274 @@
+"""Per-fingertip-sensor independent CMA-ES isolation contract.
+
+Role in runtime architecture:
+    Verifies that controller and material genes evolve independently per
+    sensor family — each family's CMA-ES (mean/cov) is updated *only* by
+    runs whose candidate ``family`` matches it.
+
+Key collaborators:
+    - ``robot_grasp.optimization.core.engine.cmaes_next_generation_multi_family``
+    - ``robot_grasp.optimization.core.engine.cmaes_next_population_for_family``
+    - ``robot_grasp.optimization.core.engine.split_population_across_families``
+    - ``robot_grasp.optimization.core.evolution.build_optimization_evolution_spec``
+
+Invariants and safety constraints:
+    - Family is the partition key, never a mutated gene.
+    - Fitness from family A must never alter family B's CMA-ES state.
+    - Population is split as evenly as possible across active families.
+"""
+
+from __future__ import annotations
+
+import copy
+import random
+import unittest
+
+import numpy as np
+
+from robot_grasp.optimization.core.engine import (
+    cmaes_next_generation_multi_family,
+    cmaes_next_population_for_family,
+    random_candidate,
+    resolve_cma_params,
+    split_population_across_families,
+)
+from robot_grasp.optimization.core.evolution import build_optimization_evolution_spec
+
+
+def _make_default_cfgs() -> tuple[dict, dict, tuple, tuple, tuple]:
+    material_cfg = {
+        "enabled": True,
+        "mode": "continuous",
+        "tip_body": "default",
+        "presets": ["default"],
+        "object_presets": ["default"],
+        "fixed_profile": "default",
+        "fixed_object_preset": "default",
+        "fixed_young": 1.0e6,
+        "fixed_damping": 1.0,
+        "fixed_poisson": 0.3,
+    }
+    controller_cfg = {
+        "enabled": True,
+        "opt_genes": {"pid_kp", "pid_ki", "pid_kd"},
+        "types": ["pid"],
+        "pid_kp": (0.0, 10.0),
+        "pid_ki": (0.0, 1.0),
+        "pid_kd": (0.0, 1.0),
+        "fixed": {},
+        "fixed_manual": {},
+    }
+    young_range = (1.0e5, 1.0e7)
+    damping_range = (0.1, 5.0)
+    poisson_range = (0.1, 0.49)
+    return material_cfg, controller_cfg, young_range, damping_range, poisson_range
+
+
+class _FakeFitnessSource:
+    """Deterministic scored-list generator for a single family."""
+
+    def __init__(self, family: str, base_fitness: float = -1.0) -> None:
+        self.family = family
+        self.base = base_fitness
+
+    def make(self, candidates: list[dict]) -> list[dict]:
+        scored = []
+        for idx, cand in enumerate(candidates):
+            scored.append({
+                "candidate": cand,
+                "fitness": float(self.base - 0.01 * idx),
+            })
+        return scored
+
+
+class TestPerFamilyIsolation(unittest.TestCase):
+    """CMA-ES state for one family must not move when another family is updated."""
+
+    def test_family_not_in_categorical_values(self) -> None:
+        """``family`` must never appear in the evolution spec categoricals."""
+        material_cfg, controller_cfg, young_range, damping_range, poisson_range = _make_default_cfgs()
+        spec = build_optimization_evolution_spec(
+            sensor_groups=[["tip0"], ["tip1"]],
+            families=["P1", "N1", "A2"],
+            young_range=young_range,
+            damping_range=damping_range,
+            poisson_range=poisson_range,
+            material_cfg=material_cfg,
+            controller_cfg=controller_cfg,
+        )
+        self.assertNotIn("family", spec.get("categorical_values", {}))
+
+    def test_population_split_equal_with_remainder(self) -> None:
+        """Distribute 32 candidates across 3 families as 11/11/10."""
+        splits = split_population_across_families(32, ["P1", "N1", "A2"])
+        self.assertEqual(splits, {"P1": 11, "N1": 11, "A2": 10})
+        self.assertEqual(sum(splits.values()), 32)
+
+    def test_population_split_requires_at_least_one_family(self) -> None:
+        """Empty family list is a hard error — there's nothing to evolve."""
+        with self.assertRaises(ValueError):
+            split_population_across_families(16, [])
+
+    def test_random_candidate_with_family_kw_pins_family(self) -> None:
+        """``random_candidate(family=F)`` must produce candidates with ``family == F``."""
+        rng = random.Random(42)
+        material_cfg, controller_cfg, young_range, damping_range, poisson_range = _make_default_cfgs()
+        for fam in ("P1", "N1", "A2"):
+            cand = random_candidate(
+                rng,
+                sensor_groups=[["tip0"]],
+                families=["unused"],
+                scenarios=["manual_hold"],
+                young_range=young_range,
+                damping_range=damping_range,
+                poisson_range=poisson_range,
+                material_cfg=material_cfg,
+                controller_cfg=controller_cfg,
+                family=fam,
+            )
+            self.assertEqual(cand["family"], fam)
+
+    def test_cmaes_next_population_for_family_emits_only_that_family(self) -> None:
+        """Every child returned must carry the requested family token."""
+        rng = random.Random(7)
+        material_cfg, controller_cfg, young_range, damping_range, poisson_range = _make_default_cfgs()
+        elites = [
+            random_candidate(
+                rng, [["tip0"]], ["unused"], ["manual_hold"],
+                young_range, damping_range, poisson_range,
+                material_cfg, controller_cfg, family="P1",
+            )
+            for _ in range(6)
+        ]
+        scored = _FakeFitnessSource("P1").make(elites)
+        cma_state: dict = {}
+        cma_params = {
+            "elite_frac": 0.5, "mean_lr": 0.6, "cov_lr": 0.3,
+            "step_scale": 0.35, "cov_reg": 1e-5, "category_mut_prob": 0.0,
+        }
+        children = cmaes_next_population_for_family(
+            rng, "P1", scored, pop_size=8, elite_count=3,
+            sensor_groups=[["tip0"]], scenarios=["manual_hold"],
+            young_range=young_range, damping_range=damping_range, poisson_range=poisson_range,
+            material_cfg=material_cfg, controller_cfg=controller_cfg,
+            cma_state=cma_state, cma_params=cma_params, mutation_ratio=0.05,
+        )
+        self.assertEqual(len(children), 8)
+        for child in children:
+            self.assertEqual(child["family"], "P1")
+        # State was updated with mean/cov vectors of the gene-vector dimension.
+        self.assertIn("mean", cma_state)
+        self.assertIn("cov", cma_state)
+
+    def test_family_a_fitness_does_not_alter_family_b_state(self) -> None:
+        """Scoring only family A must leave family B's mean/cov bit-identical."""
+        rng = random.Random(123)
+        material_cfg, controller_cfg, young_range, damping_range, poisson_range = _make_default_cfgs()
+
+        # Seed both families' CMA states with non-trivial mean/cov so we can
+        # detect any drift caused by the other family's evidence.
+        seed_state_b_mean = np.array([0.42, 0.17, 0.91, 0.55, 0.08, 0.62, 0.33, 0.71, 0.04], dtype=np.float64)
+        seed_state_b_cov = np.eye(9, dtype=np.float64) * 0.05
+        cma_states = {
+            "P1": {},
+            "N1": {
+                "mean": seed_state_b_mean.copy(),
+                "cov": seed_state_b_cov.copy(),
+            },
+        }
+        before_b = {
+            "mean": cma_states["N1"]["mean"].copy(),
+            "cov": cma_states["N1"]["cov"].copy(),
+        }
+
+        elites_p1 = [
+            random_candidate(
+                rng, [["tip0"]], ["unused"], ["manual_hold"],
+                young_range, damping_range, poisson_range,
+                material_cfg, controller_cfg, family="P1",
+            )
+            for _ in range(6)
+        ]
+        scored_by_family = {
+            "P1": _FakeFitnessSource("P1").make(elites_p1),
+            "N1": [],
+        }
+
+        cmaes_next_generation_multi_family(
+            rng,
+            scored_by_family,
+            pop_size=12,
+            elite_count=4,
+            active_families=["P1", "N1"],
+            sensor_groups=[["tip0"]],
+            scenarios=["manual_hold"],
+            young_range=young_range,
+            damping_range=damping_range,
+            poisson_range=poisson_range,
+            material_cfg=material_cfg,
+            controller_cfg=controller_cfg,
+            cma_states=cma_states,
+            cma_params={
+                "elite_frac": 0.5, "mean_lr": 0.6, "cov_lr": 0.3,
+                "step_scale": 0.35, "cov_reg": 1e-5, "category_mut_prob": 0.0,
+            },
+            mutation_ratio=0.05,
+        )
+
+        # N1 had no scored candidates -> its state is untouched.
+        np.testing.assert_array_equal(cma_states["N1"]["mean"], before_b["mean"])
+        np.testing.assert_array_equal(cma_states["N1"]["cov"], before_b["cov"])
+        # P1 was updated.
+        self.assertIn("mean", cma_states["P1"])
+        self.assertIn("cov", cma_states["P1"])
+
+    def test_multi_family_breeder_partitions_population_by_family(self) -> None:
+        """The concatenated next-gen must be exactly the per-family splits."""
+        rng = random.Random(99)
+        material_cfg, controller_cfg, young_range, damping_range, poisson_range = _make_default_cfgs()
+        elites = {
+            fam: [
+                random_candidate(
+                    rng, [["tip0"]], ["unused"], ["manual_hold"],
+                    young_range, damping_range, poisson_range,
+                    material_cfg, controller_cfg, family=fam,
+                )
+                for _ in range(5)
+            ]
+            for fam in ("P1", "N1", "A2")
+        }
+        scored_by_family = {
+            fam: _FakeFitnessSource(fam).make(cands) for fam, cands in elites.items()
+        }
+
+        cma_states = {fam: {} for fam in elites}
+        next_pop = cmaes_next_generation_multi_family(
+            rng,
+            scored_by_family,
+            pop_size=11,
+            elite_count=3,
+            active_families=["P1", "N1", "A2"],
+            sensor_groups=[["tip0"]],
+            scenarios=["manual_hold"],
+            young_range=young_range,
+            damping_range=damping_range,
+            poisson_range=poisson_range,
+            material_cfg=material_cfg,
+            controller_cfg=controller_cfg,
+            cma_states=cma_states,
+            cma_params={
+                "elite_frac": 0.5, "mean_lr": 0.6, "cov_lr": 0.3,
+                "step_scale": 0.35, "cov_reg": 1e-5, "category_mut_prob": 0.0,
+            },
+            mutation_ratio=0.05,
+        )
+        self.assertEqual(len(next_pop), 11)
+        counts = {fam: 0 for fam in elites}
+        for child in next_pop:
+            counts[child["family"]] += 1
+        # Splits for 11 across 3 families are 4/4/3.
+        self.assertEqual(sorted(counts.values(), reverse=True), [4, 4, 3])
+
+
+if __name__ == "__main__":
+    unittest.main()

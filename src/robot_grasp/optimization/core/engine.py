@@ -132,13 +132,21 @@ def random_candidate(
     material_cfg: dict[str, Any],
     controller_cfg: dict[str, Any],
     noise_quality_cfg: dict[str, Any] | None = None,
+    *,
+    family: str | None = None,
 ) -> dict[str, Any]:
-    """Generate a fully random candidate within the configured search space."""
+    """Generate a fully random candidate within the configured search space.
 
-    family = str(rng.choice(families))
+    When ``family`` is provided it pins the candidate to that sensor family;
+    otherwise a family is sampled uniformly from ``families``. Family is the
+    partition key for per-fingertip-sensor independent CMA-ES instances and
+    must never be mutated downstream.
+    """
+
+    resolved_family = str(family) if family is not None else str(rng.choice(families))
     candidate: dict[str, Any] = {
         "sensor_group": list(rng.choice(sensor_groups)),
-        "family": family,
+        "family": resolved_family,
         "scenario_id": str(rng.choice(scenarios)),
         "tip_body": sensor_defaults.canonical_tip_body_type(
             material_cfg.get("tip_body", sensor_defaults.DEFAULT_TIP_BODY_TYPE)
@@ -243,8 +251,7 @@ def mutate_candidate(
 
     if rng.random() < 0.2:
         out["sensor_group"] = list(rng.choice(sensor_groups))
-    if bool(material_cfg.get("enabled", True)) and rng.random() < 0.2:
-        out["family"] = str(rng.choice(families))
+    # `family` is the partition key for the per-family CMA-ES — never mutated.
     if rng.random() < 0.3:
         out["scenario_id"] = str(rng.choice(scenarios))
 
@@ -329,13 +336,13 @@ def mutate_candidate(
 # CMA-ES population breeding
 # ---------------------------------------------------------------------------
 
-def cmaes_next_population(
+def cmaes_next_population_for_family(
     rng,
+    family: str,
     scored: Sequence[dict[str, Any]],
     pop_size: int,
     elite_count: int,
     sensor_groups: Sequence,
-    families: Sequence[str],
     scenarios: Sequence[str],
     young_range: tuple[float, float],
     damping_range: tuple[float, float],
@@ -347,13 +354,20 @@ def cmaes_next_population(
     mutation_ratio: float,
     noise_quality_cfg: dict[str, Any] | None = None,
 ) -> list[dict[str, Any]]:
-    """Breed next generation via CMA-ES covariance adaptation.
+    """Breed next generation for a single sensor family.
+
+    Every candidate emitted has ``candidate["family"] == family``. ``cma_state``
+    is mutated in place with the family's updated ``mean`` / ``cov``. Only
+    ``scored`` entries whose candidate's family matches ``family`` should be
+    passed in; the caller is responsible for partitioning.
 
     *cma_params* carries pre-resolved hyperparameters:
     ``elite_frac``, ``mean_lr``, ``cov_lr``, ``step_scale``,
     ``cov_reg``, ``category_mut_prob``.
     """
 
+    resolved_family = str(family)
+    families_list = [resolved_family]
     elites = [dict(item.get("candidate", {}) or {}) for item in list(scored or [])[:int(max(1, elite_count))]]
     if not elites:
         return []
@@ -366,14 +380,15 @@ def cmaes_next_population(
         controller_cfg,
     )
     if not specs:
-        next_population = [dict(c) for c in elites]
+        next_population = [dict(c, family=resolved_family) for c in elites]
         while len(next_population) < int(pop_size):
             parent = dict(rng.choice(elites))
+            parent["family"] = resolved_family
             child = mutate_candidate(
                 rng,
                 parent,
                 sensor_groups,
-                families,
+                families_list,
                 scenarios,
                 young_range,
                 damping_range,
@@ -383,6 +398,7 @@ def cmaes_next_population(
                 mutation_ratio,
                 noise_quality_cfg=noise_quality_cfg,
             )
+            child["family"] = resolved_family
             next_population.append(child)
         return next_population
 
@@ -443,7 +459,11 @@ def cmaes_next_population(
         else np.zeros((0, d), dtype=np.float64)
     )
 
-    next_population = [clip_candidate(dict(c)) for c in elites]
+    next_population = []
+    for elite in elites:
+        clipped = clip_candidate(dict(elite))
+        clipped["family"] = resolved_family
+        next_population.append(clipped)
     opt_genes = set(controller_cfg.get("opt_genes", set())) if bool(controller_cfg.get("enabled", False)) else set()
     for i in range(children_n):
         parent = dict(rng.choice(elites))
@@ -451,8 +471,8 @@ def cmaes_next_population(
 
         if rng.random() < category_mut_prob:
             child["sensor_group"] = list(rng.choice(sensor_groups))
-        if bool(material_cfg.get("enabled", True)) and (rng.random() < category_mut_prob):
-            child["family"] = str(rng.choice(families))
+        # family is the partition key — pin, never sample.
+        child["family"] = resolved_family
         if rng.random() < category_mut_prob:
             child["scenario_id"] = str(rng.choice(scenarios))
 
@@ -479,8 +499,97 @@ def cmaes_next_population(
         elif "noise_quality_preset" not in child:
             child["noise_quality_preset"] = _resolve_noise_quality_preset(rng, child, nq_cfg)
 
-        next_population.append(clip_candidate(child))
+        clipped_child = clip_candidate(child)
+        clipped_child["family"] = resolved_family
+        next_population.append(clipped_child)
 
+    return next_population
+
+
+def split_population_across_families(
+    total_pop: int,
+    active_families: Sequence[str],
+) -> dict[str, int]:
+    """Distribute *total_pop* across *active_families* as evenly as possible.
+
+    Returns a dict mapping family → integer population count. Remainder
+    seats are handed out in order so the partition is deterministic.
+    """
+
+    fams = [str(f) for f in list(active_families or []) if str(f)]
+    if not fams:
+        raise ValueError("active_families must contain at least one family")
+    n = int(max(0, total_pop))
+    base, rem = divmod(n, len(fams))
+    out: dict[str, int] = {}
+    for idx, fam in enumerate(fams):
+        out[fam] = int(base + (1 if idx < rem else 0))
+    return out
+
+
+def cmaes_next_generation_multi_family(
+    rng,
+    scored_by_family: dict[str, Sequence[dict[str, Any]]],
+    pop_size: int,
+    elite_count: int,
+    active_families: Sequence[str],
+    sensor_groups: Sequence,
+    scenarios: Sequence[str],
+    young_range: tuple[float, float],
+    damping_range: tuple[float, float],
+    poisson_range: tuple[float, float],
+    material_cfg: dict[str, Any],
+    controller_cfg: dict[str, Any],
+    cma_states: dict[str, dict[str, Any]],
+    cma_params: dict[str, float],
+    mutation_ratio: float,
+    noise_quality_cfg: dict[str, Any] | None = None,
+    *,
+    session_seed: int = 0,
+) -> list[dict[str, Any]]:
+    """Breed the next generation across all *active_families* in parallel.
+
+    Each family's CMA-ES instance is fed only the scored candidates whose
+    ``family`` field matches it (caller is responsible for partitioning). A
+    per-family sub-RNG is derived from ``(session_seed, family)`` so iteration
+    order over the family dict does not perturb draws.
+
+    Returns the concatenated next-generation population. ``cma_states`` is
+    mutated in place per family.
+    """
+
+    import random as _random
+
+    splits = split_population_across_families(int(pop_size), active_families)
+    elite_per_family = max(1, int(elite_count) // max(1, len(splits)))
+
+    next_population: list[dict[str, Any]] = []
+    for family, fam_pop in splits.items():
+        if fam_pop <= 0:
+            continue
+        fam_scored = list(scored_by_family.get(family, []) or [])
+        fam_state = cma_states.setdefault(family, {})
+        fam_rng_seed = hash((int(session_seed), str(family), int(rng.randrange(2**32 - 1)))) & 0xFFFFFFFF
+        fam_rng = _random.Random(fam_rng_seed)
+        children = cmaes_next_population_for_family(
+            fam_rng,
+            family,
+            fam_scored,
+            fam_pop,
+            elite_per_family,
+            sensor_groups,
+            scenarios,
+            young_range,
+            damping_range,
+            poisson_range,
+            material_cfg,
+            controller_cfg,
+            fam_state,
+            cma_params,
+            mutation_ratio,
+            noise_quality_cfg=noise_quality_cfg,
+        )
+        next_population.extend(children)
     return next_population
 
 
