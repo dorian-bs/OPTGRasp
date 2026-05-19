@@ -106,6 +106,8 @@ class UIOptimizationMixin(OptimizationOrchestrationMixin, OptimizationHeadlessMi
             "optimization_scenarios_text",
             "optimization_result_name",
             "optimization_material_mode",
+            "optimization_material_range_scope",
+            "optimization_material_family_ranges_json",
             "optimization_material_backend_body_type",
             "optimization_material_presets_text",
             "optimization_noise_quality_presets_text",
@@ -141,6 +143,15 @@ class UIOptimizationMixin(OptimizationOrchestrationMixin, OptimizationHeadlessMi
 
         if field in {"optimization_material_mode", "optimization_controller_types_text"} and sync_ui:
             self._sync_optimization_section_visibility()
+
+        if field == "optimization_material_range_scope":
+            self.optimization_material_range_scope = self._selected_material_range_scope(app_data)
+            if sync_ui:
+                self._sync_optimization_material_family_range_controls()
+                self._sync_optimization_section_visibility()
+
+        if field == "optimization_material_family_ranges_json" and sync_ui:
+            self._sync_optimization_material_family_range_controls()
 
         if field in {"optimization_controller_types_text", "optimization_input_filter_methods_text"} and sync_ui:
             self._sync_optimization_evolution_plot_series()
@@ -298,6 +309,7 @@ class UIOptimizationMixin(OptimizationOrchestrationMixin, OptimizationHeadlessMi
 
     def _sync_optimization_search_space_checkboxes(self):
         self._sync_optimization_material_profile_controls()
+        self._sync_optimization_material_family_range_controls()
 
         if dpg.does_item_exist("ui_opt_controller_types"):
             selected_types = self._selected_controller_types(getattr(self, "optimization_controller_types_text", ui_defaults.DEFAULT_OPTIMIZATION_CONTROLLER_TYPES))
@@ -400,6 +412,127 @@ class UIOptimizationMixin(OptimizationOrchestrationMixin, OptimizationHeadlessMi
             dpg.configure_item("ui_opt_material_fixed_family", items=available_profiles)
             dpg.set_value("ui_opt_material_fixed_family", str(self.optimization_material_fixed_family))
 
+    @staticmethod
+    def _optimization_material_family_range_tag_token(family_name):
+        """Return a stable DearPyGui tag suffix for a sensor family."""
+        token = str(family_name or "").strip().lower()
+        return "".join(ch if ch.isalnum() else "_" for ch in token) or "family"
+
+    def _optimization_material_range_scope_button_label(self):
+        """Return button text for the active material range scope."""
+        scope = self._selected_material_range_scope(getattr(self, "optimization_material_range_scope", "general"))
+        return "Material Ranges: Per Family" if scope == "specific" else "Material Ranges: General"
+
+    def _toggle_optimization_material_range_scope(self, sender=None, app_data=None, user_data=None):
+        """Toggle material optimization ranges between shared and per-family modes."""
+        _ = sender
+        _ = app_data
+        _ = user_data
+        current = self._selected_material_range_scope(getattr(self, "optimization_material_range_scope", "general"))
+        self.optimization_material_range_scope = "specific" if current == "general" else "general"
+        if self.optimization_material_range_scope == "specific":
+            self.optimization_material_family_ranges_json = self._normalized_optimization_material_family_ranges_json()
+        self._sync_optimization_material_family_range_controls()
+        self._sync_optimization_section_visibility()
+        self._save_optimization_preferences()
+
+    def _set_optimization_material_family_range_param(self, sender=None, app_data=None, user_data=None):
+        """Handle one per-family material range input update."""
+        _ = sender
+        payload = dict(user_data or {}) if isinstance(user_data, dict) else {}
+        family_key = self._material_range_family_key(payload.get("family", ""))
+        field_name = str(payload.get("field", "") or "")
+        normalized_pair = self._set_optimization_material_family_range_value(family_key, field_name, app_data)
+        if not normalized_pair:
+            return
+
+        range_name = field_name.rsplit("_", 1)[0]
+        tag_payload = dict(getattr(self, "optimization_material_family_range_tags", {}) or {}).get(family_key, {})
+        range_tags = dict(tag_payload.get(range_name, {}) or {})
+        min_tag = range_tags.get("min", "")
+        max_tag = range_tags.get("max", "")
+        if min_tag and dpg.does_item_exist(min_tag):
+            dpg.set_value(min_tag, float(normalized_pair[0]))
+        if max_tag and dpg.does_item_exist(max_tag):
+            dpg.set_value(max_tag, float(normalized_pair[1]))
+        self._save_optimization_preferences()
+
+    def _sync_optimization_material_family_range_controls(self):
+        """Rebuild per-family material range controls for the selected families."""
+        scope = self._selected_material_range_scope(getattr(self, "optimization_material_range_scope", "general"))
+        self.optimization_material_range_scope = scope
+        if dpg.does_item_exist("ui_opt_material_range_scope_toggle"):
+            dpg.configure_item(
+                "ui_opt_material_range_scope_toggle",
+                label=self._optimization_material_range_scope_button_label(),
+            )
+
+        parent_tag = "ui_opt_material_family_ranges_group"
+        if not dpg.does_item_exist(parent_tag):
+            return
+
+        for tag_payload in dict(getattr(self, "optimization_material_family_range_tags", {}) or {}).values():
+            group_tag = str(dict(tag_payload or {}).get("group", ""))
+            if group_tag and dpg.does_item_exist(group_tag):
+                dpg.delete_item(group_tag)
+        self.optimization_material_family_range_tags = {}
+
+        if scope != "specific":
+            return
+
+        selected_families = self._selected_sensor_families(getattr(self, "optimization_sensor_families_text", ""))
+        ranges_by_family = self._optimization_material_family_ranges_for_selection(selected_families)
+        self.optimization_material_family_ranges_json = self._normalized_optimization_material_family_ranges_json()
+        for family_name in selected_families:
+            family_key = self._material_range_family_key(family_name)
+            if not family_key:
+                continue
+            range_payload = dict(ranges_by_family.get(family_key, {}) or {})
+            tag_suffix = self._optimization_material_family_range_tag_token(family_key)
+            group_tag = f"ui_opt_material_family_range_group_{tag_suffix}"
+            tag_payload = {"group": group_tag}
+            with dpg.group(parent=parent_tag, tag=group_tag):
+                dpg.add_separator()
+                dpg.add_text(f"{family_key} Material | (min,max)", color=(180, 180, 180, 255))
+                for range_name, label, value_format in (
+                    ("young", "Young", "%.0f"),
+                    ("damping", "Damping", "%.4f"),
+                    ("poisson", "Poisson", "%.4f"),
+                ):
+                    pair = list(range_payload.get(range_name, []))
+                    if len(pair) < 2:
+                        continue
+                    min_tag = f"ui_opt_material_{tag_suffix}_{range_name}_min"
+                    max_tag = f"ui_opt_material_{tag_suffix}_{range_name}_max"
+                    tag_payload[range_name] = {"min": min_tag, "max": max_tag}
+                    dpg.add_text(label, color=(180, 180, 180, 255))
+                    with dpg.group(horizontal=True):
+                        dpg.add_input_float(
+                            label="",
+                            default_value=float(pair[0]),
+                            callback=self._set_optimization_material_family_range_param,
+                            user_data={"family": family_key, "field": f"{range_name}_min"},
+                            width=90,
+                            format=value_format,
+                            tag=min_tag,
+                        )
+                        dpg.add_input_float(
+                            label="",
+                            default_value=float(pair[1]),
+                            callback=self._set_optimization_material_family_range_param,
+                            user_data={"family": family_key, "field": f"{range_name}_max"},
+                            width=90,
+                            format=value_format,
+                            tag=max_tag,
+                        )
+            self.optimization_material_family_range_tags[family_key] = tag_payload
+
+    def _after_optimization_selector_checkbox(self, kind):
+        """Refresh dashboard controls affected by selector checkbox changes."""
+        if str(kind or "").strip().lower() == "sensor_family":
+            self._sync_optimization_material_family_range_controls()
+            self._sync_optimization_population_combo()
+
     def _sync_optimization_controller_gene_checkboxes(self):
         selected = set(self._selected_gene_set(getattr(self, "optimization_controller_genes_text", "")))
         for gene, tag in dict(getattr(self, "optimization_controller_gene_checkbox_tags", {}) or {}).items():
@@ -413,9 +546,24 @@ class UIOptimizationMixin(OptimizationOrchestrationMixin, OptimizationHeadlessMi
         coevolve_material = bool(getattr(self, "optimization_coevolve_material", True))
         coevolve_controller = bool(getattr(self, "optimization_coevolve_controller", True))
         material_mode = self._selected_material_mode(getattr(self, "optimization_material_mode", "continuous"))
+        material_range_scope = self._selected_material_range_scope(getattr(self, "optimization_material_range_scope", "general"))
 
         if dpg.does_item_exist("ui_opt_material_ranges_group"):
-            dpg.configure_item("ui_opt_material_ranges_group", show=(coevolve_material and material_mode == "continuous"))
+            dpg.configure_item(
+                "ui_opt_material_ranges_group",
+                show=(coevolve_material and material_mode == "continuous" and material_range_scope == "general"),
+            )
+        if dpg.does_item_exist("ui_opt_material_family_ranges_group"):
+            dpg.configure_item(
+                "ui_opt_material_family_ranges_group",
+                show=(coevolve_material and material_mode == "continuous" and material_range_scope == "specific"),
+            )
+        if dpg.does_item_exist("ui_opt_material_range_scope_toggle"):
+            dpg.configure_item(
+                "ui_opt_material_range_scope_toggle",
+                show=(coevolve_material and material_mode == "continuous"),
+                label=self._optimization_material_range_scope_button_label(),
+            )
         if dpg.does_item_exist("ui_opt_material_fixed_cont_group"):
             dpg.configure_item("ui_opt_material_fixed_cont_group", show=((not coevolve_material) and material_mode == "continuous"))
         if dpg.does_item_exist("ui_opt_material_presets_tree"):
@@ -555,6 +703,7 @@ class UIOptimizationMixin(OptimizationOrchestrationMixin, OptimizationHeadlessMi
                     "candidate": dict(row.get("candidate", {}) or {}),
                     "fitness": float(row.get("fitness", float("-inf"))),
                     "metrics": dict(row.get("metrics", {}) or {}),
+                    "fitness_components": dict(row.get("fitness_components", {}) or {}),
                     "generation": int(row.get("generation", 0) or 0),
                 }
             )
@@ -568,6 +717,7 @@ class UIOptimizationMixin(OptimizationOrchestrationMixin, OptimizationHeadlessMi
                     "candidate": dict(row.get("candidate", {}) or {}),
                     "fitness": float(row.get("fitness", float("-inf"))),
                     "metrics": dict(row.get("metrics", {}) or {}),
+                    "fitness_components": dict(row.get("fitness_components", {}) or {}),
                     "generation": int(row.get("generation", 0) or 0),
                     "batch_index": int(row.get("batch_index", 0) or 0),
                 }

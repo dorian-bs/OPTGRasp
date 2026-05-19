@@ -58,6 +58,10 @@ class OptimizationHeadlessMixin:
             "optimization_poisson_max": float(getattr(self, "optimization_poisson_max", ui_defaults.OPT_POISSON_MAX)),
             "optimization_coevolve_material": bool(getattr(self, "optimization_coevolve_material", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_COEVOLVE_MATERIAL", True))),
             "optimization_material_mode": str(getattr(self, "optimization_material_mode", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_MATERIAL_MODE", "continuous")) or "continuous"),
+            "optimization_material_range_scope": self._selected_material_range_scope(
+                getattr(self, "optimization_material_range_scope", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_MATERIAL_RANGE_SCOPE", "general"))
+            ),
+            "optimization_material_family_ranges_json": self._normalized_optimization_material_family_ranges_json(),
             "optimization_material_backend_body_type": str(self._selected_optimization_material_body_type()),
             "optimization_material_presets_text": str(getattr(self, "optimization_material_presets_text", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_MATERIAL_PRESETS", "balanced, force_tracking, human_touch")) or ""),
             "optimization_noise_quality_presets_text": str(getattr(self, "optimization_noise_quality_presets_text", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_NOISE_QUALITY_PRESETS_TEXT", "low, medium, high")) or ""),
@@ -162,6 +166,7 @@ class OptimizationHeadlessMixin:
                     "candidate": dict(row.get("candidate", {}) or {}),
                     "fitness": float(row.get("fitness", float("-inf"))),
                     "metrics": dict(row.get("metrics", {}) or {}),
+                    "fitness_components": dict(row.get("fitness_components", {}) or {}),
                     "generation": int(row.get("generation", 0) or 0),
                 })
 

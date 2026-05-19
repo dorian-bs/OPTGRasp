@@ -42,6 +42,14 @@ from robot_grasp.optimization.core.fitness import (
     controller_compute_stage_ms as _controller_compute_stage_ms_impl,
     resolve_fitness_weights,
 )
+from robot_grasp.optimization.core.result_export import (
+    build_comparison_row,
+    build_fitness_component_summary,
+    build_scenario_details,
+    enrich_candidate_rows,
+    fitness_weights_from_config,
+    to_jsonable,
+)
 from robot_grasp.optimization.core.engine import (
     ConvergenceDetector,
     cmaes_next_generation_multi_family as _cmaes_next_generation_multi_family_impl,
@@ -145,6 +153,10 @@ class OptimizationOrchestrationMixin:
             "optimization_poisson_max": float(getattr(self, "optimization_poisson_max", ui_defaults.OPT_POISSON_MAX)),
             "optimization_coevolve_material": bool(getattr(self, "optimization_coevolve_material", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_COEVOLVE_MATERIAL", True))),
             "optimization_material_mode": str(getattr(self, "optimization_material_mode", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_MATERIAL_MODE", "continuous")) or "continuous"),
+            "optimization_material_range_scope": self._selected_material_range_scope(
+                getattr(self, "optimization_material_range_scope", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_MATERIAL_RANGE_SCOPE", "general"))
+            ),
+            "optimization_material_family_ranges_json": self._normalized_optimization_material_family_ranges_json(),
             "optimization_material_backend_body_type": str(self._selected_optimization_material_body_type()),
             "optimization_material_presets_text": str(getattr(self, "optimization_material_presets_text", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_MATERIAL_PRESETS", "balanced, force_tracking, human_touch")) or ""),
             "optimization_noise_quality_presets_text": str(getattr(self, "optimization_noise_quality_presets_text", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_NOISE_QUALITY_PRESETS_TEXT", "low, medium, high")) or ""),
@@ -258,6 +270,7 @@ class OptimizationOrchestrationMixin:
             f"Scenarios: {scenarios if str(scenarios).strip() else 'active scenario'}",
             f"Material Coevolution: {bool(params.get('optimization_coevolve_material', True))}",
             f"Material Body Backend: {str(params.get('optimization_material_backend_body_type', sensor_defaults.DEFAULT_TIP_BODY_TYPE))}",
+            f"Material Range Scope: {str(params.get('optimization_material_range_scope', 'general'))}",
             f"Controller Coevolution: {bool(params.get('optimization_coevolve_controller', True))}",
         ]
         return "\n".join(lines)
@@ -590,6 +603,7 @@ class OptimizationOrchestrationMixin:
             ordered = [name for name in preferred_order if name in selected]
             self.optimization_sensor_families_text = ", ".join(ordered)
             self._save_optimization_preferences()
+            self._after_optimization_selector_checkbox(kind)
             return
 
         if kind == "material_preset":
@@ -665,6 +679,10 @@ class OptimizationOrchestrationMixin:
             self.optimization_scenarios_text = ", ".join(labels)
             self._save_optimization_preferences()
             return
+
+    def _after_optimization_selector_checkbox(self, kind):
+        """Handle UI-specific selector side effects in dashboard subclasses."""
+        _ = kind
 
     def _set_optimization_controller_gene_checkbox(self, sender, app_data, user_data):
         gene = str(user_data or "").strip()
@@ -835,6 +853,185 @@ class OptimizationOrchestrationMixin:
     def _selected_material_mode(raw_text):
         mode = str(raw_text or "continuous").strip().lower()
         return "preset_subset" if mode == "preset_subset" else "continuous"
+
+    @staticmethod
+    def _selected_material_range_scope(raw_text):
+        """Return canonical material range scope token."""
+        scope = str(raw_text or "general").strip().lower().replace("-", "_")
+        return "specific" if scope in {"specific", "family", "per_family", "family_specific"} else "general"
+
+    @staticmethod
+    def _material_range_family_key(family_name):
+        """Return canonical key used in per-family material range payloads."""
+        token = str(family_name or "").strip()
+        if token.lower() == "ideal":
+            return "ideal"
+        return token.upper()
+
+    @staticmethod
+    def _material_range_hard_bounds():
+        """Return hard optimization bounds by material range name."""
+        return {
+            "young": (float(ui_defaults.OPT_YOUNG_MIN), float(ui_defaults.OPT_YOUNG_MAX)),
+            "damping": (float(ui_defaults.OPT_DAMPING_MIN), float(ui_defaults.OPT_DAMPING_MAX)),
+            "poisson": (float(ui_defaults.OPT_POISSON_MIN), float(ui_defaults.OPT_POISSON_MAX)),
+        }
+
+    def _optimization_shared_material_ranges_payload(self):
+        """Return clipped shared material ranges as JSON-serializable pairs."""
+        return {
+            "young": list(self._clip_range(
+                getattr(self, "optimization_young_min", ui_defaults.OPT_YOUNG_MIN),
+                getattr(self, "optimization_young_max", ui_defaults.OPT_YOUNG_MAX),
+                ui_defaults.OPT_YOUNG_MIN,
+                ui_defaults.OPT_YOUNG_MAX,
+            )),
+            "damping": list(self._clip_range(
+                getattr(self, "optimization_damping_min", ui_defaults.OPT_DAMPING_MIN),
+                getattr(self, "optimization_damping_max", ui_defaults.OPT_DAMPING_MAX),
+                ui_defaults.OPT_DAMPING_MIN,
+                ui_defaults.OPT_DAMPING_MAX,
+            )),
+            "poisson": list(self._clip_range(
+                getattr(self, "optimization_poisson_min", ui_defaults.OPT_POISSON_MIN),
+                getattr(self, "optimization_poisson_max", ui_defaults.OPT_POISSON_MAX),
+                ui_defaults.OPT_POISSON_MIN,
+                ui_defaults.OPT_POISSON_MAX,
+            )),
+        }
+
+    @staticmethod
+    def _normalize_material_range_pair(raw_pair, fallback_pair, hard_pair):
+        """Normalize one material min/max pair against hard bounds."""
+        fallback_lower = float(fallback_pair[0])
+        fallback_upper = float(fallback_pair[1])
+        raw_lower = fallback_lower
+        raw_upper = fallback_upper
+        if isinstance(raw_pair, dict):
+            raw_lower = raw_pair.get("min", raw_pair.get("lo", raw_pair.get("lower", fallback_lower)))
+            raw_upper = raw_pair.get("max", raw_pair.get("hi", raw_pair.get("upper", fallback_upper)))
+        elif isinstance(raw_pair, (list, tuple)) and len(raw_pair) >= 2:
+            raw_lower = raw_pair[0]
+            raw_upper = raw_pair[1]
+        lower_value, upper_value = normalize_range_pair(
+            [raw_lower, raw_upper],
+            hard_lo=float(hard_pair[0]),
+            hard_hi=float(hard_pair[1]),
+            fallback_lo=fallback_lower,
+            fallback_hi=fallback_upper,
+            as_int=False,
+        )
+        return [float(lower_value), float(upper_value)]
+
+    def _decoded_optimization_material_family_ranges(self):
+        """Decode and clamp the persisted per-family material range JSON."""
+        raw_ranges = getattr(self, "optimization_material_family_ranges_json", "{}")
+        source = {}
+        if isinstance(raw_ranges, dict):
+            source = dict(raw_ranges)
+        elif str(raw_ranges or "").strip():
+            try:
+                loaded = json.loads(str(raw_ranges))
+            except (json.JSONDecodeError, TypeError, ValueError):
+                loaded = {}
+            if isinstance(loaded, dict):
+                source = loaded
+
+        shared_ranges = self._optimization_shared_material_ranges_payload()
+        hard_bounds = self._material_range_hard_bounds()
+        normalized = {}
+        for raw_family, raw_payload in source.items():
+            family_key = self._material_range_family_key(raw_family)
+            if not family_key or not isinstance(raw_payload, dict):
+                continue
+            family_ranges = {}
+            for range_name in ("young", "damping", "poisson"):
+                raw_pair = raw_payload.get(range_name)
+                if raw_pair is None:
+                    raw_pair = [
+                        raw_payload.get(f"{range_name}_min", shared_ranges[range_name][0]),
+                        raw_payload.get(f"{range_name}_max", shared_ranges[range_name][1]),
+                    ]
+                family_ranges[range_name] = self._normalize_material_range_pair(
+                    raw_pair,
+                    shared_ranges[range_name],
+                    hard_bounds[range_name],
+                )
+            normalized[family_key] = family_ranges
+        return normalized
+
+    def _optimization_material_family_ranges_for_selection(self, selected_families=None):
+        """Return per-family material ranges, filling selected families from shared bounds."""
+        ranges_by_family = self._decoded_optimization_material_family_ranges()
+        shared_ranges = self._optimization_shared_material_ranges_payload()
+        if selected_families is None:
+            selected_families = self._selected_sensor_families(
+                getattr(self, "optimization_sensor_families_text", "")
+            )
+        for family_name in list(selected_families or []):
+            family_key = self._material_range_family_key(family_name)
+            if not family_key or family_key in ranges_by_family:
+                continue
+            ranges_by_family[family_key] = {
+                range_name: list(shared_ranges[range_name])
+                for range_name in ("young", "damping", "poisson")
+            }
+        return ranges_by_family
+
+    def _normalized_optimization_material_family_ranges_json(self):
+        """Return canonical JSON for persisted per-family material ranges."""
+        ranges_by_family = self._decoded_optimization_material_family_ranges()
+        if self._selected_material_range_scope(
+            getattr(self, "optimization_material_range_scope", "general")
+        ) == "specific":
+            ranges_by_family = self._optimization_material_family_ranges_for_selection()
+        try:
+            return json.dumps(ranges_by_family, sort_keys=True)
+        except (TypeError, ValueError):
+            return "{}"
+
+    def _set_optimization_material_family_range_value(self, family_name, field_name, raw_value):
+        """Update one per-family material range endpoint and persist canonical JSON."""
+        field_token = str(field_name or "").strip().lower()
+        if "_" not in field_token:
+            return []
+        range_name, endpoint = field_token.rsplit("_", 1)
+        if range_name not in {"young", "damping", "poisson"} or endpoint not in {"min", "max"}:
+            return []
+
+        family_key = self._material_range_family_key(family_name)
+        if not family_key:
+            return []
+
+        ranges_by_family = self._optimization_material_family_ranges_for_selection()
+        shared_ranges = self._optimization_shared_material_ranges_payload()
+        hard_bounds = self._material_range_hard_bounds()
+        family_ranges = ranges_by_family.setdefault(
+            family_key,
+            {range_item: list(shared_ranges[range_item]) for range_item in ("young", "damping", "poisson")},
+        )
+        current_pair = list(family_ranges.get(range_name, shared_ranges[range_name]))
+        endpoint_index = 0 if endpoint == "min" else 1
+        bounded_value = clamp_float(
+            raw_value,
+            float(hard_bounds[range_name][0]),
+            float(hard_bounds[range_name][1]),
+            float(current_pair[endpoint_index]),
+        )
+        current_pair[endpoint_index] = float(bounded_value)
+        lower_value, upper_value = normalize_range_pair(
+            current_pair,
+            hard_lo=float(hard_bounds[range_name][0]),
+            hard_hi=float(hard_bounds[range_name][1]),
+            fallback_lo=float(shared_ranges[range_name][0]),
+            fallback_hi=float(shared_ranges[range_name][1]),
+            as_int=False,
+        )
+        normalized_pair = [float(lower_value), float(upper_value)]
+        family_ranges[range_name] = normalized_pair
+        ranges_by_family[family_key] = family_ranges
+        self.optimization_material_family_ranges_json = json.dumps(ranges_by_family, sort_keys=True)
+        return normalized_pair
 
     @staticmethod
     def _selected_optimization_algorithm(raw_text):
@@ -1643,6 +1840,26 @@ class OptimizationOrchestrationMixin:
                 "grasped_object_material_override_params": dict(
                     getattr(self.state, "grasped_object_material_override_params", {}) or {}
                 ),
+                "grasped_object_shape": str(
+                    ui_defaults.canonical_object_shape(
+                        getattr(self.state, "grasped_object_shape", getattr(ui_defaults, "DEFAULT_OBJECT_SHAPE", "cube"))
+                    )
+                ),
+                "grasped_object_size_preset": str(
+                    ui_defaults.canonical_object_size_preset(
+                        getattr(self.state, "grasped_object_size_preset", getattr(ui_defaults, "DEFAULT_OBJECT_SIZE_PRESET", "medium"))
+                    )
+                ),
+                "grasped_object_mass_kg": float(
+                    ui_defaults.canonical_object_mass_kg(
+                        getattr(self.state, "grasped_object_mass_kg", getattr(ui_defaults, "DEFAULT_OBJECT_MASS_KG", 0.01))
+                    )
+                ),
+                "grasped_object_mesh": str(
+                    ui_defaults.canonical_object_mesh(
+                        getattr(self.state, "grasped_object_mesh", getattr(ui_defaults, "DEFAULT_OBJECT_MESH", ""))
+                    )
+                ),
                 "target_force": float(getattr(self.state, "target_force", ui_defaults.DEFAULT_TARGET_FORCE)),
                 "controller_type": str(getattr(self.state, "controller_type", ui_defaults.DEFAULT_CONTROLLER_TYPE)),
                 "pid_kp": float(getattr(self.state, "pid_kp", ui_defaults.DEFAULT_PID_KP)),
@@ -1845,6 +2062,9 @@ class OptimizationOrchestrationMixin:
             "fixed_manual": self._controller_fixed_manual_from_baseline(baseline),
         }
         material_mode = self._selected_material_mode(getattr(self, "optimization_material_mode", "continuous"))
+        material_range_scope = self._selected_material_range_scope(
+            getattr(self, "optimization_material_range_scope", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_MATERIAL_RANGE_SCOPE", "general"))
+        )
         material_tip_body = self._selected_optimization_material_body_type()
         material_profiles = self._selected_material_presets(getattr(self, "optimization_material_presets_text", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_MATERIAL_PRESETS", "")))
         object_material_presets = self._selected_object_material_presets(getattr(self, "optimization_object_material_presets_text", ""))
@@ -1857,9 +2077,12 @@ class OptimizationOrchestrationMixin:
         fixed_material_profile = sensor_defaults.canonical_tip_material_profile(
             getattr(self, "optimization_material_fixed_family", (material_profiles[0] if material_profiles else sensor_defaults.DEFAULT_TIP_MATERIAL_PROFILE))
         )
+        material_family_ranges = self._optimization_material_family_ranges_for_selection(families) if material_range_scope == "specific" else {}
         material_cfg = {
             "enabled": bool(getattr(self, "optimization_coevolve_material", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_COEVOLVE_MATERIAL", True))),
             "mode": material_mode,
+            "range_scope": material_range_scope,
+            "family_ranges": material_family_ranges,
             "tip_body": material_tip_body,
             "presets": list(material_profiles),
             "object_presets": list(object_material_presets),
@@ -2523,7 +2746,147 @@ class OptimizationOrchestrationMixin:
                 if run_wall_s > 1e-9
                 else 0.0
             )
+            fitness_config = {
+                "tracking_weight": float(getattr(self, "optimization_fitness_tracking_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_TRACKING_WEIGHT", 1.0))),
+                "overshoot_weight": float(getattr(self, "optimization_fitness_overshoot_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_OVERSHOOT_WEIGHT", 0.60))),
+                "smoothness_weight": float(getattr(self, "optimization_fitness_smoothness_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_SMOOTHNESS_WEIGHT", 0.25))),
+                "effort_weight": float(getattr(self, "optimization_fitness_effort_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_EFFORT_WEIGHT", 0.05))),
+                "cost_weight": float(getattr(self, "optimization_fitness_cost_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_COST_WEIGHT", 0.0))),
+                "warmup_skip_s": float(getattr(self, "optimization_fitness_warmup_skip_s", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_WARMUP_SKIP_S", 0.05))),
+            }
+            fitness_weights = fitness_weights_from_config(fitness_config)
+            with self.state.lock:
+                batch_best_history_rows = list(getattr(self.state, "optimization_batch_best_history", []))
+                generation_mean_history = [float(v) for v in list(getattr(self.state, "optimization_generation_history", []))]
+                generation_best_history = [float(v) for v in list(getattr(self.state, "optimization_best_history", []))]
+                per_family_best_history = {
+                    str(fam): [float(v) for v in list(values)]
+                    for fam, values in dict(getattr(self.state, "optimization_per_family_best_history", {}) or {}).items()
+                }
+                per_family_stats_snapshot = {
+                    str(fam): to_jsonable(dict(stats))
+                    for fam, stats in dict(getattr(self.state, "optimization_per_family_stats", {}) or {}).items()
+                    if isinstance(stats, dict)
+                }
+
+            best_candidate_rows = enrich_candidate_rows(top_candidates, fitness_weights)
+            batch_best_candidate_rows = enrich_candidate_rows(batch_best_history_rows, fitness_weights)
+            controller_ranges = {
+                key: (
+                    [int(controller_cfg[key][0]), int(controller_cfg[key][1])]
+                    if key in CONTROLLER_INTEGER_GENES
+                    else [float(controller_cfg[key][0]), float(controller_cfg[key][1])]
+                )
+                for key in CONTROLLER_NUMERIC_GENES
+                if key in controller_cfg
+            }
+            controller_ranges["controller_input_filter_method"] = [
+                str(ui_defaults.canonical_input_filter_method(v))
+                for v in list(controller_cfg.get("controller_input_filter_method", []))
+            ]
+            scenario_selection = {
+                "ids": [str(s) for s in list(scenarios)],
+                "labels": [str(scenario_id_to_label(s)) for s in list(scenarios)],
+            }
+            search_space = {
+                "sensor_groups": to_jsonable(sensor_groups),
+                "sensor_families": [str(f) for f in list(families)],
+                "scenarios": [str(s) for s in list(scenarios)],
+                "controller": {
+                    "enabled": bool(controller_cfg.get("enabled", False)),
+                    "optimized_genes": sorted(list(controller_cfg.get("opt_genes", set()))),
+                    "types": [str(v) for v in list(controller_cfg.get("types", []))],
+                    "ranges": to_jsonable(controller_ranges),
+                    "fixed_values": to_jsonable(dict(controller_cfg.get("fixed", {}))),
+                },
+                "materials": {
+                    "enabled": bool(material_cfg.get("enabled", True)),
+                    "mode": str(material_cfg.get("mode", "continuous")),
+                    "tip_body": str(material_cfg.get("tip_body", "tip_geom")),
+                    "range_scope": str(material_cfg.get("range_scope", "general")),
+                    "young_range": [float(young_range[0]), float(young_range[1])],
+                    "damping_range": [float(damping_range[0]), float(damping_range[1])],
+                    "poisson_range": [float(poisson_range[0]), float(poisson_range[1])],
+                    "family_ranges": to_jsonable(dict(material_cfg.get("family_ranges", {}) or {})),
+                    "presets": [str(v) for v in list(material_profiles)],
+                    "object_presets": [str(v) for v in list(object_material_presets)],
+                    "fixed_profile": str(material_cfg.get("fixed_profile", sensor_defaults.DEFAULT_TIP_MATERIAL_PROFILE)),
+                    "fixed_object_preset": str(material_cfg.get("fixed_object_preset", fixed_object_material_preset)),
+                    "fixed_continuous": {
+                        "young": float(material_cfg.get("fixed_young", ui_defaults.OPT_YOUNG_MIN)),
+                        "damping": float(material_cfg.get("fixed_damping", ui_defaults.OPT_DAMPING_MIN)),
+                        "poisson": float(material_cfg.get("fixed_poisson", ui_defaults.OPT_POISSON_MIN)),
+                    },
+                },
+                "sensing": {
+                    "noise_quality_coevolves": bool(noise_quality_cfg.get("coevolve", False)),
+                    "noise_quality_presets": [str(v) for v in list(noise_quality_cfg.get("presets", []))],
+                    "fixed_noise_quality_preset": str(noise_quality_cfg.get("fixed", "")),
+                },
+                "parameter_landscape": {
+                    "evolved_numeric_bounds": {
+                        str(key): [float(bounds[0]), float(bounds[1])]
+                        for key, bounds in dict(evolution_spec.get("numeric_bounds", {}) or {}).items()
+                    },
+                    "evolved_categorical_values": {
+                        str(key): to_jsonable(list(values or []))
+                        for key, values in dict(evolution_spec.get("categorical_values", {}) or {}).items()
+                    },
+                },
+            }
+            evaluation_settings = {
+                "xml_file": str(baseline.get("xml_file", "")),
+                "active_profile": str(baseline.get("active_profile", "")),
+                "target_force_n": float(baseline.get("target_force", ui_defaults.DEFAULT_TARGET_FORCE)),
+                "eval_duration_s": float(total_budget_s),
+                "eval_duration_mode": "scenario_end_time",
+                "runtime_speed_scale": float(speed_scale),
+                "use_noisy_measurement": bool(getattr(self, "optimization_use_noisy_measurement", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_USE_NOISY_MEASUREMENT", True))),
+                "sensor_model_strict_mode": bool(getattr(self, "optimization_sensor_model_strict_mode", True)),
+                "evaluation_backend": "process_pool_hidden" if worker_pool is not None else "single_runtime",
+                "parallel_workers": int(parallel_workers),
+                "grasped_object": {
+                    "shape": str(baseline.get("grasped_object_shape", "")),
+                    "size_preset": str(baseline.get("grasped_object_size_preset", "")),
+                    "mass_kg": float(baseline.get("grasped_object_mass_kg", 0.0)),
+                    "mesh": str(baseline.get("grasped_object_mesh", "")),
+                    "material_preset": str(baseline.get("grasped_object_material_preset", "")),
+                    "material_override_params": to_jsonable(dict(baseline.get("grasped_object_material_override_params", {}) or {})),
+                },
+                "scenario_runtime_tuning": to_jsonable(dict(baseline.get("scenario_runtime_tuning", {}) or {})),
+            }
+            fitness_component_summary = build_fitness_component_summary(best_candidate_rows, fitness_weights)
+            comparison_row = build_comparison_row(
+                best_candidate_row=best_candidate_rows[0] if best_candidate_rows else None,
+                search_space=search_space,
+                evaluation_settings=evaluation_settings,
+                fitness_weights=fitness_weights,
+                generation_count=len(generation_best_history),
+                elapsed_seconds=run_wall_s,
+            )
             payload = {
+                "best_fitness": float(top_candidates[0].get("fitness", float("-inf"))) if top_candidates else float("-inf"),
+                "best_genome": dict(top_candidates[0].get("candidate", {}) or {}) if top_candidates else {},
+                "best_candidate": best_candidate_rows[0] if best_candidate_rows else {},
+                "generation_count": int(len(generation_best_history)),
+                "elapsed_seconds": float(run_wall_s),
+                "scenarios": [str(s) for s in list(scenarios)],
+                "scenario_details": build_scenario_details(scenarios),
+                "scenario_selection": scenario_selection,
+                "fitness_weights": fitness_weights,
+                "fitness_component_summary": fitness_component_summary,
+                "search_space": to_jsonable(search_space),
+                "evaluation_settings": to_jsonable(evaluation_settings),
+                "comparison_row": comparison_row,
+                "result_analysis_notes": [
+                    "Fitness is saved as a negative weighted penalty; higher values are better.",
+                    "comparison_row is intentionally flat for CSV or Excel aggregation.",
+                    "Optimizer-internal CMA-ES tuning parameters are omitted from analysis metadata.",
+                ],
+                "generation_mean_history": list(generation_mean_history),
+                "generation_best_history": list(generation_best_history),
+                "per_family_best_history": to_jsonable(per_family_best_history),
+                "per_family_stats": to_jsonable(per_family_stats_snapshot),
                 "run_config": {
                     "sensor_groups": sensor_groups,
                     "families": families,
@@ -2541,32 +2904,24 @@ class OptimizationOrchestrationMixin:
                     "algorithm": str(optimization_algorithm),
                     "seed": int(optimization_seed),
                     "use_noisy_measurement": bool(getattr(self, "optimization_use_noisy_measurement", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_USE_NOISY_MEASUREMENT", True))),
-                    "fitness": {
-                        "tracking_weight": float(getattr(self, "optimization_fitness_tracking_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_TRACKING_WEIGHT", 1.0))),
-                        "overshoot_weight": float(getattr(self, "optimization_fitness_overshoot_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_OVERSHOOT_WEIGHT", 0.60))),
-                        "smoothness_weight": float(getattr(self, "optimization_fitness_smoothness_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_SMOOTHNESS_WEIGHT", 0.25))),
-                        "effort_weight": float(getattr(self, "optimization_fitness_effort_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_EFFORT_WEIGHT", 0.05))),
-                        "cost_weight": float(getattr(self, "optimization_fitness_cost_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_COST_WEIGHT", 0.0))),
-                        "warmup_skip_s": float(getattr(self, "optimization_fitness_warmup_skip_s", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_WARMUP_SKIP_S", 0.05))),
-                    },
-                    "covariance_es": {
-                        "step_scale": float(getattr(self, "optimization_cma_step_scale", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_CMA_STEP_SCALE", 0.35))),
-                        "mean_lr": float(getattr(self, "optimization_cma_mean_lr", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_CMA_MEAN_LR", 0.60))),
-                        "cov_lr": float(getattr(self, "optimization_cma_cov_lr", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_CMA_COV_LR", 0.30))),
-                        "elite_frac": float(getattr(self, "optimization_cma_elite_frac", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_CMA_ELITE_FRAC", 0.35))),
-                        "cov_reg": float(getattr(self, "optimization_cma_cov_reg", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_CMA_COV_REG", 1e-5))),
-                        "category_mutation_prob": float(getattr(self, "optimization_cma_category_mutation_prob", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_CMA_CATEGORY_MUTATION_PROB", 0.20))),
-                    },
+                    "fitness": dict(fitness_config),
                     "ranges": {
                         "young": [float(young_range[0]), float(young_range[1])],
                         "damping": [float(damping_range[0]), float(damping_range[1])],
                         "poisson": [float(poisson_range[0]), float(poisson_range[1])],
+                        "material_range_scope": str(material_cfg.get("range_scope", "general")),
+                        "family_material_ranges": dict(material_cfg.get("family_ranges", {}) or {}),
                     },
                     "material_coevolution": {
                         "enabled": bool(material_cfg.get("enabled", True)),
                         "mode": str(material_cfg.get("mode", "continuous")),
+                        "tip_body": str(material_cfg.get("tip_body", "tip_geom")),
+                        "range_scope": str(material_cfg.get("range_scope", "general")),
+                        "family_ranges": dict(material_cfg.get("family_ranges", {}) or {}),
                         "presets": list(material_profiles),
+                        "object_presets": list(object_material_presets),
                         "fixed_profile": str(material_cfg.get("fixed_profile", sensor_defaults.DEFAULT_TIP_MATERIAL_PROFILE)),
+                        "fixed_object_preset": str(material_cfg.get("fixed_object_preset", fixed_object_material_preset)),
                         "fixed_continuous": {
                             "young": float(material_cfg.get("fixed_young", ui_defaults.OPT_YOUNG_MIN)),
                             "damping": float(material_cfg.get("fixed_damping", ui_defaults.OPT_DAMPING_MIN)),
@@ -2577,49 +2932,14 @@ class OptimizationOrchestrationMixin:
                         "enabled": bool(controller_cfg.get("enabled", False)),
                         "optimized_genes": sorted(list(controller_cfg.get("opt_genes", set()))),
                         "types": list(controller_cfg.get("types", [])),
-                        "ranges": {
-                            **{
-                                key: [
-                                    int(controller_cfg[key][0]),
-                                    int(controller_cfg[key][1]),
-                                ]
-                                if key in CONTROLLER_INTEGER_GENES
-                                else [
-                                    float(controller_cfg[key][0]),
-                                    float(controller_cfg[key][1]),
-                                ]
-                                for key in CONTROLLER_NUMERIC_GENES
-                                if key in controller_cfg
-                            },
-                            "controller_input_filter_method": [
-                                str(ui_defaults.canonical_input_filter_method(v))
-                                for v in list(controller_cfg.get("controller_input_filter_method", []))
-                            ],
-                        },
+                        "ranges": to_jsonable(controller_ranges),
                         "fixed_values": dict(controller_cfg.get("fixed", {})),
                     },
                 },
-                "best_candidates": [
-                    {
-                        "candidate": dict(row.get("candidate", {}) or {}),
-                        "fitness": float(row.get("fitness", float("-inf"))),
-                        "metrics": dict(row.get("metrics", {}) or {}),
-                        "generation": int(row.get("generation", 0) or 0),
-                    }
-                    for row in top_candidates
-                ],
-                "batch_best_candidates": [
-                    {
-                        "candidate": dict(row.get("candidate", {}) or {}),
-                        "fitness": float(row.get("fitness", float("-inf"))),
-                        "metrics": dict(row.get("metrics", {}) or {}),
-                        "generation": int(row.get("generation", 0) or 0),
-                        "batch_index": int(row.get("batch_index", 0) or 0),
-                    }
-                    for row in list(getattr(self.state, "optimization_batch_best_history", []))
-                ],
-                "generation_mean_fitness": [float(v) for v in list(getattr(self.state, "optimization_generation_history", []))],
-                "generation_best_fitness": [float(v) for v in list(getattr(self.state, "optimization_best_history", []))],
+                "best_candidates": best_candidate_rows,
+                "batch_best_candidates": batch_best_candidate_rows,
+                "generation_mean_fitness": list(generation_mean_history),
+                "generation_best_fitness": list(generation_best_history),
                 "runtime_metrics": {
                     "schema_version": 1,
                     "run_wall_s": float(run_wall_s),
@@ -2870,6 +3190,8 @@ class OptimizationOrchestrationMixin:
         self.optimization_poisson_max = float(ui_defaults.OPT_POISSON_MAX)
         self.optimization_coevolve_material = bool(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_COEVOLVE_MATERIAL", True))
         self.optimization_material_mode = str(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_MATERIAL_MODE", "continuous"))
+        self.optimization_material_range_scope = str(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_MATERIAL_RANGE_SCOPE", "general"))
+        self.optimization_material_family_ranges_json = "{}"
         self.optimization_material_backend_body_type = str(sensor_defaults.DEFAULT_TIP_BODY_TYPE)
         self.optimization_material_presets_text = str(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_MATERIAL_PRESETS", "balanced, force_tracking, human_touch"))
         self.optimization_noise_quality_presets_text = str(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_NOISE_QUALITY_PRESETS_TEXT", "low, medium, high"))

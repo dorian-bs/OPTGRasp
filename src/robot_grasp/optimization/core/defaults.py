@@ -251,6 +251,7 @@ OPTIMIZATION_FITNESS_WARMUP_SKIP_S_MAX = 5.0
 DEFAULT_OPTIMIZATION_COEVOLVE_CONTROLLER = True
 DEFAULT_OPTIMIZATION_COEVOLVE_MATERIAL = True
 DEFAULT_OPTIMIZATION_MATERIAL_MODE = "continuous"
+DEFAULT_OPTIMIZATION_MATERIAL_RANGE_SCOPE = "general"
 DEFAULT_OPTIMIZATION_MATERIAL_PRESETS = "balanced, force_tracking, human_touch"
 DEFAULT_OPTIMIZATION_MATERIAL_FIXED_FAMILY = "balanced"
 DEFAULT_OPTIMIZATION_SENSOR_FAMILIES_TEXT = "ideal, N1"
@@ -446,6 +447,8 @@ def optimization_preferences_defaults():
         "optimization_poisson_max": float(OPT_POISSON_MAX),
         "optimization_coevolve_material": bool(DEFAULT_OPTIMIZATION_COEVOLVE_MATERIAL),
         "optimization_material_mode": str(DEFAULT_OPTIMIZATION_MATERIAL_MODE),
+        "optimization_material_range_scope": str(DEFAULT_OPTIMIZATION_MATERIAL_RANGE_SCOPE),
+        "optimization_material_family_ranges_json": "{}",
         "optimization_material_backend_body_type": str(sensor_defaults.DEFAULT_TIP_BODY_TYPE),
         "optimization_material_presets_text": str(DEFAULT_OPTIMIZATION_MATERIAL_PRESETS),
         "optimization_object_material_presets_text": ", ".join(material_options),

@@ -1465,6 +1465,12 @@ class UILayoutMixin:
                                             width=compact_combo_w,
                                             tag="ui_opt_material_mode",
                                         )
+                                        dpg.add_button(
+                                            label=self._optimization_material_range_scope_button_label(),
+                                            callback=self._toggle_optimization_material_range_scope,
+                                            width=compact_combo_w,
+                                            tag="ui_opt_material_range_scope_toggle",
+                                        )
                                         with dpg.group(tag="ui_opt_material_presets_tree"):
                                             dpg.add_text("Preset Families", color=(180, 180, 180, 255))
                                             selected_presets = set(self._selected_material_presets(getattr(self, "optimization_material_presets_text", "")))
@@ -1577,6 +1583,9 @@ class UILayoutMixin:
                                                     format="%.4f",
                                                     tag="ui_opt_poisson_max",
                                                 )
+                                        with dpg.group(tag="ui_opt_material_family_ranges_group"):
+                                            pass
+                                        self._sync_optimization_material_family_range_controls()
                                         with dpg.group(tag="ui_opt_material_fixed_cont_group"):
                                             dpg.add_input_float(
                                                 label="Fixed Young",

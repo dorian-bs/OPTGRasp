@@ -28,6 +28,7 @@ import numpy as np
 from robot_grasp.optimization.core.engine import (
     cmaes_next_generation_multi_family,
     cmaes_next_population_for_family,
+    mutate_candidate,
     random_candidate,
     resolve_cma_params,
     split_population_across_families,
@@ -62,6 +63,25 @@ def _make_default_cfgs() -> tuple[dict, dict, tuple, tuple, tuple]:
     damping_range = (0.1, 5.0)
     poisson_range = (0.1, 0.49)
     return material_cfg, controller_cfg, young_range, damping_range, poisson_range
+
+
+def _with_specific_material_ranges(material_cfg: dict) -> dict:
+    """Return material config with two distinct hard-bounded family ranges."""
+    cfg = dict(material_cfg)
+    cfg["range_scope"] = "specific"
+    cfg["family_ranges"] = {
+        "P1": {
+            "young": [1.0e5, 2.0e5],
+            "damping": [0.1, 0.2],
+            "poisson": [0.1, 0.2],
+        },
+        "N1": {
+            "young": [1.5e5, 2.0e5],
+            "damping": [0.25, 0.35],
+            "poisson": [0.3, 0.4],
+        },
+    }
+    return cfg
 
 
 class _FakeFitnessSource:
@@ -127,6 +147,63 @@ class TestPerFamilyIsolation(unittest.TestCase):
                 family=fam,
             )
             self.assertEqual(cand["family"], fam)
+
+    def test_random_candidate_uses_family_specific_material_ranges(self) -> None:
+        """Generated tip material values must use the candidate family's range."""
+        rng = random.Random(43)
+        material_cfg, controller_cfg, young_range, damping_range, poisson_range = _make_default_cfgs()
+        material_cfg = _with_specific_material_ranges(material_cfg)
+
+        for family_name, expected_ranges in material_cfg["family_ranges"].items():
+            candidate = random_candidate(
+                rng,
+                sensor_groups=[["tip0"]],
+                families=[family_name],
+                scenarios=["manual_hold"],
+                young_range=young_range,
+                damping_range=damping_range,
+                poisson_range=poisson_range,
+                material_cfg=material_cfg,
+                controller_cfg=controller_cfg,
+                family=family_name,
+            )
+            for key in ("young", "damping", "poisson"):
+                lower_bound, upper_bound = expected_ranges[key]
+                self.assertGreaterEqual(float(candidate[key]), float(lower_bound))
+                self.assertLessEqual(float(candidate[key]), float(upper_bound))
+
+    def test_mutate_candidate_clips_to_family_specific_material_ranges(self) -> None:
+        """Mutated tip material values must be clipped by the candidate family."""
+        rng = random.Random(44)
+        material_cfg, controller_cfg, young_range, damping_range, poisson_range = _make_default_cfgs()
+        material_cfg = _with_specific_material_ranges(material_cfg)
+        base = {
+            "sensor_group": ["tip0"],
+            "family": "N1",
+            "scenario_id": "manual_hold",
+            "young": young_range[1],
+            "damping": damping_range[1],
+            "poisson": poisson_range[1],
+        }
+
+        candidate = mutate_candidate(
+            rng,
+            base,
+            sensor_groups=[["tip0"]],
+            families=["N1"],
+            scenarios=["manual_hold"],
+            young_range=young_range,
+            damping_range=damping_range,
+            poisson_range=poisson_range,
+            material_cfg=material_cfg,
+            controller_cfg=controller_cfg,
+            mutation_ratio=0.0,
+        )
+
+        for key in ("young", "damping", "poisson"):
+            lower_bound, upper_bound = material_cfg["family_ranges"]["N1"][key]
+            self.assertGreaterEqual(float(candidate[key]), float(lower_bound))
+            self.assertLessEqual(float(candidate[key]), float(upper_bound))
 
     def test_cmaes_next_population_for_family_emits_only_that_family(self) -> None:
         """Every child returned must carry the requested family token."""

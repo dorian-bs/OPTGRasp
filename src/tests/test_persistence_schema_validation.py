@@ -333,6 +333,26 @@ class TestPersistenceServiceValidation(unittest.TestCase):
         self.assertTrue(success)
         self.assertTrue(name.endswith(".json"))
 
+    def test_save_optimization_result_same_name_adds_numeric_suffix(self):
+        """Save duplicate optimization result names with incremented suffixes."""
+        first_payload = {"best_fitness": 0.9}
+        second_payload = {"best_fitness": 0.8}
+
+        first_ok, first_name = self.service.write_optimization_result("test_result", first_payload)
+        second_ok, second_name = self.service.write_optimization_result("test_result", second_payload)
+
+        self.assertTrue(first_ok)
+        self.assertTrue(second_ok)
+        self.assertEqual(first_name, "test_result.json")
+        self.assertEqual(second_name, "test_result_2.json")
+
+        first_data = self.service.read_optimization_result("test_result")
+        second_data = self.service.read_optimization_result("test_result_2")
+        self.assertIsNotNone(first_data)
+        self.assertIsNotNone(second_data)
+        self.assertEqual(first_data["best_fitness"], 0.9)
+        self.assertEqual(second_data["best_fitness"], 0.8)
+
     def test_load_invalid_optimization_result_still_returns_data(self):
         """Invalid optimization result on load returns data with warning."""
         out_dir = self.service.optimization_results_dir()

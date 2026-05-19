@@ -1,7 +1,7 @@
 ---
 type: doc
 status: active
-updated: 2026-05-03
+updated: 2026-05-19
 tags: [reference, parameters, metrics, profiling, optimization]
 ---
 
@@ -77,7 +77,7 @@ schema. The most important numeric defaults and bounds are:
 |-------|------|-------------|
 | Search targets | `optimization_sensor_groups_text`, `optimization_sensor_families_text`, `optimization_scenarios_text` | Which fingertips, sensor families, and scenarios are in scope |
 | Controller search | `optimization_controller_genes_text`, `optimization_controller_types_text`, `optimization_input_filter_methods_text` | Which controller genes and filter methods can evolve |
-| Material search | `optimization_coevolve_material`, `optimization_material_mode`, `optimization_material_presets_text`, `optimization_material_fixed_*` | Whether material properties are evolved or fixed |
+| Material search | `optimization_coevolve_material`, `optimization_material_mode`, `optimization_material_range_scope`, `optimization_material_family_ranges_json`, `optimization_material_presets_text`, `optimization_material_fixed_*` | Whether material properties are evolved with shared or per-family tip-material ranges |
 | Sensor noise and cost | `optimization_noise_quality_preset`, `optimization_noise_quality_presets_text`, `optimization_coevolve_noise_quality_preset` | Noise-quality search surface tied to the manufacturing-cost term |
 | Runtime realism | `optimization_sensor_model_strict_mode`, `optimization_use_noisy_measurement` | Controls realism and fallback behavior during evaluation |
 | Objective weights | `optimization_fitness_*`, `optimization_fitness_warmup_skip_s` | Scoring trade-offs used by `compute_fitness_score()` |

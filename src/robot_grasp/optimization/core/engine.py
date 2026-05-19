@@ -29,6 +29,7 @@ from robot_grasp.optimization.core.evolution import (
     clip_candidate,
     continuous_gene_specs,
     covariance_condition_number,
+    material_ranges_for_family,
     psd_covariance,
     sample_uniform,
     vector_to_candidate,
@@ -153,15 +154,22 @@ def random_candidate(
         ),
         "noise_quality_preset": _resolve_noise_quality_preset(rng, None, noise_quality_cfg),
     }
+    tip_young_range, tip_damping_range, tip_poisson_range = material_ranges_for_family(
+        resolved_family,
+        young_range,
+        damping_range,
+        poisson_range,
+        material_cfg,
+    )
     if str(material_cfg.get("mode", "continuous")) == "continuous":
         if bool(material_cfg.get("enabled", True)):
-            candidate["young"] = sample_uniform(rng, young_range[0], young_range[1])
-            candidate["damping"] = sample_uniform(rng, damping_range[0], damping_range[1])
-            candidate["poisson"] = sample_uniform(rng, poisson_range[0], poisson_range[1])
+            candidate["young"] = sample_uniform(rng, tip_young_range[0], tip_young_range[1])
+            candidate["damping"] = sample_uniform(rng, tip_damping_range[0], tip_damping_range[1])
+            candidate["poisson"] = sample_uniform(rng, tip_poisson_range[0], tip_poisson_range[1])
         else:
-            candidate["young"] = float(material_cfg.get("fixed_young", young_range[0]))
-            candidate["damping"] = float(material_cfg.get("fixed_damping", damping_range[0]))
-            candidate["poisson"] = float(material_cfg.get("fixed_poisson", poisson_range[0]))
+            candidate["young"] = float(material_cfg.get("fixed_young", tip_young_range[0]))
+            candidate["damping"] = float(material_cfg.get("fixed_damping", tip_damping_range[0]))
+            candidate["poisson"] = float(material_cfg.get("fixed_poisson", tip_poisson_range[0]))
     else:
         if bool(material_cfg.get("enabled", True)):
             profile = str(rng.choice(material_cfg.get("presets", [sensor_defaults.DEFAULT_TIP_MATERIAL_PROFILE])))
@@ -238,6 +246,7 @@ def mutate_candidate(
     """Gaussian mutation of an existing candidate."""
 
     out = dict(base)
+    resolved_family = str(out.get("family", families[0] if families else "ideal") or "ideal")
     out["tip_body"] = sensor_defaults.canonical_tip_body_type(
         out.get("tip_body", material_cfg.get("tip_body", sensor_defaults.DEFAULT_TIP_BODY_TYPE))
     )
@@ -255,28 +264,38 @@ def mutate_candidate(
     if rng.random() < 0.3:
         out["scenario_id"] = str(rng.choice(scenarios))
 
-    young_span = max(1.0, float(young_range[1] - young_range[0]))
-    damping_span = max(1e-6, float(damping_range[1] - damping_range[0]))
-    poisson_span = max(1e-6, float(poisson_range[1] - poisson_range[0]))
+    tip_young_range, tip_damping_range, tip_poisson_range = material_ranges_for_family(
+        resolved_family,
+        young_range,
+        damping_range,
+        poisson_range,
+        material_cfg,
+    )
+    young_span = max(1.0, float(tip_young_range[1] - tip_young_range[0]))
+    damping_span = max(1e-6, float(tip_damping_range[1] - tip_damping_range[0]))
+    poisson_span = max(1e-6, float(tip_poisson_range[1] - tip_poisson_range[0]))
+    object_young_span = max(1.0, float(young_range[1] - young_range[0]))
+    object_damping_span = max(1e-6, float(damping_range[1] - damping_range[0]))
+    object_poisson_span = max(1e-6, float(poisson_range[1] - poisson_range[0]))
 
     if str(material_cfg.get("mode", "continuous")) == "continuous":
         if bool(material_cfg.get("enabled", True)):
-            out["young"] = float(out.get("young", young_range[0])) + rng.normalvariate(0.0, mutation_ratio * young_span)
-            out["damping"] = float(out.get("damping", damping_range[0])) + rng.normalvariate(0.0, mutation_ratio * damping_span)
-            out["poisson"] = float(out.get("poisson", poisson_range[0])) + rng.normalvariate(0.0, mutation_ratio * poisson_span)
+            out["young"] = float(out.get("young", tip_young_range[0])) + rng.normalvariate(0.0, mutation_ratio * young_span)
+            out["damping"] = float(out.get("damping", tip_damping_range[0])) + rng.normalvariate(0.0, mutation_ratio * damping_span)
+            out["poisson"] = float(out.get("poisson", tip_poisson_range[0])) + rng.normalvariate(0.0, mutation_ratio * poisson_span)
         else:
-            out["young"] = float(material_cfg.get("fixed_young", young_range[0]))
-            out["damping"] = float(material_cfg.get("fixed_damping", damping_range[0]))
-            out["poisson"] = float(material_cfg.get("fixed_poisson", poisson_range[0]))
+            out["young"] = float(material_cfg.get("fixed_young", tip_young_range[0]))
+            out["damping"] = float(material_cfg.get("fixed_damping", tip_damping_range[0]))
+            out["poisson"] = float(material_cfg.get("fixed_poisson", tip_poisson_range[0]))
     elif bool(material_cfg.get("enabled", True)) and rng.random() < 0.2:
         out["tip_material_profile"] = str(rng.choice(material_cfg.get("presets", [sensor_defaults.DEFAULT_TIP_MATERIAL_PROFILE])))
     else:
         out["tip_material_profile"] = str(material_cfg.get("fixed_profile", sensor_defaults.DEFAULT_TIP_MATERIAL_PROFILE))
 
     if bool(material_cfg.get("enabled", True)):
-        out["object_young"] = float(out.get("object_young", young_range[0])) + rng.normalvariate(0.0, mutation_ratio * young_span)
-        out["object_damping"] = float(out.get("object_damping", damping_range[0])) + rng.normalvariate(0.0, mutation_ratio * damping_span)
-        out["object_poisson"] = float(out.get("object_poisson", poisson_range[0])) + rng.normalvariate(0.0, mutation_ratio * poisson_span)
+        out["object_young"] = float(out.get("object_young", young_range[0])) + rng.normalvariate(0.0, mutation_ratio * object_young_span)
+        out["object_damping"] = float(out.get("object_damping", damping_range[0])) + rng.normalvariate(0.0, mutation_ratio * object_damping_span)
+        out["object_poisson"] = float(out.get("object_poisson", poisson_range[0])) + rng.normalvariate(0.0, mutation_ratio * object_poisson_span)
     else:
         fixed_object = opt_defaults.object_material_continuous_from_preset(
             material_cfg.get("fixed_object_preset", opt_defaults.DEFAULT_OBJECT_MATERIAL_PRESET)
@@ -307,9 +326,9 @@ def mutate_candidate(
 
     out = clip_candidate(out)
     if str(material_cfg.get("mode", "continuous")) == "continuous":
-        out["young"] = float(np.clip(out["young"], young_range[0], young_range[1]))
-        out["damping"] = float(np.clip(out["damping"], damping_range[0], damping_range[1]))
-        out["poisson"] = float(np.clip(out["poisson"], poisson_range[0], poisson_range[1]))
+        out["young"] = float(np.clip(out["young"], tip_young_range[0], tip_young_range[1]))
+        out["damping"] = float(np.clip(out["damping"], tip_damping_range[0], tip_damping_range[1]))
+        out["poisson"] = float(np.clip(out["poisson"], tip_poisson_range[0], tip_poisson_range[1]))
 
     if bool(material_cfg.get("enabled", True)):
         out["object_young"] = float(np.clip(float(out.get("object_young", young_range[0])), young_range[0], young_range[1]))
@@ -378,6 +397,7 @@ def cmaes_next_population_for_family(
         poisson_range,
         material_cfg,
         controller_cfg,
+        family=resolved_family,
     )
     if not specs:
         next_population = [dict(c, family=resolved_family) for c in elites]

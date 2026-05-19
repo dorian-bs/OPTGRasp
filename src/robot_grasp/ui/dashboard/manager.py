@@ -116,6 +116,7 @@ class UIManager(
         self.optimization_sensor_family_checkbox_tags = {}
         self.optimization_scenario_checkbox_tags = {}
         self.optimization_material_preset_checkbox_tags = {}
+        self.optimization_material_family_range_tags = {}
         self.optimization_object_material_preset_checkbox_tags = {}
         self.optimization_controller_type_checkbox_tags = {}
         self.optimization_controller_gene_checkbox_tags = {}

@@ -252,6 +252,22 @@ class PersistenceService:
         return file_name
 
     @staticmethod
+    def _with_numeric_suffix_if_exists(path: Path) -> Path:
+        """Return a non-conflicting path by appending ``_N`` when needed."""
+        if not path.exists():
+            return path
+
+        stem = str(path.stem)
+        suffix = str(path.suffix or ".json")
+        parent = path.parent
+        index = 2
+        while True:
+            candidate = parent / f"{stem}_{index}{suffix}"
+            if not candidate.exists():
+                return candidate
+            index += 1
+
+    @staticmethod
     def normalize_optimization_preference_value(value: Any, default_value: Any = None) -> Any:
         """Normalize persisted optimization preferences for stable, readable JSON."""
         if isinstance(default_value, bool):
@@ -442,7 +458,8 @@ class PersistenceService:
 
         file_name = self.normalize_optimization_result_name(result_name)
         out_dir = self.optimization_results_dir()
-        path = out_dir / file_name
+        path = self._with_numeric_suffix_if_exists(out_dir / file_name)
+        file_name = str(path.name)
         result_payload = dict(payload)
         result_payload["schema_version"] = int(
             result_payload.get("schema_version", OPTIMIZATION_RESULT_SCHEMA_VERSION)
