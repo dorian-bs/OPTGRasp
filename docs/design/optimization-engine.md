@@ -227,6 +227,13 @@ CMA-ES tuning parameters are intentionally omitted from this analysis metadata;
 compare runs using the human-selected fitness weights, scenarios, object/setup
 context, and searched parameter landscape instead.
 
+Each saved optimization result also writes a concise companion JSON file with
+the same filename under `data/paper_results/`. The companion keeps the source
+result filename, run budget, optimization algorithm, fitness weights, selected
+optimization-tab search parameters, best overall solution, and best solution per
+sensor family with objective-level quality factors and weighted penalties. Use
+this file for paper-scale aggregation when the full result payload is too large.
+
 ## A2 Surrogate Training
 
 **Entrypoint:** `run/model_validation/train_a2_surrogate.py`
