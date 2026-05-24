@@ -645,6 +645,7 @@ class OptimizationOrchestrationMixin:
             preferred_order = [str(v) for v in list(ui_defaults.NOISE_QUALITY_PRESET_OPTIONS)]
             ordered = [name for name in preferred_order if name in selected]
             self.optimization_noise_quality_presets_text = ", ".join(ordered)
+            self._sync_optimization_evolution_plot_series()
             self._save_optimization_preferences()
             return
 

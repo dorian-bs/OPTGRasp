@@ -246,6 +246,59 @@ class TestHeadlessPayloadParity(unittest.TestCase):
         self.assertEqual(int(state.optimization_per_family_stats["N1"]["evaluated"]), 4)
         self.assertAlmostEqual(float(state.optimization_per_family_stats["N1"]["solution_cost_usd"]), 75.0)
 
+    def test_headless_progress_clears_empty_evolution_histories(self):
+        """Headless progress with no evolved categories must clear stale plot traces."""
+
+        state = DummyState(
+            lock=threading.RLock(),
+            optimization_total_generations=0,
+            optimization_generation_duration_history=collections.deque([1.0], maxlen=8),
+            optimization_generation_history=collections.deque([0.5], maxlen=8),
+            optimization_best_history=collections.deque([0.7], maxlen=8),
+            optimization_best_candidates=[],
+            optimization_per_family_best_history={},
+            optimization_per_family_stats={},
+            optimization_individual_index_history=collections.deque([1.0, 2.0], maxlen=8),
+            optimization_evolved_numeric_history={"young": collections.deque([0.1, 0.2], maxlen=8)},
+            optimization_evolved_categorical_fraction_history={
+                "noise_quality_preset": {
+                    "low": collections.deque([1.0, 0.5], maxlen=8),
+                    "medium": collections.deque([0.0, 0.5], maxlen=8),
+                    "high": collections.deque([0.0, 0.0], maxlen=8),
+                }
+            },
+            optimization_evolved_categorical_raw_history={
+                "noise_quality_preset": collections.deque(["low", "medium"], maxlen=8),
+            },
+            optimization_evolved_categorical_window_history={
+                "noise_quality_preset": collections.deque(["medium"], maxlen=2),
+            },
+        )
+        ui = _PayloadDummyOptimization(state=state)
+
+        ui._sync_headless_progress_into_state(
+            {
+                "generation": 0,
+                "generations": 5,
+                "best_fitness": float("-inf"),
+                "generation_duration_history": [],
+                "generation_mean_history": [],
+                "generation_best_history": [],
+                "individual_index_history": [],
+                "evolved_numeric_history": {},
+                "evolved_categorical_fraction_history": {},
+                "evolved_categorical_raw_history": {},
+                "per_family_best_history": {},
+                "per_family_stats": {},
+            }
+        )
+
+        self.assertEqual(list(state.optimization_individual_index_history), [])
+        self.assertEqual(state.optimization_evolved_numeric_history, {})
+        self.assertEqual(state.optimization_evolved_categorical_fraction_history, {})
+        self.assertEqual(state.optimization_evolved_categorical_raw_history, {})
+        self.assertEqual(state.optimization_evolved_categorical_window_history, {})
+
 
 class TestHeadlessResultNamingAndBaseline(unittest.TestCase):
     """Validate headless result persistence and per-XML baseline isolation."""

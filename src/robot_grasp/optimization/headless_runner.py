@@ -275,6 +275,12 @@ def _snapshot_evolution_data(state: Any) -> dict[str, Any]:
                 for cat, fracs in dict(cat_map or {}).items()
             }
 
+        categorical_choices_raw = dict(getattr(state, "optimization_evolved_categorical_raw_history", {}) or {})
+        categorical_choices = {
+            str(param): [str(v) for v in list(values or [])]
+            for param, values in categorical_choices_raw.items()
+        }
+
         per_family_raw = dict(getattr(state, "optimization_per_family_best_history", {}) or {})
         per_family_best_history = {
             str(family): [float(v) for v in list(values or [])]
@@ -298,6 +304,7 @@ def _snapshot_evolution_data(state: Any) -> dict[str, Any]:
         "individual_index_history": x_hist,
         "evolved_numeric_history": numeric,
         "evolved_categorical_fraction_history": categorical,
+        "evolved_categorical_raw_history": categorical_choices,
         "per_family_best_history": per_family_best_history,
         "per_family_stats": per_family_stats,
     }
@@ -454,6 +461,10 @@ def run_headless_optimization_batch(
                 "generation_duration_history": [],
                 "generation_mean_history": [],
                 "generation_best_history": [],
+                "individual_index_history": [],
+                "evolved_numeric_history": {},
+                "evolved_categorical_fraction_history": {},
+                "evolved_categorical_raw_history": {},
                 "per_family_best_history": {},
                 "per_family_stats": {},
                 "status": f"running {xml_rel_path} generation 0/{int(session.optimization_generations)}",

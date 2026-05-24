@@ -149,10 +149,12 @@ class OptimizationHeadlessMixin:
         if duration_hist_present:
             duration_hist = [float(v) for v in duration_hist_raw]
         mean_hist = []
-        if isinstance(mean_hist_raw, list):
+        mean_hist_present = isinstance(mean_hist_raw, list)
+        if mean_hist_present:
             mean_hist = [float(v) for v in mean_hist_raw]
         best_hist = []
-        if isinstance(best_hist_raw, list):
+        best_hist_present = isinstance(best_hist_raw, list)
+        if best_hist_present:
             best_hist = [float(v) for v in best_hist_raw]
 
         per_family_best_raw = payload.get("per_family_best_history", None)
@@ -204,10 +206,10 @@ class OptimizationHeadlessMixin:
             if duration_hist_present and duration_history is not None:
                 duration_history.clear()
                 duration_history.extend(duration_hist)
-            if mean_hist:
+            if mean_hist_present:
                 self.state.optimization_generation_history.clear()
                 self.state.optimization_generation_history.extend(mean_hist)
-            if best_hist:
+            if best_hist_present:
                 self.state.optimization_best_history.clear()
                 self.state.optimization_best_history.extend(best_hist)
             if best_candidates:
@@ -223,7 +225,7 @@ class OptimizationHeadlessMixin:
 
             # Sync evolution tracking data (parameter traces for evolution plot).
             x_hist_raw = payload.get("individual_index_history")
-            if isinstance(x_hist_raw, list) and x_hist_raw:
+            if isinstance(x_hist_raw, list):
                 visible_maxlen = int(getattr(self.state.optimization_generation_history, "maxlen", 500) or 500)
                 history_context = max(
                     0,
@@ -242,7 +244,7 @@ class OptimizationHeadlessMixin:
                 )
 
             numeric_raw = payload.get("evolved_numeric_history")
-            if isinstance(numeric_raw, dict) and numeric_raw:
+            if isinstance(numeric_raw, dict):
                 maxlen = int(getattr(
                     getattr(self.state, "optimization_individual_index_history", None),
                     "maxlen", 500,
@@ -256,7 +258,7 @@ class OptimizationHeadlessMixin:
                 self.state.optimization_evolved_numeric_history = numeric_hist
 
             categorical_raw = payload.get("evolved_categorical_fraction_history")
-            if isinstance(categorical_raw, dict) and categorical_raw:
+            if isinstance(categorical_raw, dict):
                 maxlen = int(getattr(
                     getattr(self.state, "optimization_individual_index_history", None),
                     "maxlen", 500,
@@ -273,6 +275,17 @@ class OptimizationHeadlessMixin:
                             )
                     categorical_hist[str(param)] = param_hist
                 self.state.optimization_evolved_categorical_fraction_history = categorical_hist
+
+                categorical_choices_raw = payload.get("evolved_categorical_raw_history")
+                raw_hist = {}
+                if isinstance(categorical_choices_raw, dict):
+                    for param, values in categorical_choices_raw.items():
+                        if isinstance(values, list):
+                            raw_hist[str(param)] = collections.deque(
+                                (str(v) for v in values), maxlen=maxlen,
+                            )
+                self.state.optimization_evolved_categorical_raw_history = raw_hist
+                self.state.optimization_evolved_categorical_window_history = {}
 
     def _register_headless_process(self, process):
         processes = list(getattr(self, "optimization_headless_processes", []) or [])

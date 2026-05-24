@@ -72,6 +72,34 @@ class TestOptimizationEvolutionPlotData(unittest.TestCase):
         self.assertIn("sensor_group", spec["categorical_values"])
         self.assertIn("controller_type", spec["categorical_values"])
 
+    def test_evolution_spec_uses_only_selected_noise_presets(self):
+        """Validate noise preset evolution tracks only the selected preset subset."""
+        ui = _DummyOptimizationEvolution()
+
+        fixed_spec = ui._optimization_evolution_spec(
+            sensor_groups=[["tip_a"]],
+            families=["ideal"],
+            young_range=(1_000.0, 2_000.0),
+            damping_range=(0.01, 0.30),
+            poisson_range=(0.10, 0.49),
+            material_cfg={"enabled": False, "mode": "continuous"},
+            controller_cfg={"enabled": False},
+            noise_quality_cfg={"coevolve": True, "presets": ["ideal"], "fixed": "ideal"},
+        )
+        self.assertNotIn("noise_quality_preset", fixed_spec["categorical_values"])
+
+        subset_spec = ui._optimization_evolution_spec(
+            sensor_groups=[["tip_a"]],
+            families=["ideal"],
+            young_range=(1_000.0, 2_000.0),
+            damping_range=(0.01, 0.30),
+            poisson_range=(0.10, 0.49),
+            material_cfg={"enabled": False, "mode": "continuous"},
+            controller_cfg={"enabled": False},
+            noise_quality_cfg={"coevolve": True, "presets": ["ideal", "medium"], "fixed": "ideal"},
+        )
+        self.assertEqual(subset_spec["categorical_values"]["noise_quality_preset"], ["ideal", "medium"])
+
     def test_record_individual_evolution_normalizes_numeric_and_updates_fractions(self):
         """Validate record individual evolution normalizes numeric and updates fractions."""
         ui = _DummyOptimizationEvolution()

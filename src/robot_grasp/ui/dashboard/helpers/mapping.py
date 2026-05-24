@@ -166,6 +166,7 @@ def short_token(token: str) -> str:
         "mpc_ld": "Ld",
         "mpc_horizon": "N",
         "tip_material_profile": "mat",
+        "noise_quality_preset": "nq",
         "object_material_preset": "omat",
         "object_material_prese": "omat",
         "object_young": "oE",
@@ -200,6 +201,9 @@ def short_category(token: str) -> str:
         "manual_hold": "hold",
         "grip_pulses": "pulse",
         "ideal": "id",
+        "low": "lo",
+        "medium": "med",
+        "high": "hi",
     }
     if raw in aliases:
         return aliases[raw]

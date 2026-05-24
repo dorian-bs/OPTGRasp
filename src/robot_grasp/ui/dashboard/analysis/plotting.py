@@ -700,8 +700,10 @@ class UIPlottingMixin:
     def _sync_optimization_evolution_plot_series(self):
         selected_controller_types = set()
         selected_filter_methods = set()
+        selected_noise_presets = set()
         _selected_controller_types_fn = getattr(self, "_selected_controller_types", None)
         _selected_filter_methods_fn = getattr(self, "_selected_input_filter_methods", None)
+        _selected_noise_presets_fn = getattr(self, "_selected_noise_presets", None)
 
         if callable(_selected_controller_types_fn):
             selected_controller_types = {
@@ -728,6 +730,30 @@ class UIPlottingMixin:
                 for tok in str(getattr(self, "optimization_input_filter_methods_text", "") or "").split(",")
                 if str(tok).strip()
             }
+
+        if callable(_selected_noise_presets_fn):
+            selected_noise_presets = {
+                str(v).strip().lower()
+                for v in list(_selected_noise_presets_fn(getattr(self, "optimization_noise_quality_presets_text", ui_defaults.DEFAULT_OPTIMIZATION_NOISE_QUALITY_PRESETS_TEXT)) or [])
+                if str(v).strip()
+            }
+        else:
+            allowed_noise_presets = set(str(v) for v in list(getattr(ui_defaults, "NOISE_QUALITY_PRESET_OPTIONS", ())))
+            selected_noise_presets = set()
+            raw_noise_text = str(
+                getattr(
+                    self,
+                    "optimization_noise_quality_presets_text",
+                    ui_defaults.DEFAULT_OPTIMIZATION_NOISE_QUALITY_PRESETS_TEXT,
+                )
+                or ""
+            )
+            for token in raw_noise_text.split(","):
+                if not str(token).strip():
+                    continue
+                preset = str(ui_defaults.canonical_noise_quality_preset(token)).strip()
+                if preset in allowed_noise_presets:
+                    selected_noise_presets.add(preset.lower())
 
         if not selected_controller_types:
             selected_controller_types = {str(getattr(ui_defaults, "DEFAULT_CONTROLLER_TYPE", "PID")).strip().upper()}
@@ -795,6 +821,7 @@ class UIPlottingMixin:
         evolution_signature = (
             tuple(sorted(selected_controller_types)),
             tuple(sorted(selected_filter_methods)),
+            tuple(sorted(selected_noise_presets)),
             bool(use_moving_average),
             int(moving_avg_window),
             int(display_max_points),
@@ -897,6 +924,17 @@ class UIPlottingMixin:
             else:
                 categorical_hist["controller_input_filter_method"] = filtered
 
+        if "noise_quality_preset" in categorical_hist:
+            filtered = {
+                str(cat): list(vals)
+                for cat, vals in dict(categorical_hist.get("noise_quality_preset", {}) or {}).items()
+                if str(cat).strip().lower() in selected_noise_presets
+            }
+            if len(filtered) <= 1:
+                categorical_hist.pop("noise_quality_preset", None)
+            else:
+                categorical_hist["noise_quality_preset"] = filtered
+
         x_hist, numeric_hist, categorical_hist = self._clip_optimization_evolution_histories(
             x_hist,
             numeric_hist,
@@ -932,6 +970,7 @@ class UIPlottingMixin:
             "controller_type",
             "controller_input_filter_method",
             "tip_material_profile",
+            "noise_quality_preset",
             "object_material_preset",
         ]
         categorical_param_rank = {name: idx for idx, name in enumerate(categorical_param_order)}
@@ -962,6 +1001,9 @@ class UIPlottingMixin:
                     "slippery_hard": 3,
                 }
                 return (*base, int(rank.get(cat_s, 10_000)), cat_s)
+            if param_s == "noise_quality_preset":
+                rank = {"ideal": 0, "low": 1, "medium": 2, "high": 3}
+                return (*base, int(rank.get(cat_s.lower(), 10_000)), cat_s)
 
             if param_s == "sensor_group":
                 width = len([tok for tok in cat_s.split("+") if tok])
