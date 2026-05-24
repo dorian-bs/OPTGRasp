@@ -125,6 +125,11 @@ auto-generate `opt_0001`-style names, and duplicate names receive the same
 numeric suffixes (`name_2.json`, `name_3.json`, ...). For multi-XML headless
 batches, each XML starts from the exported UI runtime baseline so one XML's
 applied best candidate does not become the next XML's starting point.
+Progress snapshots include the same mean, global-best, and per-family best
+fitness histories used by the dashboard optimization fitness plot, so headless
+monitoring follows the same graph conventions as interactive runs.
+They also include the total generation budget and completed generation wall-time
+history so the dashboard can display a live ETA from recent generation averages.
 
 When `optimization_material_range_scope` is `general`, continuous tip-material
 search uses the shared `optimization_young_*`, `optimization_damping_*`, and

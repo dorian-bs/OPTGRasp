@@ -16,6 +16,7 @@ import unittest
 from types import SimpleNamespace
 
 from robot_grasp.ui.dashboard.analysis.plotting import UIPlottingMixin
+from robot_grasp.ui.dashboard.analysis.optimization import UIOptimizationMixin
 
 from _test_helpers import BaseDummyOptimization
 
@@ -149,6 +150,39 @@ class TestOptimizationEvolutionPlotData(unittest.TestCase):
         self.assertAlmostEqual(float(y_vals[0]), float(y_vals[-1]), places=9)
         self.assertTrue(all(abs(float(v)) <= 1.0 for v in x_vals))
         self.assertTrue(all(abs(float(v)) <= 1.0 for v in y_vals))
+
+    def test_optimization_eta_estimates_from_recent_generation_average(self):
+        """Validate ETA uses only the recent completed generation durations."""
+        eta_text = UIOptimizationMixin._optimization_eta_text(
+            running=True,
+            status="running generation 6/10",
+            total_generations=10,
+            duration_history=[10.0, 20.0, 30.0, 40.0, 50.0, 60.0],
+        )
+
+        self.assertEqual(eta_text, "eta: ~2m 40s (avg 40s/gen)")
+
+    def test_optimization_eta_waits_for_first_completed_generation(self):
+        """Validate ETA remains in estimating state without completed durations."""
+        eta_text = UIOptimizationMixin._optimization_eta_text(
+            running=True,
+            status="running generation 1/10",
+            total_generations=10,
+            duration_history=[],
+        )
+
+        self.assertEqual(eta_text, "eta: estimating...")
+
+    def test_optimization_eta_marks_finished_runs_complete(self):
+        """Validate ETA shows completion after a finished optimization run."""
+        eta_text = UIOptimizationMixin._optimization_eta_text(
+            running=False,
+            status="finished | best=1.0000",
+            total_generations=10,
+            duration_history=[1.0, 1.0],
+        )
+
+        self.assertEqual(eta_text, "eta: complete")
 
 
 if __name__ == "__main__":

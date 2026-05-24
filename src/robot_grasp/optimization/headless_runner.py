@@ -275,10 +275,30 @@ def _snapshot_evolution_data(state: Any) -> dict[str, Any]:
                 for cat, fracs in dict(cat_map or {}).items()
             }
 
+        per_family_raw = dict(getattr(state, "optimization_per_family_best_history", {}) or {})
+        per_family_best_history = {
+            str(family): [float(v) for v in list(values or [])]
+            for family, values in per_family_raw.items()
+        }
+
+        per_family_stats_raw = dict(getattr(state, "optimization_per_family_stats", {}) or {})
+        per_family_stats: dict[str, dict[str, Any]] = {}
+        for family, stats in per_family_stats_raw.items():
+            if not isinstance(stats, dict):
+                continue
+            per_family_stats[str(family)] = {
+                "best_fitness": float(stats.get("best_fitness", float("-inf"))),
+                "generation": int(stats.get("generation", 0) or 0),
+                "evaluated": int(stats.get("evaluated", 0) or 0),
+                "sigma": float(stats.get("sigma", float("nan"))),
+            }
+
     return {
         "individual_index_history": x_hist,
         "evolved_numeric_history": numeric,
         "evolved_categorical_fraction_history": categorical,
+        "per_family_best_history": per_family_best_history,
+        "per_family_stats": per_family_stats,
     }
 
 
@@ -428,9 +448,13 @@ def run_headless_optimization_batch(
                 "xml_index": int(xml_index),
                 "xml_total": int(len(xmls)),
                 "generation": 0,
+                "generations": int(session.optimization_generations),
                 "best_fitness": float("-inf"),
+                "generation_duration_history": [],
                 "generation_mean_history": [],
                 "generation_best_history": [],
+                "per_family_best_history": {},
+                "per_family_stats": {},
                 "status": f"running {xml_rel_path} generation 0/{int(session.optimization_generations)}",
                 "done": False,
             },
@@ -449,11 +473,13 @@ def run_headless_optimization_batch(
 
         def _on_generation_progress(_payload: dict[str, Any]) -> None:
             with state.lock:
+                duration_hist = [float(v) for v in list(getattr(state, "optimization_generation_duration_history", []))]
                 mean_hist = [float(v) for v in list(getattr(state, "optimization_generation_history", []))]
                 best_hist = [float(v) for v in list(getattr(state, "optimization_best_history", []))]
                 best_fit = float(getattr(state, "optimization_best_fitness", float("-inf")))
                 status = str(getattr(state, "optimization_status", "") or "")
                 generation = int(getattr(state, "optimization_generation", 0) or 0)
+                generations = int(getattr(state, "optimization_total_generations", session.optimization_generations) or session.optimization_generations)
 
             evolution_data = _snapshot_evolution_data(state)
 
@@ -464,7 +490,9 @@ def run_headless_optimization_batch(
                     "xml_index": int(xml_index),
                     "xml_total": int(len(xmls)),
                     "generation": int(generation),
+                    "generations": int(generations),
                     "best_fitness": float(best_fit),
+                    "generation_duration_history": duration_hist,
                     "generation_mean_history": mean_hist,
                     "generation_best_history": best_hist,
                     "status": str(status),
@@ -498,6 +526,13 @@ def run_headless_optimization_batch(
                 "generation": int(row.get("generation", 0) or 0),
             })
 
+        with state.lock:
+            final_generation_duration_history = [
+                float(v) for v in list(getattr(state, "optimization_generation_duration_history", []))
+            ]
+            final_generation_mean_history = [float(v) for v in list(getattr(state, "optimization_generation_history", []))]
+            final_generation_best_history = [float(v) for v in list(getattr(state, "optimization_best_history", []))]
+
         _write_progress_file(
             progress_path,
             {
@@ -505,13 +540,16 @@ def run_headless_optimization_batch(
                 "xml_index": int(xml_index),
                 "xml_total": int(len(xmls)),
                 "generation": int(session.optimization_generations),
+                "generations": int(session.optimization_generations),
                 "best_fitness": float(result_entry["best_fitness"]),
-                "generation_mean_history": [float(v) for v in list(getattr(state, "optimization_generation_history", []))],
-                "generation_best_history": [float(v) for v in list(getattr(state, "optimization_best_history", []))],
+                "generation_duration_history": final_generation_duration_history,
+                "generation_mean_history": final_generation_mean_history,
+                "generation_best_history": final_generation_best_history,
                 "status": str(result_entry["status"]),
                 "done": True,
                 "result_file": str(result_entry["result_file"]),
                 "best_candidates": best_candidates_serialized,
+                **_snapshot_evolution_data(state),
             },
         )
 

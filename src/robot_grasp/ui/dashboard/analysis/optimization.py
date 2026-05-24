@@ -30,6 +30,9 @@ from robot_grasp.ui.dashboard.helpers.normalization import (
 )
 
 
+_OPTIMIZATION_ETA_AVERAGE_WINDOW = 5
+
+
 class UIOptimizationMixin(OptimizationOrchestrationMixin, OptimizationHeadlessMixin):
     """Provide CMA-ES and GA optimization controls and fitness visualization for the dashboard.
 
@@ -43,6 +46,73 @@ class UIOptimizationMixin(OptimizationOrchestrationMixin, OptimizationHeadlessMi
 
         if dpg.does_item_exist("ui_opt_current_run_params_advanced"):
             dpg.set_value("ui_opt_current_run_params_advanced", advanced_text)
+
+    @staticmethod
+    def _format_optimization_eta_duration(duration_s: float) -> str:
+        """Format a wall-clock duration for compact optimization feedback."""
+        seconds = int(max(0.0, round(float(duration_s))))
+        if seconds < 1:
+            return "<1s"
+        if seconds < 60:
+            return f"{seconds}s"
+
+        minutes, remaining_seconds = divmod(seconds, 60)
+        if minutes < 60:
+            if remaining_seconds:
+                return f"{minutes}m {remaining_seconds:02d}s"
+            return f"{minutes}m"
+
+        hours, remaining_minutes = divmod(minutes, 60)
+        if hours < 24:
+            return f"{hours}h {remaining_minutes:02d}m"
+
+        days, remaining_hours = divmod(hours, 24)
+        return f"{days}d {remaining_hours:02d}h"
+
+    @classmethod
+    def _optimization_eta_text(
+        cls,
+        *,
+        running: bool,
+        status: str,
+        total_generations: int,
+        duration_history: list[float],
+    ) -> str:
+        """Return ETA text from recent completed generation durations."""
+        status_text = str(status or "").strip().lower()
+        if not bool(running):
+            if status_text.startswith("finished"):
+                return "eta: complete"
+            return "eta: -"
+
+        generation_count = int(max(0, int(total_generations or 0)))
+        duration_values = []
+        for raw_duration in list(duration_history or []):
+            try:
+                duration_value = float(raw_duration)
+            except (TypeError, ValueError):
+                continue
+            if np.isfinite(duration_value) and duration_value > 0.0:
+                duration_values.append(duration_value)
+
+        if generation_count <= 0 or not duration_values:
+            return "eta: estimating..."
+
+        completed_generations = min(len(duration_values), generation_count)
+        remaining_generations = max(0, generation_count - completed_generations)
+        if remaining_generations <= 0:
+            return "eta: finishing..."
+
+        recent_durations = duration_values[-_OPTIMIZATION_ETA_AVERAGE_WINDOW:]
+        average_duration_s = float(np.mean(recent_durations))
+        if (not np.isfinite(average_duration_s)) or average_duration_s <= 0.0:
+            return "eta: estimating..."
+
+        remaining_duration_s = average_duration_s * float(remaining_generations)
+        return (
+            f"eta: ~{cls._format_optimization_eta_duration(remaining_duration_s)} "
+            f"(avg {cls._format_optimization_eta_duration(average_duration_s)}/gen)"
+        )
 
     def _reset_optimization_speed_scale(self, sender=None, app_data=None, user_data=None):
         _ = sender
@@ -740,11 +810,27 @@ class UIOptimizationMixin(OptimizationOrchestrationMixin, OptimizationHeadlessMi
             running = bool(getattr(self.state, "optimization_running", False))
             stop_requested = bool(getattr(self.state, "optimization_stop_requested", False))
             generation = int(getattr(self.state, "optimization_generation", 0) or 0)
+            total_generations = int(getattr(self.state, "optimization_total_generations", 0) or 0)
+            duration_history = [
+                float(value)
+                for value in list(getattr(self.state, "optimization_generation_duration_history", []) or [])
+            ]
             best = float(getattr(self.state, "optimization_best_fitness", float("-inf")))
             per_family_stats = dict(getattr(self.state, "optimization_per_family_stats", {}) or {})
 
+        if total_generations <= 0:
+            total_generations = int(getattr(self, "optimization_generations", ui_defaults.DEFAULT_OPTIMIZATION_GENERATIONS) or 0)
+        eta_text = self._optimization_eta_text(
+            running=running,
+            status=status,
+            total_generations=total_generations,
+            duration_history=duration_history,
+        )
+
         if dpg.does_item_exist("ui_opt_status"):
             dpg.set_value("ui_opt_status", status)
+        if dpg.does_item_exist("ui_opt_eta"):
+            dpg.set_value("ui_opt_eta", eta_text)
         if dpg.does_item_exist("ui_opt_generation"):
             dpg.set_value("ui_opt_generation", f"generation: {generation}")
         if dpg.does_item_exist("ui_opt_best"):

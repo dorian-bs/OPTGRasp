@@ -359,7 +359,9 @@ _FIELD_REGISTRY: dict[str, str] = {
     "optimization_debug_update_seq": "BOTH_RW",
     "optimization_status": "BOTH_RW",
     "optimization_generation": "BOTH_RW",
+    "optimization_total_generations": "BOTH_RW",
     "optimization_best_fitness": "BOTH_RW",
+    "optimization_generation_duration_history": "BOTH_RW",
     "optimization_generation_history": "BOTH_RW",
     "optimization_best_history": "BOTH_RW",
     "optimization_batch_best_history": "BOTH_RW",
@@ -617,7 +619,9 @@ class SharedState:
         self.optimization_debug_update_seq = 0
         self.optimization_status = "idle"
         self.optimization_generation = 0
+        self.optimization_total_generations = 0
         self.optimization_best_fitness = float("-inf")
+        self.optimization_generation_duration_history: collections.deque[float] = collections.deque(maxlen=OPTIMIZATION_HISTORY_MAX_POINTS)
         self.optimization_generation_history: collections.deque[float] = collections.deque(maxlen=OPTIMIZATION_HISTORY_MAX_POINTS)
         self.optimization_best_history: collections.deque[float] = collections.deque(maxlen=OPTIMIZATION_HISTORY_MAX_POINTS)
         self.optimization_batch_best_history: collections.deque[float] = collections.deque(maxlen=OPTIMIZATION_HISTORY_MAX_POINTS)

@@ -1206,6 +1206,7 @@ class UILayoutMixin:
                                             dpg.add_button(label="Start", callback=self._start_optimization, width=icon_btn_w, tag="ui_btn_opt_start")
                                             dpg.add_button(label="Stop", callback=self._stop_optimization, width=icon_btn_w, tag="ui_btn_opt_stop")
                                         dpg.add_text("idle", tag="ui_opt_status")
+                                        dpg.add_text("eta: -", tag="ui_opt_eta", color=(180, 220, 255, 255))
                                         dpg.add_text("generation: 0", tag="ui_opt_generation")
                                         dpg.add_text("best fitness: -", tag="ui_opt_best")
                                         with dpg.tree_node(label="Best Individual", default_open=False, tag="ui_opt_best_individual_tree"):

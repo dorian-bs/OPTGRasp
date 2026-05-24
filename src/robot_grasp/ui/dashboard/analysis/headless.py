@@ -24,6 +24,7 @@ import signal
 import subprocess
 import sys
 import threading
+import tempfile
 import time
 from datetime import datetime
 from pathlib import Path
@@ -136,17 +137,46 @@ class OptimizationHeadlessMixin:
             return
 
         generation = int(payload.get("generation", 0) or 0)
+        generations = int(payload.get("generations", 0) or 0)
         best_fitness = float(payload.get("best_fitness", float("-inf")))
         status = str(payload.get("status", "") or "")
+        duration_hist_raw = payload.get("generation_duration_history", [])
         mean_hist_raw = payload.get("generation_mean_history", [])
         best_hist_raw = payload.get("generation_best_history", [])
 
+        duration_hist = []
+        duration_hist_present = isinstance(duration_hist_raw, list)
+        if duration_hist_present:
+            duration_hist = [float(v) for v in duration_hist_raw]
         mean_hist = []
         if isinstance(mean_hist_raw, list):
             mean_hist = [float(v) for v in mean_hist_raw]
         best_hist = []
         if isinstance(best_hist_raw, list):
             best_hist = [float(v) for v in best_hist_raw]
+
+        per_family_best_raw = payload.get("per_family_best_history", None)
+        per_family_best_history = None
+        if isinstance(per_family_best_raw, dict):
+            per_family_best_history = {}
+            for family, values in per_family_best_raw.items():
+                if not isinstance(values, list):
+                    continue
+                per_family_best_history[str(family)] = [float(v) for v in values]
+
+        per_family_stats_raw = payload.get("per_family_stats", None)
+        per_family_stats = None
+        if isinstance(per_family_stats_raw, dict):
+            per_family_stats = {}
+            for family, stats in per_family_stats_raw.items():
+                if not isinstance(stats, dict):
+                    continue
+                per_family_stats[str(family)] = {
+                    "best_fitness": float(stats.get("best_fitness", float("-inf"))),
+                    "generation": int(stats.get("generation", 0) or 0),
+                    "evaluated": int(stats.get("evaluated", 0) or 0),
+                    "sigma": float(stats.get("sigma", float("nan"))),
+                }
 
         best_candidates_raw = payload.get("best_candidates", [])
         best_candidates = []
@@ -164,9 +194,15 @@ class OptimizationHeadlessMixin:
 
         with self.state.lock:
             self.state.optimization_generation = int(max(0, generation))
+            if generations > 0:
+                self.state.optimization_total_generations = int(generations)
             self.state.optimization_best_fitness = float(best_fitness)
             if status:
                 self.state.optimization_status = status
+            duration_history = getattr(self.state, "optimization_generation_duration_history", None)
+            if duration_hist_present and duration_history is not None:
+                duration_history.clear()
+                duration_history.extend(duration_hist)
             if mean_hist:
                 self.state.optimization_generation_history.clear()
                 self.state.optimization_generation_history.extend(mean_hist)
@@ -175,6 +211,14 @@ class OptimizationHeadlessMixin:
                 self.state.optimization_best_history.extend(best_hist)
             if best_candidates:
                 self.state.optimization_best_candidates = best_candidates
+            if per_family_best_history is not None:
+                maxlen = int(getattr(self.state.optimization_generation_history, "maxlen", 500) or 500)
+                self.state.optimization_per_family_best_history = {
+                    str(family): collections.deque(values, maxlen=maxlen)
+                    for family, values in per_family_best_history.items()
+                }
+            if per_family_stats is not None:
+                self.state.optimization_per_family_stats = per_family_stats
 
             # Sync evolution tracking data (parameter traces for evolution plot).
             x_hist_raw = payload.get("individual_index_history")
@@ -333,8 +377,9 @@ class OptimizationHeadlessMixin:
             self.state.optimization_stop_requested = False
             self.state.optimization_status = str(status_text)
 
-    def _monitor_headless_optimization_process(self, process, progress_path):
+    def _monitor_headless_optimization_process(self, process, progress_path, config_path):
         progress_path = Path(progress_path)
+        config_path = Path(config_path)
         last_progress_mtime_ns = -1
 
         while True:
@@ -394,6 +439,20 @@ class OptimizationHeadlessMixin:
         self.optimization_headless_process = None
         self.optimization_headless_monitor_thread = None
 
+        # Headless launcher artifacts are transient and should not clutter
+        # optimization_results/ or temp directories between runs.
+        for cleanup_path in (progress_path, config_path):
+            try:
+                cleanup_path.unlink(missing_ok=True)
+            except OSError:
+                log_event(
+                    logger,
+                    logging.DEBUG,
+                    "headless_artifact_cleanup_failed",
+                    "Failed to cleanup headless artifact",
+                    path=str(cleanup_path),
+                )
+
     def _apply_headless_best_candidate(self) -> bool:
         """Apply the best candidate from a headless run to the live simulation.
 
@@ -441,10 +500,16 @@ class OptimizationHeadlessMixin:
             )
 
         config_payload = self._build_headless_optimization_payload()
-        out_dir = self.state._optimization_results_dir()
+        result_name = str(config_payload.get("optimization_result_name", "") or "").strip()
         stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-        config_path = out_dir / f"headless_opt_config_{stamp}.json"
-        progress_path = out_dir / f"headless_opt_progress_{stamp}.json"
+
+        # Keep launcher artifacts in a transient temp location so only the
+        # optimization result payload remains in optimization_results/.
+        runtime_dir = Path(tempfile.gettempdir()) / "opt_headless_runtime"
+        runtime_dir.mkdir(parents=True, exist_ok=True)
+        run_token = f"{stamp}_{int(time.time_ns())}"
+        config_path = runtime_dir / f"headless_opt_config_{run_token}.json"
+        progress_path = runtime_dir / f"headless_opt_progress_{run_token}.json"
         with config_path.open("w", encoding="utf-8") as f:
             json.dump(config_payload, f, indent=2)
 
@@ -464,15 +529,27 @@ class OptimizationHeadlessMixin:
             "--progress-file",
             str(progress_path),
         ]
+        if result_name:
+            cmd.extend(["--result-prefix", result_name])
 
         with self.state.lock:
             self.state.optimization_running = True
             self.state.optimization_stop_requested = False
             self.state.optimization_generation = 0
+            self.state.optimization_total_generations = int(config_payload.get(
+                "optimization_generations",
+                getattr(ui_defaults, "DEFAULT_OPTIMIZATION_GENERATIONS", 0),
+            ) or 0)
             self.state.optimization_best_fitness = float("-inf")
+            duration_history = getattr(self.state, "optimization_generation_duration_history", None)
+            if duration_history is not None:
+                duration_history.clear()
             self.state.optimization_generation_history.clear()
             self.state.optimization_best_history.clear()
             self.state.optimization_batch_best_history.clear()
+            self.state.optimization_best_candidates = []
+            self.state.optimization_per_family_stats = {}
+            self.state.optimization_per_family_best_history = {}
             self.state.optimization_status = f"headless started: {script_path.name}"
             self.state.mode = "pause"
             self._headless_baseline_sensor_overrides = {
@@ -499,7 +576,7 @@ class OptimizationHeadlessMixin:
         self.optimization_headless_process = process
         self.optimization_headless_monitor_thread = threading.Thread(
             target=self._monitor_headless_optimization_process,
-            args=(process, progress_path),
+            args=(process, progress_path, config_path),
             daemon=True,
             name="HeadlessOptimizationMonitor",
         )

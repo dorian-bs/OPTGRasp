@@ -1998,9 +1998,11 @@ class OptimizationOrchestrationMixin:
             self.state.optimization_stop_requested = False
             self.state.optimization_status = "running generation 0"
             self.state.optimization_generation = 0
+            self.state.optimization_total_generations = 0
             self.state.optimization_best_fitness = float("-inf")
             self.state.sensor_model_strict_mode = bool(getattr(self, "optimization_sensor_model_strict_mode", True))
             self.state.controller_input_filter_enabled = True
+            self.state.optimization_generation_duration_history.clear()
             self.state.optimization_generation_history.clear()
             self.state.optimization_best_history.clear()
             self.state.optimization_batch_best_history.clear()
@@ -2227,6 +2229,8 @@ class OptimizationOrchestrationMixin:
             ui_defaults.OPTIMIZATION_GENERATIONS_MIN,
             ui_defaults.OPTIMIZATION_GENERATIONS_MAX,
         ))
+        with self.state.lock:
+            self.state.optimization_total_generations = int(generations)
         elite_count = int(np.clip(
             int(getattr(self, "optimization_elite_count", ui_defaults.DEFAULT_OPTIMIZATION_ELITE_COUNT)),
             ui_defaults.OPTIMIZATION_ELITE_COUNT_MIN,
@@ -2352,6 +2356,7 @@ class OptimizationOrchestrationMixin:
                     if bool(getattr(self.state, "optimization_stop_requested", False)):
                         break
                     self.state.optimization_generation = gen_idx
+                    self.state.optimization_total_generations = int(generations)
                     self.state.optimization_status = f"running generation {gen_idx}/{generations}"
 
                 scored = []
@@ -2677,16 +2682,6 @@ class OptimizationOrchestrationMixin:
                             "generation": int(_heap_row.get("generation", gen_idx) or gen_idx),
                         }]
 
-                _emit_progress({
-                    "generation": int(gen_idx),
-                    "generations": int(generations),
-                    "generation_mean": float(generation_mean),
-                    "generation_best": float(generation_best),
-                    "best_fitness": float(new_best),
-                    "status": f"running generation {gen_idx}/{generations}",
-                    "done": False,
-                })
-
                 generation_wall_s = float(max(0.0, time.perf_counter() - generation_wall_start_s))
                 generation_runtime_metrics.append(
                     {
@@ -2707,6 +2702,23 @@ class OptimizationOrchestrationMixin:
                         "candidate_controller_compute_ms_mean": float(np.mean(generation_candidate_controller_compute_ms_values)) if generation_candidate_controller_compute_ms_values else 0.0,
                     }
                 )
+                with self.state.lock:
+                    self.state.optimization_generation_duration_history.append(float(generation_wall_s))
+                    generation_duration_history = [
+                        float(value)
+                        for value in list(getattr(self.state, "optimization_generation_duration_history", []))
+                    ]
+
+                _emit_progress({
+                    "generation": int(gen_idx),
+                    "generations": int(generations),
+                    "generation_duration_history": generation_duration_history,
+                    "generation_mean": float(generation_mean),
+                    "generation_best": float(generation_best),
+                    "best_fitness": float(new_best),
+                    "status": f"running generation {gen_idx}/{generations}",
+                    "done": False,
+                })
 
                 # -- Convergence detection and early stopping ----------------
                 # Convergence checks the most degenerate per-family covariance:

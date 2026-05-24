@@ -16,6 +16,8 @@ Invariants and safety constraints:
 
 from __future__ import annotations
 
+import collections
+import json
 import threading
 import tempfile
 import unittest
@@ -46,9 +48,13 @@ class _FakeHeadlessState:
 
         self.lock = threading.RLock()
         self.persistence = PersistenceService(root_dir / "runtime", root_dir / "optimization_results")
+        self.optimization_total_generations = 0
+        self.optimization_generation_duration_history: list[float] = []
         self.optimization_generation_history: list[float] = []
         self.optimization_best_history: list[float] = []
         self.optimization_best_candidates: list[dict] = []
+        self.optimization_per_family_best_history: dict[str, list[float]] = {}
+        self.optimization_per_family_stats: dict[str, dict] = {}
         self.optimization_best_fitness = float("-inf")
         self.optimization_status = "idle"
         self.optimization_saved_result_name = ""
@@ -133,8 +139,28 @@ class _FakeHeadlessSession:
             self.state.optimization_best_fitness = fitness
             self.state.optimization_status = f"finished | best={fitness:.4f}"
             self.state.optimization_best_candidates = list(payload["best_candidates"])
+            self.state.optimization_total_generations = int(self.optimization_generations)
+            self.state.optimization_generation_duration_history = [float(self.run_count)]
             self.state.optimization_generation_history = [fitness]
             self.state.optimization_best_history = [fitness]
+            self.state.optimization_per_family_best_history = {
+                "ideal": [fitness - 0.25],
+                "N1": [fitness],
+            }
+            self.state.optimization_per_family_stats = {
+                "ideal": {
+                    "best_fitness": fitness - 0.25,
+                    "generation": self.run_count,
+                    "evaluated": 1,
+                    "sigma": 0.1,
+                },
+                "N1": {
+                    "best_fitness": fitness,
+                    "generation": self.run_count,
+                    "evaluated": 2,
+                    "sigma": 0.2,
+                },
+            }
             # Simulate the real worker applying the best candidate after the run;
             # the next XML must still be restored to the exported baseline.
             self.state.pid_kp = 999.0
@@ -164,6 +190,47 @@ class TestHeadlessPayloadParity(unittest.TestCase):
         self.assertTrue(bool(payload["optimization_evolution_use_moving_average"]))
         self.assertEqual(str(payload["optimization_result_name"]), "ui_named_run")
 
+    def test_headless_progress_syncs_per_family_graph_state(self):
+        """Headless progress sync must hydrate per-family fitness plot fields."""
+
+        state = DummyState(
+            lock=threading.RLock(),
+            optimization_total_generations=0,
+            optimization_generation_duration_history=collections.deque(maxlen=8),
+            optimization_generation_history=collections.deque(maxlen=8),
+            optimization_best_history=collections.deque(maxlen=8),
+            optimization_best_candidates=[],
+            optimization_per_family_best_history={},
+            optimization_per_family_stats={},
+        )
+        ui = _PayloadDummyOptimization(state=state)
+
+        ui._sync_headless_progress_into_state(
+            {
+                "generation": 2,
+                "generations": 5,
+                "best_fitness": 1.5,
+                "generation_duration_history": [3.0, 4.0],
+                "generation_mean_history": [0.1, 0.2],
+                "generation_best_history": [1.0, 1.5],
+                "per_family_best_history": {
+                    "ideal": [0.9, 1.1],
+                    "N1": [1.0, 1.5],
+                },
+                "per_family_stats": {
+                    "ideal": {"best_fitness": 1.1, "generation": 2, "evaluated": 3, "sigma": 0.01},
+                    "N1": {"best_fitness": 1.5, "generation": 2, "evaluated": 4, "sigma": 0.02},
+                },
+            }
+        )
+
+        self.assertEqual(int(state.optimization_total_generations), 5)
+        self.assertEqual(list(state.optimization_generation_duration_history), [3.0, 4.0])
+        self.assertEqual(list(state.optimization_per_family_best_history["ideal"]), [0.9, 1.1])
+        self.assertEqual(list(state.optimization_per_family_best_history["N1"]), [1.0, 1.5])
+        self.assertAlmostEqual(float(state.optimization_per_family_stats["N1"]["best_fitness"]), 1.5)
+        self.assertEqual(int(state.optimization_per_family_stats["N1"]["evaluated"]), 4)
+
 
 class TestHeadlessResultNamingAndBaseline(unittest.TestCase):
     """Validate headless result persistence and per-XML baseline isolation."""
@@ -173,6 +240,7 @@ class TestHeadlessResultNamingAndBaseline(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmp_dir:
             root_dir = Path(tmp_dir)
+            progress_file = root_dir / "progress.json"
             state = _FakeHeadlessState(root_dir)
             session_holder: dict[str, _FakeHeadlessSession] = {}
 
@@ -196,6 +264,7 @@ class TestHeadlessResultNamingAndBaseline(unittest.TestCase):
                         "pid_kp": 12.5,
                     },
                     ["pincer/two_finger/scene.xml", "pincer/three_finger/scene.xml"],
+                    progress_file=str(progress_file),
                     state_factory=lambda: state,
                     physics_factory=_FakePhysics,
                     session_factory=_session_factory,
@@ -211,6 +280,9 @@ class TestHeadlessResultNamingAndBaseline(unittest.TestCase):
                 session_holder["session"].captured_pid_kp_values,
                 [12.5, 12.5],
             )
+            progress_payload = json.loads(progress_file.read_text(encoding="utf-8"))
+            self.assertEqual(list(progress_payload.get("per_family_best_history", {}).keys()), ["ideal", "N1"])
+            self.assertAlmostEqual(float(progress_payload["per_family_stats"]["N1"]["best_fitness"]), 2.0)
 
     def test_empty_headless_result_name_uses_opt_sequence(self):
         """Empty headless result names delegate to persistence opt_NNNN naming."""
