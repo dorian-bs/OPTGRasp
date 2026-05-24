@@ -33,16 +33,6 @@ import robot_grasp.ui.runtime.shared.defaults as ui_defaults
 from robot_grasp.config.runtime_logging import log_event
 from robot_grasp.ui.runtime.shared.schemas import validate_payload
 
-CONTROLLER_CONFIG_SCHEMA_VERSION = 1
-SETUP_RECIPE_SCHEMA_VERSION = 1
-PLOT_PREFERENCES_SCHEMA_VERSION = 1
-SENSOR_PREFERENCES_SCHEMA_VERSION = 1
-OPTIMIZATION_RESULT_SCHEMA_VERSION = 1
-OPTIMIZATION_PREFERENCES_SCHEMA_VERSION = 1
-
-PROTECTED_CONTROLLER_CONFIGS = {ui_defaults.DEFAULT_CONTROLLER_CONFIG_FILENAME}
-PROTECTED_SETUP_RECIPES = {ui_defaults.DEFAULT_SETUP_RECIPE_FILENAME}
-
 logger = logging.getLogger(__name__)
 
 
@@ -228,12 +218,12 @@ class PersistenceService:
     @classmethod
     def is_protected_controller_config_name(cls, name: str) -> bool:
         """Check whether a config is protected from overwrite/delete actions."""
-        return cls.normalize_controller_config_name(name) in PROTECTED_CONTROLLER_CONFIGS
+        return cls.normalize_controller_config_name(name) in ui_defaults.PROTECTED_CONTROLLER_CONFIGS
 
     @classmethod
     def is_protected_setup_recipe_name(cls, name: str) -> bool:
         """Check whether a setup recipe name is protected."""
-        return cls.normalize_setup_recipe_name(name) in PROTECTED_SETUP_RECIPES
+        return cls.normalize_setup_recipe_name(name) in ui_defaults.PROTECTED_SETUP_RECIPES
 
     def normalize_optimization_result_name(self, name: str) -> str:
         """Normalize optimization result name, auto-generating if empty."""
@@ -462,8 +452,8 @@ class PersistenceService:
         file_name = str(path.name)
         result_payload = dict(payload)
         result_payload["schema_version"] = int(
-            result_payload.get("schema_version", OPTIMIZATION_RESULT_SCHEMA_VERSION)
-            or OPTIMIZATION_RESULT_SCHEMA_VERSION
+            result_payload.get("schema_version", int(ui_defaults.OPTIMIZATION_RESULT_SCHEMA_VERSION))
+            or int(ui_defaults.OPTIMIZATION_RESULT_SCHEMA_VERSION)
         )
         result_payload["saved_name"] = str(Path(file_name).stem)
         result_payload["saved_at_utc"] = datetime.utcnow().isoformat(timespec="seconds") + "Z"
@@ -517,8 +507,8 @@ class PersistenceService:
             return False, ""
         payload = dict(recipe_payload)
         payload["schema_version"] = int(
-            payload.get("schema_version", SETUP_RECIPE_SCHEMA_VERSION)
-            or SETUP_RECIPE_SCHEMA_VERSION
+            payload.get("schema_version", int(ui_defaults.SETUP_RECIPE_SCHEMA_VERSION))
+            or int(ui_defaults.SETUP_RECIPE_SCHEMA_VERSION)
         )
         payload["recipe_name"] = str(Path(file_name).stem)
 

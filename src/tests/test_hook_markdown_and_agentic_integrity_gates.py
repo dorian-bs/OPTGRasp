@@ -29,8 +29,9 @@ from unittest.mock import patch
 
 import pytest
 
+from _test_helpers import REPO_ROOT
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
+
 GATE_SCRIPT = REPO_ROOT / ".github" / "hooks" / "scripts" / "post_tool_gate.py"
 
 

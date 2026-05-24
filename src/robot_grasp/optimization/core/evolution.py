@@ -160,6 +160,58 @@ def material_ranges_for_spec(
     )
 
 
+def _material_preset_values(raw_presets: object) -> list[str]:
+    """Return canonical tip material profile names from a JSON-compatible value."""
+    if isinstance(raw_presets, str):
+        raw_values = [part.strip() for part in raw_presets.split(",")]
+    elif isinstance(raw_presets, (list, tuple, set)):
+        raw_values = list(raw_presets)
+    else:
+        raw_values = []
+
+    allowed_profiles = set(sensor_defaults.TIP_MATERIAL_PROFILE_OPTIONS)
+    selected: list[str] = []
+    seen: set[str] = set()
+    for raw_value in raw_values:
+        if not str(raw_value or "").strip():
+            continue
+        profile = sensor_defaults.canonical_tip_material_profile(raw_value)
+        if profile not in allowed_profiles or profile in seen:
+            continue
+        selected.append(str(profile))
+        seen.add(str(profile))
+    if selected:
+        return selected
+    return [str(sensor_defaults.DEFAULT_TIP_MATERIAL_PROFILE)]
+
+
+def material_presets_for_family(
+    family: str | None,
+    material_cfg: dict[str, Any],
+) -> list[str]:
+    """Resolve allowed material profile presets for a sensor family."""
+    shared_presets = _material_preset_values(material_cfg.get("presets", []))
+    if str(material_cfg.get("preset_scope", "general")).strip().lower() != "specific":
+        return shared_presets
+
+    family_presets = material_cfg.get("family_presets", {})
+    if not isinstance(family_presets, dict):
+        return shared_presets
+
+    family_key = _canonical_material_family_key(family)
+    raw_payload = family_presets.get(family_key)
+    if raw_payload is None:
+        for candidate_key, candidate_payload in family_presets.items():
+            if _canonical_material_family_key(str(candidate_key)) == family_key:
+                raw_payload = candidate_payload
+                break
+    if isinstance(raw_payload, dict):
+        raw_payload = raw_payload.get("presets", [])
+    if raw_payload is None:
+        return shared_presets
+    return _material_preset_values(raw_payload)
+
+
 def sample_uniform(rng, lo, hi):
     """Sample a uniform random value between lo and hi."""
     return float(rng.uniform(float(lo), float(hi)))
@@ -222,7 +274,11 @@ def build_optimization_evolution_spec(
         categorical_values["sensor_group"] = sorted(set(sensor_group_tokens))
 
     if str(material_cfg.get("mode", "continuous")) == "preset_subset" and bool(material_cfg.get("enabled", True)):
-        presets = [str(v) for v in list(material_cfg.get("presets", []) or []) if str(v)]
+        presets = []
+        for family_name in list(families or []):
+            presets.extend(material_presets_for_family(str(family_name), material_cfg))
+        if not presets:
+            presets = material_presets_for_family(None, material_cfg)
         if len(presets) > 1:
             categorical_values["tip_material_profile"] = sorted(set(presets))
 

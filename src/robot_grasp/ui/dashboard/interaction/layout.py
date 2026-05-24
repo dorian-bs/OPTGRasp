@@ -1450,6 +1450,12 @@ class UILayoutMixin:
                                             width=max(compact_combo_w, 260),
                                             tag="ui_opt_material_range_scope_toggle",
                                         )
+                                        dpg.add_button(
+                                            label=self._optimization_material_preset_scope_button_label(),
+                                            callback=self._toggle_optimization_material_preset_scope,
+                                            width=max(compact_combo_w, 260),
+                                            tag="ui_opt_material_preset_scope_toggle",
+                                        )
                                         with dpg.group(tag="ui_opt_material_presets_tree"):
                                             dpg.add_text("Preset Families", color=(180, 180, 180, 255))
                                             selected_presets = set(self._selected_material_presets(getattr(self, "optimization_material_presets_text", "")))
@@ -1467,6 +1473,9 @@ class UILayoutMixin:
                                                         user_data={"kind": "material_preset", "value": preset_name},
                                                         tag=tag,
                                                     )
+                                        with dpg.group(tag="ui_opt_material_family_presets_group"):
+                                            pass
+                                        self._sync_optimization_material_family_preset_controls()
                                         with dpg.group(tag="ui_opt_object_material_presets_tree"):
                                             dpg.add_text("Object Material Presets (Fixed Anchor)", color=(180, 180, 180, 255))
                                             selected_object_presets = set(self._selected_object_material_presets(getattr(self, "optimization_object_material_presets_text", "")))

@@ -159,6 +159,10 @@ class OptimizationOrchestrationMixin:
             "optimization_material_family_ranges_json": self._normalized_optimization_material_family_ranges_json(),
             "optimization_material_backend_body_type": str(self._selected_optimization_material_body_type()),
             "optimization_material_presets_text": str(getattr(self, "optimization_material_presets_text", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_MATERIAL_PRESETS", "balanced, force_tracking, human_touch")) or ""),
+            "optimization_material_preset_scope": self._selected_material_preset_scope(
+                getattr(self, "optimization_material_preset_scope", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_MATERIAL_PRESET_SCOPE", "general"))
+            ),
+            "optimization_material_family_presets_json": self._normalized_optimization_material_family_presets_json(),
             "optimization_noise_quality_presets_text": str(getattr(self, "optimization_noise_quality_presets_text", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_NOISE_QUALITY_PRESETS_TEXT", "low, medium, high")) or ""),
             "optimization_object_material_presets_text": str(getattr(self, "optimization_object_material_presets_text", ", ".join([str(v) for v in list(getattr(ui_defaults, "OBJECT_MATERIAL_PRESET_OPTIONS", ("balanced",)))])) or ""),
             "optimization_material_fixed_family": str(getattr(self, "optimization_material_fixed_family", sensor_defaults.DEFAULT_TIP_MATERIAL_PROFILE) or sensor_defaults.DEFAULT_TIP_MATERIAL_PROFILE),
@@ -614,6 +618,15 @@ class OptimizationOrchestrationMixin:
             self._save_optimization_preferences()
             return
 
+        if kind == "material_family_preset":
+            payload = dict(user_data or {}) if isinstance(user_data, dict) else {}
+            family_key = self._material_range_family_key(payload.get("family", ""))
+            preset_name = sensor_defaults.canonical_tip_material_profile(payload.get("value", value))
+            self._set_optimization_material_family_preset_value(family_key, preset_name, checked)
+            self._save_optimization_preferences()
+            self._after_optimization_selector_checkbox(kind)
+            return
+
         if kind == "noise_preset":
             selected = set(
                 self._selected_noise_presets(
@@ -854,6 +867,12 @@ class OptimizationOrchestrationMixin:
         return "specific" if scope in {"specific", "family", "per_family", "family_specific"} else "general"
 
     @staticmethod
+    def _selected_material_preset_scope(raw_text):
+        """Return canonical material preset scope token."""
+        scope = str(raw_text or "general").strip().lower().replace("-", "_")
+        return "specific" if scope in {"specific", "family", "per_family", "family_specific"} else "general"
+
+    @staticmethod
     def _material_range_family_key(family_name):
         """Return canonical key used in per-family material range payloads."""
         token = str(family_name or "").strip()
@@ -982,6 +1001,120 @@ class OptimizationOrchestrationMixin:
             return json.dumps(ranges_by_family, sort_keys=True)
         except (TypeError, ValueError):
             return "{}"
+
+    def _optimization_shared_material_presets_payload(self):
+        """Return globally selected material presets in canonical UI order."""
+        selected = set(self._selected_material_presets(getattr(self, "optimization_material_presets_text", "")))
+        preferred_order = [
+            str(profile_name)
+            for profile_name in list(self._tip_profile_items_for_body(self._selected_optimization_material_body_type()))
+        ]
+        ordered = [name for name in preferred_order if name in selected]
+        if ordered:
+            return ordered
+        fallback = sensor_defaults.default_tip_material_profile_for_family("ideal")
+        return [str(fallback)] if fallback in preferred_order else list(preferred_order[:1])
+
+    def _normalize_material_preset_payload(self, raw_payload):
+        """Normalize a JSON-compatible material preset payload to profile names."""
+        if isinstance(raw_payload, dict):
+            raw_payload = raw_payload.get("presets", [])
+        if isinstance(raw_payload, str):
+            raw_values = self._split_csv_tokens(raw_payload)
+        elif isinstance(raw_payload, (list, tuple, set)):
+            raw_values = list(raw_payload)
+        else:
+            raw_values = []
+
+        allowed = set(self._tip_profile_items_for_body(self._selected_optimization_material_body_type()))
+        preferred_order = [
+            str(profile_name)
+            for profile_name in list(self._tip_profile_items_for_body(self._selected_optimization_material_body_type()))
+        ]
+        selected = []
+        for value in raw_values:
+            profile = sensor_defaults.canonical_tip_material_profile(value)
+            if profile in allowed:
+                selected.append(profile)
+        if not selected:
+            selected = self._optimization_shared_material_presets_payload()
+        return [name for name in preferred_order if name in set(selected)]
+
+    def _decoded_optimization_material_family_presets(self):
+        """Decode and normalize persisted per-family material preset JSON."""
+        raw_presets = getattr(self, "optimization_material_family_presets_json", "{}")
+        source = {}
+        if isinstance(raw_presets, dict):
+            source = dict(raw_presets)
+        elif str(raw_presets or "").strip():
+            try:
+                loaded = json.loads(str(raw_presets))
+            except (json.JSONDecodeError, TypeError, ValueError):
+                loaded = {}
+            if isinstance(loaded, dict):
+                source = loaded
+
+        normalized = {}
+        for raw_family, raw_payload in source.items():
+            family_key = self._material_range_family_key(raw_family)
+            if not family_key:
+                continue
+            normalized[family_key] = self._normalize_material_preset_payload(raw_payload)
+        return normalized
+
+    def _optimization_material_family_presets_for_selection(self, selected_families=None):
+        """Return per-family material presets, filling selected families from global presets."""
+        presets_by_family = self._decoded_optimization_material_family_presets()
+        shared_presets = self._optimization_shared_material_presets_payload()
+        if selected_families is None:
+            selected_families = self._selected_sensor_families(
+                getattr(self, "optimization_sensor_families_text", "")
+            )
+        for family_name in list(selected_families or []):
+            family_key = self._material_range_family_key(family_name)
+            if not family_key or family_key in presets_by_family:
+                continue
+            presets_by_family[family_key] = list(shared_presets)
+        return presets_by_family
+
+    def _normalized_optimization_material_family_presets_json(self):
+        """Return canonical JSON for persisted per-family material preset selections."""
+        presets_by_family = self._decoded_optimization_material_family_presets()
+        if self._selected_material_preset_scope(
+            getattr(self, "optimization_material_preset_scope", "general")
+        ) == "specific":
+            presets_by_family = self._optimization_material_family_presets_for_selection()
+        try:
+            return json.dumps(presets_by_family, sort_keys=True)
+        except (TypeError, ValueError):
+            return "{}"
+
+    def _set_optimization_material_family_preset_value(self, family_name, preset_name, checked):
+        """Update one per-family material preset selection and persist canonical JSON."""
+        family_key = self._material_range_family_key(family_name)
+        if not family_key:
+            return []
+        profile = sensor_defaults.canonical_tip_material_profile(preset_name)
+        allowed = set(self._tip_profile_items_for_body(self._selected_optimization_material_body_type()))
+        if profile not in allowed:
+            return []
+
+        presets_by_family = self._optimization_material_family_presets_for_selection()
+        selected = set(presets_by_family.get(family_key, self._optimization_shared_material_presets_payload()))
+        if checked:
+            selected.add(profile)
+        else:
+            selected.discard(profile)
+        preferred_order = [
+            str(profile_name)
+            for profile_name in list(self._tip_profile_items_for_body(self._selected_optimization_material_body_type()))
+        ]
+        ordered = [name for name in preferred_order if name in selected]
+        if not ordered:
+            ordered = [profile]
+        presets_by_family[family_key] = ordered
+        self.optimization_material_family_presets_json = json.dumps(presets_by_family, sort_keys=True)
+        return ordered
 
     def _set_optimization_material_family_range_value(self, family_name, field_name, raw_value):
         """Update one per-family material range endpoint and persist canonical JSON."""
@@ -2142,6 +2275,9 @@ class OptimizationOrchestrationMixin:
         material_range_scope = self._selected_material_range_scope(
             getattr(self, "optimization_material_range_scope", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_MATERIAL_RANGE_SCOPE", "general"))
         )
+        material_preset_scope = self._selected_material_preset_scope(
+            getattr(self, "optimization_material_preset_scope", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_MATERIAL_PRESET_SCOPE", "general"))
+        )
         material_tip_body = self._selected_optimization_material_body_type()
         material_profiles = self._selected_material_presets(getattr(self, "optimization_material_presets_text", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_MATERIAL_PRESETS", "")))
         object_material_presets = self._selected_object_material_presets(getattr(self, "optimization_object_material_presets_text", ""))
@@ -2155,11 +2291,14 @@ class OptimizationOrchestrationMixin:
             getattr(self, "optimization_material_fixed_family", (material_profiles[0] if material_profiles else sensor_defaults.DEFAULT_TIP_MATERIAL_PROFILE))
         )
         material_family_ranges = self._optimization_material_family_ranges_for_selection(families) if material_range_scope == "specific" else {}
+        material_family_presets = self._optimization_material_family_presets_for_selection(families) if material_preset_scope == "specific" else {}
         material_cfg = {
             "enabled": bool(getattr(self, "optimization_coevolve_material", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_COEVOLVE_MATERIAL", True))),
             "mode": material_mode,
             "range_scope": material_range_scope,
             "family_ranges": material_family_ranges,
+            "preset_scope": material_preset_scope,
+            "family_presets": material_family_presets,
             "tip_body": material_tip_body,
             "presets": list(material_profiles),
             "object_presets": list(object_material_presets),
@@ -2925,11 +3064,13 @@ class OptimizationOrchestrationMixin:
                     "mode": str(material_cfg.get("mode", "continuous")),
                     "tip_body": str(material_cfg.get("tip_body", "tip_geom")),
                     "range_scope": str(material_cfg.get("range_scope", "general")),
+                    "preset_scope": str(material_cfg.get("preset_scope", "general")),
                     "young_range": [float(young_range[0]), float(young_range[1])],
                     "damping_range": [float(damping_range[0]), float(damping_range[1])],
                     "poisson_range": [float(poisson_range[0]), float(poisson_range[1])],
                     "family_ranges": to_jsonable(dict(material_cfg.get("family_ranges", {}) or {})),
                     "presets": [str(v) for v in list(material_profiles)],
+                    "family_presets": to_jsonable(dict(material_cfg.get("family_presets", {}) or {})),
                     "object_presets": [str(v) for v in list(object_material_presets)],
                     "fixed_profile": str(material_cfg.get("fixed_profile", sensor_defaults.DEFAULT_TIP_MATERIAL_PROFILE)),
                     "fixed_object_preset": str(material_cfg.get("fixed_object_preset", fixed_object_material_preset)),
@@ -3032,14 +3173,18 @@ class OptimizationOrchestrationMixin:
                         "poisson": [float(poisson_range[0]), float(poisson_range[1])],
                         "material_range_scope": str(material_cfg.get("range_scope", "general")),
                         "family_material_ranges": dict(material_cfg.get("family_ranges", {}) or {}),
+                        "material_preset_scope": str(material_cfg.get("preset_scope", "general")),
+                        "family_material_presets": dict(material_cfg.get("family_presets", {}) or {}),
                     },
                     "material_coevolution": {
                         "enabled": bool(material_cfg.get("enabled", True)),
                         "mode": str(material_cfg.get("mode", "continuous")),
                         "tip_body": str(material_cfg.get("tip_body", "tip_geom")),
                         "range_scope": str(material_cfg.get("range_scope", "general")),
+                        "preset_scope": str(material_cfg.get("preset_scope", "general")),
                         "family_ranges": dict(material_cfg.get("family_ranges", {}) or {}),
                         "presets": list(material_profiles),
+                        "family_presets": dict(material_cfg.get("family_presets", {}) or {}),
                         "object_presets": list(object_material_presets),
                         "fixed_profile": str(material_cfg.get("fixed_profile", sensor_defaults.DEFAULT_TIP_MATERIAL_PROFILE)),
                         "fixed_object_preset": str(material_cfg.get("fixed_object_preset", fixed_object_material_preset)),
@@ -3333,6 +3478,8 @@ class OptimizationOrchestrationMixin:
         self.optimization_material_family_ranges_json = "{}"
         self.optimization_material_backend_body_type = str(sensor_defaults.DEFAULT_TIP_BODY_TYPE)
         self.optimization_material_presets_text = str(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_MATERIAL_PRESETS", "balanced, force_tracking, human_touch"))
+        self.optimization_material_preset_scope = str(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_MATERIAL_PRESET_SCOPE", "general"))
+        self.optimization_material_family_presets_json = str(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_MATERIAL_FAMILY_PRESETS_JSON", "{}"))
         self.optimization_noise_quality_presets_text = str(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_NOISE_QUALITY_PRESETS_TEXT", "low, medium, high"))
         self.optimization_object_material_presets_text = ", ".join(
             [str(v) for v in list(getattr(ui_defaults, "OBJECT_MATERIAL_PRESET_OPTIONS", ("balanced",)))]

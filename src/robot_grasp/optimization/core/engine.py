@@ -29,6 +29,7 @@ from robot_grasp.optimization.core.evolution import (
     clip_candidate,
     continuous_gene_specs,
     covariance_condition_number,
+    material_presets_for_family,
     material_ranges_for_family,
     psd_covariance,
     sample_uniform,
@@ -172,7 +173,7 @@ def random_candidate(
             candidate["poisson"] = float(material_cfg.get("fixed_poisson", tip_poisson_range[0]))
     else:
         if bool(material_cfg.get("enabled", True)):
-            profile = str(rng.choice(material_cfg.get("presets", [sensor_defaults.DEFAULT_TIP_MATERIAL_PROFILE])))
+            profile = str(rng.choice(material_presets_for_family(resolved_family, material_cfg)))
         else:
             profile = str(material_cfg.get("fixed_profile", sensor_defaults.DEFAULT_TIP_MATERIAL_PROFILE))
         candidate["tip_material_profile"] = sensor_defaults.canonical_tip_material_profile(profile)
@@ -287,8 +288,15 @@ def mutate_candidate(
             out["young"] = float(material_cfg.get("fixed_young", tip_young_range[0]))
             out["damping"] = float(material_cfg.get("fixed_damping", tip_damping_range[0]))
             out["poisson"] = float(material_cfg.get("fixed_poisson", tip_poisson_range[0]))
-    elif bool(material_cfg.get("enabled", True)) and rng.random() < 0.2:
-        out["tip_material_profile"] = str(rng.choice(material_cfg.get("presets", [sensor_defaults.DEFAULT_TIP_MATERIAL_PROFILE])))
+    elif bool(material_cfg.get("enabled", True)):
+        allowed_profiles = material_presets_for_family(resolved_family, material_cfg)
+        if rng.random() < 0.2:
+            out["tip_material_profile"] = str(rng.choice(allowed_profiles))
+        else:
+            current_profile = sensor_defaults.canonical_tip_material_profile(
+                out.get("tip_material_profile", allowed_profiles[0])
+            )
+            out["tip_material_profile"] = str(current_profile if current_profile in allowed_profiles else allowed_profiles[0])
     else:
         out["tip_material_profile"] = str(material_cfg.get("fixed_profile", sensor_defaults.DEFAULT_TIP_MATERIAL_PROFILE))
 
@@ -497,8 +505,14 @@ def cmaes_next_population_for_family(
             child["scenario_id"] = str(rng.choice(scenarios))
 
         if str(material_cfg.get("mode", "continuous")) == "preset_subset":
+            allowed_profiles = material_presets_for_family(resolved_family, material_cfg)
             if bool(material_cfg.get("enabled", True)) and (rng.random() < category_mut_prob):
-                child["tip_material_profile"] = str(rng.choice(material_cfg.get("presets", [sensor_defaults.DEFAULT_TIP_MATERIAL_PROFILE])))
+                child["tip_material_profile"] = str(rng.choice(allowed_profiles))
+            elif bool(material_cfg.get("enabled", True)):
+                current_profile = sensor_defaults.canonical_tip_material_profile(
+                    child.get("tip_material_profile", allowed_profiles[0])
+                )
+                child["tip_material_profile"] = str(current_profile if current_profile in allowed_profiles else allowed_profiles[0])
             elif not bool(material_cfg.get("enabled", True)):
                 child["tip_material_profile"] = str(material_cfg.get("fixed_profile", sensor_defaults.DEFAULT_TIP_MATERIAL_PROFILE))
 

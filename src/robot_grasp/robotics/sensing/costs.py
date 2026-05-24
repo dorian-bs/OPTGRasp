@@ -16,7 +16,16 @@ Invariants and safety constraints:
 
 from __future__ import annotations
 
-from robot_grasp.robotics.sensing.constants import SENSOR_MODEL_OPTIONS
+from robot_grasp.robotics.sensing.calibration import canonical_tip_material_profile
+from robot_grasp.robotics.sensing.constants import (
+    SENSOR_MODEL_OPTIONS,
+    TIP_MATERIAL_PROFILE_BALANCED,
+    TIP_MATERIAL_PROFILE_FORCE_TRACKING,
+    TIP_MATERIAL_PROFILE_HUMAN_TOUCH,
+    TIP_MATERIAL_PROFILE_OPTIONS,
+    TIP_MATERIAL_PROFILE_PASSIVE_STRUCTURAL,
+    TIP_MATERIAL_PROFILE_SOFT_BIOMIMETIC,
+)
 
 
 # ---------------------------------------------------------------------------
@@ -39,6 +48,20 @@ SENSOR_FAMILY_COST_USD: dict[str, float] = {
 # is intentionally above the most expensive known family so a misconfigured
 # run will be flagged by an unusually high manufacturing-cost penalty.
 UNKNOWN_SENSOR_FAMILY_COST_USD: float = 200.0
+
+
+# ---------------------------------------------------------------------------
+# Tip material profile cost.  These are modest relative adders for the
+# material/fabrication choice itself, separate from sensing electronics.
+# ---------------------------------------------------------------------------
+
+TIP_MATERIAL_PROFILE_COST_USD: dict[str, float] = {
+    TIP_MATERIAL_PROFILE_BALANCED: 10.0,
+    TIP_MATERIAL_PROFILE_PASSIVE_STRUCTURAL: 6.0,
+    TIP_MATERIAL_PROFILE_FORCE_TRACKING: 18.0,
+    TIP_MATERIAL_PROFILE_SOFT_BIOMIMETIC: 28.0,
+    TIP_MATERIAL_PROFILE_HUMAN_TOUCH: 35.0,
+}
 
 
 # ---------------------------------------------------------------------------
@@ -134,6 +157,15 @@ def noise_quality_preset_cost(preset_name: str | None) -> float:
     return float(NOISE_QUALITY_PRESETS[canonical].get("cost_usd", 0.0))
 
 
+def tip_material_profile_cost(profile_name: str | None) -> float:
+    """Return manufacturing cost (USD) of a tip material profile."""
+
+    if profile_name is None or not str(profile_name).strip():
+        return 0.0
+    canonical = canonical_tip_material_profile(profile_name)
+    return float(TIP_MATERIAL_PROFILE_COST_USD.get(canonical, 0.0))
+
+
 def noise_quality_preset_scales(preset_name: str | None) -> dict[str, float]:
     """Return the four noise component scales for the named preset."""
 
@@ -150,11 +182,17 @@ def noise_quality_preset_scales(preset_name: str | None) -> dict[str, float]:
 def manufacturing_cost(
     family_name: str | None,
     noise_preset: str | None,
+    tip_material_profile: str | None = None,
 ) -> float:
-    """Total manufacturing cost = sensor family cost + noise preset cost."""
+    """Total manufacturing cost for family, noise quality, and material preset."""
 
-    return float(sensor_family_cost(family_name) + noise_quality_preset_cost(noise_preset))
+    return float(
+        sensor_family_cost(family_name)
+        + noise_quality_preset_cost(noise_preset)
+        + tip_material_profile_cost(tip_material_profile)
+    )
 
 
 # Re-export sensor model option list so callers don't need a second import.
 SENSOR_FAMILY_TOKENS: tuple[str, ...] = tuple(SENSOR_MODEL_OPTIONS)
+TIP_MATERIAL_PROFILE_TOKENS: tuple[str, ...] = tuple(TIP_MATERIAL_PROFILE_OPTIONS)

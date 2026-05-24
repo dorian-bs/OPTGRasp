@@ -1,7 +1,7 @@
 ---
 type: doc
 status: active
-updated: 2026-05-19
+updated: 2026-05-24
 tags: [reference, parameters, metrics, profiling, optimization]
 ---
 
@@ -56,7 +56,7 @@ schema. The most important numeric defaults and bounds are:
 
 | Parameter | Default | Typical Bound or Limit | Notes |
 |-----------|---------|------------------------|-------|
-| `optimization_pop_size` | `16` | `2` to `64` | Population size per generation |
+| `optimization_pop_size` | `16` | `2` to `128` | Population size per generation |
 | `optimization_parallel_workers` | `8` | `>= 1` | Worker count for parallel evaluation |
 | `optimization_generations` | `40` | `1` to `200` | Total generation budget |
 | `optimization_eval_duration_s` | `2.0` | `0.25` to `15.0` | Per-candidate rollout duration |

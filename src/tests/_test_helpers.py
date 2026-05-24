@@ -1,8 +1,12 @@
 """Shared test fixtures for OPT test suite."""
 
 import threading
+from pathlib import Path
 
 from robot_grasp.ui.dashboard.analysis.optimization import UIOptimizationMixin
+
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
 class DummyState:

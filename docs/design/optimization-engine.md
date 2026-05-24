@@ -111,7 +111,7 @@ from `optimization_preferences_defaults()`.
 | Evolution budget | `optimization_pop_size`, `optimization_generations`, `optimization_parallel_workers`, `optimization_algorithm`, `optimization_seed`, `optimization_cma_*` | Sets population size, generation count, worker count, algorithm, and CMA-ES tuning |
 | Runtime and realism | `optimization_eval_duration_s`, `optimization_runtime_speed_scale`, `optimization_sensor_model_strict_mode`, `optimization_use_noisy_measurement` | Controls evaluation duration, simulation speed, strict sensor validation, and noisy measurement use |
 | Objective weights | `optimization_fitness_tracking_weight`, `optimization_fitness_overshoot_weight`, `optimization_fitness_smoothness_weight`, `optimization_fitness_effort_weight`, `optimization_fitness_cost_weight`, `optimization_fitness_warmup_skip_s` | Sets the scoring trade-offs |
-| Material and hardware coevolution | `optimization_coevolve_material`, `optimization_material_*`, `optimization_material_range_scope`, `optimization_material_family_ranges_json`, `optimization_noise_quality_preset`, `optimization_noise_quality_presets_text`, `optimization_coevolve_noise_quality_preset` | Expands the search beyond controller gains into materials and sensing cost/noise choices |
+| Material and hardware coevolution | `optimization_coevolve_material`, `optimization_material_*`, `optimization_material_range_scope`, `optimization_material_family_ranges_json`, `optimization_material_preset_scope`, `optimization_material_family_presets_json`, `optimization_noise_quality_preset`, `optimization_noise_quality_presets_text`, `optimization_coevolve_noise_quality_preset` | Expands the search beyond controller gains into materials and sensing cost/noise choices |
 | Output naming | `optimization_result_name` | Names saved result payloads |
 
 Important runtime rule: `optimization_sensor_model_strict_mode` must stay true
@@ -137,6 +137,13 @@ search uses the shared `optimization_young_*`, `optimization_damping_*`, and
 `optimization_material_family_ranges_json` supplies per-sensor-family tip ranges
 for active families while object-material randomization continues to use the
 shared ranges.
+
+When `optimization_material_mode` is `preset_subset`,
+`optimization_material_preset_scope` chooses whether all active families share
+`optimization_material_presets_text` or each family reads its allowed preset set
+from `optimization_material_family_presets_json`. Candidate manufacturing cost
+includes the chosen tip material preset cost in addition to the sensor-family
+and noise-quality costs.
 
 ### Reproducibility
 

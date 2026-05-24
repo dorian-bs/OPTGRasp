@@ -220,7 +220,9 @@ def build_comparison_row(
         "selected_input_filter_methods": _cell(_as_mapping(controller.get("ranges")).get("controller_input_filter_method")),
         "material_mode": str(material.get("mode", "")),
         "material_range_scope": str(material.get("range_scope", "")),
+        "material_preset_scope": str(material.get("preset_scope", "")),
         "material_presets": _cell(material.get("presets")),
+        "family_material_presets": _cell(material.get("family_presets")),
         "object_material_presets": _cell(material.get("object_presets")),
         "noise_quality_presets": _cell(sensing.get("noise_quality_presets")),
         "xml_file": str(eval_settings.get("xml_file", "")),
@@ -372,6 +374,7 @@ def _candidate_parameter_columns() -> tuple[str, ...]:
         "young",
         "damping",
         "poisson",
+        "tip_material_profile",
         "material_profile",
         "object_material_preset",
     )

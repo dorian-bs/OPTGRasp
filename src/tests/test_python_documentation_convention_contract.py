@@ -15,10 +15,10 @@ from __future__ import annotations
 
 import ast
 import unittest
-from pathlib import Path
+
+from _test_helpers import REPO_ROOT
 
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
 CONVENTION_PATH = REPO_ROOT / ".github" / "instructions" / "python-documentation-convention.instructions.md"
 
 TARGET_MODULES = (

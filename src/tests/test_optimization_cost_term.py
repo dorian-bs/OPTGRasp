@@ -22,8 +22,10 @@ from robot_grasp.optimization.core.fitness import (
 )
 from robot_grasp.robotics.sensing.costs import (
     SENSOR_FAMILY_COST_USD,
+    TIP_MATERIAL_PROFILE_COST_USD,
     manufacturing_cost,
     sensor_family_cost,
+    tip_material_profile_cost,
 )
 
 
@@ -40,12 +42,25 @@ class TestManufacturingCostFitnessTerm(unittest.TestCase):
         self.assertGreater(sensor_family_cost("not-a-family"), max(SENSOR_FAMILY_COST_USD.values()))
 
     def test_total_manufacturing_cost_sums_components(self):
-        total = manufacturing_cost("R1", "low")
-        self.assertEqual(total, SENSOR_FAMILY_COST_USD["R1"] + 75.0)
+        total = manufacturing_cost("R1", "low", "human_touch")
+        expected = SENSOR_FAMILY_COST_USD["R1"] + 75.0 + TIP_MATERIAL_PROFILE_COST_USD["human_touch"]
+        self.assertEqual(total, expected)
+
+    def test_tip_material_profile_cost_known_and_empty(self):
+        self.assertEqual(tip_material_profile_cost("force_tracking"), TIP_MATERIAL_PROFILE_COST_USD["force_tracking"])
+        self.assertEqual(tip_material_profile_cost(None), 0.0)
 
     def test_candidate_helper_uses_family_and_preset(self):
         candidate = {"family": "A2", "noise_quality_preset": "low"}
         self.assertEqual(candidate_manufacturing_cost(candidate), 140.0 + 75.0)
+
+    def test_candidate_helper_uses_material_profile_when_present(self):
+        candidate = {
+            "family": "P1",
+            "noise_quality_preset": "medium",
+            "tip_material_profile": "soft_biomimetic",
+        }
+        self.assertEqual(candidate_manufacturing_cost(candidate), 12.0 + 25.0 + 28.0)
 
     def test_candidate_helper_falls_back_to_ideal(self):
         self.assertEqual(candidate_manufacturing_cost({}), 0.0 + 25.0)

@@ -2,7 +2,7 @@
 
 Role in runtime architecture:
     Render parametric MuJoCo geom fragments for the target object body so the
-    pincer scenes can swap shape, size, and mass at build time.
+    pincer scenes can swap shape, size, mass, and material at build time.
 Key collaborators:
     - ``robot_grasp.simulator.object_injection`` (consumes the rendered fragments)
     - ``data/assets/mesh/`` (source directory for optional OBJ/STL meshes)
@@ -40,6 +40,39 @@ DEFAULT_OBJECT_SIZE_PRESET = "medium"
 DEFAULT_OBJECT_MASS_KG = 0.01
 OBJECT_MASS_MIN_KG = 0.001
 OBJECT_MASS_MAX_KG = 2.0
+OBJECT_MATERIAL_PRESET_BALANCED = "balanced"
+OBJECT_MATERIAL_PRESET_GRIPPY_SOFT = "grippy_soft"
+OBJECT_MATERIAL_PRESET_SLIPPERY_HARD = "slippery_hard"
+OBJECT_MATERIAL_PRESET_HUMAN_TOUCH = "human_touch"
+OBJECT_MATERIAL_PRESET_OPTIONS = (
+    OBJECT_MATERIAL_PRESET_BALANCED,
+    OBJECT_MATERIAL_PRESET_GRIPPY_SOFT,
+    OBJECT_MATERIAL_PRESET_SLIPPERY_HARD,
+    OBJECT_MATERIAL_PRESET_HUMAN_TOUCH,
+)
+DEFAULT_OBJECT_MATERIAL_PRESET = OBJECT_MATERIAL_PRESET_BALANCED
+OBJECT_MATERIAL_PRESET_PARAMS = {
+    OBJECT_MATERIAL_PRESET_BALANCED: {
+        "friction": "0.10 0.05 0.001",
+        "solref": "0.025 1",
+        "solimp": "0.93 0.97 0.0015 0.5 2",
+    },
+    OBJECT_MATERIAL_PRESET_GRIPPY_SOFT: {
+        "friction": "0.55 0.08 0.003",
+        "solref": "0.040 0.95",
+        "solimp": "0.90 0.96 0.0020 0.5 2",
+    },
+    OBJECT_MATERIAL_PRESET_SLIPPERY_HARD: {
+        "friction": "0.04 0.01 0.0002",
+        "solref": "0.012 1.20",
+        "solimp": "0.95 0.99 0.0010 0.5 2",
+    },
+    OBJECT_MATERIAL_PRESET_HUMAN_TOUCH: {
+        "friction": "0.28 0.06 0.002",
+        "solref": "0.030 1.00",
+        "solimp": "0.92 0.98 0.0015 0.5 2",
+    },
+}
 DEFAULT_OBJECT_RGBA = "0.2 0.6 0.8 1"
 DEFAULT_OBJECT_MESH_SCALE_PRESETS: dict[str, float] = {
     "small": 0.025,

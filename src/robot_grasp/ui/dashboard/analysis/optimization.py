@@ -180,6 +180,8 @@ class UIOptimizationMixin(OptimizationOrchestrationMixin, OptimizationHeadlessMi
             "optimization_material_family_ranges_json",
             "optimization_material_backend_body_type",
             "optimization_material_presets_text",
+            "optimization_material_preset_scope",
+            "optimization_material_family_presets_json",
             "optimization_noise_quality_presets_text",
             "optimization_object_material_presets_text",
             "optimization_material_fixed_family",
@@ -203,6 +205,7 @@ class UIOptimizationMixin(OptimizationOrchestrationMixin, OptimizationHeadlessMi
             self.optimization_material_backend_body_type = self._selected_optimization_material_body_type()
             if sync_ui:
                 self._sync_optimization_material_profile_controls()
+                self._sync_optimization_material_family_preset_controls()
 
         if field == "optimization_algorithm":
             self.optimization_algorithm = self._selected_optimization_algorithm(getattr(self, "optimization_algorithm", ""))
@@ -212,6 +215,8 @@ class UIOptimizationMixin(OptimizationOrchestrationMixin, OptimizationHeadlessMi
                 self._sync_optimization_section_visibility()
 
         if field in {"optimization_material_mode", "optimization_controller_types_text"} and sync_ui:
+            if field == "optimization_material_mode":
+                self._sync_optimization_material_family_preset_controls()
             self._sync_optimization_section_visibility()
 
         if field == "optimization_material_range_scope":
@@ -222,6 +227,15 @@ class UIOptimizationMixin(OptimizationOrchestrationMixin, OptimizationHeadlessMi
 
         if field == "optimization_material_family_ranges_json" and sync_ui:
             self._sync_optimization_material_family_range_controls()
+
+        if field == "optimization_material_preset_scope":
+            self.optimization_material_preset_scope = self._selected_material_preset_scope(app_data)
+            if sync_ui:
+                self._sync_optimization_material_family_preset_controls()
+                self._sync_optimization_section_visibility()
+
+        if field == "optimization_material_family_presets_json" and sync_ui:
+            self._sync_optimization_material_family_preset_controls()
 
         if field in {"optimization_controller_types_text", "optimization_input_filter_methods_text"} and sync_ui:
             self._sync_optimization_evolution_plot_series()
@@ -368,6 +382,7 @@ class UIOptimizationMixin(OptimizationOrchestrationMixin, OptimizationHeadlessMi
     def _sync_optimization_search_space_checkboxes(self):
         self._sync_optimization_material_profile_controls()
         self._sync_optimization_material_family_range_controls()
+        self._sync_optimization_material_family_preset_controls()
 
         if dpg.does_item_exist("ui_opt_controller_types"):
             selected_types = self._selected_controller_types(getattr(self, "optimization_controller_types_text", ui_defaults.DEFAULT_OPTIMIZATION_CONTROLLER_TYPES))
@@ -494,6 +509,24 @@ class UIOptimizationMixin(OptimizationOrchestrationMixin, OptimizationHeadlessMi
         self._sync_optimization_section_visibility()
         self._save_optimization_preferences()
 
+    def _optimization_material_preset_scope_button_label(self):
+        """Return button text for the active material preset scope."""
+        scope = self._selected_material_preset_scope(getattr(self, "optimization_material_preset_scope", "general"))
+        return "Material Presets: Per Family" if scope == "specific" else "Material Presets: General"
+
+    def _toggle_optimization_material_preset_scope(self, sender=None, app_data=None, user_data=None):
+        """Toggle material preset optimization between shared and per-family modes."""
+        _ = sender
+        _ = app_data
+        _ = user_data
+        current = self._selected_material_preset_scope(getattr(self, "optimization_material_preset_scope", "general"))
+        self.optimization_material_preset_scope = "specific" if current == "general" else "general"
+        if self.optimization_material_preset_scope == "specific":
+            self.optimization_material_family_presets_json = self._normalized_optimization_material_family_presets_json()
+        self._sync_optimization_material_family_preset_controls()
+        self._sync_optimization_section_visibility()
+        self._save_optimization_preferences()
+
     def _set_optimization_material_family_range_param(self, sender=None, app_data=None, user_data=None):
         """Handle one per-family material range input update."""
         _ = sender
@@ -587,11 +620,68 @@ class UIOptimizationMixin(OptimizationOrchestrationMixin, OptimizationHeadlessMi
                         )
             self.optimization_material_family_range_tags[family_key] = tag_payload
 
+    def _sync_optimization_material_family_preset_controls(self):
+        """Rebuild per-family material preset controls for selected families."""
+        scope = self._selected_material_preset_scope(getattr(self, "optimization_material_preset_scope", "general"))
+        self.optimization_material_preset_scope = scope
+        if dpg.does_item_exist("ui_opt_material_preset_scope_toggle"):
+            dpg.configure_item(
+                "ui_opt_material_preset_scope_toggle",
+                label=self._optimization_material_preset_scope_button_label(),
+                width=260,
+            )
+
+        parent_tag = "ui_opt_material_family_presets_group"
+        if not dpg.does_item_exist(parent_tag):
+            return
+
+        for tag_payload in dict(getattr(self, "optimization_material_family_preset_tags", {}) or {}).values():
+            group_tag = str(dict(tag_payload or {}).get("group", ""))
+            if group_tag and dpg.does_item_exist(group_tag):
+                dpg.delete_item(group_tag)
+        self.optimization_material_family_preset_tags = {}
+
+        if scope != "specific":
+            return
+
+        selected_families = self._selected_sensor_families(getattr(self, "optimization_sensor_families_text", ""))
+        presets_by_family = self._optimization_material_family_presets_for_selection(selected_families)
+        self.optimization_material_family_presets_json = self._normalized_optimization_material_family_presets_json()
+        available_profiles = [
+            str(profile_name)
+            for profile_name in list(self._tip_profile_items_for_body(self._selected_optimization_material_body_type()))
+        ]
+        for family_name in selected_families:
+            family_key = self._material_range_family_key(family_name)
+            if not family_key:
+                continue
+            selected_set = set(presets_by_family.get(family_key, self._optimization_shared_material_presets_payload()))
+            tag_suffix = self._optimization_material_family_range_tag_token(family_key)
+            group_tag = f"ui_opt_material_family_preset_group_{tag_suffix}"
+            tag_payload = {"group": group_tag}
+            with dpg.group(parent=parent_tag, tag=group_tag):
+                dpg.add_separator()
+                dpg.add_text(f"{family_key} Presets", color=(180, 180, 180, 255))
+                for idx, preset_name in enumerate(available_profiles):
+                    chk_tag = f"ui_opt_material_family_preset_cb_{tag_suffix}_{idx}"
+                    tag_payload[preset_name] = chk_tag
+                    dpg.add_checkbox(
+                        label=preset_name,
+                        default_value=(preset_name in selected_set),
+                        callback=self._set_optimization_selector_checkbox,
+                        user_data={"kind": "material_family_preset", "family": family_key, "value": preset_name},
+                        tag=chk_tag,
+                    )
+            self.optimization_material_family_preset_tags[family_key] = tag_payload
+
     def _after_optimization_selector_checkbox(self, kind):
         """Refresh dashboard controls affected by selector checkbox changes."""
         if str(kind or "").strip().lower() == "sensor_family":
             self._sync_optimization_material_family_range_controls()
+            self._sync_optimization_material_family_preset_controls()
             self._sync_optimization_population_combo()
+        if str(kind or "").strip().lower() == "material_family_preset":
+            self._sync_optimization_material_family_preset_controls()
 
     def _sync_optimization_controller_gene_checkboxes(self):
         selected = set(self._selected_gene_set(getattr(self, "optimization_controller_genes_text", "")))
@@ -607,6 +697,7 @@ class UIOptimizationMixin(OptimizationOrchestrationMixin, OptimizationHeadlessMi
         coevolve_controller = bool(getattr(self, "optimization_coevolve_controller", True))
         material_mode = self._selected_material_mode(getattr(self, "optimization_material_mode", "continuous"))
         material_range_scope = self._selected_material_range_scope(getattr(self, "optimization_material_range_scope", "general"))
+        material_preset_scope = self._selected_material_preset_scope(getattr(self, "optimization_material_preset_scope", "general"))
 
         if dpg.does_item_exist("ui_opt_material_ranges_group"):
             dpg.configure_item(
@@ -628,7 +719,22 @@ class UIOptimizationMixin(OptimizationOrchestrationMixin, OptimizationHeadlessMi
         if dpg.does_item_exist("ui_opt_material_fixed_cont_group"):
             dpg.configure_item("ui_opt_material_fixed_cont_group", show=((not coevolve_material) and material_mode == "continuous"))
         if dpg.does_item_exist("ui_opt_material_presets_tree"):
-            dpg.configure_item("ui_opt_material_presets_tree", show=(coevolve_material and material_mode == "preset_subset"))
+            dpg.configure_item(
+                "ui_opt_material_presets_tree",
+                show=(coevolve_material and material_mode == "preset_subset" and material_preset_scope == "general"),
+            )
+        if dpg.does_item_exist("ui_opt_material_preset_scope_toggle"):
+            dpg.configure_item(
+                "ui_opt_material_preset_scope_toggle",
+                show=(coevolve_material and material_mode == "preset_subset"),
+                label=self._optimization_material_preset_scope_button_label(),
+                width=260,
+            )
+        if dpg.does_item_exist("ui_opt_material_family_presets_group"):
+            dpg.configure_item(
+                "ui_opt_material_family_presets_group",
+                show=(coevolve_material and material_mode == "preset_subset" and material_preset_scope == "specific"),
+            )
         if dpg.does_item_exist("ui_opt_object_material_presets_tree"):
             dpg.configure_item("ui_opt_object_material_presets_tree", show=(not coevolve_material))
         if dpg.does_item_exist("ui_opt_material_fixed_family_group"):
@@ -1038,6 +1144,9 @@ class UIOptimizationMixin(OptimizationOrchestrationMixin, OptimizationHeadlessMi
             dpg.set_value("ui_opt_best_ind_ctrl", "  ".join(ctrl_lines) if ctrl_lines else "-")
 
         mat_parts = []
+        profile = cand.get("tip_material_profile")
+        if profile is not None:
+            mat_parts.append(f"profile: {profile}")
         for key, label in (("young", "E"), ("damping", "d"), ("poisson", "v")):
             val = cand.get(key)
             if val is not None:

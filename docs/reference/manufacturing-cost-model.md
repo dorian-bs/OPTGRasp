@@ -1,7 +1,7 @@
 ---
 type: doc
 status: active
-updated: 2026-05-03
+updated: 2026-05-24
 tags: [reference, optimization, sensor, cost]
 ---
 
@@ -16,9 +16,10 @@ Reference for the manufacturing-cost term used by optimization.
 ## Purpose
 
 The optimization cost term uses nominal USD values to represent relative build
-complexity across sensor families and noise-quality presets. The goal is not
-financial forecasting; the goal is to give the optimizer a stable Pareto trade
-off between control quality and hardware complexity.
+complexity across sensor families, tip material presets, and noise-quality
+presets. The goal is not financial forecasting; the goal is to give the
+optimizer a stable Pareto trade off between control quality and hardware
+complexity.
 
 The cost model lives in `robot_grasp/robotics/sensing/costs.py` and is consumed
 by the optimization fitness layer.
@@ -28,11 +29,12 @@ by the optimization fitness layer.
 For one fingertip, total manufacturing cost is:
 
 $$
-C_{total} = C_{family} + C_{noise}
+C_{total} = C_{family} + C_{material} + C_{noise}
 $$
 
-where $C_{family}$ is the sensor-family cost and $C_{noise}$ is the selected
-noise-quality preset cost.
+where $C_{family}$ is the sensor-family cost, $C_{material}$ is the selected
+tip material preset cost when preset-based material coevolution is active, and
+$C_{noise}$ is the selected noise-quality preset cost.
 
 ## Sensor Family Costs
 
@@ -49,6 +51,20 @@ noise-quality preset cost.
 Unknown families fall back to `200.0` USD. That fallback is intentionally
 higher than any known family so misconfigured runs become visible in the cost
 term instead of blending in silently.
+
+## Tip Material Preset Costs
+
+Material presets add a modest fabrication cost so preset-based material
+coevolution can trade tactile quality against build complexity without
+overwhelming the sensor-family and noise-quality costs.
+
+| Preset | Cost (USD) | Interpretation |
+|---|---:|---|
+| `passive_structural` | 6.0 | Simple passive elastomer tuned for structural compliance |
+| `balanced` | 10.0 | Baseline molded fingertip material |
+| `force_tracking` | 18.0 | Tuned compound for stronger force-transfer fidelity |
+| `soft_biomimetic` | 28.0 | Softer biomimetic stack with higher fabrication effort |
+| `human_touch` | 35.0 | Highest-friction, highest-compliance premium skin profile |
 
 ## Noise Quality Presets
 
@@ -67,6 +83,9 @@ Any preset with non-zero scales implies that the runtime noise stack is active.
 ## Interpretation Rules
 
 - `ideal` is a benchmark surface, not a manufacturing target.
+- Material preset costs are intentionally smaller than most sensing-stack costs
+  so they differentiate preset choices without drowning out sensor-family
+  trade-offs.
 - Lower-noise presets deliberately cost more so the optimizer can trade
   hardware quality against force-tracking quality.
 - The `high` preset has zero added cost to make low-cost, high-noise solutions
@@ -79,9 +98,10 @@ When adding a new sensor family or changing the cost model:
 
 1. Keep family keys aligned with `SENSOR_MODEL_OPTIONS`.
 2. Add a family cost entry and update this reference page in the same change.
-3. Preserve the high fallback for unknown families unless you are deliberately
+3. Add material preset costs for new tip material profiles.
+4. Preserve the high fallback for unknown families unless you are deliberately
    changing misconfiguration behavior.
-4. Recheck optimization behavior when changing costs, because the Pareto front
+5. Recheck optimization behavior when changing costs, because the Pareto front
    and best-candidate ranking can shift immediately.
 
 ## Where To Read Next

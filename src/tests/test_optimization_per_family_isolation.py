@@ -33,7 +33,10 @@ from robot_grasp.optimization.core.engine import (
     resolve_cma_params,
     split_population_across_families,
 )
-from robot_grasp.optimization.core.evolution import build_optimization_evolution_spec
+from robot_grasp.optimization.core.evolution import (
+    build_optimization_evolution_spec,
+    material_presets_for_family,
+)
 
 
 def _make_default_cfgs() -> tuple[dict, dict, tuple, tuple, tuple]:
@@ -171,6 +174,55 @@ class TestPerFamilyIsolation(unittest.TestCase):
                 lower_bound, upper_bound = expected_ranges[key]
                 self.assertGreaterEqual(float(candidate[key]), float(lower_bound))
                 self.assertLessEqual(float(candidate[key]), float(upper_bound))
+
+    def test_material_presets_resolve_by_family(self) -> None:
+        material_cfg, _, _, _, _ = _make_default_cfgs()
+        material_cfg.update({
+            "mode": "preset_subset",
+            "preset_scope": "specific",
+            "presets": ["balanced", "human_touch"],
+            "family_presets": {
+                "P1": ["passive_structural"],
+                "N1": ["force_tracking", "human_touch"],
+            },
+        })
+
+        self.assertEqual(material_presets_for_family("P1", material_cfg), ["passive_structural"])
+        self.assertEqual(material_presets_for_family("N1", material_cfg), ["force_tracking", "human_touch"])
+        self.assertEqual(material_presets_for_family("A2", material_cfg), ["balanced", "human_touch"])
+
+    def test_random_candidate_uses_family_specific_material_presets(self) -> None:
+        rng = random.Random(45)
+        material_cfg, controller_cfg, young_range, damping_range, poisson_range = _make_default_cfgs()
+        material_cfg.update({
+            "mode": "preset_subset",
+            "preset_scope": "specific",
+            "presets": ["balanced", "human_touch"],
+            "family_presets": {
+                "P1": ["passive_structural"],
+                "N1": ["force_tracking", "human_touch"],
+            },
+        })
+
+        expected_by_family = {
+            "P1": {"passive_structural"},
+            "N1": {"force_tracking", "human_touch"},
+            "A2": {"balanced", "human_touch"},
+        }
+        for family_name, expected_profiles in expected_by_family.items():
+            candidate = random_candidate(
+                rng,
+                sensor_groups=[["tip0"]],
+                families=[family_name],
+                scenarios=["manual_hold"],
+                young_range=young_range,
+                damping_range=damping_range,
+                poisson_range=poisson_range,
+                material_cfg=material_cfg,
+                controller_cfg=controller_cfg,
+                family=family_name,
+            )
+            self.assertIn(candidate["tip_material_profile"], expected_profiles)
 
     def test_mutate_candidate_clips_to_family_specific_material_ranges(self) -> None:
         """Mutated tip material values must be clipped by the candidate family."""
