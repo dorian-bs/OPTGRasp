@@ -17,7 +17,7 @@
     "optimization_mpc_ld_max": 0.1,
     "optimization_mpc_horizon_min": 3,
     "optimization_mpc_horizon_max": 10,
-    "optimization_result_name": "cost_3_track_5",
+    "optimization_result_name": "cost_1_track_9",
     "optimization_run_headless": true,
     "optimization_evolution_use_moving_average": true,
     "optimization_use_noisy_measurement": false,
@@ -26,10 +26,10 @@
     "optimization_cma_cov_lr": 0.097,
     "optimization_cma_elite_frac": 0.45,
     "optimization_cma_category_mutation_prob": 0.407,
-    "optimization_fitness_tracking_weight": 7.01,
+    "optimization_fitness_tracking_weight": 9.02,
     "optimization_fitness_overshoot_weight": 0.0,
     "optimization_fitness_smoothness_weight": 0.0,
     "optimization_fitness_effort_weight": 0.0,
-    "optimization_fitness_cost_weight": 2.99
+    "optimization_fitness_cost_weight": 1.029
   }
 }

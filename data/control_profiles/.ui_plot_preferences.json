@@ -11,7 +11,6 @@
   "show_diag_plot": true,
   "show_force_location_plot": true,
   "show_optimization_evolution_plot": false,
-  "show_optimization_star_plot": false,
   "force_auto_ylim": true,
   "force_y_min": 0.0,
   "force_y_max": 0.2,

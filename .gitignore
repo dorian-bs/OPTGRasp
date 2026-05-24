@@ -36,7 +36,7 @@ workspace/**/mpc_nn_weights.pth
 .artifacts/
 
 # Local Overleaf paper drafts
-docs/overleaf-paper-draft/
+docs/overleaf-paper-draft/other/
 
 # Generated plots, profiles, and analysis reports
 data/plots/
