@@ -25,12 +25,13 @@ from __future__ import annotations
 import json
 import logging
 import math
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 import robot_grasp.ui.runtime.shared.defaults as ui_defaults
 from robot_grasp.config.runtime_logging import log_event
+from robot_grasp.optimization.core.result_export import build_paper_result_summary
 from robot_grasp.ui.runtime.shared.schemas import validate_payload
 
 logger = logging.getLogger(__name__)
@@ -73,6 +74,12 @@ class PersistenceService:
         """Return the optimization-result directory, creating it if needed."""
         self._optimization_results_dir.mkdir(parents=True, exist_ok=True)
         return self._optimization_results_dir
+
+    def paper_results_dir(self) -> Path:
+        """Return the paper-result summary directory, creating it if needed."""
+        path = self._optimization_results_dir.parent / "paper_results"
+        path.mkdir(parents=True, exist_ok=True)
+        return path
 
     def optimization_preferences_path(self) -> Path:
         """Return path to the persistent optimization-preferences file."""
@@ -456,7 +463,8 @@ class PersistenceService:
             or int(ui_defaults.OPTIMIZATION_RESULT_SCHEMA_VERSION)
         )
         result_payload["saved_name"] = str(Path(file_name).stem)
-        result_payload["saved_at_utc"] = datetime.utcnow().isoformat(timespec="seconds") + "Z"
+        saved_at_utc = datetime.now(UTC).isoformat(timespec="seconds").replace("+00:00", "Z")
+        result_payload["saved_at_utc"] = saved_at_utc
 
         is_valid, _errors = self._validate_on_save(result_payload, "optimization_result")
         if not is_valid:
@@ -464,7 +472,47 @@ class PersistenceService:
 
         if not self.write_json(path, result_payload):
             return False, ""
+        self._write_paper_result_summary(str(path.name), result_payload, saved_at_utc)
         return True, str(path.name)
+
+    def _write_paper_result_summary(
+        self,
+        file_name: str,
+        result_payload: dict[str, Any],
+        saved_at_utc: str,
+    ) -> bool:
+        """Write the compact paper-analysis companion result file."""
+
+        try:
+            out_dir = self.paper_results_dir()
+            paper_payload = build_paper_result_summary(
+                result_payload,
+                source_result_file=file_name,
+                saved_at_utc=saved_at_utc,
+            )
+        except (OSError, TypeError, ValueError) as exc:
+            log_event(
+                logger,
+                logging.WARNING,
+                "paper_result_summary_build_failed",
+                "Could not build paper-result summary",
+                file_name=str(file_name),
+                error=str(exc),
+            )
+            return False
+
+        paper_path = out_dir / file_name
+        if self.write_json(paper_path, paper_payload):
+            return True
+        log_event(
+            logger,
+            logging.WARNING,
+            "paper_result_summary_save_failed",
+            "Could not save paper-result summary",
+            file_name=str(file_name),
+            path=str(paper_path),
+        )
+        return False
 
     # ------------------------------------------------------------------
     # Setup recipe I/O

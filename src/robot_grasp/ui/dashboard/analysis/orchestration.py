@@ -2415,8 +2415,34 @@ class OptimizationOrchestrationMixin:
         global_scored_insert_seq = 0
         global_best_row = {}
         global_best_fitness = float("-inf")
+        per_family_best_rows: dict[str, dict] = {}
         total_evaluated_count = 0
         cma_states: dict[str, dict] = {fam: {} for fam in active_families}
+
+        def _record_per_family_best_row(row: dict) -> None:
+            """Record the highest-fitness evaluated row for its sensor family."""
+
+            candidate = row.get("candidate")
+            if not isinstance(candidate, dict):
+                return
+            family = str(candidate.get("family", "") or "").strip()
+            if not family:
+                return
+            try:
+                fitness = float(row.get("fitness", float("-inf")))
+            except (TypeError, ValueError):
+                return
+            current = per_family_best_rows.get(family)
+            current_fitness = float(current.get("fitness", float("-inf"))) if current else float("-inf")
+            if fitness <= current_fitness:
+                return
+            metrics = row.get("metrics")
+            per_family_best_rows[family] = {
+                "candidate": dict(candidate),
+                "fitness": float(fitness),
+                "metrics": dict(metrics) if isinstance(metrics, dict) else {},
+                "generation": int(row.get("generation", 0) or 0),
+            }
         convergence_detector = ConvergenceDetector(
             fitness_tolerance=float(getattr(
                 self, "optimization_convergence_fitness_tolerance",
@@ -2639,6 +2665,7 @@ class OptimizationOrchestrationMixin:
                                     "metrics": dict(row.get("metrics", {}) or {}),
                                     "generation": int(row.get("generation", gen_idx) or gen_idx),
                                 }
+                            _record_per_family_best_row(row)
                             evaluated_individuals = self._record_optimization_individual_evolution(
                                 dict(row_candidate),
                                 evolution_spec,
@@ -2736,6 +2763,7 @@ class OptimizationOrchestrationMixin:
                                 "metrics": dict(row.get("metrics", {}) or {}),
                                 "generation": int(row.get("generation", gen_idx) or gen_idx),
                             }
+                        _record_per_family_best_row(row)
                         evaluated_individuals = self._record_optimization_individual_evolution(
                             dict(candidate),
                             evolution_spec,
@@ -3030,6 +3058,10 @@ class OptimizationOrchestrationMixin:
                 }
 
             best_candidate_rows = enrich_candidate_rows(top_candidates, fitness_weights)
+            per_family_best_candidate_rows = enrich_candidate_rows(
+                [per_family_best_rows[family] for family in sorted(per_family_best_rows)],
+                fitness_weights,
+            )
             batch_best_candidate_rows = enrich_candidate_rows(batch_best_history_rows, fitness_weights)
             controller_ranges = {
                 key: (
@@ -3203,6 +3235,7 @@ class OptimizationOrchestrationMixin:
                     },
                 },
                 "best_candidates": best_candidate_rows,
+                "per_family_best_candidates": per_family_best_candidate_rows,
                 "batch_best_candidates": batch_best_candidate_rows,
                 "generation_mean_fitness": list(generation_mean_history),
                 "generation_best_fitness": list(generation_best_history),

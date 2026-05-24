@@ -17,6 +17,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 import json
 import math
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -51,6 +52,8 @@ _QUALITY_FACTOR_KEYS: tuple[str, ...] = (
     "manufacturing_cost_usd",
     "manufacturing_cost_normalized",
 )
+
+PAPER_RESULT_SCHEMA_VERSION = 1
 
 
 def to_jsonable(value: object) -> Any:
@@ -249,6 +252,209 @@ def build_comparison_row(
         if key in candidate:
             row[f"best_{key}"] = _cell(candidate.get(key))
     return to_jsonable(row)
+
+
+def build_paper_result_summary(
+    payload: Mapping[str, Any],
+    *,
+    source_result_file: str,
+    saved_at_utc: str,
+) -> dict[str, Any]:
+    """Return a compact optimization result payload for paper analysis."""
+
+    payload_map = _as_mapping(payload)
+    enriched_rows = _candidate_rows_from_payload(payload_map)
+    best_rows_by_family = _best_rows_by_family(enriched_rows)
+    best_overall = _best_row(enriched_rows)
+    comparison_row = _as_mapping(payload_map.get("comparison_row"))
+    fitness_weights = _paper_fitness_weights(payload_map)
+
+    return to_jsonable(
+        {
+            "schema_version": PAPER_RESULT_SCHEMA_VERSION,
+            "result_kind": "paper_optimization_summary",
+            "source_result_file": str(source_result_file),
+            "saved_name": str(Path(source_result_file).stem),
+            "saved_at_utc": str(saved_at_utc),
+            "score_direction": "higher_is_better_negative_penalty",
+            "run": _paper_run_summary(payload_map, comparison_row),
+            "fitness_weights": fitness_weights,
+            "selected_parameters": _paper_selected_parameters(payload_map),
+            "best_overall": _paper_candidate_summary(best_overall),
+            "best_by_sensor_family": [
+                _paper_candidate_summary(best_rows_by_family[family])
+                for family in sorted(best_rows_by_family)
+            ],
+            "comparison_row": dict(comparison_row),
+        }
+    )
+
+
+def _candidate_rows_from_payload(payload: Mapping[str, Any]) -> list[dict[str, Any]]:
+    weights = _paper_fitness_weights(payload)
+    rows = []
+    for key in ("per_family_best_candidates", "best_candidates", "batch_best_candidates"):
+        raw_rows = payload.get(key)
+        if not _is_nonstring_sequence(raw_rows):
+            continue
+        for raw_row in raw_rows:
+            row = _normalized_paper_candidate_row(raw_row, weights)
+            if row:
+                rows.append(row)
+
+    best_candidate = _normalized_paper_candidate_row(payload.get("best_candidate"), weights)
+    if best_candidate:
+        rows.append(best_candidate)
+    return rows
+
+
+def _normalized_paper_candidate_row(
+    value: object,
+    weights: Mapping[str, float],
+) -> dict[str, Any]:
+    row = _as_mapping(value)
+    if not row:
+        return {}
+
+    candidate = dict(_as_mapping(row.get("candidate")))
+    if not candidate:
+        candidate = {
+            str(key): item
+            for key, item in row.items()
+            if key not in {"fitness", "metrics", "fitness_components", "generation", "batch_index"}
+        }
+    metrics = dict(_as_mapping(row.get("metrics")))
+    components = dict(_as_mapping(row.get("fitness_components")))
+    if not components:
+        components = fitness_component_breakdown(metrics, weights)
+
+    normalized = {
+        "candidate": to_jsonable(candidate),
+        "fitness": _finite_float(row.get("fitness"), float("-inf")),
+        "metrics": to_jsonable(metrics),
+        "fitness_components": to_jsonable(components),
+        "generation": _safe_int(row.get("generation"), 0),
+    }
+    if "batch_index" in row:
+        normalized["batch_index"] = _safe_int(row.get("batch_index"), 0)
+    return normalized
+
+
+def _best_rows_by_family(rows: Sequence[Mapping[str, Any]]) -> dict[str, dict[str, Any]]:
+    best_rows: dict[str, dict[str, Any]] = {}
+    for row in rows:
+        candidate = _as_mapping(_as_mapping(row).get("candidate"))
+        family = str(candidate.get("family", "") or "").strip()
+        if not family:
+            continue
+        current = best_rows.get(family)
+        if current is None or _candidate_row_fitness(row) > _candidate_row_fitness(current):
+            best_rows[family] = dict(row)
+    return best_rows
+
+
+def _best_row(rows: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
+    best: dict[str, Any] = {}
+    for row in rows:
+        if not best or _candidate_row_fitness(row) > _candidate_row_fitness(best):
+            best = dict(row)
+    return best
+
+
+def _candidate_row_fitness(row: Mapping[str, Any]) -> float:
+    return _finite_float(_as_mapping(row).get("fitness"), float("-inf"))
+
+
+def _paper_candidate_summary(row: Mapping[str, Any]) -> dict[str, Any]:
+    row_map = _as_mapping(row)
+    if not row_map:
+        return {}
+    candidate = dict(_as_mapping(row_map.get("candidate")))
+    components = _as_mapping(row_map.get("fitness_components"))
+    return {
+        "family": str(candidate.get("family", "") or ""),
+        "fitness": _candidate_row_fitness(row_map),
+        "generation": _safe_int(row_map.get("generation"), 0),
+        "solution": to_jsonable(candidate),
+        "fitness_attributes": _paper_fitness_attributes(components),
+    }
+
+
+def _paper_fitness_attributes(components: Mapping[str, Any]) -> dict[str, Any]:
+    component_map = _as_mapping(components)
+    quality = _as_mapping(component_map.get("quality_factors"))
+    weights = _as_mapping(component_map.get("weights"))
+    penalties = _as_mapping(component_map.get("weighted_penalties"))
+    objectives = {}
+    for objective, metric_key, weight_key, default_weight in _OBJECTIVE_TERMS:
+        weight = _finite_float(weights.get(objective, weights.get(weight_key)), default_weight)
+        metric_value = _finite_float(quality.get(metric_key), 0.0)
+        objectives[objective] = {
+            "weight": weight,
+            "quality_factor_key": metric_key,
+            "quality_factor": metric_value,
+            "weighted_penalty": _finite_float(penalties.get(objective), weight * metric_value),
+        }
+    return {
+        "objective_formula": str(component_map.get("objective_formula", FITNESS_OBJECTIVE_FORMULA)),
+        "objectives": objectives,
+        "quality_factors": to_jsonable(dict(quality)),
+        "weighted_penalties": to_jsonable(dict(penalties)),
+        "total_weighted_penalty": _finite_float(component_map.get("total_weighted_penalty"), 0.0),
+        "score_from_components": _finite_float(component_map.get("score_from_components"), 0.0),
+    }
+
+
+def _paper_run_summary(
+    payload: Mapping[str, Any],
+    comparison_row: Mapping[str, Any],
+) -> dict[str, Any]:
+    run_config = _as_mapping(payload.get("run_config"))
+    return {
+        "optimization_algorithm": str(run_config.get("algorithm", "") or ""),
+        "population_size": _safe_int(run_config.get("population_size"), 0),
+        "generations_requested": _safe_int(run_config.get("generations"), 0),
+        "generations_completed": _safe_int(
+            payload.get("generation_count", comparison_row.get("generation_count")),
+            0,
+        ),
+        "elapsed_seconds": _finite_float(
+            payload.get("elapsed_seconds", comparison_row.get("elapsed_seconds")),
+            0.0,
+        ),
+        "parallel_workers": _safe_int(run_config.get("parallel_workers"), 0),
+        "evaluation_backend": str(run_config.get("evaluation_backend", "") or ""),
+        "seed": _safe_int(run_config.get("seed"), 0),
+    }
+
+
+def _paper_fitness_weights(payload: Mapping[str, Any]) -> dict[str, float]:
+    weights = _as_mapping(payload.get("fitness_weights"))
+    if weights:
+        return fitness_weights_from_config(weights)
+    run_config = _as_mapping(payload.get("run_config"))
+    return fitness_weights_from_config(_as_mapping(run_config.get("fitness")))
+
+
+def _paper_selected_parameters(payload: Mapping[str, Any]) -> dict[str, Any]:
+    search_space = _as_mapping(payload.get("search_space"))
+    run_config = _as_mapping(payload.get("run_config"))
+    return to_jsonable(
+        {
+            "sensor_groups": search_space.get("sensor_groups", run_config.get("sensor_groups", [])),
+            "sensor_families": search_space.get("sensor_families", run_config.get("families", [])),
+            "scenarios": search_space.get("scenarios", run_config.get("scenarios", [])),
+            "scenario_selection": payload.get("scenario_selection", {}),
+            "controller": search_space.get("controller", run_config.get("controller_coevolution", {})),
+            "materials": search_space.get("materials", run_config.get("material_coevolution", {})),
+            "sensing": search_space.get("sensing", {}),
+            "parameter_landscape": search_space.get("parameter_landscape", {}),
+        }
+    )
+
+
+def _is_nonstring_sequence(value: object) -> bool:
+    return isinstance(value, Sequence) and not isinstance(value, (str, bytes, bytearray))
 
 
 def _as_mapping(value: object) -> Mapping[str, Any]:

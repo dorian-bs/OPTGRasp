@@ -3,6 +3,7 @@
 from robot_grasp.optimization.core.result_export import (
     build_comparison_row,
     build_fitness_component_summary,
+    build_paper_result_summary,
     build_scenario_details,
     enrich_candidate_rows,
     fitness_weights_from_config,
@@ -121,3 +122,44 @@ def test_scenario_details_include_serialized_definition_and_summaries():
     assert details[0]["duration_s"] >= 0.0
     assert "keyframes" in details[0]
     assert "target_force_summary" in details[0]
+
+
+def test_paper_result_summary_keeps_per_family_best_and_selected_parameters():
+    weights = fitness_weights_from_config({"tracking_weight": 2.0, "cost_weight": 3.0})
+    p1_row = _candidate_row()
+    n1_row = _candidate_row()
+    n1_row["candidate"] = {**n1_row["candidate"], "family": "N1", "pid_kp": 9.0}
+    n1_row["fitness"] = -0.75
+    enriched = enrich_candidate_rows([p1_row, n1_row], weights)
+    payload = {
+        "generation_count": 4,
+        "elapsed_seconds": 12.5,
+        "fitness_weights": weights,
+        "search_space": {
+            "sensor_families": ["P1", "N1"],
+            "scenarios": ["manual_hold"],
+            "controller": {"ranges": {"pid_kp": [1.0, 20.0]}},
+            "materials": {"young_range": [50000.0, 200000.0]},
+        },
+        "run_config": {
+            "population_size": 10,
+            "generations": 4,
+            "algorithm": "cmaes",
+        },
+        "per_family_best_candidates": enriched,
+    }
+
+    summary = build_paper_result_summary(
+        payload,
+        source_result_file="paper_test.json",
+        saved_at_utc="2026-05-24T00:00:00Z",
+    )
+
+    by_family = {row["family"]: row for row in summary["best_by_sensor_family"]}
+    assert set(by_family) == {"P1", "N1"}
+    assert by_family["N1"]["solution"]["pid_kp"] == 9.0
+    assert by_family["P1"]["fitness_attributes"]["objectives"]["tracking"]["quality_factor_key"] == "mean_abs_error"
+    assert summary["run"]["population_size"] == 10
+    assert summary["run"]["generations_requested"] == 4
+    assert summary["run"]["optimization_algorithm"] == "cmaes"
+    assert summary["selected_parameters"]["materials"]["young_range"] == [50000.0, 200000.0]

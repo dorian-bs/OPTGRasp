@@ -212,14 +212,16 @@ class TestPersistenceServiceValidation(unittest.TestCase):
     """Integration tests for schema validation wired into PersistenceService."""
 
     def setUp(self):
-        self._tmpdir = tempfile.mkdtemp()
-        self._opt_dir = tempfile.mkdtemp()
+        self._root_dir = tempfile.mkdtemp()
+        self._tmpdir = Path(self._root_dir) / "runtime"
+        self._opt_dir = Path(self._root_dir) / "optimization_results"
+        self._tmpdir.mkdir(parents=True, exist_ok=True)
+        self._opt_dir.mkdir(parents=True, exist_ok=True)
         self.service = PersistenceService(self._tmpdir, self._opt_dir)
 
     def tearDown(self):
         import shutil
-        shutil.rmtree(self._tmpdir, ignore_errors=True)
-        shutil.rmtree(self._opt_dir, ignore_errors=True)
+        shutil.rmtree(self._root_dir, ignore_errors=True)
 
     # ---- Load fallback tests ----
 
@@ -332,6 +334,51 @@ class TestPersistenceServiceValidation(unittest.TestCase):
         success, name = self.service.write_optimization_result("test_result", payload)
         self.assertTrue(success)
         self.assertTrue(name.endswith(".json"))
+
+    def test_save_optimization_result_writes_paper_summary(self):
+        """Saving an optimization result writes a compact paper summary."""
+        payload = {
+            "best_fitness": -0.5,
+            "fitness_weights": {"tracking": 2.0, "cost": 3.0},
+            "search_space": {
+                "sensor_families": ["P1"],
+                "scenarios": ["manual_hold"],
+                "controller": {"ranges": {"pid_kp": [1.0, 20.0]}},
+                "materials": {"young_range": [50000.0, 200000.0]},
+            },
+            "run_config": {
+                "population_size": 8,
+                "generations": 3,
+                "algorithm": "cmaes",
+            },
+            "per_family_best_candidates": [
+                {
+                    "candidate": {"family": "P1", "pid_kp": 12.0},
+                    "fitness": -0.5,
+                    "metrics": {
+                        "mean_abs_error": 0.25,
+                        "manufacturing_cost_normalized": 0.2,
+                    },
+                    "generation": 2,
+                }
+            ],
+        }
+
+        success, name = self.service.write_optimization_result("test_result", payload)
+
+        self.assertTrue(success)
+        paper_path = self.service.paper_results_dir() / name
+        self.assertTrue(paper_path.exists())
+        paper_data = json.loads(paper_path.read_text())
+        self.assertEqual(paper_data["source_result_file"], name)
+        self.assertEqual(paper_data["run"]["population_size"], 8)
+        self.assertEqual(paper_data["run"]["generations_requested"], 3)
+        self.assertEqual(paper_data["run"]["optimization_algorithm"], "cmaes")
+        self.assertEqual(paper_data["best_by_sensor_family"][0]["family"], "P1")
+        self.assertEqual(
+            paper_data["best_by_sensor_family"][0]["fitness_attributes"]["objectives"]["tracking"]["quality_factor"],
+            0.25,
+        )
 
     def test_save_optimization_result_same_name_adds_numeric_suffix(self):
         """Save duplicate optimization result names with incremented suffixes."""
