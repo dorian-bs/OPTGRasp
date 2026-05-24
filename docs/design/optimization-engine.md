@@ -1,7 +1,7 @@
 ---
 type: doc
 status: active
-updated: 2026-05-19
+updated: 2026-05-24
 tags: [optimization, cma-es, headless, fitness, profiling]
 ---
 
@@ -117,6 +117,14 @@ from `optimization_preferences_defaults()`.
 Important runtime rule: `optimization_sensor_model_strict_mode` must stay true
 for headless runs. The runner rejects configs that allow silent sensor-model
 fallbacks.
+
+Headless runs launched from the dashboard use the same optimization preference
+payload and the same result persistence naming path as non-headless runs. The
+UI-supplied `optimization_result_name` is passed through unchanged; empty names
+auto-generate `opt_0001`-style names, and duplicate names receive the same
+numeric suffixes (`name_2.json`, `name_3.json`, ...). For multi-XML headless
+batches, each XML starts from the exported UI runtime baseline so one XML's
+applied best candidate does not become the next XML's starting point.
 
 When `optimization_material_range_scope` is `general`, continuous tip-material
 search uses the shared `optimization_young_*`, `optimization_damping_*`, and

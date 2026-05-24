@@ -55,6 +55,161 @@ def _sanitize_result_suffix(xml_rel_path: str) -> str:
     return safe.replace(" ", "_")
 
 
+def _config_float(config: dict[str, Any], key: str, fallback: float) -> float:
+    """Read one finite float-like value from headless config."""
+
+    try:
+        return float(config.get(key, fallback))
+    except (TypeError, ValueError):
+        return float(fallback)
+
+
+def _config_int(config: dict[str, Any], key: str, fallback: int) -> int:
+    """Read one integer-like value from headless config."""
+
+    try:
+        return int(config.get(key, fallback))
+    except (TypeError, ValueError):
+        return int(fallback)
+
+
+def _config_bool(config: dict[str, Any], key: str, fallback: bool) -> bool:
+    """Read one boolean-like value from headless config."""
+
+    raw_value = config.get(key, fallback)
+    if isinstance(raw_value, str):
+        return raw_value.strip().lower() not in {"0", "false", "no", "off", ""}
+    return bool(raw_value)
+
+
+def _dict_of_dicts(raw_value: Any) -> dict[str, dict[str, Any]]:
+    """Return a sanitized string-keyed dict of dict values."""
+
+    return {
+        str(k): dict(v)
+        for k, v in dict(raw_value or {}).items()
+        if isinstance(k, str) and isinstance(v, dict)
+    }
+
+
+def _headless_result_base_name(config: dict[str, Any], result_prefix: str) -> str:
+    """Return the UI-compatible result base name for a headless run."""
+
+    explicit_prefix = str(result_prefix or "").strip()
+    if explicit_prefix:
+        return explicit_prefix
+    return str(config.get("optimization_result_name", "") or "").strip()
+
+
+def _apply_runtime_config_to_state(
+    state: Any,
+    config: dict[str, Any],
+    xml_rel_path: str,
+    *,
+    request_reset: bool,
+) -> None:
+    """Apply UI-exported runtime baseline fields to the headless state."""
+
+    scenario_fallback = default_scenario_for_xml(xml_rel_path)
+    state.xml_file = str(xml_rel_path)
+    state.set_last_used_xml(state.xml_file)
+    state.lift_target_min, state.lift_target_max = infer_lift_target_bounds(state.xml_file)
+
+    with state.lock:
+        state.sensor_model_overrides = _dict_of_dicts(config.get("sensor_model_overrides", getattr(state, "sensor_model_overrides", {})))
+        state.scenario_id = str(config.get("scenario_id", scenario_fallback) or scenario_fallback)
+        state.scenario_runtime_tuning = _dict_of_dicts(config.get("scenario_runtime_tuning", getattr(state, "scenario_runtime_tuning", {})))
+        state.scenario_end_time_s = _config_float(
+            config,
+            "scenario_end_time_s",
+            float(getattr(state, "scenario_end_time_s", getattr(opt_defaults, "DEFAULT_SCENARIO_END_TIME_S", 8.0))),
+        )
+        state.grasped_object_material_preset = str(
+            opt_defaults.canonical_object_material_preset(
+                config.get(
+                    "grasped_object_material_preset",
+                    getattr(state, "grasped_object_material_preset", opt_defaults.DEFAULT_OBJECT_MATERIAL_PRESET),
+                )
+            )
+        )
+        state.grasped_object_material_override_params = dict(
+            config.get(
+                "grasped_object_material_override_params",
+                getattr(state, "grasped_object_material_override_params", {}) or {},
+            )
+            or {}
+        )
+        for key in (
+            "grasped_object_shape",
+            "grasped_object_size_preset",
+            "grasped_object_mesh",
+        ):
+            if key in config:
+                setattr(state, key, str(config.get(key, getattr(state, key, "")) or ""))
+        if "grasped_object_mass_kg" in config:
+            state.grasped_object_mass_kg = _config_float(
+                config,
+                "grasped_object_mass_kg",
+                float(getattr(state, "grasped_object_mass_kg", 0.01)),
+            )
+
+        state.target_force = _config_float(config, "target_force", float(getattr(state, "target_force", 0.0)))
+        state.position_target = _config_float(config, "position_target", 0.0)
+        state.lift_target = _config_float(config, "lift_target", 0.0)
+        state.controller_type = str(config.get("controller_type", getattr(state, "controller_type", opt_defaults.DEFAULT_CONTROLLER_TYPE)) or opt_defaults.DEFAULT_CONTROLLER_TYPE)
+
+        float_fields = {
+            "pid_kp": opt_defaults.DEFAULT_PID_KP,
+            "pid_ki": opt_defaults.DEFAULT_PID_KI,
+            "pid_kd": opt_defaults.DEFAULT_PID_KD,
+            "mpc_q": opt_defaults.DEFAULT_MPC_Q,
+            "mpc_r": opt_defaults.DEFAULT_MPC_R,
+            "mpc_lf": opt_defaults.DEFAULT_MPC_LF,
+            "mpc_ld": opt_defaults.DEFAULT_MPC_LD,
+            "out_limit": opt_defaults.DEFAULT_OUT_LIMIT,
+            "max_vel": opt_defaults.DEFAULT_MAX_VEL,
+            "pre_contact_velocity_scale": opt_defaults.DEFAULT_PRE_CONTACT_VELOCITY_SCALE,
+            "controller_sampling_rate_hz": opt_defaults.DEFAULT_CONTROLLER_SAMPLING_RATE_HZ,
+            "controller_input_filter_alpha": opt_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ALPHA,
+            "controller_input_filter_beta": opt_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_BETA,
+            "controller_input_filter_gamma": opt_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_GAMMA,
+            "pid_controller_input_filter_alpha": opt_defaults.DEFAULT_PID_CONTROLLER_INPUT_FILTER_ALPHA,
+            "mpc_controller_input_filter_alpha": opt_defaults.DEFAULT_MPC_CONTROLLER_INPUT_FILTER_ALPHA,
+            "pid_controller_input_filter_beta": opt_defaults.DEFAULT_PID_CONTROLLER_INPUT_FILTER_BETA,
+            "mpc_controller_input_filter_beta": opt_defaults.DEFAULT_MPC_CONTROLLER_INPUT_FILTER_BETA,
+            "pid_controller_input_filter_gamma": opt_defaults.DEFAULT_PID_CONTROLLER_INPUT_FILTER_GAMMA,
+            "mpc_controller_input_filter_gamma": opt_defaults.DEFAULT_MPC_CONTROLLER_INPUT_FILTER_GAMMA,
+            "pid_controller_sampling_rate_hz": opt_defaults.DEFAULT_PID_CONTROLLER_SAMPLING_RATE_HZ,
+            "mpc_controller_sampling_rate_hz": opt_defaults.DEFAULT_MPC_CONTROLLER_SAMPLING_RATE_HZ,
+            "topology_prox_weight": opt_defaults.DEFAULT_TOPOLOGY_PROX_WEIGHT,
+            "topology_dist_weight": opt_defaults.DEFAULT_TOPOLOGY_DIST_WEIGHT,
+            "topology_balance_gain": opt_defaults.DEFAULT_TOPOLOGY_BALANCE_GAIN,
+            "topology_cross_coupling": opt_defaults.DEFAULT_TOPOLOGY_CROSS_COUPLING,
+        }
+        for key, fallback in float_fields.items():
+            setattr(state, key, _config_float(config, key, float(getattr(state, key, fallback))))
+
+        state.mpc_horizon = _config_int(config, "mpc_horizon", int(getattr(state, "mpc_horizon", opt_defaults.DEFAULT_MPC_HORIZON)))
+        state.controller_input_filter_enabled = _config_bool(
+            config,
+            "controller_input_filter_enabled",
+            bool(getattr(state, "controller_input_filter_enabled", opt_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ENABLED)),
+        )
+        state.controller_input_filter_method = opt_defaults.canonical_input_filter_method(
+            config.get("controller_input_filter_method", getattr(state, "controller_input_filter_method", opt_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_METHOD))
+        )
+        state.pid_controller_input_filter_method = opt_defaults.canonical_input_filter_method(
+            config.get("pid_controller_input_filter_method", getattr(state, "pid_controller_input_filter_method", opt_defaults.DEFAULT_PID_CONTROLLER_INPUT_FILTER_METHOD))
+        )
+        state.mpc_controller_input_filter_method = opt_defaults.canonical_input_filter_method(
+            config.get("mpc_controller_input_filter_method", getattr(state, "mpc_controller_input_filter_method", opt_defaults.DEFAULT_MPC_CONTROLLER_INPUT_FILTER_METHOD))
+        )
+        state.sensor_model_strict_mode = _config_bool(config, "sensor_model_strict_mode", True)
+        state.optimization_saved_result_name = ""
+        if request_reset:
+            state.reset_flag = True
+
+
 def _wait_for_reset_cycle(state: Any, timeout_s: float = 12.0) -> bool:
     deadline = time.time() + float(timeout_s)
     while time.time() < deadline:
@@ -244,13 +399,7 @@ def run_headless_optimization_batch(
     state.load_sensor_preferences()
     state.headless_no_render = True
     state.sensor_model_strict_mode = True
-    state.xml_file = xmls[0]
-    state.set_last_used_xml(state.xml_file)
-    state.lift_target_min, state.lift_target_max = infer_lift_target_bounds(state.xml_file)
-    state.scenario_id = default_scenario_for_xml(state.xml_file)
-    state.target_force = float(config.get("target_force", 0.0) or 0.0)
-    state.position_target = 0.0
-    state.lift_target = 0.0
+    _apply_runtime_config_to_state(state, config, xmls[0], request_reset=False)
 
     physics = physics_factory(state)
     physics.start()
@@ -264,18 +413,13 @@ def run_headless_optimization_batch(
 
     for xml_rel_path in xmls:
         xml_index = int(len(results))
-        with state.lock:
-            state.xml_file = str(xml_rel_path)
-            state.scenario_id = default_scenario_for_xml(xml_rel_path)
-            state.reset_flag = True
+        _apply_runtime_config_to_state(state, config, xml_rel_path, request_reset=True)
         if not _wait_for_reset_cycle(state):
             raise RuntimeError(
                 f"Runtime reset timed out for xml '{xml_rel_path}'. Strict sensor model checks may have rejected the active sensor configuration."
             )
 
-        suffix = _sanitize_result_suffix(xml_rel_path)
-        base_name = str(result_prefix or config.get("optimization_result_name", "") or "headless_opt")
-        session.optimization_result_name = f"{base_name}_{suffix}"
+        session.optimization_result_name = _headless_result_base_name(config, result_prefix)
 
         _write_progress_file(
             progress_path,
