@@ -1113,6 +1113,88 @@ class OptimizationOrchestrationMixin:
     def _on_select_best_candidate(self, sender, app_data, user_data):
         self.optimization_selected_best_candidate = str(app_data or "").strip()
 
+    @staticmethod
+    def _select_best_candidate_for_runtime_apply(
+        ranked_candidates,
+        global_best_row,
+        global_scored_heap,
+    ):
+        """Select the highest-fitness candidate for end-of-run runtime apply.
+
+        Candidate rows may come from multiple tracking paths while optimization is
+        running. Pick the highest-fitness row across all available sources to
+        guarantee that manual mode receives the true run champion.
+        """
+
+        def _finite_fitness(raw_value):
+            try:
+                value = float(raw_value)
+            except (TypeError, ValueError):
+                return float("-inf")
+            if not np.isfinite(value):
+                return float("-inf")
+            return float(value)
+
+        def _normalize_row(row, *, source, fitness_override=None):
+            row_map = dict(row or {})
+            candidate = dict(row_map.get("candidate", {}) or {})
+            if not candidate:
+                return None
+            fitness = _finite_fitness(
+                row_map.get("fitness", float("-inf"))
+                if fitness_override is None
+                else fitness_override
+            )
+            return {
+                "source": str(source),
+                "candidate": candidate,
+                "fitness": float(fitness),
+                "generation": int(row_map.get("generation", 0) or 0),
+            }
+
+        candidates = []
+
+        ranked = list(ranked_candidates or [])
+        if ranked:
+            normalized = _normalize_row(ranked[0], source="ranked")
+            if normalized is not None:
+                candidates.append(normalized)
+
+        normalized_global = _normalize_row(global_best_row, source="global_snapshot")
+        if normalized_global is not None:
+            candidates.append(normalized_global)
+
+        heap_rows = list(global_scored_heap or [])
+        if heap_rows:
+            heap_best = max(
+                heap_rows,
+                key=lambda item: _finite_fitness(item[0]),
+            )
+            heap_best_row = heap_best[2] if len(heap_best) >= 3 else {}
+            normalized_heap = _normalize_row(
+                heap_best_row,
+                source="heap",
+                fitness_override=heap_best[0] if len(heap_best) >= 1 else None,
+            )
+            if normalized_heap is not None:
+                candidates.append(normalized_heap)
+
+        if not candidates:
+            return {}
+
+        source_priority = {
+            "ranked": 3,
+            "global_snapshot": 2,
+            "heap": 1,
+        }
+        return max(
+            candidates,
+            key=lambda row: (
+                _finite_fitness(row.get("fitness", float("-inf"))),
+                int(source_priority.get(str(row.get("source", "")), 0)),
+            ),
+        )
+
     def _apply_candidate_to_runtime(self, candidate, baseline_overrides, *, use_ui_reset):
         config = self._clip_candidate(candidate)
         sensor_group = self._expand_sensor_group_with_synced_peers(config.get("sensor_group", []))
@@ -2193,6 +2275,8 @@ class OptimizationOrchestrationMixin:
         global_scored_top_k = int(ui_defaults.OPTIMIZATION_RESULT_TOP_K)
         global_scored_heap = []  # min-heap of (fitness, insertion_order, row)
         global_scored_insert_seq = 0
+        global_best_row = {}
+        global_best_fitness = float("-inf")
         total_evaluated_count = 0
         cma_states: dict[str, dict] = {fam: {} for fam in active_families}
         convergence_detector = ConvergenceDetector(
@@ -2408,6 +2492,14 @@ class OptimizationOrchestrationMixin:
                             elif _fitness > global_scored_heap[0][0]:
                                 heapq.heapreplace(global_scored_heap, (_fitness, global_scored_insert_seq, row))
                             global_scored_insert_seq += 1
+                            if _fitness > float(global_best_fitness):
+                                global_best_fitness = float(_fitness)
+                                global_best_row = {
+                                    "candidate": dict(row.get("candidate", {}) or {}),
+                                    "fitness": float(_fitness),
+                                    "metrics": dict(row.get("metrics", {}) or {}),
+                                    "generation": int(row.get("generation", gen_idx) or gen_idx),
+                                }
                             evaluated_individuals = self._record_optimization_individual_evolution(
                                 dict(row_candidate),
                                 evolution_spec,
@@ -2497,6 +2589,14 @@ class OptimizationOrchestrationMixin:
                         elif _fitness > global_scored_heap[0][0]:
                             heapq.heapreplace(global_scored_heap, (_fitness, global_scored_insert_seq, row))
                         global_scored_insert_seq += 1
+                        if _fitness > float(global_best_fitness):
+                            global_best_fitness = float(_fitness)
+                            global_best_row = {
+                                "candidate": dict(row.get("candidate", {}) or {}),
+                                "fitness": float(_fitness),
+                                "metrics": dict(row.get("metrics", {}) or {}),
+                                "generation": int(row.get("generation", gen_idx) or gen_idx),
+                            }
                         evaluated_individuals = self._record_optimization_individual_evolution(
                             dict(candidate),
                             evolution_spec,
@@ -3024,12 +3124,22 @@ class OptimizationOrchestrationMixin:
             # baseline restore only when no candidate is available.
             stopped_by_user = False
             best_candidate_to_apply = None
-            best_entry = None
+            best_fitness_to_apply = float("-inf")
+            best_source = "none"
             with self.state.lock:
                 stopped_by_user = bool(getattr(self.state, "optimization_stop_requested", False))
-            if global_scored_heap:
-                best_entry = max(global_scored_heap, key=lambda item: float(item[0]))
-                best_candidate_to_apply = dict(best_entry[2].get("candidate", {}) or {})
+
+            with self.state.lock:
+                ranked_candidates = list(getattr(self.state, "optimization_best_candidates", []) or [])
+            selected_best = self._select_best_candidate_for_runtime_apply(
+                ranked_candidates,
+                global_best_row,
+                global_scored_heap,
+            )
+            if isinstance(selected_best, dict):
+                best_candidate_to_apply = dict(selected_best.get("candidate", {}) or {})
+                best_fitness_to_apply = float(selected_best.get("fitness", float("-inf")))
+                best_source = str(selected_best.get("source", "none") or "none")
 
             if best_candidate_to_apply:
                 self._apply_candidate_to_runtime(
@@ -3045,11 +3155,19 @@ class OptimizationOrchestrationMixin:
                     self.state.optimization_running = False
                     self.state.optimization_stop_requested = False
                     self.state.optimization_preview_done = False
-                    best_fitness = float(best_entry[0])
+                    best_fitness = float(best_fitness_to_apply)
                     end_reason = "stopped by user" if stopped_by_user else "completed"
                     self.state.optimization_status = (
                         f"{end_reason} | best={best_fitness:.4f} applied"
                     )
+                log_event(
+                    logger,
+                    logging.INFO,
+                    "optimization_applied_best_candidate",
+                    "Applied best optimization candidate to runtime",
+                    source=best_source,
+                    fitness=float(best_fitness_to_apply),
+                )
                 # Do NOT call _sync_ui_from_state() here: this runs on the worker thread,
                 # and the DPG context may already be destroyed on app shutdown (SIGSEGV).
                 # State changes are picked up by the UI render cycle on the next frame.

@@ -42,7 +42,6 @@ docs/overleaf-paper-draft/
 data/plots/
 
 # Optimization saved artifacts
-data/optimization_results/
 data/control_profiles/.ui_optimization_preferences.json
 
 # Claude Code local state

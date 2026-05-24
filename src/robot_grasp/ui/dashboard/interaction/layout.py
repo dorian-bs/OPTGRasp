@@ -1468,7 +1468,7 @@ class UILayoutMixin:
                                         dpg.add_button(
                                             label=self._optimization_material_range_scope_button_label(),
                                             callback=self._toggle_optimization_material_range_scope,
-                                            width=compact_combo_w,
+                                            width=max(compact_combo_w, 260),
                                             tag="ui_opt_material_range_scope_toggle",
                                         )
                                         with dpg.group(tag="ui_opt_material_presets_tree"):

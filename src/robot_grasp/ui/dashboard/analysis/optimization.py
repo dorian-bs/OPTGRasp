@@ -465,6 +465,7 @@ class UIOptimizationMixin(OptimizationOrchestrationMixin, OptimizationHeadlessMi
             dpg.configure_item(
                 "ui_opt_material_range_scope_toggle",
                 label=self._optimization_material_range_scope_button_label(),
+                width=260,
             )
 
         parent_tag = "ui_opt_material_family_ranges_group"
@@ -483,6 +484,7 @@ class UIOptimizationMixin(OptimizationOrchestrationMixin, OptimizationHeadlessMi
         selected_families = self._selected_sensor_families(getattr(self, "optimization_sensor_families_text", ""))
         ranges_by_family = self._optimization_material_family_ranges_for_selection(selected_families)
         self.optimization_material_family_ranges_json = self._normalized_optimization_material_family_ranges_json()
+        range_input_width = 120
         for family_name in selected_families:
             family_key = self._material_range_family_key(family_name)
             if not family_key:
@@ -512,7 +514,7 @@ class UIOptimizationMixin(OptimizationOrchestrationMixin, OptimizationHeadlessMi
                             default_value=float(pair[0]),
                             callback=self._set_optimization_material_family_range_param,
                             user_data={"family": family_key, "field": f"{range_name}_min"},
-                            width=90,
+                            width=range_input_width,
                             format=value_format,
                             tag=min_tag,
                         )
@@ -521,7 +523,7 @@ class UIOptimizationMixin(OptimizationOrchestrationMixin, OptimizationHeadlessMi
                             default_value=float(pair[1]),
                             callback=self._set_optimization_material_family_range_param,
                             user_data={"family": family_key, "field": f"{range_name}_max"},
-                            width=90,
+                            width=range_input_width,
                             format=value_format,
                             tag=max_tag,
                         )
@@ -563,6 +565,7 @@ class UIOptimizationMixin(OptimizationOrchestrationMixin, OptimizationHeadlessMi
                 "ui_opt_material_range_scope_toggle",
                 show=(coevolve_material and material_mode == "continuous"),
                 label=self._optimization_material_range_scope_button_label(),
+                width=260,
             )
         if dpg.does_item_exist("ui_opt_material_fixed_cont_group"):
             dpg.configure_item("ui_opt_material_fixed_cont_group", show=((not coevolve_material) and material_mode == "continuous"))
