@@ -96,7 +96,7 @@ Each active sensor family (ideal, P1, N1, A2, R1, D1, H1) evolves its own indepe
 
 **State:** `cma_states: dict[family, {"mean": ndarray, "cov": ndarray}]` is held in memory in the optimization session. It is not persisted across UI restarts.
 
-**UI feedback:** the optimization panel shows a "Per-Family Progress" panel with one row per active family reporting best fitness, generation count, evaluated count, and σ-proxy (`mean(diag(cov))`). The fitness plot shows one curve per active family alongside the global best and mean curves.
+**UI feedback:** the optimization panel shows a "Per-Family Progress" panel with one row per active family reporting best fitness, best-solution manufacturing cost (USD), generation count, evaluated count, and σ-proxy (`mean(diag(cov))`). The fitness plot shows one curve per active family alongside the global best and mean curves.
 
 ### Exported Config Surface
 

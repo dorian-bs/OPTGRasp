@@ -183,9 +183,6 @@ OPTIMIZATION_EVAL_POLL_SLEEP_BASE_S = 0.05
 OPTIMIZATION_EVAL_POLL_SLEEP_FLOOR_S = 5e-4
 OPTIMIZATION_SEGMENT_WALL_TIMEOUT_SAFETY_FACTOR = 25.0
 OPTIMIZATION_SEGMENT_WALL_TIMEOUT_FLOOR_S = 0.4
-DEFAULT_OPTIMIZATION_STAR_HISTORY_COUNT = 5
-OPTIMIZATION_STAR_HISTORY_COUNT_MIN = 1
-OPTIMIZATION_STAR_HISTORY_COUNT_MAX = 20
 DEFAULT_OPTIMIZATION_RENDER_DECOUPLE = True
 DEFAULT_OPTIMIZATION_RENDER_MAX_FPS = 20.0
 OPTIMIZATION_RENDER_MAX_FPS_MIN = 1.0
@@ -490,7 +487,6 @@ def optimization_preferences_defaults():
         "optimization_result_name": "",
         "optimization_run_headless": False,
         "optimization_evolution_use_moving_average": False,
-        "optimization_star_history_count": int(DEFAULT_OPTIMIZATION_STAR_HISTORY_COUNT),
         "optimization_sensor_model_strict_mode": True,
         "optimization_runtime_speed_scale": float(DEFAULT_OPTIMIZATION_RUNTIME_SPEED_SCALE),
         "optimization_use_noisy_measurement": bool(DEFAULT_OPTIMIZATION_USE_NOISY_MEASUREMENT),

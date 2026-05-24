@@ -325,7 +325,6 @@ _FIELD_REGISTRY: dict[str, str] = {
     "show_diag_plot": "UI_WRITABLE",
     "show_force_location_plot": "UI_WRITABLE",
     "show_optimization_evolution_plot": "UI_WRITABLE",
-    "show_optimization_star_plot": "UI_WRITABLE",
     "plot_curve_visibility": "UI_WRITABLE",
     "plot_slot_assignments": "UI_WRITABLE",
 
@@ -560,7 +559,6 @@ class SharedState:
         self.show_diag_plot = ui_defaults.DEFAULT_SHOW_DIAG_PLOT
         self.show_force_location_plot = ui_defaults.DEFAULT_SHOW_FORCE_LOCATION_PLOT
         self.show_optimization_evolution_plot = bool(getattr(ui_defaults, "DEFAULT_SHOW_OPTIMIZATION_EVOLUTION_PLOT", False))
-        self.show_optimization_star_plot = bool(getattr(ui_defaults, "DEFAULT_SHOW_OPTIMIZATION_STAR_PLOT", False))
         self.plot_curve_visibility: dict[str, bool] = {}
         self.plot_slot_assignments = dict(ui_defaults.DEFAULT_PLOT_SLOT_ASSIGNMENTS)
 
@@ -981,7 +979,6 @@ class SharedState:
                 "show_diag_plot",
                 "show_force_location_plot",
                 "show_optimization_evolution_plot",
-                "show_optimization_star_plot",
             )
             for field in _bool_fields:
                 if field in data:
@@ -1068,7 +1065,6 @@ class SharedState:
                 "show_diag_plot": bool(getattr(self, "show_diag_plot", ui_defaults.DEFAULT_SHOW_DIAG_PLOT)),
                 "show_force_location_plot": bool(getattr(self, "show_force_location_plot", ui_defaults.DEFAULT_SHOW_FORCE_LOCATION_PLOT)),
                 "show_optimization_evolution_plot": bool(getattr(self, "show_optimization_evolution_plot", ui_defaults.DEFAULT_SHOW_OPTIMIZATION_EVOLUTION_PLOT)),
-                "show_optimization_star_plot": bool(getattr(self, "show_optimization_star_plot", ui_defaults.DEFAULT_SHOW_OPTIMIZATION_STAR_PLOT)),
                 # -- Per-axis limits --
                 "force_auto_ylim": bool(getattr(self, "force_auto_ylim", ui_defaults.DEFAULT_FORCE_AUTO_YLIM)),
                 "force_y_min": float(getattr(self, "force_y_min", ui_defaults.DEFAULT_FORCE_Y_MIN)),
@@ -1698,7 +1694,6 @@ class SharedState:
                 "show_diag_plot": self.show_diag_plot,
                 "show_force_location_plot": bool(getattr(self, "show_force_location_plot", ui_defaults.DEFAULT_SHOW_FORCE_LOCATION_PLOT)),
                 "show_optimization_evolution_plot": bool(getattr(self, "show_optimization_evolution_plot", getattr(ui_defaults, "DEFAULT_SHOW_OPTIMIZATION_EVOLUTION_PLOT", False))),
-                "show_optimization_star_plot": bool(getattr(self, "show_optimization_star_plot", getattr(ui_defaults, "DEFAULT_SHOW_OPTIMIZATION_STAR_PLOT", False))),
                 "plot_curve_visibility": {
                     str(key): bool(value)
                     for key, value in dict(getattr(self, "plot_curve_visibility", {}) or {}).items()
@@ -1844,12 +1839,6 @@ class SharedState:
                 data.get(
                     "show_optimization_evolution_plot",
                     getattr(ui_defaults, "DEFAULT_SHOW_OPTIMIZATION_EVOLUTION_PLOT", False),
-                )
-            )
-            self.show_optimization_star_plot = bool(
-                data.get(
-                    "show_optimization_star_plot",
-                    getattr(ui_defaults, "DEFAULT_SHOW_OPTIMIZATION_STAR_PLOT", False),
                 )
             )
             loaded_curve_visibility = data.get("plot_curve_visibility", None)

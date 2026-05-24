@@ -262,7 +262,6 @@ class UIOptimizationMixin(OptimizationOrchestrationMixin, OptimizationHeadlessMi
             "optimization_elite_count",
             "optimization_mpc_horizon_min",
             "optimization_mpc_horizon_max",
-            "optimization_star_history_count",
         }
         if field not in int_fields:
             return False
@@ -282,13 +281,6 @@ class UIOptimizationMixin(OptimizationOrchestrationMixin, OptimizationHeadlessMi
             value = self._normalize_optimization_parallel_workers(app_data, pop_size)
         elif field == "optimization_generations":
             value = clamp_int(app_data, ui_defaults.OPTIMIZATION_GENERATIONS_MIN, ui_defaults.OPTIMIZATION_GENERATIONS_MAX, value)
-        elif field == "optimization_star_history_count":
-            value = clamp_int(
-                app_data,
-                int(getattr(ui_defaults, "OPTIMIZATION_STAR_HISTORY_COUNT_MIN", 1)),
-                int(getattr(ui_defaults, "OPTIMIZATION_STAR_HISTORY_COUNT_MAX", 20)),
-                int(getattr(self, "optimization_star_history_count", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_STAR_HISTORY_COUNT", 5))),
-            )
         elif field == "optimization_mpc_horizon_min":
             value = clamp_int(
                 app_data,
@@ -316,10 +308,6 @@ class UIOptimizationMixin(OptimizationOrchestrationMixin, OptimizationHeadlessMi
 
         if field == "optimization_pop_size" and bool(getattr(self, "optimization_evolution_use_moving_average", False)) and sync_ui:
             self._sync_optimization_evolution_plot_series()
-        if field == "optimization_star_history_count" and sync_ui:
-            if dpg.does_item_exist("ui_opt_star_history_count"):
-                dpg.set_value("ui_opt_star_history_count", int(value))
-            self._sync_optimization_star_plot_series()
         if field == "optimization_pop_size":
             self.optimization_parallel_workers = self._normalize_optimization_parallel_workers(
                 getattr(
@@ -802,7 +790,6 @@ class UIOptimizationMixin(OptimizationOrchestrationMixin, OptimizationHeadlessMi
             self.state.optimization_status = f"loaded {selected}"
 
         self._sync_optimization_best_candidate_combo()
-        self._sync_optimization_star_plot_series()
 
     def _sync_optimization_runtime_feedback(self):
         with self.state.lock:
@@ -846,10 +833,12 @@ class UIOptimizationMixin(OptimizationOrchestrationMixin, OptimizationHeadlessMi
             fam_best = float(fam_stats.get("best_fitness", float("-inf")))
             fam_gen = int(fam_stats.get("generation", 0))
             fam_eval = int(fam_stats.get("evaluated", 0))
+            fam_cost = float(fam_stats.get("solution_cost_usd", float("nan")))
             fam_sigma = float(fam_stats.get("sigma", float("nan")))
             best_str = f"{fam_best:.4f}" if np.isfinite(fam_best) else "-"
+            cost_str = f"${fam_cost:.2f}" if np.isfinite(fam_cost) else "-"
             sigma_str = f"{fam_sigma:.4f}" if np.isfinite(fam_sigma) else "-"
-            row_text = f"[{fam}]  best: {best_str}  gen: {fam_gen}  eval: {fam_eval}  var: {sigma_str}"
+            row_text = f"[{fam}]  best: {best_str}  cost: {cost_str}  gen: {fam_gen}  eval: {fam_eval}  var: {sigma_str}"
             if dpg.does_item_exist(group_tag):
                 dpg.configure_item(group_tag, show=True)
             if dpg.does_item_exist(text_tag):

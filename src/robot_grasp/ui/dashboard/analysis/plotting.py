@@ -44,7 +44,6 @@ class UIPlottingMixin:
         "force_location": "plot_force_location",
         "optimization": "plot_optimization",
         "optimization_evolution": "plot_optimization_evolution",
-        "optimization_star": "plot_optimization_star",
     }
 
     _PLOT_CURVE_SPECS = {
@@ -77,13 +76,11 @@ class UIPlottingMixin:
         ("ui_curve_section_diag", "show_diag_plot"),
         ("ui_curve_section_optimization", "show_optimization_plot"),
         ("ui_curve_section_optimization_evolution", "show_optimization_evolution_plot"),
-        ("ui_curve_section_optimization_star", "show_optimization_star_plot"),
     )
 
     _ADC_DYNAMIC_GROUP_TAG = "ui_curve_group_adc_dynamic"
     _TORQUE_DYNAMIC_GROUP_TAG = "ui_curve_group_torque_dynamic"
     _OPT_EVO_DYNAMIC_GROUP_TAG = "ui_curve_group_opt_evo_dynamic"
-    _OPT_STAR_DYNAMIC_GROUP_TAG = "ui_curve_group_opt_star_dynamic"
     _DEBUG_PANEL_GROUP_ORDER = (
         "overview",
         "runtime",
@@ -282,7 +279,6 @@ class UIPlottingMixin:
             *list(self.dynamic_torque_tags.values()),
             *list(getattr(self, "dynamic_opt_numeric_tags", {}).values()),
             *list(getattr(self, "dynamic_opt_categorical_tags", {}).values()),
-            *list(getattr(self, "dynamic_opt_star_tags", {}).values()),
         ]
 
         for series_tag in tracked_series_tags:
@@ -339,9 +335,6 @@ class UIPlottingMixin:
         for series_tag in list(getattr(self, "dynamic_opt_categorical_tags", {}).values()):
             self._apply_curve_visibility_to_series(series_tag)
 
-        for series_tag in list(getattr(self, "dynamic_opt_star_tags", {}).values()):
-            self._apply_curve_visibility_to_series(series_tag)
-
     def _sync_dynamic_optimization_evolution_curve_controls(self, series_tags):
         parent_tag = self._OPT_EVO_DYNAMIC_GROUP_TAG
         if not dpg.does_item_exist(parent_tag):
@@ -361,37 +354,6 @@ class UIPlottingMixin:
             if chk_tag is None or (not dpg.does_item_exist(chk_tag)):
                 chk_tag = self._curve_checkbox_tag(series_tag)
                 self.dynamic_opt_evolution_curve_checks[series_tag] = chk_tag
-                dpg.add_checkbox(
-                    label=label,
-                    default_value=self._curve_default_visible(series_tag, fallback=True),
-                    callback=self._toggle_plot_curve_visibility,
-                    user_data=series_tag,
-                    parent=parent_tag,
-                    tag=chk_tag,
-                )
-            else:
-                dpg.configure_item(chk_tag, label=label)
-                dpg.set_value(chk_tag, self._curve_default_visible(series_tag, fallback=True))
-
-    def _sync_dynamic_optimization_star_curve_controls(self, series_tags):
-        parent_tag = self._OPT_STAR_DYNAMIC_GROUP_TAG
-        if not dpg.does_item_exist(parent_tag):
-            return
-
-        active = set(str(tag) for tag in list(series_tags or []) if str(tag))
-        for series_tag in list(getattr(self, "dynamic_opt_star_curve_checks", {}).keys()):
-            if series_tag in active:
-                continue
-            chk_tag = self.dynamic_opt_star_curve_checks.pop(series_tag)
-            if dpg.does_item_exist(chk_tag):
-                dpg.delete_item(chk_tag)
-
-        for series_tag in sorted(active):
-            label = self._curve_label_for_tag(series_tag)
-            chk_tag = getattr(self, "dynamic_opt_star_curve_checks", {}).get(series_tag)
-            if chk_tag is None or (not dpg.does_item_exist(chk_tag)):
-                chk_tag = self._curve_checkbox_tag(series_tag)
-                self.dynamic_opt_star_curve_checks[series_tag] = chk_tag
                 dpg.add_checkbox(
                     label=label,
                     default_value=self._curve_default_visible(series_tag, fallback=True),
@@ -432,7 +394,6 @@ class UIPlottingMixin:
             "show_diag_plot": "diag",
             "show_optimization_plot": "optimization",
             "show_optimization_evolution_plot": "optimization_evolution",
-            "show_optimization_star_plot": "optimization_star",
         }
         for section_tag, state_attr in self._PLOT_SECTION_VISIBILITY:
             visible = key_by_state_attr.get(state_attr) in active_plot_keys
@@ -713,7 +674,6 @@ class UIPlottingMixin:
             "plot_force_location": "force_location" in active_plot_keys,
             "plot_optimization": "optimization" in active_plot_keys,
             "plot_optimization_evolution": "optimization_evolution" in active_plot_keys,
-            "plot_optimization_star": "optimization_star" in active_plot_keys,
         }
         for tag, visible in plot_map.items():
             if dpg.does_item_exist(tag):
@@ -733,7 +693,6 @@ class UIPlottingMixin:
             "legend_force_location",
             "legend_optimization",
             "legend_optimization_evolution",
-            "legend_optimization_star",
         ):
             if dpg.does_item_exist(legend_tag):
                 dpg.configure_item(legend_tag, show=show_legends)
@@ -797,6 +756,20 @@ class UIPlottingMixin:
         with self.state.lock:
             x_hist_ref = getattr(self.state, "optimization_individual_index_history", [])
             fam_hist_ref = list(getattr(self.state, "optimization_individual_family_history", []) or [])
+            gen_hist_ref = getattr(self.state, "optimization_generation_history", [])
+            display_max_points = int(
+                max(
+                    1,
+                    int(
+                        getattr(
+                            gen_hist_ref,
+                            "maxlen",
+                            getattr(ui_defaults, "OPTIMIZATION_HISTORY_MAX_POINTS", 500),
+                        )
+                        or getattr(ui_defaults, "OPTIMIZATION_HISTORY_MAX_POINTS", 500)
+                    ),
+                )
+            )
             x_hist_len = int(len(x_hist_ref))
             x_hist_last = _finite_or_none(x_hist_ref[-1] if x_hist_len > 0 else None)
 
@@ -824,6 +797,7 @@ class UIPlottingMixin:
             tuple(sorted(selected_filter_methods)),
             bool(use_moving_average),
             int(moving_avg_window),
+            int(display_max_points),
             int(x_hist_len),
             x_hist_last,
             str(evo_family_filter),
@@ -922,6 +896,13 @@ class UIPlottingMixin:
                 categorical_hist.pop("controller_input_filter_method", None)
             else:
                 categorical_hist["controller_input_filter_method"] = filtered
+
+        x_hist, numeric_hist, categorical_hist = self._clip_optimization_evolution_histories(
+            x_hist,
+            numeric_hist,
+            categorical_hist,
+            display_max_points,
+        )
 
         numeric_order = [
             "young",
@@ -1057,217 +1038,26 @@ class UIPlottingMixin:
             dpg.set_axis_limits("y_axis_opt_evo", 0.0, 1.0)
 
     @staticmethod
-    def _optimization_star_axes_spec():
-        return [
-            ("mean_abs_error", "Tracking"),
-            ("mean_abs_ideal_input_gap", "Ideal Gap"),
-            ("mean_overshoot", "Overshoot"),
-            ("std_abs_error", "Stability"),
-            ("mean_abs_command", "Effort"),
-            ("mean_controller_compute_ms", "Compute"),
-        ]
+    def _clip_optimization_evolution_histories(x_hist, numeric_hist, categorical_hist, max_points):
+        limit = max(1, int(max_points))
+        xs = [float(v) for v in list(x_hist or [])]
+        if len(xs) <= limit:
+            return xs, numeric_hist, categorical_hist
 
-    @staticmethod
-    def _optimization_star_polygon_xy(values):
-        vals = [float(np.clip(float(v), 0.0, 1.0)) for v in list(values or [])]
-        n = len(vals)
-        if n <= 0:
-            return [0.0], [0.0]
-
-        x_vals = []
-        y_vals = []
-        for idx, radius in enumerate(vals):
-            theta = (0.5 * np.pi) - ((2.0 * np.pi * float(idx)) / float(max(1, n)))
-            x_vals.append(float(radius * np.cos(theta)))
-            y_vals.append(float(radius * np.sin(theta)))
-
-        x_vals.append(float(x_vals[0]))
-        y_vals.append(float(y_vals[0]))
-        return x_vals, y_vals
-
-    @staticmethod
-    def _optimization_star_quality_from_penalties(penalty_rows):
-        rows = [list(r or []) for r in list(penalty_rows or [])]
-        if not rows:
-            return []
-
-        axis_count = max(len(r) for r in rows)
-        if axis_count <= 0:
-            return [[] for _ in rows]
-
-        axis_ranges = []
-        for axis_idx in range(axis_count):
-            finite_vals = []
-            for row_vals in rows:
-                if axis_idx >= len(row_vals):
-                    continue
-                try:
-                    value = float(row_vals[axis_idx])
-                except (TypeError, ValueError):
-                    continue
-                if np.isfinite(value):
-                    finite_vals.append(float(value))
-
-            if finite_vals:
-                lo_v = float(min(finite_vals))
-                hi_v = float(max(finite_vals))
-            else:
-                lo_v = 0.0
-                hi_v = 1.0
-            axis_ranges.append((lo_v, hi_v))
-
-        out = []
-        for row_vals in rows:
-            row_quality = []
-            for axis_idx in range(axis_count):
-                lo_v, hi_v = axis_ranges[axis_idx]
-                span = float(hi_v - lo_v)
-
-                if axis_idx >= len(row_vals):
-                    quality = 0.0
-                else:
-                    try:
-                        value = float(row_vals[axis_idx])
-                    except (TypeError, ValueError):
-                        value = float("nan")
-                    if not np.isfinite(value):
-                        quality = 0.0
-                    elif span <= 1e-12:
-                        quality = 1.0
-                    else:
-                        quality = float(1.0 - ((value - lo_v) / span))
-
-                row_quality.append(float(np.clip(quality, 0.0, 1.0)))
-            out.append(row_quality)
-
-        return out
-
-    def _ensure_optimization_star_scaffold(self, axis_specs):
-        if not dpg.does_item_exist("y_axis_opt_star"):
-            return
-
-        axis_count = len(list(axis_specs or []))
-        if axis_count <= 0:
-            return
-
-        for ring_radius in (0.25, 0.50, 0.75, 1.00):
-            ring_tag = f"s_opt_star_ring_{int(round(100.0 * float(ring_radius)))}"
-            ring_x, ring_y = self._optimization_star_polygon_xy([float(ring_radius)] * axis_count)
-            if not dpg.does_item_exist(ring_tag):
-                dpg.add_line_series(ring_x, ring_y, label="", parent="y_axis_opt_star", tag=ring_tag)
-            else:
-                dpg.set_value(ring_tag, [ring_x, ring_y])
-
-        for idx, (_metric_key, axis_label) in enumerate(list(axis_specs or [])):
-            theta = (0.5 * np.pi) - ((2.0 * np.pi * float(idx)) / float(max(1, axis_count)))
-            end_x = float(np.cos(theta))
-            end_y = float(np.sin(theta))
-            axis_tag = f"s_opt_star_axis_{self._safe_tag(axis_label)}"
-            if not dpg.does_item_exist(axis_tag):
-                dpg.add_line_series([0.0, end_x], [0.0, end_y], label=f"Axis {axis_label}", parent="y_axis_opt_star", tag=axis_tag)
-            else:
-                dpg.set_value(axis_tag, [[0.0, end_x], [0.0, end_y]])
-
-    def _sync_optimization_star_plot_series(self):
-        with self.state.lock:
-            batch_best_history = [dict(v) for v in list(getattr(self.state, "optimization_batch_best_history", []))]
-            best_candidates = [dict(v) for v in list(getattr(self.state, "optimization_best_candidates", []))]
-
-        history_count = int(
-            np.clip(
-                int(getattr(self, "optimization_star_history_count", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_STAR_HISTORY_COUNT", 5))),
-                int(getattr(ui_defaults, "OPTIMIZATION_STAR_HISTORY_COUNT_MIN", 1)),
-                int(getattr(ui_defaults, "OPTIMIZATION_STAR_HISTORY_COUNT_MAX", 20)),
-            )
-        )
-
-        if batch_best_history:
-            selected_rows = batch_best_history[-history_count:]
-        else:
-            selected_rows = best_candidates[:history_count]
-
-        axis_specs = self._optimization_star_axes_spec()
-        axis_keys = [str(metric_key) for metric_key, _axis_label in axis_specs]
-
-        signature_rows = []
-        for row in selected_rows:
-            metrics = dict(row.get("metrics", {}) or {})
-            metric_signature = []
-            for metric_key in axis_keys:
-                try:
-                    metric_value = float(metrics.get(metric_key, float("nan")))
-                except (TypeError, ValueError):
-                    metric_value = float("nan")
-                metric_signature.append(metric_value)
-            signature_rows.append(
-                (
-                    int(row.get("generation", 0) or 0),
-                    int(row.get("batch_index", 0) or 0),
-                    float(row.get("fitness", float("-inf"))),
-                    tuple(metric_signature),
-                )
-            )
-        signature = (history_count, tuple(signature_rows))
-        if signature == getattr(self, "_optimization_star_signature", None):
-            return
-        self._optimization_star_signature = signature
-
-        self._ensure_optimization_star_scaffold(axis_specs)
-
-        penalties = []
-        for row in selected_rows:
-            metrics = dict(row.get("metrics", {}) or {})
-            row_penalties = []
-            for metric_key in axis_keys:
-                raw = metrics.get(metric_key, float("nan"))
-                try:
-                    value = float(raw)
-                except (TypeError, ValueError):
-                    value = float("nan")
-                row_penalties.append(value)
-            penalties.append(row_penalties)
-
-        quality_rows = self._optimization_star_quality_from_penalties(penalties)
-
-        expected_keys = set(range(len(selected_rows)))
-        for key, tag in list(dict(getattr(self, "dynamic_opt_star_tags", {}) or {}).items()):
-            if key in expected_keys:
-                continue
-            if dpg.does_item_exist(tag):
-                dpg.delete_item(tag)
-            self.dynamic_opt_star_tags.pop(key, None)
-
-        for row_idx, row in enumerate(selected_rows):
-            qualities = list(quality_rows[row_idx] if row_idx < len(quality_rows) else [])
-
-            poly_x, poly_y = self._optimization_star_polygon_xy(qualities)
-            series_tag = self.dynamic_opt_star_tags.get(row_idx)
-            generation = int(row.get("generation", 0) or 0)
-            batch_index = int(row.get("batch_index", row_idx + 1) or (row_idx + 1))
-            fitness = float(row.get("fitness", float("-inf")))
-            label = f"G{generation} B{batch_index} | fit={fitness:.4f}"
-
-            if series_tag is None or (not dpg.does_item_exist(series_tag)):
-                series_tag = f"s_opt_star_poly_{int(row_idx):02d}"
-                if not dpg.does_item_exist(series_tag):
-                    dpg.add_line_series(poly_x, poly_y, label=label, parent="y_axis_opt_star", tag=series_tag)
-                self.dynamic_opt_star_tags[row_idx] = series_tag
-            else:
-                dpg.set_item_label(series_tag, label)
-                dpg.set_value(series_tag, [poly_x, poly_y])
-
-            self._remember_curve_label(series_tag, fallback_label=label)
-
-        all_star_series = list(dict(getattr(self, "dynamic_opt_star_tags", {}) or {}).values())
-        self._sync_dynamic_optimization_star_curve_controls(all_star_series)
-
-        for series_tag in all_star_series:
-            self._apply_curve_visibility_to_series(series_tag)
-
-        if dpg.does_item_exist("x_axis_opt_star"):
-            dpg.set_axis_limits("x_axis_opt_star", -1.15, 1.15)
-        if dpg.does_item_exist("y_axis_opt_star"):
-            dpg.set_axis_limits("y_axis_opt_star", -1.15, 1.15)
+        start_idx = len(xs) - limit
+        clipped_x = xs[start_idx:]
+        clipped_numeric = {
+            str(key): list(values[start_idx:])
+            for key, values in dict(numeric_hist or {}).items()
+        }
+        clipped_categorical = {
+            str(param): {
+                str(category): list(values[start_idx:])
+                for category, values in dict(cat_map or {}).items()
+            }
+            for param, cat_map in dict(categorical_hist or {}).items()
+        }
+        return clipped_x, clipped_numeric, clipped_categorical
 
     @staticmethod
     def _optimization_evolution_x_axis_limits(x_hist, padding=0.25, min_span=1.0):

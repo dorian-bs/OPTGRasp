@@ -116,7 +116,6 @@ class UIRuntimeMixin:
             "plot_force_location",
             "plot_optimization",
             "plot_optimization_evolution",
-            "plot_optimization_star",
         )
         any_exists = False
         for tag in plot_tags:
@@ -992,7 +991,6 @@ class UIRuntimeMixin:
                 if self._should_refresh_optimization_ui(now_wall_s=refresh_wall_s):
                     self._update_optimization_plot_series()
                     self._sync_optimization_evolution_plot_series()
-                    self._sync_optimization_star_plot_series()
                     self._sync_optimization_runtime_feedback()
                 self._poll_camera_orbit()
                 self._apply_responsive_layout()

@@ -175,6 +175,7 @@ class OptimizationHeadlessMixin:
                     "best_fitness": float(stats.get("best_fitness", float("-inf"))),
                     "generation": int(stats.get("generation", 0) or 0),
                     "evaluated": int(stats.get("evaluated", 0) or 0),
+                    "solution_cost_usd": float(stats.get("solution_cost_usd", float("nan"))),
                     "sigma": float(stats.get("sigma", float("nan"))),
                 }
 
@@ -223,10 +224,22 @@ class OptimizationHeadlessMixin:
             # Sync evolution tracking data (parameter traces for evolution plot).
             x_hist_raw = payload.get("individual_index_history")
             if isinstance(x_hist_raw, list) and x_hist_raw:
-                idx_deque = getattr(self.state, "optimization_individual_index_history", None)
-                if idx_deque is not None:
-                    idx_deque.clear()
-                    idx_deque.extend(float(v) for v in x_hist_raw)
+                visible_maxlen = int(getattr(self.state.optimization_generation_history, "maxlen", 500) or 500)
+                history_context = max(
+                    0,
+                    int(
+                        getattr(
+                            self,
+                            "optimization_pop_size",
+                            getattr(ui_defaults, "DEFAULT_OPTIMIZATION_POPULATION_SIZE", 8),
+                        )
+                    ) - 1,
+                )
+                evolution_maxlen = int(visible_maxlen + history_context)
+                self.state.optimization_individual_index_history = collections.deque(
+                    (float(v) for v in x_hist_raw),
+                    maxlen=evolution_maxlen,
+                )
 
             numeric_raw = payload.get("evolved_numeric_history")
             if isinstance(numeric_raw, dict) and numeric_raw:

@@ -152,12 +152,14 @@ class _FakeHeadlessSession:
                     "best_fitness": fitness - 0.25,
                     "generation": self.run_count,
                     "evaluated": 1,
+                    "solution_cost_usd": 0.0,
                     "sigma": 0.1,
                 },
                 "N1": {
                     "best_fitness": fitness,
                     "generation": self.run_count,
                     "evaluated": 2,
+                    "solution_cost_usd": 0.0,
                     "sigma": 0.2,
                 },
             }
@@ -218,8 +220,20 @@ class TestHeadlessPayloadParity(unittest.TestCase):
                     "N1": [1.0, 1.5],
                 },
                 "per_family_stats": {
-                    "ideal": {"best_fitness": 1.1, "generation": 2, "evaluated": 3, "sigma": 0.01},
-                    "N1": {"best_fitness": 1.5, "generation": 2, "evaluated": 4, "sigma": 0.02},
+                    "ideal": {
+                        "best_fitness": 1.1,
+                        "generation": 2,
+                        "evaluated": 3,
+                        "solution_cost_usd": 12.5,
+                        "sigma": 0.01,
+                    },
+                    "N1": {
+                        "best_fitness": 1.5,
+                        "generation": 2,
+                        "evaluated": 4,
+                        "solution_cost_usd": 75.0,
+                        "sigma": 0.02,
+                    },
                 },
             }
         )
@@ -230,6 +244,7 @@ class TestHeadlessPayloadParity(unittest.TestCase):
         self.assertEqual(list(state.optimization_per_family_best_history["N1"]), [1.0, 1.5])
         self.assertAlmostEqual(float(state.optimization_per_family_stats["N1"]["best_fitness"]), 1.5)
         self.assertEqual(int(state.optimization_per_family_stats["N1"]["evaluated"]), 4)
+        self.assertAlmostEqual(float(state.optimization_per_family_stats["N1"]["solution_cost_usd"]), 75.0)
 
 
 class TestHeadlessResultNamingAndBaseline(unittest.TestCase):
@@ -283,6 +298,7 @@ class TestHeadlessResultNamingAndBaseline(unittest.TestCase):
             progress_payload = json.loads(progress_file.read_text(encoding="utf-8"))
             self.assertEqual(list(progress_payload.get("per_family_best_history", {}).keys()), ["ideal", "N1"])
             self.assertAlmostEqual(float(progress_payload["per_family_stats"]["N1"]["best_fitness"]), 2.0)
+            self.assertAlmostEqual(float(progress_payload["per_family_stats"]["N1"]["solution_cost_usd"]), 0.0)
 
     def test_empty_headless_result_name_uses_opt_sequence(self):
         """Empty headless result names delegate to persistence opt_NNNN naming."""

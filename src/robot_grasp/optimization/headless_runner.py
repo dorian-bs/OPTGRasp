@@ -290,6 +290,7 @@ def _snapshot_evolution_data(state: Any) -> dict[str, Any]:
                 "best_fitness": float(stats.get("best_fitness", float("-inf"))),
                 "generation": int(stats.get("generation", 0) or 0),
                 "evaluated": int(stats.get("evaluated", 0) or 0),
+                "solution_cost_usd": float(stats.get("solution_cost_usd", float("nan"))),
                 "sigma": float(stats.get("sigma", float("nan"))),
             }
 

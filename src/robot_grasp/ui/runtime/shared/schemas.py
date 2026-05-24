@@ -116,7 +116,6 @@ PLOT_PREFERENCES_SCHEMA: dict[str, Any] = {
         "show_diag_plot": {"type": "boolean"},
         "show_force_location_plot": {"type": "boolean"},
         "show_optimization_evolution_plot": {"type": "boolean"},
-        "show_optimization_star_plot": {"type": "boolean"},
         "force_auto_ylim": {"type": "boolean"},
         "force_y_min": {"type": "number"},
         "force_y_max": {"type": "number"},

@@ -199,13 +199,6 @@ class OptimizationOrchestrationMixin:
             "optimization_result_name": str(getattr(self, "optimization_result_name", "") or ""),
             "optimization_run_headless": bool(getattr(self, "optimization_run_headless", False)),
             "optimization_evolution_use_moving_average": bool(getattr(self, "optimization_evolution_use_moving_average", False)),
-            "optimization_star_history_count": int(
-                getattr(
-                    self,
-                    "optimization_star_history_count",
-                    getattr(ui_defaults, "DEFAULT_OPTIMIZATION_STAR_HISTORY_COUNT", 5),
-                )
-            ),
             "optimization_runtime_speed_scale": float(getattr(self, "optimization_runtime_speed_scale", ui_defaults.DEFAULT_OPTIMIZATION_RUNTIME_SPEED_SCALE)),
             "optimization_sensor_model_strict_mode": bool(getattr(self, "optimization_sensor_model_strict_mode", True)),
             "optimization_use_noisy_measurement": bool(getattr(self, "optimization_use_noisy_measurement", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_USE_NOISY_MEASUREMENT", True))),
@@ -2202,22 +2195,24 @@ class OptimizationOrchestrationMixin:
         ))
 
         with self.state.lock:
-            maxlen = int(getattr(self.state.optimization_generation_history, "maxlen", 500) or 500)
-            self.state.optimization_individual_index_history = collections.deque(maxlen=maxlen)
-            self.state.optimization_individual_family_history = collections.deque(maxlen=maxlen)
+            visible_maxlen = int(getattr(self.state.optimization_generation_history, "maxlen", 500) or 500)
+            history_context = max(0, int(pop_size) - 1)
+            evolution_maxlen = int(visible_maxlen + history_context)
+            self.state.optimization_individual_index_history = collections.deque(maxlen=evolution_maxlen)
+            self.state.optimization_individual_family_history = collections.deque(maxlen=evolution_maxlen)
             self.state.optimization_evolved_numeric_history = {
-                str(k): collections.deque(maxlen=maxlen)
+                str(k): collections.deque(maxlen=evolution_maxlen)
                 for k in dict(evolution_spec.get("numeric_bounds", {}) or {}).keys()
             }
             self.state.optimization_evolved_categorical_fraction_history = {
                 str(param): {
-                    str(category): collections.deque(maxlen=maxlen)
+                    str(category): collections.deque(maxlen=evolution_maxlen)
                     for category in list(categories or [])
                 }
                 for param, categories in dict(evolution_spec.get("categorical_values", {}) or {}).items()
             }
             self.state.optimization_evolved_categorical_raw_history = {
-                str(param): collections.deque(maxlen=maxlen)
+                str(param): collections.deque(maxlen=evolution_maxlen)
                 for param in dict(evolution_spec.get("categorical_values", {}) or {}).keys()
             }
             self.state.optimization_evolved_categorical_window_history = {
@@ -2651,7 +2646,20 @@ class OptimizationOrchestrationMixin:
                             fam_partition[fam].append(item)
                     for fam in active_families:
                         fam_items = fam_partition.get(fam, [])
+                        fam_best_row = fam_items[0] if fam_items else None
                         fam_best = float(fam_items[0]["fitness"]) if fam_items else float("-inf")
+                        fam_cost = float("nan")
+                        if isinstance(fam_best_row, dict):
+                            fam_metrics = fam_best_row.get("metrics")
+                            if isinstance(fam_metrics, dict):
+                                try:
+                                    fam_cost = float(fam_metrics.get("manufacturing_cost_usd", float("nan")))
+                                except (TypeError, ValueError):
+                                    fam_cost = float("nan")
+                            if not np.isfinite(fam_cost):
+                                fam_candidate = fam_best_row.get("candidate")
+                                if isinstance(fam_candidate, dict):
+                                    fam_cost = float(candidate_manufacturing_cost(fam_candidate))
                         fam_state = cma_states.get(fam, {})
                         cov = fam_state.get("cov") if isinstance(fam_state, dict) else None
                         sigma = float(np.mean(np.diag(np.asarray(cov)))) if cov is not None else float("nan")
@@ -2661,6 +2669,7 @@ class OptimizationOrchestrationMixin:
                             "best_fitness": float(gen_best_fam),
                             "generation": int(gen_idx),
                             "evaluated": int(len(fam_items)),
+                            "solution_cost_usd": float(max(0.0, fam_cost)) if np.isfinite(fam_cost) else float("nan"),
                             "sigma": float(sigma),
                         }
                         fam_deque = per_family_hist.get(fam)
@@ -3375,7 +3384,6 @@ class OptimizationOrchestrationMixin:
         self.optimization_input_gamma_max = float(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_INPUT_GAMMA_MAX", 1.0))
         self.optimization_result_name = ""
         self.optimization_run_headless = False
-        self.optimization_star_history_count = int(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_STAR_HISTORY_COUNT", 5))
         self.optimization_sensor_model_strict_mode = True
         self.optimization_runtime_speed_scale = float(ui_defaults.DEFAULT_OPTIMIZATION_RUNTIME_SPEED_SCALE)
         self.optimization_use_noisy_measurement = bool(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_USE_NOISY_MEASUREMENT", True))

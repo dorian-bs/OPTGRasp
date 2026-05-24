@@ -45,6 +45,22 @@ class TestOptimizationEvolutionMovingAverage(unittest.TestCase):
         self.assertEqual(left, 1.0)
         self.assertEqual(right, 2.0)
 
+    def test_rolling_average_stays_consistent_when_display_window_slides(self):
+        """Validate displayed smoothing remains equal to full-history smoothing."""
+        values = [float(v) for v in range(1, 13)]
+        x_hist = [float(v + 1) for v in range(len(values))]
+        smoothed = UIPlottingMixin._rolling_average(values, window=4)
+
+        clipped_x, clipped_numeric, _clipped_categorical = UIPlottingMixin._clip_optimization_evolution_histories(
+            x_hist,
+            {"young": smoothed},
+            {},
+            max_points=6,
+        )
+
+        self.assertEqual(clipped_x, x_hist[-6:])
+        self.assertEqual(clipped_numeric["young"], smoothed[-6:])
+
 
 if __name__ == "__main__":
     unittest.main()
