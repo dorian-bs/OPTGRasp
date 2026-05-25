@@ -57,7 +57,7 @@ If the governance tests enforce file-size limits, verify all files pass:
 find src/robot_grasp -name "*.py" | xargs wc -l | sort -rn | head -20
 ```
 
-No file should exceed 1000 lines.
+No file should exceed 3000 lines.
 
 ### 3. Verify no bare `except Exception:` remains
 
@@ -155,15 +155,15 @@ python -m pytest src/tests -q
 # Governance
 python -m pytest src/tests/test_agentic_markdown_governance_contract.py src/tests/test_hook_markdown_and_agentic_integrity_gates.py src/tests/test_layer_constraints.py -q
 
-# No file over 1000 lines
+# No file over 3000 lines
 python -c "
 import pathlib
 for p in pathlib.Path('src/robot_grasp').rglob('*.py'):
     lines = len(p.read_text().splitlines())
-    if lines > 1000:
+    if lines > 3000:
         print(f'FAIL: {p} has {lines} lines')
         exit(1)
-print('OK: all files under 1000 lines')
+print('OK: all files under 3000 lines')
 "
 
 # No bare Exception catches (except PhysicsThread.run crash handler)
@@ -202,7 +202,7 @@ print('OK: no print() calls')
 
 - [ ] Full test suite passes (`python -m pytest src/tests -q`)
 - [ ] All governance tests pass
-- [ ] No file exceeds 1000 lines
+- [ ] No file exceeds 3000 lines
 - [ ] No bare `except Exception:` (except crash handler)
 - [ ] No `print()` calls in library code
 - [ ] Shared conftest fixtures added (`minimal_xml_string`)

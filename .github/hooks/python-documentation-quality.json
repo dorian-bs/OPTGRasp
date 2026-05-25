@@ -4,7 +4,7 @@
       {
         "type": "command",
         "matcher": "Bash",
-        "command": "python \".github/hooks/scripts/pre_tool_safety_gate.py\"",
+        "command": "python3 \".github/hooks/scripts/pre_tool_safety_gate.py\"",
         "timeout": 10
       }
     ],
@@ -12,13 +12,13 @@
       {
         "type": "command",
         "matcher": "Edit|Write|NotebookEdit",
-        "command": "python \".github/hooks/scripts/post_tool_gate.py\"",
+        "command": "python3 \".github/hooks/scripts/post_tool_gate.py\"",
         "timeout": 30
       },
       {
         "type": "command",
         "matcher": "Edit|Write",
-        "command": "python \".github/hooks/scripts/post_architecture_gate.py\"",
+        "command": "python3 \".github/hooks/scripts/post_architecture_gate.py\"",
         "timeout": 15
       }
     ]

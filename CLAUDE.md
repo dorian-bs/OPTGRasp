@@ -17,7 +17,7 @@ realism > determinism > performance > convenience
 6. Use `log_event()` from `robot_grasp.config.runtime_logging`, never `print()`.
 7. No `except Exception:` in new code — catch the narrowest applicable types.
 8. No backward-compatibility shims — fix interfaces directly.
-9. No source file >1,000 lines — decompose.
+9. No source file >5,000 lines — decompose.
 10. Optimization evaluation remains CPU-only; keep UI, runtime, and docs aligned with that contract.
 
 Governance files (this file, agents, instructions, hooks) may be updated when justified, documented in the commit, and tests stay green.

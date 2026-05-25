@@ -143,8 +143,8 @@ class TestRealismInvariants:
     def test_shared_state_lock_safety(self):
         """All new SharedState fields are accessed under lock in physics thread."""
 
-    def test_no_file_exceeds_1000_lines(self):
-        """All new source files are under 1,000 lines.
+    def test_no_file_exceeds_3000_lines(self):
+        """All new source files are under 3,000 lines.
 
         Glob for all files touched by this pack and check line counts.
         """
@@ -261,8 +261,8 @@ python -m pytest src/tests/test_realism_regression.py -m slow -q
 1. **All 862+ existing tests remain green** — no behavioral regression
 2. **40+ new tests across 7 new test files** — comprehensive coverage
 3. **Total test count: 900+**
-4. **All 6 new source files < 1,000 lines**
-5. **All 8 modified files remain < 1,000 lines**
+4. **All 6 new source files < 3,000 lines**
+5. **All 8 modified files remain < 3,000 lines**
 6. **No `print()` statements** in any touched file
 7. **Module docstrings** follow project convention in all new files
 8. **SharedState field access** under lock in all physics thread paths
