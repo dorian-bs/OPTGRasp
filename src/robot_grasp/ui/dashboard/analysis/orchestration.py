@@ -50,6 +50,13 @@ from robot_grasp.optimization.core.result_export import (
     fitness_weights_from_config,
     to_jsonable,
 )
+from robot_grasp.optimization.fitness_grid import (
+    FITNESS_GRID_COMPONENTS,
+    build_fitness_grid,
+    coerce_fitness_grid_sample_count,
+    fitness_grid_result_name,
+    fitness_grid_status_label,
+)
 from robot_grasp.optimization.core.engine import (
     ConvergenceDetector,
     cmaes_next_generation_multi_family as _cmaes_next_generation_multi_family_impl,
@@ -218,6 +225,22 @@ class OptimizationOrchestrationMixin:
             "optimization_fitness_smoothness_weight": float(getattr(self, "optimization_fitness_smoothness_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_SMOOTHNESS_WEIGHT", 0.25))),
             "optimization_fitness_effort_weight": float(getattr(self, "optimization_fitness_effort_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_EFFORT_WEIGHT", 0.05))),
             "optimization_fitness_cost_weight": float(getattr(self, "optimization_fitness_cost_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_COST_WEIGHT", 0.0))),
+            "optimization_fitness_grid_enabled": bool(getattr(self, "optimization_fitness_grid_enabled", False)),
+            "optimization_fitness_tracking_min": float(getattr(self, "optimization_fitness_tracking_min", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_TRACKING_WEIGHT", 1.0))),
+            "optimization_fitness_tracking_max": float(getattr(self, "optimization_fitness_tracking_max", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_TRACKING_WEIGHT", 1.0))),
+            "optimization_fitness_tracking_samples": coerce_fitness_grid_sample_count(getattr(self, "optimization_fitness_tracking_samples", 1)),
+            "optimization_fitness_overshoot_min": float(getattr(self, "optimization_fitness_overshoot_min", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_OVERSHOOT_WEIGHT", 0.60))),
+            "optimization_fitness_overshoot_max": float(getattr(self, "optimization_fitness_overshoot_max", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_OVERSHOOT_WEIGHT", 0.60))),
+            "optimization_fitness_overshoot_samples": coerce_fitness_grid_sample_count(getattr(self, "optimization_fitness_overshoot_samples", 1)),
+            "optimization_fitness_smoothness_min": float(getattr(self, "optimization_fitness_smoothness_min", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_SMOOTHNESS_WEIGHT", 0.25))),
+            "optimization_fitness_smoothness_max": float(getattr(self, "optimization_fitness_smoothness_max", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_SMOOTHNESS_WEIGHT", 0.25))),
+            "optimization_fitness_smoothness_samples": coerce_fitness_grid_sample_count(getattr(self, "optimization_fitness_smoothness_samples", 1)),
+            "optimization_fitness_effort_min": float(getattr(self, "optimization_fitness_effort_min", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_EFFORT_WEIGHT", 0.05))),
+            "optimization_fitness_effort_max": float(getattr(self, "optimization_fitness_effort_max", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_EFFORT_WEIGHT", 0.05))),
+            "optimization_fitness_effort_samples": coerce_fitness_grid_sample_count(getattr(self, "optimization_fitness_effort_samples", 1)),
+            "optimization_fitness_cost_min": float(getattr(self, "optimization_fitness_cost_min", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_COST_WEIGHT", 0.0))),
+            "optimization_fitness_cost_max": float(getattr(self, "optimization_fitness_cost_max", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_COST_WEIGHT", 0.0))),
+            "optimization_fitness_cost_samples": coerce_fitness_grid_sample_count(getattr(self, "optimization_fitness_cost_samples", 1)),
             "optimization_fitness_warmup_skip_s": float(getattr(self, "optimization_fitness_warmup_skip_s", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_WARMUP_SKIP_S", 0.05))),
             "optimization_seed": int(getattr(self, "optimization_seed", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_SEED", 0))),
         }
@@ -253,6 +276,7 @@ class OptimizationOrchestrationMixin:
             "Eval Duration (sim s): auto (derived from selected scenario end-times)",
             f"Speed Scale: x{float(params.get('optimization_runtime_speed_scale', ui_defaults.DEFAULT_OPTIMIZATION_RUNTIME_SPEED_SCALE)):.2f}",
             f"Fitness Measurement: {'noisy' if bool(params.get('optimization_use_noisy_measurement', getattr(ui_defaults, 'DEFAULT_OPTIMIZATION_USE_NOISY_MEASUREMENT', True))) else 'ideal'}",
+            f"Fitness Grid Search: {bool(params.get('optimization_fitness_grid_enabled', False))}",
             (
                 "Fitness Weights (tracking, overshoot, smoothness, effort, cost): "
                 f"({float(params.get('optimization_fitness_tracking_weight', getattr(ui_defaults, 'DEFAULT_OPTIMIZATION_FITNESS_TRACKING_WEIGHT', 1.0))):.3f}, "
@@ -389,6 +413,7 @@ class OptimizationOrchestrationMixin:
             "optimization_evolution_use_moving_average",
             "optimization_sensor_model_strict_mode",
             "optimization_use_noisy_measurement",
+            "optimization_fitness_grid_enabled",
         }
         if field not in bool_fields:
             return False
@@ -396,6 +421,8 @@ class OptimizationOrchestrationMixin:
         setattr(self, field, bool(app_data))
 
         if field in {"optimization_coevolve_material", "optimization_coevolve_controller"} and sync_ui:
+            self._sync_optimization_section_visibility()
+        if field == "optimization_fitness_grid_enabled" and sync_ui:
             self._sync_optimization_section_visibility()
         if field == "optimization_evolution_use_moving_average" and sync_ui:
             self._sync_optimization_evolution_plot_series()
@@ -442,7 +469,7 @@ class OptimizationOrchestrationMixin:
         return int(valid_values[0])
 
     def _optimization_float_bounds(self):
-        return {
+        bounds = {
             "optimization_eval_duration_s": (ui_defaults.OPTIMIZATION_EVAL_DURATION_MIN_S, ui_defaults.OPTIMIZATION_EVAL_DURATION_MAX_S),
             "optimization_mutation_std_ratio": (ui_defaults.OPTIMIZATION_MUTATION_STD_RATIO_MIN, ui_defaults.OPTIMIZATION_MUTATION_STD_RATIO_MAX),
             "optimization_young_min": (ui_defaults.OPT_YOUNG_MIN, ui_defaults.OPT_YOUNG_MAX),
@@ -492,6 +519,15 @@ class OptimizationOrchestrationMixin:
             "optimization_fitness_cost_weight": (getattr(ui_defaults, "OPTIMIZATION_FITNESS_COST_WEIGHT_MIN", 0.0), getattr(ui_defaults, "OPTIMIZATION_FITNESS_COST_WEIGHT_MAX", 10.0)),
             "optimization_fitness_warmup_skip_s": (getattr(ui_defaults, "OPTIMIZATION_FITNESS_WARMUP_SKIP_S_MIN", 0.0), getattr(ui_defaults, "OPTIMIZATION_FITNESS_WARMUP_SKIP_S_MAX", 5.0)),
         }
+        for component in FITNESS_GRID_COMPONENTS:
+            bounds[component.min_field] = (float(component.hard_min), float(component.hard_max))
+            bounds[component.max_field] = (float(component.hard_min), float(component.hard_max))
+        return bounds
+
+    def _fitness_grid_sample_count_fields(self) -> set[str]:
+        """Return optimization preference names that hold grid sample counts."""
+
+        return {component.sample_count_field for component in FITNESS_GRID_COMPONENTS}
 
     def _set_optimization_param(self, sender, app_data, user_data):
         field = str(user_data or "").strip()
@@ -2002,7 +2038,14 @@ class OptimizationOrchestrationMixin:
             time.sleep(0.01)
         return False
 
-    def _run_optimization_worker(self, progress_callback=None, raise_on_failure=False):
+    def _run_optimization_worker(
+        self,
+        progress_callback=None,
+        raise_on_failure=False,
+        result_name_override=None,
+        apply_best_on_finish=True,
+        grid_metadata=None,
+    ):
         def _emit_progress(payload):
             if not callable(progress_callback):
                 return
@@ -3018,7 +3061,11 @@ class OptimizationOrchestrationMixin:
                     for row in top_candidates
                 ]
 
-            result_name = str(getattr(self, "optimization_result_name", "") or "").strip()
+            result_name = str(
+                result_name_override
+                if result_name_override is not None
+                else getattr(self, "optimization_result_name", "")
+            ).strip()
             run_wall_s = float(max(0.0, time.perf_counter() - run_wall_start_s))
             preview_overhead_pct = float(
                 (100.0 * parallel_preview_eval_wall_s / run_wall_s)
@@ -3267,6 +3314,8 @@ class OptimizationOrchestrationMixin:
                     ],
                 },
             }
+            if isinstance(grid_metadata, dict):
+                payload["fitness_grid"] = to_jsonable(dict(grid_metadata))
             self.state.save_optimization_result(result_name, payload)
 
             with self.state.lock:
@@ -3336,7 +3385,7 @@ class OptimizationOrchestrationMixin:
                 global_best_row,
                 global_scored_heap,
             )
-            if isinstance(selected_best, dict):
+            if bool(apply_best_on_finish) and isinstance(selected_best, dict):
                 best_candidate_to_apply = dict(selected_best.get("candidate", {}) or {})
                 best_fitness_to_apply = float(selected_best.get("fitness", float("-inf")))
                 best_source = str(selected_best.get("source", "none") or "none")
@@ -3459,7 +3508,125 @@ class OptimizationOrchestrationMixin:
         if failed_exc is not None and bool(raise_on_failure):
             raise failed_exc
 
+    def _run_optimization_grid_worker(self):
+        """Run in-process optimization once for each fitness-grid configuration."""
+
+        original_result_name = str(getattr(self, "optimization_result_name", "") or "").strip()
+        folder_name = original_result_name[:-5] if original_result_name.lower().endswith(".json") else original_result_name
+        original_values = {
+            component.weight_field: float(getattr(self, component.weight_field, component.default_value))
+            for component in FITNESS_GRID_COMPONENTS
+        }
+        original_sample_counts = {
+            component.sample_count_field: coerce_fitness_grid_sample_count(getattr(self, component.sample_count_field, 1))
+            for component in FITNESS_GRID_COMPONENTS
+        }
+        with self.state.lock:
+            baseline_overrides = {
+                str(k): dict(v)
+                for k, v in dict(getattr(self.state, "sensor_model_overrides", {}) or {}).items()
+                if isinstance(k, str) and isinstance(v, dict)
+            }
+
+        grid_payload = dict(self._optimization_preferences_payload())
+        grid_entries = build_fitness_grid(grid_payload)
+        if not grid_entries:
+            with self.state.lock:
+                self.state.optimization_running = False
+                self.state.optimization_status = "grid failed: no fitness configurations"
+            return
+
+        self._optimization_grid_stop_requested = False
+        total_runs = int(len(grid_entries))
+        completed_runs = 0
+        all_best_rows: list[dict] = []
+        global_best_row: dict | None = None
+
+        try:
+            for run_index, entry in enumerate(grid_entries, start=1):
+                if bool(getattr(self, "_optimization_grid_stop_requested", False)):
+                    break
+                with self.state.lock:
+                    if bool(getattr(self.state, "optimization_stop_requested", False)):
+                        break
+
+                for field_name, value in entry.items():
+                    setattr(self, field_name, float(value))
+                result_name = fitness_grid_result_name(folder_name, entry)
+                status_label = fitness_grid_status_label(entry)
+                grid_metadata = {
+                    "enabled": True,
+                    "run_index": int(run_index),
+                    "run_total": int(total_runs),
+                    "result_folder": str(folder_name or "fitness_grid"),
+                    "fitness_weights": dict(entry),
+                    "status_label": str(status_label),
+                }
+
+                def _grid_progress(payload, *, _run_index=run_index, _total_runs=total_runs, _status_label=status_label):
+                    status = str(dict(payload or {}).get("status", "") or "")
+                    with self.state.lock:
+                        if not status:
+                            status = str(getattr(self.state, "optimization_status", "") or "")
+                        self.state.optimization_status = f"grid {_run_index}/{_total_runs} | {status} | {_status_label}"
+
+                self._run_optimization_worker(
+                    progress_callback=_grid_progress,
+                    raise_on_failure=False,
+                    result_name_override=result_name,
+                    apply_best_on_finish=False,
+                    grid_metadata=grid_metadata,
+                )
+                completed_runs += 1
+
+                with self.state.lock:
+                    ranked_rows = list(getattr(self.state, "optimization_best_candidates", []) or [])
+                for row in ranked_rows:
+                    if not isinstance(row, dict):
+                        continue
+                    copied = {
+                        "candidate": dict(row.get("candidate", {}) or {}),
+                        "fitness": float(row.get("fitness", float("-inf"))),
+                        "metrics": dict(row.get("metrics", {}) or {}),
+                        "generation": int(row.get("generation", 0) or 0),
+                        "fitness_grid": dict(grid_metadata),
+                    }
+                    all_best_rows.append(copied)
+                    if global_best_row is None or float(copied["fitness"]) > float(global_best_row.get("fitness", float("-inf"))):
+                        global_best_row = dict(copied)
+        finally:
+            for field_name, value in original_values.items():
+                setattr(self, field_name, float(value))
+            for field_name, value in original_sample_counts.items():
+                setattr(self, field_name, int(value))
+            self.optimization_result_name = original_result_name
+            self._save_optimization_preferences()
+
+        top_limit = int(getattr(ui_defaults, "OPTIMIZATION_RESULT_TOP_K", 10))
+        all_best_rows = sorted(all_best_rows, key=lambda row: float(row.get("fitness", float("-inf"))), reverse=True)[:top_limit]
+        stopped = bool(getattr(self, "_optimization_grid_stop_requested", False))
+        best_candidate = dict(global_best_row.get("candidate", {}) or {}) if isinstance(global_best_row, dict) else {}
+        if best_candidate:
+            self._apply_candidate_to_runtime(best_candidate, baseline_overrides, use_ui_reset=False)
+
+        with self.state.lock:
+            self.state.optimization_best_candidates = list(all_best_rows)
+            self.state.optimization_speed_scale = float(ui_defaults.DEFAULT_OPTIMIZATION_RUNTIME_SPEED_SCALE)
+            self.state.optimization_running = False
+            self.state.optimization_stop_requested = False
+            self.state.optimization_preview_done = False
+            if best_candidate and isinstance(global_best_row, dict):
+                best_fitness = float(global_best_row.get("fitness", float("-inf")))
+                outcome = "stopped" if stopped else "finished"
+                self.state.optimization_status = f"grid {outcome} {completed_runs}/{total_runs} | best={best_fitness:.4f} applied"
+            elif stopped:
+                self.state.optimization_status = f"grid stopped {completed_runs}/{total_runs} | no candidates"
+            else:
+                self.state.optimization_status = f"grid finished {completed_runs}/{total_runs} | no candidates"
+        self._optimization_grid_stop_requested = False
+
     def _stop_optimization(self, sender=None, app_data=None, user_data=None):
+        self._optimization_grid_stop_requested = True
         headless_active = False
         primary = getattr(self, "optimization_headless_process", None)
         if primary is not None and primary.poll() is None:
@@ -3580,6 +3747,22 @@ class OptimizationOrchestrationMixin:
         self.optimization_fitness_smoothness_weight = float(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_SMOOTHNESS_WEIGHT", 0.25))
         self.optimization_fitness_effort_weight = float(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_EFFORT_WEIGHT", 0.05))
         self.optimization_fitness_cost_weight = float(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_COST_WEIGHT", 0.0))
+        self.optimization_fitness_grid_enabled = False
+        self.optimization_fitness_tracking_min = float(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_TRACKING_WEIGHT", 1.0))
+        self.optimization_fitness_tracking_max = float(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_TRACKING_WEIGHT", 1.0))
+        self.optimization_fitness_tracking_samples = 1
+        self.optimization_fitness_overshoot_min = float(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_OVERSHOOT_WEIGHT", 0.60))
+        self.optimization_fitness_overshoot_max = float(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_OVERSHOOT_WEIGHT", 0.60))
+        self.optimization_fitness_overshoot_samples = 1
+        self.optimization_fitness_smoothness_min = float(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_SMOOTHNESS_WEIGHT", 0.25))
+        self.optimization_fitness_smoothness_max = float(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_SMOOTHNESS_WEIGHT", 0.25))
+        self.optimization_fitness_smoothness_samples = 1
+        self.optimization_fitness_effort_min = float(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_EFFORT_WEIGHT", 0.05))
+        self.optimization_fitness_effort_max = float(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_EFFORT_WEIGHT", 0.05))
+        self.optimization_fitness_effort_samples = 1
+        self.optimization_fitness_cost_min = float(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_COST_WEIGHT", 0.0))
+        self.optimization_fitness_cost_max = float(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_COST_WEIGHT", 0.0))
+        self.optimization_fitness_cost_samples = 1
         self.optimization_fitness_warmup_skip_s = float(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_WARMUP_SKIP_S", 0.05))
         self.optimization_current_run_params = {}
 

@@ -400,6 +400,20 @@ class TestPersistenceServiceValidation(unittest.TestCase):
         self.assertEqual(first_data["best_fitness"], 0.9)
         self.assertEqual(second_data["best_fitness"], 0.8)
 
+    def test_save_optimization_result_supports_relative_subfolder(self):
+        """Save grid-search results inside a named optimization-result folder."""
+        payload = {"best_fitness": 0.7}
+
+        success, name = self.service.write_optimization_result("grid_batch/fitness_trk_1", payload)
+
+        self.assertTrue(success)
+        self.assertEqual(name, "grid_batch/fitness_trk_1.json")
+        self.assertTrue((self.service.optimization_results_dir() / name).exists())
+        self.assertTrue((self.service.paper_results_dir() / name).exists())
+        data = self.service.read_optimization_result("grid_batch/fitness_trk_1")
+        self.assertIsNotNone(data)
+        self.assertEqual(data["best_fitness"], 0.7)
+
     def test_load_invalid_optimization_result_still_returns_data(self):
         """Invalid optimization result on load returns data with warning."""
         out_dir = self.service.optimization_results_dir()

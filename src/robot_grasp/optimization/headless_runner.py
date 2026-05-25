@@ -17,6 +17,7 @@ Invariants and safety constraints:
 
 from __future__ import annotations
 
+import inspect
 import json
 import logging
 import time
@@ -25,9 +26,14 @@ from typing import Any
 
 from robot_grasp.config.paths import ASSETS_DIR
 from robot_grasp.config.runtime_logging import log_event
-from robot_grasp.robotics.robots.profiles import default_scenario_for_xml
-from robot_grasp.robotics.control.inference.actuator_limits import infer_lift_target_bounds
 from robot_grasp.optimization.core import defaults as opt_defaults
+from robot_grasp.optimization.fitness_grid import (
+    build_fitness_grid,
+    fitness_grid_result_name,
+    fitness_grid_status_label,
+)
+from robot_grasp.robotics.control.inference.actuator_limits import infer_lift_target_bounds
+from robot_grasp.robotics.robots.profiles import default_scenario_for_xml
 
 
 logger = logging.getLogger(__name__)
@@ -377,6 +383,91 @@ def _apply_config(session: Any, config: dict[str, Any]) -> None:
     session.optimization_worker_thread = None
 
 
+def _run_headless_session_worker(
+    session: Any,
+    *,
+    progress_callback: Any,
+    raise_on_failure: bool,
+    result_name: str,
+    apply_best_on_finish: bool,
+    grid_metadata: dict[str, Any],
+) -> None:
+    """Run a headless session with optional newer worker keyword arguments."""
+
+    worker = getattr(session, "_run_optimization_worker")
+    kwargs: dict[str, Any] = {
+        "progress_callback": progress_callback,
+        "raise_on_failure": bool(raise_on_failure),
+    }
+    try:
+        parameters = inspect.signature(worker).parameters
+    except (TypeError, ValueError):
+        parameters = {}
+    if "result_name_override" in parameters:
+        kwargs["result_name_override"] = str(result_name)
+    if "apply_best_on_finish" in parameters:
+        kwargs["apply_best_on_finish"] = bool(apply_best_on_finish)
+    if "grid_metadata" in parameters:
+        kwargs["grid_metadata"] = dict(grid_metadata)
+    worker(**kwargs)
+
+
+def _write_grid_progress(
+    state: Any,
+    session: Any,
+    progress_path: Path | None,
+    xml_rel_path: str,
+    xml_index: int,
+    xml_total: int,
+    grid_index: int,
+    grid_total: int,
+    grid_enabled: bool,
+    grid_entry: dict[str, float],
+    status_prefix: str,
+    grid_label: str,
+    done: bool,
+) -> None:
+    """Write one headless progress snapshot for a grid or single run."""
+
+    with state.lock:
+        duration_hist = [float(v) for v in list(getattr(state, "optimization_generation_duration_history", []))]
+        mean_hist = [float(v) for v in list(getattr(state, "optimization_generation_history", []))]
+        best_hist = [float(v) for v in list(getattr(state, "optimization_best_history", []))]
+        best_fit = float(getattr(state, "optimization_best_fitness", float("-inf")))
+        status = str(getattr(state, "optimization_status", "") or "")
+        generation = int(getattr(state, "optimization_generation", 0) or 0)
+        generations = int(
+            getattr(state, "optimization_total_generations", session.optimization_generations)
+            or session.optimization_generations
+        )
+
+    status_text = str(status or "")
+    if grid_enabled:
+        status_text = f"{status_prefix}{status_text} | {grid_label}".strip()
+
+    _write_progress_file(
+        progress_path,
+        {
+            "xml": str(xml_rel_path),
+            "xml_index": int(xml_index),
+            "xml_total": int(xml_total),
+            "grid_index": int(grid_index),
+            "grid_total": int(grid_total),
+            "fitness_grid_enabled": bool(grid_enabled),
+            "fitness_grid_weights": dict(grid_entry),
+            "generation": int(generation),
+            "generations": int(generations),
+            "best_fitness": float(best_fit),
+            "generation_duration_history": duration_hist,
+            "generation_mean_history": mean_hist,
+            "generation_best_history": best_hist,
+            "status": status_text,
+            "done": bool(done),
+            **_snapshot_evolution_data(state),
+        },
+    )
+
+
 def run_headless_optimization_batch(
     config: dict[str, Any],
     xml_list: list[str] | None,
@@ -437,63 +528,34 @@ def run_headless_optimization_batch(
     else:
         session = build_headless_session(state, config)
 
-    results = []
+    grid_enabled = bool(config.get("optimization_fitness_grid_enabled", False))
+    grid_entries = build_fitness_grid(config) if grid_enabled else [{}]
+    if not grid_entries:
+        grid_entries = [{}]
 
-    for xml_rel_path in xmls:
-        xml_index = int(len(results))
+    results = []
+    grid_best_candidates: list[dict[str, Any]] = []
+
+    for xml_index, xml_rel_path in enumerate(xmls):
         _apply_runtime_config_to_state(state, config, xml_rel_path, request_reset=True)
         if not _wait_for_reset_cycle(state):
             raise RuntimeError(
                 f"Runtime reset timed out for xml '{xml_rel_path}'. Strict sensor model checks may have rejected the active sensor configuration."
             )
 
-        session.optimization_result_name = _headless_result_base_name(config, result_prefix)
+        for grid_index, grid_entry in enumerate(grid_entries, start=1):
+            for field_name, value in dict(grid_entry).items():
+                setattr(session, str(field_name), float(value))
 
-        _write_progress_file(
-            progress_path,
-            {
-                "xml": str(xml_rel_path),
-                "xml_index": int(xml_index),
-                "xml_total": int(len(xmls)),
-                "generation": 0,
-                "generations": int(session.optimization_generations),
-                "best_fitness": float("-inf"),
-                "generation_duration_history": [],
-                "generation_mean_history": [],
-                "generation_best_history": [],
-                "individual_index_history": [],
-                "evolved_numeric_history": {},
-                "evolved_categorical_fraction_history": {},
-                "evolved_categorical_raw_history": {},
-                "per_family_best_history": {},
-                "per_family_stats": {},
-                "status": f"running {xml_rel_path} generation 0/{int(session.optimization_generations)}",
-                "done": False,
-            },
-        )
+            base_result_name = _headless_result_base_name(config, result_prefix)
+            if grid_enabled:
+                session.optimization_result_name = fitness_grid_result_name(base_result_name, grid_entry)
+                grid_label = fitness_grid_status_label(grid_entry)
+            else:
+                session.optimization_result_name = base_result_name
+                grid_label = ""
 
-        log_event(
-            logger,
-            logging.INFO,
-            "headless_optimization_xml_start",
-            "Running headless optimization for XML",
-            xml=str(xml_rel_path),
-            result_name=str(session.optimization_result_name),
-            xml_index=int(xml_index),
-            xml_total=int(len(xmls)),
-        )
-
-        def _on_generation_progress(_payload: dict[str, Any]) -> None:
-            with state.lock:
-                duration_hist = [float(v) for v in list(getattr(state, "optimization_generation_duration_history", []))]
-                mean_hist = [float(v) for v in list(getattr(state, "optimization_generation_history", []))]
-                best_hist = [float(v) for v in list(getattr(state, "optimization_best_history", []))]
-                best_fit = float(getattr(state, "optimization_best_fitness", float("-inf")))
-                status = str(getattr(state, "optimization_status", "") or "")
-                generation = int(getattr(state, "optimization_generation", 0) or 0)
-                generations = int(getattr(state, "optimization_total_generations", session.optimization_generations) or session.optimization_generations)
-
-            evolution_data = _snapshot_evolution_data(state)
+            status_prefix = f"grid {grid_index}/{len(grid_entries)} | " if grid_enabled else ""
 
             _write_progress_file(
                 progress_path,
@@ -501,67 +563,163 @@ def run_headless_optimization_batch(
                     "xml": str(xml_rel_path),
                     "xml_index": int(xml_index),
                     "xml_total": int(len(xmls)),
-                    "generation": int(generation),
-                    "generations": int(generations),
-                    "best_fitness": float(best_fit),
-                    "generation_duration_history": duration_hist,
-                    "generation_mean_history": mean_hist,
-                    "generation_best_history": best_hist,
-                    "status": str(status),
-                    "done": bool(_payload.get("done", False)),
-                    **evolution_data,
+                    "grid_index": int(grid_index),
+                    "grid_total": int(len(grid_entries)),
+                    "fitness_grid_enabled": bool(grid_enabled),
+                    "fitness_grid_weights": dict(grid_entry),
+                    "generation": 0,
+                    "generations": int(session.optimization_generations),
+                    "best_fitness": float("-inf"),
+                    "generation_duration_history": [],
+                    "generation_mean_history": [],
+                    "generation_best_history": [],
+                    "individual_index_history": [],
+                    "evolved_numeric_history": {},
+                    "evolved_categorical_fraction_history": {},
+                    "evolved_categorical_raw_history": {},
+                    "per_family_best_history": {},
+                    "per_family_stats": {},
+                    "status": f"{status_prefix}running {xml_rel_path} generation 0/{int(session.optimization_generations)} {grid_label}".strip(),
+                    "done": False,
                 },
             )
 
-        session._run_optimization_worker(progress_callback=_on_generation_progress, raise_on_failure=True)
-
-        with state.lock:
-            result_entry = {
-                "xml": str(xml_rel_path),
-                "result_file": str(getattr(state, "optimization_saved_result_name", "") or ""),
-                "best_fitness": float(getattr(state, "optimization_best_fitness", float("-inf"))),
-                "status": str(getattr(state, "optimization_status", "") or ""),
-            }
-            best_candidates_raw = list(getattr(state, "optimization_best_candidates", []))
-            results.append(
-                dict(result_entry)
+            log_event(
+                logger,
+                logging.INFO,
+                "headless_optimization_xml_start",
+                "Running headless optimization for XML",
+                xml=str(xml_rel_path),
+                result_name=str(session.optimization_result_name),
+                xml_index=int(xml_index),
+                xml_total=int(len(xmls)),
+                grid_index=int(grid_index),
+                grid_total=int(len(grid_entries)),
             )
 
-        best_candidates_serialized = []
-        for row in best_candidates_raw:
-            if not isinstance(row, dict):
-                continue
-            best_candidates_serialized.append({
-                "candidate": dict(row.get("candidate", {}) or {}),
-                "fitness": float(row.get("fitness", float("-inf"))),
-                "metrics": dict(row.get("metrics", {}) or {}),
-                "generation": int(row.get("generation", 0) or 0),
-            })
+            def _on_generation_progress(_payload: dict[str, Any]) -> None:
+                _write_grid_progress(
+                    state,
+                    session,
+                    progress_path,
+                    xml_rel_path,
+                    xml_index,
+                    len(xmls),
+                    grid_index,
+                    len(grid_entries),
+                    grid_enabled,
+                    grid_entry,
+                    status_prefix,
+                    grid_label,
+                    bool(_payload.get("done", False)),
+                )
 
-        with state.lock:
-            final_generation_duration_history = [
-                float(v) for v in list(getattr(state, "optimization_generation_duration_history", []))
-            ]
-            final_generation_mean_history = [float(v) for v in list(getattr(state, "optimization_generation_history", []))]
-            final_generation_best_history = [float(v) for v in list(getattr(state, "optimization_best_history", []))]
+            _run_headless_session_worker(
+                session,
+                progress_callback=_on_generation_progress,
+                raise_on_failure=True,
+                result_name=str(session.optimization_result_name),
+                apply_best_on_finish=False,
+                grid_metadata={
+                    "enabled": bool(grid_enabled),
+                    "run_index": int(grid_index),
+                    "run_total": int(len(grid_entries)),
+                    "result_folder": str(base_result_name or "fitness_grid"),
+                    "fitness_weights": dict(grid_entry),
+                    "status_label": str(grid_label),
+                },
+            )
 
+            with state.lock:
+                result_entry = {
+                    "xml": str(xml_rel_path),
+                    "result_file": str(getattr(state, "optimization_saved_result_name", "") or ""),
+                    "best_fitness": float(getattr(state, "optimization_best_fitness", float("-inf"))),
+                    "status": str(getattr(state, "optimization_status", "") or ""),
+                    "grid_index": int(grid_index),
+                    "grid_total": int(len(grid_entries)),
+                    "fitness_grid_weights": dict(grid_entry),
+                }
+                best_candidates_raw = list(getattr(state, "optimization_best_candidates", []))
+                results.append(dict(result_entry))
+
+            best_candidates_serialized = []
+            for row in best_candidates_raw:
+                if not isinstance(row, dict):
+                    continue
+                best_candidates_serialized.append({
+                    "candidate": dict(row.get("candidate", {}) or {}),
+                    "fitness": float(row.get("fitness", float("-inf"))),
+                    "metrics": dict(row.get("metrics", {}) or {}),
+                    "generation": int(row.get("generation", 0) or 0),
+                })
+            if grid_enabled:
+                for row in best_candidates_serialized:
+                    copied = dict(row)
+                    copied["xml"] = str(result_entry["xml"])
+                    copied["result_file"] = str(result_entry["result_file"])
+                    copied["fitness_grid_weights"] = dict(grid_entry)
+                    copied["grid_index"] = int(grid_index)
+                    copied["grid_total"] = int(len(grid_entries))
+                    grid_best_candidates.append(copied)
+
+            with state.lock:
+                final_generation_duration_history = [
+                    float(v) for v in list(getattr(state, "optimization_generation_duration_history", []))
+                ]
+                final_generation_mean_history = [float(v) for v in list(getattr(state, "optimization_generation_history", []))]
+                final_generation_best_history = [float(v) for v in list(getattr(state, "optimization_best_history", []))]
+
+            _write_progress_file(
+                progress_path,
+                {
+                    "xml": str(xml_rel_path),
+                    "xml_index": int(xml_index),
+                    "xml_total": int(len(xmls)),
+                    "grid_index": int(grid_index),
+                    "grid_total": int(len(grid_entries)),
+                    "fitness_grid_enabled": bool(grid_enabled),
+                    "fitness_grid_weights": dict(grid_entry),
+                    "generation": int(session.optimization_generations),
+                    "generations": int(session.optimization_generations),
+                    "best_fitness": float(result_entry["best_fitness"]),
+                    "generation_duration_history": final_generation_duration_history,
+                    "generation_mean_history": final_generation_mean_history,
+                    "generation_best_history": final_generation_best_history,
+                    "status": str(result_entry["status"]),
+                    "done": True,
+                    "result_file": str(result_entry["result_file"]),
+                    "best_candidates": best_candidates_serialized,
+                    **_snapshot_evolution_data(state),
+                },
+            )
+
+    if grid_enabled and grid_best_candidates:
+        grid_best_candidates.sort(key=lambda row: float(row.get("fitness", float("-inf"))), reverse=True)
+        top_candidates = grid_best_candidates[: int(getattr(opt_defaults, "OPTIMIZATION_RESULT_TOP_K", 10))]
+        top = dict(top_candidates[0])
         _write_progress_file(
             progress_path,
             {
-                "xml": str(xml_rel_path),
-                "xml_index": int(xml_index),
+                "xml": str(top.get("xml", "")),
+                "xml_index": 0,
                 "xml_total": int(len(xmls)),
+                "grid_index": int(top.get("grid_index", 0) or 0),
+                "grid_total": int(len(grid_entries)),
+                "fitness_grid_enabled": True,
+                "fitness_grid_weights": dict(top.get("fitness_grid_weights", {}) or {}),
                 "generation": int(session.optimization_generations),
                 "generations": int(session.optimization_generations),
-                "best_fitness": float(result_entry["best_fitness"]),
-                "generation_duration_history": final_generation_duration_history,
-                "generation_mean_history": final_generation_mean_history,
-                "generation_best_history": final_generation_best_history,
-                "status": str(result_entry["status"]),
+                "best_fitness": float(top.get("fitness", float("-inf"))),
+                "generation_duration_history": [],
+                "generation_mean_history": [],
+                "generation_best_history": [],
+                "status": f"grid finished {int(len(results))}/{int(len(xmls) * len(grid_entries))} | best={float(top.get('fitness', float('-inf'))):.4f}",
                 "done": True,
-                "result_file": str(result_entry["result_file"]),
-                "best_candidates": best_candidates_serialized,
-                **_snapshot_evolution_data(state),
+                "result_file": str(top.get("result_file", "")),
+                "best_candidates": top_candidates,
+                "per_family_best_history": {},
+                "per_family_stats": {},
             },
         )
 

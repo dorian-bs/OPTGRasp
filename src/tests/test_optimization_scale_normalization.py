@@ -17,6 +17,11 @@ from unittest.mock import patch
 
 import numpy as np
 
+from robot_grasp.optimization.fitness_grid import (
+    FITNESS_GRID_COMPONENTS,
+    build_fitness_grid,
+    fitness_grid_values,
+)
 from robot_grasp.optimization.variables.registry import (
     CONTROLLER_GENE_LABELS,
     CONTROLLER_GENE_ORDER,
@@ -81,6 +86,34 @@ class TestOptimizationScaleNormalization(unittest.TestCase):
             int(payload["optimization_parallel_workers"]),
             int(ui_defaults.OPTIMIZATION_PARALLEL_WORKERS_MIN),
         )
+
+    def test_fitness_grid_sample_count_builds_inclusive_equal_spacing(self):
+        """Validate sample-count grid entries use inclusive equal spacing."""
+        config = {
+            "optimization_fitness_tracking_min": 0.0,
+            "optimization_fitness_tracking_max": 1.0,
+            "optimization_fitness_tracking_samples": 5,
+        }
+
+        grid = build_fitness_grid(config)
+        tracking_values = [float(row["optimization_fitness_tracking_weight"]) for row in grid]
+
+        self.assertEqual(tracking_values, [0.0, 0.25, 0.5, 0.75, 1.0])
+
+    def test_fitness_grid_equal_range_collapses_to_fixed_value(self):
+        """Validate equal min/max values produce one fixed fitness value."""
+        tracking = next(component for component in FITNESS_GRID_COMPONENTS if component.key == "tracking")
+
+        values = fitness_grid_values(
+            {
+                "optimization_fitness_tracking_min": 0.4,
+                "optimization_fitness_tracking_max": 0.4,
+                "optimization_fitness_tracking_samples": 9,
+            },
+            tracking,
+        )
+
+        self.assertEqual(values, [0.4])
 
     def test_candidate_vector_is_unit_normalized_for_mixed_scales(self):
         """Validate candidate vector is unit normalized for mixed scales."""

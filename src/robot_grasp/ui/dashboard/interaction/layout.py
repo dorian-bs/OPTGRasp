@@ -24,6 +24,11 @@ from robot_grasp.config.scenarios import (
     scenario_id_to_label,
     scenario_label_to_id,
 )
+from robot_grasp.optimization.fitness_grid import (
+    FITNESS_GRID_COMPONENTS,
+    FITNESS_GRID_SAMPLE_COUNT_MAX,
+    FITNESS_GRID_SAMPLE_COUNT_MIN,
+)
 from robot_grasp.robotics.sensing import defaults as sensor_defaults
 from robot_grasp.simulator import object_xml_library as _object_xml_library
 import robot_grasp.ui.runtime.shared.defaults as ui_defaults
@@ -1118,71 +1123,121 @@ class UILayoutMixin:
                                     with dpg.collapsing_header(label="Fitness Tuning", default_open=False, tag="ui_opt_fitness_tuning_tree"):
                                         with dpg.tooltip(parent="ui_opt_fitness_tuning_tree"):
                                             dpg.add_text("Fitness formula: -(tracking_w*mean_abs_error + overshoot_w*mean_overshoot + smoothness_w*(std_abs_error + mean_abs_consecutive_diff) + effort_w*mean_abs_cmd + cost_w*normalized_manufacturing_cost)", wrap=300)
-                                        dpg.add_slider_float(
-                                            label="Tracking Weight",
-                                            default_value=float(getattr(self, "optimization_fitness_tracking_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_TRACKING_WEIGHT", 1.0))),
-                                            min_value=float(getattr(ui_defaults, "OPTIMIZATION_FITNESS_TRACKING_WEIGHT_MIN", 0.0)),
-                                            max_value=float(getattr(ui_defaults, "OPTIMIZATION_FITNESS_TRACKING_WEIGHT_MAX", 10.0)),
+                                        dpg.add_checkbox(
+                                            label="Grid Search",
+                                            default_value=bool(getattr(self, "optimization_fitness_grid_enabled", False)),
                                             callback=self._set_optimization_param,
-                                            user_data="optimization_fitness_tracking_weight",
-                                            width=compact_slider_w,
-                                            format="%.3f",
-                                            tag="ui_opt_fit_tracking_weight",
+                                            user_data="optimization_fitness_grid_enabled",
+                                            tag="ui_opt_fitness_grid_enabled",
                                         )
-                                        with dpg.tooltip(parent="ui_opt_fit_tracking_weight"):
-                                            dpg.add_text("Tracking Weight: Penalizes force-tracking error (|target - measured|). This is the primary grasp-performance objective.", wrap=300)
-                                        dpg.add_slider_float(
-                                            label="Overshoot Weight",
-                                            default_value=float(getattr(self, "optimization_fitness_overshoot_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_OVERSHOOT_WEIGHT", 0.60))),
-                                            min_value=float(getattr(ui_defaults, "OPTIMIZATION_FITNESS_OVERSHOOT_WEIGHT_MIN", 0.0)),
-                                            max_value=float(getattr(ui_defaults, "OPTIMIZATION_FITNESS_OVERSHOOT_WEIGHT_MAX", 10.0)),
-                                            callback=self._set_optimization_param,
-                                            user_data="optimization_fitness_overshoot_weight",
-                                            width=compact_slider_w,
-                                            format="%.3f",
-                                            tag="ui_opt_fit_overshoot_weight",
-                                        )
-                                        with dpg.tooltip(parent="ui_opt_fit_overshoot_weight"):
-                                            dpg.add_text("Overshoot Weight: Penalizes measured force exceeding target magnitude, reducing aggressive transients during contact.", wrap=300)
-                                        dpg.add_slider_float(
-                                            label="Smoothness Weight",
-                                            default_value=float(getattr(self, "optimization_fitness_smoothness_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_SMOOTHNESS_WEIGHT", 0.25))),
-                                            min_value=float(getattr(ui_defaults, "OPTIMIZATION_FITNESS_SMOOTHNESS_WEIGHT_MIN", 0.0)),
-                                            max_value=float(getattr(ui_defaults, "OPTIMIZATION_FITNESS_SMOOTHNESS_WEIGHT_MAX", 10.0)),
-                                            callback=self._set_optimization_param,
-                                            user_data="optimization_fitness_smoothness_weight",
-                                            width=compact_slider_w,
-                                            format="%.3f",
-                                            tag="ui_opt_fit_smoothness_weight",
-                                        )
-                                        with dpg.tooltip(parent="ui_opt_fit_smoothness_weight"):
-                                            dpg.add_text("Smoothness Weight: Combines tracking-error variation and step-to-step jitter, replacing separate stability/noise weights.", wrap=300)
-                                        dpg.add_slider_float(
-                                            label="Effort Weight",
-                                            default_value=float(getattr(self, "optimization_fitness_effort_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_EFFORT_WEIGHT", 0.05))),
-                                            min_value=float(getattr(ui_defaults, "OPTIMIZATION_FITNESS_EFFORT_WEIGHT_MIN", 0.0)),
-                                            max_value=float(getattr(ui_defaults, "OPTIMIZATION_FITNESS_EFFORT_WEIGHT_MAX", 5.0)),
-                                            callback=self._set_optimization_param,
-                                            user_data="optimization_fitness_effort_weight",
-                                            width=compact_slider_w,
-                                            format="%.3f",
-                                            tag="ui_opt_fit_effort_weight",
-                                        )
-                                        with dpg.tooltip(parent="ui_opt_fit_effort_weight"):
-                                            dpg.add_text("Effort Weight: Penalizes actuator command magnitude, preferring lower-control-effort settings when tracking is comparable.", wrap=300)
-                                        dpg.add_slider_float(
-                                            label="Manufacturing Cost Weight",
-                                            default_value=float(getattr(self, "optimization_fitness_cost_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_COST_WEIGHT", 0.0))),
-                                            min_value=float(getattr(ui_defaults, "OPTIMIZATION_FITNESS_COST_WEIGHT_MIN", 0.0)),
-                                            max_value=float(getattr(ui_defaults, "OPTIMIZATION_FITNESS_COST_WEIGHT_MAX", 10.0)),
-                                            callback=self._set_optimization_param,
-                                            user_data="optimization_fitness_cost_weight",
-                                            width=compact_slider_w,
-                                            format="%.3f",
-                                            tag="ui_opt_fit_cost_weight",
-                                        )
-                                        with dpg.tooltip(parent="ui_opt_fit_cost_weight"):
-                                            dpg.add_text("Manufacturing Cost Weight: Penalizes the estimated hardware cost of the candidate fingertip sensor family plus noise-quality preset.", wrap=300)
+                                        with dpg.group(tag="ui_opt_fitness_fixed_group", show=(not bool(getattr(self, "optimization_fitness_grid_enabled", False)))):
+                                            dpg.add_slider_float(
+                                                label="Tracking Weight",
+                                                default_value=float(getattr(self, "optimization_fitness_tracking_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_TRACKING_WEIGHT", 1.0))),
+                                                min_value=float(getattr(ui_defaults, "OPTIMIZATION_FITNESS_TRACKING_WEIGHT_MIN", 0.0)),
+                                                max_value=float(getattr(ui_defaults, "OPTIMIZATION_FITNESS_TRACKING_WEIGHT_MAX", 10.0)),
+                                                callback=self._set_optimization_param,
+                                                user_data="optimization_fitness_tracking_weight",
+                                                width=compact_slider_w,
+                                                format="%.3f",
+                                                tag="ui_opt_fit_tracking_weight",
+                                            )
+                                            with dpg.tooltip(parent="ui_opt_fit_tracking_weight"):
+                                                dpg.add_text("Tracking Weight: Penalizes force-tracking error (|target - measured|). This is the primary grasp-performance objective.", wrap=300)
+                                            dpg.add_slider_float(
+                                                label="Overshoot Weight",
+                                                default_value=float(getattr(self, "optimization_fitness_overshoot_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_OVERSHOOT_WEIGHT", 0.60))),
+                                                min_value=float(getattr(ui_defaults, "OPTIMIZATION_FITNESS_OVERSHOOT_WEIGHT_MIN", 0.0)),
+                                                max_value=float(getattr(ui_defaults, "OPTIMIZATION_FITNESS_OVERSHOOT_WEIGHT_MAX", 10.0)),
+                                                callback=self._set_optimization_param,
+                                                user_data="optimization_fitness_overshoot_weight",
+                                                width=compact_slider_w,
+                                                format="%.3f",
+                                                tag="ui_opt_fit_overshoot_weight",
+                                            )
+                                            with dpg.tooltip(parent="ui_opt_fit_overshoot_weight"):
+                                                dpg.add_text("Overshoot Weight: Penalizes measured force exceeding target magnitude, reducing aggressive transients during contact.", wrap=300)
+                                            dpg.add_slider_float(
+                                                label="Smoothness Weight",
+                                                default_value=float(getattr(self, "optimization_fitness_smoothness_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_SMOOTHNESS_WEIGHT", 0.25))),
+                                                min_value=float(getattr(ui_defaults, "OPTIMIZATION_FITNESS_SMOOTHNESS_WEIGHT_MIN", 0.0)),
+                                                max_value=float(getattr(ui_defaults, "OPTIMIZATION_FITNESS_SMOOTHNESS_WEIGHT_MAX", 10.0)),
+                                                callback=self._set_optimization_param,
+                                                user_data="optimization_fitness_smoothness_weight",
+                                                width=compact_slider_w,
+                                                format="%.3f",
+                                                tag="ui_opt_fit_smoothness_weight",
+                                            )
+                                            with dpg.tooltip(parent="ui_opt_fit_smoothness_weight"):
+                                                dpg.add_text("Smoothness Weight: Combines tracking-error variation and step-to-step jitter, replacing separate stability/noise weights.", wrap=300)
+                                            dpg.add_slider_float(
+                                                label="Effort Weight",
+                                                default_value=float(getattr(self, "optimization_fitness_effort_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_EFFORT_WEIGHT", 0.05))),
+                                                min_value=float(getattr(ui_defaults, "OPTIMIZATION_FITNESS_EFFORT_WEIGHT_MIN", 0.0)),
+                                                max_value=float(getattr(ui_defaults, "OPTIMIZATION_FITNESS_EFFORT_WEIGHT_MAX", 5.0)),
+                                                callback=self._set_optimization_param,
+                                                user_data="optimization_fitness_effort_weight",
+                                                width=compact_slider_w,
+                                                format="%.3f",
+                                                tag="ui_opt_fit_effort_weight",
+                                            )
+                                            with dpg.tooltip(parent="ui_opt_fit_effort_weight"):
+                                                dpg.add_text("Effort Weight: Penalizes actuator command magnitude, preferring lower-control-effort settings when tracking is comparable.", wrap=300)
+                                            dpg.add_slider_float(
+                                                label="Manufacturing Cost Weight",
+                                                default_value=float(getattr(self, "optimization_fitness_cost_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_COST_WEIGHT", 0.0))),
+                                                min_value=float(getattr(ui_defaults, "OPTIMIZATION_FITNESS_COST_WEIGHT_MIN", 0.0)),
+                                                max_value=float(getattr(ui_defaults, "OPTIMIZATION_FITNESS_COST_WEIGHT_MAX", 10.0)),
+                                                callback=self._set_optimization_param,
+                                                user_data="optimization_fitness_cost_weight",
+                                                width=compact_slider_w,
+                                                format="%.3f",
+                                                tag="ui_opt_fit_cost_weight",
+                                            )
+                                            with dpg.tooltip(parent="ui_opt_fit_cost_weight"):
+                                                dpg.add_text("Manufacturing Cost Weight: Penalizes the estimated hardware cost of the candidate fingertip sensor family plus noise-quality preset.", wrap=300)
+                                        with dpg.group(tag="ui_opt_fitness_grid_group", show=bool(getattr(self, "optimization_fitness_grid_enabled", False))):
+                                            for component in FITNESS_GRID_COMPONENTS:
+                                                with dpg.group(horizontal=True):
+                                                    dpg.add_text(component.label)
+                                                    dpg.add_input_float(
+                                                        label="Min",
+                                                        default_value=float(getattr(self, component.min_field, component.default_value)),
+                                                        min_value=float(component.hard_min),
+                                                        max_value=float(component.hard_max),
+                                                        min_clamped=True,
+                                                        max_clamped=True,
+                                                        callback=self._set_optimization_param,
+                                                        user_data=component.min_field,
+                                                        width=80,
+                                                        format="%.3f",
+                                                        tag=f"ui_opt_fit_{component.key}_min",
+                                                    )
+                                                    dpg.add_input_float(
+                                                        label="Max",
+                                                        default_value=float(getattr(self, component.max_field, component.default_value)),
+                                                        min_value=float(component.hard_min),
+                                                        max_value=float(component.hard_max),
+                                                        min_clamped=True,
+                                                        max_clamped=True,
+                                                        callback=self._set_optimization_param,
+                                                        user_data=component.max_field,
+                                                        width=80,
+                                                        format="%.3f",
+                                                        tag=f"ui_opt_fit_{component.key}_max",
+                                                    )
+                                                    dpg.add_input_int(
+                                                        label="Samples",
+                                                        default_value=int(getattr(self, component.sample_count_field, 1)),
+                                                        min_value=int(FITNESS_GRID_SAMPLE_COUNT_MIN),
+                                                        max_value=int(FITNESS_GRID_SAMPLE_COUNT_MAX),
+                                                        min_clamped=True,
+                                                        max_clamped=True,
+                                                        callback=self._set_optimization_param,
+                                                        user_data=component.sample_count_field,
+                                                        width=70,
+                                                        tag=f"ui_opt_fit_{component.key}_samples",
+                                                    )
                                         dpg.add_input_float(
                                             label="Warmup Skip (s)",
                                             default_value=float(getattr(self, "optimization_fitness_warmup_skip_s", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_WARMUP_SKIP_S", 0.05))),

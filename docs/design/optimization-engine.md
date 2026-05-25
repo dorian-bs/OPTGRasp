@@ -110,7 +110,7 @@ from `optimization_preferences_defaults()`.
 | Controller search surface | `optimization_controller_genes_text`, `optimization_controller_types_text`, `optimization_input_filter_methods_text` | Chooses which controller parameters and filter methods can evolve |
 | Evolution budget | `optimization_pop_size`, `optimization_generations`, `optimization_parallel_workers`, `optimization_algorithm`, `optimization_seed`, `optimization_cma_*` | Sets population size, generation count, worker count, algorithm, and CMA-ES tuning |
 | Runtime and realism | `optimization_eval_duration_s`, `optimization_runtime_speed_scale`, `optimization_sensor_model_strict_mode`, `optimization_use_noisy_measurement` | Controls evaluation duration, simulation speed, strict sensor validation, and noisy measurement use |
-| Objective weights | `optimization_fitness_tracking_weight`, `optimization_fitness_overshoot_weight`, `optimization_fitness_smoothness_weight`, `optimization_fitness_effort_weight`, `optimization_fitness_cost_weight`, `optimization_fitness_warmup_skip_s` | Sets the scoring trade-offs |
+| Objective weights | `optimization_fitness_tracking_weight`, `optimization_fitness_overshoot_weight`, `optimization_fitness_smoothness_weight`, `optimization_fitness_effort_weight`, `optimization_fitness_cost_weight`, `optimization_fitness_grid_enabled`, `optimization_fitness_*_min`, `optimization_fitness_*_max`, `optimization_fitness_*_samples`, `optimization_fitness_warmup_skip_s` | Sets the scoring trade-offs; optional grid mode runs each sampled objective-weight combination sequentially |
 | Material and hardware coevolution | `optimization_coevolve_material`, `optimization_material_*`, `optimization_material_range_scope`, `optimization_material_family_ranges_json`, `optimization_material_preset_scope`, `optimization_material_family_presets_json`, `optimization_noise_quality_preset`, `optimization_noise_quality_presets_text`, `optimization_coevolve_noise_quality_preset` | Expands the search beyond controller gains into materials and sensing cost/noise choices |
 | Output naming | `optimization_result_name` | Names saved result payloads |
 
@@ -125,6 +125,12 @@ auto-generate `opt_0001`-style names, and duplicate names receive the same
 numeric suffixes (`name_2.json`, `name_3.json`, ...). For multi-XML headless
 batches, each XML starts from the exported UI runtime baseline so one XML's
 applied best candidate does not become the next XML's starting point.
+When fitness grid search is enabled, the UI-supplied result name is used as a
+dedicated subfolder under `data/optimization_results/`; each sampled fitness
+configuration saves its own result file whose name includes the objective
+weights. Per-objective sample counts are integers. For a nonzero range,
+samples are equally spaced across inclusive min/max endpoints; equal min/max
+values collapse to one fixed value regardless of the sample count.
 Progress snapshots include the same mean, global-best, and per-family best
 fitness histories used by the dashboard optimization fitness plot, so headless
 monitoring follows the same graph conventions as interactive runs.

@@ -382,6 +382,43 @@ class TestHeadlessResultNamingAndBaseline(unittest.TestCase):
             self.assertEqual(str(results[0].get("result_file", "")), "opt_0001.json")
             self.assertTrue((root_dir / "optimization_results" / "opt_0001.json").exists())
 
+    def test_headless_fitness_grid_saves_each_run_in_named_folder(self):
+        """Headless grid search saves one result per sampled fitness setting."""
+
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            root_dir = Path(tmp_dir)
+            state = _FakeHeadlessState(root_dir)
+
+            with mock.patch(
+                "robot_grasp.optimization.headless_runner.infer_lift_target_bounds",
+                return_value=(0.0, 1.0),
+            ), mock.patch(
+                "robot_grasp.optimization.headless_runner._wait_for_reset_cycle",
+                return_value=True,
+            ):
+                results = run_headless_optimization_batch(
+                    {
+                        "optimization_sensor_model_strict_mode": True,
+                        "optimization_result_name": "grid_batch",
+                        "optimization_generations": 1,
+                        "optimization_fitness_grid_enabled": True,
+                        "optimization_fitness_tracking_min": 0.0,
+                        "optimization_fitness_tracking_max": 1.0,
+                        "optimization_fitness_tracking_samples": 2,
+                    },
+                    ["pincer/two_finger/scene.xml"],
+                    state_factory=lambda: state,
+                    physics_factory=_FakePhysics,
+                    session_factory=lambda fake_state, config: _FakeHeadlessSession(fake_state, config),
+                )
+
+            result_files = [str(row.get("result_file", "")) for row in results]
+            self.assertEqual(len(result_files), 2)
+            self.assertTrue(result_files[0].startswith("grid_batch/fitness_trk_0__"))
+            self.assertTrue(result_files[1].startswith("grid_batch/fitness_trk_1__"))
+            for file_name in result_files:
+                self.assertTrue((root_dir / "optimization_results" / file_name).exists())
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,15 +1,11 @@
 ---
 type: draft
 status: working
-updated: 2026-05-24
+updated: 2026-05-25
 tags: [paper, outline, optimization, co-design, tactile-sensing]
 ---
 
-# Tactile Grasp Co-Design Paper Skeleton
-
-This outline is intentionally light. It follows the writing-guidance PDFs by keeping a clear hypothesis, organizing around figures and evidence, and leaving room to revise the argument before drafting full prose.
-
-## Red Thread
+## Research Framing
 
 **Goal:** Improve force-controlled robotic grasp design by optimizing the coupled choices that shape closed-loop contact behavior.
 
@@ -45,6 +41,14 @@ This outline is intentionally light. It follows the writing-guidance PDFs by kee
 1. Build the narrative from robot co-design to tactile sensing: prior work shows that physical design and control interact, while tactile research shows that sensors differ in what they reveal about contact.
 2. Position optimization methods as the practical tool for this mixed design space, noting that simulation cost and mixed variables make the search nontrivial.
 3. End on the gap: previous work motivates co-design and tactile feedback, but this paper asks which tactile sensing family should be selected as part of the co-designed grasping system.
+
+## Reference Context
+
+1. Use robot co-design references to establish that morphology, material, and controller choices are coupled through physics; these works justify treating grasp design as a joint search problem rather than a sequence of isolated tuning steps.
+2. Use tactile sensing surveys, tactile manipulation studies, and automated fingertip benchmarking to show that sensor mechanisms differ in observability, bandwidth, noise, spatial information, material coupling, and cost; this context supports making sensor family an optimization variable.
+3. Use grasp analysis, impedance control, PID, and MPC references to connect the paper's metrics to closed-loop behavior: tracking error, overshoot, smoothness, effort, bounded actuation, and constraint handling are the quantities that make candidate designs comparable.
+4. Use MuJoCo and CMA-ES references to justify the evaluation machinery: contact-rich rollouts provide candidate behavior, while evolutionary search handles noisy, nonlinear, mixed design spaces where gradients are unavailable or unreliable.
+5. Use the project references on sensor modeling, manufacturing cost, parameter ranges, and optimization runtime as implementation grounding: they define which sensor families are simulated, how nominal cost enters the objective, which parameters are allowed to move, and why strict sensor validation is required for the analysis.
 
 ## Method
 
@@ -83,7 +87,3 @@ This outline is intentionally light. It follows the writing-guidance PDFs by kee
 
 1. Restate the contribution: a tactile grasp co-design pipeline that makes sensor family a first-class design variable.
 2. Close with the practical takeaway: the best tactile sensor is not universal, but depends on the task, material, controller, noise tolerance, and budget.
-
-## Reference Use
-
-Keep references tied to the argument: co-design for coupled physical/control design, tactile sensing for sensor-family differences, grasp/control for force regulation, and CMA-ES/MuJoCo for the optimization and simulation tools.

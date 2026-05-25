@@ -244,9 +244,33 @@ class PersistenceService:
                 if suffix.isdigit():
                     next_id = max(next_id, int(suffix) + 1)
             file_name = f"opt_{next_id:04d}"
+        file_name = self._safe_relative_json_name(file_name)
         if not file_name.endswith(".json"):
             file_name += ".json"
         return file_name
+
+    @staticmethod
+    def _safe_path_component(raw_value: str) -> str:
+        """Return one safe relative path component for result persistence."""
+
+        text = str(raw_value or "").strip().replace(" ", "_")
+        safe = "".join(ch if (ch.isalnum() or ch in {"-", "_", "."}) else "_" for ch in text)
+        safe = safe.strip("._")
+        return safe or "result"
+
+    @classmethod
+    def _safe_relative_json_name(cls, raw_name: str) -> str:
+        """Return a safe relative JSON result path under optimization_results."""
+
+        normalized = str(raw_name or "").replace("\\", "/")
+        parts = []
+        for part in normalized.split("/"):
+            if not part or part in {".", ".."}:
+                continue
+            parts.append(cls._safe_path_component(part))
+        if not parts:
+            parts = ["result"]
+        return "/".join(parts)
 
     @staticmethod
     def _with_numeric_suffix_if_exists(path: Path) -> Path:
@@ -343,7 +367,15 @@ class PersistenceService:
     def get_saved_optimization_results(self) -> list[str]:
         """List saved optimization result files from the result directory."""
         out_dir = self.optimization_results_dir()
-        return sorted([f.name for f in out_dir.glob("*.json") if not f.name.startswith(".")])
+        files = []
+        for path in out_dir.rglob("*.json"):
+            if path.name.startswith("."):
+                continue
+            try:
+                files.append(path.relative_to(out_dir).as_posix())
+            except ValueError:
+                continue
+        return sorted(files)
 
     # ------------------------------------------------------------------
     # Plot preferences I/O
@@ -431,7 +463,9 @@ class PersistenceService:
         """Load one optimization result by name.  Returns dict or ``None``."""
         if not name:
             return None
-        file_name = name if str(name).endswith(".json") else f"{name}.json"
+        file_name = self._safe_relative_json_name(name)
+        if not file_name.endswith(".json"):
+            file_name = f"{file_name}.json"
         path = self.optimization_results_dir() / file_name
         if not path.exists():
             return None
@@ -456,7 +490,8 @@ class PersistenceService:
         file_name = self.normalize_optimization_result_name(result_name)
         out_dir = self.optimization_results_dir()
         path = self._with_numeric_suffix_if_exists(out_dir / file_name)
-        file_name = str(path.name)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        file_name = str(path.relative_to(out_dir).as_posix())
         result_payload = dict(payload)
         result_payload["schema_version"] = int(
             result_payload.get("schema_version", int(ui_defaults.OPTIMIZATION_RESULT_SCHEMA_VERSION))
@@ -472,8 +507,8 @@ class PersistenceService:
 
         if not self.write_json(path, result_payload):
             return False, ""
-        self._write_paper_result_summary(str(path.name), result_payload, saved_at_utc)
-        return True, str(path.name)
+        self._write_paper_result_summary(str(file_name), result_payload, saved_at_utc)
+        return True, str(file_name)
 
     def _write_paper_result_summary(
         self,
@@ -502,6 +537,7 @@ class PersistenceService:
             return False
 
         paper_path = out_dir / file_name
+        paper_path.parent.mkdir(parents=True, exist_ok=True)
         if self.write_json(paper_path, paper_payload):
             return True
         log_event(

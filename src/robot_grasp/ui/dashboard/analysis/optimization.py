@@ -20,6 +20,7 @@ import dearpygui.dearpygui as dpg
 import numpy as np
 
 from robot_grasp.robotics.sensing import defaults as sensor_defaults
+from robot_grasp.optimization.fitness_grid import FITNESS_GRID_COMPONENTS, coerce_fitness_grid_sample_count
 import robot_grasp.ui.runtime.shared.defaults as ui_defaults
 from robot_grasp.ui.dashboard.analysis.headless import OptimizationHeadlessMixin
 from robot_grasp.ui.dashboard.analysis.orchestration import OptimizationOrchestrationMixin
@@ -277,6 +278,7 @@ class UIOptimizationMixin(OptimizationOrchestrationMixin, OptimizationHeadlessMi
             "optimization_mpc_horizon_min",
             "optimization_mpc_horizon_max",
         }
+        int_fields.update(self._fitness_grid_sample_count_fields())
         if field not in int_fields:
             return False
 
@@ -309,6 +311,8 @@ class UIOptimizationMixin(OptimizationOrchestrationMixin, OptimizationHeadlessMi
                 int(getattr(ui_defaults, "OPTIMIZATION_MPC_HORIZON_SEARCH_MAX", 2000)),
                 value,
             )
+        elif field in self._fitness_grid_sample_count_fields():
+            value = coerce_fitness_grid_sample_count(app_data, value or 1)
         else:
             pop_size = int(getattr(self, "optimization_pop_size", ui_defaults.DEFAULT_OPTIMIZATION_POPULATION_SIZE))
             value = clamp_int(
@@ -337,6 +341,13 @@ class UIOptimizationMixin(OptimizationOrchestrationMixin, OptimizationHeadlessMi
             dpg.set_value("ui_opt_parallel_workers", str(int(value)))
         if field == "optimization_parallel_workers" and sync_ui:
             self._sync_optimization_population_combo()
+        if field in self._fitness_grid_sample_count_fields() and sync_ui:
+            for component in FITNESS_GRID_COMPONENTS:
+                if component.sample_count_field == field:
+                    tag = f"ui_opt_fit_{component.key}_samples"
+                    if dpg.does_item_exist(tag):
+                        dpg.set_value(tag, int(value))
+                    break
         if field in {"optimization_mpc_horizon_min", "optimization_mpc_horizon_max"} and sync_ui and dpg.does_item_exist("ui_opt_mpc_horizon_range"):
             lo_i = int(getattr(self, "optimization_mpc_horizon_min", value))
             hi_i = int(getattr(self, "optimization_mpc_horizon_max", value))
@@ -752,6 +763,12 @@ class UIOptimizationMixin(OptimizationOrchestrationMixin, OptimizationHeadlessMi
         if dpg.does_item_exist("ui_opt_controller_fixed_group"):
             dpg.configure_item("ui_opt_controller_fixed_group", show=(not coevolve_controller))
 
+        fitness_grid_enabled = bool(getattr(self, "optimization_fitness_grid_enabled", False))
+        if dpg.does_item_exist("ui_opt_fitness_fixed_group"):
+            dpg.configure_item("ui_opt_fitness_fixed_group", show=(not fitness_grid_enabled))
+        if dpg.does_item_exist("ui_opt_fitness_grid_group"):
+            dpg.configure_item("ui_opt_fitness_grid_group", show=fitness_grid_enabled)
+
         algorithm = self._selected_optimization_algorithm(getattr(self, "optimization_algorithm", ""))
         if dpg.does_item_exist("ui_opt_algorithm_ga_tree"):
             dpg.configure_item("ui_opt_algorithm_ga_tree", show=(algorithm == "ga"))
@@ -835,9 +852,15 @@ class UIOptimizationMixin(OptimizationOrchestrationMixin, OptimizationHeadlessMi
 
         self._capture_optimization_current_run_params(headless=False)
         self._optimization_stop_event = None
+        self._optimization_grid_stop_requested = False
+        worker_target = (
+            self._run_optimization_grid_worker
+            if bool(getattr(self, "optimization_fitness_grid_enabled", False))
+            else self._run_optimization_worker
+        )
 
         self.optimization_worker_thread = threading.Thread(
-            target=self._run_optimization_worker,
+            target=worker_target,
             daemon=True,
             name="OptimizationWorker",
         )
