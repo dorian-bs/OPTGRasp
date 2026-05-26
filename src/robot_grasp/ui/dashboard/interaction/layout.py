@@ -970,8 +970,7 @@ class UILayoutMixin:
                                         tag="ui_opt_algorithm",
                                     )
                                     _init_workers = int(getattr(self, "optimization_parallel_workers", 1) or 1)
-                                    _init_families = self._selected_sensor_families(getattr(self, "optimization_sensor_families_text", ""))
-                                    _init_n_fam = max(1, len(list(_init_families)))
+                                    _init_n_fam = self._optimization_population_family_divisor()
                                     _pop_items = [str(v) for v in self._valid_population_sizes(_init_workers, _init_n_fam)]
                                     _pop_default = str(int(getattr(self, "optimization_pop_size", 8)))
                                     if _pop_default not in _pop_items and _pop_items:
@@ -985,7 +984,7 @@ class UILayoutMixin:
                                         tag="ui_opt_population",
                                     )
                                     with dpg.tooltip(parent="ui_opt_population"):
-                                        dpg.add_text("Must be a common multiple of (parallel workers × selected families).", wrap=280)
+                                        dpg.add_text("Split mode also requires divisibility by selected families; genome mode only requires divisibility by workers.", wrap=280)
                                     pop_size = int(
                                         getattr(
                                             self,
@@ -1362,6 +1361,15 @@ class UILayoutMixin:
                                         )
 
                                     with dpg.tree_node(label="Sensor", default_open=False):
+                                        dpg.add_button(
+                                            label=self._optimization_sensor_family_mode_button_label(),
+                                            callback=self._toggle_optimization_sensor_family_mode,
+                                            width=compact_combo_w,
+                                            tag="ui_opt_sensor_family_evolution_mode",
+                                        )
+                                        with dpg.tooltip(parent="ui_opt_sensor_family_evolution_mode"):
+                                            dpg.add_text("Split mode gives each selected family its own population. Genome mode evolves the family choice as a categorical gene.", wrap=300)
+                                        dpg.add_separator()
                                         selected_families = set(self._selected_sensor_families(getattr(self, "optimization_sensor_families_text", "")))
                                         self.optimization_sensor_family_checkbox_tags = {}
                                         dpg.add_text("Fingertip Sensor Families", color=(180, 180, 180, 255))

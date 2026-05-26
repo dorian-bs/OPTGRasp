@@ -87,6 +87,16 @@ class TestOptimizationScaleNormalization(unittest.TestCase):
             int(ui_defaults.OPTIMIZATION_PARALLEL_WORKERS_MIN),
         )
 
+    def test_sensor_family_mode_controls_population_family_divisor(self):
+        ui = _DummyOptimizationPreferences()
+        ui.optimization_sensor_families_text = "P1, N1, A2"
+
+        ui.optimization_sensor_family_evolution_mode = "separate_population"
+        self.assertEqual(ui._optimization_population_family_divisor(), 3)
+
+        ui.optimization_sensor_family_evolution_mode = "genome"
+        self.assertEqual(ui._optimization_population_family_divisor(), 1)
+
     def test_fitness_grid_sample_count_builds_inclusive_equal_spacing(self):
         """Validate sample-count grid entries use inclusive equal spacing."""
         config = {

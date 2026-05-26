@@ -12,9 +12,9 @@ Key collaborators:
     - ``robot_grasp.optimization.core.evolution.build_optimization_evolution_spec``
 
 Invariants and safety constraints:
-    - Family is the partition key, never a mutated gene.
-    - Fitness from family A must never alter family B's CMA-ES state.
-    - Population is split as evenly as possible across active families.
+    - Split-population mode keeps family as a partition key.
+    - Genome mode exposes family as a categorical gene in one shared population.
+    - Fitness from family A must never alter family B's CMA-ES state in split mode.
 """
 
 from __future__ import annotations
@@ -26,6 +26,7 @@ import unittest
 import numpy as np
 
 from robot_grasp.optimization.core.engine import (
+    cmaes_next_generation_with_family_gene,
     cmaes_next_generation_multi_family,
     cmaes_next_population_for_family,
     mutate_candidate,
@@ -105,10 +106,9 @@ class _FakeFitnessSource:
 
 
 class TestPerFamilyIsolation(unittest.TestCase):
-    """CMA-ES state for one family must not move when another family is updated."""
+    """Validate split-family isolation and genome-mode family categoricals."""
 
-    def test_family_not_in_categorical_values(self) -> None:
-        """``family`` must never appear in the evolution spec categoricals."""
+    def test_family_not_in_categorical_values_by_default(self) -> None:
         material_cfg, controller_cfg, young_range, damping_range, poisson_range = _make_default_cfgs()
         spec = build_optimization_evolution_spec(
             sensor_groups=[["tip0"], ["tip1"]],
@@ -120,6 +120,20 @@ class TestPerFamilyIsolation(unittest.TestCase):
             controller_cfg=controller_cfg,
         )
         self.assertNotIn("family", spec.get("categorical_values", {}))
+
+    def test_family_is_categorical_when_genome_mode_enabled(self) -> None:
+        material_cfg, controller_cfg, young_range, damping_range, poisson_range = _make_default_cfgs()
+        spec = build_optimization_evolution_spec(
+            sensor_groups=[["tip0"], ["tip1"]],
+            families=["P1", "N1", "A2"],
+            young_range=young_range,
+            damping_range=damping_range,
+            poisson_range=poisson_range,
+            material_cfg=material_cfg,
+            controller_cfg=controller_cfg,
+            evolve_family=True,
+        )
+        self.assertEqual(spec.get("categorical_values", {}).get("family"), ["P1", "N1", "A2"])
 
     def test_population_split_equal_with_remainder(self) -> None:
         """Distribute 32 candidates across 3 families as 11/11/10."""
@@ -256,6 +270,35 @@ class TestPerFamilyIsolation(unittest.TestCase):
             lower_bound, upper_bound = material_cfg["family_ranges"]["N1"][key]
             self.assertGreaterEqual(float(candidate[key]), float(lower_bound))
             self.assertLessEqual(float(candidate[key]), float(upper_bound))
+
+    def test_mutate_candidate_can_evolve_family_gene(self) -> None:
+        rng = random.Random(44)
+        material_cfg, controller_cfg, young_range, damping_range, poisson_range = _make_default_cfgs()
+        base = {
+            "sensor_group": ["tip0"],
+            "family": "P1",
+            "scenario_id": "manual_hold",
+            "young": young_range[0],
+            "damping": damping_range[0],
+            "poisson": poisson_range[0],
+        }
+
+        candidate = mutate_candidate(
+            rng,
+            base,
+            sensor_groups=[["tip0"]],
+            families=["N1"],
+            scenarios=["manual_hold"],
+            young_range=young_range,
+            damping_range=damping_range,
+            poisson_range=poisson_range,
+            material_cfg=material_cfg,
+            controller_cfg=controller_cfg,
+            mutation_ratio=0.0,
+            evolve_family=True,
+        )
+
+        self.assertEqual(candidate["family"], "N1")
 
     def test_cmaes_next_population_for_family_emits_only_that_family(self) -> None:
         """Every child returned must carry the requested family token."""
@@ -397,6 +440,47 @@ class TestPerFamilyIsolation(unittest.TestCase):
             counts[child["family"]] += 1
         # Splits for 11 across 3 families are 4/4/3.
         self.assertEqual(sorted(counts.values(), reverse=True), [4, 4, 3])
+
+    def test_cmaes_family_gene_breeder_uses_one_population(self) -> None:
+        rng = random.Random(100)
+        material_cfg, controller_cfg, young_range, damping_range, poisson_range = _make_default_cfgs()
+        families = ["P1", "N1", "A2"]
+        candidates = [
+            random_candidate(
+                rng, [["tip0"]], families, ["manual_hold"],
+                young_range, damping_range, poisson_range,
+                material_cfg, controller_cfg,
+            )
+            for _ in range(9)
+        ]
+        scored = _FakeFitnessSource("mixed").make(candidates)
+        cma_state: dict = {}
+
+        next_pop = cmaes_next_generation_with_family_gene(
+            rng,
+            scored,
+            pop_size=9,
+            elite_count=3,
+            active_families=families,
+            sensor_groups=[["tip0"]],
+            scenarios=["manual_hold"],
+            young_range=young_range,
+            damping_range=damping_range,
+            poisson_range=poisson_range,
+            material_cfg=material_cfg,
+            controller_cfg=controller_cfg,
+            cma_state=cma_state,
+            cma_params={
+                "elite_frac": 0.5, "mean_lr": 0.6, "cov_lr": 0.3,
+                "step_scale": 0.35, "cov_reg": 1e-5, "category_mut_prob": 1.0,
+            },
+            mutation_ratio=0.05,
+        )
+
+        self.assertEqual(len(next_pop), 9)
+        self.assertIn("mean", cma_state)
+        self.assertIn("cov", cma_state)
+        self.assertTrue({child["family"] for child in next_pop}.issubset(set(families)))
 
 
 if __name__ == "__main__":

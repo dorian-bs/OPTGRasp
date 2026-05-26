@@ -195,11 +195,18 @@ class UIOptimizationMixin(OptimizationOrchestrationMixin, OptimizationHeadlessMi
             "optimization_input_filter_methods_text",
             "optimization_controller_genes_text",
             "optimization_algorithm",
+            "optimization_sensor_family_evolution_mode",
         }
         if field not in text_fields:
             return False
 
         setattr(self, field, str(app_data or "").strip())
+
+        if field == "optimization_sensor_family_evolution_mode":
+            self.optimization_sensor_family_evolution_mode = self._selected_sensor_family_evolution_mode(app_data)
+            if sync_ui:
+                self._sync_optimization_sensor_family_mode_ui()
+                self._sync_optimization_population_combo()
 
         if field == "optimization_input_filter_methods_text":
             selected_methods = self._selected_input_filter_methods(getattr(self, "optimization_input_filter_methods_text", ""))
@@ -248,6 +255,37 @@ class UIOptimizationMixin(OptimizationOrchestrationMixin, OptimizationHeadlessMi
 
         self._save_optimization_preferences()
         return True
+
+    def _optimization_sensor_family_mode_button_label(self) -> str:
+        """Return compact label for the sensor-family evolution mode button."""
+
+        if self._optimization_evolves_sensor_family():
+            return "Sensor Mode: Genome Gene"
+        return "Sensor Mode: Split Population"
+
+    def _sync_optimization_sensor_family_mode_ui(self) -> None:
+        """Synchronize the sensor-family mode toggle button label."""
+
+        if dpg.does_item_exist("ui_opt_sensor_family_evolution_mode"):
+            dpg.configure_item(
+                "ui_opt_sensor_family_evolution_mode",
+                label=self._optimization_sensor_family_mode_button_label(),
+            )
+
+    def _toggle_optimization_sensor_family_mode(self, sender=None, app_data=None, user_data=None) -> None:
+        """Toggle between split-population and genome-encoded sensor families."""
+
+        _ = sender
+        _ = app_data
+        _ = user_data
+        if self._optimization_evolves_sensor_family():
+            next_mode = getattr(ui_defaults, "OPTIMIZATION_SENSOR_FAMILY_EVOLUTION_MODE_SEPARATE", "separate_population")
+        else:
+            next_mode = getattr(ui_defaults, "OPTIMIZATION_SENSOR_FAMILY_EVOLUTION_MODE_GENE", "genome")
+        self.optimization_sensor_family_evolution_mode = self._selected_sensor_family_evolution_mode(next_mode)
+        self._sync_optimization_sensor_family_mode_ui()
+        self._sync_optimization_population_combo()
+        self._save_optimization_preferences()
 
     def _sync_optimization_parallel_workers_ui(self):
         pop_size = int(
@@ -1003,6 +1041,7 @@ class UIOptimizationMixin(OptimizationOrchestrationMixin, OptimizationHeadlessMi
         self._sync_optimization_best_candidate_combo()
         self._sync_optimization_saved_result_list()
         self._sync_optimization_best_individual_rolldown()
+        self._sync_optimization_sensor_family_mode_ui()
         self._sync_optimization_population_combo()
         self._sync_optimization_evo_family_filter_combo()
 
@@ -1092,8 +1131,7 @@ class UIOptimizationMixin(OptimizationOrchestrationMixin, OptimizationHeadlessMi
 
     def _sync_optimization_population_combo(self) -> None:
         workers = int(getattr(self, "optimization_parallel_workers", 1) or 1)
-        families = self._selected_sensor_families(getattr(self, "optimization_sensor_families_text", ""))
-        n_families = max(1, len(list(families)))
+        n_families = self._optimization_population_family_divisor()
         valid = self._valid_population_sizes(workers, n_families)
         valid_set = set(valid)
         current = int(getattr(self, "optimization_pop_size", valid[0]))

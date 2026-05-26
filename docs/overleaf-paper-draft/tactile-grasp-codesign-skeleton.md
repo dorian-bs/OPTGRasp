@@ -15,14 +15,14 @@ tags: [paper, outline, optimization, co-design, tactile-sensing]
 
 **Contribution:** A MuJoCo-based tactile grasp simulator and optimization pipeline that searches over sensing, material, control, filtering, noise, and cost variables.
 
-**Demonstration:** Compare full co-design against fixed-domain baselines and show how cost pressure changes the selected sensing and control strategy.
+**Demonstration:** Compare full co-design against fixed-domain baselines and show how constraints pressure changes the selected strategy.
 
 ## Figure And Evidence Spine
 
-1. **Overview figure:** One visual summary of the co-design problem and the design variables entering the optimizer.
-2. **Pipeline figure:** One candidate-evaluation loop, from genome to simulation to fitness update.
-3. **Main comparison figure:** Full co-design versus fixed-sensor, fixed-material, fixed-controller, and manual baselines.
-4. **Trade-off figure:** Cost versus tracking quality, annotated by selected sensor family and possibly controller or material.
+1. **Overview:** One visual summary of the co-design problem and the design variables entering the optimizer.
+2. **Pipeline:** One candidate-evaluation loop, from genome to simulation to fitness update.
+3. **Comparison:** Full co-design versus fixed-sensor, fixed-material, fixed-controller, and manual baselines (not sure if really necessary or useful mostly because I would choose the fixed design and I'm quite biased as I know quite well how the system performs in different configurations).
+4. **Results:** Cost versus tracking quality, annotated by selected sensor family and possibly controller or material.
 
 ## Abstract
 
@@ -31,7 +31,7 @@ tags: [paper, outline, optimization, co-design, tactile-sensing]
 
 ## Introduction
 
-1. Start from the task-level problem: force-controlled grasping is difficult because the measured force depends on both the physical fingertip and the tactile signal path which is dependant on the material choice and physical principles behind the chosen sensor.
+1. Start from the task-level problem: force-controlled grasping is difficult because the measured force depends on both the physical fingertip and the tactile signal path which will related to the material choice and physical principles behind the chosen sensor.
 2. Explain why simulation co-design is useful here (mainly to explore complex and vast parameter landscape), then sharpen the gap around tactile sensor choice being outside the optimization loop.
 3. State the hypothesis and contributions without over-detailing the implementation; the introduction should be focused around sensor-material-control comparison and not software implementation.
 

@@ -247,6 +247,7 @@ def build_optimization_evolution_spec(
     material_cfg,
     controller_cfg,
     noise_quality_cfg=None,
+    evolve_family: bool = False,
 ):
     """Build optimization evolution spec."""
     numeric_bounds = {}
@@ -264,9 +265,16 @@ def build_optimization_evolution_spec(
         numeric_bounds["damping"] = (float(tip_damping_range[0]), float(tip_damping_range[1]))
         numeric_bounds["poisson"] = (float(tip_poisson_range[0]), float(tip_poisson_range[1]))
 
-    # `family` is the partition key for per-fingertip-sensor independent
-    # CMA-ES instances and is NOT a gene of any spec.
-    _ = families  # accepted for backward-compatible signature; not encoded
+    family_tokens = []
+    seen_families: set[str] = set()
+    for family_name in list(families or []):
+        family_token = "ideal" if str(family_name).strip().lower() == "ideal" else str(family_name).strip().upper()
+        if not family_token or family_token in seen_families:
+            continue
+        family_tokens.append(family_token)
+        seen_families.add(family_token)
+    if bool(evolve_family) and len(family_tokens) > 1:
+        categorical_values["family"] = list(family_tokens)
 
     sensor_group_tokens = ["+".join(sorted([str(v) for v in list(group or [])])) for group in list(sensor_groups or [])]
     sensor_group_tokens = [tok for tok in sensor_group_tokens if tok]
@@ -452,16 +460,25 @@ def clip_candidate(candidate):
     return out
 
 
-def continuous_gene_specs(young_range, damping_range, poisson_range, material_cfg, controller_cfg, family=None):
-    """Build continuous gene specification list from material and controller configs."""
+def continuous_gene_specs(young_range, damping_range, poisson_range, material_cfg, controller_cfg, family=None, families=None):
+    """Build continuous gene specs for one family or a selected-family union."""
     specs = []
-    tip_young_range, tip_damping_range, tip_poisson_range = material_ranges_for_family(
-        family,
-        young_range,
-        damping_range,
-        poisson_range,
-        material_cfg,
-    )
+    if family is None and families is not None:
+        tip_young_range, tip_damping_range, tip_poisson_range = material_ranges_for_spec(
+            families,
+            young_range,
+            damping_range,
+            poisson_range,
+            material_cfg,
+        )
+    else:
+        tip_young_range, tip_damping_range, tip_poisson_range = material_ranges_for_family(
+            family,
+            young_range,
+            damping_range,
+            poisson_range,
+            material_cfg,
+        )
     if str(material_cfg.get("mode", "continuous")) == "continuous" and bool(material_cfg.get("enabled", True)):
         specs.extend(
             [

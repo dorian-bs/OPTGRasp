@@ -181,6 +181,13 @@ DEFAULT_OPTIMIZATION_CAPTURE_FRAMES = True
 DEFAULT_OPTIMIZATION_USE_NOISY_MEASUREMENT = True
 DEFAULT_OPTIMIZATION_ALGORITHM = "cmaes"
 OPTIMIZATION_ALGORITHM_ITEMS = ("ga", "cmaes")
+OPTIMIZATION_SENSOR_FAMILY_EVOLUTION_MODE_SEPARATE = "separate_population"
+OPTIMIZATION_SENSOR_FAMILY_EVOLUTION_MODE_GENE = "genome"
+OPTIMIZATION_SENSOR_FAMILY_EVOLUTION_MODE_ITEMS = (
+    OPTIMIZATION_SENSOR_FAMILY_EVOLUTION_MODE_SEPARATE,
+    OPTIMIZATION_SENSOR_FAMILY_EVOLUTION_MODE_GENE,
+)
+DEFAULT_OPTIMIZATION_SENSOR_FAMILY_EVOLUTION_MODE = OPTIMIZATION_SENSOR_FAMILY_EVOLUTION_MODE_SEPARATE
 # Legacy persisted tokens migrated on load (no two-way back-compat shim).
 _OPTIMIZATION_ALGORITHM_LEGACY_ALIASES = {
     "cmaes_cov": "cmaes",
@@ -350,6 +357,15 @@ def canonical_optimization_algorithm(algorithm_name):
     return DEFAULT_OPTIMIZATION_ALGORITHM
 
 
+def canonical_sensor_family_evolution_mode(mode_name):
+    """Return canonical sensor-family evolution mode token."""
+
+    token = str(mode_name or "").strip().lower()
+    if token in OPTIMIZATION_SENSOR_FAMILY_EVOLUTION_MODE_ITEMS:
+        return token
+    return DEFAULT_OPTIMIZATION_SENSOR_FAMILY_EVOLUTION_MODE
+
+
 def canonical_object_material_preset(preset_name):
     """Return canonical object material preset name."""
     raw = str(preset_name or "").strip().lower()
@@ -405,6 +421,7 @@ def optimization_preferences_defaults():
         "optimization_sensor_groups_text": "",
         "optimization_link_selected_tips": bool(DEFAULT_OPTIMIZATION_LINK_SELECTED_TIPS),
         "optimization_sensor_families_text": str(DEFAULT_OPTIMIZATION_SENSOR_FAMILIES_TEXT),
+        "optimization_sensor_family_evolution_mode": str(DEFAULT_OPTIMIZATION_SENSOR_FAMILY_EVOLUTION_MODE),
         "optimization_scenarios_text": "",
         "optimization_pop_size": int(DEFAULT_OPTIMIZATION_POPULATION_SIZE),
         "optimization_parallel_workers": int(DEFAULT_OPTIMIZATION_PARALLEL_WORKERS),

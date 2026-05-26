@@ -59,6 +59,7 @@ from robot_grasp.optimization.fitness_grid import (
 )
 from robot_grasp.optimization.core.engine import (
     ConvergenceDetector,
+    cmaes_next_generation_with_family_gene as _cmaes_next_generation_with_family_gene_impl,
     cmaes_next_generation_multi_family as _cmaes_next_generation_multi_family_impl,
     cmaes_next_population_for_family as _cmaes_next_population_for_family_impl,
     evaluation_scenario_sequence as _evaluation_scenario_sequence_impl,
@@ -145,6 +146,9 @@ class OptimizationOrchestrationMixin:
             "optimization_sensor_groups_text": str(getattr(self, "optimization_sensor_groups_text", "") or ""),
             "optimization_link_selected_tips": bool(getattr(self, "optimization_link_selected_tips", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_LINK_SELECTED_TIPS", True))),
             "optimization_sensor_families_text": str(getattr(self, "optimization_sensor_families_text", "") or ""),
+            "optimization_sensor_family_evolution_mode": self._selected_sensor_family_evolution_mode(
+                getattr(self, "optimization_sensor_family_evolution_mode", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_SENSOR_FAMILY_EVOLUTION_MODE", "separate_population"))
+            ),
             "optimization_scenarios_text": str(getattr(self, "optimization_scenarios_text", "") or ""),
             "optimization_pop_size": int(getattr(self, "optimization_pop_size", ui_defaults.DEFAULT_OPTIMIZATION_POPULATION_SIZE)),
             "optimization_parallel_workers": int(getattr(self, "optimization_parallel_workers", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_PARALLEL_WORKERS", 1))),
@@ -268,6 +272,7 @@ class OptimizationOrchestrationMixin:
             f"Strict Sensor Models: {bool(params.get('optimization_sensor_model_strict_mode', True))}",
             f"Controller: {params.get('controller_type', '')}",
             f"Algorithm: {str(params.get('optimization_algorithm', getattr(ui_defaults, 'DEFAULT_OPTIMIZATION_ALGORITHM', 'ga')))}",
+            f"Sensor Family Evolution: {str(params.get('optimization_sensor_family_evolution_mode', getattr(ui_defaults, 'DEFAULT_OPTIMIZATION_SENSOR_FAMILY_EVOLUTION_MODE', 'separate_population')))}",
             f"Population / Generations: {int(params.get('optimization_pop_size', ui_defaults.DEFAULT_OPTIMIZATION_POPULATION_SIZE))} / {int(params.get('optimization_generations', ui_defaults.DEFAULT_OPTIMIZATION_GENERATIONS))}",
             (
                 "Parallel Workers (hidden): "
@@ -1202,6 +1207,41 @@ class OptimizationOrchestrationMixin:
         return opt_defaults.canonical_optimization_algorithm(raw_text)
 
     @staticmethod
+    def _selected_sensor_family_evolution_mode(raw_text: object) -> str:
+        """Return canonical sensor-family evolution mode from UI/config text."""
+
+        from robot_grasp.optimization.core import defaults as opt_defaults
+        return opt_defaults.canonical_sensor_family_evolution_mode(raw_text)
+
+    def _sensor_family_evolution_mode(self) -> str:
+        """Return the active sensor-family evolution mode."""
+
+        return self._selected_sensor_family_evolution_mode(
+            getattr(
+                self,
+                "optimization_sensor_family_evolution_mode",
+                getattr(ui_defaults, "DEFAULT_OPTIMIZATION_SENSOR_FAMILY_EVOLUTION_MODE", "separate_population"),
+            )
+        )
+
+    def _optimization_evolves_sensor_family(self) -> bool:
+        """Return whether sensor family is encoded as a categorical genome field."""
+
+        return self._sensor_family_evolution_mode() == getattr(
+            ui_defaults,
+            "OPTIMIZATION_SENSOR_FAMILY_EVOLUTION_MODE_GENE",
+            "genome",
+        )
+
+    def _optimization_population_family_divisor(self) -> int:
+        """Return family divisor required for the current population mode."""
+
+        if self._optimization_evolves_sensor_family():
+            return 1
+        families = self._selected_sensor_families(getattr(self, "optimization_sensor_families_text", ""))
+        return max(1, len(list(families)))
+
+    @staticmethod
     def _clip_range(lo, hi, hard_lo, hard_hi):
         return clip_range(lo, hi, hard_lo, hard_hi)
 
@@ -1216,6 +1256,7 @@ class OptimizationOrchestrationMixin:
         material_cfg,
         controller_cfg,
         noise_quality_cfg=None,
+        evolve_family: bool = False,
     ):
         return build_optimization_evolution_spec(
             sensor_groups=sensor_groups,
@@ -1226,6 +1267,7 @@ class OptimizationOrchestrationMixin:
             material_cfg=material_cfg,
             controller_cfg=controller_cfg,
             noise_quality_cfg=noise_quality_cfg,
+            evolve_family=evolve_family,
         )
 
     def _build_optimization_noise_quality_cfg(self):
@@ -1952,6 +1994,7 @@ class OptimizationOrchestrationMixin:
         material_cfg,
         controller_cfg,
         noise_quality_cfg=None,
+        evolve_family: bool = False,
     ):
         mutation_ratio = float(getattr(self, "optimization_mutation_std_ratio", ui_defaults.DEFAULT_OPTIMIZATION_MUTATION_STD_RATIO))
         return _mutate_candidate_impl(
@@ -1959,6 +2002,7 @@ class OptimizationOrchestrationMixin:
             young_range, damping_range, poisson_range,
             material_cfg, controller_cfg, mutation_ratio,
             noise_quality_cfg=noise_quality_cfg,
+            evolve_family=evolve_family,
         )
 
     @staticmethod
@@ -2005,6 +2049,44 @@ class OptimizationOrchestrationMixin:
             cma_states, cma_params, mutation_ratio,
             noise_quality_cfg=noise_quality_cfg,
             session_seed=session_seed,
+        )
+
+    def _cmaes_next_generation_with_family_gene(
+        self,
+        rng,
+        scored,
+        pop_size,
+        elite_count,
+        active_families,
+        sensor_groups,
+        scenarios,
+        young_range,
+        damping_range,
+        poisson_range,
+        material_cfg,
+        controller_cfg,
+        cma_state,
+        noise_quality_cfg=None,
+    ):
+        mutation_ratio = float(getattr(self, "optimization_mutation_std_ratio", ui_defaults.DEFAULT_OPTIMIZATION_MUTATION_STD_RATIO))
+        cma_params = resolve_cma_params(self)
+        return _cmaes_next_generation_with_family_gene_impl(
+            rng,
+            scored,
+            pop_size,
+            elite_count,
+            active_families,
+            sensor_groups,
+            scenarios,
+            young_range,
+            damping_range,
+            poisson_range,
+            material_cfg,
+            controller_cfg,
+            cma_state,
+            cma_params,
+            mutation_ratio,
+            noise_quality_cfg=noise_quality_cfg,
         )
 
     def _wait_for_optimization_runtime_reset(self, timeout_s=12.0):
@@ -2195,6 +2277,8 @@ class OptimizationOrchestrationMixin:
         sensor_groups = [selected_tips] if selected_tips else [[]]
 
         families = self._selected_sensor_families(getattr(self, "optimization_sensor_families_text", ""))
+        sensor_family_evolution_mode = self._sensor_family_evolution_mode()
+        evolve_sensor_family = self._optimization_evolves_sensor_family()
         scenarios = self._selected_scenario_ids(getattr(self, "optimization_scenarios_text", ""))
 
         young_range = self._clip_range(
@@ -2364,6 +2448,7 @@ class OptimizationOrchestrationMixin:
             material_cfg=material_cfg,
             controller_cfg=controller_cfg,
             noise_quality_cfg=noise_quality_cfg,
+            evolve_family=evolve_sensor_family,
         )
         evolution_category_counts = {
             str(param): {str(category): 0 for category in list(categories or [])}
@@ -2429,21 +2514,17 @@ class OptimizationOrchestrationMixin:
             getattr(self, "optimization_algorithm", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_ALGORITHM", "ga"))
         )
 
-        # Build initial population balanced across active sensor families so
-        # each family's CMA-ES starts with its own evidence (no inter-family
-        # genome leakage).
         active_families = [str(f) for f in list(families or []) if str(f)]
         if not active_families:
             raise ValueError("optimization requires at least one active sensor family")
-        family_splits = split_population_across_families(pop_size, active_families)
         population = []
-        for fam, fam_pop in family_splits.items():
-            for _ in range(int(fam_pop)):
+        if evolve_sensor_family:
+            for _ in range(int(pop_size)):
                 population.append(
                     self._random_candidate(
                         rng,
                         sensor_groups,
-                        [fam],
+                        active_families,
                         scenarios,
                         young_range,
                         damping_range,
@@ -2453,6 +2534,27 @@ class OptimizationOrchestrationMixin:
                         noise_quality_cfg=noise_quality_cfg,
                     )
                 )
+        else:
+            # Build initial population balanced across active sensor families so
+            # each family's CMA-ES starts with its own evidence (no inter-family
+            # genome leakage).
+            family_splits = split_population_across_families(pop_size, active_families)
+            for fam, fam_pop in family_splits.items():
+                for _ in range(int(fam_pop)):
+                    population.append(
+                        self._random_candidate(
+                            rng,
+                            sensor_groups,
+                            [fam],
+                            scenarios,
+                            young_range,
+                            damping_range,
+                            poisson_range,
+                            material_cfg,
+                            controller_cfg,
+                            noise_quality_cfg=noise_quality_cfg,
+                        )
+                    )
 
         global_scored_top_k = int(ui_defaults.OPTIMIZATION_RESULT_TOP_K)
         global_scored_heap = []  # min-heap of (fitness, insertion_order, row)
@@ -2461,7 +2563,8 @@ class OptimizationOrchestrationMixin:
         global_best_fitness = float("-inf")
         per_family_best_rows: dict[str, dict] = {}
         total_evaluated_count = 0
-        cma_states: dict[str, dict] = {fam: {} for fam in active_families}
+        cma_state_key = "family_gene" if evolve_sensor_family else ""
+        cma_states: dict[str, dict] = ({cma_state_key: {}} if evolve_sensor_family else {fam: {} for fam in active_families})
 
         def _record_per_family_best_row(row: dict) -> None:
             """Record the highest-fitness evaluated row for its sensor family."""
@@ -2871,7 +2974,7 @@ class OptimizationOrchestrationMixin:
                                 fam_candidate = fam_best_row.get("candidate")
                                 if isinstance(fam_candidate, dict):
                                     fam_cost = float(candidate_manufacturing_cost(fam_candidate))
-                        fam_state = cma_states.get(fam, {})
+                        fam_state = cma_states.get(cma_state_key if evolve_sensor_family else fam, {})
                         cov = fam_state.get("cov") if isinstance(fam_state, dict) else None
                         sigma = float(np.mean(np.diag(np.asarray(cov)))) if cov is not None else float("nan")
                         prev_fam_best = float(per_family_stats.get(fam, {}).get("best_fitness", float("-inf")))
@@ -2974,63 +3077,57 @@ class OptimizationOrchestrationMixin:
 
                 elites = [dict(item["candidate"]) for item in scored[:elite_count]]
                 if optimization_algorithm == "cmaes":
-                    # Partition scored candidates by family so each per-family
-                    # CMA-ES only sees evidence from its own fingertip runs.
-                    scored_by_family: dict[str, list] = {fam: [] for fam in active_families}
-                    for item in scored:
-                        cand_family = str(item.get("candidate", {}).get("family", "") or "")
-                        if cand_family in scored_by_family:
-                            scored_by_family[cand_family].append(item)
-                    next_population = self._cmaes_next_generation_multi_family(
-                        rng,
-                        scored_by_family,
-                        pop_size,
-                        elite_count,
-                        active_families,
-                        sensor_groups,
-                        scenarios,
-                        young_range,
-                        damping_range,
-                        poisson_range,
-                        material_cfg,
-                        controller_cfg,
-                        cma_states,
-                        noise_quality_cfg=noise_quality_cfg,
-                    )
+                    if evolve_sensor_family:
+                        next_population = self._cmaes_next_generation_with_family_gene(
+                            rng,
+                            scored,
+                            pop_size,
+                            elite_count,
+                            active_families,
+                            sensor_groups,
+                            scenarios,
+                            young_range,
+                            damping_range,
+                            poisson_range,
+                            material_cfg,
+                            controller_cfg,
+                            cma_states.setdefault(cma_state_key, {}),
+                            noise_quality_cfg=noise_quality_cfg,
+                        )
+                    else:
+                        # Partition scored candidates by family so each per-family
+                        # CMA-ES only sees evidence from its own fingertip runs.
+                        scored_by_family: dict[str, list] = {fam: [] for fam in active_families}
+                        for item in scored:
+                            cand_family = str(item.get("candidate", {}).get("family", "") or "")
+                            if cand_family in scored_by_family:
+                                scored_by_family[cand_family].append(item)
+                        next_population = self._cmaes_next_generation_multi_family(
+                            rng,
+                            scored_by_family,
+                            pop_size,
+                            elite_count,
+                            active_families,
+                            sensor_groups,
+                            scenarios,
+                            young_range,
+                            damping_range,
+                            poisson_range,
+                            material_cfg,
+                            controller_cfg,
+                            cma_states,
+                            noise_quality_cfg=noise_quality_cfg,
+                        )
                 else:
-                    # Family-stratified GA: partition scored by family and
-                    # breed each family's slice from its own elites so the
-                    # genome never crosses fingertip-sensor boundaries.
-                    scored_by_family_ga: dict[str, list] = {fam: [] for fam in active_families}
-                    for item in scored:
-                        cand_family = str(item.get("candidate", {}).get("family", "") or "")
-                        if cand_family in scored_by_family_ga:
-                            scored_by_family_ga[cand_family].append(item)
-                    family_splits_next = split_population_across_families(pop_size, active_families)
-                    elite_per_family = max(1, int(elite_count) // max(1, len(active_families)))
-                    next_population = []
-                    for fam, fam_pop in family_splits_next.items():
-                        fam_scored = scored_by_family_ga.get(fam, [])
-                        fam_elites = [dict(item["candidate"]) for item in fam_scored[:elite_per_family]] or [
-                            self._random_candidate(
-                                rng, sensor_groups, [fam], scenarios,
-                                young_range, damping_range, poisson_range,
-                                material_cfg, controller_cfg,
-                                noise_quality_cfg=noise_quality_cfg,
-                            )
-                        ]
-                        fam_pop_target = int(fam_pop)
-                        fam_population = [dict(c) for c in fam_elites[:fam_pop_target]]
-                        for parent_cand in fam_population:
-                            parent_cand["family"] = fam
-                        while len(fam_population) < fam_pop_target:
-                            parent = dict(rng.choice(fam_elites))
-                            parent["family"] = fam
+                    if evolve_sensor_family:
+                        next_population = [dict(c) for c in elites[:pop_size]]
+                        while len(next_population) < int(pop_size):
+                            parent = dict(rng.choice(elites))
                             child = self._mutate_candidate(
                                 rng,
                                 parent,
                                 sensor_groups,
-                                [fam],
+                                active_families,
                                 scenarios,
                                 young_range,
                                 damping_range,
@@ -3038,10 +3135,54 @@ class OptimizationOrchestrationMixin:
                                 material_cfg,
                                 controller_cfg,
                                 noise_quality_cfg=noise_quality_cfg,
+                                evolve_family=True,
                             )
-                            child["family"] = fam
-                            fam_population.append(child)
-                        next_population.extend(fam_population)
+                            next_population.append(child)
+                    else:
+                        # Family-stratified GA: partition scored by family and
+                        # breed each family's slice from its own elites so the
+                        # genome never crosses fingertip-sensor boundaries.
+                        scored_by_family_ga: dict[str, list] = {fam: [] for fam in active_families}
+                        for item in scored:
+                            cand_family = str(item.get("candidate", {}).get("family", "") or "")
+                            if cand_family in scored_by_family_ga:
+                                scored_by_family_ga[cand_family].append(item)
+                        family_splits_next = split_population_across_families(pop_size, active_families)
+                        elite_per_family = max(1, int(elite_count) // max(1, len(active_families)))
+                        next_population = []
+                        for fam, fam_pop in family_splits_next.items():
+                            fam_scored = scored_by_family_ga.get(fam, [])
+                            fam_elites = [dict(item["candidate"]) for item in fam_scored[:elite_per_family]] or [
+                                self._random_candidate(
+                                    rng, sensor_groups, [fam], scenarios,
+                                    young_range, damping_range, poisson_range,
+                                    material_cfg, controller_cfg,
+                                    noise_quality_cfg=noise_quality_cfg,
+                                )
+                            ]
+                            fam_pop_target = int(fam_pop)
+                            fam_population = [dict(c) for c in fam_elites[:fam_pop_target]]
+                            for parent_cand in fam_population:
+                                parent_cand["family"] = fam
+                            while len(fam_population) < fam_pop_target:
+                                parent = dict(rng.choice(fam_elites))
+                                parent["family"] = fam
+                                child = self._mutate_candidate(
+                                    rng,
+                                    parent,
+                                    sensor_groups,
+                                    [fam],
+                                    scenarios,
+                                    young_range,
+                                    damping_range,
+                                    poisson_range,
+                                    material_cfg,
+                                    controller_cfg,
+                                    noise_quality_cfg=noise_quality_cfg,
+                                )
+                                child["family"] = fam
+                                fam_population.append(child)
+                            next_population.extend(fam_population)
                 population = next_population
 
             top_candidates = sorted(
@@ -3131,6 +3272,7 @@ class OptimizationOrchestrationMixin:
             search_space = {
                 "sensor_groups": to_jsonable(sensor_groups),
                 "sensor_families": [str(f) for f in list(families)],
+                "sensor_family_evolution_mode": str(sensor_family_evolution_mode),
                 "scenarios": [str(s) for s in list(scenarios)],
                 "controller": {
                     "enabled": bool(controller_cfg.get("enabled", False)),
@@ -3232,6 +3374,7 @@ class OptimizationOrchestrationMixin:
                 "run_config": {
                     "sensor_groups": sensor_groups,
                     "families": families,
+                    "sensor_family_evolution_mode": str(sensor_family_evolution_mode),
                     "scenarios": scenarios,
                     "population_size": pop_size,
                     "parallel_workers": int(parallel_workers),
@@ -3660,6 +3803,7 @@ class OptimizationOrchestrationMixin:
         self.optimization_sensor_groups_text = ""
         self.optimization_link_selected_tips = bool(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_LINK_SELECTED_TIPS", True))
         self.optimization_sensor_families_text = "ideal, N1"
+        self.optimization_sensor_family_evolution_mode = str(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_SENSOR_FAMILY_EVOLUTION_MODE", "separate_population"))
         self.optimization_scenarios_text = ""
         self.optimization_pop_size = int(ui_defaults.DEFAULT_OPTIMIZATION_POPULATION_SIZE)
         self.optimization_parallel_workers = int(getattr(ui_defaults, "DEFAULT_OPTIMIZATION_PARALLEL_WORKERS", 1))
@@ -3767,6 +3911,8 @@ class OptimizationOrchestrationMixin:
         self.optimization_current_run_params = {}
 
         self._save_optimization_preferences()
+        if hasattr(self, "_sync_optimization_sensor_family_mode_ui"):
+            self._sync_optimization_sensor_family_mode_ui()
         if hasattr(self, "_sync_ui_from_state"):
             self._sync_ui_from_state()
 
