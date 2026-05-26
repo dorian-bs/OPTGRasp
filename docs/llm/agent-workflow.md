@@ -1,7 +1,7 @@
 ---
 type: doc
 status: active
-updated: 2026-04-25
+updated: 2026-05-25
 tags: [llm, workflow]
 ---
 
@@ -29,6 +29,10 @@ Config: `.github/hooks/python-documentation-quality.json`. Gates fail-open on in
 
 ## Slash command
 `/validate [domain]` runs the focused command set for `control | ui | sensor | optimization | governance | full` (see `.claude/commands/validate.md`).
+
+## Prompt Library
+
+- `.github/prompts/paper-result-plots.prompt.md` generates a small, non-redundant set of paper-ready plots from optimization result folders.
 
 ## Conventions
 - Kebab-case file stems with explicit suffixes.

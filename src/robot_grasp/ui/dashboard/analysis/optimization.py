@@ -20,7 +20,11 @@ import dearpygui.dearpygui as dpg
 import numpy as np
 
 from robot_grasp.robotics.sensing import defaults as sensor_defaults
-from robot_grasp.optimization.fitness_grid import FITNESS_GRID_COMPONENTS, coerce_fitness_grid_sample_count
+from robot_grasp.optimization.fitness_grid import (
+    FITNESS_GRID_COMPONENTS,
+    FITNESS_GRID_SAMPLE_COUNT_MIN,
+    coerce_fitness_grid_sample_count,
+)
 import robot_grasp.ui.runtime.shared.defaults as ui_defaults
 from robot_grasp.ui.dashboard.analysis.headless import OptimizationHeadlessMixin
 from robot_grasp.ui.dashboard.analysis.orchestration import OptimizationOrchestrationMixin
@@ -32,6 +36,7 @@ from robot_grasp.ui.dashboard.helpers.normalization import (
 
 
 _OPTIMIZATION_ETA_AVERAGE_WINDOW = 5
+_FITNESS_GRID_SAMPLE_UI_MAX = 99
 
 
 class UIOptimizationMixin(OptimizationOrchestrationMixin, OptimizationHeadlessMixin):
@@ -346,7 +351,11 @@ class UIOptimizationMixin(OptimizationOrchestrationMixin, OptimizationHeadlessMi
                 if component.sample_count_field == field:
                     tag = f"ui_opt_fit_{component.key}_samples"
                     if dpg.does_item_exist(tag):
-                        dpg.set_value(tag, int(value))
+                        ui_value = max(
+                            int(FITNESS_GRID_SAMPLE_COUNT_MIN),
+                            min(int(_FITNESS_GRID_SAMPLE_UI_MAX), int(value)),
+                        )
+                        dpg.set_value(tag, str(int(ui_value)))
                     break
         if field in {"optimization_mpc_horizon_min", "optimization_mpc_horizon_max"} and sync_ui and dpg.does_item_exist("ui_opt_mpc_horizon_range"):
             lo_i = int(getattr(self, "optimization_mpc_horizon_min", value))

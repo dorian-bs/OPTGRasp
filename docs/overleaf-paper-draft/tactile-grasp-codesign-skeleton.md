@@ -23,32 +23,33 @@ tags: [paper, outline, optimization, co-design, tactile-sensing]
 2. **Pipeline figure:** One candidate-evaluation loop, from genome to simulation to fitness update.
 3. **Main comparison figure:** Full co-design versus fixed-sensor, fixed-material, fixed-controller, and manual baselines.
 4. **Trade-off figure:** Cost versus tracking quality, annotated by selected sensor family and possibly controller or material.
-5. **Optional mechanism figure:** Sensor-family signal paths, only if the methods need a clearer visual explanation.
 
 ## Abstract
 
 1. State the problem and gap: grasp performance depends on coupled sensing, mechanics, control, and cost choices, but tactile sensing is often fixed before optimization.
-2. State the method and test: the paper introduces a simulator/optimizer that treats sensor family as a design variable and evaluates whether this improves optimized grasp designs under cost constraints.
+2. State the method and test: the paper introduces a simulator/optimizer that treats sensor family as a co-design variable alongside material and controller configuration and evaluates whether this improves optimized designs under varied constraints.
 
 ## Introduction
 
-1. Start from the task-level problem: force-controlled grasping is difficult because the measured force depends on both the physical fingertip and the tactile signal path.
-2. Explain why simulation co-design is useful here, then sharpen the gap around tactile sensor choice being outside the optimization loop.
-3. State the hypothesis and contributions without over-detailing the implementation; the introduction should make the reader expect a sensor-material-control comparison, not a software tour.
+1. Start from the task-level problem: force-controlled grasping is difficult because the measured force depends on both the physical fingertip and the tactile signal path which is dependant on the material choice and physical principles behind the chosen sensor.
+2. Explain why simulation co-design is useful here (mainly to explore complex and vast parameter landscape), then sharpen the gap around tactile sensor choice being outside the optimization loop.
+3. State the hypothesis and contributions without over-detailing the implementation; the introduction should be focused around sensor-material-control comparison and not software implementation.
 
 ## Related Work
 
-1. Build the narrative from robot co-design to tactile sensing: prior work shows that physical design and control interact, while tactile research shows that sensors differ in what they reveal about contact.
-2. Position optimization methods as the practical tool for this mixed design space, noting that simulation cost and mixed variables make the search nontrivial.
-3. End on the gap: previous work motivates co-design and tactile feedback, but this paper asks which tactile sensing family should be selected as part of the co-designed grasping system.
+1. Build the narrative from soft robot co-design to tactile sensing: soft robots require body mechanics, embedded sensing, actuation, and control to be considered together \cite{rus2015design}, while multi-material evolutionary design shows why hand decomposition is weak in nonlinear material spaces \cite{cheney2014unshackling}.
+2. Center the tactile gap on sensor selection: tactile surveys show that transduction mechanisms differ in bandwidth, spatial information, robustness, and integration cost \cite{dahiya2010tactile,kappassov2015tactile}, and automated fingertip benchmarking motivates task-optimized sensor choice across materials and mechanisms \cite{hardman2025benchmarking}.
+3. Use tactile manipulation examples only where they support the closed-loop claim: GelSight shows that a sensor family can expose geometry, force, shear, and slip information rather than only scalar force \cite{yuan2017gelsight}, and visuo-tactile regrasping shows that post-contact tactile feedback can improve grasp adjustment \cite{calandra2018touch}.
+4. Ground the control side in grasp and interaction theory: grasp choice depends on task and geometry \cite{cutkosky1989grasp}, contact models define what stable grasping means \cite{bicchi2000grasping}, impedance control frames force-motion trade-offs \cite{hogan1985impedance}, and MPC supplies a constrained-control reference for the optimizer's controller surface \cite{rawlings2017mpc}.
+5. End on the gap: these references motivate co-design, tactile feedback, and contact control, but this paper asks which tactile sensing family should be selected as part of the optimized sensor-material-controller system.
 
 ## Reference Context
 
-1. Use robot co-design references to establish that morphology, material, and controller choices are coupled through physics; these works justify treating grasp design as a joint search problem rather than a sequence of isolated tuning steps.
-2. Use tactile sensing surveys, tactile manipulation studies, and automated fingertip benchmarking to show that sensor mechanisms differ in observability, bandwidth, noise, spatial information, material coupling, and cost; this context supports making sensor family an optimization variable.
-3. Use grasp analysis, impedance control, PID, and MPC references to connect the paper's metrics to closed-loop behavior: tracking error, overshoot, smoothness, effort, bounded actuation, and constraint handling are the quantities that make candidate designs comparable.
-4. Use MuJoCo and CMA-ES references to justify the evaluation machinery: contact-rich rollouts provide candidate behavior, while evolutionary search handles noisy, nonlinear, mixed design spaces where gradients are unavailable or unreliable.
-5. Use the project references on sensor modeling, manufacturing cost, parameter ranges, and optimization runtime as implementation grounding: they define which sensor families are simulated, how nominal cost enters the objective, which parameters are allowed to move, and why strict sensor validation is required for the analysis.
+1. **Keep as primary context:** Rus and Tolley justify the body-sensing-control coupling behind soft grasp simulation \cite{rus2015design}; Cheney et al. justify optimization over material-rich design spaces \cite{cheney2014unshackling}; Hardman et al. is the closest conceptual reference because it compares variable-property fingertips for task-optimized sensor selection \cite{hardman2025benchmarking}.
+2. **Use for tactile sensor claims:** Dahiya et al. and Kappassov et al. support the statement that tactile sensors are mechanism-specific systems, not interchangeable force channels \cite{dahiya2010tactile,kappassov2015tactile}; Yuan et al. provides the concrete geometry-rich tactile example that motivates learned surrogate sensing \cite{yuan2017gelsight}.
+3. **Use for grasp and control metrics:** Cutkosky and Bicchi/Kumar ground task-dependent grasp choice and contact stability \cite{cutkosky1989grasp,bicchi2000grasping}; Hogan grounds the force-motion trade-off behind tracking and overshoot penalties \cite{hogan1985impedance}; Rawlings et al. grounds the constrained MPC controller option \cite{rawlings2017mpc}.
+4. **Use for method citations only:** Todorov et al. justifies MuJoCo as the contact-rich rollout engine for control optimization \cite{todorov2012mujoco}; Hansen justifies CMA-ES for noisy black-box candidate search \cite{hansen2016cma}.
+5. **Cut or keep only as background:** Lipson and Pollack can be reduced to one historical sentence about automated design-to-fabrication if needed \cite{lipson2000lifeforms}; Bongard is less central because its main result is morphology development for locomotion rather than tactile grasp co-design \cite{bongard2011morphological}.
 
 ## Method
 
@@ -59,7 +60,7 @@ tags: [paper, outline, optimization, co-design, tactile-sensing]
 
 ## Optimization
 
-1. Present CMA-ES as the main search method for noisy continuous parameters, with the sensor family treated explicitly rather than hidden as an experimental condition.
+1. Present CMA-ES as the main search method for continuous parameters, with the sensor family treated explicitly rather than hidden as an experimental condition.
 2. Mention per-family evolution only as needed to explain how incompatible sensing mechanisms are kept from being averaged into one distribution.
 3. Keep implementation safeguards brief: bounded ranges, log scaling where useful, and strict sensor-model validation for headless optimization.
 

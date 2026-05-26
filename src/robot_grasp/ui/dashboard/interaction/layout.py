@@ -38,6 +38,13 @@ from robot_grasp.ui.dashboard.helpers.layout_geometry import compute_responsive_
 logger = logging.getLogger(__name__)
 
 
+FITNESS_GRID_SAMPLE_UI_MAX = min(int(FITNESS_GRID_SAMPLE_COUNT_MAX), 99)
+FITNESS_GRID_SAMPLE_CHOICES = [
+    str(value)
+    for value in range(int(FITNESS_GRID_SAMPLE_COUNT_MIN), int(FITNESS_GRID_SAMPLE_UI_MAX) + 1)
+]
+
+
 class UILayoutMixin:
     """Construct dashboard widgets, panels, and responsive layout configuration."""
     _PLOT_AXIS_CONTROL_SPECS = (
@@ -1198,8 +1205,14 @@ class UILayoutMixin:
                                                 dpg.add_text("Manufacturing Cost Weight: Penalizes the estimated hardware cost of the candidate fingertip sensor family plus noise-quality preset.", wrap=300)
                                         with dpg.group(tag="ui_opt_fitness_grid_group", show=bool(getattr(self, "optimization_fitness_grid_enabled", False))):
                                             for component in FITNESS_GRID_COMPONENTS:
+                                                dpg.add_separator()
+                                                dpg.add_text(component.label)
                                                 with dpg.group(horizontal=True):
-                                                    dpg.add_text(component.label)
+                                                    sample_default = int(getattr(self, component.sample_count_field, 1))
+                                                    sample_default = max(
+                                                        int(FITNESS_GRID_SAMPLE_COUNT_MIN),
+                                                        min(int(FITNESS_GRID_SAMPLE_UI_MAX), sample_default),
+                                                    )
                                                     dpg.add_input_float(
                                                         label="Min",
                                                         default_value=float(getattr(self, component.min_field, component.default_value)),
@@ -1207,9 +1220,11 @@ class UILayoutMixin:
                                                         max_value=float(component.hard_max),
                                                         min_clamped=True,
                                                         max_clamped=True,
+                                                        step=0.0,
+                                                        step_fast=0.0,
                                                         callback=self._set_optimization_param,
                                                         user_data=component.min_field,
-                                                        width=80,
+                                                        width=130,
                                                         format="%.3f",
                                                         tag=f"ui_opt_fit_{component.key}_min",
                                                     )
@@ -1220,27 +1235,28 @@ class UILayoutMixin:
                                                         max_value=float(component.hard_max),
                                                         min_clamped=True,
                                                         max_clamped=True,
+                                                        step=0.0,
+                                                        step_fast=0.0,
                                                         callback=self._set_optimization_param,
                                                         user_data=component.max_field,
-                                                        width=80,
+                                                        width=130,
                                                         format="%.3f",
                                                         tag=f"ui_opt_fit_{component.key}_max",
                                                     )
-                                                    dpg.add_input_int(
+                                                    dpg.add_combo(
                                                         label="Samples",
-                                                        default_value=int(getattr(self, component.sample_count_field, 1)),
-                                                        min_value=int(FITNESS_GRID_SAMPLE_COUNT_MIN),
-                                                        max_value=int(FITNESS_GRID_SAMPLE_COUNT_MAX),
-                                                        min_clamped=True,
-                                                        max_clamped=True,
+                                                        items=FITNESS_GRID_SAMPLE_CHOICES,
+                                                        default_value=str(sample_default),
                                                         callback=self._set_optimization_param,
                                                         user_data=component.sample_count_field,
-                                                        width=70,
+                                                        width=40,
                                                         tag=f"ui_opt_fit_{component.key}_samples",
                                                     )
                                         dpg.add_input_float(
                                             label="Warmup Skip (s)",
                                             default_value=float(getattr(self, "optimization_fitness_warmup_skip_s", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_WARMUP_SKIP_S", 0.05))),
+                                            step=0.0,
+                                            step_fast=0.0,
                                             callback=self._set_optimization_param,
                                             user_data="optimization_fitness_warmup_skip_s",
                                             width=compact_slider_w,

@@ -1,7 +1,7 @@
 ---
 type: registry
 status: active
-updated: 2026-04-25
+updated: 2026-05-25
 tags: [agentic, registry]
 ---
 
@@ -10,6 +10,7 @@ tags: [agentic, registry]
 - `CLAUDE.md` — project contract
 - `.github/copilot-instructions.md`
 - `.github/agentic-assets-registry.md`
+- `.github/prompts/paper-result-plots.prompt.md`
 - `.github/prompts/review.prompt.md`
 - `.github/instructions/agentic-toolkit-governance.instructions.md`
 - `.github/instructions/python-documentation-convention.instructions.md`
