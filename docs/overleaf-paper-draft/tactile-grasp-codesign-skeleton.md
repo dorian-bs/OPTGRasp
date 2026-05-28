@@ -9,7 +9,7 @@ tags: [paper, outline, optimisation, co-design, tactile-sensing]
 
 **Goal:** Improve force-controlled robotic grasp design by optimising the coupled choices that shape closed-loop contact behavior.
 
-**Gap:** Existing simulation co-design workflows often optimise material, control and cost while treating the tactile sensor as already chosen.
+**Gap:** Existing simulation co-design workflows often optimise material, control and cost while treating the tactile sensor as alrewady chosen.
 
 **Hypothesis:** Treating tactile sensor family as a co-design variable will reveal better sensor-material-controller combinations than fixing sensors, materials, or controllers in advance.
 
