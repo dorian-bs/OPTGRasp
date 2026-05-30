@@ -4,13 +4,11 @@
   "optimization_preferences": {
     "optimization_sensor_families_text": "N1, A2, R1, H1",
     "optimization_scenarios_text": "Interaction Stress Long",
-    "optimization_pop_size": 80,
-    "optimization_parallel_workers": 2,
-    "optimization_generations": 30,
+    "optimization_pop_size": 60,
+    "optimization_parallel_workers": 30,
     "optimization_material_mode": "preset_subset",
     "optimization_material_family_ranges_json": "{\"A2\": {\"damping\": [0.0, 0.35], \"poisson\": [0.0, 0.49], \"young\": [1000.0, 200000.0]}, \"H1\": {\"damping\": [0.0, 0.35], \"poisson\": [0.0, 0.49], \"young\": [1000.0, 200000.0]}, \"N1\": {\"damping\": [0.0, 0.35], \"poisson\": [0.0, 0.49], \"young\": [1000.0, 200000.0]}, \"R1\": {\"damping\": [0.0, 0.35], \"poisson\": [0.0, 0.49], \"young\": [1000.0, 200000.0]}}",
     "optimization_material_presets_text": "balanced, force_tracking, human_touch, passive_structural, soft_biomimetic",
-    "optimization_material_preset_scope": "specific",
     "optimization_material_family_presets_json": "{\"A2\": [\"balanced\", \"passive_structural\", \"force_tracking\", \"soft_biomimetic\", \"human_touch\"], \"H1\": [\"balanced\", \"passive_structural\", \"force_tracking\", \"soft_biomimetic\", \"human_touch\"], \"N1\": [\"balanced\", \"passive_structural\", \"force_tracking\", \"soft_biomimetic\", \"human_touch\"], \"R1\": [\"balanced\", \"passive_structural\", \"force_tracking\", \"soft_biomimetic\", \"human_touch\"]}",
     "optimization_noise_quality_presets_text": "low, medium, high",
     "optimization_controller_genes_text": "controller_type,pid_kp,pid_ki,pid_kd,mpc_q,mpc_r,mpc_lf,mpc_ld,mpc_horizon,pre_contact_velocity_scale,controller_sampling_rate_hz,controller_input_filter_method,controller_input_filter_alpha,controller_input_filter_beta,controller_input_filter_gamma",
@@ -21,7 +19,7 @@
     "optimization_mpc_ld_max": 0.1,
     "optimization_mpc_horizon_min": 3,
     "optimization_mpc_horizon_max": 10,
-    "optimization_result_name": "track_10",
+    "optimization_result_name": "track_10_new_separated",
     "optimization_run_headless": true,
     "optimization_evolution_use_moving_average": true,
     "optimization_use_noisy_measurement": false,
@@ -38,7 +36,7 @@
     "optimization_fitness_grid_enabled": true,
     "optimization_fitness_tracking_min": 5.0,
     "optimization_fitness_tracking_max": 10.0,
-    "optimization_fitness_tracking_samples": 2,
+    "optimization_fitness_tracking_samples": 4,
     "optimization_fitness_overshoot_min": 0.0,
     "optimization_fitness_overshoot_max": 0.0,
     "optimization_fitness_smoothness_min": 0.0,
@@ -46,6 +44,6 @@
     "optimization_fitness_effort_min": 0.0,
     "optimization_fitness_effort_max": 0.0,
     "optimization_fitness_cost_max": 1.0,
-    "optimization_fitness_cost_samples": 3
+    "optimization_fitness_cost_samples": 5
   }
 }

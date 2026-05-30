@@ -1,0 +1,822 @@
+{
+  "schema_version": 1,
+  "result_kind": "paper_optimization_summary",
+  "source_result_file": "track_10_new_separated/fitness_trk_10__ovr_0__smo_0__eff_0__cost_0p75.json",
+  "saved_name": "fitness_trk_10__ovr_0__smo_0__eff_0__cost_0p75",
+  "saved_at_utc": "2026-05-29T17:41:29Z",
+  "score_direction": "higher_is_better_negative_penalty",
+  "run": {
+    "optimization_algorithm": "cmaes",
+    "population_size": 60,
+    "generations_requested": 40,
+    "generations_completed": 40,
+    "elapsed_seconds": 185.490473,
+    "parallel_workers": 30,
+    "evaluation_backend": "process_pool_hidden",
+    "seed": 0
+  },
+  "fitness_weights": {
+    "tracking": 10.0,
+    "overshoot": 0.0,
+    "smoothness": 0.0,
+    "effort": 0.0,
+    "cost": 0.75,
+    "warmup_skip_s": 0.05
+  },
+  "selected_parameters": {
+    "sensor_groups": [
+      [
+        "tactile_left_tip",
+        "tactile_right_tip"
+      ]
+    ],
+    "sensor_families": [
+      "A2",
+      "H1",
+      "N1",
+      "R1"
+    ],
+    "scenarios": [
+      "interaction_stress_long"
+    ],
+    "scenario_selection": {
+      "ids": [
+        "interaction_stress_long"
+      ],
+      "labels": [
+        "Interaction Stress Long"
+      ]
+    },
+    "controller": {
+      "enabled": true,
+      "optimized_genes": [
+        "controller_input_filter_alpha",
+        "controller_input_filter_beta",
+        "controller_input_filter_gamma",
+        "controller_input_filter_method",
+        "controller_sampling_rate_hz",
+        "controller_type",
+        "mpc_horizon",
+        "mpc_ld",
+        "mpc_lf",
+        "mpc_q",
+        "mpc_r",
+        "pid_kd",
+        "pid_ki",
+        "pid_kp",
+        "pre_contact_velocity_scale"
+      ],
+      "types": [
+        "MPC"
+      ],
+      "ranges": {
+        "pid_kp": [
+          0.0,
+          0.5
+        ],
+        "pid_ki": [
+          0.0,
+          0.2
+        ],
+        "pid_kd": [
+          0.0,
+          0.1
+        ],
+        "mpc_q": [
+          0.0001,
+          100000.0
+        ],
+        "mpc_r": [
+          0.0001,
+          100000.0
+        ],
+        "mpc_lf": [
+          0.0,
+          1.0
+        ],
+        "mpc_ld": [
+          0.0,
+          0.1
+        ],
+        "mpc_horizon": [
+          3,
+          10
+        ],
+        "pre_contact_velocity_scale": [
+          0.05,
+          2.0
+        ],
+        "controller_sampling_rate_hz": [
+          20.0,
+          120.0
+        ],
+        "controller_input_filter_alpha": [
+          0.01,
+          1.0
+        ],
+        "controller_input_filter_beta": [
+          0.0,
+          1.0
+        ],
+        "controller_input_filter_gamma": [
+          0.0,
+          1.0
+        ],
+        "controller_input_filter_method": [
+          "robust_lpf"
+        ]
+      },
+      "fixed_values": {
+        "controller_type": "PID",
+        "pid_kp": 0.02,
+        "pid_ki": 0.001,
+        "pid_kd": 0.002,
+        "mpc_q": 100.0,
+        "mpc_r": 1.0,
+        "mpc_lf": 0.3,
+        "mpc_ld": 0.1,
+        "mpc_horizon": 4,
+        "pre_contact_velocity_scale": 1.0,
+        "controller_sampling_rate_hz": 75.0,
+        "controller_input_filter_method": "lpf",
+        "controller_input_filter_alpha": 0.2,
+        "controller_input_filter_beta": 0.1,
+        "controller_input_filter_gamma": 0.01
+      }
+    },
+    "materials": {
+      "enabled": true,
+      "mode": "preset_subset",
+      "tip_body": "basic_soft",
+      "range_scope": "general",
+      "preset_scope": "general",
+      "young_range": [
+        1000.0,
+        200000.0
+      ],
+      "damping_range": [
+        0.0,
+        0.35
+      ],
+      "poisson_range": [
+        0.0,
+        0.49
+      ],
+      "family_ranges": {},
+      "presets": [
+        "balanced",
+        "force_tracking",
+        "human_touch",
+        "passive_structural",
+        "soft_biomimetic"
+      ],
+      "family_presets": {},
+      "object_presets": [
+        "balanced",
+        "grippy_soft",
+        "slippery_hard",
+        "human_touch"
+      ],
+      "fixed_profile": "balanced",
+      "fixed_object_preset": "balanced",
+      "fixed_continuous": {
+        "young": 1000.0,
+        "damping": 0.0,
+        "poisson": 0.0
+      }
+    },
+    "sensing": {
+      "noise_quality_coevolves": true,
+      "noise_quality_presets": [
+        "low",
+        "medium",
+        "high"
+      ],
+      "fixed_noise_quality_preset": "low"
+    },
+    "parameter_landscape": {
+      "evolved_numeric_bounds": {
+        "object_young": [
+          1000.0,
+          200000.0
+        ],
+        "object_damping": [
+          0.0,
+          0.35
+        ],
+        "object_poisson": [
+          0.0,
+          0.49
+        ],
+        "pid_kp": [
+          0.0,
+          0.5
+        ],
+        "pid_ki": [
+          0.0,
+          0.2
+        ],
+        "pid_kd": [
+          0.0,
+          0.1
+        ],
+        "mpc_q": [
+          0.0001,
+          100000.0
+        ],
+        "mpc_r": [
+          0.0001,
+          100000.0
+        ],
+        "mpc_lf": [
+          0.0,
+          1.0
+        ],
+        "mpc_ld": [
+          0.0,
+          0.1
+        ],
+        "mpc_horizon": [
+          3.0,
+          10.0
+        ],
+        "pre_contact_velocity_scale": [
+          0.05,
+          2.0
+        ],
+        "controller_sampling_rate_hz": [
+          20.0,
+          120.0
+        ],
+        "controller_input_filter_alpha": [
+          0.01,
+          1.0
+        ],
+        "controller_input_filter_beta": [
+          0.0,
+          1.0
+        ],
+        "controller_input_filter_gamma": [
+          0.0,
+          1.0
+        ]
+      },
+      "evolved_categorical_values": {
+        "tip_material_profile": [
+          "balanced",
+          "force_tracking",
+          "human_touch",
+          "passive_structural",
+          "soft_biomimetic"
+        ],
+        "noise_quality_preset": [
+          "high",
+          "low",
+          "medium"
+        ]
+      }
+    }
+  },
+  "best_overall": {
+    "family": "H1",
+    "fitness": -3.047765,
+    "generation": 13,
+    "solution": {
+      "sensor_group": [
+        "tactile_left_tip",
+        "tactile_right_tip"
+      ],
+      "family": "H1",
+      "scenario_id": "interaction_stress_long",
+      "tip_body": "basic_soft",
+      "noise_quality_preset": "high",
+      "tip_material_profile": "force_tracking",
+      "object_young": 23042.351353,
+      "object_damping": 0.35,
+      "object_poisson": 0.407304,
+      "controller_type": "MPC",
+      "pid_kp": 0.359788,
+      "pid_ki": 0.049068,
+      "pid_kd": 0.0,
+      "mpc_q": 53594.497563,
+      "mpc_r": 100000.0,
+      "mpc_lf": 1.0,
+      "mpc_ld": 0.1,
+      "mpc_horizon": 10,
+      "pre_contact_velocity_scale": 2.0,
+      "controller_sampling_rate_hz": 120.0,
+      "controller_input_filter_method": "robust_lpf",
+      "controller_input_filter_alpha": 0.574437,
+      "controller_input_filter_beta": 0.739989,
+      "controller_input_filter_gamma": 0.14181,
+      "young": 1000.0,
+      "damping": 0.0,
+      "poisson": 0.0
+    },
+    "fitness_attributes": {
+      "objective_formula": "-(tracking_weight * mean_abs_error + overshoot_weight * mean_overshoot + smoothness_weight * smoothness_penalty + effort_weight * effort_penalty + cost_weight * manufacturing_cost_normalized)",
+      "objectives": {
+        "tracking": {
+          "weight": 10.0,
+          "quality_factor_key": "mean_abs_error",
+          "quality_factor": 0.265026,
+          "weighted_penalty": 2.650265
+        },
+        "overshoot": {
+          "weight": 0.0,
+          "quality_factor_key": "mean_overshoot",
+          "quality_factor": 0.093252,
+          "weighted_penalty": 0.0
+        },
+        "smoothness": {
+          "weight": 0.0,
+          "quality_factor_key": "smoothness_penalty",
+          "quality_factor": 0.364246,
+          "weighted_penalty": 0.0
+        },
+        "effort": {
+          "weight": 0.0,
+          "quality_factor_key": "effort_penalty",
+          "quality_factor": 0.088259,
+          "weighted_penalty": 0.0
+        },
+        "cost": {
+          "weight": 0.75,
+          "quality_factor_key": "manufacturing_cost_normalized",
+          "quality_factor": 0.53,
+          "weighted_penalty": 0.3975
+        }
+      },
+      "quality_factors": {
+        "mean_abs_error": 0.265026,
+        "mean_abs_ideal_input_gap": 0.215583,
+        "mean_overshoot": 0.093252,
+        "std_abs_error": 0.30005,
+        "mean_abs_command": 0.088259,
+        "mean_controller_compute_ms": 0.437837,
+        "mean_abs_consecutive_diff": 0.064195,
+        "smoothness_penalty": 0.364246,
+        "effort_penalty": 0.088259,
+        "manufacturing_cost_usd": 53.0,
+        "manufacturing_cost_normalized": 0.53
+      },
+      "weighted_penalties": {
+        "tracking": 2.650265,
+        "overshoot": 0.0,
+        "smoothness": 0.0,
+        "effort": 0.0,
+        "cost": 0.3975
+      },
+      "total_weighted_penalty": 3.047765,
+      "score_from_components": -3.047765
+    }
+  },
+  "best_by_sensor_family": [
+    {
+      "family": "A2",
+      "fitness": -3.453828,
+      "generation": 29,
+      "solution": {
+        "sensor_group": [
+          "tactile_left_tip",
+          "tactile_right_tip"
+        ],
+        "family": "A2",
+        "scenario_id": "interaction_stress_long",
+        "tip_body": "basic_soft",
+        "noise_quality_preset": "medium",
+        "tip_material_profile": "passive_structural",
+        "object_young": 136392.753847,
+        "object_damping": 0.336694,
+        "object_poisson": 0.391751,
+        "controller_type": "MPC",
+        "pid_kp": 0.076424,
+        "pid_ki": 0.092917,
+        "pid_kd": 0.035101,
+        "mpc_q": 93851.622826,
+        "mpc_r": 0.0001,
+        "mpc_lf": 1.0,
+        "mpc_ld": 0.003225,
+        "mpc_horizon": 10,
+        "pre_contact_velocity_scale": 0.866683,
+        "controller_sampling_rate_hz": 120.0,
+        "controller_input_filter_method": "robust_lpf",
+        "controller_input_filter_alpha": 0.911974,
+        "controller_input_filter_beta": 0.0,
+        "controller_input_filter_gamma": 0.049651,
+        "young": 1000.0,
+        "damping": 0.0,
+        "poisson": 0.0
+      },
+      "fitness_attributes": {
+        "objective_formula": "-(tracking_weight * mean_abs_error + overshoot_weight * mean_overshoot + smoothness_weight * smoothness_penalty + effort_weight * effort_penalty + cost_weight * manufacturing_cost_normalized)",
+        "objectives": {
+          "tracking": {
+            "weight": 10.0,
+            "quality_factor_key": "mean_abs_error",
+            "quality_factor": 0.217133,
+            "weighted_penalty": 2.171328
+          },
+          "overshoot": {
+            "weight": 0.0,
+            "quality_factor_key": "mean_overshoot",
+            "quality_factor": 0.129186,
+            "weighted_penalty": 0.0
+          },
+          "smoothness": {
+            "weight": 0.0,
+            "quality_factor_key": "smoothness_penalty",
+            "quality_factor": 0.353032,
+            "weighted_penalty": 0.0
+          },
+          "effort": {
+            "weight": 0.0,
+            "quality_factor_key": "effort_penalty",
+            "quality_factor": 0.091249,
+            "weighted_penalty": 0.0
+          },
+          "cost": {
+            "weight": 0.75,
+            "quality_factor_key": "manufacturing_cost_normalized",
+            "quality_factor": 1.71,
+            "weighted_penalty": 1.2825
+          }
+        },
+        "quality_factors": {
+          "mean_abs_error": 0.217133,
+          "mean_abs_ideal_input_gap": 0.039225,
+          "mean_overshoot": 0.129186,
+          "std_abs_error": 0.285131,
+          "mean_abs_command": 0.091249,
+          "mean_controller_compute_ms": 0.398673,
+          "mean_abs_consecutive_diff": 0.067902,
+          "smoothness_penalty": 0.353032,
+          "effort_penalty": 0.091249,
+          "manufacturing_cost_usd": 171.0,
+          "manufacturing_cost_normalized": 1.71
+        },
+        "weighted_penalties": {
+          "tracking": 2.171328,
+          "overshoot": 0.0,
+          "smoothness": 0.0,
+          "effort": 0.0,
+          "cost": 1.2825
+        },
+        "total_weighted_penalty": 3.453828,
+        "score_from_components": -3.453828
+      }
+    },
+    {
+      "family": "H1",
+      "fitness": -3.047765,
+      "generation": 13,
+      "solution": {
+        "sensor_group": [
+          "tactile_left_tip",
+          "tactile_right_tip"
+        ],
+        "family": "H1",
+        "scenario_id": "interaction_stress_long",
+        "tip_body": "basic_soft",
+        "noise_quality_preset": "high",
+        "tip_material_profile": "force_tracking",
+        "object_young": 23042.351353,
+        "object_damping": 0.35,
+        "object_poisson": 0.407304,
+        "controller_type": "MPC",
+        "pid_kp": 0.359788,
+        "pid_ki": 0.049068,
+        "pid_kd": 0.0,
+        "mpc_q": 53594.497563,
+        "mpc_r": 100000.0,
+        "mpc_lf": 1.0,
+        "mpc_ld": 0.1,
+        "mpc_horizon": 10,
+        "pre_contact_velocity_scale": 2.0,
+        "controller_sampling_rate_hz": 120.0,
+        "controller_input_filter_method": "robust_lpf",
+        "controller_input_filter_alpha": 0.574437,
+        "controller_input_filter_beta": 0.739989,
+        "controller_input_filter_gamma": 0.14181,
+        "young": 1000.0,
+        "damping": 0.0,
+        "poisson": 0.0
+      },
+      "fitness_attributes": {
+        "objective_formula": "-(tracking_weight * mean_abs_error + overshoot_weight * mean_overshoot + smoothness_weight * smoothness_penalty + effort_weight * effort_penalty + cost_weight * manufacturing_cost_normalized)",
+        "objectives": {
+          "tracking": {
+            "weight": 10.0,
+            "quality_factor_key": "mean_abs_error",
+            "quality_factor": 0.265026,
+            "weighted_penalty": 2.650265
+          },
+          "overshoot": {
+            "weight": 0.0,
+            "quality_factor_key": "mean_overshoot",
+            "quality_factor": 0.093252,
+            "weighted_penalty": 0.0
+          },
+          "smoothness": {
+            "weight": 0.0,
+            "quality_factor_key": "smoothness_penalty",
+            "quality_factor": 0.364246,
+            "weighted_penalty": 0.0
+          },
+          "effort": {
+            "weight": 0.0,
+            "quality_factor_key": "effort_penalty",
+            "quality_factor": 0.088259,
+            "weighted_penalty": 0.0
+          },
+          "cost": {
+            "weight": 0.75,
+            "quality_factor_key": "manufacturing_cost_normalized",
+            "quality_factor": 0.53,
+            "weighted_penalty": 0.3975
+          }
+        },
+        "quality_factors": {
+          "mean_abs_error": 0.265026,
+          "mean_abs_ideal_input_gap": 0.215583,
+          "mean_overshoot": 0.093252,
+          "std_abs_error": 0.30005,
+          "mean_abs_command": 0.088259,
+          "mean_controller_compute_ms": 0.437837,
+          "mean_abs_consecutive_diff": 0.064195,
+          "smoothness_penalty": 0.364246,
+          "effort_penalty": 0.088259,
+          "manufacturing_cost_usd": 53.0,
+          "manufacturing_cost_normalized": 0.53
+        },
+        "weighted_penalties": {
+          "tracking": 2.650265,
+          "overshoot": 0.0,
+          "smoothness": 0.0,
+          "effort": 0.0,
+          "cost": 0.3975
+        },
+        "total_weighted_penalty": 3.047765,
+        "score_from_components": -3.047765
+      }
+    },
+    {
+      "family": "N1",
+      "fitness": -3.161639,
+      "generation": 32,
+      "solution": {
+        "sensor_group": [
+          "tactile_left_tip",
+          "tactile_right_tip"
+        ],
+        "family": "N1",
+        "scenario_id": "interaction_stress_long",
+        "tip_body": "basic_soft",
+        "noise_quality_preset": "high",
+        "tip_material_profile": "force_tracking",
+        "object_young": 1000.0,
+        "object_damping": 0.35,
+        "object_poisson": 0.49,
+        "controller_type": "MPC",
+        "pid_kp": 0.5,
+        "pid_ki": 0.0,
+        "pid_kd": 0.055016,
+        "mpc_q": 0.0001,
+        "mpc_r": 0.0001,
+        "mpc_lf": 1.0,
+        "mpc_ld": 0.1,
+        "mpc_horizon": 8,
+        "pre_contact_velocity_scale": 0.364564,
+        "controller_sampling_rate_hz": 120.0,
+        "controller_input_filter_method": "robust_lpf",
+        "controller_input_filter_alpha": 1.0,
+        "controller_input_filter_beta": 1.0,
+        "controller_input_filter_gamma": 0.052915,
+        "young": 1000.0,
+        "damping": 0.0,
+        "poisson": 0.0
+      },
+      "fitness_attributes": {
+        "objective_formula": "-(tracking_weight * mean_abs_error + overshoot_weight * mean_overshoot + smoothness_weight * smoothness_penalty + effort_weight * effort_penalty + cost_weight * manufacturing_cost_normalized)",
+        "objectives": {
+          "tracking": {
+            "weight": 10.0,
+            "quality_factor_key": "mean_abs_error",
+            "quality_factor": 0.231414,
+            "weighted_penalty": 2.314139
+          },
+          "overshoot": {
+            "weight": 0.0,
+            "quality_factor_key": "mean_overshoot",
+            "quality_factor": 0.117215,
+            "weighted_penalty": 0.0
+          },
+          "smoothness": {
+            "weight": 0.0,
+            "quality_factor_key": "smoothness_penalty",
+            "quality_factor": 0.37666,
+            "weighted_penalty": 0.0
+          },
+          "effort": {
+            "weight": 0.0,
+            "quality_factor_key": "effort_penalty",
+            "quality_factor": 0.084665,
+            "weighted_penalty": 0.0
+          },
+          "cost": {
+            "weight": 0.75,
+            "quality_factor_key": "manufacturing_cost_normalized",
+            "quality_factor": 1.13,
+            "weighted_penalty": 0.8475
+          }
+        },
+        "quality_factors": {
+          "mean_abs_error": 0.231414,
+          "mean_abs_ideal_input_gap": 0.191401,
+          "mean_overshoot": 0.117215,
+          "std_abs_error": 0.305809,
+          "mean_abs_command": 0.084665,
+          "mean_controller_compute_ms": 0.333153,
+          "mean_abs_consecutive_diff": 0.070851,
+          "smoothness_penalty": 0.37666,
+          "effort_penalty": 0.084665,
+          "manufacturing_cost_usd": 113.0,
+          "manufacturing_cost_normalized": 1.13
+        },
+        "weighted_penalties": {
+          "tracking": 2.314139,
+          "overshoot": 0.0,
+          "smoothness": 0.0,
+          "effort": 0.0,
+          "cost": 0.8475
+        },
+        "total_weighted_penalty": 3.161639,
+        "score_from_components": -3.161639
+      }
+    },
+    {
+      "family": "R1",
+      "fitness": -3.600732,
+      "generation": 19,
+      "solution": {
+        "sensor_group": [
+          "tactile_left_tip",
+          "tactile_right_tip"
+        ],
+        "family": "R1",
+        "scenario_id": "interaction_stress_long",
+        "tip_body": "basic_soft",
+        "noise_quality_preset": "medium",
+        "tip_material_profile": "passive_structural",
+        "object_young": 200000.0,
+        "object_damping": 0.073644,
+        "object_poisson": 0.228714,
+        "controller_type": "MPC",
+        "pid_kp": 0.201576,
+        "pid_ki": 0.04892,
+        "pid_kd": 0.01065,
+        "mpc_q": 81411.660197,
+        "mpc_r": 16683.36679,
+        "mpc_lf": 1.0,
+        "mpc_ld": 0.097378,
+        "mpc_horizon": 6,
+        "pre_contact_velocity_scale": 0.142874,
+        "controller_sampling_rate_hz": 120.0,
+        "controller_input_filter_method": "robust_lpf",
+        "controller_input_filter_alpha": 1.0,
+        "controller_input_filter_beta": 0.419347,
+        "controller_input_filter_gamma": 0.169633,
+        "young": 1000.0,
+        "damping": 0.0,
+        "poisson": 0.0
+      },
+      "fitness_attributes": {
+        "objective_formula": "-(tracking_weight * mean_abs_error + overshoot_weight * mean_overshoot + smoothness_weight * smoothness_penalty + effort_weight * effort_penalty + cost_weight * manufacturing_cost_normalized)",
+        "objectives": {
+          "tracking": {
+            "weight": 10.0,
+            "quality_factor_key": "mean_abs_error",
+            "quality_factor": 0.323323,
+            "weighted_penalty": 3.233232
+          },
+          "overshoot": {
+            "weight": 0.0,
+            "quality_factor_key": "mean_overshoot",
+            "quality_factor": 0.166642,
+            "weighted_penalty": 0.0
+          },
+          "smoothness": {
+            "weight": 0.0,
+            "quality_factor_key": "smoothness_penalty",
+            "quality_factor": 0.509066,
+            "weighted_penalty": 0.0
+          },
+          "effort": {
+            "weight": 0.0,
+            "quality_factor_key": "effort_penalty",
+            "quality_factor": 0.090604,
+            "weighted_penalty": 0.0
+          },
+          "cost": {
+            "weight": 0.75,
+            "quality_factor_key": "manufacturing_cost_normalized",
+            "quality_factor": 0.49,
+            "weighted_penalty": 0.3675
+          }
+        },
+        "quality_factors": {
+          "mean_abs_error": 0.323323,
+          "mean_abs_ideal_input_gap": 0.332954,
+          "mean_overshoot": 0.166642,
+          "std_abs_error": 0.403757,
+          "mean_abs_command": 0.090604,
+          "mean_controller_compute_ms": 0.322905,
+          "mean_abs_consecutive_diff": 0.10531,
+          "smoothness_penalty": 0.509066,
+          "effort_penalty": 0.090604,
+          "manufacturing_cost_usd": 49.0,
+          "manufacturing_cost_normalized": 0.49
+        },
+        "weighted_penalties": {
+          "tracking": 3.233232,
+          "overshoot": 0.0,
+          "smoothness": 0.0,
+          "effort": 0.0,
+          "cost": 0.3675
+        },
+        "total_weighted_penalty": 3.600732,
+        "score_from_components": -3.600732
+      }
+    }
+  ],
+  "comparison_row": {
+    "best_fitness": -3.047765,
+    "generation_count": 40,
+    "elapsed_seconds": 185.490473,
+    "selected_sensor_families": "A2|H1|N1|R1",
+    "selected_sensor_groups": "tactile_left_tip+tactile_right_tip",
+    "selected_scenarios": "interaction_stress_long",
+    "selected_controller_types": "MPC",
+    "selected_controller_genes": "controller_input_filter_alpha|controller_input_filter_beta|controller_input_filter_gamma|controller_input_filter_method|controller_sampling_rate_hz|controller_type|mpc_horizon|mpc_ld|mpc_lf|mpc_q|mpc_r|pid_kd|pid_ki|pid_kp|pre_contact_velocity_scale",
+    "selected_input_filter_methods": "robust_lpf",
+    "material_mode": "preset_subset",
+    "material_range_scope": "general",
+    "material_preset_scope": "general",
+    "material_presets": "balanced|force_tracking|human_touch|passive_structural|soft_biomimetic",
+    "family_material_presets": "{}",
+    "object_material_presets": "balanced|grippy_soft|slippery_hard|human_touch",
+    "noise_quality_presets": "low|medium|high",
+    "xml_file": "pincer/two_finger/pincer_lifting_modular_tips.xml",
+    "active_profile": "default_config.json",
+    "target_force_n": 0.2646,
+    "object_shape": "cube",
+    "object_size_preset": "large",
+    "object_mass_kg": 0.01,
+    "object_mesh": "",
+    "object_material_preset": "balanced",
+    "best_family": "H1",
+    "best_sensor_group": "tactile_left_tip|tactile_right_tip",
+    "best_scenario_id": "interaction_stress_long",
+    "best_controller_type": "MPC",
+    "best_noise_quality_preset": "high",
+    "fitness_weight_tracking": 10.0,
+    "weighted_penalty_tracking": 2.650265,
+    "fitness_weight_overshoot": 0.0,
+    "weighted_penalty_overshoot": 0.0,
+    "fitness_weight_smoothness": 0.0,
+    "weighted_penalty_smoothness": 0.0,
+    "fitness_weight_effort": 0.0,
+    "weighted_penalty_effort": 0.0,
+    "fitness_weight_cost": 0.75,
+    "weighted_penalty_cost": 0.3975,
+    "quality_mean_abs_error": 0.265026,
+    "quality_mean_abs_ideal_input_gap": 0.215583,
+    "quality_mean_overshoot": 0.093252,
+    "quality_std_abs_error": 0.30005,
+    "quality_mean_abs_command": 0.088259,
+    "quality_mean_controller_compute_ms": 0.437837,
+    "quality_mean_abs_consecutive_diff": 0.064195,
+    "quality_smoothness_penalty": 0.364246,
+    "quality_effort_penalty": 0.088259,
+    "quality_manufacturing_cost_usd": 53.0,
+    "quality_manufacturing_cost_normalized": 0.53,
+    "best_pid_kp": 0.359788,
+    "best_pid_ki": 0.049068,
+    "best_pid_kd": 0.0,
+    "best_mpc_q": 53594.497563,
+    "best_mpc_r": 100000.0,
+    "best_mpc_lf": 1.0,
+    "best_mpc_ld": 0.1,
+    "best_mpc_horizon": 10,
+    "best_controller_sampling_rate_hz": 120.0,
+    "best_pre_contact_velocity_scale": 2.0,
+    "best_controller_input_filter_method": "robust_lpf",
+    "best_controller_input_filter_alpha": 0.574437,
+    "best_controller_input_filter_beta": 0.739989,
+    "best_controller_input_filter_gamma": 0.14181,
+    "best_young": 1000.0,
+    "best_damping": 0.0,
+    "best_poisson": 0.0,
+    "best_tip_material_profile": "force_tracking"
+  }
+}
