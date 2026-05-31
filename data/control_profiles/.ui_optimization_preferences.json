@@ -3,9 +3,11 @@
   "storage": "delta_from_defaults",
   "optimization_preferences": {
     "optimization_sensor_families_text": "N1, A2, R1, H1",
+    "optimization_sensor_family_evolution_mode": "genome",
     "optimization_scenarios_text": "Interaction Stress Long",
-    "optimization_pop_size": 60,
+    "optimization_pop_size": 90,
     "optimization_parallel_workers": 30,
+    "optimization_generations": 60,
     "optimization_material_mode": "preset_subset",
     "optimization_material_family_ranges_json": "{\"A2\": {\"damping\": [0.0, 0.35], \"poisson\": [0.0, 0.49], \"young\": [1000.0, 200000.0]}, \"H1\": {\"damping\": [0.0, 0.35], \"poisson\": [0.0, 0.49], \"young\": [1000.0, 200000.0]}, \"N1\": {\"damping\": [0.0, 0.35], \"poisson\": [0.0, 0.49], \"young\": [1000.0, 200000.0]}, \"R1\": {\"damping\": [0.0, 0.35], \"poisson\": [0.0, 0.49], \"young\": [1000.0, 200000.0]}}",
     "optimization_material_presets_text": "balanced, force_tracking, human_touch, passive_structural, soft_biomimetic",
@@ -19,7 +21,7 @@
     "optimization_mpc_ld_max": 0.1,
     "optimization_mpc_horizon_min": 3,
     "optimization_mpc_horizon_max": 10,
-    "optimization_result_name": "track_10_new_separated",
+    "optimization_result_name": "full_v2",
     "optimization_run_headless": true,
     "optimization_evolution_use_moving_average": true,
     "optimization_use_noisy_measurement": false,
@@ -34,16 +36,16 @@
     "optimization_fitness_smoothness_weight": 0.0,
     "optimization_fitness_effort_weight": 0.0,
     "optimization_fitness_grid_enabled": true,
-    "optimization_fitness_tracking_min": 5.0,
-    "optimization_fitness_tracking_max": 10.0,
-    "optimization_fitness_tracking_samples": 4,
+    "optimization_fitness_tracking_min": 3.0,
+    "optimization_fitness_tracking_max": 8.0,
+    "optimization_fitness_tracking_samples": 6,
     "optimization_fitness_overshoot_min": 0.0,
     "optimization_fitness_overshoot_max": 0.0,
     "optimization_fitness_smoothness_min": 0.0,
     "optimization_fitness_smoothness_max": 0.0,
     "optimization_fitness_effort_min": 0.0,
     "optimization_fitness_effort_max": 0.0,
-    "optimization_fitness_cost_max": 1.0,
-    "optimization_fitness_cost_samples": 5
+    "optimization_fitness_cost_max": 0.5,
+    "optimization_fitness_cost_samples": 4
   }
 }
