@@ -84,21 +84,46 @@ def _safe_float(value: Any, default: float = math.nan) -> float:
     return parsed
 
 
+def _first_finite(*values: Any) -> float:
+    """Return the first finite float parsed from candidate values."""
+    for value in values:
+        parsed = _safe_float(value)
+        if math.isfinite(parsed):
+            return parsed
+    return math.nan
+
+
+def _entry_solution(entry: dict[str, Any]) -> dict[str, Any]:
+    """Return the solution/candidate dictionary from a result entry."""
+    solution = entry.get("solution")
+    if isinstance(solution, dict):
+        return solution
+    candidate = entry.get("candidate")
+    if isinstance(candidate, dict):
+        return candidate
+    return {}
+
+
 def _quality_factors(entry: dict[str, Any]) -> dict[str, Any]:
     """Return the quality-factor dictionary for a best-candidate entry."""
-    attributes = entry.get("fitness_attributes", {})
-    if not isinstance(attributes, dict):
-        return {}
-    quality = attributes.get("quality_factors", {})
-    if not isinstance(quality, dict):
-        return {}
-    return quality
+    for component_key in ("fitness_attributes", "fitness_components"):
+        attributes = entry.get(component_key)
+        if isinstance(attributes, dict):
+            quality = attributes.get("quality_factors", {})
+            if isinstance(quality, dict) and quality:
+                return quality
+    metrics = entry.get("metrics", {})
+    if isinstance(metrics, dict):
+        return metrics
+    return {}
 
 
 def _total_penalty(entry: dict[str, Any]) -> float:
     """Return total weighted penalty for gap plots, falling back to fitness sign."""
-    attributes = entry.get("fitness_attributes", {})
-    if isinstance(attributes, dict):
+    for component_key in ("fitness_attributes", "fitness_components"):
+        attributes = entry.get(component_key, {})
+        if not isinstance(attributes, dict):
+            continue
         total = _safe_float(attributes.get("total_weighted_penalty"))
         if math.isfinite(total):
             return total
@@ -150,11 +175,28 @@ def _parse_source_spec(spec: str) -> ResultSource:
 def _row_from_best(source: ResultSource, json_path: Path, data: dict[str, Any]) -> dict[str, Any]:
     """Extract one best-overall row from a paper optimization summary."""
     best = data.get("best_overall", {})
-    solution = best.get("solution", {}) if isinstance(best, dict) else {}
+    if not isinstance(best, dict) or not best:
+        best = data.get("best_candidate", {})
+    if not isinstance(best, dict):
+        best = {}
+    solution = _entry_solution(best)
+    if not solution and isinstance(data.get("best_genome"), dict):
+        solution = data["best_genome"]
     quality = _quality_factors(best if isinstance(best, dict) else {})
     weights = data.get("fitness_weights", {})
+    if not isinstance(weights, dict):
+        weights = {}
+    component_summary = data.get("fitness_component_summary", {})
+    if not weights and isinstance(component_summary, dict) and isinstance(component_summary.get("weights"), dict):
+        weights = component_summary["weights"]
     run = data.get("run", {})
+    if not isinstance(run, dict) or not run:
+        run = data.get("run_config", {})
+    if not isinstance(run, dict):
+        run = {}
     comparison = data.get("comparison_row", {})
+    if not isinstance(comparison, dict):
+        comparison = {}
 
     tracking_weight = _safe_float(weights.get("tracking"))
     cost_weight = _safe_float(weights.get("cost"))
@@ -174,7 +216,7 @@ def _row_from_best(source: ResultSource, json_path: Path, data: dict[str, Any]) 
         "best_family": family,
         "best_noise_quality_preset": noise,
         "best_tip_material_profile": material,
-        "best_fitness": _safe_float(best.get("fitness")),
+        "best_fitness": _first_finite(best.get("fitness"), data.get("best_fitness"), comparison.get("best_fitness")),
         "best_generation": _safe_float(best.get("generation")),
         "total_weighted_penalty": _total_penalty(best),
         "mean_abs_error": _safe_float(quality.get("mean_abs_error")),
@@ -195,14 +237,16 @@ def _row_from_best(source: ResultSource, json_path: Path, data: dict[str, Any]) 
         "mpc_horizon": _safe_float(solution.get("mpc_horizon")),
         "controller_sampling_rate_hz": _safe_float(solution.get("controller_sampling_rate_hz")),
         "population_size": _safe_float(run.get("population_size")),
-        "generations_completed": _safe_float(run.get("generations_completed")),
-        "elapsed_seconds": _safe_float(run.get("elapsed_seconds")),
+        "generations_completed": _first_finite(run.get("generations_completed"), data.get("generation_count"), run.get("generations")),
+        "elapsed_seconds": _first_finite(run.get("elapsed_seconds"), data.get("elapsed_seconds")),
     }
 
 
 def _family_rows_from_result(source: ResultSource, json_path: Path, data: dict[str, Any]) -> list[dict[str, Any]]:
     """Extract best-by-family rows for family competitiveness plots."""
     best_entries = data.get("best_by_sensor_family", [])
+    if not isinstance(best_entries, list) or not best_entries:
+        best_entries = data.get("per_family_best_candidates", [])
     if not isinstance(best_entries, list):
         return []
 
@@ -218,7 +262,7 @@ def _family_rows_from_result(source: ResultSource, json_path: Path, data: dict[s
     for entry in best_entries:
         if not isinstance(entry, dict):
             continue
-        solution = entry.get("solution", {})
+        solution = _entry_solution(entry)
         quality = _quality_factors(entry)
         penalty = _total_penalty(entry)
         rows.append({
@@ -391,7 +435,7 @@ def plot_cost_performance_frontier(rows: list[dict[str, Any]], output_dir: Path,
     axis.add_artist(first_legend)
     axis.legend(handles=mode_handles, title="Search mode", loc="lower left", frameon=False)
 
-    axis.set_title("Cost-performance frontier across objective-pressure sweeps")
+    axis.set_title("Cost-performance frontier across objective-weight sweeps")
     axis.set_xlabel("Manufacturing-cost proxy (USD)")
     axis.set_ylabel("Mean absolute force error")
     cost_values = [_safe_float(row.get("manufacturing_cost_usd")) for row in plot_rows]
@@ -455,7 +499,7 @@ def plot_objective_pressure_map(rows: list[dict[str, Any]], output_dir: Path, fo
         axis.set_ylim(-0.5, len(tracking_values) - 0.5)
         axis.grid(False)
     axes[0][0].set_ylabel("Tracking weight")
-    figure.suptitle("Objective pressure selects complete sensing-material designs", y=1.01, fontsize=12, fontweight="bold")
+    figure.suptitle("Objective weights select complete sensing-material designs", y=1.01, fontsize=12, fontweight="bold")
     figure.tight_layout()
     return _save_figure(figure, output_dir, "objective_pressure_design_map", formats)
 
