@@ -4,7 +4,7 @@ Role in runtime architecture:
     Offline analysis helper for paper figures; reads saved optimization JSON
     summaries and writes static matplotlib figures without running simulation.
 Key collaborators:
-    - `data/paper_results/track_10_new*` JSON exports
+    - `data/optimization_results/full_v2` and `fixed_v2` JSON exports
     - `docs/overleaf-paper-draft/paper_draft.tex` result placeholders
     - `robot_grasp.config.runtime_logging` for CLI diagnostics
 Invariants and safety constraints:
@@ -41,8 +41,8 @@ if str(SRC_DIR) not in sys.path:
 logger = logging.getLogger(__name__)
 
 DEFAULT_SOURCES = (
-    "Evolved sensor=data/paper_results/track_10_new",
-    "Fixed sensor=data/paper_results/track_10_new_separated",
+    "Full co-design=data/optimization_results/full_v2",
+    "Fixed sensor=data/optimization_results/fixed_v2",
 )
 DEFAULT_OUTPUT_DIR = "docs/overleaf-paper-draft/generated_figures"
 
@@ -155,6 +155,11 @@ def _short_material_label(material: Any) -> str:
 def _material_color(material: Any) -> str:
     """Return the stable paper color assigned to a tip-material preset."""
     return MATERIAL_COLORS.get(str(material), MATERIAL_COLORS["unknown"])
+
+
+def _ordered_unique(values: list[str]) -> list[str]:
+    """Return values in first-seen order without duplicates."""
+    return list(dict.fromkeys(values))
 
 
 def _parse_source_spec(spec: str) -> ResultSource:
@@ -314,6 +319,44 @@ def _write_csv(rows: list[dict[str, Any]], output_path: Path) -> None:
         writer.writerows(rows)
 
 
+def _objective_key(row: dict[str, Any]) -> tuple[str, float, float]:
+    """Return the source/objective key used to collapse duplicate result files."""
+    return (
+        str(row.get("mode")),
+        _safe_float(row.get("tracking_weight")),
+        _safe_float(row.get("cost_weight")),
+    )
+
+
+def _deduplicate_objective_rows(
+    summary_rows: list[dict[str, Any]],
+    family_rows: list[dict[str, Any]],
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Keep the lowest-penalty row for each source/objective pair."""
+    selected_rows_by_key: dict[tuple[str, float, float], dict[str, Any]] = {}
+    for row in summary_rows:
+        key = _objective_key(row)
+        current = selected_rows_by_key.get(key)
+        if current is None:
+            selected_rows_by_key[key] = row
+            continue
+        row_penalty = _safe_float(row.get("total_weighted_penalty"), default=math.inf)
+        current_penalty = _safe_float(current.get("total_weighted_penalty"), default=math.inf)
+        if row_penalty < current_penalty:
+            selected_rows_by_key[key] = row
+
+    selected_rows = [row for row in summary_rows if selected_rows_by_key.get(_objective_key(row)) is row]
+    selected_files = {
+        (str(row.get("mode")), str(row.get("source_folder")), str(row.get("source_file")))
+        for row in selected_rows
+    }
+    selected_family_rows = [
+        row for row in family_rows
+        if (str(row.get("mode")), str(row.get("source_folder")), str(row.get("source_file"))) in selected_files
+    ]
+    return selected_rows, selected_family_rows
+
+
 def _apply_paper_style() -> None:
     """Set a restrained plotting style for paper figures."""
     plt.rcParams.update({
@@ -389,7 +432,7 @@ def plot_cost_performance_frontier(rows: list[dict[str, Any]], output_dir: Path,
     if not plot_rows:
         return []
 
-    modes = sorted({str(row["mode"]) for row in plot_rows})
+    modes = _ordered_unique([str(row["mode"]) for row in plot_rows])
     marker_by_mode = {mode: marker for mode, marker in zip(modes, ("o", "s", "^", "D"), strict=False)}
     figure, axis = plt.subplots(figsize=(7.2, 4.6))
 
@@ -452,7 +495,7 @@ def plot_objective_pressure_map(rows: list[dict[str, Any]], output_dir: Path, fo
     if not plot_rows:
         return []
 
-    modes = sorted({str(row["mode"]) for row in plot_rows})
+    modes = _ordered_unique([str(row["mode"]) for row in plot_rows])
     tracking_values = sorted({_safe_float(row.get("tracking_weight")) for row in plot_rows})
     cost_values = sorted({_safe_float(row.get("cost_weight")) for row in plot_rows})
     figure, axes = plt.subplots(1, len(modes), figsize=(5.1 * len(modes), 4.8), squeeze=False, sharey=True)
@@ -510,7 +553,7 @@ def plot_family_gap_distribution(rows: list[dict[str, Any]], output_dir: Path, f
     if not plot_rows:
         return []
 
-    modes = sorted({str(row["mode"]) for row in plot_rows})
+    modes = _ordered_unique([str(row["mode"]) for row in plot_rows])
     families = sorted({str(row["family"]) for row in plot_rows})
     figure, axes = plt.subplots(1, len(modes), figsize=(4.2 * len(modes), 4.0), squeeze=False, sharey=True)
     family_positions = {family: position for position, family in enumerate(families)}
@@ -571,7 +614,7 @@ def plot_metric_profile(rows: list[dict[str, Any]], output_dir: Path, formats: l
     if not plot_rows:
         return []
 
-    modes = sorted({str(row["mode"]) for row in plot_rows})
+    modes = _ordered_unique([str(row["mode"]) for row in plot_rows])
     metric_ranges: dict[str, tuple[float, float]] = {}
     for metric_key, _ in metrics:
         values = [_safe_float(row.get(metric_key)) for row in plot_rows]
@@ -649,7 +692,7 @@ def _parse_args() -> argparse.Namespace:
         action="append",
         default=None,
         metavar="LABEL=PATH",
-        help="Result folder to include. Defaults to the two paper track_10_new folders.",
+        help="Result folder to include. Defaults to the full_v2 and fixed_v2 paper folders.",
     )
     parser.add_argument(
         "--output-dir",
@@ -688,7 +731,7 @@ def main() -> None:
         output_dir=str(output_dir),
         formats="|".join(formats),
     )
-    summary_rows, family_rows = load_result_rows(sources)
+    summary_rows, family_rows = _deduplicate_objective_rows(*load_result_rows(sources))
     written_paths = build_plots(summary_rows, family_rows, output_dir, formats)
     log_event(
         logger,
