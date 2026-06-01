@@ -44,7 +44,7 @@ PLOT_LABELS = {
     "cost_weight_label": "Cost weight",
     "mean_abs_error": "Mean absolute force error",
     "manufacturing_cost_usd": "Manufacturing-cost proxy (USD)",
-    "penalty_gap_to_best": "Weighted penalty gap to winner",
+    "tracking_cost_gap_to_best": "Tracking+cost penalty gap to winner",
     "count": "Count",
     "category_type": "Category",
     "category": "Selected category",
@@ -157,6 +157,8 @@ def _prepare_family_frame(rows: list[dict[str, Any]]) -> pd.DataFrame:
     frame["tracking_weight_label"] = frame["tracking_weight"].map(_format_weight)
     frame["cost_weight_label"] = frame["cost_weight"].map(_format_weight)
     frame["objective"] = "trk " + frame["tracking_weight_label"] + " / cost " + frame["cost_weight_label"]
+    if "tracking_cost_gap_to_best" not in frame.columns and "penalty_gap_to_best" in frame.columns:
+        frame["tracking_cost_gap_to_best"] = frame["penalty_gap_to_best"]
     return frame
 
 
@@ -384,7 +386,7 @@ def plot_selection_sunburst(frame: pd.DataFrame, output_dir: Path, image_format:
 
 def plot_family_gap_distribution(frame: pd.DataFrame, output_dir: Path, image_format: str) -> Path | None:
     """Write static family gap distributions from best-by-family rows."""
-    required = ["candidate_sensor_family", "penalty_gap_to_best", "sensor_search"]
+    required = ["candidate_sensor_family", "tracking_cost_gap_to_best", "sensor_search"]
     gap_frame = frame.dropna(subset=required)
     if gap_frame.empty:
         return None
@@ -393,16 +395,16 @@ def plot_family_gap_distribution(frame: pd.DataFrame, output_dir: Path, image_fo
     figure = px.strip(
         gap_frame,
         x="candidate_sensor_family",
-        y="penalty_gap_to_best",
+        y="tracking_cost_gap_to_best",
         color="candidate_sensor_family",
         facet_col="sensor_search",
         color_discrete_map=color_map,
         hover_data=["objective", "noise_quality", "tip_material", "mean_abs_error", "manufacturing_cost_usd", "source_file"],
         labels=PLOT_LABELS,
-        title="Best-by-family penalty gaps for every objective setting",
+        title="Best-by-family tracking+cost gaps for every objective setting",
     )
     figure.update_traces(jitter=0.28, marker={"size": 8, "opacity": 0.78})
-    figure.update_layout(yaxis_title="Weighted penalty gap to winner")
+    figure.update_layout(yaxis_title="Tracking+cost penalty gap to winner")
     figure.add_hline(y=0.0, line_width=1, line_dash="dot", line_color="#333333")
     return _save_figure(figure, output_dir, "best_by_family_gap_strip_distribution", image_format)
 

@@ -131,6 +131,32 @@ def _total_penalty(entry: dict[str, Any]) -> float:
     return -fitness if math.isfinite(fitness) else math.nan
 
 
+def _tracking_cost_penalty(entry: dict[str, Any], tracking_weight: float, cost_weight: float) -> float:
+    """Return weighted penalty using only tracking error and manufacturing-cost terms."""
+    quality = _quality_factors(entry)
+    tracking_error = _safe_float(quality.get("mean_abs_error"))
+    cost_normalized = _safe_float(quality.get("manufacturing_cost_normalized"))
+    if not math.isfinite(cost_normalized):
+        cost_usd = _safe_float(quality.get("manufacturing_cost_usd"))
+        if math.isfinite(cost_usd):
+            # The paper uses the normalized cost proxy C_tilde = C_total / 100.
+            cost_normalized = cost_usd / 100.0
+
+    weighted_penalty = 0.0
+    has_component = False
+    if math.isfinite(tracking_weight) and abs(tracking_weight) > 1e-12:
+        if not math.isfinite(tracking_error):
+            return math.nan
+        weighted_penalty += tracking_weight * tracking_error
+        has_component = True
+    if math.isfinite(cost_weight) and abs(cost_weight) > 1e-12:
+        if not math.isfinite(cost_normalized):
+            return math.nan
+        weighted_penalty += cost_weight * cost_normalized
+        has_component = True
+    return weighted_penalty if has_component else math.nan
+
+
 def _format_weight(value: float) -> str:
     """Format objective weights compactly for plot labels."""
     if not math.isfinite(value):
@@ -259,7 +285,11 @@ def _family_rows_from_result(source: ResultSource, json_path: Path, data: dict[s
     tracking_weight = _safe_float(weights.get("tracking"))
     cost_weight = _safe_float(weights.get("cost"))
     objective_label = f"t{_format_weight(tracking_weight)} c{_format_weight(cost_weight)}"
-    finite_penalties = [_total_penalty(entry) for entry in best_entries if isinstance(entry, dict)]
+    finite_penalties = [
+        _tracking_cost_penalty(entry, tracking_weight, cost_weight)
+        for entry in best_entries
+        if isinstance(entry, dict)
+    ]
     finite_penalties = [penalty for penalty in finite_penalties if math.isfinite(penalty)]
     best_penalty = min(finite_penalties) if finite_penalties else math.nan
 
@@ -269,7 +299,7 @@ def _family_rows_from_result(source: ResultSource, json_path: Path, data: dict[s
             continue
         solution = _entry_solution(entry)
         quality = _quality_factors(entry)
-        penalty = _total_penalty(entry)
+        tracking_cost_penalty = _tracking_cost_penalty(entry, tracking_weight, cost_weight)
         rows.append({
             "mode": source.label,
             "source_folder": source.path.name,
@@ -279,8 +309,13 @@ def _family_rows_from_result(source: ResultSource, json_path: Path, data: dict[s
             "cost_weight": cost_weight,
             "family": str(entry.get("family") or solution.get("family") or "unknown"),
             "fitness": _safe_float(entry.get("fitness")),
-            "total_weighted_penalty": penalty,
-            "penalty_gap_to_best": penalty - best_penalty if math.isfinite(best_penalty) else math.nan,
+            "total_weighted_penalty": _total_penalty(entry),
+            "tracking_cost_weighted_penalty": tracking_cost_penalty,
+            "tracking_cost_gap_to_best": (
+                tracking_cost_penalty - best_penalty
+                if math.isfinite(best_penalty) and math.isfinite(tracking_cost_penalty)
+                else math.nan
+            ),
             "mean_abs_error": _safe_float(quality.get("mean_abs_error")),
             "manufacturing_cost_usd": _safe_float(quality.get("manufacturing_cost_usd")),
             "noise_quality_preset": str(solution.get("noise_quality_preset") or "unknown"),
@@ -548,8 +583,8 @@ def plot_objective_pressure_map(rows: list[dict[str, Any]], output_dir: Path, fo
 
 
 def plot_family_gap_distribution(rows: list[dict[str, Any]], output_dir: Path, formats: list[str]) -> list[Path]:
-    """Plot how far each family is from the per-run best penalty."""
-    plot_rows = _finite_rows(rows, ("penalty_gap_to_best", "tracking_weight", "cost_weight"))
+    """Plot how far each family is from the per-run best tracking+cost penalty."""
+    plot_rows = _finite_rows(rows, ("tracking_cost_gap_to_best", "tracking_weight", "cost_weight"))
     if not plot_rows:
         return []
 
@@ -566,7 +601,7 @@ def plot_family_gap_distribution(rows: list[dict[str, Any]], output_dir: Path, f
             if not family_rows:
                 continue
             position = family_positions[family]
-            gaps = np.array([_safe_float(row.get("penalty_gap_to_best")) for row in family_rows], dtype=float)
+            gaps = np.array([_safe_float(row.get("tracking_cost_gap_to_best")) for row in family_rows], dtype=float)
             axis.boxplot(
                 [gaps],
                 positions=[position],
@@ -582,7 +617,7 @@ def plot_family_gap_distribution(rows: list[dict[str, Any]], output_dir: Path, f
                 jitter = ((row_index % 5) - 2) * 0.035
                 axis.scatter(
                     position + jitter,
-                    _safe_float(row.get("penalty_gap_to_best")),
+                    _safe_float(row.get("tracking_cost_gap_to_best")),
                     s=32.0 + 10.0 * _safe_float(row.get("cost_weight")),
                     color=_family_color(family),
                     edgecolor="white",
@@ -595,7 +630,7 @@ def plot_family_gap_distribution(rows: list[dict[str, Any]], output_dir: Path, f
         axis.set_xticks(np.arange(len(families)))
         axis.set_xticklabels(families)
         axis.set_xlabel("Sensor family")
-    axes[0][0].set_ylabel("Weighted penalty gap to run winner")
+    axes[0][0].set_ylabel("Tracking+cost penalty gap to run winner")
     figure.suptitle("Family competitiveness beyond the selected winner", y=1.02, fontsize=12, fontweight="bold")
     figure.tight_layout()
     return _save_figure(figure, output_dir, "family_competitiveness_gaps", formats)
