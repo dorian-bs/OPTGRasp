@@ -7,6 +7,8 @@
 \usetikzlibrary{arrows.meta,calc,positioning}
 \usepackage[hidelinks]{hyperref}
 
+\renewcommand{\thesubsubsectiondis}{\Alph{subsection}.\arabic{subsubsection}.}
+
 \title{Tactile Sensor Family as a Design Variable for Force-Controlled Robotic Grasping}
 
 \author{%
@@ -28,13 +30,15 @@ tactile sensing, robotic grasping, force control, co-design, evolutionary optimi
 
 \section{Introduction}
 
-Force-controlled robotic grasping is a closed-loop design problem. The controller acts on a force estimate, but that estimate is shaped by the fingertip material, tactile sensor physics, noise, and filtering. The sensor is therefore not merely a measurement accessory. It changes what the controller can observe and which material-controller combinations can perform well.
+Useful manipulation depends on regulating contact, not only on planning collision-free motion. For soft, fragile, or variable objects, the robot must apply enough force to prevent slip while avoiding damage to the object, sensor, or environment. Force-controlled grasping is therefore central to robust operation when object geometry, stiffness, surface conditions, and pose are uncertain.
 
-Simulation co-design is useful because this design space mixes continuous variables, such as filter and controller parameters, with categorical choices, such as sensor family and noise preset. Existing workflows often optimise mechanics or control while holding the tactile sensor fixed. That shortcut makes the search easier, but it can hide combinations that work only when sensing, material, control, and filtering are tuned together.
+This behaviour is governed by a coupled stack rather than by a single design choice. The controller acts on a force estimate, but that estimate is shaped by fingertip mechanics, tactile transduction, noise, and filtering. The sensor is therefore not merely a measurement accessory: it changes what the controller can observe and which material-controller combinations can perform well.
+
+Simulation co-design is useful because it can explore this coupled design space before every option is built in hardware. The search space mixes continuous variables, such as filter and controller parameters, with categorical choices, such as sensor family and noise preset. Existing workflows often optimise mechanics or control while holding the tactile sensor fixed. That shortcut makes the search easier, but it can hide combinations that work only when sensing, material, control, and filtering are tuned together.
 
 The hypothesis of this work is that tactile sensor family should be optimised as part of the closed-loop grasp design. The question is not which tactile sensor is best in isolation, but which sensor-material-controller combination is best for a task, cost envelope, and set of force-control objectives.
 
-This paper contributes: (i) a tactile grasp co-design pipeline built around MuJoCo rollouts and force-control evaluation; (ii) a mixed design space covering sensor family, material, controller, filter, noise, and objective parameters; and (iii) a completed objective-sweep comparison between full co-design and fixed-sensor optimisation.
+This paper contributes: (i) a MuJoCo-based closed-loop evaluation pipeline for force-controlled tactile grasping, with rollout metrics for tracking, overshoot, smoothness, effort, and cost; (ii) a derivative-free optimisation method that combines CMA-ES over continuous genes with mutation and selection over categorical parameters; (iii) a mixed sensing-material-control design landscape spanning sensor family, fingertip material preset, noise quality, filter gains, and controller settings; and (iv) an objective-sweep experiment comparing full co-design with fixed-sensor optimisation under matched task and objective settings.
 
 \begin{figure}[t]
 \centering
@@ -88,7 +92,7 @@ CMA-ES + mutation\\split or shared families};
 
 Robot co-design links physical parameters and control parameters instead of optimising them separately. Early automated design-to-fabrication work demonstrated this principle for simulated robot bodies \cite{lipson2000lifeforms}, and evolved soft-robot studies showed that material choice can change the behaviours found by search \cite{cheney2013unshackling}. Soft-robotics reviews make the same point at system level: compliance, sensing, actuation, and control are coupled by body mechanics \cite{rus2015design}.
 
-Different optimisation methods serve different parts of this problem. Gradient-based methods are efficient when the model is smooth and differentiable, but contact, noisy sensing, and categorical material, sensor, and noise presets make reliable gradients hard to obtain. Genetic algorithms are natural for categorical choices and population-level comparisons. CMA-ES is useful for noisy black-box continuous search \cite{hansen2011cma}. The proposed pipeline therefore uses derivative-free evolution: CMA-ES for continuous genes, combined with mutation or per-family populations for categorical choices such as sensor family.
+Different optimisation methods serve different parts of this problem. Gradient-based methods are efficient when the model is smooth and differentiable, but complex robot dynamics are often difficult to differentiate analytically, especially in the presence of contact dynamics \cite{todorov2012mujoco}. The resulting rollout objective is also a noisy black-box landscape with discontinuities and local optima, for which randomized methods such as CMA-ES are commonly used \cite{hansen2011cma}. The proposed pipeline therefore uses derivative-free evolution: CMA-ES for continuous genes, combined with mutation or per-family populations for categorical choices such as sensor family.
 
 \subsection{Tactile Sensor Selection}
 
@@ -104,17 +108,19 @@ Together, these areas motivate the ingredients used here while leaving open the 
 
 \subsection{Design Space}
 
-Each candidate design is represented as
+Each candidate design is represented as:
 \begin{equation}
-\mathbf{x} = (s, m, n, c, \theta_f),
+\mathbf{x} = (s, m, n, c, \theta_f)
 \end{equation}
-where $s$ is the sensor family, $m$ contains fingertip and object material choices, $n$ is the noise-quality preset, $c$ contains controller parameters, and $\theta_f$ contains filter gains. Continuous genes parametrise material, controller, and filter settings; categorical genes encode sensor family, material preset, and noise preset.
+where $s$ is the sensor family, $m$ contains the fingertip material choice, $n$ is the noise-quality preset, $c$ contains controller parameters, and $\theta_f$ contains filter gains. Continuous genes parametrise material, controller, and filter settings; categorical genes encode sensor family, material preset, and noise preset.
 
-Table~\ref{tab:sensor-families} lists the reference and active sensor families used in this study. The ideal family is a direct-force reference. The other families represent the tactile sensing principles exposed to optimisation in the current experiments.
+\subsubsection{\textbf{Sensor Families}}
 
-\begin{table}[t]
+Table~\ref{tab:sensor-families} lists the reference and active sensor families used in this study. The ideal family is a direct-force reference used to validate the force-control and sensing pipeline. The other families use lightweight forward and inverse transduction models so that the controller receives a sensor-shaped force estimate rather than the raw MuJoCo contact value.
+
+\begin{table}[ht]
 \centering
-\caption{Reference and active sensor families reported in the study. Costs are nominal family-component values; $\tilde{C}$ also includes material-preset and noise-quality costs.}
+\caption{Reference and active sensor families reported in the study}
 \label{tab:sensor-families}
 \begin{tabular}{@{}p{0.15\linewidth}p{0.50\linewidth}r@{}}
 \toprule
@@ -129,32 +135,154 @@ A2 & Piezoresistive organogel array; data-driven surrogate model & 140 \\
 \end{tabular}
 \end{table}
 
+\smallskip
+\noindent\textbf{R1, piezoresistive force-sensitive resistor.}
+The implemented model maps compression force to a decreasing polymer resistance, then reads it through a fixed-resistor divider:
+\[
+\begin{aligned}
+R(F) &= \frac{R_0}{1+(F/F_{ref})^{\alpha_{eff}}} \\
+V &= \frac{V_{cc}R_{fixed}}{R_{fixed}+R(F)} \\
+\hat{F} &= F_{ref}\left(\frac{R_0}{R_{fixed}(V_{cc}/V-1)}-1\right)^{1/\alpha_{eff}}
+\end{aligned}
+\]
+Here $\alpha_{eff}$ is reduced during unloading to model hysteresis.
+
+\smallskip
+\noindent\textbf{H1, Hall-effect magnetic tactile sensor.}
+A small magnet is displaced through an elastomer and the Hall element reads the dipole field. In the code used for this study, only the axial relation is used:
+\[
+\begin{aligned}
+z &= z_0+F/k_e \\
+B_z &= \frac{\mu_0m}{4\pi}\frac{2}{z^3} \\
+V_z &= k_{hall}B_z \\
+\hat{F} &= k_e\left(\left(\frac{2(\mu_0m/4\pi)}{B_z}\right)^{1/3}-z_0\right)_+
+\end{aligned}
+\]
+
+\smallskip
+\noindent\textbf{N1, pneumatic chamber.}
+The pneumatic model first converts force and contact depth into an effective compression depth:
+\[
+\begin{aligned}
+d_F &= F/k \\
+d &= \beta d_F + (1-\beta)\min(d_{ctx},\rho d_F) \\
+V &= c_0+c_1d+c_2d^2
+\end{aligned}
+\]
+Inference solves the linear or quadratic equation for the smallest non-negative depth root, returns $\hat{F}=kd$, and gates small forces through a dead zone.
+
+\smallskip
+\noindent\textbf{A2, piezoresistive organogel-array surrogate.}
+This family uses a learned surrogate rather than a hand-written transduction law. The forward MLP receives normalised contact features and returns a signal vector:
+\[
+\begin{aligned}
+u &= \left[x/s_{xy},\; y/s_{xy},\; d/s_d\right] \\
+h_{j+1} &= \tanh(h_jW_j+b_j) \\
+y &= h_LW_L+b_L \quad
+\hat{F}=\operatorname{clip}(\mathrm{MLP}^{-1}(y),0,F_{max})
+\end{aligned}
+\]
+If inverse weights are unavailable, the implementation falls back to the last applied force from the current read step.
+
+\subsubsection{\textbf{Materials}}
+
+Material genes control the simulated contact mechanics seen by the sensor and controller. The fingertip can be represented either by a named tip-material profile or by continuous parameters $m_{tip}=(E,d,\nu)$: Young's modulus, damping, and Poisson ratio. In the optimisation configuration used by this project, the continuous ranges are:
+\[
+E\in[10^3,2\times10^5]\qquad d\in[0,0.35]\qquad \nu\in[0,0.49]
+\]
+Named tip profiles package these material parameters together with contact defaults and a material-cost adder used in the manufacturing-cost proxy; Table~\ref{tab:material-presets} reports the implemented presets.
+
+\begin{table}[ht]
+\centering
+\caption{Tip-material presets}
+\label{tab:material-presets}
+\begin{tabular}{@{}p{0.30\linewidth}rrrr@{}}
+\toprule
+Preset & $E$ (Pa) & $d$ & $\nu$ & $C_m$ \\
+\midrule
+balanced & 24000 & 0.06 & 0.35 & 10 \\
+passive\_structural & 32000 & 0.07 & 0.34 & 6 \\
+force\_tracking & 50000 & 0.08 & 0.36 & 18 \\
+soft\_biomimetic & 10000 & 0.09 & 0.42 & 28 \\
+human\_touch & 7500 & 0.10 & 0.45 & 35 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Here $C_m$ is the material-preset cost contribution added to the manufacturing-cost term. Object material is handled similarly through object presets or continuous override parameters $(E_{obj},d_{obj},\nu_{obj})$. These values are not used as a full deformable-body material law in the main sweeps; they are mapped to MuJoCo compliant-contact solver parameters.
+
+\subsubsection{\textbf{Noise Quality}}
+
+The noise gene $n$ selects a quality preset. Each preset scales four measurement-noise components: white noise $(\sigma_w)$, low-frequency pink noise $(\sigma_p)$, quantisation error $(q)$, and impulse spikes $(\sigma_i)$; Table~\ref{tab:noise-presets} reports the implemented presets.
+
+\begin{table}[ht]
+\centering
+\caption{Noise-quality presets}
+\label{tab:noise-presets}
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+Preset & $\sigma_w$ & $\sigma_p$ & $q$ & $\sigma_i$ & $C_n$ \\
+\midrule
+ideal & 0.00 & 0.00 & 0.00 & 0.00 & 0 \\
+low & 0.20 & 0.15 & 0.10 & 0.05 & 75 \\
+medium & 0.60 & 0.50 & 0.40 & 0.20 & 25 \\
+high & 1.50 & 1.20 & 1.00 & 0.60 & 0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Here $C_n$ is the cost added to the manufacturing-cost term.
+
+\subsubsection{\textbf{Controller Parameters}}
+
+The controller gene $c$ selects the controller type and numerical gains. The search surface includes PID gains $(K_p,K_i,K_d)$ and MPC parameters $(Q,R,L_f,L_d,H)$, where $Q$ weights force-tracking error, $R$ weights command effort, $L_f$ and $L_d$ tune terminal and disturbance penalties, and $H$ is the integer prediction horizon. It also includes the pre-contact closing scale and controller sampling rate.
+
+\subsubsection{\textbf{Filtering}}
+
+The filter gene $\theta_f$ defines how the inferred tactile force is smoothed before entering the controller. In this study, filtering uses a first-order low-pass form,
+\[
+\theta_f=\alpha\qquad \alpha\in[0,1]
+\]
+and the update:
+\[
+\hat{F}_t=\alpha F_t+(1-\alpha)\hat{F}_{t-1}
+\]
+where higher $\alpha$ increases responsiveness and lower $\alpha$ increases smoothing. The controller receives the filtered estimate $\hat{F}_t$, and the fitness terms are computed from the rollout traces produced by that closed-loop choice.
+
 \subsection{Candidate Evaluation}
 
-A candidate is evaluated by instantiating its material, sensor, filter-gain, and controller settings in the simulator, running a force-control scenario, and collecting the resulting force and command traces. The scenario supplies the target-force curve and any hand or object position noise used to generate small variations between runs. The sensor model converts contact state into a signal; noise is applied to that signal, force is inferred from it, and the controller receives the filtered force estimate.
+A candidate is evaluated by instantiating its material, sensor, filter, and controller settings in the simulator, running a force-control scenario, and collecting the resulting force and command traces. The scenario supplies the target-force curve and any hand or object position noise used to generate small variations between runs. The sensor model converts contact state into a signal; noise is applied to that signal, force is inferred from it, and the controller receives the filtered force estimate.
 
-The control path is shared across candidates: force-intent policy, MPC, topology mapping, and bounded MuJoCo actuation. The force-intent policy handles pre-contact approach, tracking, and release; MPC provides constrained force regulation.
+The control path is shared across candidates: force-intent policy, topology mapping, and bounded MuJoCo actuation. The force-intent policy handles pre-contact approach, tracking, and release; MPC provides the force regulation.
 
 \subsection{Search Modes}
 
-The default search uses CMA-ES over normalised continuous genes. Categorical choices are handled by mutation and selection. Sensor family can be treated in two ways. In \emph{Split population} mode, each active sensor family evolves its own population and covariance state; evidence from one family does not update another. In \emph{Full co-design} mode, all families share one population and sensor family can mutate like any other categorical gene.
+The optimiser keeps each candidate as a dictionary of typed genes, but only the continuous subset is passed directly to CMA-ES. For a candidate with continuous keys $g_i$ and bounds $[l_i,u_i]$, the encoded vector is:
+\[
+z_i=\frac{g_i-l_i}{u_i-l_i}\in[0,1]
+\]
+The decoded child maps $z_i$ back to physical units and clips it to the configured bounds; integer genes, such as the MPC horizon, are rounded after decoding. The continuous vector contains the enabled material, object-material, controller, sampling-rate, and filter variables. Categorical variables, such as sensor family, sensor group, tip-material preset, noise-quality preset, and controller type, are stored outside this vector.
+
+Each generation is formed by ranking evaluated candidates by fitness, copying the best candidates as elites, and updating the CMA mean and covariance from the normalised vectors of the elite subset. New continuous children are sampled from this Gaussian, then decoded into candidate dictionaries. Categorical genes are inherited from an elite parent unless a category mutation is triggered; when it is triggered, the gene is resampled uniformly from its allowed set. The default category-mutation probability is $p_{cat}=0.3$. Selection still acts on categorical choices because categories that produce better rollouts appear more often among elites and therefore become more likely parent states in later generations, even though CMA-ES itself only updates the continuous covariance.
+
+Sensor family is handled in two modes. In \emph{Split population} mode, the total population is evenly distributed across the active sensor families. Each family has its own CMA state $(\mu_s,\Sigma_s)$ and receives only candidates whose family field equals that family; offspring are pinned back to the same family, while other categorical genes may still mutate. In \emph{Full co-design} mode, all active families share one CMA state over the union of their continuous bounds, and the family field is treated as another categorical gene. A child can therefore change sensor family by category mutation.
 
 \subsection{Fitness}
 
-The optimiser minimises the weighted penalty
+The optimiser minimises the weighted penalty:
 \begin{equation}
-J(\mathbf{x}) = w_t E_t + w_o E_o + w_s E_s + w_e E_e + w_c \tilde{C},
+J(\mathbf{x}) = w_t E_t + w_o E_o + w_s E_s + w_e E_e + w_c \tilde{C}
 \label{eq:objective}
 \end{equation}
-where $E_t$ is mean absolute force-tracking error, $E_o$ is the mean amount by which measured force magnitude exceeds target magnitude, $E_s$ combines the standard deviation of absolute error with step-to-step error jitter, $E_e$ is mean command magnitude, and $\tilde{C}$ is normalised manufacturing cost. Reported fitness is $-J(\mathbf{x})$, so larger values are better. In this pipeline, $\tilde{C}=C_{total}/100$, where $C_{total}$ is an internal relative pressure term assembled from sensor-family, material-preset, and noise-quality costs rather than a calibrated estimate of real manufacturing cost.
+where $E_t$ is mean absolute force-tracking error, $E_o$ is the mean amount by which measured force magnitude exceeds target magnitude, $E_s$ combines the standard deviation of absolute error with step-to-step error jitter, $E_e$ is mean command magnitude, and $\tilde{C}$ is normalised manufacturing cost. Reported fitness is $-J(\mathbf{x})$, so larger values are better. In this pipeline, $\tilde{C}=C_{total}/100$, where $C_{total}$ is the unnormalised cost pressure term assembled from sensor-family, material-preset, and noise-quality costs. This term is a relative design-cost proxy used to guide optimisation, not a calibrated estimate of real manufacturing cost.
 
 \section{Experiments}
 
 \subsection{Experimental Setup}
 
-The current sweeps use one MuJoCo grasp scene and one force-control task across all compared conditions. The scene fixes the robot, object geometry, and material; Figure~\ref{fig:ui-mujoco-setup} records the dashboard and simulator view used for the experiments.
+The current sweeps use one MuJoCo grasp scene and one force-control task across all compared conditions. The scene fixes the robot model and object geometry; Figure~\ref{fig:ui-mujoco-setup} shows the dashboard and simulator view used during evaluation. The gripper is a two-finger pincer mounted on a rigid base. Each finger is modelled as a two-segment kinematic chain with a tactile sensing element at the distal tip. The manipulated object is a large cube centred between the fingertips at task start. During rollout, the hand executes a force-control sequence: approach, contact, force regulation, and release.
 
-The experimental variables are the parts of the closed-loop stack exposed to search: sensor family, tip material preset, continuous object-material parameters, noise preset, MPC parameters, and the three filter gains in the force-estimation path. The active sensor families are A2, H1, N1, and R1, while noise is selected from low, medium, and high presets. Every candidate is evaluated on the same force-control task so differences in score come from the selected sensing, material, filtering, and control settings rather than from a changed scenario.
+The experimental variables are the parts of the closed-loop stack exposed to search: sensor family, tip material preset, continuous object-material parameters, noise preset, MPC parameters, and the three filter gains in the force-estimation path. The active sensor families are A2, H1, N1, and R1, while noise is selected from low, medium, and high presets. Every candidate is evaluated on the same force-control task so differences in score come from the selected sensing, material, filtering, and control settings rather than from a changed scenario. 
 
 \begin{figure}[t]
 \centering
@@ -169,26 +297,31 @@ The experimental variables are the parts of the closed-loop stack exposed to sea
 
 \subsection{Main Hypothesis Test}
 
-The primary experiment compares full co-design with fixed-sensor optimisation under common task and objective-weight settings. The main outcome is therefore a reachable-solution comparison, not a universal sensor ranking.
-
-The comparison also has a search-cost interpretation. A fixed-sensor workflow needs separate searches for the families being compared, while full co-design performs one mixed search in which family choice is selected internally. This tests whether exposing sensor family to the optimiser changes the solutions reached under the same objective pressure and parameter landscape.
+The primary experiment compares two optimisation workflows under common task and objective-weight settings. In the \emph{full co-design} workflow, sensor family is part of the search space: the optimiser can change $s$ together with material, noise, controller, and filter genes, so a candidate may improve either by changing the sensing principle or by retuning the rest of the stack around that principle. In the \emph{fixed-sensor} workflow, the sensor family is held constant for a run; separate runs are launched for A2, H1, N1, and R1, and each run optimises only the remaining material, noise, controller, and filter variables for that fixed family. The comparison is therefore a best-reachable-solution test under matched objective pressure, not a universal ranking of tactile sensors.
 
 \subsection{Objective Sweeps}
 
 The objective sweeps vary the tracking and cost weights in Eq.~\ref{eq:objective}. These two terms are used as sweep axes because they create the clearest design pressure in the current study. The resulting $6\times4$ grid gives 24 matched objective settings for both full co-design and fixed-sensor optimisation, allowing sensor-family choices to be compared under the same weighted objective.
 
-\begin{figure}[t]
+\begin{table}[ht]
 \centering
-\includegraphics[width=\linewidth]{generated_figures/cost_performance_frontier.png}
-\caption{Cost-performance view from the full co-design and fixed-sensor objective sweeps.}
-\label{fig:pareto}
-\end{figure}
+\caption{Objective-sweep weights used for the grid search}
+\label{tab:objective-weights}
+\begin{tabular}{@{}ll@{}}
+\toprule
+Weight term & Sampled values \\
+\midrule
+$w_t$ (tracking) & {3, 4, 5, 6, 7, 8} \\
+$w_c$ (cost) & 0, 0.17, 0.33, 0.5 \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 \section{Results}
 
 For each objective setting, full co-design and fixed-sensor optimisation are represented by the best solution found by the corresponding search process. The comparison is therefore between best-found reachable solutions, not between individual candidates sampled during the runs.
 
-\begin{table}[t]
+\begin{table}[ht]
 \centering
 \caption{Sweep summary across 24 objective-weight settings.}
 \label{tab:sweep-results}
@@ -202,11 +335,18 @@ Fixed sensor & 0.200 & 99.4 & 1.285 \\
 \end{tabular}
 \end{table}
 
-Table~\ref{tab:sweep-results} shows a small aggregate advantage for full co-design: average penalty decreases from 1.285 to 1.244, mean absolute force error from 0.200 to 0.199, and cost from 99.4 to 97.1. The setting-level comparison is mixed. Full co-design has lower weighted penalty in 14 of 24 settings, lower mean absolute force error in 14 of 24 settings, lower overshoot in 15 of 24 settings, and lower cost in 10 of 24 settings, with 7 cost ties. Figure~\ref{fig:pareto} gives the same visual conclusion: the two conditions overlap substantially, so the result should be read as a modest reachable-solution gain rather than a separated frontier.
+Table~\ref{tab:sweep-results} shows a small aggregate advantage for full co-design: average penalty decreases from 1.285 to 1.244, mean absolute force error from 0.200 to 0.199, and cost from 99.4 to 97.1. The setting-level comparison is mixed. Full co-design has lower weighted penalty in 14 of 24 settings, lower mean absolute force error in 14 of 24 settings, lower overshoot in 15 of 24 settings, and lower cost in 10 of 24 settings, with 7 cost ties. Figure~\ref{fig:pareto} gives the same visual conclusion: the two conditions overlap substantially, so the result should be read as a modest reachable-solution gain rather than as a separated frontier.
 
-The family choices explain the trade-off more clearly than the averaged metrics. Full co-design selects H1, N1, and A2 in 17, 5, and 2 settings, while the fixed-sensor comparison is spread across H1, N1, R1, and A2 in 10, 9, 3, and 2 settings. When cost weight is zero, both modes often select N1 or A2 and accept higher cost for lower force error. Once cost is weighted, full co-design shifts strongly toward H1: H1 accounts for 16 of the 18 positive-cost full co-design settings. Figures~\ref{fig:quality-profiles} and \ref{fig:family-gaps} show the same objective-dependent pattern while keeping near-miss families visible.
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\linewidth]{generated_figures/cost_performance_frontier.png}
+\caption{Cost-performance view from the full co-design and fixed-sensor objective sweeps.}
+\label{fig:pareto}
+\end{figure}
 
-This pattern is coherent with the experimental limits. The current implementation does not try to reproduce the full hardware design landscape faced by engineers. The object scene is rendered as MuJoCo geom primitives or a mesh with prescribed friction and contact impedance parameters; material search changes Young's modulus, damping, and Poisson ratio inputs that are mapped into MuJoCo contact fields rather than into a detailed deformable-body model. Scenario playback interpolates prescribed force-target or position-trajectory channels, so it does not cover the variety of unplanned disturbances, object poses, slips, and contact transitions seen in physical manipulation. Actuation is also cleaner than hardware: the controller path produces bounded commands, but the current experiment does not add a separate actuator-noise, backlash, latency, or thermal model. Likewise, the sensor set is small, and the noise model is concentrated in measurement-side presets rather than in full electronics, mounting, wear, drift, and calibration effects. Moreover, the manufacturing-cost term is a relative design-cost proxy, not a bill of materials. The evidence also comes from one controlled scene, simplified scenario playback, and a small sensor catalogue. 
+The family choices explain the trade-off more clearly than the averaged metrics. Full co-design selects H1, N1, and A2 in 17, 5, and 2 settings, while the fixed-sensor comparison is spread across H1, N1, R1, and A2 in 10, 9, 3, and 2 settings. When cost weight is zero, both modes often select N1 or A2 and accept higher cost for lower force error. Once cost is weighted, full co-design shifts strongly toward H1: H1 accounts for 16 of the 18 positive-cost full co-design settings. Figures~\ref{fig:quality-profiles} and~\ref{fig:family-gaps} show the same objective-dependent pattern while keeping near-miss families visible.
+
+This pattern is coherent with the experimental limits. The current implementation does not try to reproduce the full hardware design landscape faced by engineers. The object scene is rendered as MuJoCo geom primitives or a mesh with prescribed friction and contact-impedance parameters; material search changes Young's modulus, damping, and Poisson ratio inputs that are mapped into MuJoCo contact fields rather than into a detailed deformable-body model. Scenario playback interpolates prescribed force-target or position-trajectory channels, so it does not cover the variety of unplanned disturbances, object poses, slips, and contact transitions seen in physical manipulation. Actuation is also cleaner than hardware: the controller path produces bounded commands, but the current experiment does not add a separate actuator-noise, backlash, latency, or thermal model. Likewise, the sensor set is small, and the noise model is concentrated in measurement-side presets rather than full electronics, mounting, wear, drift, and calibration effects.
 
 Under these restrictions, a large separation between design processes would have been surprising. The important result is that the simplified mixed landscape still produces several similarly good optima and changes the selected family when the objective pressure changes.
 
@@ -228,12 +368,14 @@ Under these restrictions, a large separation between design processes would have
 
 The main claim is narrow but positive. In the completed sweeps, making sensor family searchable changes the selected sensing stack and gives a small average improvement in the weighted objective. This is consistent with the closed-loop design hypothesis: sensor-family choice changes the force estimate, the force estimate changes controller action, and the usefulness of that action depends on fingertip mechanics, noise, and cost pressure.
 
-The limited fidelity is a boundary on the claim rather than a reason to dismiss the result. The optimiser still sees a meaningful mixed landscape: categorical sensor, material, and noise choices interact with continuous contact/material parameters, filter gains, MPC parameters, and a weighted multi-term objective. Because full co-design and fixed-sensor optimisation reach close but different solutions in that reduced landscape, the evidence supports sensor-material-controller coupling without making any sim-to-real performance claims.
+The limited fidelity is a boundary on the claim rather than a reason to dismiss the result. The optimiser still sees a meaningful mixed landscape: categorical sensor, material, and noise choices interact with continuous contact/material parameters, filter gains, MPC parameters, bounded actuator commands, and a weighted multi-term objective. Because full co-design and fixed-sensor optimisation reach close but different solutions in that reduced landscape, the evidence supports sensor-material-controller coupling without making any sim-to-real performance claims.
+
+The remaining limitations motivate the next experiments. The manufacturing-cost term is a relative design-cost proxy, not a bill of materials. Soft-tip deformation and contact are represented through simplified MuJoCo contact parameters, while sensor fabrication, wiring, mounting tolerances, calibration drift, and actuator noise or latency are simplified or absent. The evidence also comes from one controlled scene, simplified scenario playback, and a small sensor catalogue. Broader claims therefore require richer contact models, larger sensor sets, multiple scenarios, repeated runs, and held-out validation tasks.
 
 
 \section{Conclusion}
 
-This work frames tactile grasping as a co-design problem over sensing, material, control, filter gains, noise, and cost. The pipeline evaluates sensor family as a first-class design variable in closed-loop force-control simulation. The final sweeps show that objective weights change the selected sensing stack and that full co-design reaches a slightly better average trade-off than fixed-sensor optimisation under matched task and objective settings. The comparison is close, as expected for a simulator with simplified contact, actuation, sensing, and scenario coverage. That closeness is still informative: the search finds similarly good but different solutions in a nonlinear mixed landscape, which supports moving the experiment to richer environments and larger sensor catalogues.
+This work frames tactile grasping as a co-design problem over sensing, material, control, filter gains, noise, and cost. The pipeline evaluates sensor family as a design variable in closed-loop force-control simulation. The final sweeps show that objective weights change the selected sensing stack and that full co-design reaches a slightly better average trade-off than fixed-sensor optimisation under matched task and objective settings. The comparison is close, as expected for a simulator with simplified contact, actuation, sensing, and scenario coverage. That closeness is still informative: the search finds similarly good but different solutions in a nonlinear mixed landscape, which supports moving the experiment to richer environments, larger sensor catalogues, and held-out validation tasks.
 
 \section*{Acknowledgment}
 
