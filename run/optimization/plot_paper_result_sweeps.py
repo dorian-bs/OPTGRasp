@@ -524,7 +524,7 @@ def plot_cost_performance_frontier(rows: list[dict[str, Any]], output_dir: Path,
     axis.add_artist(first_legend)
     axis.legend(handles=mode_handles, title="Search mode", loc="lower left", frameon=False)
 
-    axis.set_title("Cost-performance frontier across objective-weight sweeps")
+    axis.set_title("Cost-performance Pareto fronts across objective-weight sweeps", fontweight="bold", fontsize=13, y=1.07, x=0.46)
     axis.set_xlabel("Manufacturing-cost proxy (USD)")
     axis.set_ylabel("Mean absolute force error")
     cost_values = [_safe_float(row.get("manufacturing_cost_usd")) for row in plot_rows]
@@ -634,6 +634,26 @@ def plot_fixed_family_penalty_grid(
         (_safe_float(row.get("tracking_weight")), _safe_float(row.get("cost_weight")), str(row.get("family"))): row
         for row in fixed_rows
     }
+
+    # Normalize panel tint by the largest absolute full-vs-fixed gap in the grid.
+    gap_magnitudes: list[float] = []
+    for tracking_weight in tracking_values:
+        for cost_weight in cost_values:
+            full_row = full_by_weights.get((tracking_weight, cost_weight))
+            full_penalty = _safe_float(full_row.get("total_weighted_penalty")) if full_row is not None else math.nan
+            if not math.isfinite(full_penalty):
+                continue
+            fixed_penalties_for_objective = [
+                _safe_float(fixed_row.get("total_weighted_penalty"))
+                for family in families
+                if (fixed_row := fixed_by_weights_family.get((tracking_weight, cost_weight, family))) is not None
+            ]
+            finite_fixed_penalties = [penalty for penalty in fixed_penalties_for_objective if math.isfinite(penalty)]
+            if not finite_fixed_penalties:
+                continue
+            best_fixed_penalty = min(finite_fixed_penalties)
+            gap_magnitudes.append(abs(best_fixed_penalty - full_penalty))
+    max_gap = max(gap_magnitudes) if gap_magnitudes else 1.0
     finite_penalties = [
         _safe_float(row.get("total_weighted_penalty"))
         for row in full_rows + fixed_rows
@@ -672,7 +692,24 @@ def plot_fixed_family_penalty_grid(
                 if row is None:
                     continue
                 fixed_entries.append((family, _safe_float(row.get("total_weighted_penalty"))))
-            fixed_entries.sort(key=lambda entry: entry[1])
+
+            full_penalty = _safe_float(full_row.get("total_weighted_penalty")) if full_row is not None else math.nan
+            fixed_penalties = [penalty for _, penalty in fixed_entries if math.isfinite(penalty)]
+            best_fixed_penalty = min(fixed_penalties) if fixed_penalties else math.nan
+            if math.isfinite(full_penalty) and math.isfinite(best_fixed_penalty):
+                gap = best_fixed_penalty - full_penalty
+                intensity = min(abs(gap) / max(max_gap, 1e-12), 1.0)
+                scale = 0.45
+                offset = 0.95
+                if gap >= 0.0:
+                    # Full is better/equal: white-to-green tint scaled by gap magnitude.
+                    axis.set_facecolor((offset - scale * intensity, 0.92, offset - 0.50 * intensity))
+                else:
+                    # Fixed is better: white-to-red tint scaled by gap magnitude.
+                    axis.set_facecolor((0.92, offset - 0.50 * intensity, offset - 0.50 * intensity))
+            else:
+                axis.set_facecolor("#f7f7f7")
+
             for family, penalty in fixed_entries:
                 heights.append(penalty)
                 colors.append(_family_color(family))
@@ -685,22 +722,13 @@ def plot_fixed_family_penalty_grid(
                 bars[0].set_linewidth(0.95)
                 bars[0].set_hatch("///")
             finite_heights = [height for height in heights if math.isfinite(height)]
-            if finite_heights[0] < finite_heights[1] - 1e-9:
+            if finite_heights:
                 axis.axhline(
-                    finite_heights[0],
-                    color='green',
+                    min(finite_heights),
+                    color="#111111",
                     linewidth=1.0,
                     linestyle="-",
-                    alpha=0.6,
-                    zorder=4,
-                )
-            else:
-                axis.axhline(
-                    finite_heights[0],
-                    color='red',
-                    linewidth=1.0,
-                    linestyle="-",
-                    alpha=0.6,
+                    alpha=0.4,
                     zorder=4,
                 )
             axis.set_xlim(-0.55, fixed_positions[-1] + 0.55)
@@ -727,7 +755,7 @@ def plot_fixed_family_penalty_grid(
         ncol=max(1, len(family_handles)),
         frameon=False,
     )
-    figure.suptitle("Total penalty by objective: full winner and fixed-family optima", y=1.035, fontsize=12, fontweight="bold")
+    figure.suptitle("Penalty comparison: full vs fixed-family optima", y=1.035, fontsize=15, fontweight="bold")
     figure.tight_layout(rect=(0.0, 0.0, 1.0, 0.94))
     return _save_figure(figure, output_dir, "objective_penalty_family_bars", formats)
 
@@ -781,7 +809,7 @@ def plot_family_gap_distribution(rows: list[dict[str, Any]], output_dir: Path, f
         axis.set_xticklabels(families)
         axis.set_xlabel("Sensor family")
     axes[0][0].set_ylabel("Tracking+cost penalty gap to run winner")
-    figure.suptitle("Family competitiveness beyond the selected winner", y=1.02, fontsize=12, fontweight="bold")
+    figure.suptitle("Family competitiveness", y=1.02, fontsize=15, fontweight="bold")
     figure.tight_layout()
     return _save_figure(figure, output_dir, "family_competitiveness_gaps", formats)
 
