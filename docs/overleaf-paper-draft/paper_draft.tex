@@ -112,31 +112,7 @@ Each candidate design is represented as:
 \begin{equation}
 \mathbf{x} = (s, m, n, c, \theta_f)
 \end{equation}
-where $s$ is sensor family, $m$ is material, $n$ is noise quality, $c$ is controller setup, and $\theta_f$ is filtering.
-
-\begin{table}[ht]
-\centering
-\caption{Compact summary of optimisation variables}
-\label{tab:design-space-summary}
-\begin{tabular}{@{}p{0.30\linewidth}p{0.64\linewidth}@{}}
-\toprule
-Variable & Available choices / ranges \\
-\midrule
-$s$ & A2, H1, N1, R1 \\
-$m$ (cat.) & balanced \\
-& passive\_structural \\
-& force\_tracking \\
-& soft\_biomimetic \\
-& human\_touch \\
-$m$ (cont.) & $E\in[10^3,2\times10^5]$ \\
-& $d\in[0,0.35]$ \\
-& $\nu\in[0,0.49]$ \\
-$n$ & low, medium, high \\
-$c$ & $K_p, K_i, K_d, Q, R, L_f, L_d, H, f_s$ \\
-$\theta_f$ & $\alpha\in[0,1]$ \\
-\bottomrule
-\end{tabular}
-\end{table}
+where $s$ is the sensor family, $m$ contains the fingertip material choice, $n$ is the noise-quality preset, $c$ contains controller parameters, and $\theta_f$ contains filter gains. Continuous genes parametrise material, controller, and filter settings; categorical genes encode sensor family, material preset, and noise preset.
 
 \subsubsection{\textbf{Sensor Families}}
 
@@ -321,7 +297,7 @@ The experimental variables are the parts of the closed-loop stack exposed to sea
 
 \subsection{Main Hypothesis Test}
 
-The primary experiment compares two optimisation workflows under common task and objective-weight settings. In the \emph{full co-design} workflow, sensor family is part of the search space: the optimiser can change $s$ together with material, noise, controller, and filter genes, so a candidate may improve either by changing the sensing principle or by retuning the rest of the stack around that principle. In the \emph{fixed-sensor} workflow, the sensor family is held constant within each family-specific population; one CMA state is evolved for A2, H1, N1, and R1, and each state optimises only the remaining material, noise, controller, and filter variables for that fixed family. The comparison is therefore a best-reachable-solution test under matched objective pressure, not a universal ranking of tactile sensors.
+The primary experiment compares two optimisation workflows under common task and objective-weight settings. In the \emph{full co-design} workflow, sensor family is part of the search space: the optimiser can change $s$ together with material, noise, controller, and filter genes, so a candidate may improve either by changing the sensing principle or by retuning the rest of the stack around that principle. In the \emph{fixed-sensor} workflow, the sensor family is held constant within each family-specific population; one CMA state is evolved for A2, H1, N1, and R1, and each state optimises only the remaining material, noise, controller, and filter variables for that fixed family. The comparison is therefore a best-reachable-solution test under matched objective pressure.
 
 The population and generation counts were chosen to make this comparison primarily about search behaviour rather than available simulation time. Full co-design used a shared population of 90 candidates for 60 generations, or 5400 candidate rollouts per objective setting. The fixed-sensor comparison used a total population of 120 candidates for 50 generations, split evenly across the four active families, or 6000 rollouts per objective setting. This gives each fixed family 30 candidates per generation and 1500 family-specific rollouts while keeping the total fixed-sensor budget close to the full co-design budget. The two budgets are not identical because integer family partitions and parallel batch sizes constrain practical run settings, but they are close enough that the reported differences should not be interpreted as one mode simply receiving far more simulation.
 
@@ -366,11 +342,37 @@ Table~\ref{tab:sweep-results} shows a small aggregate advantage for full co-desi
 \begin{figure}[ht]
 \centering
 \includegraphics[width=\linewidth]{generated_figures/cost_performance_frontier.png}
-\caption{Cost-performance view from the full co-design and fixed-sensor objective sweeps.}
+\caption{Cost-performance view from the full co-design and fixed-sensor objective sweeps resulting in two comparable Pareto fronts.}
 \label{fig:pareto}
 \end{figure}
 
-The family choices explain the trade-off more clearly than the averaged metrics. Full co-design selects H1, N1, and A2 in 17, 5, and 2 settings, while the fixed-sensor comparison is spread across H1, N1, R1, and A2 in 10, 9, 3, and 2 settings. When cost weight is zero, both modes often select N1 or A2 and accept higher cost for lower force error. Once cost is weighted, full co-design shifts strongly toward H1: H1 accounts for 16 of the 18 positive-cost full co-design settings. Figures~\ref{fig:quality-profiles} and~\ref{fig:family-gaps} show the same objective-dependent pattern while keeping near-miss families visible.
+The family choices explain the trade-off more clearly than the averaged metrics. Full co-design selects H1, N1, and A2 in 17, 5, and 2 settings, while the fixed-sensor comparison is spread across H1, N1, R1, and A2 in 10, 9, 3, and 2 settings. When cost weight is zero, both modes often select N1 or A2 and accept higher cost for lower force error. Once cost is weighted, full co-design shifts strongly toward H1: H1 accounts for 16 of the 18 positive-cost full co-design settings. Figure~\ref{fig:objective-penalty-bars} expands this comparison objective by objective. The hatched bar is the full co-design winner for that weight pair, and the remaining bars are the best fixed-family solutions found for the same weights. The red dashed line marks the lowest penalty in each small panel. This view shows that the aggregate advantage in Table~\ref{tab:sweep-results} is not uniform: fixed-family optimisation often finds a lower or very close family-specific optimum, even though the full search is slightly better on average across the grid.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.49\textwidth]{generated_figures/objective_penalty_family_bars.png}
+\caption{Total weighted penalty for each objective setting. The hatched bar is the full co-design winner; the other bars are fixed-family optima sorted by penalty within each setting. Bar colour identifies the sensor family, and the red dashed line marks the lowest penalty in that setting.}
+\label{fig:objective-penalty-bars}
+\end{figure}
+
+The fixed-family winners also reveal cases that the full shared-family search did not select. R1 is never the overall winner in full co-design, but it is the fixed-sensor winner in three objective settings. Table~\ref{tab:r1-fixed-comparison} compares those R1 cases with the full co-design winner at the same fitness weights. For $w_t=4,w_c=0.33$ and $w_t=7,w_c=0.17$, the full search still finds a lower penalty than the fixed R1 run, by 0.070 and 0.280 respectively. For $w_t=7,w_c=0.33$, however, the fixed R1 solution reaches 1.574, slightly below the full H1 winner at 1.597. This single reversal is a useful reminder that the shared categorical search can miss a family-specific basin that a dedicated fixed-family run explores more thoroughly.
+
+\begin{table}[ht]
+\centering
+\caption{Fixed-sensor R1 winners compared with full co-design at the same weights. Positive $\Delta J$ means full co-design has lower penalty.}
+\label{tab:r1-fixed-comparison}
+\begin{tabular}{@{}rrr@{\,$\mid$\,}rr@{\,$\mid$\,}rr@{}}
+\toprule
+$w_t$ & $w_c$ & Fixed family & $J$ & Full family & $J$ & $\Delta J$ \\
+\midrule
+4 & 0.33 & R1 & 1.135 & H1 & 1.065 & 0.070 \\
+7 & 0.17 & R1 & 1.676 & N1 & 1.396 & 0.280 \\
+7 & 0.33 & R1 & 1.574 & H1 & 1.597 & -0.023 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Figure~\ref{fig:family-gaps} shows the same point from the per-family quality distribution. For each search mode and objective setting, the best solution found for each family is compared with the best family in that same mode; zero means the family is the run winner, and larger gaps mean worse tracking-plus-cost quality. The full co-design distributions are generally higher and wider than the fixed-sensor distributions because full co-design uses one shared population over categorical families, while the fixed baseline gives every family its own CMA state. The fixed runs therefore make R1 competitiveness visible in several weight settings, whereas the full run samples R1 but never selects it as the final overall family.
 
 This pattern is coherent with the experimental limits. The current implementation does not try to reproduce the full hardware design landscape faced by engineers. The object scene is rendered as MuJoCo geom primitives or a mesh with prescribed friction and contact-impedance parameters; material search changes Young's modulus, damping, and Poisson ratio inputs that are mapped into MuJoCo contact fields rather than into a detailed deformable-body model. Scenario playback interpolates prescribed force-target or position-trajectory channels, so it does not cover the variety of unplanned disturbances, object poses, slips, and contact transitions seen in physical manipulation. Actuation is also cleaner than hardware: the controller path produces bounded commands, but the current experiment does not add a separate actuator-noise, backlash, latency, or thermal model. Likewise, the sensor set is small, and the noise model is concentrated in measurement-side presets rather than full electronics, mounting, wear, drift, and calibration effects.
 
@@ -378,15 +380,8 @@ Under these restrictions, a large separation between design processes would have
 
 \begin{figure}[t]
 \centering
-\includegraphics[width=\linewidth]{generated_figures/quality_factor_profiles.png}
-\caption{Quality-factor profiles grouped by selected sensor family.}
-\label{fig:quality-profiles}
-\end{figure}
-
-\begin{figure}[t]
-\centering
 \includegraphics[width=\linewidth]{generated_figures/family_competitiveness_gaps.png}
-\caption{Best-by-family tracking+cost penalty gaps for the final sweeps, keeping near-miss families visible.}
+\caption{Per-family tracking-plus-cost penalty gaps to the winner in each search mode and objective setting. Lower is better; zero means that family produced the best solution for that mode and weight pair.}
 \label{fig:family-gaps}
 \end{figure}
 
@@ -399,7 +394,6 @@ The limited fidelity is a boundary on the claim rather than a reason to dismiss 
 The fixed-sensor baseline is also a deliberately expensive comparison. It is feasible here because the catalogue contains four sensor families and one fixed sensor group on a simple two-finger gripper. For $S$ possible sensor-family or sensor-placement hypotheses, a fixed-design protocol must spend a separate optimisation budget for each hypothesis before it can know which one was best. That cost grows roughly linearly with the number of hypotheses, and placement choices on larger hands can make $S$ combinatorial rather than small. In that regime, evolving every fixed solution is no longer a practical experimental design. If the question is whether a better sensing layout exists at all, sensor family and placement must instead enter the genome as design variables so that the optimiser can allocate samples toward promising regions of the mixed landscape.
 
 The remaining limitations motivate the next experiments. The manufacturing-cost term is a relative design-cost proxy, not a bill of materials. Soft-tip deformation and contact are represented through simplified MuJoCo contact parameters, while sensor fabrication, wiring, mounting tolerances, calibration drift, and actuator noise or latency are simplified or absent. The evidence also comes from one controlled scene, simplified scenario playback, one fixed sensor placement, and a small sensor catalogue. Broader claims therefore require richer contact models, larger sensor sets, searchable placement variables, multiple scenarios, repeated runs, and held-out validation tasks.
-
 
 \section{Conclusion}
 

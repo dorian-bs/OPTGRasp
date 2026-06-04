@@ -685,13 +685,22 @@ def plot_fixed_family_penalty_grid(
                 bars[0].set_linewidth(0.95)
                 bars[0].set_hatch("///")
             finite_heights = [height for height in heights if math.isfinite(height)]
-            if finite_heights:
+            if finite_heights[0] < finite_heights[1] - 1e-9:
                 axis.axhline(
-                    min(finite_heights),
-                    color="#d62728",
+                    finite_heights[0],
+                    color='green',
                     linewidth=1.0,
-                    linestyle="--",
-                    alpha=0.82,
+                    linestyle="-",
+                    alpha=0.6,
+                    zorder=4,
+                )
+            else:
+                axis.axhline(
+                    finite_heights[0],
+                    color='red',
+                    linewidth=1.0,
+                    linestyle="-",
+                    alpha=0.6,
                     zorder=4,
                 )
             axis.set_xlim(-0.55, fixed_positions[-1] + 0.55)
