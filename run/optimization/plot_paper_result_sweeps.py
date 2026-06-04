@@ -433,6 +433,17 @@ def _finite_rows(rows: list[dict[str, Any]], required_keys: tuple[str, ...]) -> 
     return filtered
 
 
+def _select_named_mode(rows: list[dict[str, Any]], keyword: str, fallback_index: int) -> str | None:
+    """Return the first mode containing a keyword, with positional fallback."""
+    modes = _ordered_unique([str(row.get("mode")) for row in rows])
+    for mode in modes:
+        if keyword.lower() in mode.lower():
+            return mode
+    if 0 <= fallback_index < len(modes):
+        return modes[fallback_index]
+    return None
+
+
 def _non_dominated_frontier(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Return cost-error non-dominated rows sorted by cost."""
     sorted_rows = sorted(rows, key=lambda row: (_safe_float(row.get("manufacturing_cost_usd")), _safe_float(row.get("mean_abs_error"))))
@@ -582,6 +593,136 @@ def plot_objective_pressure_map(rows: list[dict[str, Any]], output_dir: Path, fo
     return _save_figure(figure, output_dir, "objective_pressure_design_map", formats)
 
 
+def plot_fixed_family_penalty_grid(
+    summary_rows: list[dict[str, Any]],
+    family_rows: list[dict[str, Any]],
+    output_dir: Path,
+    formats: list[str],
+) -> list[Path]:
+    """Plot one bar mini-chart per objective for full and fixed-family penalties."""
+    full_mode = _select_named_mode(summary_rows, "full", 0)
+    fixed_mode = _select_named_mode(family_rows, "fixed", 1)
+    if full_mode is None or fixed_mode is None:
+        return []
+
+    full_rows = _finite_rows(
+        [row for row in summary_rows if str(row.get("mode")) == full_mode],
+        ("tracking_weight", "cost_weight", "total_weighted_penalty"),
+    )
+    fixed_rows = _finite_rows(
+        [row for row in family_rows if str(row.get("mode")) == fixed_mode],
+        ("tracking_weight", "cost_weight", "total_weighted_penalty"),
+    )
+    if not full_rows or not fixed_rows:
+        return []
+
+    observed_families = {str(row.get("family")) for row in fixed_rows}
+    preferred_families = [family for family in ("A2", "H1", "N1", "R1") if family in observed_families]
+    extra_families = sorted(observed_families.difference(preferred_families).difference({"unknown"}))
+    families = preferred_families + extra_families
+    if not families:
+        return []
+
+    tracking_values = sorted({_safe_float(row.get("tracking_weight")) for row in full_rows + fixed_rows})
+    cost_values = sorted({_safe_float(row.get("cost_weight")) for row in full_rows + fixed_rows})
+    tracking_plot_values = list(reversed(tracking_values))
+    full_by_weights = {
+        (_safe_float(row.get("tracking_weight")), _safe_float(row.get("cost_weight"))): row
+        for row in full_rows
+    }
+    fixed_by_weights_family = {
+        (_safe_float(row.get("tracking_weight")), _safe_float(row.get("cost_weight")), str(row.get("family"))): row
+        for row in fixed_rows
+    }
+    finite_penalties = [
+        _safe_float(row.get("total_weighted_penalty"))
+        for row in full_rows + fixed_rows
+        if math.isfinite(_safe_float(row.get("total_weighted_penalty")))
+    ]
+    y_upper = max(finite_penalties) * 1.12 if finite_penalties else 1.0
+
+    figure, axes = plt.subplots(
+        len(tracking_plot_values),
+        len(cost_values),
+        figsize=(2.15 * len(cost_values), 1.42 * len(tracking_plot_values)),
+        squeeze=False,
+        sharex=True,
+        sharey=True,
+    )
+    fixed_positions = 1.7 + np.arange(len(families))
+    for row_index, tracking_weight in enumerate(tracking_plot_values):
+        for column_index, cost_weight in enumerate(cost_values):
+            axis = axes[row_index][column_index]
+            full_row = full_by_weights.get((tracking_weight, cost_weight))
+            heights: list[float] = []
+            colors: list[Any] = []
+            labels: list[str] = []
+            if full_row is None:
+                heights.append(0.0)
+                colors.append("#d9d9d9")
+                labels.append("Full")
+            else:
+                heights.append(_safe_float(full_row.get("total_weighted_penalty")))
+                colors.append(_family_color(str(full_row.get("best_family"))))
+                labels.append("Full")
+
+            fixed_entries: list[tuple[str, float]] = []
+            for family in families:
+                row = fixed_by_weights_family.get((tracking_weight, cost_weight, family))
+                if row is None:
+                    continue
+                fixed_entries.append((family, _safe_float(row.get("total_weighted_penalty"))))
+            fixed_entries.sort(key=lambda entry: entry[1])
+            for family, penalty in fixed_entries:
+                heights.append(penalty)
+                colors.append(_family_color(family))
+                labels.append(family)
+
+            positions = np.array([0.0, *fixed_positions[:len(fixed_entries)]], dtype=float)
+            bars = axis.bar(positions, heights, color=colors, edgecolor="white", linewidth=0.55, width=0.72)
+            if bars:
+                bars[0].set_edgecolor("#222222")
+                bars[0].set_linewidth(0.95)
+                bars[0].set_hatch("///")
+            finite_heights = [height for height in heights if math.isfinite(height)]
+            if finite_heights:
+                axis.axhline(
+                    min(finite_heights),
+                    color="#d62728",
+                    linewidth=1.0,
+                    linestyle="--",
+                    alpha=0.82,
+                    zorder=4,
+                )
+            axis.set_xlim(-0.55, fixed_positions[-1] + 0.55)
+            axis.set_ylim(0.0, y_upper)
+            axis.grid(True, axis="y", alpha=0.22)
+            axis.grid(False, axis="x")
+            if row_index == 0:
+                axis.set_title(f"c={_format_weight(cost_weight)}", fontsize=8)
+            if column_index == 0:
+                axis.set_ylabel(f"t={_format_weight(tracking_weight)}\nPenalty")
+            if row_index == len(tracking_plot_values) - 1:
+                axis.set_xticks(positions)
+                axis.set_xticklabels(labels, rotation=45, ha="right", fontsize=7)
+            else:
+                axis.set_xticks(positions)
+                axis.set_xticklabels([])
+
+    family_handles = [mpatches.Patch(color=_family_color(family), label=family) for family in families]
+    figure.legend(
+        handles=family_handles,
+        title="Bar color: sensor family",
+        loc="upper center",
+        bbox_to_anchor=(0.5, 0.985),
+        ncol=max(1, len(family_handles)),
+        frameon=False,
+    )
+    figure.suptitle("Total penalty by objective: full winner and fixed-family optima", y=1.035, fontsize=12, fontweight="bold")
+    figure.tight_layout(rect=(0.0, 0.0, 1.0, 0.94))
+    return _save_figure(figure, output_dir, "objective_penalty_family_bars", formats)
+
+
 def plot_family_gap_distribution(rows: list[dict[str, Any]], output_dir: Path, formats: list[str]) -> list[Path]:
     """Plot how far each family is from the per-run best tracking+cost penalty."""
     plot_rows = _finite_rows(rows, ("tracking_cost_gap_to_best", "tracking_weight", "cost_weight"))
@@ -709,6 +850,7 @@ def build_plots(summary_rows: list[dict[str, Any]], family_rows: list[dict[str, 
     written_paths.extend(plot_cost_performance_frontier(summary_rows, output_dir, formats))
     written_paths.extend(plot_objective_pressure_map(summary_rows, output_dir, formats))
     written_paths.extend(plot_family_gap_distribution(family_rows, output_dir, formats))
+    written_paths.extend(plot_fixed_family_penalty_grid(summary_rows, family_rows, output_dir, formats))
     written_paths.extend(plot_metric_profile(summary_rows, output_dir, formats))
     import explore_result_distributions_plotly as distribution_plots
 
