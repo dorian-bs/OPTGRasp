@@ -16,7 +16,9 @@ from typing import Iterator
 
 import pytest
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
+from _test_helpers import REPO_ROOT
+
+
 GATE_SCRIPT = REPO_ROOT / ".github" / "hooks" / "scripts" / "post_architecture_gate.py"
 
 

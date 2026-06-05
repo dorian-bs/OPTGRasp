@@ -20,8 +20,7 @@ import re
 import unittest
 from pathlib import Path
 
-
-REPO_ROOT = Path(__file__).resolve().parents[2]
+from _test_helpers import REPO_ROOT
 
 
 def _parse_frontmatter_field(path: Path, field: str) -> str | None:

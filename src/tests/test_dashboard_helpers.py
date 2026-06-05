@@ -21,6 +21,7 @@ from robot_grasp.ui.dashboard.helpers.bounds import (
     sanitize_scenario_runtime_tuning,
 )
 from robot_grasp.ui.dashboard.helpers.mapping import (
+    categorical_label,
     numeric_label,
     sensor_sync_group_signature,
     synced_sensor_peers_for_source,
@@ -74,7 +75,7 @@ class TestDashboardHelpers(unittest.TestCase):
             },
             default_assignments=ui_defaults.DEFAULT_PLOT_SLOT_ASSIGNMENTS,
             slot_keys=ui_defaults.PLOT_SLOT_KEYS,
-            valid_plot_keys=["force", "adc", "torque", "diag", "optimization", "optimization_evolution", "optimization_star", "force_location"],
+            valid_plot_keys=["force", "adc", "torque", "diag", "optimization", "optimization_evolution", "force_location"],
         )
 
         self.assertEqual(set(assignments.keys()), set(ui_defaults.PLOT_SLOT_KEYS))
@@ -115,6 +116,11 @@ class TestDashboardHelpers(unittest.TestCase):
     def test_numeric_label_shortens_pre_contact_velocity_scale(self):
         """Validate numeric evolution labels use compact pre-contact alias."""
         self.assertEqual(numeric_label("pre_contact_velocity_scale"), "pc_vel~")
+
+    def test_categorical_label_shortens_noise_quality_preset(self):
+        """Validate categorical evolution labels use compact noise aliases."""
+        self.assertEqual(categorical_label("noise_quality_preset", "medium"), "nq=med")
+        self.assertEqual(categorical_label("noise_quality_preset", "high"), "nq=hi")
 
     def test_parse_setup_recipe_pieces_rejects_legacy_top_level_shape(self):
         """Validate parse setup recipe pieces rejects legacy top level shape."""

@@ -8,6 +8,7 @@ __pycache__/
 
 # Python/test/tool caches
 .pytest_cache/
+.mypy_cache/
 
 # macOS
 .DS_Store
@@ -35,13 +36,12 @@ workspace/**/mpc_nn_weights.pth
 .artifacts/
 
 # Local Overleaf paper drafts
-docs/overleaf-paper-draft/
+docs/overleaf-paper-draft/other/
 
 # Generated plots, profiles, and analysis reports
 data/plots/
 
 # Optimization saved artifacts
-data/optimization_results/
 data/control_profiles/.ui_optimization_preferences.json
 
 # Claude Code local state

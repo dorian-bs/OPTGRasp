@@ -18,8 +18,9 @@ import re
 import unittest
 from pathlib import Path
 
+from _test_helpers import REPO_ROOT
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
+
 GITHUB_ROOT = REPO_ROOT / ".github"
 
 BASIC_KEYS = ("type", "status", "updated", "tags")

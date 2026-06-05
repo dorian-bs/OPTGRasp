@@ -32,18 +32,7 @@ from robot_grasp.robotics.sensing import defaults as sensor_defaults
 import robot_grasp.ui.runtime.shared.defaults as ui_defaults
 from robot_grasp.ui.runtime.shared.persistence import PersistenceService
 
-PLOT_HISTORY_MAX_POINTS = max(512, int(getattr(ui_defaults, "PLOT_HISTORY_MAX_POINTS", 10000)))
-OPTIMIZATION_HISTORY_MAX_POINTS = max(128, int(getattr(ui_defaults, "OPTIMIZATION_HISTORY_MAX_POINTS", 500)))
-RUNTIME_SAMPLE_QUEUE_MAXLEN = max(256, int(getattr(ui_defaults, "RUNTIME_SAMPLE_QUEUE_MAXLEN", 2048)))
-CONTROLLER_CONFIG_SCHEMA_VERSION = 1
-SETUP_RECIPE_SCHEMA_VERSION = 1
-PLOT_PREFERENCES_SCHEMA_VERSION = 1
-SENSOR_PREFERENCES_SCHEMA_VERSION = 1
-OPTIMIZATION_RESULT_SCHEMA_VERSION = 1
-OPTIMIZATION_PREFERENCES_SCHEMA_VERSION = 1
 PLOT_AXIS_KEYS = ("force", "adc", "torque", "diag")
-PROTECTED_CONTROLLER_CONFIGS = {ui_defaults.DEFAULT_CONTROLLER_CONFIG_FILENAME}
-PROTECTED_SETUP_RECIPES = {ui_defaults.DEFAULT_SETUP_RECIPE_FILENAME}
 
 logger = logging.getLogger(__name__)
 
@@ -325,7 +314,6 @@ _FIELD_REGISTRY: dict[str, str] = {
     "show_diag_plot": "UI_WRITABLE",
     "show_force_location_plot": "UI_WRITABLE",
     "show_optimization_evolution_plot": "UI_WRITABLE",
-    "show_optimization_star_plot": "UI_WRITABLE",
     "plot_curve_visibility": "UI_WRITABLE",
     "plot_slot_assignments": "UI_WRITABLE",
 
@@ -359,14 +347,20 @@ _FIELD_REGISTRY: dict[str, str] = {
     "optimization_debug_update_seq": "BOTH_RW",
     "optimization_status": "BOTH_RW",
     "optimization_generation": "BOTH_RW",
+    "optimization_total_generations": "BOTH_RW",
     "optimization_best_fitness": "BOTH_RW",
+    "optimization_generation_duration_history": "BOTH_RW",
     "optimization_generation_history": "BOTH_RW",
     "optimization_best_history": "BOTH_RW",
     "optimization_batch_best_history": "BOTH_RW",
     "optimization_best_candidates": "BOTH_RW",
     "optimization_individual_index_history": "BOTH_RW",
+    "optimization_individual_family_history": "BOTH_RW",
     "optimization_evolved_numeric_history": "BOTH_RW",
     "optimization_evolved_categorical_fraction_history": "BOTH_RW",
+    "optimization_evolved_categorical_raw_history": "BOTH_RW",
+    "optimization_per_family_stats": "BOTH_RW",
+    "optimization_per_family_best_history": "BOTH_RW",
     "optimization_saved_result_name": "BOTH_RW",
     "optimization_preferences": "UI_WRITABLE",
     "optimization_speed_scale": "UI_WRITABLE",
@@ -445,7 +439,7 @@ class SharedState:
         self.save_name = ui_defaults.DEFAULT_CONTROLLER_CONFIG_NAME
         self.loaded_configs = [ui_defaults.DEFAULT_CONTROLLER_CONFIG_NAME]
         self.active_profile = ui_defaults.DEFAULT_CONTROLLER_CONFIG_FILENAME
-        self.loaded_schema_version = CONTROLLER_CONFIG_SCHEMA_VERSION
+        self.loaded_schema_version = int(ui_defaults.CONTROLLER_CONFIG_SCHEMA_VERSION)
         self.active_setup_recipe = ""
         self.setup_recipe_name = ui_defaults.DEFAULT_SETUP_RECIPE_NAME
 
@@ -554,13 +548,12 @@ class SharedState:
         self.show_diag_plot = ui_defaults.DEFAULT_SHOW_DIAG_PLOT
         self.show_force_location_plot = ui_defaults.DEFAULT_SHOW_FORCE_LOCATION_PLOT
         self.show_optimization_evolution_plot = bool(getattr(ui_defaults, "DEFAULT_SHOW_OPTIMIZATION_EVOLUTION_PLOT", False))
-        self.show_optimization_star_plot = bool(getattr(ui_defaults, "DEFAULT_SHOW_OPTIMIZATION_STAR_PLOT", False))
         self.plot_curve_visibility: dict[str, bool] = {}
         self.plot_slot_assignments = dict(ui_defaults.DEFAULT_PLOT_SLOT_ASSIGNMENTS)
 
         # Live Plot Buffers
         self.plot_data: dict[str, collections.deque[float]] = {
-            k: collections.deque(maxlen=PLOT_HISTORY_MAX_POINTS)
+            k: collections.deque(maxlen=int(ui_defaults.PLOT_HISTORY_MAX_POINTS))
             for k in [
                 "time", "target_force", "meas_force",
                 "force_filtered", "force_raw_aggregate", "force_raw_peak", "force_ideal",
@@ -578,13 +571,13 @@ class SharedState:
         self.force_location_axis_y_lim: tuple[float, float] = (-0.02, 0.02)
         # Physics thread publishes compact samples here; UI thread drains and
         # materializes plot buffers to reduce lock contention between threads.
-        self.runtime_sample_queue: collections.deque[dict[str, Any]] = collections.deque(maxlen=RUNTIME_SAMPLE_QUEUE_MAXLEN)
+        self.runtime_sample_queue: collections.deque[dict[str, Any]] = collections.deque(maxlen=int(ui_defaults.RUNTIME_SAMPLE_QUEUE_MAXLEN))
         # Dedicated full-resolution target force queue — always appended to by
         # the physics thread (no publish-stride gating) so the UI can plot the
         # exact target force at every sim batch.
-        self.target_force_full_queue: collections.deque[tuple[float, float]] = collections.deque(maxlen=RUNTIME_SAMPLE_QUEUE_MAXLEN * 4)
-        self.plot_data_target_force_full_time: collections.deque[float] = collections.deque(maxlen=PLOT_HISTORY_MAX_POINTS)
-        self.plot_data_target_force_full_value: collections.deque[float] = collections.deque(maxlen=PLOT_HISTORY_MAX_POINTS)
+        self.target_force_full_queue: collections.deque[tuple[float, float]] = collections.deque(maxlen=int(ui_defaults.RUNTIME_SAMPLE_QUEUE_MAXLEN) * 4)
+        self.plot_data_target_force_full_time: collections.deque[float] = collections.deque(maxlen=int(ui_defaults.PLOT_HISTORY_MAX_POINTS))
+        self.plot_data_target_force_full_value: collections.deque[float] = collections.deque(maxlen=int(ui_defaults.PLOT_HISTORY_MAX_POINTS))
         self.runtime_sample_seq = 0
         self.runtime_sample_drop_count = 0
         self.runtime_perf_snapshot: dict[str, Any] = {}
@@ -613,14 +606,20 @@ class SharedState:
         self.optimization_debug_update_seq = 0
         self.optimization_status = "idle"
         self.optimization_generation = 0
+        self.optimization_total_generations = 0
         self.optimization_best_fitness = float("-inf")
-        self.optimization_generation_history: collections.deque[float] = collections.deque(maxlen=OPTIMIZATION_HISTORY_MAX_POINTS)
-        self.optimization_best_history: collections.deque[float] = collections.deque(maxlen=OPTIMIZATION_HISTORY_MAX_POINTS)
-        self.optimization_batch_best_history: collections.deque[float] = collections.deque(maxlen=OPTIMIZATION_HISTORY_MAX_POINTS)
+        self.optimization_generation_duration_history: collections.deque[float] = collections.deque(maxlen=int(ui_defaults.OPTIMIZATION_HISTORY_MAX_POINTS))
+        self.optimization_generation_history: collections.deque[float] = collections.deque(maxlen=int(ui_defaults.OPTIMIZATION_HISTORY_MAX_POINTS))
+        self.optimization_best_history: collections.deque[float] = collections.deque(maxlen=int(ui_defaults.OPTIMIZATION_HISTORY_MAX_POINTS))
+        self.optimization_batch_best_history: collections.deque[float] = collections.deque(maxlen=int(ui_defaults.OPTIMIZATION_HISTORY_MAX_POINTS))
         self.optimization_best_candidates: list[dict[str, Any]] = []
-        self.optimization_individual_index_history: collections.deque[int] = collections.deque(maxlen=OPTIMIZATION_HISTORY_MAX_POINTS)
+        self.optimization_individual_index_history: collections.deque[int] = collections.deque(maxlen=int(ui_defaults.OPTIMIZATION_HISTORY_MAX_POINTS))
+        self.optimization_individual_family_history: collections.deque[str] = collections.deque(maxlen=int(ui_defaults.OPTIMIZATION_HISTORY_MAX_POINTS))
         self.optimization_evolved_numeric_history: dict[str, collections.deque[float]] = {}
         self.optimization_evolved_categorical_fraction_history: dict[str, collections.deque[float]] = {}
+        self.optimization_evolved_categorical_raw_history: dict[str, collections.deque[str]] = {}
+        self.optimization_per_family_stats: dict[str, dict] = {}
+        self.optimization_per_family_best_history: dict[str, collections.deque] = {}
         self.optimization_saved_result_name = ""
         self.optimization_preferences: dict[str, Any] = {}
         self.optimization_speed_scale = float(ui_defaults.DEFAULT_OPTIMIZATION_RUNTIME_SPEED_SCALE)
@@ -969,7 +968,6 @@ class SharedState:
                 "show_diag_plot",
                 "show_force_location_plot",
                 "show_optimization_evolution_plot",
-                "show_optimization_star_plot",
             )
             for field in _bool_fields:
                 if field in data:
@@ -1042,7 +1040,7 @@ class SharedState:
 
         with self.lock:
             return {
-                "schema_version": PLOT_PREFERENCES_SCHEMA_VERSION,
+                "schema_version": int(ui_defaults.PLOT_PREFERENCES_SCHEMA_VERSION),
                 # -- Plot view controls --
                 "plot_time_window": float(getattr(self, "plot_time_window", ui_defaults.DEFAULT_PLOT_TIME_WINDOW)),
                 "plot_full_history": bool(getattr(self, "plot_full_history", ui_defaults.DEFAULT_PLOT_FULL_HISTORY)),
@@ -1056,7 +1054,6 @@ class SharedState:
                 "show_diag_plot": bool(getattr(self, "show_diag_plot", ui_defaults.DEFAULT_SHOW_DIAG_PLOT)),
                 "show_force_location_plot": bool(getattr(self, "show_force_location_plot", ui_defaults.DEFAULT_SHOW_FORCE_LOCATION_PLOT)),
                 "show_optimization_evolution_plot": bool(getattr(self, "show_optimization_evolution_plot", ui_defaults.DEFAULT_SHOW_OPTIMIZATION_EVOLUTION_PLOT)),
-                "show_optimization_star_plot": bool(getattr(self, "show_optimization_star_plot", ui_defaults.DEFAULT_SHOW_OPTIMIZATION_STAR_PLOT)),
                 # -- Per-axis limits --
                 "force_auto_ylim": bool(getattr(self, "force_auto_ylim", ui_defaults.DEFAULT_FORCE_AUTO_YLIM)),
                 "force_y_min": float(getattr(self, "force_y_min", ui_defaults.DEFAULT_FORCE_Y_MIN)),
@@ -1410,7 +1407,7 @@ class SharedState:
 
         with self.lock:
             return {
-                "schema_version": SENSOR_PREFERENCES_SCHEMA_VERSION,
+                "schema_version": int(ui_defaults.SENSOR_PREFERENCES_SCHEMA_VERSION),
                 "sensor_model_overrides": {
                     str(key): dict(value)
                     for key, value in dict(getattr(self, "sensor_model_overrides", {}) or {}).items()
@@ -1544,7 +1541,7 @@ class SharedState:
                 compact_prefs[key] = value
 
         payload = {
-            "schema_version": OPTIMIZATION_PREFERENCES_SCHEMA_VERSION,
+            "schema_version": int(ui_defaults.OPTIMIZATION_PREFERENCES_SCHEMA_VERSION),
             "storage": "delta_from_defaults",
             "optimization_preferences": compact_prefs,
         }
@@ -1622,7 +1619,7 @@ class SharedState:
         """
         with self.lock:
             data = {
-                "schema_version": CONTROLLER_CONFIG_SCHEMA_VERSION,
+                "schema_version": int(ui_defaults.CONTROLLER_CONFIG_SCHEMA_VERSION),
                 "controller_type": self.controller_type,
                 "control_mode": self.control_mode,
                 "force_command_mode": self.force_command_mode,
@@ -1686,7 +1683,6 @@ class SharedState:
                 "show_diag_plot": self.show_diag_plot,
                 "show_force_location_plot": bool(getattr(self, "show_force_location_plot", ui_defaults.DEFAULT_SHOW_FORCE_LOCATION_PLOT)),
                 "show_optimization_evolution_plot": bool(getattr(self, "show_optimization_evolution_plot", getattr(ui_defaults, "DEFAULT_SHOW_OPTIMIZATION_EVOLUTION_PLOT", False))),
-                "show_optimization_star_plot": bool(getattr(self, "show_optimization_star_plot", getattr(ui_defaults, "DEFAULT_SHOW_OPTIMIZATION_STAR_PLOT", False))),
                 "plot_curve_visibility": {
                     str(key): bool(value)
                     for key, value in dict(getattr(self, "plot_curve_visibility", {}) or {}).items()
@@ -1832,12 +1828,6 @@ class SharedState:
                 data.get(
                     "show_optimization_evolution_plot",
                     getattr(ui_defaults, "DEFAULT_SHOW_OPTIMIZATION_EVOLUTION_PLOT", False),
-                )
-            )
-            self.show_optimization_star_plot = bool(
-                data.get(
-                    "show_optimization_star_plot",
-                    getattr(ui_defaults, "DEFAULT_SHOW_OPTIMIZATION_STAR_PLOT", False),
                 )
             )
             loaded_curve_visibility = data.get("plot_curve_visibility", None)

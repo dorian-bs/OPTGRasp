@@ -15,7 +15,7 @@ import threading
 import unittest
 from types import SimpleNamespace
 
-from robot_grasp.ui.dashboard.analysis.plotting import UIPlottingMixin
+from robot_grasp.ui.dashboard.analysis.optimization import UIOptimizationMixin
 
 from _test_helpers import BaseDummyOptimization
 
@@ -63,10 +63,42 @@ class TestOptimizationEvolutionPlotData(unittest.TestCase):
         self.assertIn("pid_kp", spec["numeric_bounds"])
         self.assertIn("mpc_horizon", spec["numeric_bounds"])
 
-        self.assertIn("family", spec["categorical_values"])
+        self.assertNotIn(
+            "family",
+            spec["categorical_values"],
+            "family is the per-fingertip-sensor partition key — not a gene",
+        )
         self.assertNotIn("scenario_id", spec["categorical_values"])
         self.assertIn("sensor_group", spec["categorical_values"])
         self.assertIn("controller_type", spec["categorical_values"])
+
+    def test_evolution_spec_uses_only_selected_noise_presets(self):
+        """Validate noise preset evolution tracks only the selected preset subset."""
+        ui = _DummyOptimizationEvolution()
+
+        fixed_spec = ui._optimization_evolution_spec(
+            sensor_groups=[["tip_a"]],
+            families=["ideal"],
+            young_range=(1_000.0, 2_000.0),
+            damping_range=(0.01, 0.30),
+            poisson_range=(0.10, 0.49),
+            material_cfg={"enabled": False, "mode": "continuous"},
+            controller_cfg={"enabled": False},
+            noise_quality_cfg={"coevolve": True, "presets": ["ideal"], "fixed": "ideal"},
+        )
+        self.assertNotIn("noise_quality_preset", fixed_spec["categorical_values"])
+
+        subset_spec = ui._optimization_evolution_spec(
+            sensor_groups=[["tip_a"]],
+            families=["ideal"],
+            young_range=(1_000.0, 2_000.0),
+            damping_range=(0.01, 0.30),
+            poisson_range=(0.10, 0.49),
+            material_cfg={"enabled": False, "mode": "continuous"},
+            controller_cfg={"enabled": False},
+            noise_quality_cfg={"coevolve": True, "presets": ["ideal", "medium"], "fixed": "ideal"},
+        )
+        self.assertEqual(subset_spec["categorical_values"]["noise_quality_preset"], ["ideal", "medium"])
 
     def test_record_individual_evolution_normalizes_numeric_and_updates_fractions(self):
         """Validate record individual evolution normalizes numeric and updates fractions."""
@@ -106,45 +138,38 @@ class TestOptimizationEvolutionPlotData(unittest.TestCase):
         self.assertEqual(ideal_frac, [1.0, 0.5])
         self.assertEqual(n1_frac, [0.0, 0.5])
 
-    def test_star_quality_normalization_inverts_penalties(self):
-        """Validate star quality normalization flips lower penalties to higher quality."""
-        qualities = UIPlottingMixin._optimization_star_quality_from_penalties(
-            [
-                [1.0, 2.0, 3.0],
-                [2.0, 1.0, 4.0],
-            ]
+    def test_optimization_eta_estimates_from_recent_generation_average(self):
+        """Validate ETA uses only the recent completed generation durations."""
+        eta_text = UIOptimizationMixin._optimization_eta_text(
+            running=True,
+            status="running generation 6/10",
+            total_generations=10,
+            duration_history=[10.0, 20.0, 30.0, 40.0, 50.0, 60.0],
         )
 
-        self.assertEqual(len(qualities), 2)
-        self.assertAlmostEqual(float(qualities[0][0]), 1.0, places=6)
-        self.assertAlmostEqual(float(qualities[1][0]), 0.0, places=6)
-        self.assertAlmostEqual(float(qualities[0][1]), 0.0, places=6)
-        self.assertAlmostEqual(float(qualities[1][1]), 1.0, places=6)
+        self.assertEqual(eta_text, "eta: ~2m 40s (avg 40s/gen)")
 
-    def test_star_quality_normalization_handles_nan_and_flat_axes(self):
-        """Validate star quality normalization handles NaN and zero-span axes deterministically."""
-        qualities = UIPlottingMixin._optimization_star_quality_from_penalties(
-            [
-                [float("nan"), 5.0],
-                [1.0, 5.0],
-            ]
+    def test_optimization_eta_waits_for_first_completed_generation(self):
+        """Validate ETA remains in estimating state without completed durations."""
+        eta_text = UIOptimizationMixin._optimization_eta_text(
+            running=True,
+            status="running generation 1/10",
+            total_generations=10,
+            duration_history=[],
         )
 
-        self.assertAlmostEqual(float(qualities[0][0]), 0.0, places=6)
-        self.assertAlmostEqual(float(qualities[1][0]), 1.0, places=6)
-        self.assertAlmostEqual(float(qualities[0][1]), 1.0, places=6)
-        self.assertAlmostEqual(float(qualities[1][1]), 1.0, places=6)
+        self.assertEqual(eta_text, "eta: estimating...")
 
-    def test_star_polygon_xy_returns_closed_polygon(self):
-        """Validate star polygon helper returns a closed path in normalized bounds."""
-        x_vals, y_vals = UIPlottingMixin._optimization_star_polygon_xy([0.2, 0.4, 0.6, 0.8, 1.0, 0.5])
+    def test_optimization_eta_marks_finished_runs_complete(self):
+        """Validate ETA shows completion after a finished optimization run."""
+        eta_text = UIOptimizationMixin._optimization_eta_text(
+            running=False,
+            status="finished | best=1.0000",
+            total_generations=10,
+            duration_history=[1.0, 1.0],
+        )
 
-        self.assertEqual(len(x_vals), 7)
-        self.assertEqual(len(y_vals), 7)
-        self.assertAlmostEqual(float(x_vals[0]), float(x_vals[-1]), places=9)
-        self.assertAlmostEqual(float(y_vals[0]), float(y_vals[-1]), places=9)
-        self.assertTrue(all(abs(float(v)) <= 1.0 for v in x_vals))
-        self.assertTrue(all(abs(float(v)) <= 1.0 for v in y_vals))
+        self.assertEqual(eta_text, "eta: complete")
 
 
 if __name__ == "__main__":

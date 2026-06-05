@@ -14,9 +14,10 @@ Invariants and safety constraints:
 from __future__ import annotations
 
 import unittest
-from pathlib import Path
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
+from _test_helpers import REPO_ROOT
+
+
 PAPER_PATH = REPO_ROOT / "docs" / "reference" / "paper-hardman-2025.md"
 
 # Sections that must always exist — derived from paper structure.

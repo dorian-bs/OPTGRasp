@@ -24,12 +24,12 @@ import signal
 import subprocess
 import sys
 import threading
+import tempfile
 import time
 from datetime import datetime
 from pathlib import Path
 
 from robot_grasp.config.runtime_logging import log_event
-from robot_grasp.robotics.sensing import defaults as sensor_defaults
 import robot_grasp.ui.runtime.shared.defaults as ui_defaults
 
 logger = logging.getLogger(__name__)
@@ -39,100 +39,97 @@ class OptimizationHeadlessMixin:
     """Manage headless optimization subprocesses launched from the dashboard."""
 
     def _build_headless_optimization_payload(self):
-        payload = {
-            "optimization_sensor_groups_text": str(getattr(self, "optimization_sensor_groups_text", "") or ""),
-            "optimization_link_selected_tips": bool(getattr(self, "optimization_link_selected_tips", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_LINK_SELECTED_TIPS", True))),
-            "optimization_sensor_families_text": str(getattr(self, "optimization_sensor_families_text", "") or ""),
-            "optimization_scenarios_text": str(getattr(self, "optimization_scenarios_text", "") or ""),
-            "optimization_pop_size": int(getattr(self, "optimization_pop_size", ui_defaults.DEFAULT_OPTIMIZATION_POPULATION_SIZE)),
-            "optimization_parallel_workers": int(getattr(self, "optimization_parallel_workers", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_PARALLEL_WORKERS", 1))),
-            "optimization_generations": int(getattr(self, "optimization_generations", ui_defaults.DEFAULT_OPTIMIZATION_GENERATIONS)),
-            "optimization_eval_duration_s": float(getattr(self, "optimization_eval_duration_s", ui_defaults.DEFAULT_OPTIMIZATION_EVAL_DURATION_S)),
-            "optimization_mutation_std_ratio": float(getattr(self, "optimization_mutation_std_ratio", ui_defaults.DEFAULT_OPTIMIZATION_MUTATION_STD_RATIO)),
-            "optimization_elite_count": int(getattr(self, "optimization_elite_count", ui_defaults.DEFAULT_OPTIMIZATION_ELITE_COUNT)),
-            "optimization_young_min": float(getattr(self, "optimization_young_min", ui_defaults.OPT_YOUNG_MIN)),
-            "optimization_young_max": float(getattr(self, "optimization_young_max", ui_defaults.OPT_YOUNG_MAX)),
-            "optimization_damping_min": float(getattr(self, "optimization_damping_min", ui_defaults.OPT_DAMPING_MIN)),
-            "optimization_damping_max": float(getattr(self, "optimization_damping_max", ui_defaults.OPT_DAMPING_MAX)),
-            "optimization_poisson_min": float(getattr(self, "optimization_poisson_min", ui_defaults.OPT_POISSON_MIN)),
-            "optimization_poisson_max": float(getattr(self, "optimization_poisson_max", ui_defaults.OPT_POISSON_MAX)),
-            "optimization_coevolve_material": bool(getattr(self, "optimization_coevolve_material", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_COEVOLVE_MATERIAL", True))),
-            "optimization_material_mode": str(getattr(self, "optimization_material_mode", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_MATERIAL_MODE", "continuous")) or "continuous"),
-            "optimization_material_backend_body_type": str(self._selected_optimization_material_body_type()),
-            "optimization_material_presets_text": str(getattr(self, "optimization_material_presets_text", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_MATERIAL_PRESETS", "balanced, force_tracking, human_touch")) or ""),
-            "optimization_noise_quality_presets_text": str(getattr(self, "optimization_noise_quality_presets_text", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_NOISE_QUALITY_PRESETS_TEXT", "low, medium, high")) or ""),
-            "optimization_object_material_presets_text": str(
-                getattr(
-                    self,
-                    "optimization_object_material_presets_text",
-                    ", ".join([str(v) for v in list(getattr(ui_defaults, "OBJECT_MATERIAL_PRESET_OPTIONS", ("balanced",)))]),
-                )
-                or ""
-            ),
-            "optimization_material_fixed_family": str(getattr(self, "optimization_material_fixed_family", sensor_defaults.DEFAULT_TIP_MATERIAL_PROFILE) or sensor_defaults.DEFAULT_TIP_MATERIAL_PROFILE),
-            "optimization_material_fixed_young": float(getattr(self, "optimization_material_fixed_young", ui_defaults.OPT_YOUNG_MIN)),
-            "optimization_material_fixed_damping": float(getattr(self, "optimization_material_fixed_damping", ui_defaults.OPT_DAMPING_MIN)),
-            "optimization_material_fixed_poisson": float(getattr(self, "optimization_material_fixed_poisson", ui_defaults.OPT_POISSON_MIN)),
-            "optimization_coevolve_controller": bool(getattr(self, "optimization_coevolve_controller", ui_defaults.DEFAULT_OPTIMIZATION_COEVOLVE_CONTROLLER)),
-            "optimization_controller_genes_text": str(getattr(self, "optimization_controller_genes_text", "") or ""),
-            "optimization_use_current_values_for_fixed": bool(getattr(self, "optimization_use_current_values_for_fixed", True)),
-            "optimization_controller_types_text": str(getattr(self, "optimization_controller_types_text", ui_defaults.DEFAULT_OPTIMIZATION_CONTROLLER_TYPES)),
-            "optimization_pid_kp_min": float(getattr(self, "optimization_pid_kp_min", ui_defaults.DEFAULT_OPTIMIZATION_PID_KP_MIN)),
-            "optimization_pid_kp_max": float(getattr(self, "optimization_pid_kp_max", ui_defaults.DEFAULT_OPTIMIZATION_PID_KP_MAX)),
-            "optimization_pid_ki_min": float(getattr(self, "optimization_pid_ki_min", ui_defaults.DEFAULT_OPTIMIZATION_PID_KI_MIN)),
-            "optimization_pid_ki_max": float(getattr(self, "optimization_pid_ki_max", ui_defaults.DEFAULT_OPTIMIZATION_PID_KI_MAX)),
-            "optimization_pid_kd_min": float(getattr(self, "optimization_pid_kd_min", ui_defaults.DEFAULT_OPTIMIZATION_PID_KD_MIN)),
-            "optimization_pid_kd_max": float(getattr(self, "optimization_pid_kd_max", ui_defaults.DEFAULT_OPTIMIZATION_PID_KD_MAX)),
-            "optimization_mpc_q_min": float(getattr(self, "optimization_mpc_q_min", ui_defaults.DEFAULT_OPTIMIZATION_MPC_Q_MIN)),
-            "optimization_mpc_q_max": float(getattr(self, "optimization_mpc_q_max", ui_defaults.DEFAULT_OPTIMIZATION_MPC_Q_MAX)),
-            "optimization_mpc_r_min": float(getattr(self, "optimization_mpc_r_min", ui_defaults.DEFAULT_OPTIMIZATION_MPC_R_MIN)),
-            "optimization_mpc_r_max": float(getattr(self, "optimization_mpc_r_max", ui_defaults.DEFAULT_OPTIMIZATION_MPC_R_MAX)),
-            "optimization_mpc_lf_min": float(getattr(self, "optimization_mpc_lf_min", ui_defaults.DEFAULT_OPTIMIZATION_MPC_LF_MIN)),
-            "optimization_mpc_lf_max": float(getattr(self, "optimization_mpc_lf_max", ui_defaults.DEFAULT_OPTIMIZATION_MPC_LF_MAX)),
-            "optimization_mpc_ld_min": float(getattr(self, "optimization_mpc_ld_min", ui_defaults.DEFAULT_OPTIMIZATION_MPC_LD_MIN)),
-            "optimization_mpc_ld_max": float(getattr(self, "optimization_mpc_ld_max", ui_defaults.DEFAULT_OPTIMIZATION_MPC_LD_MAX)),
-            "optimization_mpc_horizon_min": int(getattr(self, "optimization_mpc_horizon_min", ui_defaults.DEFAULT_OPTIMIZATION_MPC_HORIZON_MIN)),
-            "optimization_mpc_horizon_max": int(getattr(self, "optimization_mpc_horizon_max", ui_defaults.DEFAULT_OPTIMIZATION_MPC_HORIZON_MAX)),
-            "optimization_ctrl_rate_min_hz": float(getattr(self, "optimization_ctrl_rate_min_hz", ui_defaults.DEFAULT_OPTIMIZATION_CTRL_RATE_MIN_HZ)),
-            "optimization_ctrl_rate_max_hz": float(getattr(self, "optimization_ctrl_rate_max_hz", ui_defaults.DEFAULT_OPTIMIZATION_CTRL_RATE_MAX_HZ)),
-            "optimization_pre_contact_velocity_scale_min": float(getattr(self, "optimization_pre_contact_velocity_scale_min", ui_defaults.DEFAULT_OPTIMIZATION_PRE_CONTACT_VELOCITY_SCALE_MIN)),
-            "optimization_pre_contact_velocity_scale_max": float(getattr(self, "optimization_pre_contact_velocity_scale_max", ui_defaults.DEFAULT_OPTIMIZATION_PRE_CONTACT_VELOCITY_SCALE_MAX)),
-            "optimization_input_alpha_min": float(getattr(self, "optimization_input_alpha_min", ui_defaults.DEFAULT_OPTIMIZATION_INPUT_ALPHA_MIN)),
-            "optimization_input_alpha_max": float(getattr(self, "optimization_input_alpha_max", ui_defaults.DEFAULT_OPTIMIZATION_INPUT_ALPHA_MAX)),
-            "optimization_input_beta_min": float(getattr(self, "optimization_input_beta_min", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_INPUT_BETA_MIN", 0.0))),
-            "optimization_input_beta_max": float(getattr(self, "optimization_input_beta_max", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_INPUT_BETA_MAX", 1.0))),
-            "optimization_input_gamma_min": float(getattr(self, "optimization_input_gamma_min", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_INPUT_GAMMA_MIN", 0.0))),
-            "optimization_input_gamma_max": float(getattr(self, "optimization_input_gamma_max", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_INPUT_GAMMA_MAX", 1.0))),
-            "optimization_result_name": str(getattr(self, "optimization_result_name", "") or ""),
-            "optimization_run_headless": bool(getattr(self, "optimization_run_headless", False)),
-            "optimization_star_history_count": int(
-                getattr(
-                    self,
-                    "optimization_star_history_count",
-                    getattr(ui_defaults, "DEFAULT_OPTIMIZATION_STAR_HISTORY_COUNT", 5),
-                )
-            ),
-            "optimization_sensor_model_strict_mode": bool(getattr(self, "optimization_sensor_model_strict_mode", True)),
-            "optimization_runtime_speed_scale": float(getattr(self, "optimization_runtime_speed_scale", ui_defaults.DEFAULT_OPTIMIZATION_RUNTIME_SPEED_SCALE)),
-            "optimization_use_noisy_measurement": bool(getattr(self, "optimization_use_noisy_measurement", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_USE_NOISY_MEASUREMENT", True))),
-            "optimization_algorithm": str(getattr(self, "optimization_algorithm", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_ALGORITHM", "ga")) or getattr(ui_defaults, "DEFAULT_OPTIMIZATION_ALGORITHM", "ga")),
-            "optimization_cma_step_scale": float(getattr(self, "optimization_cma_step_scale", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_CMA_STEP_SCALE", 0.35))),
-            "optimization_cma_mean_lr": float(getattr(self, "optimization_cma_mean_lr", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_CMA_MEAN_LR", 0.60))),
-            "optimization_cma_cov_lr": float(getattr(self, "optimization_cma_cov_lr", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_CMA_COV_LR", 0.30))),
-            "optimization_cma_elite_frac": float(getattr(self, "optimization_cma_elite_frac", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_CMA_ELITE_FRAC", 0.35))),
-            "optimization_cma_cov_reg": float(getattr(self, "optimization_cma_cov_reg", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_CMA_COV_REG", 1e-5))),
-            "optimization_cma_category_mutation_prob": float(getattr(self, "optimization_cma_category_mutation_prob", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_CMA_CATEGORY_MUTATION_PROB", 0.20))),
-            "optimization_fitness_tracking_weight": float(getattr(self, "optimization_fitness_tracking_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_TRACKING_WEIGHT", 1.0))),
-            "optimization_fitness_overshoot_weight": float(getattr(self, "optimization_fitness_overshoot_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_OVERSHOOT_WEIGHT", 0.60))),
-            "optimization_fitness_smoothness_weight": float(getattr(self, "optimization_fitness_smoothness_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_SMOOTHNESS_WEIGHT", 0.25))),
-            "optimization_fitness_effort_weight": float(getattr(self, "optimization_fitness_effort_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_EFFORT_WEIGHT", 0.05))),
-            "optimization_fitness_cost_weight": float(getattr(self, "optimization_fitness_cost_weight", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_COST_WEIGHT", 0.0))),
-            "optimization_fitness_warmup_skip_s": float(getattr(self, "optimization_fitness_warmup_skip_s", getattr(ui_defaults, "DEFAULT_OPTIMIZATION_FITNESS_WARMUP_SKIP_S", 0.05))),
-        }
+        payload = dict(self._optimization_preferences_payload())
         with self.state.lock:
+            payload["xml_file"] = str(getattr(self.state, "xml_file", ui_defaults.DEFAULT_XML_FILE) or ui_defaults.DEFAULT_XML_FILE)
             payload["active_profile"] = str(getattr(self.state, "active_profile", ui_defaults.DEFAULT_CONTROLLER_CONFIG_FILENAME) or ui_defaults.DEFAULT_CONTROLLER_CONFIG_FILENAME)
+            payload["sensor_model_overrides"] = {
+                str(k): dict(v)
+                for k, v in dict(getattr(self.state, "sensor_model_overrides", {}) or {}).items()
+                if isinstance(k, str) and isinstance(v, dict)
+            }
+            payload["scenario_id"] = str(getattr(self.state, "scenario_id", ui_defaults.DEFAULT_SCENARIO_ID) or ui_defaults.DEFAULT_SCENARIO_ID)
+            payload["scenario_runtime_tuning"] = {
+                str(k): dict(v)
+                for k, v in dict(getattr(self.state, "scenario_runtime_tuning", {}) or {}).items()
+                if isinstance(k, str) and isinstance(v, dict)
+            }
+            payload["scenario_end_time_s"] = float(getattr(self.state, "scenario_end_time_s", getattr(ui_defaults, "DEFAULT_SCENARIO_END_TIME_S", 8.0)))
+            payload["grasped_object_material_preset"] = str(
+                ui_defaults.canonical_object_material_preset(
+                    getattr(self.state, "grasped_object_material_preset", getattr(ui_defaults, "DEFAULT_OBJECT_MATERIAL_PRESET", "balanced"))
+                )
+            )
+            payload["grasped_object_material_override_params"] = dict(getattr(self.state, "grasped_object_material_override_params", {}) or {})
+            payload["grasped_object_shape"] = str(
+                ui_defaults.canonical_object_shape(
+                    getattr(self.state, "grasped_object_shape", getattr(ui_defaults, "DEFAULT_OBJECT_SHAPE", "cube"))
+                )
+            )
+            payload["grasped_object_size_preset"] = str(
+                ui_defaults.canonical_object_size_preset(
+                    getattr(self.state, "grasped_object_size_preset", getattr(ui_defaults, "DEFAULT_OBJECT_SIZE_PRESET", "medium"))
+                )
+            )
+            payload["grasped_object_mass_kg"] = float(
+                ui_defaults.canonical_object_mass_kg(
+                    getattr(self.state, "grasped_object_mass_kg", getattr(ui_defaults, "DEFAULT_OBJECT_MASS_KG", 0.01))
+                )
+            )
+            payload["grasped_object_mesh"] = str(
+                ui_defaults.canonical_object_mesh(
+                    getattr(self.state, "grasped_object_mesh", getattr(ui_defaults, "DEFAULT_OBJECT_MESH", ""))
+                )
+            )
             payload["controller_type"] = str(getattr(self.state, "controller_type", ui_defaults.DEFAULT_CONTROLLER_TYPE) or ui_defaults.DEFAULT_CONTROLLER_TYPE)
             payload["target_force"] = float(getattr(self.state, "target_force", ui_defaults.DEFAULT_TARGET_FORCE))
+            for key in (
+                "pid_kp",
+                "pid_ki",
+                "pid_kd",
+                "mpc_q",
+                "mpc_r",
+                "mpc_lf",
+                "mpc_ld",
+                "out_limit",
+                "max_vel",
+                "pre_contact_velocity_scale",
+                "controller_sampling_rate_hz",
+                "controller_input_filter_alpha",
+                "controller_input_filter_beta",
+                "controller_input_filter_gamma",
+                "pid_controller_input_filter_alpha",
+                "mpc_controller_input_filter_alpha",
+                "pid_controller_input_filter_beta",
+                "mpc_controller_input_filter_beta",
+                "pid_controller_input_filter_gamma",
+                "mpc_controller_input_filter_gamma",
+                "pid_controller_sampling_rate_hz",
+                "mpc_controller_sampling_rate_hz",
+                "topology_prox_weight",
+                "topology_dist_weight",
+                "topology_balance_gain",
+                "topology_cross_coupling",
+            ):
+                payload[key] = float(getattr(self.state, key, getattr(ui_defaults, f"DEFAULT_{key.upper()}", 0.0)))
+            payload["mpc_horizon"] = int(getattr(self.state, "mpc_horizon", ui_defaults.DEFAULT_MPC_HORIZON))
+            payload["controller_input_filter_enabled"] = bool(getattr(self.state, "controller_input_filter_enabled", ui_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ENABLED))
+            payload["controller_input_filter_method"] = str(
+                ui_defaults.canonical_input_filter_method(
+                    getattr(self.state, "controller_input_filter_method", getattr(ui_defaults, "DEFAULT_CONTROLLER_INPUT_FILTER_METHOD", "lpf"))
+                )
+            )
+            payload["pid_controller_input_filter_method"] = str(
+                ui_defaults.canonical_input_filter_method(
+                    getattr(self.state, "pid_controller_input_filter_method", getattr(ui_defaults, "DEFAULT_PID_CONTROLLER_INPUT_FILTER_METHOD", "lpf"))
+                )
+            )
+            payload["mpc_controller_input_filter_method"] = str(
+                ui_defaults.canonical_input_filter_method(
+                    getattr(self.state, "mpc_controller_input_filter_method", getattr(ui_defaults, "DEFAULT_MPC_CONTROLLER_INPUT_FILTER_METHOD", "abg"))
+                )
+            )
+            payload["sensor_model_strict_mode"] = bool(getattr(self.state, "sensor_model_strict_mode", getattr(ui_defaults, "DEFAULT_SENSOR_MODEL_STRICT_MODE", False)))
         return payload
 
     def _sync_headless_progress_into_state(self, payload):
@@ -140,17 +137,49 @@ class OptimizationHeadlessMixin:
             return
 
         generation = int(payload.get("generation", 0) or 0)
+        generations = int(payload.get("generations", 0) or 0)
         best_fitness = float(payload.get("best_fitness", float("-inf")))
         status = str(payload.get("status", "") or "")
+        duration_hist_raw = payload.get("generation_duration_history", [])
         mean_hist_raw = payload.get("generation_mean_history", [])
         best_hist_raw = payload.get("generation_best_history", [])
 
+        duration_hist = []
+        duration_hist_present = isinstance(duration_hist_raw, list)
+        if duration_hist_present:
+            duration_hist = [float(v) for v in duration_hist_raw]
         mean_hist = []
-        if isinstance(mean_hist_raw, list):
+        mean_hist_present = isinstance(mean_hist_raw, list)
+        if mean_hist_present:
             mean_hist = [float(v) for v in mean_hist_raw]
         best_hist = []
-        if isinstance(best_hist_raw, list):
+        best_hist_present = isinstance(best_hist_raw, list)
+        if best_hist_present:
             best_hist = [float(v) for v in best_hist_raw]
+
+        per_family_best_raw = payload.get("per_family_best_history", None)
+        per_family_best_history = None
+        if isinstance(per_family_best_raw, dict):
+            per_family_best_history = {}
+            for family, values in per_family_best_raw.items():
+                if not isinstance(values, list):
+                    continue
+                per_family_best_history[str(family)] = [float(v) for v in values]
+
+        per_family_stats_raw = payload.get("per_family_stats", None)
+        per_family_stats = None
+        if isinstance(per_family_stats_raw, dict):
+            per_family_stats = {}
+            for family, stats in per_family_stats_raw.items():
+                if not isinstance(stats, dict):
+                    continue
+                per_family_stats[str(family)] = {
+                    "best_fitness": float(stats.get("best_fitness", float("-inf"))),
+                    "generation": int(stats.get("generation", 0) or 0),
+                    "evaluated": int(stats.get("evaluated", 0) or 0),
+                    "solution_cost_usd": float(stats.get("solution_cost_usd", float("nan"))),
+                    "sigma": float(stats.get("sigma", float("nan"))),
+                }
 
         best_candidates_raw = payload.get("best_candidates", [])
         best_candidates = []
@@ -162,33 +191,60 @@ class OptimizationHeadlessMixin:
                     "candidate": dict(row.get("candidate", {}) or {}),
                     "fitness": float(row.get("fitness", float("-inf"))),
                     "metrics": dict(row.get("metrics", {}) or {}),
+                    "fitness_components": dict(row.get("fitness_components", {}) or {}),
                     "generation": int(row.get("generation", 0) or 0),
                 })
 
         with self.state.lock:
             self.state.optimization_generation = int(max(0, generation))
+            if generations > 0:
+                self.state.optimization_total_generations = int(generations)
             self.state.optimization_best_fitness = float(best_fitness)
             if status:
                 self.state.optimization_status = status
-            if mean_hist:
+            duration_history = getattr(self.state, "optimization_generation_duration_history", None)
+            if duration_hist_present and duration_history is not None:
+                duration_history.clear()
+                duration_history.extend(duration_hist)
+            if mean_hist_present:
                 self.state.optimization_generation_history.clear()
                 self.state.optimization_generation_history.extend(mean_hist)
-            if best_hist:
+            if best_hist_present:
                 self.state.optimization_best_history.clear()
                 self.state.optimization_best_history.extend(best_hist)
             if best_candidates:
                 self.state.optimization_best_candidates = best_candidates
+            if per_family_best_history is not None:
+                maxlen = int(getattr(self.state.optimization_generation_history, "maxlen", 500) or 500)
+                self.state.optimization_per_family_best_history = {
+                    str(family): collections.deque(values, maxlen=maxlen)
+                    for family, values in per_family_best_history.items()
+                }
+            if per_family_stats is not None:
+                self.state.optimization_per_family_stats = per_family_stats
 
             # Sync evolution tracking data (parameter traces for evolution plot).
             x_hist_raw = payload.get("individual_index_history")
-            if isinstance(x_hist_raw, list) and x_hist_raw:
-                idx_deque = getattr(self.state, "optimization_individual_index_history", None)
-                if idx_deque is not None:
-                    idx_deque.clear()
-                    idx_deque.extend(float(v) for v in x_hist_raw)
+            if isinstance(x_hist_raw, list):
+                visible_maxlen = int(getattr(self.state.optimization_generation_history, "maxlen", 500) or 500)
+                history_context = max(
+                    0,
+                    int(
+                        getattr(
+                            self,
+                            "optimization_pop_size",
+                            getattr(ui_defaults, "DEFAULT_OPTIMIZATION_POPULATION_SIZE", 8),
+                        )
+                    ) - 1,
+                )
+                evolution_maxlen = int(visible_maxlen + history_context)
+                self.state.optimization_individual_index_history = collections.deque(
+                    (float(v) for v in x_hist_raw),
+                    maxlen=evolution_maxlen,
+                )
 
             numeric_raw = payload.get("evolved_numeric_history")
-            if isinstance(numeric_raw, dict) and numeric_raw:
+            if isinstance(numeric_raw, dict):
                 maxlen = int(getattr(
                     getattr(self.state, "optimization_individual_index_history", None),
                     "maxlen", 500,
@@ -202,7 +258,7 @@ class OptimizationHeadlessMixin:
                 self.state.optimization_evolved_numeric_history = numeric_hist
 
             categorical_raw = payload.get("evolved_categorical_fraction_history")
-            if isinstance(categorical_raw, dict) and categorical_raw:
+            if isinstance(categorical_raw, dict):
                 maxlen = int(getattr(
                     getattr(self.state, "optimization_individual_index_history", None),
                     "maxlen", 500,
@@ -219,6 +275,17 @@ class OptimizationHeadlessMixin:
                             )
                     categorical_hist[str(param)] = param_hist
                 self.state.optimization_evolved_categorical_fraction_history = categorical_hist
+
+                categorical_choices_raw = payload.get("evolved_categorical_raw_history")
+                raw_hist = {}
+                if isinstance(categorical_choices_raw, dict):
+                    for param, values in categorical_choices_raw.items():
+                        if isinstance(values, list):
+                            raw_hist[str(param)] = collections.deque(
+                                (str(v) for v in values), maxlen=maxlen,
+                            )
+                self.state.optimization_evolved_categorical_raw_history = raw_hist
+                self.state.optimization_evolved_categorical_window_history = {}
 
     def _register_headless_process(self, process):
         processes = list(getattr(self, "optimization_headless_processes", []) or [])
@@ -336,8 +403,9 @@ class OptimizationHeadlessMixin:
             self.state.optimization_stop_requested = False
             self.state.optimization_status = str(status_text)
 
-    def _monitor_headless_optimization_process(self, process, progress_path):
+    def _monitor_headless_optimization_process(self, process, progress_path, config_path):
         progress_path = Path(progress_path)
+        config_path = Path(config_path)
         last_progress_mtime_ns = -1
 
         while True:
@@ -397,6 +465,20 @@ class OptimizationHeadlessMixin:
         self.optimization_headless_process = None
         self.optimization_headless_monitor_thread = None
 
+        # Headless launcher artifacts are transient and should not clutter
+        # optimization_results/ or temp directories between runs.
+        for cleanup_path in (progress_path, config_path):
+            try:
+                cleanup_path.unlink(missing_ok=True)
+            except OSError:
+                log_event(
+                    logger,
+                    logging.DEBUG,
+                    "headless_artifact_cleanup_failed",
+                    "Failed to cleanup headless artifact",
+                    path=str(cleanup_path),
+                )
+
     def _apply_headless_best_candidate(self) -> bool:
         """Apply the best candidate from a headless run to the live simulation.
 
@@ -444,10 +526,16 @@ class OptimizationHeadlessMixin:
             )
 
         config_payload = self._build_headless_optimization_payload()
-        out_dir = self.state._optimization_results_dir()
+        result_name = str(config_payload.get("optimization_result_name", "") or "").strip()
         stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-        config_path = out_dir / f"headless_opt_config_{stamp}.json"
-        progress_path = out_dir / f"headless_opt_progress_{stamp}.json"
+
+        # Keep launcher artifacts in a transient temp location so only the
+        # optimization result payload remains in optimization_results/.
+        runtime_dir = Path(tempfile.gettempdir()) / "opt_headless_runtime"
+        runtime_dir.mkdir(parents=True, exist_ok=True)
+        run_token = f"{stamp}_{int(time.time_ns())}"
+        config_path = runtime_dir / f"headless_opt_config_{run_token}.json"
+        progress_path = runtime_dir / f"headless_opt_progress_{run_token}.json"
         with config_path.open("w", encoding="utf-8") as f:
             json.dump(config_payload, f, indent=2)
 
@@ -467,15 +555,27 @@ class OptimizationHeadlessMixin:
             "--progress-file",
             str(progress_path),
         ]
+        if result_name:
+            cmd.extend(["--result-prefix", result_name])
 
         with self.state.lock:
             self.state.optimization_running = True
             self.state.optimization_stop_requested = False
             self.state.optimization_generation = 0
+            self.state.optimization_total_generations = int(config_payload.get(
+                "optimization_generations",
+                getattr(ui_defaults, "DEFAULT_OPTIMIZATION_GENERATIONS", 0),
+            ) or 0)
             self.state.optimization_best_fitness = float("-inf")
+            duration_history = getattr(self.state, "optimization_generation_duration_history", None)
+            if duration_history is not None:
+                duration_history.clear()
             self.state.optimization_generation_history.clear()
             self.state.optimization_best_history.clear()
             self.state.optimization_batch_best_history.clear()
+            self.state.optimization_best_candidates = []
+            self.state.optimization_per_family_stats = {}
+            self.state.optimization_per_family_best_history = {}
             self.state.optimization_status = f"headless started: {script_path.name}"
             self.state.mode = "pause"
             self._headless_baseline_sensor_overrides = {
@@ -502,7 +602,7 @@ class OptimizationHeadlessMixin:
         self.optimization_headless_process = process
         self.optimization_headless_monitor_thread = threading.Thread(
             target=self._monitor_headless_optimization_process,
-            args=(process, progress_path),
+            args=(process, progress_path, config_path),
             daemon=True,
             name="HeadlessOptimizationMonitor",
         )

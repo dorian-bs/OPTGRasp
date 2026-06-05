@@ -17,10 +17,10 @@ from __future__ import annotations
 
 import json
 import unittest
-from pathlib import Path
+
+from _test_helpers import REPO_ROOT
 
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
 HOOK_CONFIG_PATH = REPO_ROOT / ".github" / "hooks" / "python-documentation-quality.json"
 
 
@@ -66,7 +66,7 @@ class TestHookPipelineContract(unittest.TestCase):
         self.assertIn("post_tool_gate.py", command)
 
     def test_pipeline_commands_use_shell_neutral_python_invocation(self) -> None:
-        """Require python-based command wiring without Bash-specific syntax."""
+        """Require python3-based command wiring without Bash-specific syntax."""
         data = json.loads(HOOK_CONFIG_PATH.read_text(encoding="utf-8"))
         commands = [
             data["hooks"]["PreToolUse"][0]["command"],
@@ -80,7 +80,7 @@ class TestHookPipelineContract(unittest.TestCase):
         ]
 
         for command, expected_script in zip(commands, expected_scripts):
-            self.assertTrue(command.strip().startswith("python "))
+            self.assertTrue(command.strip().startswith("python3 "))
             self.assertIn(expected_script, command)
             self.assertNotIn('PAYLOAD="$(cat)"', command)
             self.assertNotIn('if [ ! -x "$PY_BIN" ]; then PY_BIN="python3"; fi', command)

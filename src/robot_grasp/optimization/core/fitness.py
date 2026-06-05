@@ -171,15 +171,17 @@ def candidate_manufacturing_cost(candidate: dict | None) -> float:
     """Return the manufacturing cost (USD) implied by a candidate dict.
 
     The cost is the sum of the per-family sensor cost (using the
-    candidate's ``family`` token, falling back to ``ideal``) and the cost
-    of the candidate's ``noise_quality_preset`` (default ``medium``).
+    candidate's ``family`` token, falling back to ``ideal``), the cost
+    of the candidate's ``noise_quality_preset`` (default ``medium``),
+    and the material preset cost when ``tip_material_profile`` is present.
     """
 
     if not isinstance(candidate, dict):
         return 0.0
     family = str(candidate.get("family", "ideal") or "ideal")
     preset = str(candidate.get("noise_quality_preset", "") or "")
-    return float(compute_manufacturing_cost(family, preset))
+    material_profile = candidate.get("tip_material_profile")
+    return float(compute_manufacturing_cost(family, preset, material_profile))
 
 
 # ---------------------------------------------------------------------------

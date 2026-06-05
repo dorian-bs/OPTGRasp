@@ -1,7 +1,7 @@
 ---
 type: doc
 status: active
-updated: 2026-05-03
+updated: 2026-05-26
 tags: [optimization, cma-es, headless, fitness, profiling]
 ---
 
@@ -82,7 +82,39 @@ Fitness is computed by `compute_fitness_score()` in `optimization/core/fitness.p
 
 ### Gene Encoding
 
-Each candidate is a flat numpy vector mapping to controller parameters via the variable registry (`optimization/variables/registry.py`). Bounds are per-gene with log-scale support for parameters spanning orders of magnitude (MPC weights).
+Each candidate carries a fixed-family token plus a flat numpy vector of continuous controller and material parameters. The vector is encoded via `candidate_to_vector()` / `vector_to_candidate()` in `optimization/core/evolution.py`. Bounds are per-gene with log-scale support for parameters spanning orders of magnitude (MPC weights).
+
+### Sensor-Family Evolution Modes
+
+The optimization tab exposes a sensor-family evolution mode in
+Optimization -> Parameters -> Sensor.
+
+**Split population** is the default. Each active sensor family (ideal, P1, N1,
+A2, R1, D1, H1) evolves its own independent CMA-ES distribution — its own mean
+vector and covariance matrix. A candidate's `family` field is the **partition
+key**: it is fixed at creation time and is never mutated. Fitness from family A
+updates only family A's Gaussian; family B's distribution is never touched.
+
+**Genome gene** keeps one shared population and evolves `family` as a discrete
+categorical gene alongside sensor groups, controller types, material presets,
+and noise presets. The selected family list is still the allowed set; candidates
+cannot move outside it. Continuous material bounds use the union of selected
+family-specific ranges when per-family material ranges are enabled, then each
+candidate is clipped back to the resolved family before evaluation.
+
+### Per-Family Independent Genomes
+
+This section applies when the sensor-family mode is **Split population**.
+
+**Population split:** the total population is divided evenly across active families (remainder seats distributed round-robin). With `pop_size=32` and 3 families: 11 / 11 / 10.
+
+**Per-family evolution spec:** `build_per_family_specs()` in `optimization/core/evolution.py` returns one spec per active family. The `family` key does not appear in `categorical_values` in split mode — sensor groups, controller types, and noise presets remain evolvable within each family's spec.
+
+**Data path:** `cmaes_next_generation_multi_family()` in `optimization/core/engine.py` fans the per-family breeder across active families, derives a deterministic per-family sub-RNG from `(session_seed, family)`, and concatenates the per-family offspring into a single next-generation population. `split_population_across_families()` computes the even population split.
+
+**State:** `cma_states: dict[family, {"mean": ndarray, "cov": ndarray}]` is held in memory in the optimization session. It is not persisted across UI restarts.
+
+**UI feedback:** the optimization panel shows a "Per-Family Progress" panel with one row per active family reporting best fitness, best-solution manufacturing cost (USD), generation count, evaluated count, and σ-proxy (`mean(diag(cov))`). The fitness plot shows one curve per active family alongside the global best and mean curves.
 
 ### Exported Config Surface
 
@@ -92,17 +124,50 @@ from `optimization_preferences_defaults()`.
 
 | Field Group | Representative Keys | Purpose |
 |---|---|---|
-| Search-space selection | `optimization_sensor_groups_text`, `optimization_sensor_families_text`, `optimization_scenarios_text` | Chooses the robot tips, sensor families, and scenario set evaluated by the batch |
+| Search-space selection | `optimization_sensor_groups_text`, `optimization_sensor_families_text`, `optimization_sensor_family_evolution_mode`, `optimization_scenarios_text` | Selects robot tips, sensor families, whether families split the population or evolve as a genome gene, and scenario set |
 | Controller search surface | `optimization_controller_genes_text`, `optimization_controller_types_text`, `optimization_input_filter_methods_text` | Chooses which controller parameters and filter methods can evolve |
 | Evolution budget | `optimization_pop_size`, `optimization_generations`, `optimization_parallel_workers`, `optimization_algorithm`, `optimization_seed`, `optimization_cma_*` | Sets population size, generation count, worker count, algorithm, and CMA-ES tuning |
 | Runtime and realism | `optimization_eval_duration_s`, `optimization_runtime_speed_scale`, `optimization_sensor_model_strict_mode`, `optimization_use_noisy_measurement` | Controls evaluation duration, simulation speed, strict sensor validation, and noisy measurement use |
-| Objective weights | `optimization_fitness_tracking_weight`, `optimization_fitness_overshoot_weight`, `optimization_fitness_smoothness_weight`, `optimization_fitness_effort_weight`, `optimization_fitness_cost_weight`, `optimization_fitness_warmup_skip_s` | Sets the scoring trade-offs |
-| Material and hardware coevolution | `optimization_coevolve_material`, `optimization_material_*`, `optimization_noise_quality_preset`, `optimization_noise_quality_presets_text`, `optimization_coevolve_noise_quality_preset` | Expands the search beyond controller gains into materials and sensing cost/noise choices |
+| Objective weights | `optimization_fitness_tracking_weight`, `optimization_fitness_overshoot_weight`, `optimization_fitness_smoothness_weight`, `optimization_fitness_effort_weight`, `optimization_fitness_cost_weight`, `optimization_fitness_grid_enabled`, `optimization_fitness_*_min`, `optimization_fitness_*_max`, `optimization_fitness_*_samples`, `optimization_fitness_warmup_skip_s` | Sets the scoring trade-offs; optional grid mode runs each sampled objective-weight combination sequentially |
+| Material and hardware coevolution | `optimization_coevolve_material`, `optimization_material_*`, `optimization_material_range_scope`, `optimization_material_family_ranges_json`, `optimization_material_preset_scope`, `optimization_material_family_presets_json`, `optimization_noise_quality_preset`, `optimization_noise_quality_presets_text`, `optimization_coevolve_noise_quality_preset` | Expands the search beyond controller gains into materials and sensing cost/noise choices |
 | Output naming | `optimization_result_name` | Names saved result payloads |
 
 Important runtime rule: `optimization_sensor_model_strict_mode` must stay true
 for headless runs. The runner rejects configs that allow silent sensor-model
 fallbacks.
+
+Headless runs launched from the dashboard use the same optimization preference
+payload and the same result persistence naming path as non-headless runs. The
+UI-supplied `optimization_result_name` is passed through unchanged; empty names
+auto-generate `opt_0001`-style names, and duplicate names receive the same
+numeric suffixes (`name_2.json`, `name_3.json`, ...). For multi-XML headless
+batches, each XML starts from the exported UI runtime baseline so one XML's
+applied best candidate does not become the next XML's starting point.
+When fitness grid search is enabled, the UI-supplied result name is used as a
+dedicated subfolder under `data/optimization_results/`; each sampled fitness
+configuration saves its own result file whose name includes the objective
+weights. Per-objective sample counts are integers. For a nonzero range,
+samples are equally spaced across inclusive min/max endpoints; equal min/max
+values collapse to one fixed value regardless of the sample count.
+Progress snapshots include the same mean, global-best, and per-family best
+fitness histories used by the dashboard optimization fitness plot, so headless
+monitoring follows the same graph conventions as interactive runs.
+They also include the total generation budget and completed generation wall-time
+history so the dashboard can display a live ETA from recent generation averages.
+
+When `optimization_material_range_scope` is `general`, continuous tip-material
+search uses the shared `optimization_young_*`, `optimization_damping_*`, and
+`optimization_poisson_*` ranges. When it is `specific`,
+`optimization_material_family_ranges_json` supplies per-sensor-family tip ranges
+for active families while object-material randomization continues to use the
+shared ranges.
+
+When `optimization_material_mode` is `preset_subset`,
+`optimization_material_preset_scope` chooses whether all active families share
+`optimization_material_presets_text` or each family reads its allowed preset set
+from `optimization_material_family_presets_json`. Candidate manufacturing cost
+includes the chosen tip material preset cost in addition to the sensor-family
+and noise-quality costs.
 
 ### Reproducibility
 
@@ -175,6 +240,23 @@ Each XML run emits a result payload and may also write a progress snapshot when
 `--progress-file` is supplied. Progress snapshots include the current XML,
 generation index, best fitness, generation histories, and completion status so
 long runs can be monitored without opening the UI.
+
+Saved result payloads are analysis-ready JSON files. In addition to the top
+candidate genomes and fitness histories, they include objective weights,
+per-candidate raw quality factors, weighted fitness penalty contributions,
+scenario definitions and summaries, grasped-object context, selected search
+space/parameter-landscape bounds, per-family progress, and a flat
+`comparison_row` designed for CSV or Excel aggregation. Optimizer-internal
+CMA-ES tuning parameters are intentionally omitted from this analysis metadata;
+compare runs using the human-selected fitness weights, scenarios, object/setup
+context, and searched parameter landscape instead.
+
+Each saved optimization result also writes a concise companion JSON file with
+the same filename under `data/paper_results/`. The companion keeps the source
+result filename, run budget, optimization algorithm, fitness weights, selected
+optimization-tab search parameters, best overall solution, and best solution per
+sensor family with objective-level quality factors and weighted penalties. Use
+this file for paper-scale aggregation when the full result payload is too large.
 
 ## A2 Surrogate Training
 

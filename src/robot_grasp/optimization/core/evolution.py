@@ -50,6 +50,168 @@ def clip_range(
     return clipped_lo, clipped_hi
 
 
+def _canonical_material_family_key(family_name: str | None) -> str:
+    """Return canonical key for family-specific material range lookup."""
+    token = str(family_name or "").strip()
+    if token.lower() == "ideal":
+        return "ideal"
+    return token.upper()
+
+
+def _coerce_float(value: object, fallback: float) -> float:
+    """Convert value to float, falling back on parse failure."""
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return float(fallback)
+
+
+def _material_range_pair(raw_pair: object, fallback_range: tuple[float, float], hard_range: tuple[float, float]) -> tuple[float, float]:
+    """Resolve one material min/max pair from a JSON-compatible payload."""
+    fallback_lower = float(fallback_range[0])
+    fallback_upper = float(fallback_range[1])
+    raw_lower = fallback_lower
+    raw_upper = fallback_upper
+    if isinstance(raw_pair, dict):
+        raw_lower = raw_pair.get("min", raw_pair.get("lo", raw_pair.get("lower", fallback_lower)))
+        raw_upper = raw_pair.get("max", raw_pair.get("hi", raw_pair.get("upper", fallback_upper)))
+    elif isinstance(raw_pair, (list, tuple)) and len(raw_pair) >= 2:
+        raw_lower = raw_pair[0]
+        raw_upper = raw_pair[1]
+    return clip_range(
+        _coerce_float(raw_lower, fallback_lower),
+        _coerce_float(raw_upper, fallback_upper),
+        float(hard_range[0]),
+        float(hard_range[1]),
+    )
+
+
+def material_ranges_for_family(
+    family: str | None,
+    young_range: tuple[float, float],
+    damping_range: tuple[float, float],
+    poisson_range: tuple[float, float],
+    material_cfg: dict[str, Any],
+) -> tuple[tuple[float, float], tuple[float, float], tuple[float, float]]:
+    """Resolve tip-material ranges for a sensor family from material config."""
+    base_ranges = {
+        "young": clip_range(young_range[0], young_range[1], opt_defaults.OPT_YOUNG_MIN, opt_defaults.OPT_YOUNG_MAX),
+        "damping": clip_range(damping_range[0], damping_range[1], opt_defaults.OPT_DAMPING_MIN, opt_defaults.OPT_DAMPING_MAX),
+        "poisson": clip_range(poisson_range[0], poisson_range[1], opt_defaults.OPT_POISSON_MIN, opt_defaults.OPT_POISSON_MAX),
+    }
+    if str(material_cfg.get("range_scope", "general")).strip().lower() != "specific":
+        return base_ranges["young"], base_ranges["damping"], base_ranges["poisson"]
+
+    family_ranges = material_cfg.get("family_ranges", {})
+    if not isinstance(family_ranges, dict):
+        return base_ranges["young"], base_ranges["damping"], base_ranges["poisson"]
+
+    family_key = _canonical_material_family_key(family)
+    raw_payload = family_ranges.get(family_key)
+    if raw_payload is None:
+        for candidate_key, candidate_payload in family_ranges.items():
+            if _canonical_material_family_key(str(candidate_key)) == family_key:
+                raw_payload = candidate_payload
+                break
+    if not isinstance(raw_payload, dict):
+        return base_ranges["young"], base_ranges["damping"], base_ranges["poisson"]
+
+    hard_ranges = {
+        "young": (opt_defaults.OPT_YOUNG_MIN, opt_defaults.OPT_YOUNG_MAX),
+        "damping": (opt_defaults.OPT_DAMPING_MIN, opt_defaults.OPT_DAMPING_MAX),
+        "poisson": (opt_defaults.OPT_POISSON_MIN, opt_defaults.OPT_POISSON_MAX),
+    }
+    resolved_ranges = {}
+    for range_name in ("young", "damping", "poisson"):
+        raw_pair = raw_payload.get(range_name)
+        if raw_pair is None:
+            raw_pair = [
+                raw_payload.get(f"{range_name}_min", base_ranges[range_name][0]),
+                raw_payload.get(f"{range_name}_max", base_ranges[range_name][1]),
+            ]
+        resolved_ranges[range_name] = _material_range_pair(raw_pair, base_ranges[range_name], hard_ranges[range_name])
+    return resolved_ranges["young"], resolved_ranges["damping"], resolved_ranges["poisson"]
+
+
+def material_ranges_for_spec(
+    families: Sequence[str] | None,
+    young_range: tuple[float, float],
+    damping_range: tuple[float, float],
+    poisson_range: tuple[float, float],
+    material_cfg: dict[str, Any],
+) -> tuple[tuple[float, float], tuple[float, float], tuple[float, float]]:
+    """Resolve plot/spec material bounds, unioning family-specific ranges."""
+    if str(material_cfg.get("range_scope", "general")).strip().lower() != "specific":
+        return material_ranges_for_family(None, young_range, damping_range, poisson_range, material_cfg)
+    resolved = [
+        material_ranges_for_family(family, young_range, damping_range, poisson_range, material_cfg)
+        for family in list(families or [])
+        if str(family).strip()
+    ]
+    if not resolved:
+        return material_ranges_for_family(None, young_range, damping_range, poisson_range, material_cfg)
+    young_bounds = [bounds[0] for bounds in resolved]
+    damping_bounds = [bounds[1] for bounds in resolved]
+    poisson_bounds = [bounds[2] for bounds in resolved]
+    return (
+        (float(min(pair[0] for pair in young_bounds)), float(max(pair[1] for pair in young_bounds))),
+        (float(min(pair[0] for pair in damping_bounds)), float(max(pair[1] for pair in damping_bounds))),
+        (float(min(pair[0] for pair in poisson_bounds)), float(max(pair[1] for pair in poisson_bounds))),
+    )
+
+
+def _material_preset_values(raw_presets: object) -> list[str]:
+    """Return canonical tip material profile names from a JSON-compatible value."""
+    if isinstance(raw_presets, str):
+        raw_values = [part.strip() for part in raw_presets.split(",")]
+    elif isinstance(raw_presets, (list, tuple, set)):
+        raw_values = list(raw_presets)
+    else:
+        raw_values = []
+
+    allowed_profiles = set(sensor_defaults.TIP_MATERIAL_PROFILE_OPTIONS)
+    selected: list[str] = []
+    seen: set[str] = set()
+    for raw_value in raw_values:
+        if not str(raw_value or "").strip():
+            continue
+        profile = sensor_defaults.canonical_tip_material_profile(raw_value)
+        if profile not in allowed_profiles or profile in seen:
+            continue
+        selected.append(str(profile))
+        seen.add(str(profile))
+    if selected:
+        return selected
+    return [str(sensor_defaults.DEFAULT_TIP_MATERIAL_PROFILE)]
+
+
+def material_presets_for_family(
+    family: str | None,
+    material_cfg: dict[str, Any],
+) -> list[str]:
+    """Resolve allowed material profile presets for a sensor family."""
+    shared_presets = _material_preset_values(material_cfg.get("presets", []))
+    if str(material_cfg.get("preset_scope", "general")).strip().lower() != "specific":
+        return shared_presets
+
+    family_presets = material_cfg.get("family_presets", {})
+    if not isinstance(family_presets, dict):
+        return shared_presets
+
+    family_key = _canonical_material_family_key(family)
+    raw_payload = family_presets.get(family_key)
+    if raw_payload is None:
+        for candidate_key, candidate_payload in family_presets.items():
+            if _canonical_material_family_key(str(candidate_key)) == family_key:
+                raw_payload = candidate_payload
+                break
+    if isinstance(raw_payload, dict):
+        raw_payload = raw_payload.get("presets", [])
+    if raw_payload is None:
+        return shared_presets
+    return _material_preset_values(raw_payload)
+
+
 def sample_uniform(rng, lo, hi):
     """Sample a uniform random value between lo and hi."""
     return float(rng.uniform(float(lo), float(hi)))
@@ -85,18 +247,34 @@ def build_optimization_evolution_spec(
     material_cfg,
     controller_cfg,
     noise_quality_cfg=None,
+    evolve_family: bool = False,
 ):
     """Build optimization evolution spec."""
     numeric_bounds = {}
     categorical_values = {}
+    tip_young_range, tip_damping_range, tip_poisson_range = material_ranges_for_spec(
+        families,
+        young_range,
+        damping_range,
+        poisson_range,
+        material_cfg,
+    )
 
     if str(material_cfg.get("mode", "continuous")) == "continuous" and bool(material_cfg.get("enabled", True)):
-        numeric_bounds["young"] = (float(young_range[0]), float(young_range[1]))
-        numeric_bounds["damping"] = (float(damping_range[0]), float(damping_range[1]))
-        numeric_bounds["poisson"] = (float(poisson_range[0]), float(poisson_range[1]))
+        numeric_bounds["young"] = (float(tip_young_range[0]), float(tip_young_range[1]))
+        numeric_bounds["damping"] = (float(tip_damping_range[0]), float(tip_damping_range[1]))
+        numeric_bounds["poisson"] = (float(tip_poisson_range[0]), float(tip_poisson_range[1]))
 
-    if bool(material_cfg.get("enabled", True)) and (len(list(families or [])) > 1):
-        categorical_values["family"] = [str(v) for v in list(families or [])]
+    family_tokens = []
+    seen_families: set[str] = set()
+    for family_name in list(families or []):
+        family_token = "ideal" if str(family_name).strip().lower() == "ideal" else str(family_name).strip().upper()
+        if not family_token or family_token in seen_families:
+            continue
+        family_tokens.append(family_token)
+        seen_families.add(family_token)
+    if bool(evolve_family) and len(family_tokens) > 1:
+        categorical_values["family"] = list(family_tokens)
 
     sensor_group_tokens = ["+".join(sorted([str(v) for v in list(group or [])])) for group in list(sensor_groups or [])]
     sensor_group_tokens = [tok for tok in sensor_group_tokens if tok]
@@ -104,7 +282,11 @@ def build_optimization_evolution_spec(
         categorical_values["sensor_group"] = sorted(set(sensor_group_tokens))
 
     if str(material_cfg.get("mode", "continuous")) == "preset_subset" and bool(material_cfg.get("enabled", True)):
-        presets = [str(v) for v in list(material_cfg.get("presets", []) or []) if str(v)]
+        presets = []
+        for family_name in list(families or []):
+            presets.extend(material_presets_for_family(str(family_name), material_cfg))
+        if not presets:
+            presets = material_presets_for_family(None, material_cfg)
         if len(presets) > 1:
             categorical_values["tip_material_profile"] = sorted(set(presets))
 
@@ -165,12 +347,17 @@ def record_optimization_individual_evolution(state, candidate, spec, evaluated_c
     numeric_bounds = dict(spec.get("numeric_bounds", {}) or {})
     categorical_values = dict(spec.get("categorical_values", {}) or {})
 
+    candidate_family = str(candidate.get("family", "") or "")
+
     with state.lock:
         x_hist = getattr(state, "optimization_individual_index_history", None)
         if x_hist is None:
             return total
         maxlen = int(getattr(x_hist, "maxlen", 500) or 500)
         x_hist.append(float(total))
+        fam_hist = getattr(state, "optimization_individual_family_history", None)
+        if fam_hist is not None:
+            fam_hist.append(candidate_family)
 
         numeric_hist = dict(getattr(state, "optimization_evolved_numeric_history", {}) or {})
         categorical_hist = dict(getattr(state, "optimization_evolved_categorical_fraction_history", {}) or {})
@@ -203,9 +390,19 @@ def record_optimization_individual_evolution(state, candidate, spec, evaluated_c
                 series.append(float(count_in_window) / float(n_window))
             categorical_hist[key] = key_hist
 
+        raw_cat_hist = dict(getattr(state, "optimization_evolved_categorical_raw_history", {}) or {})
+        for key, categories in categorical_values.items():
+            chosen = candidate_category_value(key, candidate)
+            raw_series = raw_cat_hist.get(key)
+            if raw_series is None:
+                raw_series = collections.deque(maxlen=maxlen)
+                raw_cat_hist[key] = raw_series
+            raw_series.append(str(chosen))
+
         state.optimization_evolved_numeric_history = numeric_hist
         state.optimization_evolved_categorical_fraction_history = categorical_hist
         state.optimization_evolved_categorical_window_history = window_hist
+        state.optimization_evolved_categorical_raw_history = raw_cat_hist
 
     return total
 
@@ -263,15 +460,31 @@ def clip_candidate(candidate):
     return out
 
 
-def continuous_gene_specs(young_range, damping_range, poisson_range, material_cfg, controller_cfg):
-    """Build continuous gene specification list from material and controller configs."""
+def continuous_gene_specs(young_range, damping_range, poisson_range, material_cfg, controller_cfg, family=None, families=None):
+    """Build continuous gene specs for one family or a selected-family union."""
     specs = []
+    if family is None and families is not None:
+        tip_young_range, tip_damping_range, tip_poisson_range = material_ranges_for_spec(
+            families,
+            young_range,
+            damping_range,
+            poisson_range,
+            material_cfg,
+        )
+    else:
+        tip_young_range, tip_damping_range, tip_poisson_range = material_ranges_for_family(
+            family,
+            young_range,
+            damping_range,
+            poisson_range,
+            material_cfg,
+        )
     if str(material_cfg.get("mode", "continuous")) == "continuous" and bool(material_cfg.get("enabled", True)):
         specs.extend(
             [
-                {"key": "young", "lo": float(young_range[0]), "hi": float(young_range[1]), "integer": False},
-                {"key": "damping", "lo": float(damping_range[0]), "hi": float(damping_range[1]), "integer": False},
-                {"key": "poisson", "lo": float(poisson_range[0]), "hi": float(poisson_range[1]), "integer": False},
+                {"key": "young", "lo": float(tip_young_range[0]), "hi": float(tip_young_range[1]), "integer": False},
+                {"key": "damping", "lo": float(tip_damping_range[0]), "hi": float(tip_damping_range[1]), "integer": False},
+                {"key": "poisson", "lo": float(tip_poisson_range[0]), "hi": float(tip_poisson_range[1]), "integer": False},
             ]
         )
     if bool(material_cfg.get("enabled", True)):

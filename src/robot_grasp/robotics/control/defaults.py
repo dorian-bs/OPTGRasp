@@ -82,6 +82,61 @@ RUNTIME_CONTROLLER_LIMITS = {
     "max_vel": 2.5,
 }
 
+# Controller input filtering and sampling cadence.
+INPUT_FILTER_DEFAULTS = {
+    "enabled": True,
+    "method_items": ("lpf", "abg", "robust_lpf"),
+    "default_method": "lpf",
+    "pid_method": "lpf",
+    "mpc_method": "abg",
+    "pid_alpha": 0.2,
+    "mpc_alpha": 0.8,
+    "pid_beta": 0.10,
+    "mpc_beta": 0.18,
+    "pid_gamma": 0.01,
+    "mpc_gamma": 0.02,
+}
+
+INPUT_FILTER_BOUNDS = {
+    "alpha": (0.01, 1.0),
+    "beta": (0.0, 1.0),
+    "gamma": (0.0, 1.0),
+}
+
+CONTROLLER_SAMPLING_DEFAULTS = {
+    "pid_hz": 75.0,
+    "mpc_hz": 50.0,
+}
+
+CONTROLLER_SAMPLING_BOUNDS = {
+    "rate_hz": (20, 120.0),
+}
+
+CONTROLLER_TYPE_RUNTIME_DEFAULTS = {
+    "PID": {
+        "sampling_rate_hz": CONTROLLER_SAMPLING_DEFAULTS["pid_hz"],
+        "input_filter_method": INPUT_FILTER_DEFAULTS["pid_method"],
+        "input_filter_alpha": INPUT_FILTER_DEFAULTS["pid_alpha"],
+        "input_filter_beta": INPUT_FILTER_DEFAULTS["pid_beta"],
+        "input_filter_gamma": INPUT_FILTER_DEFAULTS["pid_gamma"],
+    },
+    "MPC": {
+        "sampling_rate_hz": CONTROLLER_SAMPLING_DEFAULTS["mpc_hz"],
+        "input_filter_method": INPUT_FILTER_DEFAULTS["mpc_method"],
+        "input_filter_alpha": INPUT_FILTER_DEFAULTS["mpc_alpha"],
+        "input_filter_beta": INPUT_FILTER_DEFAULTS["mpc_beta"],
+        "input_filter_gamma": INPUT_FILTER_DEFAULTS["mpc_gamma"],
+    },
+}
+
+# Actuator topology defaults used when mapping force intent to gripper controls.
+TOPOLOGY_DEFAULTS = {
+    "prox_weight": 0.4,
+    "dist_weight": 0.6,
+    "balance_gain": 0.12,
+    "cross_coupling": 0.05,
+}
+
 CONSTRUCTOR_FALLBACK_LIMITS = {
     "controller_output_limit": 0.5,
     "mpc_release_full_scale_force": 2.0,
@@ -136,6 +191,12 @@ DEFAULTS_SECTIONS = {
     "mpc": MPC_DEFAULTS,
     "mpc_bounds": MPC_BOUNDS,
     "runtime_limits": RUNTIME_CONTROLLER_LIMITS,
+    "input_filter": INPUT_FILTER_DEFAULTS,
+    "input_filter_bounds": INPUT_FILTER_BOUNDS,
+    "controller_sampling": CONTROLLER_SAMPLING_DEFAULTS,
+    "controller_sampling_bounds": CONTROLLER_SAMPLING_BOUNDS,
+    "controller_type_runtime": CONTROLLER_TYPE_RUNTIME_DEFAULTS,
+    "topology": TOPOLOGY_DEFAULTS,
     "constructor_fallback_limits": CONSTRUCTOR_FALLBACK_LIMITS,
     "force_intent": FORCE_INTENT_DEFAULTS,
     "mpc_observer": MPC_OBSERVER_DEFAULTS,
@@ -234,6 +295,40 @@ OPTIMIZATION_MPC_HORIZON_CAP_MAX: int = 200
 DEFAULT_OUT_LIMIT: float = 0.9
 DEFAULT_MAX_VEL: float = 2.5
 
+# Input filter and sampling aliases
+DEFAULT_CONTROLLER_INPUT_FILTER_ENABLED: bool = True
+CONTROLLER_INPUT_FILTER_METHOD_ITEMS: tuple[str, ...] = ("lpf", "abg", "robust_lpf")
+CONTROLLER_INPUT_FILTER_METHODS: set[str] = set(CONTROLLER_INPUT_FILTER_METHOD_ITEMS)
+DEFAULT_CONTROLLER_INPUT_FILTER_METHOD: str = "lpf"
+DEFAULT_PID_CONTROLLER_INPUT_FILTER_METHOD: str = "lpf"
+DEFAULT_MPC_CONTROLLER_INPUT_FILTER_METHOD: str = "abg"
+DEFAULT_PID_CONTROLLER_INPUT_FILTER_ALPHA: float = 0.2
+DEFAULT_MPC_CONTROLLER_INPUT_FILTER_ALPHA: float = 0.8
+DEFAULT_CONTROLLER_INPUT_FILTER_ALPHA: float = DEFAULT_PID_CONTROLLER_INPUT_FILTER_ALPHA
+CONTROLLER_INPUT_FILTER_ALPHA_MIN: float = 0.01
+CONTROLLER_INPUT_FILTER_ALPHA_MAX: float = 1.0
+DEFAULT_PID_CONTROLLER_INPUT_FILTER_BETA: float = 0.10
+DEFAULT_MPC_CONTROLLER_INPUT_FILTER_BETA: float = 0.18
+DEFAULT_CONTROLLER_INPUT_FILTER_BETA: float = DEFAULT_PID_CONTROLLER_INPUT_FILTER_BETA
+CONTROLLER_INPUT_FILTER_BETA_MIN: float = 0.0
+CONTROLLER_INPUT_FILTER_BETA_MAX: float = 1.0
+DEFAULT_PID_CONTROLLER_INPUT_FILTER_GAMMA: float = 0.01
+DEFAULT_MPC_CONTROLLER_INPUT_FILTER_GAMMA: float = 0.02
+DEFAULT_CONTROLLER_INPUT_FILTER_GAMMA: float = DEFAULT_PID_CONTROLLER_INPUT_FILTER_GAMMA
+CONTROLLER_INPUT_FILTER_GAMMA_MIN: float = 0.0
+CONTROLLER_INPUT_FILTER_GAMMA_MAX: float = 1.0
+DEFAULT_PID_CONTROLLER_SAMPLING_RATE_HZ: float = 75.0
+DEFAULT_MPC_CONTROLLER_SAMPLING_RATE_HZ: float = 50.0
+DEFAULT_CONTROLLER_SAMPLING_RATE_HZ: float = DEFAULT_PID_CONTROLLER_SAMPLING_RATE_HZ
+CONTROLLER_SAMPLING_RATE_MIN_HZ: int = 20
+CONTROLLER_SAMPLING_RATE_MAX_HZ: float = 120.0
+
+# Topology aliases
+DEFAULT_TOPOLOGY_PROX_WEIGHT: float = 0.4
+DEFAULT_TOPOLOGY_DIST_WEIGHT: float = 0.6
+DEFAULT_TOPOLOGY_BALANCE_GAIN: float = 0.12
+DEFAULT_TOPOLOGY_CROSS_COUPLING: float = 0.05
+
 # Constructor fallback aliases
 DEFAULT_CONTROLLER_OUTPUT_LIMIT: float = 0.5
 DEFAULT_MPC_RELEASE_FULL_SCALE_FORCE: float = 2.0
@@ -242,6 +337,8 @@ DEFAULT_MPC_RELEASE_FULL_SCALE_FORCE: float = 2.0
 FORCE_INTENT_PRE_CONTACT_FORCE_THRESHOLD: float = 0.05
 FORCE_INTENT_PRE_CONTACT_FORCE_SCALE: float = 2.0
 FORCE_INTENT_PRE_CONTACT_VELOCITY_SCALE: float = 1.0
+PRE_CONTACT_VELOCITY_SCALE_MIN: float = 0.05
+PRE_CONTACT_VELOCITY_SCALE_MAX: float = 2.0
 FORCE_INTENT_ZERO_TARGET_TOUCH_THRESHOLD: float = 0.01
 FORCE_INTENT_ZERO_TARGET_RELEASE_OPEN_RATIO: float = 0.01
 FORCE_INTENT_RELEASE_TARGET_THRESHOLD: float = -1e-6
@@ -271,6 +368,8 @@ DEFAULT_MPC_SOFT_CONTACT_FORCE_RISE_THRESHOLD: float = 0.05
 DEFAULT_MPC_SOFT_CONTACT_LF: float = 0.12
 DEFAULT_MPC_SOFT_CONTACT_LD: float = 0.04
 DEFAULT_MPC_SOFT_CONTACT_PRECONTACT_VEL_SCALE: float = 0.6
+
+CONTROLLER_TYPE_DEFAULTS = CONTROLLER_TYPE_RUNTIME_DEFAULTS
 
 
 # Common aggregate aliases (composites that are not auto-derivable)

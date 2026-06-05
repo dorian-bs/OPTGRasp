@@ -60,9 +60,7 @@ class UIManager(
         self.dynamic_force_loc_trail_tags: dict[str, str] = {}
         self.dynamic_opt_numeric_tags = {}
         self.dynamic_opt_categorical_tags = {}
-        self.dynamic_opt_star_tags = {}
         self.dynamic_opt_evolution_curve_checks = {}
-        self.dynamic_opt_star_curve_checks = {}
         self.dynamic_adc_curve_checks = {}
         self.dynamic_torque_curve_checks = {}
         self.plot_curve_labels = {}
@@ -116,6 +114,7 @@ class UIManager(
         self.optimization_sensor_family_checkbox_tags = {}
         self.optimization_scenario_checkbox_tags = {}
         self.optimization_material_preset_checkbox_tags = {}
+        self.optimization_material_family_range_tags = {}
         self.optimization_object_material_preset_checkbox_tags = {}
         self.optimization_controller_type_checkbox_tags = {}
         self.optimization_controller_gene_checkbox_tags = {}

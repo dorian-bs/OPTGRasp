@@ -1,7 +1,7 @@
 ---
 type: instruction
 status: active
-updated: 2026-04-25
+updated: 2026-05-25
 version: 3.0
 tags: [instruction, python, documentation]
 description: "Concise, fully-typed Python documentation for humans and LLMs."
@@ -57,7 +57,7 @@ Format: Google-style, imperative ("Compute X", never "Computes" or "Execute X" o
 - `except Exception:` in new code (top-level thread/process safety nets may, with `# safety-net: <reason>` comment).
 - `print()` for diagnostics — use `log_event()`.
 - Docstrings starting with "Execute", "Implement", or restating types.
-- Source files >1,000 lines — decompose.
+- Source files >3,000 lines — decompose.
 
 ## Editing rhythm
 

@@ -25,23 +25,14 @@ from __future__ import annotations
 import json
 import logging
 import math
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 import robot_grasp.ui.runtime.shared.defaults as ui_defaults
 from robot_grasp.config.runtime_logging import log_event
+from robot_grasp.optimization.core.result_export import build_paper_result_summary
 from robot_grasp.ui.runtime.shared.schemas import validate_payload
-
-CONTROLLER_CONFIG_SCHEMA_VERSION = 1
-SETUP_RECIPE_SCHEMA_VERSION = 1
-PLOT_PREFERENCES_SCHEMA_VERSION = 1
-SENSOR_PREFERENCES_SCHEMA_VERSION = 1
-OPTIMIZATION_RESULT_SCHEMA_VERSION = 1
-OPTIMIZATION_PREFERENCES_SCHEMA_VERSION = 1
-
-PROTECTED_CONTROLLER_CONFIGS = {ui_defaults.DEFAULT_CONTROLLER_CONFIG_FILENAME}
-PROTECTED_SETUP_RECIPES = {ui_defaults.DEFAULT_SETUP_RECIPE_FILENAME}
 
 logger = logging.getLogger(__name__)
 
@@ -83,6 +74,12 @@ class PersistenceService:
         """Return the optimization-result directory, creating it if needed."""
         self._optimization_results_dir.mkdir(parents=True, exist_ok=True)
         return self._optimization_results_dir
+
+    def paper_results_dir(self) -> Path:
+        """Return the paper-result summary directory, creating it if needed."""
+        path = self._optimization_results_dir.parent / "paper_results"
+        path.mkdir(parents=True, exist_ok=True)
+        return path
 
     def optimization_preferences_path(self) -> Path:
         """Return path to the persistent optimization-preferences file."""
@@ -228,12 +225,12 @@ class PersistenceService:
     @classmethod
     def is_protected_controller_config_name(cls, name: str) -> bool:
         """Check whether a config is protected from overwrite/delete actions."""
-        return cls.normalize_controller_config_name(name) in PROTECTED_CONTROLLER_CONFIGS
+        return cls.normalize_controller_config_name(name) in ui_defaults.PROTECTED_CONTROLLER_CONFIGS
 
     @classmethod
     def is_protected_setup_recipe_name(cls, name: str) -> bool:
         """Check whether a setup recipe name is protected."""
-        return cls.normalize_setup_recipe_name(name) in PROTECTED_SETUP_RECIPES
+        return cls.normalize_setup_recipe_name(name) in ui_defaults.PROTECTED_SETUP_RECIPES
 
     def normalize_optimization_result_name(self, name: str) -> str:
         """Normalize optimization result name, auto-generating if empty."""
@@ -247,9 +244,49 @@ class PersistenceService:
                 if suffix.isdigit():
                     next_id = max(next_id, int(suffix) + 1)
             file_name = f"opt_{next_id:04d}"
+        file_name = self._safe_relative_json_name(file_name)
         if not file_name.endswith(".json"):
             file_name += ".json"
         return file_name
+
+    @staticmethod
+    def _safe_path_component(raw_value: str) -> str:
+        """Return one safe relative path component for result persistence."""
+
+        text = str(raw_value or "").strip().replace(" ", "_")
+        safe = "".join(ch if (ch.isalnum() or ch in {"-", "_", "."}) else "_" for ch in text)
+        safe = safe.strip("._")
+        return safe or "result"
+
+    @classmethod
+    def _safe_relative_json_name(cls, raw_name: str) -> str:
+        """Return a safe relative JSON result path under optimization_results."""
+
+        normalized = str(raw_name or "").replace("\\", "/")
+        parts = []
+        for part in normalized.split("/"):
+            if not part or part in {".", ".."}:
+                continue
+            parts.append(cls._safe_path_component(part))
+        if not parts:
+            parts = ["result"]
+        return "/".join(parts)
+
+    @staticmethod
+    def _with_numeric_suffix_if_exists(path: Path) -> Path:
+        """Return a non-conflicting path by appending ``_N`` when needed."""
+        if not path.exists():
+            return path
+
+        stem = str(path.stem)
+        suffix = str(path.suffix or ".json")
+        parent = path.parent
+        index = 2
+        while True:
+            candidate = parent / f"{stem}_{index}{suffix}"
+            if not candidate.exists():
+                return candidate
+            index += 1
 
     @staticmethod
     def normalize_optimization_preference_value(value: Any, default_value: Any = None) -> Any:
@@ -330,7 +367,15 @@ class PersistenceService:
     def get_saved_optimization_results(self) -> list[str]:
         """List saved optimization result files from the result directory."""
         out_dir = self.optimization_results_dir()
-        return sorted([f.name for f in out_dir.glob("*.json") if not f.name.startswith(".")])
+        files = []
+        for path in out_dir.rglob("*.json"):
+            if path.name.startswith("."):
+                continue
+            try:
+                files.append(path.relative_to(out_dir).as_posix())
+            except ValueError:
+                continue
+        return sorted(files)
 
     # ------------------------------------------------------------------
     # Plot preferences I/O
@@ -418,7 +463,9 @@ class PersistenceService:
         """Load one optimization result by name.  Returns dict or ``None``."""
         if not name:
             return None
-        file_name = name if str(name).endswith(".json") else f"{name}.json"
+        file_name = self._safe_relative_json_name(name)
+        if not file_name.endswith(".json"):
+            file_name = f"{file_name}.json"
         path = self.optimization_results_dir() / file_name
         if not path.exists():
             return None
@@ -442,14 +489,17 @@ class PersistenceService:
 
         file_name = self.normalize_optimization_result_name(result_name)
         out_dir = self.optimization_results_dir()
-        path = out_dir / file_name
+        path = self._with_numeric_suffix_if_exists(out_dir / file_name)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        file_name = str(path.relative_to(out_dir).as_posix())
         result_payload = dict(payload)
         result_payload["schema_version"] = int(
-            result_payload.get("schema_version", OPTIMIZATION_RESULT_SCHEMA_VERSION)
-            or OPTIMIZATION_RESULT_SCHEMA_VERSION
+            result_payload.get("schema_version", int(ui_defaults.OPTIMIZATION_RESULT_SCHEMA_VERSION))
+            or int(ui_defaults.OPTIMIZATION_RESULT_SCHEMA_VERSION)
         )
         result_payload["saved_name"] = str(Path(file_name).stem)
-        result_payload["saved_at_utc"] = datetime.utcnow().isoformat(timespec="seconds") + "Z"
+        saved_at_utc = datetime.now(UTC).isoformat(timespec="seconds").replace("+00:00", "Z")
+        result_payload["saved_at_utc"] = saved_at_utc
 
         is_valid, _errors = self._validate_on_save(result_payload, "optimization_result")
         if not is_valid:
@@ -457,7 +507,48 @@ class PersistenceService:
 
         if not self.write_json(path, result_payload):
             return False, ""
-        return True, str(path.name)
+        self._write_paper_result_summary(str(file_name), result_payload, saved_at_utc)
+        return True, str(file_name)
+
+    def _write_paper_result_summary(
+        self,
+        file_name: str,
+        result_payload: dict[str, Any],
+        saved_at_utc: str,
+    ) -> bool:
+        """Write the compact paper-analysis companion result file."""
+
+        try:
+            out_dir = self.paper_results_dir()
+            paper_payload = build_paper_result_summary(
+                result_payload,
+                source_result_file=file_name,
+                saved_at_utc=saved_at_utc,
+            )
+        except (OSError, TypeError, ValueError) as exc:
+            log_event(
+                logger,
+                logging.WARNING,
+                "paper_result_summary_build_failed",
+                "Could not build paper-result summary",
+                file_name=str(file_name),
+                error=str(exc),
+            )
+            return False
+
+        paper_path = out_dir / file_name
+        paper_path.parent.mkdir(parents=True, exist_ok=True)
+        if self.write_json(paper_path, paper_payload):
+            return True
+        log_event(
+            logger,
+            logging.WARNING,
+            "paper_result_summary_save_failed",
+            "Could not save paper-result summary",
+            file_name=str(file_name),
+            path=str(paper_path),
+        )
+        return False
 
     # ------------------------------------------------------------------
     # Setup recipe I/O
@@ -500,8 +591,8 @@ class PersistenceService:
             return False, ""
         payload = dict(recipe_payload)
         payload["schema_version"] = int(
-            payload.get("schema_version", SETUP_RECIPE_SCHEMA_VERSION)
-            or SETUP_RECIPE_SCHEMA_VERSION
+            payload.get("schema_version", int(ui_defaults.SETUP_RECIPE_SCHEMA_VERSION))
+            or int(ui_defaults.SETUP_RECIPE_SCHEMA_VERSION)
         )
         payload["recipe_name"] = str(Path(file_name).stem)
 

@@ -14,25 +14,20 @@ Invariants and safety constraints:
 
 import robot_grasp.robotics.control.defaults as control_defaults
 import robot_grasp.robotics.sensing.defaults as sensor_defaults
+from robot_grasp.config.scenarios import models as scenario_models
 from robot_grasp.robotics.sensing.costs import (
     DEFAULT_NOISE_QUALITY_PRESET,
     NOISE_QUALITY_PRESET_OPTIONS,
 )
+from robot_grasp.simulator import object_xml_library as object_defaults
 
 # ---------------------------------------------------------------------------
 # Generic runtime
 # ---------------------------------------------------------------------------
-DEFAULT_XML_FILE = ""
-DEFAULT_SCENARIO_ID = "squeeze_hold"
-DEFAULT_SCENARIO_END_TIME_S = 8.0
-SCENARIO_END_TIME_MIN_S = 0.25
-SCENARIO_END_TIME_MAX_S = 60.0
-
-# ---------------------------------------------------------------------------
-# Controller / profile naming
-# ---------------------------------------------------------------------------
-DEFAULT_CONTROLLER_CONFIG_NAME = "default_config"
-DEFAULT_CONTROLLER_CONFIG_FILENAME = f"{DEFAULT_CONTROLLER_CONFIG_NAME}.json"
+DEFAULT_SCENARIO_ID = scenario_models.DEFAULT_SCENARIO_ID
+DEFAULT_SCENARIO_END_TIME_S = scenario_models.DEFAULT_SCENARIO_END_TIME_S
+SCENARIO_END_TIME_MIN_S = scenario_models.SCENARIO_END_TIME_MIN_S
+SCENARIO_END_TIME_MAX_S = scenario_models.SCENARIO_END_TIME_MAX_S
 
 # ---------------------------------------------------------------------------
 # Controller mode / type  (pass-through from control catalog)
@@ -47,32 +42,32 @@ DEFAULT_TARGET_FORCE = control_defaults.DEFAULT_TARGET_FORCE
 # ---------------------------------------------------------------------------
 # Input filter defaults
 # ---------------------------------------------------------------------------
-DEFAULT_CONTROLLER_INPUT_FILTER_ENABLED = True
-CONTROLLER_INPUT_FILTER_METHOD_ITEMS = ("lpf", "abg", "robust_lpf")
-CONTROLLER_INPUT_FILTER_METHODS = set(CONTROLLER_INPUT_FILTER_METHOD_ITEMS)
-DEFAULT_CONTROLLER_INPUT_FILTER_METHOD = "lpf"
-DEFAULT_PID_CONTROLLER_INPUT_FILTER_METHOD = "lpf"
-DEFAULT_MPC_CONTROLLER_INPUT_FILTER_METHOD = "abg"
-DEFAULT_PID_CONTROLLER_INPUT_FILTER_ALPHA = 0.2
-DEFAULT_MPC_CONTROLLER_INPUT_FILTER_ALPHA = 0.8
-DEFAULT_CONTROLLER_INPUT_FILTER_ALPHA = DEFAULT_PID_CONTROLLER_INPUT_FILTER_ALPHA
-CONTROLLER_INPUT_FILTER_ALPHA_MIN = 0.01
-CONTROLLER_INPUT_FILTER_ALPHA_MAX = 1.0
-DEFAULT_PID_CONTROLLER_INPUT_FILTER_BETA = 0.10
-DEFAULT_MPC_CONTROLLER_INPUT_FILTER_BETA = 0.18
-DEFAULT_CONTROLLER_INPUT_FILTER_BETA = DEFAULT_PID_CONTROLLER_INPUT_FILTER_BETA
-CONTROLLER_INPUT_FILTER_BETA_MIN = 0.0
-CONTROLLER_INPUT_FILTER_BETA_MAX = 1.0
-DEFAULT_PID_CONTROLLER_INPUT_FILTER_GAMMA = 0.01
-DEFAULT_MPC_CONTROLLER_INPUT_FILTER_GAMMA = 0.02
-DEFAULT_CONTROLLER_INPUT_FILTER_GAMMA = DEFAULT_PID_CONTROLLER_INPUT_FILTER_GAMMA
-CONTROLLER_INPUT_FILTER_GAMMA_MIN = 0.0
-CONTROLLER_INPUT_FILTER_GAMMA_MAX = 1.0
-DEFAULT_PID_CONTROLLER_SAMPLING_RATE_HZ = 75.0
-DEFAULT_MPC_CONTROLLER_SAMPLING_RATE_HZ = 50.0
-DEFAULT_CONTROLLER_SAMPLING_RATE_HZ = DEFAULT_PID_CONTROLLER_SAMPLING_RATE_HZ
-CONTROLLER_SAMPLING_RATE_MIN_HZ = 20
-CONTROLLER_SAMPLING_RATE_MAX_HZ = 120.0
+DEFAULT_CONTROLLER_INPUT_FILTER_ENABLED = control_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ENABLED
+CONTROLLER_INPUT_FILTER_METHOD_ITEMS = control_defaults.CONTROLLER_INPUT_FILTER_METHOD_ITEMS
+CONTROLLER_INPUT_FILTER_METHODS = control_defaults.CONTROLLER_INPUT_FILTER_METHODS
+DEFAULT_CONTROLLER_INPUT_FILTER_METHOD = control_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_METHOD
+DEFAULT_PID_CONTROLLER_INPUT_FILTER_METHOD = control_defaults.DEFAULT_PID_CONTROLLER_INPUT_FILTER_METHOD
+DEFAULT_MPC_CONTROLLER_INPUT_FILTER_METHOD = control_defaults.DEFAULT_MPC_CONTROLLER_INPUT_FILTER_METHOD
+DEFAULT_PID_CONTROLLER_INPUT_FILTER_ALPHA = control_defaults.DEFAULT_PID_CONTROLLER_INPUT_FILTER_ALPHA
+DEFAULT_MPC_CONTROLLER_INPUT_FILTER_ALPHA = control_defaults.DEFAULT_MPC_CONTROLLER_INPUT_FILTER_ALPHA
+DEFAULT_CONTROLLER_INPUT_FILTER_ALPHA = control_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_ALPHA
+CONTROLLER_INPUT_FILTER_ALPHA_MIN = control_defaults.CONTROLLER_INPUT_FILTER_ALPHA_MIN
+CONTROLLER_INPUT_FILTER_ALPHA_MAX = control_defaults.CONTROLLER_INPUT_FILTER_ALPHA_MAX
+DEFAULT_PID_CONTROLLER_INPUT_FILTER_BETA = control_defaults.DEFAULT_PID_CONTROLLER_INPUT_FILTER_BETA
+DEFAULT_MPC_CONTROLLER_INPUT_FILTER_BETA = control_defaults.DEFAULT_MPC_CONTROLLER_INPUT_FILTER_BETA
+DEFAULT_CONTROLLER_INPUT_FILTER_BETA = control_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_BETA
+CONTROLLER_INPUT_FILTER_BETA_MIN = control_defaults.CONTROLLER_INPUT_FILTER_BETA_MIN
+CONTROLLER_INPUT_FILTER_BETA_MAX = control_defaults.CONTROLLER_INPUT_FILTER_BETA_MAX
+DEFAULT_PID_CONTROLLER_INPUT_FILTER_GAMMA = control_defaults.DEFAULT_PID_CONTROLLER_INPUT_FILTER_GAMMA
+DEFAULT_MPC_CONTROLLER_INPUT_FILTER_GAMMA = control_defaults.DEFAULT_MPC_CONTROLLER_INPUT_FILTER_GAMMA
+DEFAULT_CONTROLLER_INPUT_FILTER_GAMMA = control_defaults.DEFAULT_CONTROLLER_INPUT_FILTER_GAMMA
+CONTROLLER_INPUT_FILTER_GAMMA_MIN = control_defaults.CONTROLLER_INPUT_FILTER_GAMMA_MIN
+CONTROLLER_INPUT_FILTER_GAMMA_MAX = control_defaults.CONTROLLER_INPUT_FILTER_GAMMA_MAX
+DEFAULT_PID_CONTROLLER_SAMPLING_RATE_HZ = control_defaults.DEFAULT_PID_CONTROLLER_SAMPLING_RATE_HZ
+DEFAULT_MPC_CONTROLLER_SAMPLING_RATE_HZ = control_defaults.DEFAULT_MPC_CONTROLLER_SAMPLING_RATE_HZ
+DEFAULT_CONTROLLER_SAMPLING_RATE_HZ = control_defaults.DEFAULT_CONTROLLER_SAMPLING_RATE_HZ
+CONTROLLER_SAMPLING_RATE_MIN_HZ = control_defaults.CONTROLLER_SAMPLING_RATE_MIN_HZ
+CONTROLLER_SAMPLING_RATE_MAX_HZ = control_defaults.CONTROLLER_SAMPLING_RATE_MAX_HZ
 
 # ---------------------------------------------------------------------------
 # PID defaults and bounds  (pass-through from control catalog)
@@ -112,21 +107,21 @@ MPC_HORIZON_MAX = control_defaults.MPC_HORIZON_MAX
 DEFAULT_OUT_LIMIT = control_defaults.DEFAULT_OUT_LIMIT
 DEFAULT_MAX_VEL = control_defaults.DEFAULT_MAX_VEL
 DEFAULT_PRE_CONTACT_VELOCITY_SCALE = control_defaults.FORCE_INTENT_PRE_CONTACT_VELOCITY_SCALE
-PRE_CONTACT_VELOCITY_SCALE_MIN = 0.05
-PRE_CONTACT_VELOCITY_SCALE_MAX = 2.0
+PRE_CONTACT_VELOCITY_SCALE_MIN = control_defaults.PRE_CONTACT_VELOCITY_SCALE_MIN
+PRE_CONTACT_VELOCITY_SCALE_MAX = control_defaults.PRE_CONTACT_VELOCITY_SCALE_MAX
 
 # ---------------------------------------------------------------------------
 # Topology defaults
 # ---------------------------------------------------------------------------
-DEFAULT_TOPOLOGY_PROX_WEIGHT = 0.4
-DEFAULT_TOPOLOGY_DIST_WEIGHT = 0.6
-DEFAULT_TOPOLOGY_BALANCE_GAIN = 0.12
-DEFAULT_TOPOLOGY_CROSS_COUPLING = 0.05
+DEFAULT_TOPOLOGY_PROX_WEIGHT = control_defaults.DEFAULT_TOPOLOGY_PROX_WEIGHT
+DEFAULT_TOPOLOGY_DIST_WEIGHT = control_defaults.DEFAULT_TOPOLOGY_DIST_WEIGHT
+DEFAULT_TOPOLOGY_BALANCE_GAIN = control_defaults.DEFAULT_TOPOLOGY_BALANCE_GAIN
+DEFAULT_TOPOLOGY_CROSS_COUPLING = control_defaults.DEFAULT_TOPOLOGY_CROSS_COUPLING
 
 # ---------------------------------------------------------------------------
 # Sensor model
 # ---------------------------------------------------------------------------
-DEFAULT_SENSOR_MODEL_STRICT_MODE = False
+DEFAULT_SENSOR_MODEL_STRICT_MODE = sensor_defaults.DEFAULT_SENSOR_MODEL_STRICT_MODE
 
 # ---------------------------------------------------------------------------
 # Material search-space bounds
@@ -141,17 +136,12 @@ OPT_POISSON_MAX = 0.49
 # ---------------------------------------------------------------------------
 # Object material presets
 # ---------------------------------------------------------------------------
-OBJECT_MATERIAL_PRESET_BALANCED = "balanced"
-OBJECT_MATERIAL_PRESET_GRIPPY_SOFT = "grippy_soft"
-OBJECT_MATERIAL_PRESET_SLIPPERY_HARD = "slippery_hard"
-OBJECT_MATERIAL_PRESET_HUMAN_TOUCH = "human_touch"
-OBJECT_MATERIAL_PRESET_OPTIONS = (
-    OBJECT_MATERIAL_PRESET_BALANCED,
-    OBJECT_MATERIAL_PRESET_GRIPPY_SOFT,
-    OBJECT_MATERIAL_PRESET_SLIPPERY_HARD,
-    OBJECT_MATERIAL_PRESET_HUMAN_TOUCH,
-)
-DEFAULT_OBJECT_MATERIAL_PRESET = OBJECT_MATERIAL_PRESET_BALANCED
+OBJECT_MATERIAL_PRESET_BALANCED = object_defaults.OBJECT_MATERIAL_PRESET_BALANCED
+OBJECT_MATERIAL_PRESET_GRIPPY_SOFT = object_defaults.OBJECT_MATERIAL_PRESET_GRIPPY_SOFT
+OBJECT_MATERIAL_PRESET_SLIPPERY_HARD = object_defaults.OBJECT_MATERIAL_PRESET_SLIPPERY_HARD
+OBJECT_MATERIAL_PRESET_HUMAN_TOUCH = object_defaults.OBJECT_MATERIAL_PRESET_HUMAN_TOUCH
+OBJECT_MATERIAL_PRESET_OPTIONS = object_defaults.OBJECT_MATERIAL_PRESET_OPTIONS
+DEFAULT_OBJECT_MATERIAL_PRESET = object_defaults.DEFAULT_OBJECT_MATERIAL_PRESET
 
 # ---------------------------------------------------------------------------
 # Optimization-specific defaults and search bounds
@@ -165,7 +155,7 @@ DEFAULT_OPTIMIZATION_TARGET_FORCE = 1.5
 DEFAULT_OPTIMIZATION_MUTATION_STD_RATIO = 0.15
 DEFAULT_OPTIMIZATION_ELITE_COUNT = 2
 OPTIMIZATION_POPULATION_SIZE_MIN = 2
-OPTIMIZATION_POPULATION_SIZE_MAX = 64
+OPTIMIZATION_POPULATION_SIZE_MAX = 128
 OPTIMIZATION_PARALLEL_WORKERS_MIN = 1
 OPTIMIZATION_GENERATIONS_MIN = 1
 OPTIMIZATION_GENERATIONS_MAX = 200
@@ -183,9 +173,6 @@ OPTIMIZATION_EVAL_POLL_SLEEP_BASE_S = 0.05
 OPTIMIZATION_EVAL_POLL_SLEEP_FLOOR_S = 5e-4
 OPTIMIZATION_SEGMENT_WALL_TIMEOUT_SAFETY_FACTOR = 25.0
 OPTIMIZATION_SEGMENT_WALL_TIMEOUT_FLOOR_S = 0.4
-DEFAULT_OPTIMIZATION_STAR_HISTORY_COUNT = 5
-OPTIMIZATION_STAR_HISTORY_COUNT_MIN = 1
-OPTIMIZATION_STAR_HISTORY_COUNT_MAX = 20
 DEFAULT_OPTIMIZATION_RENDER_DECOUPLE = True
 DEFAULT_OPTIMIZATION_RENDER_MAX_FPS = 20.0
 OPTIMIZATION_RENDER_MAX_FPS_MIN = 1.0
@@ -194,6 +181,13 @@ DEFAULT_OPTIMIZATION_CAPTURE_FRAMES = True
 DEFAULT_OPTIMIZATION_USE_NOISY_MEASUREMENT = True
 DEFAULT_OPTIMIZATION_ALGORITHM = "cmaes"
 OPTIMIZATION_ALGORITHM_ITEMS = ("ga", "cmaes")
+OPTIMIZATION_SENSOR_FAMILY_EVOLUTION_MODE_SEPARATE = "separate_population"
+OPTIMIZATION_SENSOR_FAMILY_EVOLUTION_MODE_GENE = "genome"
+OPTIMIZATION_SENSOR_FAMILY_EVOLUTION_MODE_ITEMS = (
+    OPTIMIZATION_SENSOR_FAMILY_EVOLUTION_MODE_SEPARATE,
+    OPTIMIZATION_SENSOR_FAMILY_EVOLUTION_MODE_GENE,
+)
+DEFAULT_OPTIMIZATION_SENSOR_FAMILY_EVOLUTION_MODE = OPTIMIZATION_SENSOR_FAMILY_EVOLUTION_MODE_SEPARATE
 # Legacy persisted tokens migrated on load (no two-way back-compat shim).
 _OPTIMIZATION_ALGORITHM_LEGACY_ALIASES = {
     "cmaes_cov": "cmaes",
@@ -251,7 +245,10 @@ OPTIMIZATION_FITNESS_WARMUP_SKIP_S_MAX = 5.0
 DEFAULT_OPTIMIZATION_COEVOLVE_CONTROLLER = True
 DEFAULT_OPTIMIZATION_COEVOLVE_MATERIAL = True
 DEFAULT_OPTIMIZATION_MATERIAL_MODE = "continuous"
-DEFAULT_OPTIMIZATION_MATERIAL_PRESETS = "balanced, force_tracking, human_touch"
+DEFAULT_OPTIMIZATION_MATERIAL_RANGE_SCOPE = "general"
+DEFAULT_OPTIMIZATION_MATERIAL_PRESETS = ", ".join(str(profile) for profile in sensor_defaults.TIP_MATERIAL_PROFILE_OPTIONS)
+DEFAULT_OPTIMIZATION_MATERIAL_PRESET_SCOPE = "general"
+DEFAULT_OPTIMIZATION_MATERIAL_FAMILY_PRESETS_JSON = "{}"
 DEFAULT_OPTIMIZATION_MATERIAL_FIXED_FAMILY = "balanced"
 DEFAULT_OPTIMIZATION_SENSOR_FAMILIES_TEXT = "ideal, N1"
 DEFAULT_OPTIMIZATION_CONTROLLER_GENES_TEXT = (
@@ -319,23 +316,7 @@ DEFAULT_OPTIMIZATION_INPUT_GAMMA_MAX = CONTROLLER_INPUT_FILTER_GAMMA_MAX
 OPTIMIZATION_INPUT_GAMMA_SEARCH_MIN = 0.0
 OPTIMIZATION_INPUT_GAMMA_SEARCH_MAX = 1.0
 
-# Controller-type per-type defaults dict
-CONTROLLER_TYPE_DEFAULTS = {
-    "PID": {
-        "sampling_rate_hz": DEFAULT_PID_CONTROLLER_SAMPLING_RATE_HZ,
-        "input_filter_method": DEFAULT_PID_CONTROLLER_INPUT_FILTER_METHOD,
-        "input_filter_alpha": DEFAULT_PID_CONTROLLER_INPUT_FILTER_ALPHA,
-        "input_filter_beta": DEFAULT_PID_CONTROLLER_INPUT_FILTER_BETA,
-        "input_filter_gamma": DEFAULT_PID_CONTROLLER_INPUT_FILTER_GAMMA,
-    },
-    "MPC": {
-        "sampling_rate_hz": DEFAULT_MPC_CONTROLLER_SAMPLING_RATE_HZ,
-        "input_filter_method": DEFAULT_MPC_CONTROLLER_INPUT_FILTER_METHOD,
-        "input_filter_alpha": DEFAULT_MPC_CONTROLLER_INPUT_FILTER_ALPHA,
-        "input_filter_beta": DEFAULT_MPC_CONTROLLER_INPUT_FILTER_BETA,
-        "input_filter_gamma": DEFAULT_MPC_CONTROLLER_INPUT_FILTER_GAMMA,
-    },
-}
+CONTROLLER_TYPE_DEFAULTS = control_defaults.CONTROLLER_TYPE_DEFAULTS
 
 
 # ---------------------------------------------------------------------------
@@ -374,6 +355,15 @@ def canonical_optimization_algorithm(algorithm_name):
     if aliased is not None:
         return aliased
     return DEFAULT_OPTIMIZATION_ALGORITHM
+
+
+def canonical_sensor_family_evolution_mode(mode_name):
+    """Return canonical sensor-family evolution mode token."""
+
+    token = str(mode_name or "").strip().lower()
+    if token in OPTIMIZATION_SENSOR_FAMILY_EVOLUTION_MODE_ITEMS:
+        return token
+    return DEFAULT_OPTIMIZATION_SENSOR_FAMILY_EVOLUTION_MODE
 
 
 def canonical_object_material_preset(preset_name):
@@ -431,6 +421,7 @@ def optimization_preferences_defaults():
         "optimization_sensor_groups_text": "",
         "optimization_link_selected_tips": bool(DEFAULT_OPTIMIZATION_LINK_SELECTED_TIPS),
         "optimization_sensor_families_text": str(DEFAULT_OPTIMIZATION_SENSOR_FAMILIES_TEXT),
+        "optimization_sensor_family_evolution_mode": str(DEFAULT_OPTIMIZATION_SENSOR_FAMILY_EVOLUTION_MODE),
         "optimization_scenarios_text": "",
         "optimization_pop_size": int(DEFAULT_OPTIMIZATION_POPULATION_SIZE),
         "optimization_parallel_workers": int(DEFAULT_OPTIMIZATION_PARALLEL_WORKERS),
@@ -446,8 +437,12 @@ def optimization_preferences_defaults():
         "optimization_poisson_max": float(OPT_POISSON_MAX),
         "optimization_coevolve_material": bool(DEFAULT_OPTIMIZATION_COEVOLVE_MATERIAL),
         "optimization_material_mode": str(DEFAULT_OPTIMIZATION_MATERIAL_MODE),
+        "optimization_material_range_scope": str(DEFAULT_OPTIMIZATION_MATERIAL_RANGE_SCOPE),
+        "optimization_material_family_ranges_json": "{}",
         "optimization_material_backend_body_type": str(sensor_defaults.DEFAULT_TIP_BODY_TYPE),
         "optimization_material_presets_text": str(DEFAULT_OPTIMIZATION_MATERIAL_PRESETS),
+        "optimization_material_preset_scope": str(DEFAULT_OPTIMIZATION_MATERIAL_PRESET_SCOPE),
+        "optimization_material_family_presets_json": str(DEFAULT_OPTIMIZATION_MATERIAL_FAMILY_PRESETS_JSON),
         "optimization_object_material_presets_text": ", ".join(material_options),
         "optimization_material_fixed_family": str(DEFAULT_OPTIMIZATION_MATERIAL_FIXED_FAMILY),
         "optimization_material_fixed_young": float(OPT_YOUNG_MIN),
@@ -487,7 +482,6 @@ def optimization_preferences_defaults():
         "optimization_result_name": "",
         "optimization_run_headless": False,
         "optimization_evolution_use_moving_average": False,
-        "optimization_star_history_count": int(DEFAULT_OPTIMIZATION_STAR_HISTORY_COUNT),
         "optimization_sensor_model_strict_mode": True,
         "optimization_runtime_speed_scale": float(DEFAULT_OPTIMIZATION_RUNTIME_SPEED_SCALE),
         "optimization_use_noisy_measurement": bool(DEFAULT_OPTIMIZATION_USE_NOISY_MEASUREMENT),
@@ -503,6 +497,22 @@ def optimization_preferences_defaults():
         "optimization_fitness_smoothness_weight": float(DEFAULT_OPTIMIZATION_FITNESS_SMOOTHNESS_WEIGHT),
         "optimization_fitness_effort_weight": float(DEFAULT_OPTIMIZATION_FITNESS_EFFORT_WEIGHT),
         "optimization_fitness_cost_weight": float(DEFAULT_OPTIMIZATION_FITNESS_COST_WEIGHT),
+        "optimization_fitness_grid_enabled": False,
+        "optimization_fitness_tracking_min": float(DEFAULT_OPTIMIZATION_FITNESS_TRACKING_WEIGHT),
+        "optimization_fitness_tracking_max": float(DEFAULT_OPTIMIZATION_FITNESS_TRACKING_WEIGHT),
+        "optimization_fitness_tracking_samples": 1,
+        "optimization_fitness_overshoot_min": float(DEFAULT_OPTIMIZATION_FITNESS_OVERSHOOT_WEIGHT),
+        "optimization_fitness_overshoot_max": float(DEFAULT_OPTIMIZATION_FITNESS_OVERSHOOT_WEIGHT),
+        "optimization_fitness_overshoot_samples": 1,
+        "optimization_fitness_smoothness_min": float(DEFAULT_OPTIMIZATION_FITNESS_SMOOTHNESS_WEIGHT),
+        "optimization_fitness_smoothness_max": float(DEFAULT_OPTIMIZATION_FITNESS_SMOOTHNESS_WEIGHT),
+        "optimization_fitness_smoothness_samples": 1,
+        "optimization_fitness_effort_min": float(DEFAULT_OPTIMIZATION_FITNESS_EFFORT_WEIGHT),
+        "optimization_fitness_effort_max": float(DEFAULT_OPTIMIZATION_FITNESS_EFFORT_WEIGHT),
+        "optimization_fitness_effort_samples": 1,
+        "optimization_fitness_cost_min": float(DEFAULT_OPTIMIZATION_FITNESS_COST_WEIGHT),
+        "optimization_fitness_cost_max": float(DEFAULT_OPTIMIZATION_FITNESS_COST_WEIGHT),
+        "optimization_fitness_cost_samples": 1,
         "optimization_noise_quality_preset": str(DEFAULT_NOISE_QUALITY_PRESET),
         "optimization_noise_quality_presets_text": ", ".join(NOISE_QUALITY_PRESET_OPTIONS),
         "optimization_coevolve_noise_quality_preset": False,
